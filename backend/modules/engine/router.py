@@ -25,6 +25,11 @@ forms_router = APIRouter(prefix="/forms", tags=["engine"])
 run_perm = require(Permission.PROCESS_RUN)
 
 
+class RecordRef(BaseModel):
+    object_id: str = Field(min_length=1, max_length=36)
+    record_id: str = Field(min_length=1, max_length=36)
+
+
 class StartIn(BaseModel):
     process_id: str = Field(min_length=1, max_length=36)
     input: str = Field(default="", max_length=service.MAX_INPUT)
@@ -33,6 +38,8 @@ class StartIn(BaseModel):
     values: dict[str, Any] = Field(default_factory=dict)
     #: skąd start z UI: z listy przebiegów (``manual``) albo z rozmowy (``chat``)
     source: Literal["manual", "chat"] = "manual"
+    #: rekordy obiektów dołączone do danych wejściowych (treść rekordu trafia do agentów)
+    records: list[RecordRef] = Field(default_factory=list, max_length=20)
 
 
 class SuggestFormIn(BaseModel):
@@ -164,6 +171,8 @@ async def start_run(
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
+    if body.records:
+        p.require(Permission.OBJECT_MANAGE)  # treść rekordu widzi tylko ten, kto widzi dane obiektów
     run = await c.engine.start(
         s,
         p,
@@ -172,6 +181,7 @@ async def start_run(
         body.summary,
         body.values,
         {"kind": body.source, "label": ""},
+        records=[(r.object_id, r.record_id) for r in body.records],
     )
     return await service.detail(s, run)
 

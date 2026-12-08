@@ -1,14 +1,14 @@
 {
   "id": "A11",
   "name": "chat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "encje `Conversation` (Owned; sesja CLI), `Attachment`; `get`, `detail`, `list_for_agent`, `messages`, `compose_prompt`, `safe_name`",
     "API: GET/POST /api/agents/{id}/conversations, GET/DELETE /api/conversations/{id}, POST /api/conversations/{id}/messages, POST /api/conversations/{id}/attachments, DELETE /api/conversations/{id}/attachments/{att} (agent.run)"
   ],
-  "requires": ["A03", "A04", "A09", "A10", "core (errors)"],
+  "requires": ["A03", "A04", "A09", "A10", "A22", "core (errors)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/chat"
 }

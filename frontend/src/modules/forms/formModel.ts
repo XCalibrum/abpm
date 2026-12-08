@@ -6,7 +6,7 @@
 
 import { pruneFilter, toFilterTree, type FilterGroup } from "@/modules/design_system/filterExpr";
 
-export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file";
+export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file" | "record";
 /** Pola wyniku tylko do odczytu: status (etykieta i kolor), kwota (waluta w `unit`), dane (pary klucz i wartość), JSON. */
 export const RESULT_TYPES: FieldType[] = ["status", "amount", "data", "json"];
 
@@ -127,7 +127,7 @@ export const FIELD_GROUPS: { id: string; types: FieldType[] }[] = [
   { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
   { id: "choice", types: ["choice", "multi"] },
   { id: "layout", types: ["spacer", "info"] },
-  { id: "data", types: ["table", "object"] },
+  { id: "data", types: ["table", "object", "record"] },
   { id: "result", types: ["status", "amount", "data", "json"] },
 ];
 /** Opcje z kluczami: pusty klucz powstaje z etykiety (unikalny w polu) — tak samo jak zrobi to serwer przy zapisie. */
@@ -191,7 +191,7 @@ const replaceAt = <T,>(list: T[], i: number, item: T) => list.map((x, j) => (j =
 export function newField(form: Form, type: FieldType, label: string, columnLabel = "Kolumna 1"): FormField {
   const display = DISPLAY_TYPES.includes(type);
   const own = type === "spacer" ? "" : label;
-  const field: FormField = { key: uniqueKey(form, own || "linia"), label: own, type, required: type !== "boolean" && !display && !RESULT_TYPES.includes(type), help: "", options: OPTION_TYPES.includes(type) ? [{ key: "", label: "" }, { key: "", label: "" }] : [], ...(type === "info" ? { value: "" } : {}), ...(type === "object" ? { object_id: "", records_from: "", editable: true, save: true } : {}), ...(type === "table" ? { columns: [{ key: slugify(columnLabel, "kolumna"), label: columnLabel }], select: "one" as const, source: "step" as const, part: "table" as const } : {}) };
+  const field: FormField = { key: uniqueKey(form, own || "linia"), label: own, type, required: type !== "boolean" && !display && !RESULT_TYPES.includes(type), help: "", options: OPTION_TYPES.includes(type) ? [{ key: "", label: "" }, { key: "", label: "" }] : [], ...(type === "info" ? { value: "" } : {}), ...(type === "object" ? { object_id: "", records_from: "", editable: true, save: true } : {}), ...(type === "record" ? { object_id: "" } : {}), ...(type === "table" ? { columns: [{ key: slugify(columnLabel, "kolumna"), label: columnLabel }], select: "one" as const, source: "step" as const, part: "table" as const } : {}) };
   // formularz tylko do odczytu: człowiek niczego nie wpisze, więc nowe pole od razu bierze wartość z kroku procesu
   if (form.read_only && !display && !field.source) return { ...field, source: "step", part: "summary", required: false, editable: false };
   return field;
@@ -284,7 +284,7 @@ export function problems(form: Form): Problem[] {
       const pos = { s, f };
       if (!field.label.trim() && field.type !== "spacer") out.push({ pos, code: "label" });
       if (field.type === "table" && field.source !== "step" && !(field.columns ?? []).some((c) => c.label.trim())) out.push({ pos, code: "columns" });
-      if (field.type === "reference" && !field.ref_object) out.push({ pos, code: "ref" });
+      if ((field.type === "reference" && !field.ref_object) || (field.type === "record" && !field.object_id)) out.push({ pos, code: "ref" });
       if (lacksSource(form, field)) out.push({ pos, code: "no_source" });
       if (OPTION_TYPES.includes(field.type)) {
         const opts = resolveOptions(field.options.filter((o) => o.label.trim()).map((o) => ({ ...o, label: o.label.trim() })));

@@ -55,6 +55,16 @@ async def create_process(
     return await service.detail(s, process)
 
 
+@router.get("/accepting-record/{object_id}")
+async def accepting_record(
+    object_id: str,
+    p: Principal = Depends(require(Permission.PROCESS_RUN)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Procesy, które można uruchomić na rekordzie tego obiektu (przycisk „Uruchom proces” przy rekordzie)."""
+    return {"items": await service.accepting_record(s, p, object_id)}
+
+
 @router.get("/{process_id}")
 async def get_process(
     process_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)

@@ -312,3 +312,20 @@ describe("Układ formularza rekordu", () => {
     ]);
   });
 });
+
+describe("Rekord jako wejście procesu", () => {
+  it("play przy rekordzie pokazuje procesy dla obiektu, a wybór od razu uruchamia z id rekordu", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: DETAIL }),
+      "GET /objects/o1/records/r1": () => ({ json: REC }),
+      "GET /processes/accepting-record/o1": () => ({ json: { items: [{ id: "p1", name: "Analiza klienta", description: "", input_key: "klient", direct: true }] } }),
+      "POST /process-runs": () => ({ status: 201, json: { id: "run1" } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1/data/r1" });
+    await user.click(await screen.findByRole("button", { name: "Uruchom proces" }));
+    await user.click(await screen.findByRole("button", { name: /Analiza klienta/ }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ process_id: "p1", values: { klient: "r1" } }));
+  });
+});

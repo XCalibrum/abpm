@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.24.0 — 2026-12-08
+- Parametr „Rekord obiektu” i wybór rekordu (`RecordPicker.tsx`), „Dodaj rekord”.
+
 ## 0.23.0 — 2026-12-08
 - `FormBuilder` w trybie pól obiektu (`record`, typ `RecordMode`): paleta z polami „Odwołanie” i „Plik”, własne ustawienia i podgląd.
 

@@ -324,6 +324,37 @@ async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectR
     return rec
 
 
+async def context_text(s: AsyncSession, object_id: str, record_id: str) -> str:
+    """Rekord jako tekst dla agenta (czat, wejście procesu): nagłówek i pola z etykietami, poufne zamaskowane."""
+    from modules.objects.service import get_live  # lokalnie: service importuje records
+
+    obj = await get_live(s, object_id)
+    rec = await get_record(s, obj, record_id)
+    data = masked(obj, rec.data)
+    key = _title_key(obj)
+    title = " ".join(str((key and data.get(key)) or rec.id).split())[:120]
+    refs = await labels_for(s, obj, [rec])
+    lines = [f"Rekord obiektu „{obj.name}”: {title} (id: {rec.id})"]
+    for f in _visible(obj):
+        value = data.get(f["key"])
+        if value in (None, "", [], {}):
+            continue
+        if value != CONFIDENTIAL_MASK:
+            names = {o["key"]: o["label"] for o in f.get("options") or [] if isinstance(o, dict)}
+            if f["type"] == "reference":
+                value = refs.get(f["key"], {}).get(str(value), value)
+            elif f["type"] == "file" and isinstance(value, dict):
+                value = value.get("name", "")
+            elif isinstance(value, list):
+                value = ", ".join(str(names.get(v, v)) for v in value)
+            elif isinstance(value, bool):
+                value = "tak" if value else "nie"
+            else:
+                value = names.get(value, value) if isinstance(value, str) else value
+        lines.append(f"- {f['label']}: {str(value)[:4000]}")
+    return "\n".join(lines)
+
+
 async def create_record(
     s: AsyncSession,
     obj: ObjectDef,

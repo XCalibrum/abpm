@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
+import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
@@ -14,6 +14,7 @@ import { useT } from "@/shared/i18n";
 import { useLiveReload } from "@/shared/live";
 import { Markdown } from "@/shared/markdown";
 import { ACTIVE, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationDetail, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+import { RecordAttachDialog, RecordChips, type RecordRef } from "@/modules/forms";
 
 interface ToolUse {
   id: string;
@@ -104,6 +105,17 @@ function AttachmentChips({ items, onRemove }: { items: AttachmentItem[]; onRemov
 }
 
 /** Zakończona wiadomość agenta: narzędzia, odpowiedź (Markdown), wyniki; szczegóły w widoku zaawansowanym. */
+const FILES_HEADER = "\n\nZałączniki (pliki w katalogu roboczym):";
+const RECORDS_HEADER = "\n\nRekordy dołączone do rozmowy:";
+
+/** Wiadomość człowieka bez doklejonych list: treść i nazwy dołączonych rekordów. */
+export function splitPrompt(prompt: string): { text: string; records: { label: string }[] } {
+  const body = prompt.split(FILES_HEADER)[0]!;
+  const [text, attached = ""] = body.split(RECORDS_HEADER);
+  const records = [...attached.matchAll(/^Rekord obiektu „(.+?)”: (.+) \(id: [^)]+\)$/gm)].map((m) => ({ label: `${m[1]}: ${m[2]}` }));
+  return { text: text!, records };
+}
+
 function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<string, string> }) {
   const t = useT();
   const [events, setEvents] = useState<RunEventItem[]>([]);
@@ -241,6 +253,8 @@ export function ChatPage() {
     }
   };
   const fileRef = useRef<HTMLInputElement>(null);
+  const [records, setRecords] = useState<RecordRef[]>([]);
+  const [attaching, setAttaching] = useState(false);
   const endRef = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
@@ -305,13 +319,14 @@ export function ChatPage() {
   };
 
   const send = async () => {
-    if (busy || (!text.trim() && !conv?.pending_attachments.length)) return;
+    if (busy || (!text.trim() && !conv?.pending_attachments.length && !records.length)) return;
     setBusy(true);
     setError(null);
     try {
       const id = await ensureConversation();
-      await api(`/conversations/${id}/messages`, { method: "POST", body: { text, attachment_ids: conv?.pending_attachments.map((a) => a.id) ?? [] } });
+      await api(`/conversations/${id}/messages`, { method: "POST", body: { text, attachment_ids: conv?.pending_attachments.map((a) => a.id) ?? [], ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}) } });
       setText("");
+      setRecords([]);
       setConv(await api<ConversationDetail>(`/conversations/${id}`));
       loadList();
     } catch (e) {
@@ -417,7 +432,8 @@ export function ChatPage() {
             {conv?.messages.map((m) => (
               <li key={m.id} className="space-y-3">
                 <div className="ml-auto w-fit max-w-[85%] space-y-1.5 rounded-lg bg-accent/10 px-3 py-2">
-                  <p className="whitespace-pre-wrap break-words text-sm">{m.prompt.split("\n\nZałączniki (pliki w katalogu roboczym):")[0]}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm">{splitPrompt(m.prompt).text}</p>
+                  <RecordChips items={splitPrompt(m.prompt).records} />
                   <AttachmentChips items={m.attachments ?? []} />
                 </div>
                 <div className="flex gap-3">
@@ -437,10 +453,15 @@ export function ChatPage() {
               </p>
             )}
             <AttachmentChips items={conv?.pending_attachments ?? []} onRemove={(a) => void removeAttachment(a)} />
+            <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
+            {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
             <div className="flex items-end gap-2">
               <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} />
               <Button variant="ghost" aria-label={t("chat.attach")} onClick={() => fileRef.current?.click()} disabled={active !== null}>
                 <Paperclip size={16} aria-hidden />
+              </Button>
+              <Button variant="ghost" aria-label={t("record.attach")} title={t("record.attach")} onClick={() => setAttaching(true)} disabled={active !== null}>
+                <Database size={16} aria-hidden />
               </Button>
               <label htmlFor="chat-input" className="sr-only">
                 {t("chat.input")}

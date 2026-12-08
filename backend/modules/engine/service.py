@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import filter_expr
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError
+from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
 from modules import agents, artifacts, audit, forms, human, objects, processes, settings
@@ -36,7 +36,7 @@ from modules.engine import protocol, structured
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
-from modules.forms import FormField, parse_date_value, summarize, validate_values
+from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Principal
 from modules.processes import ASK_PREFIX, ProcessSpec, Step
 from modules.runtime import AgentRun, RunEvent, RunManager, metrics
@@ -290,8 +290,13 @@ class Engine:
         values: dict[str, Any] | None = None,
         source: dict[str, Any] | None = None,
         waive: frozenset[str] = frozenset(),
+        records: list[tuple[str, str]] | None = None,
     ) -> ProcessRun:
-        """``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu)."""
+        """``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
+        ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu)."""
+        if records:
+            attached = [await objects.records.context_text(s, o, r) for o, r in records]
+            input_text = "\n\n".join([input_text.strip(), *attached]).strip()
         run = await self._create(
             s, actor, process_id, input_text, summary, values=values, source=source, waive=waive
         )
@@ -347,7 +352,7 @@ class Engine:
             if bad:
                 raise DomainError("engine.bad_inputs", bad[0].message, issues=bad, status_code=422)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)
-            block = "Parametry procesu:\n" + summarize(spec.inputs, params)
+            block = "Parametry procesu:\n" + await self._params_text(s, spec.inputs, params)
             input_text = f"{block}\n\n{input_text}".strip()
         start_source = _clean_source(source)
         run = ProcessRun(
@@ -398,6 +403,25 @@ class Engine:
         data = summarize(step.form, values)[:8000]
         if not data.strip():
             return
+    @staticmethod
+    async def _params_text(s: AsyncSession, inputs: Form, params: dict[str, Any]) -> str:
+        """Parametry dla agentów: parametr „rekord” to treść rekordu zamiast samego identyfikatora."""
+        shown = dict(params)
+        for f in inputs.input_fields():
+            if f.type != "record" or not params.get(f.key):
+                continue
+            try:
+                shown[f.key] = await objects.records.context_text(s, f.object_id, params[f.key])
+            except NotFound:
+                message = f"{f.label}: wskazany rekord nie istnieje."
+                raise DomainError(
+                    "engine.bad_inputs",
+                    message,
+                    issues=[Issue("forms.invalid", message, f"values.{f.key}")],
+                    status_code=422,
+                ) from None
+        return summarize(inputs, shown)
+
         about = f"Proces: {process_name}\nKrok: {step.title}\n"
         if status:
             about += f"Status: {status}\n"

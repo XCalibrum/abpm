@@ -8,6 +8,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { FileValue } from "./FileField";
 import { RecordFields } from "./RecordFields";
+import { RunForRecord } from "./RunForRecord";
 import type { ObjectSection } from "./layout";
 import { asFileRef, displayValue, type ObjectField } from "./ObjectsPage";
 
@@ -221,9 +222,12 @@ export function RecordFormPage() {
         errors={loadError ? [loadError, ...errors] : errors}
         extraActions={
           editing ? (
-            <Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
-              <Trash2 size={14} aria-hidden />
-            </Button>
+            <>
+              <RunForRecord objectId={objectId} recordId={recordId} />
+              <Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
+                <Trash2 size={14} aria-hidden />
+              </Button>
+            </>
           ) : undefined
         }
       >

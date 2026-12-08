@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.27.0 — 2026-12-08
+- `GET /processes/accepting-record/{object_id}`: procesy do uruchomienia na rekordzie.
+
 ## 0.26.0 — 2026-12-07
 - `Step.object_form` zastąpiony elementem formularza `object` (stary zapis migruje się przy wczytaniu). Walidacja `object_element_*`.
 

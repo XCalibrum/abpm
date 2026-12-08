@@ -1,5 +1,8 @@
 # CHANGELOG — forms
 
+## 0.12.0 — 2026-12-08
+- Nowy typ pola `record` (parametr wejściowy procesu: id rekordu obiektu `object_id`).
+
 ## 0.11.0 — 2026-12-07
 - Typ pola `object` (`object_id`, `records_from`, `filters`, `save`, `editable`).
 

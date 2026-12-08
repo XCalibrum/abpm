@@ -245,6 +245,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "input:, step:, field:, data:, const:, a ask:<opis> oddaje ten parametr AI). Wymagane parametry muszą mieć "
         "źródło albo musi być param_prompt.",
         "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
+        "rekord_na_wejsciu": "Proces uruchamiany dla rekordu: w inputs pole {label, type: record, object_id}. "
+        "Wartość przy starcie to id rekordu, agenci dostają jego treść (poufne jako [POUFNE]), a przy rekordzie "
+        "obiektu pojawia się wtedy ten proces pod przyciskiem „Uruchom proces”.",
         "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
         "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "
         "w układzie obiektu i poprawia je, poprawki zapisują się w rekordach (gdy save) z audytem "

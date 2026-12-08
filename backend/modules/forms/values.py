@@ -44,6 +44,10 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
                 else None
             )
         return (text, None) if len(text) <= limit else bad(f"najwyżej {limit} znaków")
+    if f.type == "record":
+        if not isinstance(raw, str) or len(raw) > 36:
+            return bad("wskaż rekord")
+        return raw, None
     if f.type == "table":
         if not isinstance(raw, list) or len(raw) > MAX_TABLE_ROWS:
             return bad("wybierz wiersze z tabeli")

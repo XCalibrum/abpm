@@ -24,9 +24,16 @@ class ConversationIn(BaseModel):
     title: str | None = Field(default=None, max_length=200)
 
 
+class RecordRef(BaseModel):
+    object_id: str = Field(min_length=1, max_length=36)
+    record_id: str = Field(min_length=1, max_length=36)
+
+
 class MessageIn(BaseModel):
     text: str = Field(default="", max_length=100_000)
     attachment_ids: list[str] = Field(default_factory=list, max_length=50)
+    #: rekordy obiektów dołączone do kontekstu rozmowy
+    records: list[RecordRef] = Field(default_factory=list, max_length=20)
 
 
 @router.get("/agents/{agent_id}/conversations")
@@ -64,8 +71,16 @@ async def send_message(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     conv = await service.get(s, conv_id)
+    if body.records:
+        p.require(Permission.OBJECT_MANAGE)  # treść rekordu widzi tylko ten, kto widzi dane obiektów
     run = await service.send(
-        s, get_container(request).runs, p, conv, body.text, body.attachment_ids
+        s,
+        get_container(request).runs,
+        p,
+        conv,
+        body.text,
+        body.attachment_ids,
+        [(r.object_id, r.record_id) for r in body.records],
     )
     return to_dict(run)
 

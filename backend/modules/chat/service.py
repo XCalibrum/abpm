@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from modules import agents, audit
+from modules import agents, audit, objects
 from modules.chat.models import Attachment, Conversation
 from modules.identity import Principal
 from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, to_dict
@@ -182,7 +182,12 @@ async def _session_started(s: AsyncSession, conv_id: str) -> bool:
     return bool(await s.scalar(stmt))
 
 
-def compose_prompt(text: str, files: list[Attachment]) -> str:
+RECORDS_HEADER = "Rekordy dołączone do rozmowy:"
+
+
+def compose_prompt(text: str, files: list[Attachment], records: list[str] | None = None) -> str:
+    if records:
+        text = "\n\n".join([text, RECORDS_HEADER, *records])
     if not files:
         return text
     listing = "\n".join(f"- {ATTACHMENTS_DIR}/{f.name}" for f in files)
@@ -196,8 +201,9 @@ async def send(
     conv: Conversation,
     text: str,
     attachment_ids: list[str],
+    record_refs: list[tuple[str, str]] | None = None,
 ) -> AgentRun:
-    if not text.strip() and not attachment_ids:
+    if not text.strip() and not attachment_ids and not record_refs:
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
     busy = await s.scalar(
         select(exists().where(AgentRun.conversation_id == conv.id, AgentRun.status.in_(ACTIVE)))
@@ -210,6 +216,7 @@ async def send(
     pending = [
         a for a in await attachments(s, conv.id) if a.run_id is None and a.id in set(attachment_ids)
     ]
+    attached = [await objects.records.context_text(s, o, r) for o, r in record_refs or []]
     resume = await _session_started(s, conv.id)
     if conv.title == DEFAULT_TITLE and text.strip():
         conv.title = text.strip().splitlines()[0][:TITLE_FROM_MESSAGE]
@@ -217,7 +224,12 @@ async def send(
     await s.commit()
     run = await runs.start(
         agent_id=conv.agent_id,
-        prompt=compose_prompt(text.strip() or "Przeanalizuj załączone pliki.", pending),
+        prompt=compose_prompt(
+            text.strip()
+            or ("Przeanalizuj załączone pliki." if pending else "Przeanalizuj dołączone rekordy."),
+            pending,
+            attached,
+        ),
         owner_id=actor.user_id,
         conversation_id=conv.id,
         kind="chat",
@@ -236,7 +248,11 @@ async def send(
         target_type="conversation",
         target_id=conv.id,
         run_id=run.id,
-        data={"attachments": [a.name for a in pending], "resume": resume},
+        data={
+            "attachments": [a.name for a in pending],
+            "records": [r for _, r in record_refs or []],
+            "resume": resume,
+        },
     )
     await s.commit()
     return run

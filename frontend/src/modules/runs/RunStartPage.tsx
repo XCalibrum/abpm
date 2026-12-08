@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, ChoiceList, FormPage, InputField, RichTextField } from "@/modules/design_system";
-import { FormFill, initialValues, type Values } from "@/modules/forms";
+import { Database } from "lucide-react";
+import { Alert, Button, ChoiceList, FormPage, InputField, RichTextField } from "@/modules/design_system";
+import { FormFill, initialValues, RecordAttachDialog, RecordChips, type RecordRef, type Values } from "@/modules/forms";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import type { ProcessDetail, ProcessSummary } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
@@ -51,6 +52,11 @@ export function RunStartPage() {
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [records, setRecords] = useState<RecordRef[]>([]);
+  const [attaching, setAttaching] = useState(false);
+  // rekord wybrany z góry (play przy rekordzie): parametr i id rekordu
+  const inputKey = params.get("input_key");
+  const record = params.get("record");
 
   useEffect(() => {
     api<{ items: ProcessSummary[] }>("/processes").then(
@@ -68,11 +74,11 @@ export function RunStartPage() {
         const form = p.spec.inputs;
         const has = !!form && form.sections.some((s) => s.fields.length > 0);
         setInputsForm(has ? form : undefined);
-        setValues(has && form ? { ...initialValues(form), ...(p.spec.trigger?.params ?? {}) } : {});
+        setValues(has && form ? { ...initialValues(form), ...(p.spec.trigger?.params ?? {}), ...(inputKey && record ? { [inputKey]: record } : {}) } : {});
       },
       (e: unknown) => fixed && setErrors([humanMessage(e)]),
     );
-  }, [processId, fixed]);
+  }, [processId, fixed, inputKey, record]);
   useEffect(() => {
     if (!conversation) return;
     api<ConversationDetail>(`/conversations/${conversation}`).then(
@@ -96,7 +102,7 @@ export function RunStartPage() {
     if (!processId) return setErrors([t("run.pick_process")]);
     setBusy(true);
     try {
-      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", summary: summary.trim(), values: inputsForm ? values : {}, input: extra.trim() ? `${input}\n\n---\n\n${extra.trim()}` : input } });
+      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", summary: summary.trim(), values: inputsForm ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), input: extra.trim() ? `${input}\n\n---\n\n${extra.trim()}` : input } });
       navigate(`/runs/${run.id}`, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -116,6 +122,14 @@ export function RunStartPage() {
       <InputField label={t("run.summary")} value={summary} onChange={setSummary} placeholder={t("run.summary_placeholder")} />
       {base && <RichTextField label={t("run.continue_prompt")} value={extra} onChange={setExtra} minRows={4} placeholder={t("run.continue_prompt_placeholder")} />}
       <RichTextField label={t("run.input_label")} value={input} onChange={setInput} minRows={8} placeholder={t("run.input_placeholder")} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => setAttaching(true)}>
+          <Database size={14} aria-hidden />
+          {t("record.attach")}
+        </Button>
+        <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
+      </div>
+      {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
     </FormPage>
   );
 }

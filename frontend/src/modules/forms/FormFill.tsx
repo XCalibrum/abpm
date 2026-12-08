@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { Markdown } from "@/shared/markdown";
+import { RecordChoice } from "./RecordPicker";
 import { ResultValue } from "./ResultValue";
 import { TableView } from "./TableView";
 import { allFields, isInput, optionLabel, resolveOptions, RESULT_TYPES, type TableValue, GRID_CLASS, type Form, type FormField, type Values } from "./formModel";
@@ -38,6 +39,18 @@ function FieldInput({ field, value, onChange, error, rich }: { field: FormField;
   const label = field.label;
   const help = field.help ? <p className="text-xs text-muted">{field.help}</p> : null;
   switch (field.type) {
+    case "record":
+      return (
+        <fieldset aria-invalid={error ? true : undefined}>
+          <legend className="mb-1 text-sm text-muted">
+            {label}
+            {field.required && <span aria-hidden> *</span>}
+          </legend>
+          <RecordChoice objectId={field.object_id ?? ""} value={String(value ?? "")} onChange={onChange} label={label} />
+          {help}
+          {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+        </fieldset>
+      );
     case "table":
       return <TableInput field={field} value={value} onChange={onChange} error={error} readOnly={false} />;
     case "textarea":
@@ -181,7 +194,7 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
                 const needs = undecided.includes(f.key);
                 const locked = (readOnly || lockedKeys?.has(f.key) || RESULT_TYPES.includes(f.type)) && !needs;
                 return (
-                  <div key={f.key} className={cn((sec.columns ?? 2) > 1 && (f.type === "textarea" || f.type === "multi" || f.type === "choice" || f.type === "table" || f.type === "data" || f.type === "json") ? "sm:col-span-2" : undefined)}>
+                  <div key={f.key} className={cn((sec.columns ?? 2) > 1 && (f.type === "textarea" || f.type === "multi" || f.type === "choice" || f.type === "table" || f.type === "data" || f.type === "json" || f.type === "record") ? "sm:col-span-2" : undefined)}>
                     {locked && f.type === "table" ? (
                       <TableInput field={f} value={values[f.key]} onChange={() => {}} readOnly />
                     ) : locked ? (

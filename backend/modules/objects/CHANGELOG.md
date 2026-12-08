@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.18.0 — 2026-12-08
+- `records.context_text`: rekord jako tekst dla agenta.
+
 ## 0.17.0 — 2026-11-30
 - Układ formularza rekordu: `ObjectSpec.sections` (`[{title, columns 1..4}]`, migracja `0049`), także puste sekcje, bez wersjonowania (wygląd). Pominięte w zapisie = bez zmiany.
 - Indeks wektorowy znosi stary zapis opcji (napisy), koniec wyjątków w `vectors.py`.

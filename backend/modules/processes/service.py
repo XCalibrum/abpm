@@ -450,6 +450,37 @@ async def publish(s: AsyncSession, actor: Principal, process_id: str, note: str 
         raise Conflict(
             "processes.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji."
         )
+async def accepting_record(
+    s: AsyncSession, actor: Principal, object_id: str
+) -> list[dict[str, Any]]:
+    """Procesy do uruchomienia na rekordzie obiektu: widoczne, opublikowane, bez uwag, startowane przez człowieka
+    albo zdarzenie, z parametrem wejściowym „rekord” tego obiektu. ``direct``: poza rekordem nic nie trzeba podać."""
+    visible = {p.id for p in await list_processes(s, actor)}
+    out: list[dict[str, Any]] = []
+    for process, raw in await published_specs(s):
+        if process.id not in visible:
+            continue
+        spec = ProcessSpec.model_validate(raw)
+        if spec.trigger.kind not in ("manual", "event"):
+            continue
+        fields = spec.inputs.input_fields()
+        target = next((f for f in fields if f.type == "record" and f.object_id == object_id), None)
+        if target is None or await issues(s, spec, process.id):
+            continue
+        out.append(
+            {
+                "id": process.id,
+                "name": spec.name,
+                "description": spec.description,
+                "input_key": target.key,
+                "direct": not any(
+                    f.required and f.key != target.key and f.type != "boolean" for f in fields
+                ),
+            }
+        )
+    return out
+
+
     process.version += 1
     process.published_version = process.version
     s.add(

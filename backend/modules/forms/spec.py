@@ -28,6 +28,8 @@ FieldType = Literal[
     "data",
     "json",
     "object",
+    #: parametr wejściowy procesu: jeden rekord obiektu ``object_id``, wartość to id rekordu
+    "record",
 ]
 OPTION_TYPES = ("choice", "multi")
 #: pola wyniku tylko do odczytu: status (wartość na etykietę i kolor), kwota (liczba z walutą w ``unit``),
@@ -153,6 +155,7 @@ class FormField(_Strict):
     operation: str = Field(default="", max_length=64)
     #: czy człowiek może zmienić wypełnioną wartość
     editable: bool = True
+    #: pole „record” (parametr wejściowy procesu): tylko ``object_id``, wartość = id rekordu tego obiektu
     #: pole „obiekt”: typ obiektu, skąd rekordy dla instancji (krok „Odczytaj z obiektu” w ``records_from``
     #: albo warunki ``filters`` z wartościami ze źródeł) i czy poprawki zapisują się w obiekcie
     object_id: str = Field(default="", max_length=36)
@@ -192,7 +195,9 @@ class FormField(_Strict):
         elif not self.label:
             raise ValueError("Etykieta pola nie może być pusta")
         if self.type != "object":
-            self.object_id, self.records_from, self.filters, self.save = "", "", FilterGroup(), True
+            if self.type != "record":
+                self.object_id = ""
+            self.records_from, self.filters, self.save = "", FilterGroup(), True
         elif self.records_from:
             self.filters = FilterGroup()
         if self.type == "table":

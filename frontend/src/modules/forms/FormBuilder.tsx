@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
@@ -8,6 +8,7 @@ import { useT } from "@/shared/i18n";
 import { FieldSourceEditor } from "./FieldSourceEditor";
 import { FormFill } from "./FormFill";
 import { FormPickPreview } from "./FormPickPreview";
+import { ObjectChoice } from "./RecordPicker";
 import {
   FIELD_GROUPS,
   isInput,
@@ -62,6 +63,7 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   object: Database,
   reference: Waypoints,
   file: Paperclip,
+  record: FileBox,
 };
 
 /** Paleta pól obiektu: tylko to, co obiekt przechowuje. */
@@ -498,7 +500,7 @@ export function FormBuilder({
   const [savedKeys] = useState(() => new Map(form.sections.flatMap((sec) => sec.fields).map((f) => [f.key, new Set(f.options.map((o) => o.key).filter(Boolean))])));
   // pole, w którym ktoś opisuje dla AI, jak ma wyglądać: wtedy bez „Stałej wartości” (wzajemnie się wykluczają)
   const [describing, setDescribing] = useState<string | null>(null);
-  const groups = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => type !== "object" || !!object) }));
+  const groups = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => (type !== "object" || !!object) && (type !== "record" || purpose === "params")) }));
   const [deletingSection, setDeletingSection] = useState<number | null>(null);
   const [preview, setPreview] = useState<Values>(() => initialValues(form));
   const editing = sel?.kind === "field" && form.sections[sel.pos.s]?.fields[sel.pos.f] ? { pos: sel.pos, field: form.sections[sel.pos.s]!.fields[sel.pos.f]! } : null;
@@ -631,6 +633,13 @@ export function FormBuilder({
     <div className="grid gap-3 md:grid-cols-2">
       <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
       {isInput(field) && purpose !== "params" && <InputField label={t("form.field.help")} value={field.help} onChange={(help) => onChange(updateField(form, pos, { help }))} />}
+      {field.type === "record" && (
+        <div className="space-y-1 md:col-span-2">
+          <p className="text-sm text-muted">{t("record.object")}</p>
+          <ObjectChoice value={field.object_id ?? ""} onChange={(object_id) => onChange(updateField(form, pos, { object_id }))} />
+          {!field.object_id && <p className="text-xs text-danger">{t("form.problem.ref")}</p>}
+        </div>
+      )}
       {field.type === "object" && object && <div className="md:col-span-2">{object.settings(field, (patch) => onChange(updateField(form, pos, patch)))}</div>}
       {!advanced && AI_FIELD_TYPES.includes(field.type) && field.source !== "const" && (
         <div className="md:col-span-2">

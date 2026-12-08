@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Start procesu na rekordzie obiektu: parametr „rekord”, treść dla agenta (poufne zamaskowane), lista dla rekordu."""
+
+from __future__ import annotations
+
+from modules.engine.tests.test_engine import _agent, _edge, _end, _process, _task
+
+
+async def _client_record(client) -> tuple[str, str]:
+    fields = [
+        {"label": "Nazwa", "type": "text", "required": True},
+        {"label": "PESEL", "type": "text", "confidential": True},
+    ]
+    oid = (await client.post("/api/objects", json={"name": "Klient", "fields": fields})).json()["id"]
+    await client.post(f"/api/objects/{oid}/publish", json={})
+    data = {"nazwa": "Acme", "pesel": "00000000000"}
+    r = await client.post(f"/api/objects/{oid}/records", json={"data": data})
+    assert r.status_code == 201, r.text
+    return oid, r.json()["id"]
+
+
+async def test_process_runs_for_a_record(client, container, agent_reply):
+    fake = agent_reply(lambda _: "ok")
+    oid, rid = await _client_record(client)
+    agent = await _agent(client, "Analityk")
+    spec = {
+        "name": "Analiza klienta",
+        "pools": [{"id": "a", "agent_id": agent}],
+        "steps": [_task("analiza"), _end()],
+        "edges": [_edge(1, "analiza", "end")],
+        "start": "analiza",
+        "inputs": {"sections": [{"fields": [{"label": "Klient", "type": "record", "object_id": oid}]}]},
+    }
+    pid = await _process(client, spec)
+
+    found = (await client.get(f"/api/processes/accepting-record/{oid}")).json()["items"]
+    assert [(p["id"], p["input_key"], p["direct"]) for p in found] == [(pid, "klient", True)]
+    assert (await client.get("/api/processes/accepting-record/inny")).json()["items"] == []
+
+    r = await client.post("/api/process-runs", json={"process_id": pid, "values": {"klient": rid}})
+    assert r.status_code == 201, r.text
+    await container.engine.wait(r.json()["id"])
+    prompt = fake.prompts[0]
+    assert "Rekord obiektu „Klient”: Acme" in prompt
+    assert "[POUFNE]" in prompt and "00000000000" not in prompt
+
+    missing = await client.post(
+        "/api/process-runs", json={"process_id": pid, "values": {"klient": "brak"}}
+    )
+    assert missing.status_code == 422, missing.text
+
+
+async def test_record_can_be_attached_to_process_input(client, container, agent_reply):
+    fake = agent_reply(lambda _: "ok")
+    oid, rid = await _client_record(client)
+    agent = await _agent(client, "Analityk")
+    spec = {
+        "name": "Dowolny",
+        "pools": [{"id": "a", "agent_id": agent}],
+        "steps": [_task("analiza"), _end()],
+        "edges": [_edge(1, "analiza", "end")],
+        "start": "analiza",
+    }
+    pid = await _process(client, spec)
+    body = {"process_id": pid, "input": "Sprawdź", "records": [{"object_id": oid, "record_id": rid}]}
+    r = await client.post("/api/process-runs", json=body)
+    assert r.status_code == 201, r.text
+    await container.engine.wait(r.json()["id"])
+    assert "Sprawdź" in fake.prompts[0] and "Rekord obiektu „Klient”: Acme" in fake.prompts[0]

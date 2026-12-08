@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## Pamięć strony logowania (2026-12-08)
+- Ostatnio wybrana strona (konto lokalne albo domenowe) jest w ciasteczku `abpm_login_page` i otwiera się od razu, bez przejazdu.
+
 ## Płynniejsze przewijanie logowania (2026-12-08)
 - Przejście między kontem lokalnym a domenowym trwa dłużej i łagodniej rusza oraz hamuje.
 

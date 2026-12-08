@@ -5,7 +5,9 @@ import { afterEach, expect, it } from "vitest";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { LoginPage } from "../LoginPage";
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  document.cookie = "abpm_login_page=; path=/; max-age=0";
+});
 
 const UNAUTHORIZED = { status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } };
 
@@ -34,4 +36,16 @@ it("przewija na stronę domeny i wysyła hasło z flagą domeny", async () => {
   await userEvent.click(page.getByRole("button", { name: "Zaloguj" }));
   await waitFor(() => expect(calls.find((c) => c.path === "/auth/login")?.body).toEqual({ username: "jan", password: "tajne-haslo", domain: true }));
   expect(screen.getByRole("button", { name: "Konto lokalne" })).toBeInTheDocument();
+});
+
+it("pamięta ostatnią stronę w ciasteczku i po ponownym wejściu otwiera ją od razu", async () => {
+  mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true, domain: "firma.test" } }) });
+  const first = renderApp(<LoginPage />);
+  await userEvent.click(await screen.findByRole("button", { name: "Konto domenowe" }));
+  expect(document.cookie).toContain("abpm_login_page=domain");
+  first.unmount();
+
+  renderApp(<LoginPage />);
+  expect(screen.queryByTestId("login-local")).toBeNull(); // bez mignięcia stroną lokalną
+  expect(await screen.findByTestId("login-domain")).toHaveAttribute("data-active");
 });

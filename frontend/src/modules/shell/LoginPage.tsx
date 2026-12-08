@@ -308,21 +308,24 @@ function LoginScene({ domain, expired }: { domain?: string; expired: boolean }) 
   );
 }
 
-const PAGE_KEY = "abpm.login.page";
+const PAGE_COOKIE = "abpm_login_page";
 
+/** Ostatnio wybrana strona logowania, pamiętana w ciasteczku przez rok. */
 function readPage(): "local" | "domain" {
-  try {
-    return localStorage.getItem(PAGE_KEY) === "domain" ? "domain" : "local";
-  } catch {
-    return "local";
-  }
+  return document.cookie.split("; ").includes(`${PAGE_COOKIE}=domain`) ? "domain" : "local";
+}
+
+function savePage(page: "local" | "domain") {
+  // przy zablokowanych ciasteczkach zapis jest pomijany i wybór działa do przeładowania
+  document.cookie = `${PAGE_COOKIE}=${page}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
 }
 
 /** Ekran logowania. Gdy administrator włączył logowanie domenowe, cały widok przewija się na drugą stronę. */
 export function LoginPage() {
   const t = useT();
   const { expired } = useCurrentUser();
-  const [domain, setDomain] = useState<string | null>(null);
+  // undefined: jeszcze nie wiadomo, czy jest logowanie domenowe
+  const [domain, setDomain] = useState<string | null | undefined>(undefined);
   const [page, setPage] = useState(readPage);
 
   useEffect(() => {
@@ -335,12 +338,11 @@ export function LoginPage() {
   const onDomain = !!domain && page === "domain";
   const go = (next: "local" | "domain") => {
     setPage(next);
-    try {
-      localStorage.setItem(PAGE_KEY, next);
-    } catch {
-      // brak pamięci przeglądarki: wybór działa do przeładowania
-    }
+    savePage(next);
   };
+
+  // Zapamiętana strona domenowa: czekamy na odpowiedź i pokazujemy ją od razu, bez przejazdu ze strony lokalnej.
+  if (domain === undefined && page === "domain") return <main aria-busy className="login-page login-domain min-h-screen" />;
 
   return (
     <main className="relative min-h-screen overflow-hidden">

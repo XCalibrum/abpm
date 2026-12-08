@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/** Przekład definicji obiektu (pola i sekcje) na model kreatora formularzy i z powrotem. */
+import type { Form, FormField } from "@/modules/forms";
+import { layoutOf, type ObjectSection } from "./layout";
+import { WITH_OPTIONS, type ObjectField, type ObjectFieldType } from "./ObjectsPage";
+
+export function toForm(fields: ObjectField[], sections: ObjectSection[] | null | undefined): Form {
+  const laid = layoutOf(fields, sections);
+  if (laid.length === 0) return { sections: [{ title: "", columns: 1, fields: [] }] };
+  return { sections: laid.map((s) => ({ title: s.title, columns: s.columns, fields: s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField) })) };
+}
+
+/**
+ * Pola w kolejności płótna i układ sekcji. Pole przypisuje się do sekcji po nazwie, więc bez nazwy może zostać tylko
+ * jedna sekcja: kolejne dostają nazwę domyślną. `keepKeys` (podgląd) zostawia tymczasowe klucze nowych pól.
+ */
+export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKeys = false): { fields: ObjectField[]; sections: ObjectSection[] } {
+  const used = new Set(form.sections.map((s) => s.title.trim()).filter(Boolean));
+  let untitled = false;
+  const sections: ObjectSection[] = form.sections.map((s, i) => {
+    let title = s.title.trim();
+    if (!title && untitled) {
+      let n = i + 1;
+      while (used.has(defaultTitle(n))) n += 1;
+      title = defaultTitle(n);
+      used.add(title);
+    }
+    untitled ||= !title;
+    return { title, columns: s.columns ?? 1 };
+  });
+  const fields = form.sections.flatMap((s, i) =>
+    s.fields.map((f): ObjectField => {
+      const type = f.type as ObjectFieldType;
+      return {
+        key: f.saved || keepKeys ? f.key : (f.api_key ?? ""),
+        label: f.label.trim(),
+        type,
+        required: f.required,
+        unique: !!f.unique,
+        filterable: !!f.filterable,
+        options: WITH_OPTIONS.includes(type) ? f.options.filter((o) => o.label.trim()).map((o) => ({ key: o.key, label: o.label.trim() })) : [],
+        ref_object: type === "reference" ? (f.ref_object ?? "") : "",
+        section: sections[i]!.title,
+        ...(f.confidential ? { confidential: true } : {}),
+      };
+    }),
+  );
+  // pusty nowy obiekt: bez sekcji, jak dotąd
+  return { fields, sections: fields.length === 0 && sections.length === 1 && !sections[0]!.title ? [] : sections };
+}

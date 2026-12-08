@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
@@ -60,7 +60,28 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   data: Braces,
   json: FileJson,
   object: Database,
+  reference: Waypoints,
+  file: Paperclip,
 };
+
+/** Paleta pól obiektu: tylko to, co obiekt przechowuje. */
+const RECORD_GROUPS: { id: string; types: FieldType[] }[] = [
+  { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
+  { id: "choice", types: ["choice", "multi"] },
+  { id: "layout", types: [] },
+  { id: "data", types: ["reference", "file"] },
+];
+
+/** Kreator w trybie pól obiektu: własne ustawienia pola, podgląd formularza rekordu i błędy z serwera. */
+export interface RecordMode {
+  settings: (field: FormField, patch: (p: Partial<FormField>) => void) => ReactNode;
+  preview: () => ReactNode;
+  error?: (field: FormField) => string | undefined;
+  /** dopisek w wierszu pola (flagi, ApiName) */
+  detail?: (field: FormField) => ReactNode;
+  /** pokazuj klucze opcji (tylko do odczytu) */
+  showKeys?: boolean;
+}
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 const DATE_INPUT = { date: "date", datetime: "datetime-local", time: "time" } as const;
@@ -138,7 +159,7 @@ function optionKey(label: string, others: string[]): string {
  * i idzie za nią, dopóki opcja nie jest zapisana (`saved`). Zapisany klucz zostaje, żeby przebiegi nie zgubiły danych.
  * W widoku zaawansowanym klucz można wpisać ręcznie (kontrola unikalności, ostrzeżenie przy zapisanej opcji).
  */
-function OptionsEditor({ options, onChange, advanced, saved }: { options: FormOption[]; onChange: (o: FormOption[]) => void; advanced: boolean; saved: ReadonlySet<string> }) {
+function OptionsEditor({ options, onChange, advanced, saved, showKeys }: { options: FormOption[]; onChange: (o: FormOption[]) => void; advanced: boolean; saved: ReadonlySet<string>; showKeys?: boolean }) {
   const t = useT();
   const [dragging, setDragging] = useState<number | null>(null);
   const resolved = resolveOptions(options.map((o) => (o.label.trim() || o.key ? o : { ...o, key: "" })));
@@ -205,6 +226,11 @@ function OptionsEditor({ options, onChange, advanced, saved }: { options: FormOp
                     onChange={(k) => onChange(options.map((x, j) => (j === i ? { ...x, key: k.trim() } : x)))}
                     error={duplicate ? t("form.field.option_key_taken") : undefined}
                   />
+                )}
+                {showKeys && (
+                  <span className="mb-2 w-40 shrink-0 truncate font-mono text-xs text-muted" title={key} aria-label={t("form.field.option_key_of", { n: i + 1 })}>
+                    {key}
+                  </span>
                 )}
                 <Button variant="ghost" aria-label={t("form.field.remove_option", { n: i + 1 })} onClick={() => onChange(options.filter((_, j) => j !== i))}>
                   <X size={14} aria-hidden />
@@ -446,7 +472,10 @@ export function FormBuilder({
   mode: purpose = "form",
   extra,
   object,
+  record,
 }: {
+  /** pola obiektu: ta sama paleta i płótno, bez źródeł i ustawień zadania */
+  record?: RecordMode;
   form: Form;
   onChange: (f: Form) => void;
   /** blok podglądu i akceptacji: kroki jako źródła danych */
@@ -469,7 +498,7 @@ export function FormBuilder({
   const [savedKeys] = useState(() => new Map(form.sections.flatMap((sec) => sec.fields).map((f) => [f.key, new Set(f.options.map((o) => o.key).filter(Boolean))])));
   // pole, w którym ktoś opisuje dla AI, jak ma wyglądać: wtedy bez „Stałej wartości” (wzajemnie się wykluczają)
   const [describing, setDescribing] = useState<string | null>(null);
-  const groups = (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => type !== "object" || !!object) }));
+  const groups = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => type !== "object" || !!object) }));
   const [deletingSection, setDeletingSection] = useState<number | null>(null);
   const [preview, setPreview] = useState<Values>(() => initialValues(form));
   const editing = sel?.kind === "field" && form.sections[sel.pos.s]?.fields[sel.pos.f] ? { pos: sel.pos, field: form.sections[sel.pos.s]!.fields[sel.pos.f]! } : null;
@@ -477,8 +506,13 @@ export function FormBuilder({
   const problemAt = (pos: Pos) => found.filter((p) => p.pos.s === pos.s && p.pos.f === pos.f).map((p) => t(`form.problem.${p.code}`));
 
   const defaultLabel = (type: FieldType) => t(type === "object" ? "form.type.object" : "form.field.default_label");
+  /** Nowe pole: w obiekcie domyślnie niewymagane i bez flag. */
+  const create = (type: FieldType): FormField => {
+    const field = newField(form, type, defaultLabel(type), t("form.column.default", { n: 1 }));
+    return record ? { ...field, required: false, unique: false, filterable: false, ref_object: "" } : field;
+  };
   const addAt = (type: FieldType, s: number, index: number) => {
-    const next = insertField(form, s, index, newField(form, type, defaultLabel(type), t("form.column.default", { n: 1 })));
+    const next = insertField(form, s, index, create(type));
     if (next === form) return;
     onChange(next);
   };
@@ -516,9 +550,11 @@ export function FormBuilder({
     setDrag(null);
     const cols = form.sections[s]?.columns ?? 2;
     if (!isFieldDrag(current)) return;
+    // obiekt nie ma pustych linii, więc upuszczenie w kolumnie dokłada pole na koniec sekcji
+    if (record) return dropAt(s, form.sections[s]?.fields.length ?? 0);
     let base = form;
     let field: FormField | undefined;
-    if (current.kind === "new") field = newField(form, current.type, defaultLabel(current.type), t("form.column.default", { n: 1 }));
+    if (current.kind === "new") field = create(current.type);
     else {
       field = form.sections[current.from.s]?.fields[current.from.f];
       base = removeField(form, current.from);
@@ -571,6 +607,26 @@ export function FormBuilder({
   );
 
   /** Ustawienia pola: w oknie otwieranym ikoną ołówka na elemencie (edycja elementu na kanwie jest wyjątkiem od podwidoków). */
+  const recordSettings = (pos: Pos, field: FormField, mode: RecordMode) => (
+    <div className="space-y-4">
+      {mode.error?.(field) && (
+        <p role="alert" className="text-sm text-danger">
+          {mode.error(field)}
+        </p>
+      )}
+      <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required error={field.label.trim() ? undefined : t("form.problem.label")} />
+      {mode.settings(field, (patch) => onChange(updateField(form, pos, patch)))}
+      {OPTION_TYPES.includes(field.type) && <OptionsEditor options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
+      {problemAt(pos)
+        .filter((m) => m !== t("form.problem.label"))
+        .map((m) => (
+          <p key={m} role="alert" className="text-xs text-danger">
+            {m}
+          </p>
+        ))}
+    </div>
+  );
+
   const fieldSettings = (pos: Pos, field: FormField) => (
     <div className="grid gap-3 md:grid-cols-2">
       <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
@@ -750,7 +806,9 @@ export function FormBuilder({
       title={t("form.canvas")}
       actions={<><Segmented label={t("form.mode")} value={mode} onChange={(m) => { setMode(m); if (m === "preview") setPreview(initialValues(form)); }} options={[{ value: "edit", label: t("form.mode.edit") }, ...(review ? [{ value: "sources" as const, label: t("form.mode.sources") }] : []), { value: "preview", label: t("form.mode.preview") }]} /></>}
     >
-      {mode === "preview" ? (
+      {mode === "preview" && record ? (
+        record.preview()
+      ) : mode === "preview" ? (
         <FormFill form={form} values={preview} onChange={setPreview} label={t("form.fill")} renderObject={object?.preview} />
       ) : mode === "sources" && review ? (
         sourcesView(review)
@@ -784,7 +842,7 @@ export function FormBuilder({
                   <input
                     type="text"
                     value={sec.title}
-                    maxLength={160}
+                    maxLength={record ? 80 : 160}
                     onFocus={() => setSel({ kind: "section", s })}
                     onChange={(e) => onChange(updateSection(form, s, { title: e.target.value }))}
                     placeholder={t("form.section", { n: s + 1 })}
@@ -832,6 +890,7 @@ export function FormBuilder({
                                 {f.required && f.type !== "boolean" && <span aria-hidden> *</span>}
                               </span>
                               {f.label && <span className="shrink-0 text-xs text-muted">{t(`form.type.${f.type}`)}</span>}
+                              {record?.detail?.(f)}
                             </button>
                             <span className="flex shrink-0 items-center gap-0.5">
                               {review && (isInput(f) || f.type === "object") && (
@@ -858,6 +917,7 @@ export function FormBuilder({
                               </button>
                             </span>
                           </div>
+                          {record?.error?.(f) && <p className="px-2 pt-0.5 text-xs text-danger">{record.error(f)}</p>}
                           {bad.filter((m) => m !== t("form.problem.label")).map((m) => (
                             <p key={m} role="alert" className="px-2 pt-0.5 text-xs text-danger">
                               {m}
@@ -908,17 +968,19 @@ export function FormBuilder({
           kicker={t(`form.type.${editing.field.type}`)}
           title={editing.field.label || t(`form.type.${editing.field.type}`)}
           actions={
-            <Switch
-              checked={advanced}
-              onChange={(on) => {
-                setAdvanced(on);
-                saveAdvanced(on);
-              }}
-              label={t("form.advanced")}
-            />
+            record ? undefined : (
+              <Switch
+                checked={advanced}
+                onChange={(on) => {
+                  setAdvanced(on);
+                  saveAdvanced(on);
+                }}
+                label={t("form.advanced")}
+              />
+            )
           }
         >
-          {fieldSettings(editing.pos, editing.field)}
+          {record ? recordSettings(editing.pos, editing.field, record) : fieldSettings(editing.pos, editing.field)}
         </Modal>
       )}
       <ConfirmDialog

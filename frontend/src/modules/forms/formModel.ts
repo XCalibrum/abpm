@@ -6,7 +6,7 @@
 
 import { pruneFilter, toFilterTree, type FilterGroup } from "@/modules/design_system/filterExpr";
 
-export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "table" | "status" | "amount" | "data" | "json" | "object";
+export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file";
 /** Pola wyniku tylko do odczytu: status (etykieta i kolor), kwota (waluta w `unit`), dane (pary klucz i wartość), JSON. */
 export const RESULT_TYPES: FieldType[] = ["status", "amount", "data", "json"];
 
@@ -75,6 +75,13 @@ export interface FormField {
   /** `part = data` albo `tool_response`, a także `source = input`: ścieżka w danych (`a.b.0.c`) i operacja narzędzia */
   path?: string;
   operation?: string;
+  /** tylko pola obiektu (kreator w trybie `record`): flagi, cel odwołania, ręczny ApiName i znacznik pola już zapisanego */
+  unique?: boolean;
+  filterable?: boolean;
+  confidential?: boolean;
+  ref_object?: string;
+  api_key?: string;
+  saved?: boolean;
 }
 
 export type Row = Record<string, string>;
@@ -236,7 +243,7 @@ export function duplicateField(form: Form, pos: Pos, copyLabel: string): Form {
   const field = form.sections[pos.s]?.fields[pos.f];
   if (!field) return form;
   const label = `${field.label} ${copyLabel}`.trim();
-  return insertField(form, pos.s, pos.f + 1, { ...field, label, key: uniqueKey(form, label), options: field.options.map((o) => ({ ...o, key: "" })) });
+  return insertField(form, pos.s, pos.f + 1, { ...field, label, key: uniqueKey(form, label), saved: undefined, api_key: undefined, options: field.options.map((o) => ({ ...o, key: "" })) });
 }
 
 export const addSection = (form: Form): Form => insertSection(form, form.sections.length);
@@ -263,7 +270,7 @@ export function removeSection(form: Form, s: number): Form {
   return { ...form, sections: sections.length > 0 ? sections : [{ title: "", fields: [] }] };
 }
 
-export type ProblemCode = "label" | "options" | "duplicate_options" | "columns" | "no_source";
+export type ProblemCode = "label" | "options" | "duplicate_options" | "columns" | "no_source" | "ref";
 export interface Problem {
   pos: Pos;
   code: ProblemCode;
@@ -277,6 +284,7 @@ export function problems(form: Form): Problem[] {
       const pos = { s, f };
       if (!field.label.trim() && field.type !== "spacer") out.push({ pos, code: "label" });
       if (field.type === "table" && field.source !== "step" && !(field.columns ?? []).some((c) => c.label.trim())) out.push({ pos, code: "columns" });
+      if (field.type === "reference" && !field.ref_object) out.push({ pos, code: "ref" });
       if (lacksSource(form, field)) out.push({ pos, code: "no_source" });
       if (OPTION_TYPES.includes(field.type)) {
         const opts = resolveOptions(field.options.filter((o) => o.label.trim()).map((o) => ({ ...o, label: o.label.trim() })));

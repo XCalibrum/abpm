@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.23.0 — 2026-12-08
+- `FormBuilder` w trybie pól obiektu (`record`, typ `RecordMode`): paleta z polami „Odwołanie” i „Plik”, własne ustawienia i podgląd.
+
 ## 0.22.0 — 2026-12-07
 - Element „Obiekt” w palecie (grupa Dane), ustawienia i podgląd dostarcza edytor kroku (`object`, `renderObject`). Przełącznik „Tylko do odczytu” przeniesiony z płótna do ustawień kroku.
 

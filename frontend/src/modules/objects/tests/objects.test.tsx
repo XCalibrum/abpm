@@ -15,6 +15,18 @@ const DETAIL = {
   ],
 };
 
+/** Pole z palety kreatora i jego okno ustawień z wpisaną etykietą. */
+async function addField(user: ReturnType<typeof userEvent.setup>, type: string, label: string) {
+  await user.click(await screen.findByRole("button", { name: `Dodaj pole: ${type}` }));
+  const edit = screen.getAllByRole("button", { name: "Edytuj pole" });
+  await user.click(edit[edit.length - 1]!);
+  const dialog = await screen.findByRole("dialog");
+  const input = within(dialog).getByLabelText(/^Etykieta/);
+  await user.clear(input);
+  await user.type(input, label);
+  return dialog;
+}
+
 describe("Obiekty", () => {
   it("lista pokazuje obiekty z liczbą pól i wersją", async () => {
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /objects": () => ({ json: { items: [KLIENT], total: 1 } }) });
@@ -40,11 +52,9 @@ describe("Obiekty", () => {
     await user.type(api, "customer");
     await user.type(screen.getByLabelText(/^Nazwa \*/), " 2");
     expect(api).toHaveValue("customer");
-    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "Nazwa firmy");
+    const dialog = await addField(user, "Tekst", "Nazwa firmy");
     expect(within(dialog).getByLabelText("ApiName")).toHaveValue("nazwa_firmy");
-    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ key: "customer", fields: [{ key: "", label: "Nazwa firmy" }] }));
     localStorage.removeItem("abpm.advanced");
@@ -83,7 +93,7 @@ describe("Obiekty", () => {
     await waitFor(() => expect(restored).toBe(true));
   });
 
-  it("nowy obiekt: pole dodaje się w oknie, z nową sekcją i opcjami wyboru, a zapis wysyła je razem", async () => {
+  it("nowy obiekt: pole z palety kreatora, opcje i nazwa sekcji, a zapis wysyła je razem", async () => {
     const user = userEvent.setup();
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
@@ -92,26 +102,15 @@ describe("Obiekty", () => {
     });
     renderApp(<App />, { route: "/config/objects/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Klient");
-    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(screen.getByRole("button", { name: "Gotowe" })).toBeDisabled();
-    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "Segment");
-    await user.click(within(dialog).getByRole("radio", { name: "Wybór" }));
-    expect(screen.getByRole("button", { name: "Gotowe" })).toBeDisabled();
-    await user.click(within(dialog).getByRole("button", { name: "Dodaj opcję" }));
-    await user.type(within(dialog).getByLabelText("Etykieta opcji 1"), "Bardzo wysoki");
-    expect(within(dialog).getByLabelText("Klucz opcji 1")).toHaveTextContent("bardzo_wysoki");
-    await user.click(within(dialog).getByRole("button", { name: "Dodaj opcję" }));
-    await user.type(within(dialog).getByLabelText("Etykieta opcji 2"), "Bardzo  wysoki!");
-    expect(within(dialog).getByLabelText("Klucz opcji 2")).toHaveTextContent("bardzo_wysoki_2");
-    await user.click(within(dialog).getByRole("radio", { name: "Nowa sekcja…" }));
-    await user.type(within(dialog).getByLabelText("Nazwa sekcji"), "Dane handlowe");
+    await user.type(screen.getByLabelText("Nazwa sekcji 1"), "Dane handlowe");
+    const dialog = await addField(user, "Wybór jednej opcji", "Segment");
+    await user.type(within(dialog).getByLabelText("Opcja 1"), "Bardzo wysoki");
+    await user.type(within(dialog).getByLabelText("Opcja 2"), "Niski");
     await user.click(within(dialog).getByRole("switch", { name: "Filtrowalne" }));
-    await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("region", { name: "Dane handlowe" })).toHaveTextContent("Segment");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "", label: "Bardzo wysoki" }, { key: "", label: "Bardzo  wysoki!" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1 }] }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "bardzo_wysoki", label: "Bardzo wysoki" }, { key: "niski", label: "Niski" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1 }] }));
   });
 
   it("pole poufne: wyłącza unikalne i filtrowalne, zapis wysyła confidential", async () => {
@@ -123,16 +122,14 @@ describe("Obiekty", () => {
     });
     renderApp(<App />, { route: "/config/objects/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Osoba");
-    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "PESEL");
+    const dialog = await addField(user, "Tekst", "PESEL");
     await user.click(within(dialog).getByRole("switch", { name: "Filtrowalne" }));
     await user.click(within(dialog).getByRole("switch", { name: "Poufne" }));
     expect(within(dialog).getByRole("switch", { name: "Filtrowalne" })).toBeDisabled();
     expect(within(dialog).getByRole("switch", { name: "Filtrowalne" })).toHaveAttribute("aria-checked", "false");
     expect(within(dialog).getByRole("switch", { name: "Unikalne" })).toBeDisabled();
     expect(within(dialog).getByText(/Agent dostaje \[POUFNE\]/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { fields: unknown[] }).fields[0]).toMatchObject({ label: "PESEL", confidential: true, unique: false, filterable: false }));
   });
@@ -165,16 +162,16 @@ describe("Obiekty", () => {
       "PUT /objects/o1": () => ({ json: DETAIL }),
     });
     renderApp(<App />, { route: "/config/objects/o1" });
-    const dane = await screen.findByRole("region", { name: "Dane" });
+    const dane = (await screen.findByLabelText("Nazwa sekcji 1")).closest("section")!;
     expect(within(dane).getByText("Kolumny: 2")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" }));
-    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę w sekcji 1" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę w sekcji 1" }));
     expect(within(dane).getByText("Kolumny: 4")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dodaj kolumnę w sekcji 1" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Dodaj sekcję" }));
-    expect(screen.getByRole("region", { name: "Sekcja 2" })).toHaveTextContent("Upuść tu pole");
+    await user.type(screen.getByLabelText("Nazwa sekcji 2"), "Kontakt");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ sections: [{ title: "Dane", columns: 4 }, { title: "Sekcja 2", columns: 1 }] }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ sections: [{ title: "Dane", columns: 4 }, { title: "Kontakt", columns: 1 }] }));
   });
 
   it("edycja wczytuje pola w sekcjach, zmiana nazwy sekcji dotyczy jej pól, a błąd typu z serwera pokazuje się przy polu", async () => {
@@ -186,20 +183,18 @@ describe("Obiekty", () => {
     });
     renderApp(<App />, { route: "/config/objects/o1" });
     const section = await screen.findByRole("region", { name: "Podstawy" });
-    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Zmień nazwę sekcji: Podstawy" }));
-    const rename = await screen.findByRole("dialog");
-    await user.clear(within(rename).getByLabelText("Nazwa sekcji"));
-    await user.type(within(rename).getByLabelText("Nazwa sekcji"), "Dane firmy");
-    await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    expect(screen.getByRole("region", { name: "Dane firmy" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Pole: Nazwa" }));
+    expect(section).toHaveTextContent("Nazwa");
+    expect(section).toHaveTextContent("Segment");
+    await user.clear(screen.getByLabelText("Nazwa sekcji 1"));
+    await user.type(screen.getByLabelText("Nazwa sekcji 1"), "Dane firmy");
+    await user.click(screen.getAllByRole("button", { name: "Edytuj pole" })[0]!);
     await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Data" }));
-    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     expect((await screen.findAllByText(/nie można zmienić/)).length).toBeGreaterThan(0);
-    const body = calls.find((c) => c.method === "PUT")?.body as { fields: { section: string; type: string }[] };
+    const body = calls.find((c) => c.method === "PUT")?.body as { fields: { key: string; section: string; type: string }[] };
     expect(body.fields.every((f) => f.section === "Dane firmy")).toBe(true);
+    expect(body.fields.map((f) => f.key)).toEqual(["nazwa", "segment"]);
     expect(body.fields[0]?.type).toBe("date");
   });
 });

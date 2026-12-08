@@ -10,10 +10,10 @@ from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, 
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Audited, Foldered, Owned, new_id
+from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
-class TriggerService(Audited, Owned, Foldered, Base):
+class TriggerService(Audited, Owned, Shared, Foldered, Base):
     """Źródło zdarzeń: ``webhook``, ``soap``, ``kafka`` albo ``rabbitmq`` publikuje zdarzenie o nazwie ``event_name``,
     które uruchamia procesy z bloczkiem startowym „Zdarzenie” o tej nazwie. ``schedule`` (bez nazwy zdarzenia)
     uruchamia wskazane procesy według wyrażenia cron: ``config = {cron, processes: [{process_id, params}]}``."""

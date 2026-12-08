@@ -23,7 +23,8 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFa
 from app.core.text import contains
 from modules import audit
 from modules.credentials.models import Credential
-from modules.identity import Principal, new_id
+from modules.identity import Principal, access, new_id
+from modules.identity import library as shared
 
 MAX_SECRET = 8192
 MAX_NAME = 120
@@ -169,6 +170,7 @@ def to_dict(cred: Credential) -> dict[str, Any]:
         "name": cred.name,
         "kind": cred.kind,
         "folder_id": cred.folder_id,
+        **access.sharing(cred),
         "meta": cred.meta,
         "has_secret": bool(cred.ciphertext),
         "created_at": cred.created_at.isoformat(),
@@ -301,9 +303,17 @@ async def delete(
 
 
 async def search(
-    s: AsyncSession, q: str = "", kind: str | None = None, limit: int = 20, offset: int = 0
+    s: AsyncSession,
+    q: str = "",
+    kind: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    actor: Principal | None = None,
+    scope: str = "all",
 ) -> tuple[list[Credential], int]:
     stmt = select(Credential)
+    if actor is not None:
+        stmt = shared.apply_filters(stmt, Credential, actor, scope=scope)
     if q.strip():
         stmt = stmt.where(contains(Credential.name, q))
     if kind:

@@ -14,13 +14,12 @@ export function ServicesPage() {
       base={SERVICES}
       scope="services"
       transfer="service"
-      visibility={false}
       title={t("nav.services")}
       emptyIcon={Plug}
       emptyText={t("empty.services")}
       searchLabel={t("svc.search")}
       newItem={{ to: `${SERVICES}/new`, label: t("svc.add") }}
-      fetchItems={() => api<Page<ServiceItem>>("/services?limit=100").then((r) => r.items)}
+      fetchItems={(scope) => api<Page<ServiceItem>>(`/services?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}
       idOf={(s) => s.id}
       nameOf={(s) => s.name}
       folderOf={(s) => s.folder_id}
@@ -33,8 +32,8 @@ export function ServicesPage() {
           subtitle={hostOf(s.base_url)}
           dnd={dnd}
           audit={s}
-          actionCount={2}
-          action={<TileActions editTo={`${SERVICES}/${s.id}`} name={s.name} deletePath={`/services/${s.id}`} deleteTitle={t("svc.delete_title")} deleteMessage={t("svc.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          actionCount={3}
+          action={<TileActions sharing={{ visibility: s.visibility, path: `/services/${s.id}`, onChanged: reload }} editTo={`${SERVICES}/${s.id}`} name={s.name} deletePath={`/services/${s.id}`} deleteTitle={t("svc.delete_title")} deleteMessage={t("svc.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <EnvironmentBadge key="env" environment={s.settings.mock ? "local" : s.settings.active_environment} />,
             <>

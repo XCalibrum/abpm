@@ -24,14 +24,16 @@ MAX_TEST_CHARS = 4000
 _PERM = identity.Permission.SERVICE_MANAGE
 
 
-async def _check_credential(s: AsyncSession, cred_id: str | None) -> None:
+async def _check_credential(
+    s: AsyncSession, actor: identity.Principal, cred_id: str | None
+) -> None:
     """Agent wskazuje tylko istniejące poświadczenie; przy pomyłce dostaje listę (id, nazwa)."""
     if not cred_id:
         return
     try:
-        await credentials.get(s, cred_id)
+        identity.access.ensure_view(actor, await credentials.get(s, cred_id), "poświadczenie")
     except DomainError:
-        rows, _ = await credentials.search(s, limit=50)
+        rows, _ = await credentials.search(s, limit=50, actor=actor)
         known = ", ".join(f"{c.id} ({c.name})" for c in rows) or "brak"
         raise DomainError(
             "builder.unknown_credential",
@@ -54,7 +56,7 @@ def write_tools(
             actor = await actor_for(s, grant, _PERM)
             await ensure_quota(s, grant)
             cred_id = args.get("credential_id") or None
-            await _check_credential(s, cred_id)
+            await _check_credential(s, actor, cred_id)
             text, url = args.get("openapi_text"), args.get("openapi_url")
             broker = args.get("broker")
             if broker is not None and not isinstance(broker, dict):
@@ -104,6 +106,8 @@ def write_tools(
             await ensure_quota(s, grant)
             op = parse(services.OperationDef, args.get("operation"), f"operacja {name}")
             try:
+                current = await services.get(s, svc_id)
+                identity.access.ensure_edit(actor, current, "usługa")
                 fn = services.add_operation if new else services.update_operation
                 svc = await fn(s, svc_id, actor, name, op)
             except DomainError as exc:
@@ -128,8 +132,9 @@ def write_tools(
         if not isinstance(call_args, dict):
             raise DomainError("builder.bad_args", "args to obiekt {parametr: wartość}.")
         async with sessionmaker() as s:
-            await actor_for(s, grant, _PERM)
+            actor = await actor_for(s, grant, _PERM)
             svc = await services.get(s, svc_id)
+            identity.access.ensure_view(actor, svc, "usługa")
             op = services.operations_of(svc).get(name)
             if op is None:
                 raise DomainError(

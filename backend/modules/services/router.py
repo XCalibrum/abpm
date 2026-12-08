@@ -11,12 +11,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.deps import db_session, get_container, page_params
-from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
-from modules.identity.deps import require
+from modules.identity import (
+    Permission,
+    Principal,
+    ResourceMeta,
+    audited_route,
+    move_to_folder,
+)
+from modules.identity.deps import require, resource_guard
 from modules.services import OperationDef, catalog, templates
 from modules.services.models import Service
 
-router = APIRouter(prefix="/services", tags=["services"], route_class=audited_route(Service))
+router = APIRouter(
+    prefix="/services",
+    tags=["services"],
+    route_class=audited_route(Service),
+    dependencies=[Depends(resource_guard(Service, "svc_id", "usługa", use=("test", "call")))],
+)
 manage = require(Permission.SERVICE_MANAGE)
 MAX_TEXT = 2_100_000
 
@@ -171,11 +182,12 @@ async def list_services(
     limit: int = 50,
     offset: int = 0,
     folder_id: str | None = None,
-    _: Principal = Depends(manage),
+    scope: str = "all",
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
-    rows, total = await catalog.search(s, q[:100], limit, offset, folder_id)
+    rows, total = await catalog.search(s, q[:100], limit, offset, folder_id, actor=p, scope=scope)
     return {"items": [catalog.to_dict(r) for r in rows], "total": total}
 
 
@@ -218,11 +230,11 @@ async def get_service(
 @router.patch("/{svc_id}/meta")
 async def service_meta(
     svc_id: str,
-    body: FolderMeta,
+    body: ResourceMeta,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Folder usługi (przeciągnięcie kafelka)."""
+    """Folder usługi (przeciągnięcie kafelka) i widoczność."""
     svc = await catalog.get(s, svc_id)
     await move_to_folder(s, p, svc, body)
     await s.commit()

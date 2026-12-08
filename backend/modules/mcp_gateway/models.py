@@ -10,7 +10,7 @@ from sqlalchemy import JSON, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Audited, Foldered, Owned, new_id
+from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
 class McpGrant(Base):
@@ -33,7 +33,7 @@ class McpGrant(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
-class McpServer(Audited, Owned, Foldered, Base):
+class McpServer(Audited, Owned, Shared, Foldered, Base):
     """Zewnętrzny serwer MCP: polecenie (stdio) albo adres (HTTP); narzędzia z ostatniego wykrycia."""
 
     __tablename__ = "mcp_servers"

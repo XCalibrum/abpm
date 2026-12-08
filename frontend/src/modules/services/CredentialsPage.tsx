@@ -16,13 +16,12 @@ export function CredentialsPage() {
     <FolderView<Credential>
       base={BASE}
       scope="credentials"
-      visibility={false}
       title={t("nav.credentials")}
       emptyIcon={KeyRound}
       emptyText={t("empty.credentials")}
       searchLabel={t("cred.search")}
       newItem={{ to: `${BASE}/new`, label: t("cred.add") }}
-      fetchItems={() => api<Page<Credential>>("/credentials?limit=100").then((r) => r.items)}
+      fetchItems={(scope) => api<Page<Credential>>(`/credentials?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}
       idOf={(c) => c.id}
       nameOf={(c) => c.name}
       folderOf={(c) => c.folder_id}
@@ -35,8 +34,8 @@ export function CredentialsPage() {
           subtitle={t(`cred.kind.${c.kind}`)}
           dnd={dnd}
           audit={c}
-          actionCount={2}
-          action={<TileActions editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
+          actionCount={3}
+          action={<TileActions sharing={{ visibility: c.visibility, path: `/credentials/${c.id}`, onChanged: reload }} editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <span key="usage" title={c.used_by?.join(", ") || t("cred.unused")}>
               {c.used_by?.length ? `${t("cred.used_by")}: ${c.used_by.join(", ")}` : t("cred.unused")}

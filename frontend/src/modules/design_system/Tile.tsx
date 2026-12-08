@@ -32,7 +32,7 @@ export interface DragItem {
   id: string;
 }
 /** Wolne miejsce z prawej strony kafelka na przyciski akcji (nazwa nigdy pod nimi). */
-const ACTION_PAD = { 1: "pr-[4.5rem]", 2: "pr-[6.75rem]", 3: "pr-[10.5rem]" } as const;
+const ACTION_PAD = { 1: "pr-[4.5rem]", 2: "pr-[6.75rem]", 3: "pr-[10.5rem]", 4: "pr-[11rem]" } as const;
 const DRAG_TYPE = "application/x-abpm-item";
 
 /** Przeciąganie kafelków: ``item`` — co ten kafelek niesie; ``onDropItem`` — kafelek przyjmuje upuszczone elementy. */
@@ -47,7 +47,7 @@ export interface TileDnd {
  * `variant="folder"` — kafelek folderu: kreskowana ramka i tło płycej szare, żeby na pierwszy rzut oka
  * odróżniał się od elementów (AGENT-COMMON §7: katalog bez wyjaśnień).
  */
-export function Tile({ to, mark, title, subtitle, meta, action, actionCount = 1, dnd, audit, variant = "item", markTop = false }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; /** ile przycisków w `action` — tyle miejsca nad nazwą zostaje wolne */ actionCount?: 1 | 2 | 3; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean }) {
+export function Tile({ to, mark, title, subtitle, meta, action, actionCount = 1, dnd, audit, variant = "item", markTop = false }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; /** ile przycisków w `action` — tyle miejsca nad nazwą zostaje wolne */ actionCount?: 1 | 2 | 3 | 4; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean }) {
   const [over, setOver] = useState(false);
   const onDragStart = (e: DragEvent) => {
     if (!dnd?.item) return;

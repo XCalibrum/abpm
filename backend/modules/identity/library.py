@@ -94,9 +94,19 @@ class FolderMeta(BaseModel):
     clear_folder: bool = False
 
 
+class ResourceMeta(FolderMeta):
+    """``PATCH …/meta`` zasobów z folderem i widocznością (usługi, poświadczenia, serwery MCP, wyzwalacze)."""
+
+    visibility: access.Visibility | None = None
+
+
 async def move_to_folder(s: AsyncSession, p: Principal, resource: Any, body: FolderMeta) -> None:
     await set_meta(
-        s, p, resource, folder_id=None if body.clear_folder else (body.folder_id or False)
+        s,
+        p,
+        resource,
+        folder_id=None if body.clear_folder else (body.folder_id or False),
+        visibility=getattr(body, "visibility", None),
     )
 
 

@@ -10,10 +10,10 @@ from sqlalchemy import JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Audited, Foldered, Owned, new_id
+from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
-class Credential(Audited, Owned, Foldered, Base):
+class Credential(Audited, Owned, Shared, Foldered, Base):
     __tablename__ = "credentials"
     folder_scope = "credentials"
 

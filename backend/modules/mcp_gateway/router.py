@@ -9,16 +9,28 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, get_container
 from modules import services
-from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
-from modules.identity.deps import current_user, require
+from modules.identity import (
+    Permission,
+    Principal,
+    ResourceMeta,
+    access,
+    audited_route,
+    move_to_folder,
+)
+from modules.identity.deps import current_user, require, resource_guard
 from modules.mcp_gateway import catalog, external, grants, importer, interchange, server
 from modules.mcp_gateway.models import McpServer
 
-router = APIRouter(tags=["mcp"], route_class=audited_route(McpServer))
+router = APIRouter(
+    tags=["mcp"],
+    route_class=audited_route(McpServer),
+    dependencies=[Depends(resource_guard(McpServer, "server_id", "serwer MCP"))],
+)
 manage = require(Permission.MCP_MANAGE)
 MAX_BODY = 500_000
 
@@ -73,13 +85,13 @@ async def tool_services(
     ids: str = "",
     limit: int = 20,
     offset: int = 0,
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Usługi z narzędziami do wyboru przez agenta (strona, folder, nazwa) — bez wczytywania wszystkich narzędzi."""
     limit, offset = max(1, min(limit, 100)), max(0, offset)
     rows, total = await services.search(
-        s, q[:100], limit, offset, folder_id, [x for x in ids.split(",") if x][:200]
+        s, q[:100], limit, offset, folder_id, [x for x in ids.split(",") if x][:200], actor=p
     )
     counts = {
         svc.id: sum(1 for op in services.operations_of(svc).values() if op.enabled) for svc in rows
@@ -97,7 +109,7 @@ async def tool_services(
 async def tools_catalog(
     request: Request,
     service_id: str | None = None,
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Narzędzia XBPM do wyboru przy budowie agenta (z usług) + adres serwera MCP.
@@ -105,6 +117,10 @@ async def tools_catalog(
     ``service_id`` zawęża do jednej usługi (wybieranie w oknie przy dużej liczbie usług).
     """
     tools = await catalog.list_tools(s)
+    visible = access.visible_clause(services.Service, p)
+    if visible is not None:
+        allowed = set(await s.scalars(select(services.Service.id).where(visible)))
+        tools = [t for t in tools if t.ref.service_id in allowed]
     if service_id:
         tools = [t for t in tools if t.ref.service_id == service_id]
     builtins = [
@@ -135,12 +151,20 @@ async def list_servers(
     ids: str = "",
     limit: int = 200,
     offset: int = 0,
-    _: Principal = Depends(manage),
+    scope: str = "all",
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = max(1, min(limit, 200)), max(0, offset)
     rows, total = await external.search_servers(
-        s, q[:100], folder_id, limit, offset, [x for x in ids.split(",") if x][:200]
+        s,
+        q[:100],
+        folder_id,
+        limit,
+        offset,
+        [x for x in ids.split(",") if x][:200],
+        actor=p,
+        scope=scope,
     )
     return {"items": [external.to_dict(x) for x in rows], "total": total}
 
@@ -192,12 +216,12 @@ class ImportIn(BaseModel):
 async def import_preview(
     body: ImportIn,
     request: Request,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Podgląd importu: serwery, kolizje nazw, brakujące sekrety. Nic nie zapisuje ani nie uruchamia."""
     policy = get_container(request).services.http.policy
-    return await importer.preview(s, interchange.load(body.text), policy)
+    return await importer.preview(s, p, interchange.load(body.text), policy)
 
 
 @router.post("/mcp/servers/import", status_code=201)
@@ -239,11 +263,11 @@ async def export_servers(
 @router.patch("/mcp/servers/{server_id}/meta")
 async def server_meta(
     server_id: str,
-    body: FolderMeta,
+    body: ResourceMeta,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Folder serwera MCP (przeciągnięcie kafelka)."""
+    """Folder serwera MCP (przeciągnięcie kafelka) i widoczność."""
     srv = await external.get(s, server_id)
     await move_to_folder(s, p, srv, body)
     await s.commit()

@@ -24,6 +24,7 @@ from modules.agents.spec import (
 from modules.credentials import Credential
 from modules.identity import Principal, Role, User, access
 from modules.identity import library as shared
+from modules.services import Service
 
 ToolIndex = dict[tuple[str, str], mcp_gateway.ToolInfo]
 
@@ -148,6 +149,28 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
         raise ValidationFailed("Popraw narzędzia, serwery MCP i wiedzę skilla.", issues)
 
 
+async def _check_skill_access(
+    s: AsyncSession, actor: Principal, body: SkillIn, before: SkillIn | None = None
+) -> None:
+    """Skill dostaje tylko usługi, serwery MCP i wiedzę widoczne dla zapisującego."""
+    for model, field, now, old in (
+        (
+            Service,
+            "tools",
+            [t.service_id for t in body.tools],
+            [t.service_id for t in before.tools] if before else [],
+        ),
+        (
+            mcp_gateway.McpServer,
+            "mcp_servers",
+            body.mcp_servers,
+            before.mcp_servers if before else [],
+        ),
+        (LibraryKnowledge, "knowledge", body.knowledge, before.knowledge if before else []),
+    ):
+        await access.ensure_usable(s, actor, model, now, field, old)
+
+
 async def list_skills(
     s: AsyncSession,
     actor: Principal | None = None,
@@ -202,6 +225,7 @@ def check_builder(actor: Principal, scopes: list[str], before: list[str] | None 
 async def create_skill(s: AsyncSession, actor: Principal, body: SkillIn) -> LibrarySkill:
     check_builder(actor, list(body.builder))
     await _check_skill(s, body)
+    await _check_skill_access(s, actor, body)
     data = body.model_dump()
     skill = LibrarySkill(**data, owner_id=actor.user_id)
     s.add(skill)
@@ -216,6 +240,7 @@ async def update_skill(
     skill = await get_skill(s, skill_id)
     check_builder(actor, list(body.builder), list(skill.builder or []))
     await _check_skill(s, body, skill.id)
+    await _check_skill_access(s, actor, body, as_skill_in(skill))
     for key, value in body.model_dump().items():
         setattr(skill, key, value)
     _audit(s, actor, "skill.update", "skill", skill.id, skill.name)
@@ -346,10 +371,33 @@ async def get_knowledge(s: AsyncSession, item_id: str) -> LibraryKnowledge:
     return item
 
 
+async def _check_knowledge_access(
+    s: AsyncSession, actor: Principal, body: KnowledgeIn, before: LibraryKnowledge | None = None
+) -> None:
+    """Źródło wiedzy korzysta tylko z poświadczenia i serwera MCP widocznych dla zapisującego."""
+    await access.ensure_usable(
+        s,
+        actor,
+        Credential,
+        [body.credential_id],
+        "credential_id",
+        [before.credential_id] if before else [],
+    )
+    await access.ensure_usable(
+        s,
+        actor,
+        mcp_gateway.McpServer,
+        [body.config.mcp_server_id if body.config else None],
+        "config.mcp_server_id",
+        [(before.config or {}).get("mcp_server_id")] if before else [],
+    )
+
+
 async def create_knowledge(
     s: AsyncSession, actor: Principal, body: KnowledgeIn
 ) -> LibraryKnowledge:
     await _check_knowledge_credential(s, body)
+    await _check_knowledge_access(s, actor, body)
     data = body.model_dump()
     data["config"] = (body.config or KnowledgeConfig()).model_dump()
     item = LibraryKnowledge(**data, owner_id=actor.user_id)
@@ -369,6 +417,7 @@ async def update_knowledge(
             "Rodzaju zapisanego źródła nie da się zmienić. Utwórz nowe źródło.",
         )
     await _check_knowledge_credential(s, body)
+    await _check_knowledge_access(s, actor, body, item)
     data = body.model_dump()
     if body.config is None:
         del data["config"]

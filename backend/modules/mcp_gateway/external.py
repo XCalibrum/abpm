@@ -34,7 +34,8 @@ from app.core.redaction import redact
 from app.version import VERSION
 from modules import audit
 from modules.credentials import Credential
-from modules.identity import Folder, Principal
+from modules.identity import Folder, Principal, access
+from modules.identity import library as shared
 from modules.mcp_gateway.models import McpServer
 from modules.services import ServiceGateway
 
@@ -370,6 +371,7 @@ def to_dict(server: McpServer) -> dict[str, Any]:
         "url": server.url,
         "credential_id": server.credential_id,
         "folder_id": server.folder_id,
+        **access.sharing(server),
         "tools": server.tools,
         "discovered_at": server.discovered_at.isoformat() if server.discovered_at else None,
         "last_error": server.last_error,
@@ -433,6 +435,7 @@ async def create(
             "Wybrane poświadczenie nie istnieje.",
             [Issue("mcp.credential", "Wybierz poświadczenie z listy.", "credential_id")],
         )
+    await access.ensure_usable(s, actor, Credential, [credential_id], "credential_id")
     server = McpServer(
         name=clean,
         transport=transport,
@@ -494,6 +497,9 @@ async def update(
             "Wybrane poświadczenie nie istnieje.",
             [Issue("mcp.credential", "Wybierz poświadczenie z listy.", "credential_id")],
         )
+    await access.ensure_usable(
+        s, actor, Credential, [credential_id], "credential_id", [server.credential_id]
+    )
     server.name = clean
     server.transport = transport
     server.command = command.strip() if transport == "stdio" and command else None
@@ -556,9 +562,13 @@ async def search_servers(
     limit: int = 200,
     offset: int = 0,
     ids: list[str] | None = None,
+    actor: Principal | None = None,
+    scope: str = "all",
 ) -> tuple[list[McpServer], int]:
     """Serwery MCP: nazwa zawiera ``q``, folder (``root`` = bez folderu), strona wyników."""
     stmt = select(McpServer)
+    if actor is not None:
+        stmt = shared.apply_filters(stmt, McpServer, actor, scope=scope)
     if ids:
         stmt = stmt.where(McpServer.id.in_(ids))
     if q.strip():

@@ -10,10 +10,10 @@ from sqlalchemy import JSON, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Audited, Foldered, Owned, new_id
+from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
-class Service(Audited, Owned, Foldered, Base):
+class Service(Audited, Owned, Shared, Foldered, Base):
     __tablename__ = "services"
     folder_scope = "services"
 

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import DomainError
 from modules import identity, mcp_gateway, triggers
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
+from modules.credentials import Credential
 
 TRIGGER_TOOLS = (
     "builder_list_triggers",
@@ -50,13 +51,25 @@ def _summary(svc: Any) -> dict[str, Any]:
     }
 
 
+async def _owned(s: AsyncSession, actor: identity.Principal, service_id: str) -> None:
+    """Zmiany i dziennik zdarzeń (odebrane dane) tylko dla właściciela usługi albo administratora."""
+    svc = await triggers.get(s, service_id)
+    identity.access.ensure_edit(actor, svc, "usługa wyzwalająca")
+
+
 def trigger_tools(
     sessionmaker: async_sessionmaker[AsyncSession],
 ) -> dict[str, mcp_gateway.BuiltinTool]:
     async def list_triggers(grant: mcp_gateway.Grant, _args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
-            return {"items": [_summary(svc) for svc in await triggers.list_services(s)]}
+            actor = await actor_for(s, grant, PERMISSION)
+            return {
+                "items": [
+                    _summary(svc)
+                    for svc in await triggers.list_services(s)
+                    if identity.access.can_view(actor, svc.owner_id, svc.visibility)
+                ]
+            }
 
     async def create_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         name, kind, event = (str(args.get(k) or "").strip() for k in ("name", "kind", "event_name"))
@@ -72,6 +85,9 @@ def trigger_tools(
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
             try:
+                await identity.access.ensure_usable(
+                    s, actor, Credential, [config.get("credential_id")], "config.credential_id"
+                )
                 svc, _token = await triggers.create(
                     s, actor, name=name, kind=kind, event_name=event, config=config, enabled=True
                 )
@@ -90,9 +106,10 @@ def trigger_tools(
         if not isinstance(service_id, str) or not service_id:
             raise DomainError("builder.bad_args", "Podaj id usługi wyzwalającej.")
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
             try:
+                await _owned(s, actor, service_id)
                 svc = await triggers.set_sample(s, service_id, args.get("sample"))
             except DomainError as exc:
                 await s.rollback()
@@ -106,8 +123,9 @@ def trigger_tools(
         if not isinstance(service_id, str) or not service_id or not isinstance(running, bool):
             raise DomainError("builder.bad_args", "Podaj id usługi i running (true albo false).")
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             try:
+                await _owned(s, actor, service_id)
                 svc = await triggers.set_enabled(s, service_id, running)
             except DomainError as exc:
                 await s.rollback()
@@ -124,9 +142,9 @@ def trigger_tools(
         statuses = [str(x) for x in status] if isinstance(status, list) else None
         limit = min(max(int(args.get("limit") or 20), 1), 100)
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             try:
-                await triggers.get(s, service_id)
+                await _owned(s, actor, service_id)
             except DomainError as exc:
                 raise explain(exc) from None
             items, total = await triggers.list_events(s, service_id, statuses, limit)
@@ -139,9 +157,9 @@ def trigger_tools(
         if ids is not None and not (isinstance(ids, list) and all(isinstance(x, str) for x in ids)):
             raise DomainError("builder.bad_args", "event_ids to lista identyfikatorów zdarzeń.")
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             try:
-                await triggers.get(s, service_id)
+                await _owned(s, actor, service_id)
             except DomainError as exc:
                 raise explain(exc) from None
             count = await triggers.queue_replay(s, service_id, ids or None)

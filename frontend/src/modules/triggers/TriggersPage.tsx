@@ -49,6 +49,7 @@ interface OAuthConfig {
 }
 export interface TriggerService extends AuditInfo {
   id: string;
+  visibility?: "private" | "public";
   name: string;
   kind: TriggerKind;
   event_name: string;
@@ -145,13 +146,12 @@ export function TriggersPage() {
       base={BASE}
       refreshMs={REFRESH_MS}
       scope="triggers"
-      visibility={false}
       title={t("nav.triggers")}
       emptyIcon={Zap}
       emptyText={t("empty.triggers")}
       searchLabel={t("trigger.search")}
       newItem={{ to: `${BASE}/new`, label: t("trigger.new") }}
-      fetchItems={() => api<{ items: TriggerService[] }>("/trigger-services").then((r) => r.items)}
+      fetchItems={(scope) => api<{ items: TriggerService[] }>(`/trigger-services${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
       idOf={(s) => s.id}
       nameOf={(s) => s.name}
       folderOf={(s) => s.folder_id}
@@ -164,8 +164,8 @@ export function TriggersPage() {
           subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { process: s.schedule?.processes.map((p) => p.name).join(", ") || t("trigger.schedule.no_process"), cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
-          actionCount={2}
-          action={<TileActions editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          actionCount={3}
+          action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           meta={[
             t(`trigger.kind.${s.kind}`),
             scheduled(s.kind) ? (

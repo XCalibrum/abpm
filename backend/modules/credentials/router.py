@@ -11,19 +11,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, get_container, page_params
 from modules.credentials import Credential, service
-from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
-from modules.identity.deps import require
+from modules.identity import (
+    Permission,
+    Principal,
+    ResourceMeta,
+    access,
+    audited_route,
+    move_to_folder,
+)
+from modules.identity.deps import require, resource_guard
 
 router = APIRouter(
-    prefix="/credentials", tags=["credentials"], route_class=audited_route(Credential)
+    prefix="/credentials",
+    tags=["credentials"],
+    route_class=audited_route(Credential),
+    dependencies=[Depends(resource_guard(Credential, "cred_id", "poświadczenie"))],
 )
 manage = require(Permission.CREDENTIAL_MANAGE)
 
 
-async def _with_usage(request: Request, s: AsyncSession, cred: Credential) -> dict[str, Any]:
+async def _with_usage(
+    request: Request, s: AsyncSession, cred: Credential, p: Principal
+) -> dict[str, Any]:
     used_by: list[str] = []
-    for check in get_container(request).credential_usage:
-        used_by.extend(await check(s, cred.id))
+    # nazwy miejsc użycia (mogą być prywatne) widzi tylko ten, kto może zmieniać poświadczenie
+    if access.can_edit(p, cred.owner_id):
+        for check in get_container(request).credential_usage:
+            used_by.extend(await check(s, cred.id))
     return {**service.to_dict(cred), "used_by": sorted(used_by)}
 
 
@@ -51,12 +65,13 @@ async def list_credentials(
     kind: str | None = None,
     limit: int = 50,
     offset: int = 0,
-    _: Principal = Depends(manage),
+    scope: str = "all",
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
-    rows, total = await service.search(s, q[:100], kind, limit, offset)
-    return {"items": [await _with_usage(request, s, c) for c in rows], "total": total}
+    rows, total = await service.search(s, q[:100], kind, limit, offset, actor=p, scope=scope)
+    return {"items": [await _with_usage(request, s, c, p) for c in rows], "total": total}
 
 
 @router.get("/kinds")
@@ -89,25 +104,25 @@ async def create_credential(
 async def get_credential(
     cred_id: str,
     request: Request,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    return await _with_usage(request, s, await service.get(s, cred_id))
+    return await _with_usage(request, s, await service.get(s, cred_id), p)
 
 
 @router.patch("/{cred_id}/meta")
 async def credential_meta(
     cred_id: str,
-    body: FolderMeta,
+    body: ResourceMeta,
     request: Request,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Folder poświadczenia (przeciągnięcie kafelka)."""
+    """Folder poświadczenia (przeciągnięcie kafelka) i widoczność."""
     cred = await service.get(s, cred_id)
     await move_to_folder(s, p, cred, body)
     await s.commit()
-    return await _with_usage(request, s, cred)
+    return await _with_usage(request, s, cred, p)
 
 
 @router.patch("/{cred_id}")

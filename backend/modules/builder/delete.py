@@ -89,6 +89,7 @@ def delete_tools(
         item_id = _str(args, "id")
 
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            identity.access.ensure_edit(actor, await services.get(s, item_id), "usługa")
             await services.delete_service(s, item_id, actor)
 
         return await remove(grant, P.SERVICE_MANAGE, "service", item_id, work, use_check="service")
@@ -97,6 +98,7 @@ def delete_tools(
         svc_id, name = _str(args, "service_id"), _str(args, "name")
 
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            identity.access.ensure_edit(actor, await services.get(s, svc_id), "usługa")
             await services.delete_operation(s, svc_id, actor, name)
 
         return await remove(
@@ -174,7 +176,9 @@ def delete_tools(
     async def delete_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         item_id = _str(args, "id")
 
-        async def work(s: AsyncSession, _actor: identity.Principal) -> None:
+        async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            svc = await triggers.get(s, item_id)
+            identity.access.ensure_edit(actor, svc, "usługa wyzwalająca")
             await triggers.delete_service(s, item_id)
 
         return await remove(grant, P.SERVICE_MANAGE, "trigger", item_id, work, use_check="trigger")

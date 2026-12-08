@@ -55,6 +55,7 @@ export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
 
 export interface Credential extends AuditInfo {
   id: string;
+  visibility?: "private" | "public";
   name: string;
   kind: CredentialKind;
   folder_id?: string | null;

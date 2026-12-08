@@ -18,7 +18,7 @@ from app.core.errors import Issue, NotFound, ValidationFailed
 from app.core.outbound import OutboundDenied, OutboundPolicy
 from modules import audit, credentials
 from modules.credentials import Credential
-from modules.identity import Principal
+from modules.identity import Principal, access
 from modules.mcp_gateway import external
 from modules.mcp_gateway.interchange import ServerDraft, parse, placeholder_name, render
 from modules.mcp_gateway.models import McpServer
@@ -30,8 +30,13 @@ async def _by_name(s: AsyncSession) -> dict[str, McpServer]:
     return {x.name.lower(): x for x in await s.scalars(select(McpServer))}
 
 
-async def _credentials_by_placeholder(s: AsyncSession) -> dict[str, Credential]:
-    return {placeholder_name(c.name): c for c in await s.scalars(select(Credential))}
+async def _credentials_by_placeholder(s: AsyncSession, actor: Principal) -> dict[str, Credential]:
+    rows = await s.scalars(select(Credential))
+    return {
+        placeholder_name(c.name): c
+        for c in rows
+        if access.can_view(actor, c.owner_id, c.visibility)
+    }
 
 
 def _check(draft: ServerDraft, policy: OutboundPolicy) -> str | None:
@@ -65,10 +70,12 @@ def _credential_view(draft: ServerDraft, by_ph: dict[str, Credential]) -> dict[s
     return None
 
 
-async def preview(s: AsyncSession, payload: Any, policy: OutboundPolicy) -> dict[str, Any]:
+async def preview(
+    s: AsyncSession, actor: Principal, payload: Any, policy: OutboundPolicy
+) -> dict[str, Any]:
     drafts, notes = parse(payload)
     existing = await _by_name(s)
-    by_ph = await _credentials_by_placeholder(s)
+    by_ph = await _credentials_by_placeholder(s, actor)
     items = []
     for n, d in enumerate(drafts):
         conflict = existing.get(d.name.lower())
@@ -125,7 +132,7 @@ async def apply(
     """
     drafts, _notes = parse(payload)
     existing = await _by_name(s)
-    by_ph = await _credentials_by_placeholder(s)
+    by_ph = await _credentials_by_placeholder(s, actor)
     plan: dict[int, dict[str, Any]] = {}
     for c in choices if choices is not None else [{"index": i} for i in range(len(drafts))]:
         idx = c.get("index")
@@ -149,6 +156,8 @@ async def apply(
             skipped.append(d.name)
             continue
         error = _check(d, policy)
+        if action == "replace" and conflict and not access.can_edit(actor, conflict.owner_id):
+            error = "Serwer o tej nazwie należy do innej osoby. Wybierz inną nazwę albo pomiń."
         if error:
             issues.append(Issue("mcp.import", f"{d.name}: {error}", str(i)))
         selected.append((d, choice, action))
@@ -244,6 +253,9 @@ async def export(s: AsyncSession, actor: Principal, ids: list[str] | None) -> di
     stmt = select(McpServer).order_by(func.lower(McpServer.name))
     if ids:
         stmt = stmt.where(McpServer.id.in_(ids))
+    clause = access.visible_clause(McpServer, actor)
+    if clause is not None:
+        stmt = stmt.where(clause)
     servers = list(await s.scalars(stmt))
     if ids and not servers:
         raise NotFound("serwer MCP", ",".join(ids[:5]))

@@ -86,7 +86,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const hereId = here?.id ?? null;
   const subfolders = folders.filter((f) => (f.parent_id ?? null) === hereId);
   const q = query.trim().toLocaleLowerCase("pl");
-  const matching = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : (folderOf(i) ?? null) === hereId));
+  // cudzy publiczny element leży w folderze właściciela, którego tu nie ma: pokazujemy go w katalogu głównym
+  const known = new Set(folders.map((f) => f.id));
+  const homeOf = (i: T) => {
+    const folder = folderOf(i) ?? null;
+    return folder && known.has(folder) ? folder : null;
+  };
+  const matching = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId));
   const updatedOf = (i: T) => (i as { updated_at?: string }).updated_at ?? "";
   const shown = sort === "updated" ? [...matching].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a))) : matching;
   const countIn = (folderId: string) => (items ?? []).filter((i) => folderOf(i) === folderId).length + folders.filter((f) => f.parent_id === folderId).length;

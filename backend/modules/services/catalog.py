@@ -20,7 +20,8 @@ from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.text import contains
 from modules import audit, files
 from modules.credentials import Credential, CredentialStore
-from modules.identity import Principal
+from modules.identity import Principal, access
+from modules.identity import library as shared
 from modules.services import brokers, client
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.errors import ServiceCallError
@@ -362,6 +363,10 @@ def operations_of(svc: Service) -> dict[str, OperationDef]:
     return {name: OperationDef.model_validate(op) for name, op in svc.operations.items()}
 
 
+def _credential_ids(settings: dict[str, Any], active: str | None) -> set[str | None]:
+    return {active} | {e.get("credential_id") for e in settings["environments"].values()}
+
+
 def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
     ops = operations_of(svc)
     out: dict[str, Any] = {
@@ -372,6 +377,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
         "source_url": svc.source_url,
         "credential_id": svc.credential_id,
         "folder_id": svc.folder_id,
+        **access.sharing(svc),
         "settings": settings_of(svc),
         "timeout_seconds": svc.timeout_seconds,
         "operation_count": len(ops),
@@ -514,6 +520,9 @@ async def create(
         fmt=service_format,
         fallback_broker=broker_settings,
     )
+    await access.ensure_usable(
+        s, actor, Credential, _credential_ids(normalized, active_credential), "credential_id"
+    )
     svc = Service(
         name=clean_name,
         base_url=active_url,
@@ -553,6 +562,7 @@ async def update(
     settings: Any = UNSET,
 ) -> Service:
     svc = await get(s, svc_id)
+    before = _credential_ids(settings_of(svc), svc.credential_id)
     changed: list[str] = []
     if name is not None:
         clean = _clean_name(name)
@@ -603,6 +613,14 @@ async def update(
                 **{k: bool(v) for k, v in flags.items() if k in ("enabled", "read_only")},
             }
         svc.operations, changed = ops, [*changed, "operations"]
+    await access.ensure_usable(
+        s,
+        actor,
+        Credential,
+        _credential_ids(settings_of(svc), svc.credential_id),
+        "credential_id",
+        before,
+    )
     _audit(s, actor, "service.update", svc, changed=changed)
     return svc
 
@@ -676,8 +694,12 @@ async def search(
     offset: int = 0,
     folder_id: str | None = None,
     ids: list[str] | None = None,
+    actor: Principal | None = None,
+    scope: str = "all",
 ) -> tuple[list[Service], int]:
     stmt = select(Service)
+    if actor is not None:
+        stmt = shared.apply_filters(stmt, Service, actor, scope=scope)
     if ids:
         stmt = stmt.where(Service.id.in_(ids))
     if folder_id:

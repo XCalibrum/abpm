@@ -19,15 +19,36 @@ from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
 from modules import files
-from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
-from modules.identity.deps import require
+from modules.credentials import Credential
+from modules.identity import (
+    Permission,
+    Principal,
+    ResourceMeta,
+    access,
+    audited_route,
+    move_to_folder,
+)
+from modules.identity.deps import require, resource_guard
 from modules.triggers import oauth_server, service, soap
 from modules.triggers.models import TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
 
 log = logging.getLogger("abpm.triggers")
 router = APIRouter(
-    prefix="/trigger-services", tags=["triggers"], route_class=audited_route(TriggerService)
+    prefix="/trigger-services",
+    tags=["triggers"],
+    route_class=audited_route(TriggerService),
+    dependencies=[
+        Depends(
+            resource_guard(
+                TriggerService,
+                "service_id",
+                "usługa wyzwalająca",
+                # adres z tokenem, odebrane dane i klienci OAuth tylko dla właściciela
+                owner_only=("token", "events", "clients"),
+            )
+        )
+    ],
 )
 public = APIRouter(tags=["triggers"])
 manage = require(Permission.SERVICE_MANAGE)
@@ -67,9 +88,18 @@ def _hook_path(token: str, kind: str = "webhook") -> str:
 
 @router.get("")
 async def list_services(
-    request: Request, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    request: Request,
+    scope: str = "all",
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    rows = await service.list_services(s)
+    rows = [
+        r
+        for r in await service.list_services(s)
+        if access.can_view(p, r.owner_id, r.visibility)
+        and (scope != "mine" or r.owner_id == p.user_id)
+        and (scope != "public" or r.visibility == "public")
+    ]
     stats = await service.event_stats(s, [r.id for r in rows])
     plans = await service.schedule_info(s, rows, get_container(request).triggers.timezone)
     return {
@@ -84,6 +114,9 @@ async def list_services(
 async def create_service(
     body: TriggerIn, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
+    await access.ensure_usable(
+        s, p, Credential, [body.config.get("credential_id")], "config.credential_id"
+    )
     svc, token = await service.create(
         s,
         p,
@@ -108,9 +141,15 @@ class ConnectionIn(BaseModel):
 
 @router.post("/check-rabbitmq")
 async def check_rabbitmq(
-    body: ConnectionIn, request: Request, _: Principal = Depends(manage)
+    body: ConnectionIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Test połączenia z formularza usługi RabbitMQ (adres, poświadczenie, kolejka i powiązanie)."""
+    await access.ensure_usable(
+        s, p, Credential, [body.config.get("credential_id")], "config.credential_id"
+    )
     await get_container(request).triggers.check_rabbit(body.config)
     return {"ok": True}
 
@@ -132,11 +171,11 @@ async def check_auth(
 @router.get("/event-sample")
 async def event_sample(
     event: str,
-    _: Principal = Depends(require(Permission.PROCESS_MANAGE)),
+    p: Principal = Depends(require(Permission.PROCESS_MANAGE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Ładunek z przykładowego żądania usługi, która publikuje zdarzenie (drzewo pól startu procesu)."""
-    return {"payload": await service.sample_for_event(s, event)}
+    return {"payload": await service.sample_for_event(s, event, p)}
 
 
 class SampleIn(BaseModel):
@@ -206,11 +245,11 @@ async def get_service(
 @router.patch("/{service_id}/meta")
 async def trigger_meta(
     service_id: str,
-    body: FolderMeta,
+    body: ResourceMeta,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Folder usługi wyzwalającej (przeciągnięcie kafelka)."""
+    """Folder usługi wyzwalającej (przeciągnięcie kafelka) i widoczność."""
     item = await service.get(s, service_id)
     await move_to_folder(s, p, item, body)
     await s.commit()
@@ -221,9 +260,18 @@ async def trigger_meta(
 async def update_service(
     service_id: str,
     body: TriggerUpdate,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    current = await service.get(s, service_id)
+    await access.ensure_usable(
+        s,
+        p,
+        Credential,
+        [body.config.get("credential_id")],
+        "config.credential_id",
+        [current.config.get("credential_id")],
+    )
     svc = await service.update_service(
         s,
         service_id,

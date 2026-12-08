@@ -70,8 +70,8 @@ def read_tools(
     async def list_credentials(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         q, limit, offset = _page(args)
 
-        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
-            rows, total = await credentials.search(s, q=q, limit=limit, offset=offset)
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            rows, total = await credentials.search(s, q=q, limit=limit, offset=offset, actor=actor)
             items = [{"id": c.id, "name": c.name, "kind": c.kind} for c in rows]
             return _listing(items, total, offset)
 
@@ -80,8 +80,8 @@ def read_tools(
     async def list_services(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         q, limit, offset = _page(args)
 
-        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
-            rows, total = await services.search(s, q=q, limit=limit, offset=offset)
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            rows, total = await services.search(s, q=q, limit=limit, offset=offset, actor=actor)
             items = [
                 {k: d[k] for k in ("id", "name", "base_url", "operation_count")}
                 | {"auth_id": d["credential_id"]}
@@ -94,8 +94,9 @@ def read_tools(
     async def get_service(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         svc_id = _id(args)
 
-        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             svc = await services.get(s, svc_id)
+            identity.access.ensure_view(actor, svc, "usługa")
             full = services.to_dict(svc, with_operations=True)
             # klucz „credential_*” maskuje redakcja — id poświadczenia podajemy jako auth_id
             out = {k: full[k] for k in ("id", "name", "base_url", "format")}

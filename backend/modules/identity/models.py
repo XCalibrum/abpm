@@ -125,14 +125,18 @@ class Foldered:
         return mapped_column(String(36), ForeignKey("folders.id", ondelete="SET NULL"), index=True)
 
 
-class Classified(Foldered):
-    """Domieszka zasobu współdzielonego: widoczność, folder i tagi (obok ``Owned``)."""
+class Shared:
+    """Domieszka zasobu, który właściciel może udostępnić (``private`` / ``public``)."""
 
     @declared_attr
     def visibility(cls) -> Mapped[str]:
         return mapped_column(
             String(8), default="private", server_default="private", nullable=False, index=True
         )
+
+
+class Classified(Shared, Foldered):
+    """Domieszka zasobu współdzielonego: widoczność, folder i tagi (obok ``Owned``)."""
 
     @declared_attr
     def tags(cls) -> Mapped[list[str]]:

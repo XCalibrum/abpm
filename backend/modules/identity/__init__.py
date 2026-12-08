@@ -3,13 +3,14 @@
 
 from modules.identity import access, folders, library
 from modules.identity.access import Visibility
-from modules.identity.library import FolderMeta, audited_route, move_to_folder
+from modules.identity.library import FolderMeta, ResourceMeta, audited_route, move_to_folder
 from modules.identity.models import (
     Audited,
     Classified,
     Folder,
     Foldered,
     Owned,
+    Shared,
     User,
     UserRole,
     new_id,
@@ -37,7 +38,9 @@ __all__ = [
     "Owned",
     "Permission",
     "Principal",
+    "ResourceMeta",
     "Role",
+    "Shared",
     "User",
     "UserRole",
     "Visibility",

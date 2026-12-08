@@ -1,5 +1,10 @@
 # CHANGELOG — A03 identity
 
+## 0.7.0 (2026-12-08)
+- Usługi zewnętrzne, poświadczenia, serwery MCP i usługi wyzwalające mają widoczność (domieszka `Shared`): nowe są prywatne, publiczne widzą i używają wszyscy, zmienia właściciel albo administrator. Migracja `0061` zostawia istniejące wpisy publiczne.
+- `resource_guard` (strażnik tras routera), `access.ensure_usable` (przy zapisie wolno wskazać tylko widoczny zasób), `ResourceMeta`.
+- Wskazania zapisane w konfiguracji działają przy uruchomieniu także dla innych osób. Prywatna usługa wyzwalająca (poza harmonogramem) uruchamia tylko procesy właściciela. Narzędzie `builder_set_visibility`.
+
 ## 0.6.0 — 2026-11-24
 - Domieszka `Audited` (`created_by`, `updated_by`, `updated_at`), stemplowanie w jednym miejscu (`before_flush`), `audited_route` dokłada twórcę i edytującego do odpowiedzi API (migracja `0038`). Uprawnienie `process.publish` w roli autora procesów.
 

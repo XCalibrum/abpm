@@ -1,7 +1,7 @@
 {
   "id": "A03",
   "name": "identity",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/auth (deps.py, security.py, Principal, model User)",
   "provides": [

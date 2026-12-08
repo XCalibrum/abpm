@@ -23,6 +23,7 @@ from modules.builder.repair import REPAIR_TOOLS, repair_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.session import SESSION_TOOL
 from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
+from modules.builder.visibility import VISIBILITY_TOOL, visibility_tool
 from modules.builder.write_resources import (
     AGENT_TOOLS,
     PROCESS_TOOLS,
@@ -37,8 +38,13 @@ ABOUT_TOOL = "builder_get_about"
 #: narzędzia dodatkowe wg zakresu — odczyt (B1); zapis dochodzi w B2–B5
 SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     **READ_TOOLS,
-    "services": (*READ_TOOLS["services"], *SERVICE_WRITE_TOOLS, *MCP_TOOLS),
-    "skills": (*READ_TOOLS["skills"], *SKILL_TOOLS),
+    "services": (
+        *READ_TOOLS["services"],
+        *SERVICE_WRITE_TOOLS,
+        *MCP_TOOLS,
+        VISIBILITY_TOOL,
+    ),
+    "skills": (*READ_TOOLS["skills"], *SKILL_TOOLS, VISIBILITY_TOOL),
     "agents": (*READ_TOOLS["agents"], *AGENT_TOOLS),
     "processes": (
         *READ_TOOLS["processes"],
@@ -46,6 +52,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *TRIGGER_TOOLS,
         *REPAIR_TOOLS,
         *ACTIVITY_TOOLS,
+        VISIBILITY_TOOL,
     ),
     "objects": OBJECT_TOOLS,
     "pages": PAGE_TOOLS,
@@ -115,6 +122,7 @@ def builtins(
         **mcp_tools(sessionmaker, gateway),
         SESSION_TOOL: session_tool(sessionmaker),
         ICON_TOOL: icon_tool(sessionmaker),
+        VISIBILITY_TOOL: visibility_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

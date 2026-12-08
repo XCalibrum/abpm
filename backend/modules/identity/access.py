@@ -8,11 +8,13 @@ tylko właściciel (albo administrator). Sprawdza je serwer — ukrycie przycisk
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from sqlalchemy import ColumnElement, or_
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Forbidden, NotFound
+from app.core.errors import Forbidden, Issue, NotFound, ValidationFailed
 from modules.identity.service import Permission, Principal
 
 Visibility = Literal["private", "public"]
@@ -49,6 +51,27 @@ def ensure_edit(p: Principal, resource: Any, kind: str) -> None:
     ensure_view(p, resource, kind)
     if not can_edit(p, resource.owner_id):
         raise Forbidden()
+
+
+async def ensure_usable(
+    s: AsyncSession,
+    p: Principal,
+    model: Any,
+    ids: Iterable[str | None],
+    field: str,
+    before: Iterable[str | None] = (),
+) -> None:
+    """Przy zapisie wolno wskazać tylko zasób, który się widzi. Wskazania zapisane wcześniej zostają (cudza zmiana
+    widoczności nie blokuje edycji reszty), a brak zasobu zgłasza kontrola właściwa dla pola."""
+    for item_id in set(ids) - set(before):
+        row = await s.get(model, item_id) if item_id else None
+        if row is not None and not can_view(p, row.owner_id, row.visibility):
+            message = "Wybrany element nie istnieje albo jest prywatny. Wybierz inny."
+            raise ValidationFailed(message, [Issue("access.private", message, field)])
+
+
+def sharing(resource: Any) -> dict[str, str]:
+    return {"owner_id": resource.owner_id, "visibility": resource.visibility}
 
 
 def normalize_tags(tags: list[str]) -> list[str]:

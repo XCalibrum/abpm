@@ -45,7 +45,7 @@ async def export_item(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     _check(kind, p)
-    return await service.export_item(s, kind, item_id)
+    return await service.export_item(s, kind, item_id, p)
 
 
 @router.post("/{kind}/import", status_code=201)

@@ -56,7 +56,7 @@ def mcp_tools(
             actor = await actor_for(s, grant, _PERM)
             try:
                 payload = mcp_gateway.load_servers_file(text)
-                preview = await mcp_gateway.preview_import(s, payload, policy)
+                preview = await mcp_gateway.preview_import(s, actor, payload, policy)
             except DomainError as exc:
                 raise explain(exc) from None
             if args.get("dry_run", True) is not False:
@@ -155,9 +155,9 @@ def mcp_tools(
         except (TypeError, ValueError):
             raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
         async with sessionmaker() as s:
-            await actor_for(s, grant, _PERM)
+            actor = await actor_for(s, grant, _PERM)
             rows, total = await mcp_gateway.search_servers(
-                s, q=str(args.get("q", "")), limit=limit, offset=offset
+                s, q=str(args.get("q", "")), limit=limit, offset=offset, actor=actor
             )
             items = [
                 {
@@ -184,6 +184,7 @@ def mcp_tools(
                     server = await mcp_gateway.create_server(s, actor, **data)
                 else:
                     current = await mcp_gateway.get_server(s, server_id)
+                    identity.access.ensure_edit(actor, current, "serwer MCP")
                     if current.transport != "http":
                         raise DomainError(
                             "builder.needs_human",

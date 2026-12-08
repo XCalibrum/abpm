@@ -31,7 +31,7 @@ from app.core.outbound import HttpFactory
 from modules import audit, credentials, files
 from modules.credentials import CredentialStore
 from modules.engine import Engine
-from modules.identity import Principal, new_id
+from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import TokenCache, kafka_security_options
 from modules.triggers import cron
@@ -91,6 +91,7 @@ def to_dict(svc: TriggerService) -> dict[str, Any]:
         "event_name": svc.event_name,
         "enabled": svc.enabled,
         "folder_id": svc.folder_id,
+        **access.sharing(svc),
         #: webhook utworzony przed zapamiętywaniem tokena nie ma adresu do pokazania (trzeba wygenerować nowy)
         "address_available": svc.kind not in TOKEN_KINDS or stored_token(svc) is not None,
         "config": cfg,
@@ -735,7 +736,9 @@ async def schedule_info(
     return out
 
 
-async def sample_for_event(s: AsyncSession, event_name: str) -> dict[str, Any] | None:
+async def sample_for_event(
+    s: AsyncSession, event_name: str, actor: Principal | None = None
+) -> dict[str, Any] | None:
     """Ładunek z przykładu pierwszej usługi publikującej zdarzenie (do drzewa pól startu procesu). Bez przykładu
     ostatnia przyjęta wiadomość tego zdarzenia (np. temat Kafki, któremu nikt nie wkleił przykładu)."""
     rows = list(
@@ -745,6 +748,8 @@ async def sample_for_event(s: AsyncSession, event_name: str) -> dict[str, Any] |
             .order_by(TriggerService.created_at)
         )
     )
+    if actor is not None:
+        rows = [r for r in rows if access.can_view(actor, r.owner_id, r.visibility)]
     for svc in rows:
         payload = sample_payload(svc.config.get("sample"))
         if payload is not None:
@@ -799,6 +804,8 @@ async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict
     live = {p.id for p, spec in await published_specs(s) if waits(spec)}
     found: list[dict[str, Any]] = []
     for p in await s.scalars(select(Process).order_by(Process.name)):
+        if svc.visibility != "public" and p.owner_id != svc.owner_id:
+            continue
         if p.id in live:
             inactive = None
         elif waits(p.spec or {}):
@@ -1058,6 +1065,7 @@ class Triggers:
             owner, name, payload = svc.owner_id, event.event_name, dict(event.payload)
             done = dict(event.runs)
             scheduled = svc.kind == "schedule"
+            private = svc.visibility != "public"
             svc_name, expr = svc.name, str(svc.config.get("cron") or "")
             listeners = [
                 (p.id, p.name, ProcessSpec.model_validate(spec))
@@ -1065,6 +1073,7 @@ class Triggers:
                 if (scheduled and p.id in payload)
                 or (
                     not scheduled
+                    and (not private or p.owner_id == owner)
                     and (spec.get("trigger") or {}).get("kind") == "event"
                     and (spec.get("trigger") or {}).get("event") == name
                 )

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
 from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, access
 
 KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp")
 PERMISSIONS: dict[str, Permission] = {
@@ -47,8 +47,9 @@ def format_of(kind: str) -> str:
     return f"abpm.{kind}/1"
 
 
-async def catalog(s: AsyncSession) -> dict[str, tuple[str, str]]:
-    """Wszystkie elementy, do których coś może się odwoływać: id → (rodzaj, nazwa)."""
+async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, tuple[str, str]]:
+    """Elementy, do których coś może się odwoływać: id → (rodzaj, nazwa). Z ``actor`` bez cudzych prywatnych
+    usług, serwerów MCP, wiedzy i poświadczeń."""
     out: dict[str, tuple[str, str]] = {}
     tables: tuple[tuple[str, Any, str], ...] = (
         ("agent", agents.Agent, "name"),
@@ -62,6 +63,12 @@ async def catalog(s: AsyncSession) -> dict[str, tuple[str, str]]:
     )
     for kind, model, column in tables:
         for row in await s.scalars(select(model)):
+            if (
+                actor is not None
+                and kind in ("service", "mcp", "knowledge", "credential")
+                and not access.can_view(actor, row.owner_id, row.visibility)
+            ):
+                continue
             out[str(row.id)] = (kind, str(getattr(row, column)))
     return out
 
@@ -93,9 +100,23 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
     }
 
 
-async def export_item(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
+#: rodzaje, których eksport sprawdza widoczność elementu
+_GUARDED: dict[str, Any] = {
+    "knowledge": agents.LibraryKnowledge,
+    "service": services.Service,
+    "mcp": mcp_gateway.McpServer,
+}
+
+
+async def export_item(
+    s: AsyncSession, kind: str, item_id: str, actor: Principal | None = None
+) -> dict[str, Any]:
     if kind not in KINDS:
         raise NotFound("rodzaj elementu", kind)
+    if actor is not None and kind in _GUARDED:
+        row = await s.get(_GUARDED[kind], item_id)
+        if row is not None:
+            access.ensure_view(actor, row, LABELS[kind])
     spec = await _spec_of(s, kind, item_id)
     known = await catalog(s)
     text = json.dumps(spec, ensure_ascii=False)
@@ -111,13 +132,15 @@ def _bad(code: str, message: str, path: str = "") -> ValidationFailed:
     return ValidationFailed("Popraw plik importu.", [Issue(code, message, path)])
 
 
-async def _resolve(s: AsyncSession, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+async def _resolve(
+    s: AsyncSession, actor: Principal, kind: str, payload: dict[str, Any]
+) -> dict[str, Any]:
     if payload.get("format") != format_of(kind):
         raise _bad("transfer.bad_format", f"Oczekiwano formatu {format_of(kind)}.", "format")
     refs = payload.get("refs") or []
     if not isinstance(refs, list) or not all(isinstance(r, dict) for r in refs):
         raise _bad("transfer.bad_refs", "Lista odwołań w pliku jest niepoprawna.", "refs")
-    known = await catalog(s)
+    known = await catalog(s, actor)
     by_name = {(k, n): i for i, (k, n) in known.items()}
     mapping: dict[str, str] = {}
     issues: list[Issue] = []
@@ -150,7 +173,7 @@ async def import_item(
     """Tworzy nowy element z pliku. Element o tej samej nazwie już istnieje = konflikt (nic nie nadpisujemy)."""
     if kind not in KINDS:
         raise NotFound("rodzaj elementu", kind)
-    body = await _resolve(s, kind, payload)
+    body = await _resolve(s, actor, kind, payload)
     try:
         if kind == "skill":
             skill = await agents.create_skill(s, actor, agents.SkillIn.model_validate(body))

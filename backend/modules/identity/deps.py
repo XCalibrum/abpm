@@ -8,12 +8,13 @@ który zmieni się po włączeniu logowania.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, get_container
-from modules.identity import library, service, sessions
+from modules.identity import access, library, service, sessions
 from modules.identity.service import Permission, Principal
 
 _CACHE_ATTR = "identity_stub_principal"
@@ -52,3 +53,31 @@ def require(permission: Permission) -> Callable[..., Awaitable[Principal]]:
 
     _dep.__name__ = f"require_{permission.value.replace('.', '_')}"
     return _dep
+
+
+def resource_guard(
+    model: Any,
+    param: str,
+    kind: str,
+    *,
+    use: tuple[str, ...] = (),
+    owner_only: tuple[str, ...] = (),
+) -> Callable[..., Awaitable[None]]:
+    """Zależność całego routera: każda trasa z ``{param}`` sprawdza dostęp do zasobu w jednym miejscu (nowa trasa
+    jest chroniona bez dopisywania). Odczyt wymaga widoczności, zmiana własności. ``use`` to ostatnie człony tras,
+    które nie są odczytem, a wystarczy im widoczność (test, wywołanie), ``owner_only`` to odczyty tylko dla właściciela.
+    """
+
+    async def _guard(request: Request, s: AsyncSession = Depends(db_session)) -> None:
+        resource_id = request.path_params.get(param)
+        if not resource_id:
+            return  # trasy bez zasobu (także endpoint MCP z przepustką) uwierzytelniają się same
+        p = await current_user(request, s)
+        row = await s.get(model, resource_id)
+        if row is None:
+            return  # brak zasobu zgłasza sam endpoint
+        tail = request.scope["route"].path.rsplit("/", 1)[-1]
+        edit = tail in owner_only or (request.method != "GET" and tail not in use)
+        (access.ensure_edit if edit else access.ensure_view)(p, row, kind)
+
+    return _guard

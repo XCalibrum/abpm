@@ -31,6 +31,7 @@ interface Catalog {
 
 export interface McpServerItem extends AuditInfo {
   id: string;
+  visibility?: "private" | "public";
   name: string;
   transport: "stdio" | "http";
   command: string | null;
@@ -282,9 +283,10 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
       dnd={dnd}
       audit={server}
       meta={server.credential_id ? [<><KeyRound size={12} aria-hidden />{t("mcp.has_credential")}</>] : undefined}
-      actionCount={3}
+      actionCount={4}
       action={
         <TileActions
+          sharing={{ visibility: server.visibility, path: `/mcp/servers/${server.id}`, onChanged: reload }}
           editTo={`/config/mcp/${server.id}`}
           name={server.name}
           deletePath={`/mcp/servers/${server.id}`}
@@ -439,13 +441,12 @@ export function McpPage() {
     <FolderView<McpServerItem>
       base="/config/mcp"
       scope="mcp"
-      visibility={false}
       title={t("nav.mcp")}
       emptyIcon={Terminal}
       emptyText={t("empty.mcp")}
       searchLabel={t("mcp.search")}
       newItem={{ to: "/config/mcp/new", label: t("mcp.add") }}
-      fetchItems={() => api<{ items: McpServerItem[] }>("/mcp/servers").then((r) => r.items)}
+      fetchItems={(scope) => api<{ items: McpServerItem[] }>(`/mcp/servers${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
       idOf={(x) => x.id}
       nameOf={(x) => x.name}
       folderOf={(x) => x.folder_id}

@@ -76,6 +76,7 @@ export interface Operation extends OperationSummary {
 
 export interface ServiceItem extends AuditInfo {
   id: string;
+  visibility?: "private" | "public";
   name: string;
   base_url: string;
   format: string;

@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.10.0 (2026-12-08)
+- `/api/auth/mail`: `credential_id` zamiast hasła (wskazanie wymaga `credential.manage` i widoczności poświadczenia), odpowiedź podaje nazwę i rodzaj poświadczenia.
+
 ## 0.9.0 (2026-12-08)
 - E-mail konta jako drugi login (`users.email`, unikalny). Konto można założyć z samym adresem. Migracja `0067`.
 - Link do ustawienia hasła: jednorazowy, w bazie tylko HMAC, 24 godz. (od administratora) albo 1 godz. (z ekranu logowania), unieważniany po zmianie hasła, adresu i po wyłączeniu konta. Publiczne trasy z limitem na IP, `POST /api/auth/forgot` nie zdradza, czy konto istnieje (domyślnie wyłączone).

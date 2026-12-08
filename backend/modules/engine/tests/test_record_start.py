@@ -11,7 +11,9 @@ async def _client_record(client) -> tuple[str, str]:
         {"label": "Nazwa", "type": "text", "required": True},
         {"label": "PESEL", "type": "text", "confidential": True},
     ]
-    oid = (await client.post("/api/objects", json={"name": "Klient", "fields": fields})).json()["id"]
+    oid = (await client.post("/api/objects", json={"name": "Klient", "fields": fields})).json()[
+        "id"
+    ]
     await client.post(f"/api/objects/{oid}/publish", json={})
     data = {"nazwa": "Acme", "pesel": "00000000000"}
     r = await client.post(f"/api/objects/{oid}/records", json={"data": data})
@@ -29,7 +31,9 @@ async def test_process_runs_for_a_record(client, container, agent_reply):
         "steps": [_task("analiza"), _end()],
         "edges": [_edge(1, "analiza", "end")],
         "start": "analiza",
-        "inputs": {"sections": [{"fields": [{"label": "Klient", "type": "record", "object_id": oid}]}]},
+        "inputs": {
+            "sections": [{"fields": [{"label": "Klient", "type": "record", "object_id": oid}]}]
+        },
     }
     pid = await _process(client, spec)
 
@@ -62,7 +66,11 @@ async def test_record_can_be_attached_to_process_input(client, container, agent_
         "start": "analiza",
     }
     pid = await _process(client, spec)
-    body = {"process_id": pid, "input": "Sprawdź", "records": [{"object_id": oid, "record_id": rid}]}
+    body = {
+        "process_id": pid,
+        "input": "Sprawdź",
+        "records": [{"object_id": oid, "record_id": rid}],
+    }
     r = await client.post("/api/process-runs", json=body)
     assert r.status_code == 201, r.text
     await container.engine.wait(r.json()["id"])

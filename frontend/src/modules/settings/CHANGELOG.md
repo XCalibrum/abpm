@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.14.0 (2026-12-08)
+- Poczta: skrzynka loguje się Poświadczeniem wybranym w oknie z szukaniem zamiast własnego loginu i hasła.
+
 ## 0.13.0 (2026-12-08)
 - Zakładka „Poczta” (`user.manage`): konto SMTP, wiadomość testowa, adres aplikacji w linkach i reset hasła z ekranu logowania.
 - Logowanie: przy włączonej domenie można przejść na drugi rodzaj, uzupełnić pola i dopiero wtedy przełączyć (wcześniej przełącznik odmawiał, a pól nie było widać).

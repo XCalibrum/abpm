@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Wysyłka poczty przez istniejące konto SMTP (XBPM nie jest serwerem poczty).
 
-Hasło do skrzynki idzie tylko po zweryfikowanym TLS; bez szyfrowania wolno łączyć się wyłącznie z serwerem na tej
+Logowanie (Poświadczenie z sejfu: hasło albo token XOAUTH2) idzie tylko po zweryfikowanym TLS; bez szyfrowania wolno łączyć się wyłącznie z serwerem na tej
 samej maszynie. Adres serwera przechodzi tę samą kontrolę co inne połączenia wychodzące (metadane chmury i
 link-local zablokowane), a połączenie idzie pod sprawdzony adres IP.
 """
@@ -14,15 +14,14 @@ import re
 import smtplib
 import socket
 import ssl
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import crypto
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.outbound import OutboundDenied, OutboundPolicy
@@ -31,8 +30,17 @@ from modules.mail.models import MailSettings
 ROW_ID = "default"
 TIMEOUT = 20.0
 SECURITY = ("starttls", "ssl", "none")
-TEXT_KEYS = ("host", "username", "from_address", "from_name", "app_url", "ca_cert")
-_SECRET_CONTEXT = "mail_settings"  # noqa: S105
+TEXT_KEYS = (
+    "host",
+    "username",
+    "from_address",
+    "from_name",
+    "app_url",
+    "ca_cert",
+    "credential_id",
+)
+#: po zmianie któregoś z nich poświadczenie trzeba wskazać ponownie
+DESTINATION_KEYS = ("host", "port", "security", "ca_cert")
 _ADDRESS = re.compile(
     r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
     r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+"
@@ -53,17 +61,42 @@ def normalize_address(value: str) -> str:
 
 
 @dataclass(frozen=True)
+class MailAuth:
+    """Dane logowania do skrzynki, żyją tylko w pamięci na czas wysyłki."""
+
+    username: str
+    password: str = field(default="", repr=False)
+    #: niepusty = logowanie XOAUTH2 zamiast hasła
+    token: str = field(default="", repr=False)
+
+
+class MailAuthPort(Protocol):
+    """Poświadczenia z sejfu. Implementacja w ``app/mail_auth.py``; ``principal`` to ``identity.Principal``."""
+
+    async def check(self, s: AsyncSession, principal: Any, credential_id: str) -> None: ...
+
+    async def describe(self, s: AsyncSession, credential_id: str) -> dict[str, str] | None: ...
+
+    async def resolve(self, credential_id: str, mailbox: str) -> MailAuth: ...
+
+
+@dataclass(frozen=True)
 class MailConfig:
     host: str = ""
     port: int = 587
     security: str = "starttls"
+    #: konto skrzynki dla XOAUTH2 (puste = adres nadawcy); przy „Login i hasło” login jest w poświadczeniu
     username: str = ""
-    password: str = ""
+    credential_id: str = ""
     from_address: str = ""
     from_name: str = ""
     app_url: str = ""
     ca_cert: str = ""
     self_reset: bool = False
+
+    @property
+    def mailbox(self) -> str:
+        return self.username or self.from_address
 
     @property
     def can_send(self) -> bool:
@@ -83,13 +116,11 @@ def _config(row: MailSettings | None) -> MailConfig:
     if row is None:
         return MailConfig()
     data = row.config
-    password = crypto.unseal(row.secret, _SECRET_CONTEXT) if row.secret else ""
     return MailConfig(
         **{k: str(data.get(k, "")) for k in TEXT_KEYS},
         port=int(data.get("port", 587)),
         security=str(data.get("security", "starttls")),
         self_reset=bool(data.get("self_reset", False)),
-        password=str(password or ""),
     )
 
 
@@ -98,14 +129,12 @@ async def load(s: AsyncSession) -> MailConfig:
 
 
 def to_dict(row: MailSettings | None) -> dict[str, Any]:
-    """Bez hasła: API mówi tylko, czy jest ustawione."""
     cfg = _config(row)
     return {
         **{k: getattr(cfg, k) for k in TEXT_KEYS},
         "port": cfg.port,
         "security": cfg.security,
         "self_reset": cfg.self_reset,
-        "has_password": bool(row and row.secret),
         "can_send": cfg.can_send,
         "can_send_links": cfg.can_send_links,
     }
@@ -154,7 +183,7 @@ def _validate(cfg: MailConfig) -> None:
 
 
 async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[MailSettings, list[str]]:
-    """Zapis częściowy. ``password`` pusty usuwa hasło."""
+    """Zapis częściowy. Pusty ``credential_id`` odłącza poświadczenie. Czy wolno je wskazać, sprawdza wywołujący."""
     row = await get_row(s)
     if row is None:
         row = MailSettings(id=ROW_ID, config={})
@@ -169,24 +198,16 @@ async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[MailSettings, 
     for key in ("port", "security", "self_reset"):
         if key in changes:
             config[key] = changes[key]
-    # hasło należy do konkretnej skrzynki na konkretnym serwerze: po ich zmianie nie wolno go wysłać gdzie indziej
-    moved = any(config.get(k, "") != before[k] for k in ("host", "username"))
-    moved = moved or any(config.get(k, before[k]) != before[k] for k in ("port", "security"))
-    if "ca_cert" in changes and config.get("ca_cert", "") != before["ca_cert"]:
-        moved = True
-    if row.secret and moved:
-        row.secret = None
+    # sekret poświadczenia wybrano dla konkretnego serwera: po jego zmianie nie wolno go wysłać gdzie indziej
+    moved = any(config.get(k, before[k]) != before[k] for k in DESTINATION_KEYS)
+    if moved and "credential_id" not in changes:
+        config["credential_id"] = ""
     row.config = config
-    if "password" in changes:
-        password = str(changes["password"])
-        row.secret = crypto.seal(password, _SECRET_CONTEXT) if password else None
     _validate(_config(row))
     row.updated_at = utcnow()
     await s.flush()
     after = to_dict(row)
     changed = [k for k in after if after[k] != before[k]]
-    if "password" in changes:
-        changed.append("password")
     return row, changed
 
 
@@ -212,7 +233,17 @@ class _Implicit(_Plain):
         return self.context.wrap_socket(raw, server_hostname=self._host)
 
 
-def _deliver(cfg: MailConfig, address: str, message: EmailMessage) -> None:
+def _authenticate(client: smtplib.SMTP, auth: MailAuth) -> None:
+    if not auth.token:
+        client.login(auth.username, auth.password)
+        return
+    client.ehlo_or_helo_if_needed()
+    line = f"user={auth.username}\x01auth=Bearer {auth.token}\x01\x01"
+    # po odmowie serwer pyta jeszcze raz (opis błędu): odpowiadamy pustą linią i dostajemy 535
+    client.auth("XOAUTH2", lambda challenge=None: "" if challenge else line)
+
+
+def _deliver(cfg: MailConfig, address: str, message: EmailMessage, auth: MailAuth | None) -> None:
     context = _tls(cfg.ca_cert)
     client = (
         _Implicit(cfg.host, address, context)
@@ -227,8 +258,8 @@ def _deliver(cfg: MailConfig, address: str, message: EmailMessage) -> None:
             client.starttls(
                 context=context
             )  # bez STARTTLS po stronie serwera: błąd, nie jawny tekst
-        if cfg.username:
-            client.login(cfg.username, cfg.password)
+        if auth:
+            _authenticate(client, auth)
         client.send_message(message)
     finally:
         client.close()
@@ -243,7 +274,14 @@ def _failed(reason: str, exc: Exception) -> DomainError:
     )
 
 
-async def send(cfg: MailConfig, policy: OutboundPolicy, to: str, subject: str, body: str) -> None:
+async def send(
+    cfg: MailConfig,
+    policy: OutboundPolicy,
+    to: str,
+    subject: str,
+    body: str,
+    auth: MailAuth | None = None,
+) -> None:
     """Wysyła wiadomość tekstową. Błędy serwera pocztowego → ``mail.send_failed`` (502)."""
     if not cfg.can_send:
         raise _invalid("Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.")
@@ -261,11 +299,13 @@ async def send(cfg: MailConfig, policy: OutboundPolicy, to: str, subject: str, b
         netloc = f"[{cfg.host}]" if ":" in cfg.host else cfg.host
         addresses = await allowed.aresolve(f"https://{netloc}:{cfg.port}")
         async with asyncio.timeout(TIMEOUT * 2):
-            await asyncio.to_thread(_deliver, cfg, addresses[0] if addresses else cfg.host, message)
+            await asyncio.to_thread(
+                _deliver, cfg, addresses[0] if addresses else cfg.host, message, auth
+            )
     except OutboundDenied as exc:
         raise _failed(exc.message, exc) from exc
     except smtplib.SMTPAuthenticationError as exc:
-        raise _failed("Serwer odrzucił login lub hasło do skrzynki.", exc) from exc
+        raise _failed("Serwer odrzucił logowanie do skrzynki. Sprawdź poświadczenie.", exc) from exc
     except ssl.SSLCertVerificationError as exc:
         raise _failed("Certyfikat serwera pocztowego nie jest zaufany.", exc) from exc
     except smtplib.SMTPNotSupportedError as exc:

@@ -13,7 +13,9 @@ from app.core import crypto
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
-from modules import agents, artifacts, builder, human, knowledge, mcp_gateway, objects
+from app.mail_auth import CredentialMailAuth
+from app.mail_auth import credential_usage as mail_credential_usage
+from modules import agents, artifacts, builder, human, knowledge, mail, mcp_gateway, objects
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
@@ -45,6 +47,8 @@ class Container:
     knowledge_tools: KnowledgeTools
     #: klient wychodzący z polityką SSRF (m.in. logowanie domenowe)
     http: HttpFactory
+    #: logowanie do skrzynki Poświadczeniem z sejfu
+    mail_auth: mail.MailAuthPort
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -146,11 +150,13 @@ def build_container(settings: Settings) -> Container:
         sources=sources,
         knowledge_tools=knowledge_tools,
         http=http,
+        mail_auth=CredentialMailAuth(credentials, http),
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,
             agents.credential_usage,
             triggers_module.credential_usage,
+            mail_credential_usage,
         ],
         task_listeners=listeners,
         mcp_builtins=merge_builtins(

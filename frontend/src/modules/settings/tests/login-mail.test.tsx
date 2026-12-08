@@ -6,7 +6,7 @@ import { App } from "@/App";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
 const PROVIDER = { enabled: true, kind: "ldap", domain: "firma.test", default_role: "executor", url: "ldaps://dc1.firma.test", user_template: "", base_dn: "", issuer: "", client_id: "", ca_cert: "", has_client_secret: false };
-const MAIL = { host: "", port: 587, security: "starttls", username: "", from_address: "", from_name: "", app_url: "", ca_cert: "", self_reset: false, has_password: false, can_send: false, can_send_links: false };
+const MAIL = { host: "", port: 587, security: "starttls", username: "", from_address: "", from_name: "", app_url: "", ca_cert: "", credential_id: "", credential: null, self_reset: false, can_send: false, can_send_links: false };
 
 describe("Ustawienia logowania", () => {
   it("przy włączonej domenie pozwala uzupełnić OpenID Connect i dopiero potem przełączyć", async () => {
@@ -50,6 +50,7 @@ describe("Ustawienia logowania", () => {
         return { json: mail };
       },
       "POST /auth/mail/test": () => ({ status: 204 }),
+      "GET /credentials": () => ({ json: { items: [{ id: "c1", name: "Skrzynka firmowa", kind: "oauth2_client_credentials" }], total: 1 } }),
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=mail" });
@@ -59,5 +60,9 @@ describe("Ustawienia logowania", () => {
     await user.type(screen.getByLabelText("Adres do testu"), "jan@firma.test");
     await user.click(screen.getByRole("button", { name: "Wyślij wiadomość testową" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Wiadomość wysłana");
+    expect(screen.queryByLabelText(/Konto skrzynki/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Poświadczenie skrzynki/ }));
+    await user.click(await screen.findByRole("radio", { name: /Skrzynka firmowa/ }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ credential_id: "c1" }));
   });
 });

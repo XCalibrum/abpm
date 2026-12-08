@@ -141,11 +141,55 @@ async def test_expired_replaced_and_revoked_links_are_dead(auth, container, smtp
         assert (await _use(auth, token)).status_code == 400, change
 
 
+async def _credential(client, name="Skrzynka", kind="basic", secret=None, headers=None):
+    body = {
+        "name": name,
+        "kind": kind,
+        "secret": secret or {"username": "xbpm@firma.test", "password": "Skrzynka#1"},
+    }
+    r = await client.post("/api/credentials", json=body, headers=headers or await _admin(client))
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def test_mailbox_logs_in_with_a_credential(auth, smtp):
+    smtp.password = "Skrzynka#1"
+    await _mail_on(auth, smtp)
+    cred = await _credential(auth)
+    saved = await _mail_on(auth, smtp, credential_id=cred)
+    assert saved["credential"] == {"id": cred, "name": "Skrzynka", "kind": "basic"}
+    headers = await _admin(auth)
+    r = await auth.post("/api/auth/mail/test", json={"to": "jan@firma.test"}, headers=headers)
+    assert r.status_code == 204, r.text
+    assert smtp.logins == [("xbpm@firma.test", "Skrzynka#1")]
+    used = await auth.delete(f"/api/credentials/{cred}", headers=headers)
+    assert used.status_code == 409 and "Poczta" in used.json()["error"]["message"]
+
+
+async def test_only_visible_suitable_credential_can_be_chosen(auth, container, smtp):
+    await _mail_on(auth, smtp)
+    headers = await _admin(auth)
+    key = await _credential(auth, "Klucz", "api_key", {"value": "abc"})
+    wrong = await auth.put("/api/auth/mail", json={"credential_id": key}, headers=headers)
+    assert wrong.status_code == 422
+    async with container.db.sessionmaker() as s:
+        user = await identity.service.create_user(s, "kadrowy", "Kadrowy", ["executor"])
+        await identity.service.set_permissions(s, user.id, ["user.manage"])
+        await sessions.set_password(s, user, ADMIN_PW)
+        await s.commit()
+    token = (await _login(auth, "kadrowy", ADMIN_PW)).json()["token"]
+    other = {"Authorization": f"Bearer {token}"}
+    cred = await _credential(auth, "Prywatne")
+    denied = await auth.put("/api/auth/mail", json={"credential_id": cred}, headers=other)
+    assert denied.status_code == 403
+
+
 async def test_failed_delivery_keeps_account_without_link(auth, container, smtp):
-    await _mail_on(auth, smtp, username="xbpm", password="zle")
     smtp.password = "inne"
+    await _mail_on(auth, smtp)
+    await _mail_on(auth, smtp, credential_id=await _credential(auth))
     r = await _create(auth, email="anna@firma.test", send_link=True)
-    assert r.status_code == 201 and "login lub hasło" in r.json()["mail_error"]
+    assert r.status_code == 201 and "logowanie do skrzynki" in r.json()["mail_error"]
     async with container.db.sessionmaker() as s:
         assert list(await s.scalars(select(PasswordToken))) == []
 

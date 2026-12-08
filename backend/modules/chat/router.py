@@ -72,7 +72,8 @@ async def send_message(
 ) -> dict[str, Any]:
     conv = await service.get(s, conv_id)
     if body.records:
-        p.require(Permission.OBJECT_MANAGE)  # treść rekordu widzi tylko ten, kto widzi dane obiektów
+        # treść rekordu widzi tylko ten, kto widzi dane obiektów
+        p.require(Permission.OBJECT_MANAGE)
     run = await service.send(
         s,
         get_container(request).runs,

@@ -12,11 +12,10 @@ from app.core.db import Base, UTCDateTime, utcnow
 
 
 class MailSettings(Base):
-    """Jeden wiersz. Hasło do skrzynki zaszyfrowane, API go nie zwraca."""
+    """Jeden wiersz. Bez sekretów: logowanie wskazuje Poświadczenie z sejfu (``config.credential_id``)."""
 
     __tablename__ = "mail_settings"
 
     id: Mapped[str] = mapped_column(String(16), primary_key=True)
     config: Mapped[dict[str, str | int | bool]] = mapped_column(JSON, default=dict, nullable=False)
-    secret: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, UNAUTHORIZED_EVENT } from "@/shared/api";
 
 /** Bieżący użytkownik z `GET /api/me` (przy wyłączonym logowaniu stub „admin”, ADR-001 D9). */
@@ -32,6 +32,9 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [expired, setExpired] = useState(false);
+  // 401 u kogoś, kto jeszcze się nie zalogował, to zwykłe wejście na stronę, a nie wygasła sesja
+  const signedIn = useRef(false);
+  signedIn.current ||= user !== null;
 
   // Przejściowy błąd (restart węzła API, 502 z proxy, brak sieci) nie może zostawić aplikacji bez użytkownika:
   // ponawiamy `/me` z rosnącą przerwą (do 10 s), aż serwer odpowie użytkownikiem albo 401.
@@ -64,7 +67,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onUnauthorized = () => {
       setUser(null);
-      setExpired(true);
+      setExpired(signedIn.current);
       setNeedsLogin(true);
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
@@ -80,6 +83,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+    signedIn.current = false;
     setUser(null);
     setExpired(false);
     setNeedsLogin(true);

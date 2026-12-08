@@ -279,13 +279,14 @@ async def test_provider(
 
 
 class MailIn(BaseModel):
-    """Zapis częściowy: tylko przysłane pola. ``password`` pusty usuwa hasło."""
+    """Zapis częściowy: tylko przysłane pola."""
 
     host: str | None = Field(default=None, max_length=200)
     port: int | None = Field(default=None, ge=1, le=65535)
     security: Literal["starttls", "ssl", "none"] | None = None
     username: str | None = Field(default=None, max_length=254)
-    password: str | None = Field(default=None, max_length=500)
+    #: pusty odłącza poświadczenie
+    credential_id: str | None = Field(default=None, max_length=36)
     from_address: str | None = Field(default=None, max_length=254)
     from_name: str | None = Field(default=None, max_length=120)
     app_url: str | None = Field(default=None, max_length=300)
@@ -319,17 +320,31 @@ def _limit(request: Request, name: str) -> None:
         )
 
 
+async def _mail_out(
+    container: Container, s: AsyncSession, row: mail.MailSettings | None
+) -> dict[str, Any]:
+    out = mail.to_dict(row)
+    out["credential"] = await container.mail_auth.describe(s, out["credential_id"])
+    return out
+
+
 @router.get("/auth/mail")
 async def get_mail(
-    _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    request: Request, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return mail.to_dict(await mail.get_row(s))
+    return await _mail_out(get_container(request), s, await mail.get_row(s))
 
 
 @router.put("/auth/mail")
 async def put_mail(
-    body: MailIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    body: MailIn,
+    request: Request,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    container = get_container(request)
+    if body.credential_id:
+        await container.mail_auth.check(s, p, body.credential_id)
     row, changed = await mail.save(s, body.model_dump(exclude_none=True))
     audit.record(
         s,
@@ -340,9 +355,19 @@ async def put_mail(
         target_id=row.id,
         data={"fields": changed},
     )
-    out = mail.to_dict(row)
+    out = await _mail_out(container, s, row)
     await s.commit()
     return out
+
+
+async def _post(
+    container: Container, cfg: mail.MailConfig, to: str, subject: str, text: str
+) -> None:
+    """Wysyłka z logowaniem wskazanym poświadczeniem (bez niego serwer przyjmuje bez logowania)."""
+    auth = None
+    if cfg.credential_id:
+        auth = await container.mail_auth.resolve(cfg.credential_id, cfg.mailbox)
+    await mail.send(cfg, container.http.policy, to, subject, text, auth)
 
 
 @router.post("/auth/mail/test", status_code=204)
@@ -354,9 +379,9 @@ async def test_mail(
 ) -> None:
     cfg = await mail.load(s)
     await s.commit()  # nie trzymamy transakcji, gdy czekamy na serwer poczty
-    await mail.send(
+    await _post(
+        get_container(request),
         cfg,
-        get_container(request).http.policy,
         body.to,
         "XBPM: wiadomość testowa",
         "Konfiguracja poczty w XBPM działa.\n",
@@ -383,7 +408,7 @@ async def _send_link(
     await s.commit()
     subject, text = passwords.message(cfg.app_url, user, token, hours)
     try:
-        await mail.send(cfg, container.http.policy, address, subject, text)
+        await _post(container, cfg, address, subject, text)
     except DomainError:
         await passwords.revoke(s, container.settings, token)
         await s.commit()

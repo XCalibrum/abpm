@@ -172,7 +172,8 @@ async def start_run(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     if body.records:
-        p.require(Permission.OBJECT_MANAGE)  # treść rekordu widzi tylko ten, kto widzi dane obiektów
+        # treść rekordu widzi tylko ten, kto widzi dane obiektów
+        p.require(Permission.OBJECT_MANAGE)
     run = await c.engine.start(
         s,
         p,

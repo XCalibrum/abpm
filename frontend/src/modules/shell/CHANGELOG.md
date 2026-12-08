@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.15.1 (2026-12-08)
+- Pierwsze wejście na ekran logowania nie pokazuje już „Sesja wygasła”.
+
 ## 0.15.0 (2026-12-08)
 - Ekran logowania: login lub e-mail, odnośnik „Nie pamiętasz hasła?”, gdy administrator na to pozwolił.
 

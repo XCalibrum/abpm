@@ -10,6 +10,13 @@ const ANNA: UserItem = { id: "u3", username: "anna", display_name: "Anna", email
 const GUEST = { status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } };
 
 describe("Link do ustawienia hasła", () => {
+  it("pierwsze wejście bez sesji nie udaje, że sesja wygasła", async () => {
+    mockApi({ "GET /me": () => GUEST, "GET /auth/status": () => ({ json: { auth_enabled: true } }) });
+    renderApp(<App />, { route: "/tasks" });
+    expect(await screen.findByLabelText(/Login/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sesja wygasła/)).not.toBeInTheDocument();
+  });
+
   it("działa bez logowania, sprawdza zgodność haseł i zapisuje nowe", async () => {
     const calls = mockApi({
       "GET /me": () => GUEST,

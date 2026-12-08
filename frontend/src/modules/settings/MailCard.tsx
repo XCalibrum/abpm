@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Mail, Send, Trash2 } from "lucide-react";
+import { Mail, Send } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Card, InputField, Segmented, Switch, TextField } from "@/modules/design_system";
+import { CredentialPicker } from "@/modules/services/CredentialPicker";
+import type { Credential } from "@/modules/services/credentialKinds";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -17,7 +19,8 @@ interface MailSettings {
   app_url: string;
   ca_cert: string;
   self_reset: boolean;
-  has_password: boolean;
+  /** poświadczenie, którym skrzynka się loguje (bez sekretu) */
+  credential: Pick<Credential, "id" | "name" | "kind"> | null;
   can_send: boolean;
   can_send_links: boolean;
 }
@@ -33,8 +36,6 @@ export function MailCard() {
   const [to, setTo] = useState("");
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
-  // nowy klucz czyści pole hasła po zapisie
-  const [passwordSaves, setPasswordSaves] = useState(0);
 
   useEffect(() => {
     api<MailSettings>("/auth/mail").then(setMail, (e: unknown) => setError(humanMessage(e)));
@@ -83,21 +84,8 @@ export function MailCard() {
           <Segmented<Security> label={t("mail.security")} value={mail.security} onChange={security} options={(["starttls", "ssl", "none"] as const).map((s) => ({ value: s, label: t(`mail.security.${s}`) }))} />
         </div>
         <TextField type="number" label={t("mail.port")} value={String(mail.port)} onCommit={(v) => void save({ port: Number.parseInt(v, 10) })} />
-        {field("username", t("mail.username"), "xbpm@firma.pl")}
-        <TextField
-          key={passwordSaves}
-          type="password"
-          label={t("mail.password")}
-          value=""
-          placeholder={mail.has_password ? t("mail.password.set") : undefined}
-          onCommit={(v) => v && void save({ password: v }).then(() => setPasswordSaves((n) => n + 1))}
-        />
-        {mail.has_password && (
-          <Button onClick={() => void save({ password: "" })}>
-            <Trash2 size={14} aria-hidden />
-            {t("mail.password.clear")}
-          </Button>
-        )}
+        <CredentialPicker label={t("mail.credential")} value={mail.credential?.id ?? null} creds={mail.credential ? [mail.credential as Credential] : []} onChange={(id) => void save({ credential_id: id ?? "" })} />
+        {mail.credential && mail.credential.kind !== "basic" && field("username", t("mail.username"), mail.from_address)}
         {field("from_address", t("mail.from_address"), "xbpm@firma.pl")}
         {field("from_name", t("mail.from_name"), "XBPM")}
         <TextField rows={3} mono label={t("mail.ca_cert")} value={mail.ca_cert} onCommit={(v) => void save({ ca_cert: v.trim() })} />

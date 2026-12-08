@@ -70,9 +70,15 @@ class FakeSmtp:
                 verb = command.split(" ", 1)[0].upper()
                 if verb == "EHLO":
                     await say("250-smtp.test")
-                    await say("250 AUTH PLAIN")
+                    await say("250 AUTH PLAIN XOAUTH2")
                 elif verb == "AUTH":
-                    _, user, password = base64.b64decode(command.split()[2]).decode().split("\0")
+                    _, mechanism, blob = command.split()
+                    text = base64.b64decode(blob).decode()
+                    if mechanism == "XOAUTH2":
+                        user, password = (p.split("=", 1)[1] for p in text.split("\x01")[:2])
+                        password = password.removeprefix("Bearer ")
+                    else:
+                        _, user, password = text.split("\0")
                     self.logins.append((user, password))
                     await say("235 ok" if password == self.password else "535 bad")
                 elif verb == "DATA":

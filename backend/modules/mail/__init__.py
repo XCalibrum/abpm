@@ -4,6 +4,8 @@
 from modules.mail.models import MailSettings
 from modules.mail.service import (
     SECURITY,
+    MailAuth,
+    MailAuthPort,
     MailConfig,
     get_row,
     load,
@@ -15,6 +17,8 @@ from modules.mail.service import (
 
 __all__ = [
     "SECURITY",
+    "MailAuth",
+    "MailAuthPort",
     "MailConfig",
     "MailSettings",
     "get_row",

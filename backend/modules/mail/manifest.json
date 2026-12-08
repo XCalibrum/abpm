@@ -1,15 +1,16 @@
 {
   "id": "A28",
   "name": "mail",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
-    "`load`, `save`, `get_row`, `to_dict`, `MailConfig` (konfiguracja SMTP, hasło zaszyfrowane)",
-    "`send(cfg, policy, to, subject, body)`, `normalize_address`",
+    "`load`, `save`, `get_row`, `to_dict`, `MailConfig` (konfiguracja SMTP bez sekretów)",
+    "port `MailAuthPort` i `MailAuth` (logowanie Poświadczeniem, wstrzykiwany w `app/wiring.py`)",
+    "`send(cfg, policy, to, subject, body, auth)`, `normalize_address`",
     "encja: `MailSettings`"
   ],
-  "requires": ["core (db, errors, crypto, outbound)"],
+  "requires": ["core (db, errors, outbound)"],
   "api_requires": [],
   "tests": "pytest modules/mail"
 }

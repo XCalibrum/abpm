@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { PenLine, Search, Workflow, Zap } from "lucide-react";
+import { PenLine, Workflow, Zap } from "lucide-react";
 import {
   Alert,
-  Button,
   ChoiceField,
   ChoiceList,
   FormPage,
   InputField,
-  Modal,
   Segmented,
   TextArea,
   IconField,
@@ -230,7 +228,7 @@ export function ProcessPropertiesPage() {
   );
 }
 
-/** Zdarzenia publikowane przez skonfigurowane usługi wyzwalające: kilka w miejscu, więcej w oknie z szukaniem. */
+/** Wybór usługi wyzwalającej w oknie z szukaniem: wstawia nazwę zdarzenia, które usługa publikuje. */
 function KnownEvents({
   current,
   onPick,
@@ -246,98 +244,27 @@ function KnownEvents({
     api<{ items: { id: string; name: string; event_name: string }[] }>(
       "/trigger-services",
     ).then(
-      (r) => setServices(r.items),
+      // harmonogram nie publikuje zdarzenia, więc nie ma czego wybrać
+      (r) => setServices(r.items.filter((s) => s.event_name)),
       () => setServices([]),
     );
   }, []);
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
   if (services.length === 0) return null;
-  if (services.length <= EVENTS_INLINE)
-    return (
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-muted">{t("process.trigger.known_events")}</span>
-        {services.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-pressed={current === s.event_name}
-            onClick={() => onPick(s.event_name)}
-            className="rounded-full border border-field px-2.5 py-0.5 text-muted hover:border-accent hover:text-accent aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent"
-          >
-            {s.name}
-            <span className="text-muted"> · </span>
-            {s.event_name}
-          </button>
-        ))}
-      </div>
-    );
-  const needle = q.trim().toLowerCase();
-  const shown = needle
-    ? services.filter((s) =>
-        `${s.name} ${s.event_name}`.toLowerCase().includes(needle),
-      )
-    : services;
   return (
-    <>
-      <Button
-        onClick={() => {
-          setQ("");
-          setOpen(true);
-        }}
-      >
-        <Search size={14} aria-hidden />
-        {t("process.trigger.pick_event")}
-      </Button>
-      <Modal
-        open={open}
-        onOpenChange={setOpen}
-        title={t("process.trigger.pick_event")}
-      >
-        <div className="space-y-3">
-          <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-            <Search size={14} aria-hidden className="text-muted" />
-            <input
-              aria-label={t("picker.search")}
-              placeholder={t("picker.search")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            />
-          </label>
-          {shown.length === 0 ? (
-            <p className="py-1 text-sm text-muted">{t("picker.no_results")}</p>
-          ) : (
-            <ul
-              aria-label={t("process.trigger.known_events")}
-              className="max-h-[60vh] space-y-0.5 overflow-y-auto overflow-x-hidden"
-            >
-              {shown.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    aria-pressed={current === s.event_name}
-                    onClick={() => {
-                      onPick(s.event_name);
-                      setOpen(false);
-                    }}
-                    className="flex w-full flex-col rounded-md px-2 py-1.5 text-left text-sm hover:bg-raised aria-pressed:bg-accent/10 aria-pressed:text-accent"
-                  >
-                    <span>{s.event_name}</span>
-                    <span className="text-xs text-muted">{s.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </Modal>
-    </>
+    <ChoiceField
+      modal
+      label={t("process.trigger.pick_event")}
+      buttonLabel={t("process.trigger.pick_event")}
+      value={services.find((s) => s.event_name === current)?.id ?? null}
+      choices={services.map((s) => ({
+        value: s.id,
+        label: s.name,
+        detail: s.event_name,
+      }))}
+      onChange={(id) => onPick(services.find((s) => s.id === id)!.event_name)}
+    />
   );
 }
-
-/** Do tylu zdarzeń wybór w miejscu, powyżej okno z szukaniem. */
-const EVENTS_INLINE = 6;
 
 type Trigger = ReturnType<typeof triggerOf>;
 

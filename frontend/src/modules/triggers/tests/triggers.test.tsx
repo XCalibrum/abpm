@@ -330,9 +330,9 @@ const SCHED = {
   kind: "schedule",
   event_name: "",
   enabled: true,
-  config: { cron: "0 8 * * 1-5", process_id: "p1", params: { klient: "ACME" } },
+  config: { cron: "0 8 * * 1-5", processes: [{ process_id: "p1", params: { klient: "ACME" } }] },
   last_error: null,
-  schedule: { next_at: inMinutes(90), prev_at: inMinutes(-30), last_at: inMinutes(-30), process_id: "p1", process: "Raport" },
+  schedule: { next_at: inMinutes(90), prev_at: inMinutes(-30), last_at: inMinutes(-30), processes: [{ id: "p1", name: "Raport" }] },
 };
 
 describe("Harmonogram", () => {
@@ -362,7 +362,29 @@ describe("Harmonogram", () => {
     expect(await screen.findByText(/Najbliższe terminy \(Europe\/Warsaw\)/)).toBeInTheDocument();
     await user.type(await screen.findByLabelText(/Klient/), "ACME");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Raport co rano", kind: "schedule", event_name: "", enabled: true, config: { cron: "0 8 * * 1", process_id: "p1", params: { klient: "ACME" } } }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Raport co rano", kind: "schedule", event_name: "", enabled: true, config: { cron: "0 8 * * 1", processes: [{ process_id: "p1", params: { klient: "ACME" } }] } }));
+  });
+
+  it("harmonogram z dwoma procesami: dodanie z okna i usunięcie", async () => {
+    const user = userEvent.setup();
+    const second = { ...PROC, id: "p2", name: "Faktury", spec: { ...PROC.spec, name: "Faktury", inputs: { sections: [] } } };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /processes": () => ({ json: { items: [PROC, second] } }),
+      "GET /processes/p1": () => ({ json: PROC }),
+      "GET /processes/p2": () => ({ json: second }),
+      "GET /trigger-services/cron-preview": () => ({ json: { timezone: "Europe/Warsaw", runs: [] } }),
+      "POST /trigger-services": () => ({ status: 201, json: { ...SCHED, hook_path: null } }),
+      "GET /trigger-services": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new?kind=schedule&process=p1" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "Dwa naraz");
+    await user.click(await screen.findByRole("button", { name: /Wybierz: Proces/ }));
+    await user.click(await screen.findByRole("radio", { name: /Faktury/ }));
+    expect(await screen.findByText("Proces nie ma parametrów wejściowych.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Usuń z harmonogramu: Raport" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { processes: [{ process_id: "p2", params: {} }] } }));
   });
 
   it("ekran harmonogramu: duże odliczanie, Uruchom teraz z linkiem do przebiegu, dziennik uruchomień", async () => {
@@ -372,13 +394,14 @@ describe("Harmonogram", () => {
       "GET /processes": () => ({ json: { items: [PROC] } }),
       "GET /processes/p1": () => ({ json: PROC }),
       "GET /trigger-services/cron-preview": () => ({ json: { timezone: "Europe/Warsaw", runs: [] } }),
-      "GET /trigger-services/s1": () => ({ json: { ...SCHED, processes: [{ id: "p1", name: "Raport" }], events: { counts: { done: 3 }, last_at: SCHED.schedule.last_at } } }),
+      "GET /trigger-services/s1": () => ({ json: { ...SCHED, processes: [{ id: "p1", name: "Raport", inactive: "unpublished" }], events: { counts: { done: 3 }, last_at: SCHED.schedule.last_at } } }),
       "POST /trigger-services/s1/run-now": () => ({ status: 202, json: { event_id: "e9", status: "done", error: null, runs: ["r9"] } }),
     });
     renderApp(<App />, { route: "/config/triggers/s1" });
     expect(await screen.findByRole("timer")).toHaveTextContent(/1 h (29|30) min/);
     for (const link of await screen.findAllByRole("link", { name: /Dziennik uruchomień/ })) expect(link).toHaveAttribute("href", "/config/triggers/s1/events");
     expect(await screen.findByLabelText(/Klient/)).toHaveValue("ACME");
+    expect(await screen.findByRole("table", { name: "Uruchamiane procesy" })).toHaveTextContent("Nie uruchomi się: proces nie jest opublikowany");
     await user.click(screen.getByRole("button", { name: "Uruchom teraz" }));
     expect(await screen.findByRole("link", { name: "przebieg" })).toHaveAttribute("href", "/runs/r9");
     expect(calls.some((c) => c.method === "POST" && c.path === "/trigger-services/s1/run-now")).toBe(true);

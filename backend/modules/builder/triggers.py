@@ -41,7 +41,7 @@ def _summary(svc: Any) -> dict[str, Any]:
         "enabled": out["enabled"],
         "listener": out["listener"],
         **(
-            {"cron": out["config"].get("cron"), "process_id": out["config"].get("process_id")}
+            {"cron": out["config"].get("cron"), "processes": out["config"].get("processes")}
             if out["kind"] == "schedule"
             else {}
         ),
@@ -198,7 +198,7 @@ def trigger_tools(
             name="builder_list_triggers",
             description=(
                 "Usługi wyzwalające (webhook, soap, kafka, rabbitmq) z nazwą publikowanego zdarzenia oraz harmonogramy "
-                "(schedule, z cron i process_id w config). Kafka i rabbitmq mają listener.state: connected, connecting, "
+                "(schedule, z cron i processes w config). Kafka i rabbitmq mają listener.state: connected, connecting, "
                 "stopped albo error (z listener.error)."
             ),
             input_schema={"type": "object", "properties": {}},
@@ -216,10 +216,11 @@ def trigger_tools(
                 "albo rabbitmq (config: url amqp:// albo amqps://, queue, opcjonalnie exchange, routing_key, "
                 "prefetch, credential_id). credential_id to poświadczenie z loginem i hasłem (basic), tokenem "
                 "(bearer) albo OAuth2 (token OAUTHBEARER w Kafce, hasło w RabbitMQ). Opcjonalnie sample, jak w builder_set_trigger_sample. "
-                "kind schedule (bez event_name) uruchamia wskazany proces według harmonogramu: config {cron (5 pól, "
-                "np. 0 8 * * 1-5, strefa serwera), process_id, params (wartości parametrów wejściowych procesu po ich "
-                "kluczach)}. Proces musi być opublikowany i nie może mieć startu „Inny proces”. Każde uruchomienie "
-                "widać w builder_list_trigger_events (payload to użyte parametry)."
+                "kind schedule (bez event_name) uruchamia wskazane procesy według harmonogramu: config {cron (5 pól, "
+                "np. 0 8 * * 1-5, strefa serwera), processes: [{process_id, params (wartości parametrów wejściowych "
+                "tego procesu po ich kluczach)}]}, najwyżej 20 procesów. Uruchamia tylko opublikowane, żaden nie może "
+                "mieć startu „Inny proces”. Każde uruchomienie widać w builder_list_trigger_events (payload to użyte "
+                "parametry pod nazwami procesów)."
             ),
             input_schema={
                 "type": "object",

@@ -149,6 +149,7 @@ async def request_reconnect(s: AsyncSession) -> int:
 
 SASL_MECHANISMS = ("PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512")
 #: poświadczenia ogólne (A06) do brokerów: login i hasło, stały token albo OAuth2 (client credentials)
+MAX_SCHEDULE_PROCESSES = 20
 BROKER_CREDENTIALS = ("basic", "bearer", "oauth2_client_credentials", "oauth2_jwt")
 
 
@@ -248,7 +249,7 @@ def _rabbit_config(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _schedule_config(config: dict[str, Any]) -> dict[str, Any]:
-    """Harmonogram: wyrażenie cron (5 pól), proces do uruchomienia i wartości jego parametrów wejściowych."""
+    """Harmonogram: wyrażenie cron (5 pól) i procesy do uruchomienia, każdy z wartościami swoich parametrów."""
     expr = " ".join(str(config.get("cron") or "").split())
     try:
         cron.parse(expr)
@@ -258,46 +259,75 @@ def _schedule_config(config: dict[str, Any]) -> dict[str, Any]:
             f"Podaj harmonogram w formacie cron (np. 0 8 * * 1-5). {exc}",
             status_code=422,
         ) from None
-    process_id = str(config.get("process_id") or "").strip()
-    if not process_id:
+    raw = config.get("processes")
+    if not isinstance(raw, list) or not raw:
         raise DomainError(
             "triggers.schedule_process", "Wybierz proces do uruchomienia.", status_code=422
         )
-    params = config.get("params") or {}
-    if not isinstance(params, dict) or len(params) > 50:
+    if len(raw) > MAX_SCHEDULE_PROCESSES:
         raise DomainError(
-            "triggers.schedule_params",
-            "Parametry to pary klucz i wartość (najwyżej 50).",
+            "triggers.schedule_process",
+            f"Harmonogram uruchamia najwyżej {MAX_SCHEDULE_PROCESSES} procesów.",
             status_code=422,
         )
-    return {"cron": expr, "process_id": process_id, "params": params}
+    targets: list[dict[str, Any]] = []
+    for item in raw:
+        process_id = str(item.get("process_id") or "").strip() if isinstance(item, dict) else ""
+        if not process_id:
+            raise DomainError(
+                "triggers.schedule_process", "Wybierz proces do uruchomienia.", status_code=422
+            )
+        if any(t["process_id"] == process_id for t in targets):
+            raise DomainError(
+                "triggers.schedule_process",
+                "Ten sam proces jest na liście dwa razy.",
+                status_code=422,
+            )
+        params = item.get("params") or {}
+        if not isinstance(params, dict) or len(params) > 50:
+            raise DomainError(
+                "triggers.schedule_params",
+                "Parametry to pary klucz i wartość (najwyżej 50).",
+                status_code=422,
+            )
+        targets.append({"process_id": process_id, "params": params})
+    return {"cron": expr, "processes": targets}
+
+
+def schedule_targets(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Procesy harmonogramu: ``{process_id: params}`` w kolejności z usługi."""
+    return {
+        str(t.get("process_id") or ""): dict(t.get("params") or {})
+        for t in config.get("processes") or []
+    }
 
 
 async def _check_schedule(s: AsyncSession, kind: str, config: dict[str, Any]) -> None:
-    """Proces harmonogramu istnieje, nie jest pomocniczy (startuje tylko z innego procesu), a parametry
-    należą do jego parametrów wejściowych."""
+    """Procesy harmonogramu istnieją, nie są pomocnicze (startują tylko z innego procesu), a parametry
+    należą do ich parametrów wejściowych."""
     if kind != "schedule":
         return
-    process = await s.get(Process, config["process_id"])
-    if process is None:
-        raise DomainError(
-            "triggers.schedule_process", "Wybrany proces nie istnieje.", status_code=422
-        )
-    spec = ProcessSpec.model_validate(process.spec)
-    if spec.trigger.kind == "process":
-        raise DomainError(
-            "triggers.schedule_process",
-            f"Proces „{process.name}” uruchamia tylko inny proces. Wybierz inny proces.",
-            status_code=422,
-        )
-    keys = {f.key for f in spec.inputs.all_fields()}
-    unknown = [k for k in config["params"] if k not in keys]
-    if unknown:
-        raise DomainError(
-            "triggers.schedule_params",
-            f"Proces „{process.name}” nie ma parametrów: {', '.join(unknown)}.",
-            status_code=422,
-        )
+    for process_id, params in schedule_targets(config).items():
+        process = await s.get(Process, process_id)
+        if process is None:
+            raise DomainError(
+                "triggers.schedule_process", "Wybrany proces nie istnieje.", status_code=422
+            )
+        spec = ProcessSpec.model_validate(process.spec)
+        if spec.trigger.kind == "process":
+            raise DomainError(
+                "triggers.schedule_process",
+                f"Proces „{process.name}” uruchamia tylko inny proces. Wybierz inny proces.",
+                status_code=422,
+            )
+        keys = {f.key for f in spec.inputs.all_fields()}
+        unknown = [k for k in params if k not in keys]
+        if unknown:
+            raise DomainError(
+                "triggers.schedule_params",
+                f"Proces „{process.name}” nie ma parametrów: {', '.join(unknown)}.",
+                status_code=422,
+            )
 
 
 def _event_name(kind: str, event_name: str) -> str:
@@ -590,12 +620,18 @@ async def list_events(
             .offset(offset)
         )
     )
-    ids = {pid for e in rows for pid in e.runs}
+    svc = await s.get(TriggerService, service_id)
+    scheduled = svc is not None and svc.kind == "schedule"
+    ids = {pid for e in rows for pid in [*e.runs, *(e.payload if scheduled else [])]}
     names: dict[str, str] = {}
     if ids:
         found = await s.execute(select(Process.id, Process.name).where(Process.id.in_(ids)))
         names = {pid: name for pid, name in found}
-    return [event_to_dict(e, names) for e in rows], total
+    items = [event_to_dict(e, names) for e in rows]
+    if scheduled:
+        for item in items:
+            item["payload"] = {names.get(k, k): v for k, v in item["payload"].items()}
+    return items, total
 
 
 async def queue_replay(s: AsyncSession, service_id: str, event_ids: list[str] | None = None) -> int:
@@ -655,7 +691,7 @@ async def schedule_info(
     s: AsyncSession, services: list[TriggerService], tz: str
 ) -> dict[str, dict[str, Any]]:
     """Dla usług „Harmonogram”: następne uruchomienie (``next_at``), poprzedni termin (``prev_at``, do paska
-    postępu odliczania), ostatnie uruchomienie (``last_at``) i nazwa procesu. Wyłączona usługa nie ma terminu."""
+    postępu odliczania), ostatnie uruchomienie (``last_at``) i nazwy procesów. Wyłączona usługa nie ma terminu."""
     wanted = [v for v in services if v.kind == "schedule"]
     if not wanted:
         return {}
@@ -665,7 +701,7 @@ async def schedule_info(
             select(ScheduleState).where(ScheduleState.service_id.in_([v.id for v in wanted]))
         )
     }
-    pids = {str(v.config.get("process_id") or "") for v in wanted}
+    pids = {pid for v in wanted for pid in schedule_targets(v.config)}
     names = dict(
         (await s.execute(select(Process.id, Process.name).where(Process.id.in_(pids)))).all()
     )
@@ -686,13 +722,15 @@ async def schedule_info(
                 next_at = due
             except cron.CronError:
                 pass
-        process_id = str(v.config.get("process_id") or "")
         out[v.id] = {
             "next_at": next_at.isoformat() if next_at else None,
             "prev_at": prev_at.isoformat() if prev_at else None,
             "last_at": last_at.isoformat() if last_at else None,
-            "process_id": process_id,
-            "process": names.get(process_id),
+            "processes": [
+                {"id": pid, "name": names[pid]}
+                for pid in schedule_targets(v.config)
+                if pid in names
+            ],
         }
     return out
 
@@ -741,19 +779,34 @@ async def rotate_token(s: AsyncSession, service_id: str) -> str:
     return token
 
 
-async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict[str, str]]:
-    """Procesy, które usługa uruchamia: z bloczkiem startowym „Zdarzenie” o jej nazwie, a dla harmonogramu
-    wskazany proces."""
+async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict[str, Any]]:
+    """Procesy usługi: dla harmonogramu wskazane na liście, dla pozostałych te z bloczkiem startowym „Zdarzenie”
+    o jej nazwie (w wersji opublikowanej albo w szkicu). ``inactive`` mówi, dlaczego usługa procesu nie uruchomi:
+    ``unpublished`` (brak opublikowanej wersji), ``draft`` (start ustawiony tylko w szkicu) albo ``None``."""
     if svc.kind == "schedule":
-        process = await s.get(Process, str(svc.config.get("process_id") or ""))
-        return [{"id": process.id, "name": process.name}] if process else []
-    event_name = svc.event_name
-    return [
-        {"id": p.id, "name": p.name}
-        for p, spec in await published_specs(s)
-        if (spec.get("trigger") or {}).get("kind") == "event"
-        and (spec.get("trigger") or {}).get("event") == event_name
-    ]
+        out: list[dict[str, Any]] = []
+        for pid in schedule_targets(svc.config):
+            process = await s.get(Process, pid)
+            if process is not None:
+                inactive = "unpublished" if process.published_version is None else None
+                out.append({"id": process.id, "name": process.name, "inactive": inactive})
+        return out
+
+    def waits(spec: dict[str, Any]) -> bool:
+        trigger = spec.get("trigger") or {}
+        return trigger.get("kind") == "event" and trigger.get("event") == svc.event_name
+
+    live = {p.id for p, spec in await published_specs(s) if waits(spec)}
+    found: list[dict[str, Any]] = []
+    for p in await s.scalars(select(Process).order_by(Process.name)):
+        if p.id in live:
+            inactive = None
+        elif waits(p.spec or {}):
+            inactive = "unpublished" if p.published_version is None else "draft"
+        else:
+            continue
+        found.append({"id": p.id, "name": p.name, "inactive": inactive})
+    return found
 
 
 async def find_by_token(
@@ -1005,19 +1058,31 @@ class Triggers:
             owner, name, payload = svc.owner_id, event.event_name, dict(event.payload)
             done = dict(event.runs)
             scheduled = svc.kind == "schedule"
-            target = str(svc.config.get("process_id") or "")
             svc_name, expr = svc.name, str(svc.config.get("cron") or "")
             listeners = [
                 (p.id, p.name, ProcessSpec.model_validate(spec))
                 for p, spec in await published_specs(s)
-                if (scheduled and p.id == target)
+                if (scheduled and p.id in payload)
                 or (
                     not scheduled
                     and (spec.get("trigger") or {}).get("kind") == "event"
                     and (spec.get("trigger") or {}).get("event") == name
                 )
             ]
-        if not listeners:
+            # harmonogram: procesy z listy, których teraz nie da się uruchomić
+            skipped: list[str] = []
+            if scheduled:
+                ready = {pid for pid, _, _ in listeners}
+                for pid in payload:
+                    if pid not in ready and pid not in done:
+                        process = await s.get(Process, pid)
+                        skipped.append(process.name if process else "usunięty proces")
+        missing = (
+            f"Nie uruchomiono, bo proces nie istnieje albo nie jest opublikowany: {', '.join(skipped)}."
+            if skipped
+            else ""
+        )
+        if not listeners and not done:
             # brak odbiorcy to też ślad: zdarzenie zostaje w dzienniku z powodem i da się je przetworzyć ponownie
             async with self.sessionmaker() as s:
                 row = await s.get(TriggerEvent, event_id)
@@ -1025,7 +1090,7 @@ class Triggers:
                     row.attempts += 1
                     row.status, row.processed_at = "unmatched", utcnow()
                     row.error = (
-                        "Proces harmonogramu nie istnieje albo nie jest opublikowany."
+                        missing
                         if scheduled
                         else f"Żaden opublikowany proces nie czeka na zdarzenie „{name}”."
                     )
@@ -1040,7 +1105,7 @@ class Triggers:
                 continue
             if scheduled:
                 # harmonogram: ładunek to wartości parametrów zapisane w usłudze w chwili uruchomienia
-                values = dict(payload)
+                values = dict(payload[pid])
                 text = f"Uruchomienie z harmonogramu „{svc_name}” ({expr})."
                 source: dict[str, Any] = {"kind": "schedule", "label": svc_name}
             else:
@@ -1053,7 +1118,15 @@ class Triggers:
                     done[pid] = run.id
             except Exception as exc:
                 if isinstance(exc, DomainError) and await self._repair_hook(
-                    event_id, pid, pname, owner, payload, text, values, source, exc
+                    event_id,
+                    pid,
+                    pname,
+                    owner,
+                    values if scheduled else payload,
+                    text,
+                    values,
+                    source,
+                    exc,
                 ):
                     waiting.append(pname)
                     continue
@@ -1080,13 +1153,15 @@ class Triggers:
                 return
             row.attempts += 1
             if errors:
-                row.error = "; ".join(errors)[:2000]
+                row.error = "; ".join([*errors, *([missing] if missing else [])])[:2000]
                 row.status = "pending" if transient and row.attempts < MAX_ATTEMPTS else "failed"
                 if row.status == "failed":
                     row.processed_at = utcnow()
             elif waiting:
                 row.error = f"Czeka na decyzję w zadaniu naprawy: {', '.join(waiting)}."
                 row.status, row.processed_at = "repair", None
+            elif missing:
+                row.error, row.status, row.processed_at = missing[:2000], "unmatched", utcnow()
             else:
                 row.error, row.status, row.processed_at = None, "done", utcnow()
             await s.commit()
@@ -1255,7 +1330,7 @@ class Triggers:
             svc = await s.get(TriggerService, service_id)
             if svc is None or svc.kind != "schedule":
                 return None
-            event, fresh = await ingest(s, svc, dict(svc.config.get("params") or {}), dedupe_key)
+            event, fresh = await ingest(s, svc, schedule_targets(svc.config), dedupe_key)
             return event.id if fresh else None
 
     async def run_now(self, service_id: str) -> str:

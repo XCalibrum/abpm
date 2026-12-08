@@ -241,7 +241,7 @@ async def _schedule(client, pid: str, cron: str = "0 8 * * *", params: dict | No
         json={
             "name": "Co rano",
             "kind": "schedule",
-            "config": {"cron": cron, "process_id": pid, "params": params or {}},
+            "config": {"cron": cron, "processes": [{"process_id": pid, "params": params or {}}]},
         },
     )
     assert r.status_code == 201, r.text
@@ -265,7 +265,8 @@ async def test_schedule_service_fires_process_with_params_and_logs_each_run(clie
     assert await container.triggers.schedule_tick() == 0  # pierwszy cykl tylko zakłada stan
     info = (await client.get(f"/api/trigger-services/{svc['id']}")).json()
     assert info["schedule"]["next_at"] and info["schedule"]["prev_at"] < info["schedule"]["next_at"]
-    assert info["schedule"]["process"] == "Reaguje" and info["processes"][0]["id"] == pid
+    assert info["schedule"]["processes"] == [{"id": pid, "name": "Reaguje"}]
+    assert info["processes"] == [{"id": pid, "name": "Reaguje", "inactive": None}]
     # symulacja: serwer stał, termin minął dawno temu
     await _make_due(container, svc["id"], timedelta(days=3))
     assert await container.triggers.schedule_tick() == 1  # zaległość wykonana raz
@@ -275,7 +276,7 @@ async def test_schedule_service_fires_process_with_params_and_logs_each_run(clie
     detail = (await client.get(f"/api/process-runs/{runs[0]['id']}")).json()
     assert "Klient: ACME" in detail["input"] and "Co rano" in detail["input"]
     log = (await client.get(f"/api/trigger-services/{svc['id']}/events")).json()["items"]
-    assert log[0]["status"] == "done" and log[0]["payload"] == {"klient": "ACME"}
+    assert log[0]["status"] == "done" and log[0]["payload"] == {"Reaguje": {"klient": "ACME"}}
     assert log[0]["source"].startswith("schedule:") and log[0]["runs"] == [runs[0]["id"]]
     listed = (await client.get("/api/trigger-services")).json()["items"][0]
     assert (
@@ -295,18 +296,64 @@ async def test_run_now_starts_process_outside_schedule_and_unpublished_is_unmatc
     other = (await client.post("/api/processes", json={"name": "Szkic"})).json()["id"]
     upd = await client.put(
         f"/api/trigger-services/{svc['id']}",
-        json={"name": "Co rano", "config": {"cron": "0 8 * * *", "process_id": other}},
+        json={
+            "name": "Co rano",
+            "config": {"cron": "0 8 * * *", "processes": [{"process_id": other}]},
+        },
     )
     assert upd.status_code == 200, upd.text
     again = (await client.post(f"/api/trigger-services/{svc['id']}/run-now")).json()
     assert again["status"] == "unmatched" and "opublikowany" in again["error"]
 
 
+async def test_schedule_starts_many_processes_and_reports_the_inactive_one(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    draft = (await client.post("/api/processes", json={"name": "Szkic"})).json()["id"]
+    r = await client.post(
+        "/api/trigger-services",
+        json={
+            "name": "Dwa naraz",
+            "kind": "schedule",
+            "config": {
+                "cron": "0 8 * * *",
+                "processes": [
+                    {"process_id": pid, "params": {"klient": "ACME"}},
+                    {"process_id": draft},
+                ],
+            },
+        },
+    )
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+    info = (await client.get(f"/api/trigger-services/{sid}")).json()
+    assert [p["inactive"] for p in info["processes"]] == [None, "unpublished"]
+    first = (await client.post(f"/api/trigger-services/{sid}/run-now")).json()
+    assert first["status"] == "unmatched" and "Szkic" in first["error"]
+    assert len(first["runs"]) == 1 and len(await _runs(client)) == 1
+    log = (await client.get(f"/api/trigger-services/{sid}/events")).json()["items"]
+    assert log[0]["payload"] == {"Reaguje": {"klient": "ACME"}, "Szkic": {}}
+    # ponowne przetworzenie nie uruchamia drugi raz procesu, który już wystartował
+    await container.triggers.replay(first["event_id"])
+    assert len(await _runs(client)) == 1
+    twice = await client.put(
+        f"/api/trigger-services/{sid}",
+        json={
+            "name": "Dwa naraz",
+            "config": {"cron": "0 8 * * *", "processes": [{"process_id": pid}] * 2},
+        },
+    )
+    assert twice.status_code == 422
+
+
 async def test_schedule_service_validates_cron_process_and_params(client, container):
     pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
     bad_cron = await client.post(
         "/api/trigger-services",
-        json={"name": "X", "kind": "schedule", "config": {"cron": "codziennie", "process_id": pid}},
+        json={
+            "name": "X",
+            "kind": "schedule",
+            "config": {"cron": "codziennie", "processes": [{"process_id": pid}]},
+        },
     )
     assert bad_cron.status_code == 422 and bad_cron.json()["error"]["code"] == "triggers.cron"
     no_proc = await client.post(
@@ -314,7 +361,7 @@ async def test_schedule_service_validates_cron_process_and_params(client, contai
         json={
             "name": "X",
             "kind": "schedule",
-            "config": {"cron": "0 8 * * *", "process_id": "nie"},
+            "config": {"cron": "0 8 * * *", "processes": [{"process_id": "nie"}]},
         },
     )
     assert no_proc.json()["error"]["code"] == "triggers.schedule_process"
@@ -323,7 +370,10 @@ async def test_schedule_service_validates_cron_process_and_params(client, contai
         json={
             "name": "X",
             "kind": "schedule",
-            "config": {"cron": "0 8 * * *", "process_id": pid, "params": {"nie_ma": 1}},
+            "config": {
+                "cron": "0 8 * * *",
+                "processes": [{"process_id": pid, "params": {"nie_ma": 1}}],
+            },
         },
     )
     assert bad_param.json()["error"]["code"] == "triggers.schedule_params"
@@ -349,7 +399,10 @@ async def test_changed_cron_recomputes_next_run_and_disabled_does_not_fire(clien
     pid = await _setup(client, container, {"kind": "manual"})
     svc = await _schedule(client, pid)
     await container.triggers.schedule_tick()
-    body = {"name": "Co rano", "config": {"cron": "30 17 * * 1-5", "process_id": pid}}
+    body = {
+        "name": "Co rano",
+        "config": {"cron": "30 17 * * 1-5", "processes": [{"process_id": pid}]},
+    }
     await client.put(f"/api/trigger-services/{svc['id']}", json=body)
     assert await container.triggers.schedule_tick() == 0
     async with container.db.sessionmaker() as s:

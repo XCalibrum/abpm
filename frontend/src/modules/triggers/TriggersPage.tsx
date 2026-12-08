@@ -8,8 +8,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
-import { cleanParams, CronField, ScheduleCountdown, SchedulePanel, ScheduleProcess, type ScheduleInfo } from "./ScheduleTrigger";
-import type { Values } from "@/modules/forms";
+import { cleanParams, CronField, ScheduleCountdown, SchedulePanel, ScheduleProcesses, type ScheduleInfo, type ScheduleTarget } from "./ScheduleTrigger";
 
 const BASE = "/config/triggers";
 const BROKER_CREDENTIALS = ["basic", "bearer", "oauth2_client_credentials", "oauth2_jwt"];
@@ -34,7 +33,9 @@ const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq";
 
 export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule";
 const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock };
-/** Harmonogram nie publikuje zdarzenia: uruchamia wskazany proces z zapisanymi parametrami. */
+/** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
+type ServiceProcess = { id: string; name: string; inactive?: "unpublished" | "draft" | null };
+/** Harmonogram nie publikuje zdarzenia: uruchamia wskazane procesy z zapisanymi parametrami. */
 const scheduled = (k: TriggerKind) => k === "schedule";
 /** Rodzaje przyjmujące żądania HTTP na adres z tokenem. */
 const hasAddress = (k: TriggerKind) => k === "webhook" || k === "soap";
@@ -54,7 +55,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; process_id?: string; params?: Record<string, unknown> };
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; processes?: ScheduleTarget[] };
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -160,7 +161,7 @@ export function TriggersPage() {
           to={`${BASE}/${s.id}`}
           mark={<TileIcon icon={KIND_ICON[s.kind] ?? Radio} of={{ kind: "trigger", id: s.id }} />}
           title={s.name}
-          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { process: s.schedule?.process ?? t("trigger.schedule.no_process"), cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
+          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { process: s.schedule?.processes.map((p) => p.name).join(", ") || t("trigger.schedule.no_process"), cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
           actionCount={2}
@@ -198,8 +199,10 @@ export function TriggerFormPage() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<TriggerKind>(params.get("kind") === "schedule" ? "schedule" : "webhook");
   const [cron, setCron] = useState("0 8 * * 1-5");
-  const [processId, setProcessId] = useState(params.get("process") ?? "");
-  const [schedParams, setSchedParams] = useState<Values>({});
+  const [targets, setTargets] = useState<ScheduleTarget[]>(() => {
+    const preset = params.get("process");
+    return preset ? [{ process_id: preset, params: {} }] : [];
+  });
   const [eventName, setEventName] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [cfg, setCfg] = useState({ bootstrap_servers: "", topic: "", group_id: "" });
@@ -224,7 +227,7 @@ export function TriggerFormPage() {
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
-  const [processes, setProcesses] = useState<{ id: string; name: string }[]>([]);
+  const [processes, setProcesses] = useState<ServiceProcess[]>([]);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -232,7 +235,7 @@ export function TriggerFormPage() {
 
   useEffect(() => {
     if (!editing) return;
-    api<TriggerService & { processes?: { id: string; name: string }[] }>(`/trigger-services/${serviceId}`).then(
+    api<TriggerService & { processes?: ServiceProcess[] }>(`/trigger-services/${serviceId}`).then(
       (s) => {
         setAudit(s);
         setProcesses(s.processes ?? []);
@@ -242,8 +245,7 @@ export function TriggerFormPage() {
         setEnabled(s.enabled);
         setLastError(s.last_error);
         setCron(s.config.cron ?? "");
-        setProcessId(s.config.process_id ?? "");
-        setSchedParams((s.config.params ?? {}) as Values);
+        setTargets(s.config.processes ?? []);
         setCfg({ bootstrap_servers: s.config.bootstrap_servers ?? "", topic: s.config.topic ?? "", group_id: s.config.group_id ?? "" });
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
@@ -273,7 +275,7 @@ export function TriggerFormPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim(), process_id: processId, params: cleanParams(schedParams) } : authConfig();
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim(), processes: targets.map((x) => ({ process_id: x.process_id, params: cleanParams(x.params) })) } : authConfig();
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: eventName, enabled, config } });
         navigate(back, { replace: true });
@@ -316,9 +318,14 @@ export function TriggerFormPage() {
             <div className="space-y-4">
               {!scheduled(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind)} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
               <RelatedList
-              label={t("trigger.used_by")}
-              detailLabel={t(scheduled(kind) ? "trigger.schedule.cron" : "trigger.event")}
-              items={processes.map((p) => ({ id: p.id, name: p.name, kind: t("related.kind.process"), detail: scheduled(kind) ? cron : eventName, to: `/processes/${p.id}` }))}
+              label={t(scheduled(kind) ? "trigger.schedule.used_by" : "trigger.used_by")}
+              detailLabel={t("trigger.process_state")}
+              items={processes.map((p) => ({
+                id: p.id,
+                name: p.name,
+                to: `/processes/${p.id}`,
+                detail: p.inactive ? <span className="text-warning">{t(`trigger.process_state.${p.inactive}`)}</span> : t("trigger.process_state.active"),
+              }))}
               />
             </div>
           ) : undefined
@@ -353,7 +360,7 @@ export function TriggerFormPage() {
         {scheduled(kind) ? (
           <>
             <CronField value={cron} onChange={setCron} error={field("config.cron")} />
-            <ScheduleProcess processId={processId} onProcess={setProcessId} params={schedParams} onParams={setSchedParams} />
+            <ScheduleProcesses targets={targets} onChange={setTargets} />
           </>
         ) : (
           <>

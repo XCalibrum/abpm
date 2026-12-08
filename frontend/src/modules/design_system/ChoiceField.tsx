@@ -16,13 +16,13 @@ const PAGE = 50;
  * Do 5 opcji — lista radiowa w miejscu; więcej — przycisk z bieżącą wartością i okno z szukaniem po nazwie
  * oraz doświetlaniem dalszych wierszy. Wartość `null` = nic nie wybrane (albo opcja pusta).
  */
-export function ChoiceField({ label, choices, value, onChange, modal = false }: { label: string; choices: Choice[]; value: string | null; onChange: (v: string) => void; /** zawsze okno z szukaniem, także przy kilku opcjach */ modal?: boolean }) {
+export function ChoiceField({ label, choices, value, onChange, modal = false, buttonLabel }: { label: string; choices: Choice[]; value: string | null; onChange: (v: string) => void; /** zawsze okno z szukaniem, także przy kilku opcjach */ modal?: boolean; /** napis przycisku, gdy nic nie wybrano */ buttonLabel?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
   const needle = q.trim().toLowerCase();
-  const found = useMemo(() => (needle ? choices.filter((c) => c.label.toLowerCase().includes(needle)) : choices), [choices, needle]);
+  const found = useMemo(() => (needle ? choices.filter((c) => `${c.label} ${typeof c.detail === "string" ? c.detail : ""}`.toLowerCase().includes(needle)) : choices), [choices, needle]);
   const page = found.slice(0, shown);
   if (!modal && choices.length <= INLINE_MAX) return <ChoiceList label={label} value={value} choices={choices} onChange={onChange} />;
   const current = choices.find((c) => c.value === value);
@@ -30,7 +30,7 @@ export function ChoiceField({ label, choices, value, onChange, modal = false }: 
     <div className="space-y-1">
       <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setOpen(true)} className="h-auto max-w-full justify-start text-left">
         <Search size={14} aria-hidden className="shrink-0" />
-        <span className="min-w-0 whitespace-normal break-words">{current ? current.label : t("choice.none")}</span>
+        <span className="min-w-0 whitespace-normal break-words">{current ? current.label : (buttonLabel ?? t("choice.none"))}</span>
       </Button>
       <Modal open={open} onOpenChange={setOpen} title={label}>
         <div className="space-y-3">

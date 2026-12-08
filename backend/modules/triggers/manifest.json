@@ -1,7 +1,7 @@
 {
   "id": "A19",
   "name": "triggers",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "nowy (webhook jak w xbpm „web-to-process”, Kafka przez aiokafka; harmonogram w bazie)",
   "provides": [

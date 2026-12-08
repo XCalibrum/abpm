@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.15.0 — 2026-12-08
+- Harmonogram uruchamia wiele procesów: `config = {cron, processes: [{process_id, params}]}` (migracja `0060`). Nieopublikowany proces zostawia wpis `unmatched` z nazwą, pozostałe startują. `processes` usługi ma `inactive` (`unpublished`, `draft`).
+
 ## 0.6.1 — 2026-12-02
 - Tabela z listy obiektów zdarzenia: kolumny parametru są szukane w wierszu po kluczu albo etykiecie, także w zagnieżdżonych obiektach (`ProductId.IBAN`), a `{"event": "lista", "columns": {"kolumna": "a.b"}}` wskazuje ścieżki wprost. Wiersze bez dopasowanych wartości odpadają, więc tabela nie zostaje po cichu pusta (`[{}]`).
 

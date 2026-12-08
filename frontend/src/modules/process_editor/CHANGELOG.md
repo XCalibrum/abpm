@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.39.0 — 2026-12-08
+- Start procesu: usługę wyzwalającą wybiera się w oknie z szukaniem (zamiast chmurek zdarzeń).
+
 ## 0.38.0 — 2026-12-07
 - Zadanie manualne: zamiast sekcji „Formularz obiektu” element „Obiekt” w formularzu (typ obiektu, warunki wskazujące rekordy instancji albo krok odczytu, poprawianie i zapis). Podgląd: „Tylko do odczytu” i zależne od niego „Można odrzucić” w jednym miejscu.
 

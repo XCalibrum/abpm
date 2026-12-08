@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.36.0 — 2026-12-08
+- `builder_create_trigger` i `builder_list_triggers`: harmonogram z listą `processes`.
+
 ## 0.35.0
 
 - `builder_get_about` (każdy zakres): wersja XBPM, właściciel praw i licencja.

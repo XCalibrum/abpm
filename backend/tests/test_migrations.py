@@ -433,8 +433,7 @@ def test_0054_moves_process_schedule_into_schedule_trigger_service(tmp_path: Pat
     )
     assert json.loads(svc.config) == {
         "cron": "0 8 * * 1-5",
-        "process_id": "p1",
-        "params": {"klient": "ACME"},
+        "processes": [{"process_id": "p1", "params": {"klient": "ACME"}}],
     }
     assert (
         json.loads(draft)["trigger"]

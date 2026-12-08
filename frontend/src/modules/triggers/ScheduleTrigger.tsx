@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CalendarClock, Play } from "lucide-react";
+import { CalendarClock, Play, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, ChoiceField, InputField } from "@/modules/design_system";
@@ -9,13 +9,18 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { cn } from "@/shared/cn";
 
-/** Stan harmonogramu z API: następne i poprzednie uruchomienie (do paska odliczania), ostatnie uruchomienie, proces. */
+/** Stan harmonogramu z API: następne i poprzednie uruchomienie (do paska odliczania), ostatnie uruchomienie, procesy. */
 export interface ScheduleInfo {
   next_at: string | null;
   prev_at: string | null;
   last_at: string | null;
+  processes: { id: string; name: string }[];
+}
+
+/** Proces uruchamiany przez harmonogram i wartości jego parametrów wejściowych. */
+export interface ScheduleTarget {
   process_id: string;
-  process: string | null;
+  params: Values;
 }
 
 export const CRON_PRESETS = [
@@ -212,11 +217,10 @@ export function CronField({ value, onChange, error }: { value: string; onChange:
   );
 }
 
-/** Proces do uruchomienia i wartości jego parametrów wejściowych (formularz z definicji parametrów procesu). */
-export function ScheduleProcess({ processId, onProcess, params, onParams }: { processId: string; onProcess: (id: string) => void; params: Values; onParams: (v: Values) => void }) {
+/** Procesy do uruchomienia, każdy z wartościami swoich parametrów (formularz z definicji parametrów procesu). */
+export function ScheduleProcesses({ targets, onChange }: { targets: ScheduleTarget[]; onChange: (v: ScheduleTarget[]) => void }) {
   const t = useT();
   const [processes, setProcesses] = useState<ProcessSummary[] | null>(null);
-  const [chosen, setChosen] = useState<ProcessDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<{ items: ProcessSummary[] }>("/processes").then(
@@ -224,40 +228,60 @@ export function ScheduleProcess({ processId, onProcess, params, onParams }: { pr
       (e: unknown) => setError(humanMessage(e)),
     );
   }, []);
+  const free = (processes ?? []).filter((p) => !targets.some((x) => x.process_id === p.id));
+  return (
+    <div className="space-y-3">
+      <div className="text-sm font-medium">{t("trigger.schedule.processes")}</div>
+      {error && <Alert>{error}</Alert>}
+      {targets.map((target) => (
+        <TargetCard
+          key={target.process_id}
+          target={target}
+          name={processes?.find((p) => p.id === target.process_id)?.name}
+          onParams={(params) => onChange(targets.map((x) => (x.process_id === target.process_id ? { ...x, params } : x)))}
+          onRemove={() => onChange(targets.filter((x) => x.process_id !== target.process_id))}
+        />
+      ))}
+      {processes && free.length > 0 && (
+        <ChoiceField
+          modal
+          label={t("trigger.schedule.process")}
+          buttonLabel={t("trigger.schedule.add_process")}
+          value={null}
+          onChange={(id) => onChange([...targets, { process_id: id, params: {} }])}
+          choices={free.map((p) => ({ value: p.id, label: p.name, detail: p.published_version === null ? t("trigger.schedule.unpublished") : p.description || undefined }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function TargetCard({ target, name, onParams, onRemove }: { target: ScheduleTarget; name?: string; onParams: (v: Values) => void; onRemove: () => void }) {
+  const t = useT();
+  const [chosen, setChosen] = useState<ProcessDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setChosen(null);
-    if (!processId) return;
-    api<ProcessDetail>(`/processes/${processId}`).then(setChosen, (e: unknown) => setError(humanMessage(e)));
-  }, [processId]);
+    api<ProcessDetail>(`/processes/${target.process_id}`).then(setChosen, (e: unknown) => setError(humanMessage(e)));
+  }, [target.process_id]);
   const form = chosen?.spec.inputs;
   const hasInputs = !!form && allFields(form).length > 0;
   // wartości startowe: puste pola formularza, nadpisane zapisanymi parametrami harmonogramu
-  const values = hasInputs && form ? { ...initialValues(form), ...params } : params;
+  const values = hasInputs && form ? { ...initialValues(form), ...target.params } : target.params;
+  const title = chosen?.name ?? name ?? "…";
   return (
-    <div className="space-y-3">
+    <section aria-label={title} className="space-y-3 rounded-lg border border-border bg-surface p-3">
+      <div className="flex items-center gap-2">
+        <Link to={`/processes/${target.process_id}`} className="min-w-0 flex-1 break-words text-sm link">
+          {title}
+        </Link>
+        <Button variant="ghost" aria-label={t("trigger.schedule.remove_process", { name: title })} onClick={onRemove}>
+          <X size={14} aria-hidden />
+        </Button>
+      </div>
       {error && <Alert>{error}</Alert>}
-      {processes && (
-        <ChoiceField
-          label={t("trigger.schedule.process")}
-          value={processId || null}
-          onChange={(id) => {
-            onProcess(id);
-            onParams({});
-          }}
-          choices={processes.map((p) => ({ value: p.id, label: p.name, detail: p.published_version === null ? t("trigger.schedule.unpublished") : p.description || undefined }))}
-        />
-      )}
-      {chosen && chosen.published_version === null && <Alert>{t("trigger.schedule.not_published")}</Alert>}
-      {chosen && (
-        <p className="text-xs">
-          <Link to={`/processes/${chosen.id}`} className="link">
-            {t("trigger.schedule.open_process", { name: chosen.name })}
-          </Link>
-        </p>
-      )}
       {hasInputs && form && <FormFill form={form} values={values} onChange={onParams} label={t("trigger.schedule.params")} />}
       {chosen && !hasInputs && <p className="text-sm text-muted">{t("trigger.schedule.no_params")}</p>}
-    </div>
+    </section>
   );
 }
 

@@ -14,8 +14,8 @@ export interface RelatedItem {
   to: string;
   /** Rodzaj powiązanego obiektu (np. Agent, Skill, Proces), osobna kolumna. */
   kind?: string;
-  /** Dodatkowa informacja (np. nazwa zdarzenia, droga dziedziczenia), osobna kolumna. */
-  detail?: string;
+  /** Dodatkowa informacja (np. nazwa zdarzenia, droga dziedziczenia, stan), osobna kolumna. */
+  detail?: ReactNode;
   /** Gdy podane, w ostatniej kolumnie pojawia się przycisk odpięcia powiązania. */
   onRemove?: () => void;
   removeLabel?: string;

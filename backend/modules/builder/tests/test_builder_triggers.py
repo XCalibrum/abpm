@@ -68,14 +68,14 @@ async def test_agent_creates_schedule_for_process(client, container):
         "builder_create_trigger",
         name="Raport co rano",
         kind="schedule",
-        config={"cron": "0 8 * * 1-5", "process_id": pid, "params": {}},
+        config={"cron": "0 8 * * 1-5", "processes": [{"process_id": pid}]},
     )
     assert not err, text
     out = json.loads(text)
-    assert (out["kind"], out["cron"], out["process_id"], out["event_name"]) == (
+    assert (out["kind"], out["cron"], out["processes"], out["event_name"]) == (
         "schedule",
         "0 8 * * 1-5",
-        pid,
+        [{"process_id": pid, "params": {}}],
         "",
     )
     err, text = await _call(

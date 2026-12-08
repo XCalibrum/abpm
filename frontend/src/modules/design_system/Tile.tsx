@@ -80,7 +80,7 @@ export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, vari
   };
   return (
     <li className="relative flex flex-col" draggable={!!dnd?.item} onDragStart={onDragStart} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-      <Link to={to} draggable={false} className={cn("relative flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", (action || marked) && "pt-12", publication === "unpublished" && "tile-unpublished border-dashed !border-warning/70", publication === "draft" && "tile-draft", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>
+      <Link to={to} draggable={false} className={cn("relative flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", (action || marked) && "pt-12", publication === "unpublished" && "tile-unpublished border-dashed !border-warning/50", publication === "draft" && "tile-draft", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>
         <span className={cn("flex min-w-0 gap-[1.125rem]", markTop ? "flex-col" : "items-start")}>
           {mark}
           <span className={cn("min-w-0", markTop ? "w-full" : "flex-1")}>

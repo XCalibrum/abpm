@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/shared/cn";
 
 export type OctoMood = "idle" | "look-down" | "shy" | "oops" | "happy";
@@ -16,6 +16,30 @@ const GRIP = "M 98 100 C 92 112, 86 122, 88 132 C 90 142, 100 142, 101 135";
 
 /** Wszystkie boczne maczugi (3 + odbite lustrzane) — to one są klikalne i machają na powitanie. */
 const ARMS = [...SIDE_ARMS, ...SIDE_ARMS.map(mirror)];
+
+/** Przyssawki wzdłuż macki (dwa odcinki Béziera ze ścieżki), coraz mniejsze ku końcówce. */
+function suckersAlong(d: string) {
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const at = (i: number) => [n[i * 2] ?? 0, n[i * 2 + 1] ?? 0] as const;
+  const count = 9;
+  return Array.from({ length: count }, (_, k) => {
+    const u = 0.35 + (k / (count - 1)) * 1.6; // 0..2: który odcinek i gdzie na nim
+    const seg = u < 1 ? 0 : 1;
+    const t = u - seg;
+    const p = [0, 1, 2, 3].map((j) => at(seg * 3 + j));
+    const w = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+    const point = (axis: 0 | 1) => Math.round(p.reduce((sum, q, j) => sum + q[axis] * (w[j] ?? 0), 0) * 10) / 10;
+    return { x: point(0), y: point(1), r: Math.round((2.7 - (k / count) * 1.5) * 10) / 10 };
+  });
+}
+
+/** Plamki na skórze głowy: x, y, promień (omijają oczy, policzki i usta). */
+const SPOTS = [
+  [100, 22, 4.5], [112, 15, 2.2], [91, 36, 3], [86, 50, 2], [133, 19, 3.4], [145, 32, 5],
+  [156, 50, 3], [157, 66, 2.2], [83, 66, 2.6], [121, 30, 2.4], [108, 40, 1.6], [134, 42, 1.8],
+] as const;
+
+const HEAD = "M 120 8 C 162 8, 172 48, 166 74 C 162 92, 148 104, 120 104 C 92 104, 78 92, 74 74 C 68 48, 78 8, 120 8 Z";
 
 /** Faza bocznej maczugi: idle = faluje, hiding = chowa się za głowę, showing = wstydliwie wraca. */
 type ArmPhase = "idle" | "hiding" | "showing";
@@ -34,6 +58,7 @@ export function octopusPalette(hue: number) {
     cheek: `hsl(${h}, 62%, 61%)`,
     hand: `hsl(${h}, 54%, 65%)`,
     sucker: `hsl(${h}, 46%, 91%)`,
+    spot: `hsl(${h}, 44%, 46%)`,
   };
 }
 
@@ -54,6 +79,8 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
   const waveSeq = useRef(0);
   const timers = useRef<number[]>([]);
   const c = octopusPalette(hue);
+  // Osobne identyfikatory gradientów: na ekranie bywają dwie ośmiornice (konto lokalne i domenowe), każda w swoim kolorze.
+  const id = useId().replace(/:/g, "");
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -93,18 +120,32 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
   // Uśmiech, dopóki choć jedna maczuga chowa się za głową.
   const smiling = armPhases.some((p) => p !== "idle");
 
+  const suckers = (d: string) => (
+    <g fill={c.sucker} stroke={c.spot} strokeWidth={0.6}>
+      {suckersAlong(d).map((s, k) => (
+        <circle key={k} cx={s.x} cy={s.y} r={s.r} />
+      ))}
+    </g>
+  );
+  const limb = (d: string) => (
+    <>
+      <path d={d} fill="none" stroke={`url(#${id}-arm)`} strokeWidth={11} strokeLinecap="round" />
+      {suckers(d)}
+    </>
+  );
+
   return (
     <svg ref={ref} viewBox="0 0 240 150" aria-hidden className={cn("login-octo pointer-events-none select-none overflow-visible", className)} data-mood={mood}>
       <defs>
-        <linearGradient id="lo-body" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`${id}-body`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={c.bodyTop} />
           <stop offset="1" stopColor={c.bodyBottom} />
         </linearGradient>
-        <linearGradient id="lo-arm" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`${id}-arm`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={c.armTop} />
           <stop offset="1" stopColor={c.armBottom} />
         </linearGradient>
-        <radialGradient id="lo-shine" cx="0.35" cy="0.25" r="0.5">
+        <radialGradient id={`${id}-shine`} cx="0.35" cy="0.25" r="0.5">
           <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
@@ -116,26 +157,28 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
           // the wave/hide/show animation mid-flight (inline style beats the class shorthand).
           const busy = waving === i || phase !== "idle";
           return (
-            <path
+            <g
               key={i}
               className={cn("login-octo-arm login-octo-clickable", waving === i && "login-octo-arm-wave", phase === "hiding" && "login-octo-arm-hide", phase === "showing" && "login-octo-arm-show")}
               style={{ animationDelay: busy ? "0s" : `${(i % 3) * -0.7 - (i >= 3 ? 0.35 : 0)}s`, transformOrigin: i < 3 ? "90px 90px" : "150px 90px" }}
               onClick={() => pokeArm(i)}
               onAnimationEnd={() => armAnimEnd(i)}
-              d={d}
-              fill="none"
-              stroke="url(#lo-arm)"
-              strokeWidth={10}
-              strokeLinecap="round"
-            />
+            >
+              {limb(d)}
+            </g>
           );
         })}
         <g className="login-octo-head login-octo-clickable" onClick={waveHello}>
-          <path d="M 120 8 C 162 8, 172 48, 166 74 C 162 92, 148 104, 120 104 C 92 104, 78 92, 74 74 C 68 48, 78 8, 120 8 Z" fill="url(#lo-body)" />
-          <path d="M 120 8 C 162 8, 172 48, 166 74 C 162 92, 148 104, 120 104 C 92 104, 78 92, 74 74 C 68 48, 78 8, 120 8 Z" fill="url(#lo-shine)" />
-          <circle cx={96} cy={30} r={4} fill="#fff" opacity={0.18} />
-          <circle cx={146} cy={24} r={3} fill="#fff" opacity={0.18} />
-          <circle cx={152} cy={40} r={5} fill="#fff" opacity={0.14} />
+          <path d={HEAD} fill={`url(#${id}-body)`} stroke={c.spot} strokeOpacity={0.35} strokeWidth={1} />
+          <g fill={c.spot}>
+            {SPOTS.map(([x, y, r]) => (
+              <g key={`${x}-${y}`}>
+                <circle cx={x} cy={y} r={r} opacity={0.28} />
+                <circle cx={x - r * 0.25} cy={y - r * 0.25} r={r * 0.5} fill="#fff" opacity={0.3} />
+              </g>
+            ))}
+          </g>
+          <path d={HEAD} fill={`url(#${id}-shine)`} />
           <ellipse cx={92} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />
           <ellipse cx={148} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />
           <g className="login-octo-eyes">
@@ -156,12 +199,12 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
             <path d="M 112 85 Q 120 92, 128 85" fill="none" stroke="#1b1b2f" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
           )}
         </g>
-        <path d={GRIP} fill="none" stroke="url(#lo-arm)" strokeWidth={10} strokeLinecap="round" />
-        <path d={mirror(GRIP)} fill="none" stroke="url(#lo-arm)" strokeWidth={10} strokeLinecap="round" />
+        {limb(GRIP)}
+        {limb(mirror(GRIP))}
         <g className="login-octo-hands">
-          <path d="M 92 104 C 84 92, 88 76, 104 66" fill="none" stroke="url(#lo-arm)" strokeWidth={11} strokeLinecap="round" />
+          <path d="M 92 104 C 84 92, 88 76, 104 66" fill="none" stroke={`url(#${id}-arm)`} strokeWidth={11} strokeLinecap="round" />
           <circle cx={104} cy={64} r={13} fill={c.hand} />
-          <path d="M 148 104 C 156 92, 152 76, 136 66" fill="none" stroke="url(#lo-arm)" strokeWidth={11} strokeLinecap="round" />
+          <path d="M 148 104 C 156 92, 152 76, 136 66" fill="none" stroke={`url(#${id}-arm)`} strokeWidth={11} strokeLinecap="round" />
           <circle cx={136} cy={64} r={13} fill={c.hand} />
           {[98, 104, 110].map((x) => (
             <circle key={x} cx={x} cy={68} r={1.8} fill={c.sucker} />

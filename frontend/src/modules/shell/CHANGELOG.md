@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## Faktura ośmiornicy (2026-12-08)
+- Ekran logowania: ośmiornica nie jest już przezroczysta, ma plamki na skórze i przyssawki na mackach. Kliknięta macka chowa się i wraca wolniej.
+
 ## 0.14.0 (2026-12-08)
 - Znak Calibrum zamiast głowy robota (menu i ikona karty), nazwa produktu w aplikacji: XBPM.
 

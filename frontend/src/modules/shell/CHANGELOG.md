@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## Płynniejsze przewijanie logowania (2026-12-08)
+- Przejście między kontem lokalnym a domenowym trwa dłużej i łagodniej rusza oraz hamuje.
+
 ## Ryby z głębi (2026-12-08)
 - Ekran logowania: ryby nie pojawiają się nagle. Na starcie wyłaniają się z głębi, a spłoszone wracają zza krawędzi ekranu.
 

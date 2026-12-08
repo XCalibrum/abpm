@@ -138,9 +138,9 @@
 .login-domain .login-flag::before { background: #0f766e; }
 .login-domain .login-flag-2::before { background: #6d28d9; }
 /* Przewijanie między stronami: niewidoczna strona znika dla klawiatury i czytników dopiero po zjechaniu. */
-.login-slider { transition: transform 800ms cubic-bezier(0.65, 0, 0.35, 1); }
+.login-slider { transition: transform 1400ms cubic-bezier(0.45, 0.05, 0.25, 1); will-change: transform; }
 .login-slider-domain { transform: translateX(-100%); }
-.login-slide { visibility: hidden; transition: visibility 0s linear 800ms; }
+.login-slide { visibility: hidden; transition: visibility 0s linear 1400ms; }
 .login-slide[data-active] { visibility: visible; transition-delay: 0s; }
 .login-switch { padding: 12px 14px; background: rgb(255 255 255 / 0.85); color: #0b2a45; font-size: 0.85rem; font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
 .login-switch:hover { background: #fff; }

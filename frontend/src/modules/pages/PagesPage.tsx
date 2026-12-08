@@ -54,7 +54,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
             </FileImportButton>
           ) : undefined
         }
-        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} meta={tileMeta(p)} actionCount={2} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
+        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
       />
     );
   }

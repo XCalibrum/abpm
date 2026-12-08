@@ -136,6 +136,7 @@ def _audit(s: AsyncSession, actor: Principal, action: str, agent: Agent, **data:
 async def create(s: AsyncSession, actor: Principal, spec: AgentSpec) -> Agent:
     await _check_name(s, spec.name)
     await _check_refs(s, spec)
+    await access.ensure_usable(s, actor, LibrarySkill, spec.skills, "skills")
     await _check_builder(s, actor, spec)
     agent = Agent(name=spec.name, spec=spec.model_dump(), owner_id=actor.user_id)
     s.add(agent)
@@ -156,7 +157,9 @@ async def update(s: AsyncSession, actor: Principal, agent_id: str, spec: AgentSp
     agent = await get(s, agent_id)
     await _check_name(s, spec.name, agent.id)
     await _check_refs(s, spec, agent.id)
-    await _check_builder(s, actor, spec, list(agent.spec.get("skills") or []))
+    before = list(agent.spec.get("skills") or [])
+    await access.ensure_usable(s, actor, LibrarySkill, spec.skills, "skills", before)
+    await _check_builder(s, actor, spec, before)
     data = spec.model_dump()
     if agent.parent_id:
         # child: zapisujemy tylko to, czym różni się od parenta; przywrócona wartość parenta czyści nadpisanie

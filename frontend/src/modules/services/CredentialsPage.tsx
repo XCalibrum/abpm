@@ -34,7 +34,6 @@ export function CredentialsPage() {
           subtitle={t(`cred.kind.${c.kind}`)}
           dnd={dnd}
           audit={c}
-          actionCount={3}
           action={<TileActions sharing={{ visibility: c.visibility, path: `/credentials/${c.id}`, onChanged: reload }} editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <span key="usage" title={c.used_by?.join(", ") || t("cred.unused")}>

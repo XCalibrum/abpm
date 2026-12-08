@@ -21,6 +21,7 @@ KINDS: dict[str, tuple[Any, identity.Permission]] = {
     "mcp": (mcp_gateway.McpServer, _P.MCP_MANAGE),
     "trigger": (triggers.TriggerService, _P.SERVICE_MANAGE),
     "knowledge": (agents.LibraryKnowledge, _P.SKILL_MANAGE),
+    "skill": (agents.LibrarySkill, _P.SKILL_MANAGE),
 }
 
 

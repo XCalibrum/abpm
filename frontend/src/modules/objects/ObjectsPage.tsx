@@ -113,7 +113,6 @@ export function ObjectsPage() {
           subtitle={advanced ? o.key : undefined}
           dnd={dnd}
           audit={o}
-          actionCount={2}
           action={<TileActions editTo={`${BASE}/${o.id}`} name={o.name} deletePath={`/objects/${o.id}`} deleteTitle={t("obj.delete_title")} deleteMessage={t("obj.delete_confirm", { name: o.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <>

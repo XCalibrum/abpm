@@ -176,7 +176,6 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                 audit={f}
                 subtitle={t("folder.count", { count: countIn(f.id) })}
                 dnd={{ item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) }}
-                actionCount={2}
                 action={
                   <span className="flex gap-1">
                     <LinkButton to={`${base}/folders/${f.id}`} variant="ghost" aria-label={`${t("folder.edit")}: ${f.name}`} className="h-7 w-7 p-0">

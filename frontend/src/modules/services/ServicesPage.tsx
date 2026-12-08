@@ -32,7 +32,6 @@ export function ServicesPage() {
           subtitle={hostOf(s.base_url)}
           dnd={dnd}
           audit={s}
-          actionCount={3}
           action={<TileActions sharing={{ visibility: s.visibility, path: `/services/${s.id}`, onChanged: reload }} editTo={`${SERVICES}/${s.id}`} name={s.name} deletePath={`/services/${s.id}`} deleteTitle={t("svc.delete_title")} deleteMessage={t("svc.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <EnvironmentBadge key="env" environment={s.settings.mock ? "local" : s.settings.active_environment} />,

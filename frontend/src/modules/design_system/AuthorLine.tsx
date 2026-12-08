@@ -19,7 +19,7 @@ function text(label: string, who: { name: string } | null | undefined, when: str
   return [label + ":", [who?.name, when].filter(Boolean).join(", ")].join(" ");
 }
 
-/** Dwa wiersze na kafelku: twórca i ostatnio zmieniający. Każdy wiersz ucina się z wielokropkiem, pełna treść w `title`. */
+/** Dwa wiersze na kafelku: twórca i ostatnio zmieniający. Długi wiersz zawija się. */
 export function AuthorLine({ audit }: { audit: AuditInfo }) {
   const t = useT();
   if (!audit.created_at) return null;
@@ -27,12 +27,8 @@ export function AuthorLine({ audit }: { audit: AuditInfo }) {
   const updated = text(t("audit.updated"), audit.updated_by, day(audit.updated_at));
   return (
     <span className="mt-2 flex min-w-0 flex-col gap-0.5 border-t border-border pt-1.5 text-[11px] leading-4 text-muted">
-      <span className="truncate" title={created}>
-        {created}
-      </span>
-      <span className="truncate" title={updated}>
-        {updated}
-      </span>
+      <span className="break-words">{created}</span>
+      <span className="break-words">{updated}</span>
     </span>
   );
 }

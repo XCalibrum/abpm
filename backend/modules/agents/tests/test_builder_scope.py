@@ -53,8 +53,15 @@ async def test_scope_lives_on_skill_and_agent_gets_it_from_skills(client):
     ]
 
 
+async def _public_skill(client, name: str, scopes: list[str]) -> str:
+    """Cudzy skill da się przypiąć dopiero po udostępnieniu."""
+    skill_id = (await _skill(client, name, scopes)).json()["id"]
+    await client.patch(f"/api/skills/{skill_id}/meta", json={"visibility": "public"})
+    return skill_id
+
+
 async def test_cannot_grant_scope_without_own_permission(client, container):
-    services = (await _skill(client, "Usługi", ["services"])).json()["id"]
+    services = await _public_skill(client, "Usługi", ["services"])
     # process_author ma agent.manage i process.manage, ale nie service.manage ani skill.manage
     users = await client.post("/api/users", json={"username": "ania", "roles": ["process_author"]})
     await _as(client, container, users.json()["id"])
@@ -63,7 +70,7 @@ async def test_cannot_grant_scope_without_own_permission(client, container):
     issue = forbidden.json()["error"]["issues"][0]
     assert issue["code"] == "agents.builder_forbidden" and issue["path"] == "skills.0"
     await _admin(client, container)
-    flows = (await _skill(client, "Procesy", ["processes", "agents"])).json()["id"]
+    flows = await _public_skill(client, "Procesy", ["processes", "agents"])
     await _as(client, container, users.json()["id"])
     allowed = await client.post("/api/agents", json={"name": "Inny", "skills": [flows]})
     assert allowed.status_code == 201, allowed.text

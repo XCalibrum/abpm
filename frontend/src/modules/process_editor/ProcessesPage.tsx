@@ -56,7 +56,6 @@ function ProcessTile({ p, onDuplicate, duplicating, onVisibility, onDeleted, onE
   const runLabel = `${t("process.run")}: ${p.name}`;
   return (
     <Tile
-      actionCount={3}
       dnd={dnd}
       audit={p}
       to={`/processes/${p.id}`}

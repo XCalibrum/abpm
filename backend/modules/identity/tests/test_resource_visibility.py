@@ -121,3 +121,22 @@ async def test_private_knowledge_can_be_published(client, users):
     )
     assert published.status_code == 200, published.text
     assert item in await _ids(client, "/api/knowledge", jan)
+
+
+async def test_private_skill_cannot_be_attached_to_someone_elses_agent(client, users, container):
+    ola, jan = users
+    async with container.db.sessionmaker() as s:
+        jan_id = (await client.get("/api/me", headers=jan)).json()["id"]
+        await identity.service.set_permissions(s, jan_id, ["agent.manage", "skill.manage"])
+        await s.commit()
+    # zmiana uprawnień kończy sesje
+    r = await client.post("/api/auth/login", json={"username": "jan", "password": PASSWORD})
+    jan = {"Authorization": f"Bearer {r.json()['token']}"}
+    client.cookies.clear()
+    body = {"name": "Skill Oli", "instructions": "Pomagaj."}
+    skill = (await client.post("/api/skills", headers=ola, json=body)).json()["id"]
+    agent = {"name": "Agent Jana", "skills": [skill]}
+    refused = await client.post("/api/agents", headers=jan, json=agent)
+    assert refused.status_code == 422 and "prywatny" in refused.text, refused.text
+    await client.patch(f"/api/skills/{skill}/meta", headers=ola, json={"visibility": "public"})
+    assert (await client.post("/api/agents", headers=jan, json=agent)).status_code == 201

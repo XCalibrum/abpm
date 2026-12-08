@@ -55,8 +55,7 @@ export function SkillsPage() {
           subtitle={k.instructions.split("\n")[0]}
           dnd={dnd}
           audit={k}
-          actionCount={2}
-          action={<TileActions editTo={`${SKILLS}/${k.id}`} name={k.name} deletePath={`/skills/${k.id}`} deleteTitle={t("skill.delete_title")} deleteMessage={t("skill.delete_confirm", { name: k.name })} onDeleted={reload} onError={fail} />}
+          action={<TileActions sharing={{ visibility: k.visibility, path: `/skills/${k.id}`, onChanged: reload }} editTo={`${SKILLS}/${k.id}`} name={k.name} deletePath={`/skills/${k.id}`} deleteTitle={t("skill.delete_title")} deleteMessage={t("skill.delete_confirm", { name: k.name })} onDeleted={reload} onError={fail} />}
           meta={[
             <>
               <Wrench size={12} aria-hidden />
@@ -303,7 +302,7 @@ export function KnowledgePage() {
       nameOf={(k) => k.title}
       folderOf={(k) => k.folder_id}
       metaPath={(k) => `/knowledge/${k.id}`}
-      renderTile={(k, { dnd, reload, fail }) => <Tile audit={k} to={`${KNOWLEDGE}/${k.id}`} mark={<TileIcon icon={KIND_ICONS[k.kind]} of={{ kind: "knowledge", id: k.id }} />} title={k.title} subtitle={k.kind === "text" ? k.value.split("\n")[0] : k.value} meta={[sourceKind(k.kind, k.config), usedBy(t, k.used_by)]} dnd={dnd} actionCount={3} action={<TileActions sharing={{ visibility: k.visibility, path: `/knowledge/${k.id}`, onChanged: reload }} editTo={`${KNOWLEDGE}/${k.id}`} name={k.title} deletePath={`/knowledge/${k.id}`} deleteTitle={t("knowledge.delete_title")} deleteMessage={t("knowledge.delete_confirm", { name: k.title })} onDeleted={reload} onError={fail} />} />}
+      renderTile={(k, { dnd, reload, fail }) => <Tile audit={k} to={`${KNOWLEDGE}/${k.id}`} mark={<TileIcon icon={KIND_ICONS[k.kind]} of={{ kind: "knowledge", id: k.id }} />} title={k.title} subtitle={k.kind === "text" ? k.value.split("\n")[0] : k.value} meta={[sourceKind(k.kind, k.config), usedBy(t, k.used_by)]} dnd={dnd} action={<TileActions sharing={{ visibility: k.visibility, path: `/knowledge/${k.id}`, onChanged: reload }} editTo={`${KNOWLEDGE}/${k.id}`} name={k.title} deletePath={`/knowledge/${k.id}`} deleteTitle={t("knowledge.delete_title")} deleteMessage={t("knowledge.delete_confirm", { name: k.title })} onDeleted={reload} onError={fail} />} />}
     />
   );
 }

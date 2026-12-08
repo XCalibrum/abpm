@@ -86,7 +86,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 
 - **Jeden układ każdego ekranu** (`design_system`): `Page` — ta sama szerokość i nagłówek o stałej
   wysokości; **akcje ekranu zawsze w prawym górnym rogu**, główna (primary) najbardziej z prawej, usuń jako
-  ikona po lewej od nich. Listy = `TileGrid` (kafelki identycznych wymiarów, przycisk „Dodaj…” w nagłówku
+  ikona po lewej od nich. Listy = `TileGrid` (kafelki równe w wierszu, treść kafelka nigdy nie jest ucinana, przycisk „Dodaj…” w nagłówku
   także przy pustej liście), szczegóły i ustawienia = karty (`Card` w `CardGrid`), formularze = `FormPage`
   (Anuluj/Zapisz w nagłówku, pola w karcie). Akcje sekcji (np. „+”) w nagłówku karty.
 - **Na każdym kafelku listy te same akcje** (`TileActions`): ołówek (podwidok edycji) i kosz (usunięcie po

@@ -81,7 +81,6 @@ function AgentTile({ agent, onDuplicate, duplicating, onVisibility, onDeleted, o
       meta={meta}
       dnd={dnd}
       audit={agent}
-      actionCount={3}
       action={
         <TileActions
           editTo={`/agents/${agent.id}`}

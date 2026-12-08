@@ -283,7 +283,6 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
       dnd={dnd}
       audit={server}
       meta={server.credential_id ? [<><KeyRound size={12} aria-hidden />{t("mcp.has_credential")}</>] : undefined}
-      actionCount={4}
       action={
         <TileActions
           sharing={{ visibility: server.visibility, path: `/mcp/servers/${server.id}`, onChanged: reload }}

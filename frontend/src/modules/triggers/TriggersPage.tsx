@@ -164,7 +164,6 @@ export function TriggersPage() {
           subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { process: s.schedule?.processes.map((p) => p.name).join(", ") || t("trigger.schedule.no_process"), cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
-          actionCount={3}
           action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           meta={[
             t(`trigger.kind.${s.kind}`),

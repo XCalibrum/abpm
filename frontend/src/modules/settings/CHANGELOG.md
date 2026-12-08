@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.12.0 — 2026-12-08
+- Modele AI: wysiłek także dla API zgodnego z OpenAI a w zakładce API zgodnego z OpenAI pole rozmiaru kontekstu.
+
 ## 0.11.0 (2026-12-08)
 - Zakładka „Logowanie” (`user.manage`): konfiguracja logowania domenowego i test połączenia.
 

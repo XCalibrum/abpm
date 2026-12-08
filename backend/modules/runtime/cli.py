@@ -42,6 +42,8 @@ class RunSpec:
     model: str | None = None
     #: ``--effort`` (Claude CLI) albo ``--reasoning-effort`` (Copilot CLI); ``None`` = domyślny CLI
     effort: str | None = None
+    #: rozmiar kontekstu (``num_ctx``) dla ``openai-compatible``; ``None`` = domyślny serwera
+    context_size: int | None = None
     #: nazwy narzędzi wbudowanych CLI (``--tools``), np. ``["Read", "Grep"]``
     builtin_tools: list[str] = field(default_factory=list)
     #: ``--allowedTools``: wbudowane + ``mcp__<serwer>__<narzędzie>``

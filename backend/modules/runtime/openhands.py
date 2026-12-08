@@ -107,6 +107,8 @@ class OpenHandsRuntime(ClaudeCliRuntime):
         api_key, extra = api_key_and_headers(self.headers)
         return {
             "model": spec.model,
+            "reasoning_effort": spec.effort,
+            "context_size": spec.context_size,
             "base_url": self.base_url,
             "api_key": api_key,
             "extra_headers": extra,

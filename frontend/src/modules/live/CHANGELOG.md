@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.8.0 — 2026-12-08
+- Poprawka: po przełączeniu rozmowy scena w czacie pokazuje trwającą pracę. Statek nie wystaje poza niską scenę. Wybór sceny w czacie osobno dla konta.
+
 ## 0.7.0 — 2026-12-02
 - Ośmiornice w Zatoce i w czacie mają wygląd ustawiony dla wykonawcy agenta (`AgentTraits.accessory`, `eyes`).
 

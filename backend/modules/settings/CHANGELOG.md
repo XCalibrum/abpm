@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.12.0 — 2026-12-08
+- Ustawienie `runtime.openai_context_size` (0 to domyślny serwera, tylko Ollama).
+
 ## 0.11.0 — 2026-12-02
 - Wygląd ośmiornicy per wykonawca: `ui.octopus.<runtime>.accessory` (none, glasses, hat, headphones, bowtie) i `ui.octopus.<runtime>.eyes` (normal, sleepy, star).
 

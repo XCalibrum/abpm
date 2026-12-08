@@ -33,6 +33,7 @@ export const KEYS = {
   openaiUrl: "runtime.openai_base_url",
   openaiCredential: "runtime.openai_credential_id",
   openaiModel: "runtime.openai_default_model",
+  openaiContext: "runtime.openai_context_size",
   copilotPath: "runtime.copilot_cli_path",
   copilotModel: "runtime.copilot_default_model",
   openhandsPython: "runtime.openhands_python",

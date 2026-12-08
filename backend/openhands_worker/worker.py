@@ -13,7 +13,8 @@ Plik zadania (``<data_dir>/run-secrets/``, poza katalogiem roboczym, usuwany prz
      "mcp_servers": {"abpm": {"type": "http", "url": "...", "headers": {...}},
                      "fs": {"type": "stdio", "command": "...", "args": [], "env": {}}},
      "allowed_tools": ["mcp__abpm__x", ...], "session_id": "<uuid>", "resume": false,
-     "sessions_dir": "...", "max_iterations": 50, "stream": true}
+     "sessions_dir": "...", "max_iterations": 50, "stream": true,
+     "reasoning_effort": "low|medium|high|xhigh|max" albo null, "context_size": 32768 albo null}
 
 Wyjście: jedna linia JSON na zdarzenie ``{"kind": ..., "data": {...}}`` w kształcie zdarzeń XBPM
 (``session``, ``text_delta``, ``text``, ``thinking``, ``tool_use``, ``tool_result``, ``result``).
@@ -322,6 +323,24 @@ def system_suffix(job: dict[str, Any]) -> str | None:
     return text or None
 
 
+def llm_options(job: dict[str, Any]) -> dict[str, Any]:
+    """Model, adres i wysiłek dla ``LLM``. Rozmiar kontekstu przyjmuje tylko natywne API Ollama,
+    więc z nim idziemy przez ``ollama_chat`` zamiast ``/v1``."""
+    effort = job.get("reasoning_effort")
+    base_url = str(job.get("base_url") or "")
+    if job.get("context_size"):
+        return {
+            "model": f"ollama_chat/{job['model']}",
+            "base_url": base_url.rstrip("/").removesuffix("/v1") or None,
+            "litellm_extra_body": {"think": effort} if effort else {},
+        }
+    return {
+        "model": f"openai/{job['model']}",
+        "base_url": base_url or None,
+        "litellm_extra_body": {"reasoning_effort": effort} if effort else {},
+    }
+
+
 def run(job: dict[str, Any], prompt: str, emit: Callable[[str, dict[str, Any]], None]) -> int:
     """Jeden przebieg agenta. Zwraca kod wyjścia (0 = sukces)."""
     from openhands.sdk import LLM, Agent, AgentContext, Conversation
@@ -343,9 +362,13 @@ def run(job: dict[str, Any], prompt: str, emit: Callable[[str, dict[str, Any]], 
     error: str | None = None
     before: tuple[float, dict[str, int]] = (0.0, {})
     try:
+        if job.get("context_size"):
+            import litellm
+
+            # konfiguracja klasy LiteLLM trafia do ``options`` każdego zapytania tego procesu
+            litellm.OllamaChatConfig(num_ctx=int(job["context_size"]))
         llm = LLM(
-            model=f"openai/{job['model']}",
-            base_url=job.get("base_url") or None,
+            **llm_options(job),
             api_key=job.get("api_key") or "none",
             extra_headers=job.get("extra_headers") or None,
             stream=bool(job.get("stream", True)),

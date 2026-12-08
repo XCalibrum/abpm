@@ -59,7 +59,7 @@ function Header({ agent }: { agent: AgentDetail }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{agent.name}</p>
         {s.role && <p className="text-sm text-muted">{s.role}</p>}
-        <p className="text-xs text-muted">{[s.model ? (isAlias(s.model) ? t(`model.${s.model}`) : s.model) : t("agent.model.default_short"), s.effort && s.runtime !== "openai-compatible" ? t(`agent.effort.${s.effort}`) : "", t(`agent.memory.${s.memory_mode}`), s.anonymize ? t("agent.memory.anonymize") : ""].filter(Boolean).join(" · ")}</p>
+        <p className="text-xs text-muted">{[s.model ? (isAlias(s.model) ? t(`model.${s.model}`) : s.model) : t("agent.model.default_short"), s.effort ? t(`agent.effort.${s.effort}`) : "", t(`agent.memory.${s.memory_mode}`), s.anonymize ? t("agent.memory.anonymize") : ""].filter(Boolean).join(" · ")}</p>
       </div>
     </div>
   );

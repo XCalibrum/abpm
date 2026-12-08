@@ -268,13 +268,13 @@ class AgentSpec(_Strict):
     )
     #: ``None`` = domyślny model z Ustawień (A05); dla ``claude-cli`` alias, dla OpenAI nazwa modelu
     model: str | None = Field(default=None, max_length=100)
-    #: poziom wysiłku (rozumowania) modelu: ``claude --effort`` i ``copilot --reasoning-effort``;
-    #: ``None`` = domyślny poziom CLI, wykonawca ``openai-compatible`` go nie obsługuje
+    #: poziom wysiłku (rozumowania) modelu: ``claude --effort``, ``copilot --reasoning-effort``
+    #: i ``reasoning_effort`` API; ``None`` = domyślny poziom wykonawcy
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = Field(
         default=None,
         description=(
-            "Poziom wysiłku modelu: low, medium, high, xhigh albo max. Puste = domyślny poziom CLI. "
-            "Działa dla claude-cli i copilot-cli, wykonawca openai-compatible go pomija."
+            "Poziom wysiłku modelu: low, medium, high, xhigh albo max. Puste = domyślny poziom "
+            "wykonawcy. Które poziomy działają, zależy od modelu."
         ),
     )
     #: identyfikatory skilli z biblioteki

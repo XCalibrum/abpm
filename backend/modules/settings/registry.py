@@ -85,6 +85,8 @@ LIVE_AGENT_LOG = "ui.live_agent_log"
 OPENAI_BASE_URL = "runtime.openai_base_url"
 OPENAI_CREDENTIAL = "runtime.openai_credential_id"
 OPENAI_DEFAULT_MODEL = "runtime.openai_default_model"
+#: rozmiar kontekstu modeli (``num_ctx``, tylko serwer Ollama); 0 = domyślny serwera
+OPENAI_CONTEXT_SIZE = "runtime.openai_context_size"
 COPILOT_CLI_PATH = "runtime.copilot_cli_path"
 COPILOT_DEFAULT_MODEL = "runtime.copilot_default_model"
 OPENHANDS_PYTHON = "runtime.openhands_python"
@@ -150,6 +152,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(OPENAI_BASE_URL, "url", ""),
         SettingDef(OPENAI_CREDENTIAL, "text", ""),
         SettingDef(OPENAI_DEFAULT_MODEL, "text", ""),
+        SettingDef(OPENAI_CONTEXT_SIZE, "int", 0, minimum=0, maximum=2_000_000),
         SettingDef(COPILOT_CLI_PATH, "path", "", advanced=True, exe_names=COPILOT_NAMES),
         SettingDef(COPILOT_DEFAULT_MODEL, "text", ""),
         SettingDef(OPENHANDS_PYTHON, "path", "", advanced=True, exe_names=PYTHON_NAMES),

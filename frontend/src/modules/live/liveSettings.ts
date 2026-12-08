@@ -24,6 +24,7 @@ function save(key: string, on: boolean): void {
 /** Pociski i dym w Zatoce (domyślnie włączone). */
 export const readEffects = () => read(EFFECTS_KEY, true);
 export const saveEffects = (on: boolean) => save(EFFECTS_KEY, on);
-/** Scena w czacie (domyślnie włączona). */
-export const readChatSea = () => read(CHAT_SEA_KEY, true);
-export const saveChatSea = (on: boolean) => save(CHAT_SEA_KEY, on);
+/** Scena w czacie (domyślnie włączona), osobno dla każdego konta. Bez własnego wyboru: dawny wspólny. */
+const chatSeaKey = (userId?: string) => (userId ? `${CHAT_SEA_KEY}.${userId}` : CHAT_SEA_KEY);
+export const readChatSea = (userId?: string) => read(chatSeaKey(userId), read(CHAT_SEA_KEY, true));
+export const saveChatSea = (on: boolean, userId?: string) => save(chatSeaKey(userId), on);

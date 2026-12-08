@@ -276,3 +276,17 @@ def test_emitter_writes_json_lines():
     buf = io.StringIO()
     worker.Emitter(buf)("text", {"text": "zażółć"})
     assert json.loads(buf.getvalue()) == {"kind": "text", "data": {"text": "zażółć"}}
+
+
+def test_context_size_switches_to_native_ollama_api():
+    job = {"model": "qwen", "base_url": "http://host:11434/v1", "reasoning_effort": "low"}
+    assert worker.llm_options(job) == {
+        "model": "openai/qwen",
+        "base_url": "http://host:11434/v1",
+        "litellm_extra_body": {"reasoning_effort": "low"},
+    }
+    assert worker.llm_options({**job, "context_size": 32768}) == {
+        "model": "ollama_chat/qwen",
+        "base_url": "http://host:11434",
+        "litellm_extra_body": {"think": "low"},
+    }

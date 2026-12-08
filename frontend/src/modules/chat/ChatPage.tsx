@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
+import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Waves, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
 import type { CatalogTool } from "@/modules/services/McpPage";
-import { ChatSea, readChatSea } from "@/modules/live";
-import { AdvancedOnly } from "@/modules/shell";
+import { ChatSea, readChatSea, saveChatSea } from "@/modules/live";
+import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -234,6 +234,12 @@ export function ChatPage() {
   const t = useT();
   const navigate = useNavigate();
   const { agentId = "", conversationId } = useParams();
+  const userId = useCurrentUser().user?.id;
+  const [seaOn, setSeaOn] = useState(() => readChatSea(userId));
+  const toggleSea = () => {
+    saveChatSea(!seaOn, userId);
+    setSeaOn(!seaOn);
+  };
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [conv, setConv] = useState<ConversationDetail | null>(null);
@@ -387,6 +393,9 @@ export function ChatPage() {
         actions={
           <>
             {agent && <AgentInfo agent={agent} />}
+            <Button variant="ghost" aria-label={t("chat.sea")} aria-pressed={seaOn} title={seaOn ? t("chat.sea.hide") : t("chat.sea.show")} onClick={toggleSea}>
+              <Waves size={16} aria-hidden className={seaOn ? "text-accent" : "text-muted"} />
+            </Button>
             <Button variant="ghost" aria-label={historyOpen ? t("chat.history.hide") : t("chat.history.show")} aria-expanded={historyOpen} title={historyOpen ? t("chat.history.hide") : t("chat.history.show")} onClick={toggleHistory}>
               {historyOpen ? <PanelLeftClose size={16} aria-hidden /> : <PanelLeftOpen size={16} aria-hidden />}
             </Button>
@@ -445,7 +454,7 @@ export function ChatPage() {
             <li ref={endRef} aria-hidden />
           </ol>
 
-          {agent && readChatSea() && <ChatSea agent={agent} conversationId={conv?.id} />}
+          {agent && seaOn && <ChatSea agent={agent} conversationId={conv?.id} />}
           <div className="space-y-2 border-t border-border p-3">
             {error && (
               <p role="alert" className="rounded-md border border-danger/50 bg-danger/10 px-3 py-1.5 text-sm text-danger">

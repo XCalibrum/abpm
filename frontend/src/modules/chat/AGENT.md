@@ -21,8 +21,8 @@ Rozmowa z własnym agentem: wiadomości, załączniki, odpowiedź na żywo, wyni
 5. Markdown bez `innerHTML`: tylko linki http(s) z `noopener`; HTML z odpowiedzi nie jest wykonywany.
 6. Widok zaawansowany: model, tury, czas, koszt, wersja CLI pod odpowiedzią.
 7. Mała scena (`ChatSea` z modułu `live`): jedna ośmiornica agenta i statki tylko tej rozmowy (`conversation_id`), między listą
-   wiadomości a polem wpisywania, zwija się do zera bez aktywnego uruchomienia. Przełącznik „Scena w czacie” w Ustawieniach
-   (`abpm.chat.sea`, domyślnie włączony). Lista rozmów odświeża się na `run.started` i `run.finished` agenta (`useLiveReload`).
+   wiadomości a polem wpisywania, zwija się do zera bez aktywnego uruchomienia. Przycisk w nagłówku rozmowy i przełącznik w Ustawieniach, osobno dla konta
+   (`abpm.chat.sea.<konto>`, domyślnie włączony). Lista rozmów odświeża się na `run.started` i `run.finished` agenta (`useLiveReload`).
 
 ## (d) Granice — czego moduł NIE robi
 - „Uruchom proces” — Faza 3; historia „na czym agent pracował” — Faza 4.

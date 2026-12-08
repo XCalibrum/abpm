@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.5.0 — 2026-12-08
+- Przycisk włączania i wyłączania sceny pracy agenta w nagłówku rozmowy.
+
 ## 0.4.0 — 2026-12-08
 - Rekordy obiektów w kontekście rozmowy.
 

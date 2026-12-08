@@ -212,3 +212,44 @@ async def test_unreachable_tool_server_is_reported_in_run(tmp_path):
     assert outcome.status == "succeeded"
     notes = [e.data["text"] for e in events if e.kind == "thinking"]
     assert len(notes) == 1 and "„abpm”" in notes[0] and "ABPM_INTERNAL_API_URL" in notes[0]
+
+
+async def test_context_size_uses_native_ollama_api_with_tools(tmp_path):
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "abpm.test":
+            return mcp_response(request)
+        assert request.url.path == "/api/chat"
+        bodies.append(json.loads(request.content))
+        if len(bodies) == 1:
+            call = {"function": {"name": "echo", "arguments": {"text": "hej"}}}
+            chunks = [{"message": {"content": "", "tool_calls": [call]}, "done": True}]
+        else:
+            chunks = [
+                {"message": {"content": "Gotowe"}, "done": False},
+                {"message": {"content": ""}, "done": True, "prompt_eval_count": 9, "eval_count": 2},
+            ]
+        return httpx.Response(200, content="".join(json.dumps(c) + chr(10) for c in chunks))
+
+    outcome, _ = await run(make(handler), spec_for(tmp_path, context_size=32768, effort="max"))
+    assert outcome.status == "succeeded"
+    assert outcome.result is not None and outcome.result["result"] == "Gotowe"
+    assert outcome.result["usage"] == {"input_tokens": 9, "output_tokens": 2}
+    assert bodies[0]["options"] == {"num_ctx": 32768} and bodies[0]["think"] == "max"
+    assistant, tool = bodies[1]["messages"][-2:]
+    assert assistant["tool_calls"][0]["function"]["arguments"] == {"text": "hej"}
+    assert assistant["content"] == "" and tool["content"] == "echo:hej"
+
+
+async def test_effort_goes_as_reasoning_effort(tmp_path):
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "abpm.test":
+            return mcp_response(request)
+        bodies.append(json.loads(request.content))
+        return text_chunks("Dzień dobry")
+
+    await run(make(handler), spec_for(tmp_path, effort="low"))
+    assert bodies[0]["reasoning_effort"] == "low" and "options" not in bodies[0]

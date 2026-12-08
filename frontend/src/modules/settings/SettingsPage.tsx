@@ -69,7 +69,8 @@ export function SettingsPage() {
   const { preference, setPreference } = useTheme();
   const { advanced, setAdvanced } = useAdvancedView();
   const [octopus, setOctopus] = useState(readOctopusVariant);
-  const [chatSea, setChatSea] = useState(readChatSea);
+  const userId = useCurrentUser().user?.id;
+  const [chatSea, setChatSea] = useState(() => readChatSea(userId));
   const [liveEffects, setLiveEffects] = useState(readEffects);
   const { items, loadError, errors, save } = useSettings();
   const [params, setParams] = useSearchParams();
@@ -109,7 +110,7 @@ export function SettingsPage() {
           <Card title={t("settings.agents")} icon={Bot}>
             <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />
             <Switch checked={octopus === "ships"} onChange={(on) => { const v = on ? "ships" : "arms"; saveOctopusVariant(v); setOctopus(v); }} label={t("settings.octopus_ships")} />
-            <Switch checked={chatSea} onChange={(on) => { saveChatSea(on); setChatSea(on); }} label={t("settings.chat_sea")} />
+            <Switch checked={chatSea} onChange={(on) => { saveChatSea(on, userId); setChatSea(on); }} label={t("settings.chat_sea")} />
             <Switch checked={liveEffects} onChange={(on) => { saveEffects(on); setLiveEffects(on); }} label={t("settings.live_effects")} />
             {errors[KEYS.liveAgentLog] && <p className="text-xs text-danger">{errors[KEYS.liveAgentLog]}</p>}
             <Switch checked={items[KEYS.repairEnabled]?.value !== false} onChange={(v) => void save(KEYS.repairEnabled, v)} label={t("settings.repair_enabled")} />

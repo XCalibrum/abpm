@@ -31,6 +31,26 @@ class ApiError(Exception):
     """Błąd dostawcy opisany po ludzku (bez sekretów)."""
 
 
+def ollama_url(base_url: str) -> str:
+    """Adres API zgodnego z OpenAI (``…/v1``) → korzeń natywnego API Ollama."""
+    return base_url.rstrip("/").removesuffix("/v1")
+
+
+def _ollama_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Wiadomość z historii (format OpenAI) → ``/api/chat``: treść to napis, argumenty to obiekt."""
+    out = {**message, "content": message.get("content") or ""}
+    if message.get("tool_calls"):
+        calls = []
+        for call in message["tool_calls"]:
+            try:
+                args = json.loads(call["function"]["arguments"] or "{}")
+            except ValueError:
+                args = {}
+            calls.append({"function": {"name": call["function"]["name"], "arguments": args}})
+        out["tool_calls"] = calls
+    return out
+
+
 def _friendly(status: int, body: str) -> str:
     detail = ""
     try:
@@ -233,6 +253,52 @@ class OpenAiRuntime:
                         slot["arguments"] += fn.get("arguments") or ""
         return "".join(text), [calls[i] for i in sorted(calls)], usage
 
+    async def _stream_ollama(
+        self,
+        client: httpx.AsyncClient,
+        payload: dict[str, Any],
+        on_event: EventSink,
+    ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
+        """Natywne ``/api/chat``: tylko tędy Ollama przyjmuje ``num_ctx``. Wynik jak ``_stream_completion``."""
+        text: list[str] = []
+        calls: list[dict[str, str]] = []
+        usage: dict[str, Any] = {}
+        async with client.stream(
+            "POST", f"{ollama_url(self.base_url)}/api/chat", json=payload, headers=self.headers
+        ) as resp:
+            if resp.status_code >= 400:
+                body = (await resp.aread()).decode("utf-8", "replace")
+                raise ApiError(
+                    _friendly(resp.status_code, body)
+                    + " Rozmiar kontekstu działa tylko z serwerem Ollama (0 w Ustawieniach go wyłącza)."
+                )
+            async for line in resp.aiter_lines():
+                try:
+                    chunk = json.loads(line)
+                except ValueError:
+                    continue
+                if chunk.get("error"):
+                    raise ApiError(f"Dostawca zwrócił błąd. {str(chunk['error'])[:300]}")
+                message = chunk.get("message") or {}
+                if message.get("content"):
+                    text.append(str(message["content"]))
+                    await on_event(RuntimeEvent("text_delta", {"text": str(message["content"])}))
+                for tc in message.get("tool_calls") or []:
+                    fn = tc.get("function") or {}
+                    calls.append(
+                        {
+                            "id": str(tc.get("id") or ""),
+                            "name": str(fn.get("name") or ""),
+                            "arguments": json.dumps(fn.get("arguments") or {}, ensure_ascii=False),
+                        }
+                    )
+                if chunk.get("done"):
+                    usage = {
+                        "prompt_tokens": chunk.get("prompt_eval_count"),
+                        "completion_tokens": chunk.get("eval_count"),
+                    }
+        return "".join(text), calls, usage
+
     async def _loop(self, spec: RunSpec, on_event: EventSink) -> RunOutcome:
         history_file = (
             spec.state_dir / f"{spec.session_id}.json" if spec.state_dir is not None else None
@@ -275,11 +341,21 @@ class OpenAiRuntime:
                         "model": spec.model,
                         "messages": messages,
                         "stream": True,
-                        "stream_options": {"include_usage": True},
                     }
+                    if spec.context_size:
+                        payload["messages"] = [_ollama_message(m) for m in messages]
+                        payload["options"] = {"num_ctx": spec.context_size}
+                        if spec.effort:
+                            payload["think"] = spec.effort
+                        stream = self._stream_ollama
+                    else:
+                        payload["stream_options"] = {"include_usage": True}
+                        if spec.effort:
+                            payload["reasoning_effort"] = spec.effort
+                        stream = self._stream_completion
                     if definitions:
                         payload["tools"] = definitions
-                    text, calls, usage = await self._stream_completion(client, payload, on_event)
+                    text, calls, usage = await stream(client, payload, on_event)
                     usage_total["input_tokens"] += int(usage.get("prompt_tokens") or 0)
                     usage_total["output_tokens"] += int(usage.get("completion_tokens") or 0)
                     assistant: dict[str, Any] = {"role": "assistant", "content": text or None}

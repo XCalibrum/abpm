@@ -292,7 +292,8 @@ class RunManager:
         try:
             async with self.sessionmaker() as s:
                 runtime, model = await self.assist_choice(s, purpose)
-                effort = await self.assist_effort(s, purpose, runtime)
+                effort = await self.assist_effort(s, purpose)
+                context_size = await self._context_size(s, runtime)
                 runner = await self._assist_runner(s, runtime)
             session = str(uuid.uuid4())
             spec = RunSpec(
@@ -302,6 +303,7 @@ class RunManager:
                 system_prompt=system,
                 model=model,
                 effort=effort,
+                context_size=context_size,
                 timeout_seconds=timeout,
             )
 
@@ -373,18 +375,21 @@ class RunManager:
         return runtime, model or None
 
     @staticmethod
-    async def assist_effort(
-        s: AsyncSession, purpose: Literal["assist", "process"], runtime: str
-    ) -> str | None:
+    async def assist_effort(s: AsyncSession, purpose: Literal["assist", "process"]) -> str | None:
         """Wysiłek krótkich zapytań według Ustawień. Poola systemowego bez własnego wykonawcy dziedziczy po Asystencie."""
-        if runtime == OPENAI_RUNTIME:
-            return None
         effort = ""
         if purpose == "process" and str(await settings.get_value(s, settings.PROCESS_RUNTIME)):
             effort = str(await settings.get_value(s, settings.PROCESS_EFFORT))
         else:
             effort = str(await settings.get_value(s, settings.ASSIST_EFFORT))
         return effort or None
+
+    @staticmethod
+    async def _context_size(s: AsyncSession, runtime: str) -> int | None:
+        """Jeden rozmiar dla wszystkich zapytań: inny w jednym miejscu przeładowałby model na serwerze."""
+        if runtime != OPENAI_RUNTIME:
+            return None
+        return int(await settings.get_value(s, settings.OPENAI_CONTEXT_SIZE)) or None
 
     async def _assist_runner(self, s: AsyncSession, runtime: str) -> AgentRuntime:
         if runtime == OPENAI_RUNTIME:
@@ -722,9 +727,8 @@ class RunManager:
             resume=run.resumed,
             system_prompt=system_prompt,
             model=model,
-            effort=None
-            if openai
-            else (spec.effort or str(await settings.get_value(s, settings.DEFAULT_EFFORT)) or None),
+            effort=spec.effort or str(await settings.get_value(s, settings.DEFAULT_EFFORT)) or None,
+            context_size=await self._context_size(s, spec.runtime),
             builtin_tools=builtin,
             allowed_tools=allowed,
             mcp_config_file=config,

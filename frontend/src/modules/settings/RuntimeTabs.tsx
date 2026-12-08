@@ -148,6 +148,14 @@ export function OpenAiPane(pane: PaneProps) {
         <TextField label={t("settings.openai.url")} value={text(items, KEYS.openaiUrl)} placeholder="https://api.openai.com/v1" onCommit={(v) => void save(KEYS.openaiUrl, v.trim())} error={errors[KEYS.openaiUrl]} />
         <CredentialPicker label={t("settings.openai.credential")} value={text(items, KEYS.openaiCredential) || null} creds={credentials} onChange={(v) => void save(KEYS.openaiCredential, v ?? "")} />
         {errors[KEYS.openaiCredential] && <p className="text-xs text-danger">{errors[KEYS.openaiCredential]}</p>}
+        <TextField
+          type="number"
+          label={t("settings.openai.context")}
+          value={text(items, KEYS.openaiContext)}
+          onCommit={(v) => void save(KEYS.openaiContext, Number.parseInt(v || "0", 10))}
+          error={errors[KEYS.openaiContext]}
+        />
+        <p className="text-xs text-muted">{t("settings.openai.context.hint")}</p>
       </Card>
       <CliCard {...pane} cli="openhands" title={t("settings.openhands")} icon={Wrench} pathKey={KEYS.openhandsPython} pathLabel={t("settings.openhands.path")}>
         <TextField

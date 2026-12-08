@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.22.0 — 2026-12-08
+- Dostawca modelu, model i wysiłek w jednej kolumnie, opis na całą szerokość. Wysiłek także dla API zgodnego z OpenAI.
+
 ## 0.20.0
 
 - Rodzaju zapisanego źródła wiedzy nie da się zmienić. Rodzaj i sposób dostępu widać w szczegółach i na liście.

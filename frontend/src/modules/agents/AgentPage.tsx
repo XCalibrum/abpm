@@ -125,22 +125,25 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
         <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
           <TextField label={t("agent.name")} value={s.name} onCommit={(name) => set({ name: name.trim() })} />
           <TextField label={t("agent.role")} value={s.role} placeholder={t("agent.role_placeholder")} onCommit={(role) => set({ role })} />
-          <TextField className="sm:col-span-2" assist label={t("agent.description")} value={s.description} rows={2} onCommit={(description) => set({ description })} />
-          {!agent.parent_id && (
-            <Labeled label={t("agent.runtime.label")}>
-              <Segmented<AgentSpec["runtime"]>
-                label={t("agent.runtime.label")}
-                value={s.runtime}
-                onChange={(runtime) => set({ runtime, model: null })}
-                options={(["claude-cli", "copilot-cli", "openai-compatible"] as const).map((r) => ({ value: r, label: t(`agent.runtime.${r}`) }))}
-              />
-            </Labeled>
-          )}
-          <div className="space-y-2">
-            <ModelField label={t("agent.model")} runtime={s.runtime} value={s.model} defaultLabel={defaultLabel} onChange={(model) => set({ model })} />
-            {s.runtime === "copilot-cli" && <p className="text-xs text-warning">{t("agent.runtime.note.copilot-cli")}</p>}
+          <div className="sm:col-span-2">
+            <TextField assist label={t("agent.description")} value={s.description} rows={2} onCommit={(description) => set({ description })} />
           </div>
-          {s.runtime !== "openai-compatible" && (
+          {/* wykonawca, model i wysiłek zawsze razem w jednej kolumnie */}
+          <div className="flex min-w-0 flex-col gap-4">
+            {!agent.parent_id && (
+              <Labeled label={t("agent.runtime.label")}>
+                <Segmented<AgentSpec["runtime"]>
+                  label={t("agent.runtime.label")}
+                  value={s.runtime}
+                  onChange={(runtime) => set({ runtime, model: null })}
+                  options={(["claude-cli", "copilot-cli", "openai-compatible"] as const).map((r) => ({ value: r, label: t(`agent.runtime.${r}`) }))}
+                />
+              </Labeled>
+            )}
+            <div className="space-y-2">
+              <ModelField label={t("agent.model")} runtime={s.runtime} value={s.model} defaultLabel={defaultLabel} onChange={(model) => set({ model })} />
+              {s.runtime === "copilot-cli" && <p className="text-xs text-warning">{t("agent.runtime.note.copilot-cli")}</p>}
+            </div>
             <Labeled label={t("agent.effort")}>
               <Segmented<Effort | "default">
                 label={t("agent.effort")}
@@ -149,22 +152,24 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
                 options={[{ value: "default", label: t("agent.effort.default") }, ...EFFORTS.map((e) => ({ value: e, label: t(`agent.effort.${e}`) }))]}
               />
             </Labeled>
-          )}
-          <Labeled label={t("agent.memory")}>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Segmented<AgentSpec["memory_mode"]>
-                label={t("agent.memory")}
-                value={s.memory_mode}
-                onChange={(memory_mode) => set({ memory_mode })}
-                options={[
-                  { value: "remember", label: t("agent.memory.remember") },
-                  { value: "forget", label: t("agent.memory.forget") },
-                ]}
-              />
-              <Switch checked={s.anonymize} onChange={(anonymize) => set({ anonymize })} label={t("agent.memory.anonymize")} />
-            </div>
-          </Labeled>
-          <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <Labeled label={t("agent.memory")}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Segmented<AgentSpec["memory_mode"]>
+                  label={t("agent.memory")}
+                  value={s.memory_mode}
+                  onChange={(memory_mode) => set({ memory_mode })}
+                  options={[
+                    { value: "remember", label: t("agent.memory.remember") },
+                    { value: "forget", label: t("agent.memory.forget") },
+                  ]}
+                />
+                <Switch checked={s.anonymize} onChange={(anonymize) => set({ anonymize })} label={t("agent.memory.anonymize")} />
+              </div>
+            </Labeled>
+            <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
+          </div>
           <IconField className="sm:col-span-2" owner={{ kind: "agent", id: agent.id }} fallback={<AgentAvatar name={s.name} color={s.avatar.color} size={60} />} />
         </div>
         <div className="hidden shrink-0 flex-col items-center gap-1 self-center md:flex">

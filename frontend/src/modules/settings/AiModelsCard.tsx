@@ -86,18 +86,17 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
   const pickRuntime = (runtimeKey: string, modelKey: string) => async (value: string) => {
     if (await save(runtimeKey, value)) void save(modelKey, "");
   };
-  const effortField = (key: string, label: string, runtime: string) =>
-    runtime === "openai-compatible" ? null : (
-      <Labeled label={label}>
-        <Segmented
-          label={label}
-          tone="warning"
-          value={str(items, key)}
-          onChange={(v) => void save(key, v)}
-          options={EFFORT_OPTIONS_VALUES.map((e) => ({ value: e, label: t(e ? `agent.effort.${e}` : "agent.effort.default") }))}
-        />
-      </Labeled>
-    );
+  const effortField = (key: string, label: string) => (
+    <Labeled label={label}>
+      <Segmented
+        label={label}
+        tone="warning"
+        value={str(items, key)}
+        onChange={(v) => void save(key, v)}
+        options={EFFORT_OPTIONS_VALUES.map((e) => ({ value: e, label: t(e ? `agent.effort.${e}` : "agent.effort.default") }))}
+      />
+    </Labeled>
+  );
   const err = (...keys: string[]) => keys.map((k) => errors[k]).find(Boolean);
 
   return (
@@ -108,7 +107,7 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
             <Segmented label={t("settings.ai.new_agents.runtime")} tone="accent" value={agentRuntime} onChange={(v) => void save(KEYS.defaultRuntime, v)} options={runtimeOptions} />
           </Labeled>
           <ModelField label={t("settings.ai.new_agents.model", { runtime: t(`agent.runtime.${agentRuntime}`) })} runtime={agentRuntime} value={agentModel || null} onChange={(m) => void save(agentModelKey, m ?? "")} error={err(KEYS.defaultRuntime, agentModelKey)} />
-          {effortField(KEYS.defaultEffort, t("settings.ai.new_agents.effort"), agentRuntime)}
+          {effortField(KEYS.defaultEffort, t("settings.ai.new_agents.effort"))}
         </Use>
 
         <Use id="ai-assist" icon={Sparkles} title={t("settings.ai.assist")} hint={t("settings.ai.assist.hint")} runtime={assistRuntime} model={assistUses}>
@@ -116,7 +115,7 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
             <Segmented label={t("settings.ai.assist.runtime")} tone="accent" value={assistRuntime} onChange={(v) => void pickRuntime(KEYS.assistRuntime, KEYS.assistModel)(v)} options={runtimeOptions} />
           </Labeled>
           <ModelField label={t("settings.ai.assist.model")} runtime={assistRuntime} value={assistModel || null} defaultLabel={runtimeDefault(assistRuntime)} onChange={(m) => void save(KEYS.assistModel, m ?? "")} error={err(KEYS.assistRuntime, KEYS.assistModel)} />
-          {effortField(KEYS.assistEffort, t("settings.ai.assist.effort"), assistRuntime)}
+          {effortField(KEYS.assistEffort, t("settings.ai.assist.effort"))}
         </Use>
 
         <Use id="ai-process" icon={Workflow} title={t("settings.ai.process")} hint={t("settings.ai.process.hint")} runtime={processRuntime || assistRuntime} model={processUses}>
@@ -132,7 +131,7 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
           {processRuntime && (
             <>
             <ModelField label={t("settings.ai.process.model")} runtime={processRuntime} value={processModel || null} defaultLabel={runtimeDefault(processRuntime)} onChange={(m) => void save(KEYS.processModel, m ?? "")} error={err(KEYS.processRuntime, KEYS.processModel)} />
-            {effortField(KEYS.processEffort, t("settings.ai.process.effort"), processRuntime)}
+            {effortField(KEYS.processEffort, t("settings.ai.process.effort"))}
             </>
           )}
           {!processRuntime && err(KEYS.processRuntime) && <p className="text-xs text-danger">{err(KEYS.processRuntime)}</p>}

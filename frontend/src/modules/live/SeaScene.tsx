@@ -104,6 +104,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
   const cols = compact ? 1 : size.w > 0 && size.w < 640 ? 2 : 4;
   const cfg: Partial<SeaConfig> = useMemo(() => ({ cols, reduced, effects, ...(compact ? { conversationId, maxOctopi: 1, maxShips: 24 } : {}) }), [cols, reduced, effects, compact, conversationId]);
   const model = useMemo(() => new SeaModel(cfg), [cfg]);
+  // pętla, rysowanie i klikanie muszą patrzeć na ten sam silnik (nowy po przełączeniu rozmowy)
   const modelRef = useRef(model);
   modelRef.current = model;
   const select = useRef(onSelect);
@@ -147,10 +148,10 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
     let last = performance.now();
     let lastDraw = 0;
     let lastView = 0;
-    let signature = "";
+    let signature: string | null = null;
     let dirty = true;
     const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
-    const m = modelRef.current;
+    const m = model;
 
     const refreshView = (force: boolean) => {
       const nowMs = performance.now();
@@ -228,7 +229,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       off();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [client, size, reduced, labels]);
+  }, [client, model, size, reduced, labels]);
 
   const octoW = compact ? Math.min(150, Math.max(70, size.h * 0.42)) : Math.min(150, Math.max(64, (size.w / cols) * 0.42));
 

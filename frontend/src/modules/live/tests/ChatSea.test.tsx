@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
 import { mockApi } from "@/test/utils";
 import { ChatSea } from "../ChatSea";
@@ -25,7 +25,33 @@ describe("Scena w czacie", () => {
   });
 });
 
+describe("Scena po przełączeniu rozmowy", () => {
+  it("pokazuje ośmiornicę rozmowy, do której się wraca", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(120);
+    mockApi({ "GET /live/stream": () => ({ text: sse(snapshot("c2")) }) });
+    const view = render(<ChatSea agent={AGENT} conversationId="c1" />);
+    const scene = () => screen.getByTestId("sea-scene");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(scene().querySelector("svg")).toBeNull();
+    view.rerender(<ChatSea agent={AGENT} conversationId="c2" />);
+    await waitFor(() => expect(scene().querySelector("svg")).not.toBeNull());
+    width.mockRestore();
+    height.mockRestore();
+  });
+});
+
 describe("Preferencja sceny w czacie", () => {
+  it("jest osobna dla konta, bez własnego wyboru bierze dawny wspólny", () => {
+    saveChatSea(false);
+    expect(readChatSea("u1")).toBe(false);
+    saveChatSea(true, "u1");
+    expect(readChatSea("u1")).toBe(true);
+    expect(readChatSea("u2")).toBe(false);
+    localStorage.clear();
+  });
+
+
   it("domyślnie włączona, zapis w localStorage", () => {
     expect(readChatSea()).toBe(true);
     saveChatSea(false);

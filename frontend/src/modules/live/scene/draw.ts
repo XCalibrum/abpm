@@ -54,7 +54,8 @@ function sea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number):
 }
 
 function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, scale: number, color: string, time: number): void {
-  const size = Math.max(30, w * 0.052) * scale * (s.small ? 0.72 : 1);
+  // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
+  const size = Math.min(Math.max(30, w * 0.052), h * 0.36) * scale * (s.small ? 0.72 : 1);
   ctx.save();
   ctx.globalAlpha = s.alpha;
   ctx.translate(s.x * w, s.y * h);

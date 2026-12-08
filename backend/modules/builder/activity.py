@@ -13,7 +13,16 @@ from modules.builder.helpers import actor_for
 
 ACTIVITY_TOOLS = ("builder_list_ai_activity",)
 PERMISSION = identity.Permission.PROCESS_RUN
-KINDS = ("process", "chat", "repair", "delegation", "agent", "text_assist", "process_ai", "designer")
+KINDS = (
+    "process",
+    "chat",
+    "repair",
+    "delegation",
+    "agent",
+    "text_assist",
+    "process_ai",
+    "designer",
+)
 
 
 def activity_tools(
@@ -26,7 +35,9 @@ def activity_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             admin = identity.access.is_admin(actor)
-            runs = select(runtime.AgentRun).order_by(runtime.AgentRun.created_at.desc()).limit(limit)
+            runs = (
+                select(runtime.AgentRun).order_by(runtime.AgentRun.created_at.desc()).limit(limit)
+            )
             calls = select(runtime.AiCall).order_by(runtime.AiCall.created_at.desc()).limit(limit)
             if kind:
                 runs = runs.where(runtime.AgentRun.kind == kind)

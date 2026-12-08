@@ -24,7 +24,7 @@ i odpowiedzieć człowiekowi (pytanie agenta, akceptacja, zadanie manualne).
 5. Lista przebiegów i Dziennik na żywo odświeżają się zdarzeniami strumienia `shared/live` (start i koniec pracy agenta), a odpytywanie
    (4 s i 3 s) wraca, gdy strumień jest offline. Przy działającym strumieniu odpytywanie jest tylko siatką bezpieczeństwa (15 s).
 
-6. `ActivityPage` (`/log`, menu „Dziennik na żywo”): jeden ekran dla całej pracy AI. Widok „Lista” to „Teraz” (pula miejsc, trwające i czekające z `/runs/queue`) i „Historia” z `/runs/activity` (przebiegi agentów i krótkie wywołania AI: pomoc przy tekście, naprawy, dane przygotowane w procesie). Filtry: po co AI pracowała (procesy, rozmowy, naprawy, pomoc przy pisaniu, inne), wynik, wykonawca. Wiersz prowadzi do przebiegu procesu, rozmowy albo agenta. Widok „Zatoka” to `LiveBoard`. Dawne `/queue`, `/live` i `/repairs` przekierowują.
+6. `ActivityPage` (`/log`, menu „Dziennik na żywo”): jeden ekran dla całej pracy AI. Widok „Lista” to „Teraz” (pula miejsc, trwające i czekające z `/runs/queue`) i „Historia” z `/runs/activity` (przebiegi agentów i krótkie wywołania AI: pomoc przy tekście, naprawy, dane przygotowane w procesie), stronicowana po 50 (Poprzednie/Następne). Filtry: po co AI pracowała (procesy, rozmowy, naprawy, pomoc przy pisaniu, inne), wynik, wykonawca. Wiersz prowadzi do przebiegu procesu, rozmowy albo agenta. Widok „Zatoka” to `LiveBoard`. Dawne `/queue`, `/live` i `/repairs` przekierowują.
 
 ## (d) Granice
 - Brak kanału na żywo (SSE) dla przebiegu — odpytywanie; podgląd pracy agenta w kroku — Faza 4.

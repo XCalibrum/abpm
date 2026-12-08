@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleOff, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleOff, ChevronLeft, ChevronRight, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, EmptyState, Page, Segmented } from "@/modules/design_system";
@@ -187,7 +187,7 @@ function NowSection({ queue }: { queue: Queue }) {
 
 /**
  * Dziennik na żywo: wszystko, co robi AI, w jednym miejscu. Widok „Lista” to bieżąca praca i historia z filtrami
- * (procesy, rozmowy, naprawy, pomoc przy tekście, każdy wykonawca), widok „Zatoka” to żywa mapa tej pracy.
+ * (procesy, rozmowy, naprawy, pomoc przy tekście, każdy wykonawca), stronicowana po 50; widok „Zatoka” to żywa mapa tej pracy.
  */
 export function ActivityPage() {
   const t = useT();
@@ -217,18 +217,19 @@ export function ActivityPage() {
   const [outcome, setOutcome] = useState<Outcome>("all");
   const [runtime, setRuntime] = useState("");
   const [more, setMore] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
+  const [offset, setOffset] = useState(0);
   const activeFilters = Number(outcome !== "all") + Number(runtime !== "");
 
-  useEffect(() => setLimit(PAGE), [group, outcome, runtime]);
+  // zmiana filtra wraca na pierwszą stronę
+  useEffect(() => setOffset(0), [group, outcome, runtime]);
 
   const fetchFeed = useCallback(() => {
-    const query = new URLSearchParams({ limit: String(limit) });
+    const query = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     if (GROUPS[group]) query.set("kind", GROUPS[group]);
     if (outcome !== "all") query.set("status", outcome);
     if (runtime) query.set("runtime", runtime);
     return api<{ items: ActivityItem[]; total: number }>(`/runs/activity?${query}`);
-  }, [group, outcome, runtime, limit]);
+  }, [group, outcome, runtime, offset]);
 
   const loadRef = useRef<() => void>(() => undefined);
   const live = useLiveReload(isRunBoundary, () => loadRef.current());
@@ -341,13 +342,20 @@ export function ActivityPage() {
               })}
             </ul>
           )}
-          {items && total > items.length && (
-            <div className="flex items-center justify-center gap-3 text-xs text-muted">
-              {t("queue.truncated", { shown: items.length, total })}
-              <Button variant="ghost" onClick={() => setLimit((n) => n + PAGE)}>
-                {t("log.more")}
+          {items && total > PAGE && (
+            <nav aria-label={t("log.pages")} className="flex items-center justify-between gap-2 text-xs text-muted">
+              <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+                <ChevronLeft size={14} aria-hidden />
+                {t("mcp.prev_page")}
               </Button>
-            </div>
+              <span>
+                {t("picker.range", { from: offset + 1, to: offset + items.length, total })} · {t("log.page", { page: Math.floor(offset / PAGE) + 1, pages: Math.ceil(total / PAGE) })}
+              </span>
+              <Button variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
+                {t("mcp.next_page")}
+                <ChevronRight size={14} aria-hidden />
+              </Button>
+            </nav>
           )}
         </section>
       )}

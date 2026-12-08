@@ -13,6 +13,15 @@ const SIDE_ARMS = [
 ];
 const GRIP = "M 98 100 C 92 112, 86 122, 88 132 C 90 142, 100 142, 101 135";
 
+/** Wszystkie boczne maczugi (3 + odbite lustrzane) — to one są klikalne i machają na powitanie. */
+const ARMS = [...SIDE_ARMS, ...SIDE_ARMS.map(mirror)];
+
+/** Faza bocznej maczugi: idle = faluje, hiding = chowa się za głowę, showing = wstydliwie wraca. */
+type ArmPhase = "idle" | "hiding" | "showing";
+
+/** Po tylu milisekundach schowana maczuga wstydliwie wyłącza się z powrotem — jak raczki pieska po dotknięciu. */
+const ARM_PEEK_BACK_MS = 2600;
+
 /** Spójna paleta ośmiornicy wyliczona z jednego odcienia (hsl) — stonowane, pastelowe nasycenia, żeby nie raziła w oczy; odcień losowany raz przy montażu, więc zmienia się z każdym odświeżeniem. */
 export function octopusPalette(hue: number) {
   const h = Math.round(((hue % 360) + 360) % 360);
@@ -31,11 +40,18 @@ export function octopusPalette(hue: number) {
  * Ośmiornica ekranu logowania: oczy podążają za kursorem, przy polu loginu patrzy w dół, przy haśle zasłania
  * oczy mackami, po błędzie kręci głową, w trakcie logowania podskakuje. Kolor zmienia się z każdym
  * odświeżeniem strony. Tylko ozdoba (aria-hidden).
+ *
+ * Interakcje: kliknięcie w głowę = machanie którąś macką na powitanie (po kolei, wszystkie sześć);
+ * kliknięcie w mackę = chowa ją za siebie i się uśmiecha, a po chwili wstydliwie wypuszcza z powrotem.
  */
 export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [hue] = useState(() => Math.floor(Math.random() * 360));
+  const [armPhases, setArmPhases] = useState<ArmPhase[]>(() => ARMS.map(() => "idle"));
+  const [waving, setWaving] = useState<number | null>(null);
+  const waveSeq = useRef(0);
+  const timers = useRef<number[]>([]);
   const c = octopusPalette(hue);
 
   useEffect(() => {
@@ -52,8 +68,29 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
     return () => window.removeEventListener("pointermove", onMove);
   }, []);
 
+  // Timingi powrotu maczug czyscimy przy odmontowaniu, żeby nie strzelały po zamknięciu ekranu logowania.
+  useEffect(() => () => { timers.current.forEach((id) => window.clearTimeout(id)); }, []);
+
+  /** Klik w głowę: machnięcie którąś macką na powitanie — za każdym razem kolejną, w kręgu wszystkich sześciu. */
+  const waveHello = () => setWaving(waveSeq.current++ % ARMS.length);
+
+  /** Klik w mackę: chowa się za głowę (skurcz do nasady) i po chwili wstydliwie wraca — jak piesek schowujący raczki. */
+  const pokeArm = (i: number) => {
+    if (armPhases[i] !== "idle") return;
+    if (waving === i) setWaving(null);
+    setArmPhases((prev) => prev.map((p, idx) => (idx === i ? "hiding" : p)));
+    timers.current.push(window.setTimeout(() => setArmPhases((prev) => prev.map((p, idx) => (idx === i ? "showing" : p))), ARM_PEEK_BACK_MS));
+  };
+
+  /** Koniec animacji maczugi: machanie kończy się po trzech trzepotach, powrót (showing) resetuje fazę do idle. */
+  const armAnimEnd = (i: number) => {
+    if (armPhases[i] === "showing") setArmPhases((prev) => prev.map((p, idx) => (idx === i ? "idle" : p)));
+    else if (waving === i) setWaving(null);
+  };
+
   const eye = mood === "look-down" ? { x: 0, y: 3.8 } : mood === "happy" ? { x: 0, y: -1 } : look;
-  const arms = [...SIDE_ARMS, ...SIDE_ARMS.map(mirror)];
+  // Uśmiech, dopóki choć jedna maczuga chowa się za głową.
+  const smiling = armPhases.some((p) => p !== "idle");
 
   return (
     <svg ref={ref} viewBox="0 0 240 150" aria-hidden className={cn("login-octo pointer-events-none select-none overflow-visible", className)} data-mood={mood}>
@@ -72,10 +109,27 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
         </radialGradient>
       </defs>
       <g className="login-octo-bounce">
-        {arms.map((d, i) => (
-          <path key={i} className="login-octo-arm" style={{ animationDelay: `${(i % 3) * -0.7 - (i >= 3 ? 0.35 : 0)}s`, transformOrigin: i < 3 ? "90px 90px" : "150px 90px" }} d={d} fill="none" stroke="url(#lo-arm)" strokeWidth={10} strokeLinecap="round" />
-        ))}
-        <g className="login-octo-head">
+        {ARMS.map((d, i) => {
+          const phase = armPhases[i];
+          // Busy arms get animationDelay 0s inline — the idle phase-offset would otherwise start
+          // the wave/hide/show animation mid-flight (inline style beats the class shorthand).
+          const busy = waving === i || phase !== "idle";
+          return (
+            <path
+              key={i}
+              className={cn("login-octo-arm login-octo-clickable", waving === i && "login-octo-arm-wave", phase === "hiding" && "login-octo-arm-hide", phase === "showing" && "login-octo-arm-show")}
+              style={{ animationDelay: busy ? "0s" : `${(i % 3) * -0.7 - (i >= 3 ? 0.35 : 0)}s`, transformOrigin: i < 3 ? "90px 90px" : "150px 90px" }}
+              onClick={() => pokeArm(i)}
+              onAnimationEnd={() => armAnimEnd(i)}
+              d={d}
+              fill="none"
+              stroke="url(#lo-arm)"
+              strokeWidth={10}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        <g className="login-octo-head login-octo-clickable" onClick={waveHello}>
           <path d="M 120 8 C 162 8, 172 48, 166 74 C 162 92, 148 104, 120 104 C 92 104, 78 92, 74 74 C 68 48, 78 8, 120 8 Z" fill="url(#lo-body)" />
           <path d="M 120 8 C 162 8, 172 48, 166 74 C 162 92, 148 104, 120 104 C 92 104, 78 92, 74 74 C 68 48, 78 8, 120 8 Z" fill="url(#lo-shine)" />
           <circle cx={96} cy={30} r={4} fill="#fff" opacity={0.18} />
@@ -93,10 +147,12 @@ export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: 
               <circle cx={138.5} cy={62.5} r={2} fill="#fff" />
             </g>
           </g>
-          {mood === "oops" ? (
+          {smiling || mood === "happy" ? (
+            <path d="M 110 84 Q 120 96, 130 84 Z" fill="#1b1b2f" stroke="#1b1b2f" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+          ) : mood === "oops" ? (
             <ellipse cx={120} cy={88} rx={4} ry={5} fill="#1b1b2f" />
           ) : (
-            <path d={mood === "happy" ? "M 110 84 Q 120 96, 130 84 Z" : "M 112 85 Q 120 92, 128 85"} fill={mood === "happy" ? "#1b1b2f" : "none"} stroke="#1b1b2f" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 112 85 Q 120 92, 128 85" fill="none" stroke="#1b1b2f" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
           )}
         </g>
         <path d={GRIP} fill="none" stroke="url(#lo-arm)" strokeWidth={10} strokeLinecap="round" />

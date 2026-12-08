@@ -3,6 +3,9 @@
 ## 0.38.0 — 2026-12-07
 - Zadanie manualne: zamiast sekcji „Formularz obiektu” element „Obiekt” w formularzu (typ obiektu, warunki wskazujące rekordy instancji albo krok odczytu, poprawianie i zapis). Podgląd: „Tylko do odczytu” i zależne od niego „Można odrzucić” w jednym miejscu.
 
+## 0.37.2 — 2026-12-07
+- „Zwiń pozostałe poole” przeniesione z nagłówka poola na zewnątrz, w prawy górny narożnik: zakładka leży w całości poza obrysem poola (nie nakłada się na jego ramkę), wyrównana do wysokości nagłówka; po kliknięciu znika, gdy nie ma już innych rozwiniętych pooli.
+
 ## 0.37.1 — 2026-12-02
 - Start „Zdarzenie”, parametr tabelowy: pole wiersza zdarzenia dla każdej kolumny (wpisane albo wybrane z drzewa pierwszego wiersza, także zagnieżdżone `ProductId.IBAN`), puste pole dopasowuje kolumnę po nazwie. Tabela kroku ze źródłem „Dane zdarzenia” przejmuje kolumny parametru po wskazaniu go.
 

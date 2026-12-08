@@ -3,6 +3,9 @@
 ## 0.22.0 — 2026-12-07
 - Element „Obiekt” w palecie (grupa Dane), ustawienia i podgląd dostarcza edytor kroku (`object`, `renderObject`). Przełącznik „Tylko do odczytu” przeniesiony z płótna do ustawień kroku.
 
+## 0.21.0 — 2026-12-07
+- Paleta pola: ikona (i) (`InfoTip`) z opisem przy czterech polach grupy „Wynik” (status, kwota, dane, JSON) — tylko w palecie, nie na formularzu. Opisy w i18n (`form.type_hint.*`, PL + EN).
+
 ## 0.20.0 — 2026-12-01
 - Miejsca upuszczenia widoczne od początku przeciągania (lekki kolor akcentu), pod kursorem mocniej podświetlone.
 - Sekcja jako element palety w grupie „Układ”: klik dodaje ją za zaznaczoną sekcją, przeciągnięcie wstawia w wybrane miejsce. Sekcje przestawia się przeciąganiem za uchwyt w nagłówku. Bez przycisku „Dodaj sekcję” pod formularzem.

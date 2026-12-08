@@ -1,7 +1,7 @@
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, Card, ConfirmDialog, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { FieldSourceEditor } from "./FieldSourceEditor";
@@ -550,12 +550,15 @@ export function FormBuilder({
               {g.id === "layout" && purpose !== "params" && sectionItem}
               {g.types.map((type) => {
                 const Icon = TYPE_ICONS[type];
+                // Ikona (i) tylko w palecie, przy polach grupy „Wynik”: co dają i skąd biorą wartość.
+                const hint = g.id === "result" ? t(`form.type_hint.${type}`) : null;
                 return (
-                  <li key={type} draggable data-palette={type} onDragStart={() => setDrag({ kind: "new", type })} onDragEnd={() => setDrag(null)} className="cursor-grab rounded-lg border border-border bg-raised active:cursor-grabbing">
-                    <button type="button" aria-label={t("form.add", { type: t(`form.type.${type}`) })} onClick={() => addFromPalette(type)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface">
+                  <li key={type} draggable data-palette={type} onDragStart={() => setDrag({ kind: "new", type })} onDragEnd={() => setDrag(null)} className="flex cursor-grab items-center rounded-lg border border-border bg-raised active:cursor-grabbing">
+                    <button type="button" aria-label={t("form.add", { type: t(`form.type.${type}`) })} onClick={() => addFromPalette(type)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface">
                       <Icon size={15} aria-hidden className="shrink-0 text-accent" />
                       {t(`form.type.${type}`)}
                     </button>
+                    {hint && <InfoTip text={hint} label={`${t("info.more")}: ${t(`form.type.${type}`)}`} />}
                   </li>
                 );
               })}

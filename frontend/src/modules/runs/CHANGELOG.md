@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.24.0 — 2026-12-07
+- Dziennik na żywo (`/log`): historia stronicowana po 50 (Poprzednie/Następne, zakres „1–50 z N”, „Strona 1 z 2”) zamiast przycisku „Więcej”. Zmiana filtra wraca na pierwszą stronę.
+
 ## 0.23.0 — 2026-12-07
 - Rekordy elementu „Obiekt” w miejscu elementu w formularzu, w układzie obiektu, także tylko do wglądu.
 

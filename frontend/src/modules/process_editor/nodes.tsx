@@ -136,7 +136,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       role="group"
       aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
       className={cn(
-        "h-full w-full rounded-2xl border border-dashed",
+        "relative h-full w-full rounded-2xl border border-dashed",
         pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && (pool.missing ? "border-warning/60 bg-warning/5" : "border-accent/40 bg-accent/5"),
       )}
       style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
@@ -175,15 +175,23 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
             <Settings2 size={15} aria-hidden />
           </button>
         )}
-        {others && (
-          <button type="button" aria-label={t("process.pool.fold_others", { name })} title={t("process.pool.fold_others", { name })} onClick={() => canvas.foldOthers(pool.id)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-            <Shrink size={15} aria-hidden />
-          </button>
-        )}
         <button type="button" aria-label={t("process.pool.fold", { name })} title={t("process.pool.fold", { name })} onClick={() => canvas.foldPool(pool.id, true)} style={{ pointerEvents: "auto" }} className={foldBtn}>
           <ChevronsRightLeft size={15} aria-hidden />
         </button>
       </div>
+      {/* „Zwiń pozostałe” jako zakładka notesu: w prawym górnym rogu, w całości NA ZEWNĄTRZ obrysu poola (nie nakłada się na ramkę) */}
+      {others && (
+        <button
+          type="button"
+          aria-label={t("process.pool.fold_others", { name })}
+          title={t("process.pool.fold_others", { name })}
+          onClick={() => canvas.foldOthers(pool.id)}
+          style={{ pointerEvents: "auto" }}
+          className="absolute left-full top-0 z-10 ml-1 grid h-14 w-5 place-items-center rounded-r-lg border border-l-0 border-field bg-raised text-muted shadow-sm transition-colors hover:border-accent hover:text-accent"
+        >
+          <Shrink size={13} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

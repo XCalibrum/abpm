@@ -26,9 +26,9 @@ function api() {
   return mockApi({
     "GET /me": () => ({ json: ADMIN }),
     "GET /runs/queue": () => ({ json: QUEUE }),
-    "GET /runs/activity?limit=50": () => ({ json: FEED }),
-    "GET /runs/activity?limit=50&kind=process%2Cprocess_ai": () => ({ json: { total: 1, items: [FEED.items[1]] } }),
-    "GET /runs/activity?limit=50&status=failed": () => ({ json: { total: 1, items: [FEED.items[1]] } }),
+    "GET /runs/activity?limit=50&offset=0": () => ({ json: FEED }),
+    "GET /runs/activity?limit=50&offset=0&kind=process%2Cprocess_ai": () => ({ json: { total: 1, items: [FEED.items[1]] } }),
+    "GET /runs/activity?limit=50&offset=0&status=failed": () => ({ json: { total: 1, items: [FEED.items[1]] } }),
   });
 }
 
@@ -67,11 +67,28 @@ describe("Dziennik na żywo", () => {
     renderApp(<App />, { route: "/log" });
     await screen.findByRole("list", { name: "Historia" });
     await user.click(screen.getByRole("radio", { name: "Procesy" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&kind=process%2Cprocess_ai")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&offset=0&kind=process%2Cprocess_ai")).toBe(true));
     await user.click(screen.getByRole("radio", { name: "Wszystko" }));
     await user.click(screen.getByRole("button", { name: "Więcej filtrów" }));
     await user.click(screen.getByRole("radio", { name: "Z błędem" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&status=failed")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&offset=0&status=failed")).toBe(true));
+  });
+
+  it("historia jest stronicowana po 50", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 50 }, (_, i) => ({ ...FEED.items[0], id: `m${i}` }));
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /runs/queue": () => ({ json: QUEUE }),
+      "GET /runs/activity?limit=50&offset=0": () => ({ json: { items: many, total: 53 } }),
+      "GET /runs/activity?limit=50&offset=50": () => ({ json: { items: [{ ...FEED.items[1], id: "last" }], total: 53 } }),
+    });
+    renderApp(<App />, { route: "/log" });
+    expect(await screen.findByText("1–50 z 53 · Strona 1 z 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Następne" }));
+    expect(await screen.findByText("51–51 z 53 · Strona 2 z 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Następne" })).toBeDisabled();
+    await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&offset=50")).toBe(true));
   });
 
   it("stary adres kolejki prowadzi do dziennika, a Zatoka jest jego widokiem", async () => {

@@ -20,10 +20,27 @@ async def test_agent_lists_recent_ai_activity(client, container):
     await client.get("/api/agents")
     async with container.db.sessionmaker() as s:
         uid = (await identity.resolve_principal(s)).user_id
-        s.add(AiCall(kind="text_assist", owner_id=uid, status="succeeded", runtime="claude-cli", duration_ms=500))
-        s.add(AiCall(kind="process_ai", owner_id=uid, status="failed", context_ref="r1", duration_ms=900))
+        s.add(
+            AiCall(
+                kind="text_assist",
+                owner_id=uid,
+                status="succeeded",
+                runtime="claude-cli",
+                duration_ms=500,
+            )
+        )
+        s.add(
+            AiCall(
+                kind="process_ai", owner_id=uid, status="failed", context_ref="r1", duration_ms=900
+            )
+        )
         token = await mcp_gateway.issue(
-            s, tools=[], builtins=list(ACTIVITY_TOOLS), run_id="run-a", agent_id="agent-a", user_id=uid
+            s,
+            tools=[],
+            builtins=list(ACTIVITY_TOOLS),
+            run_id="run-a",
+            agent_id="agent-a",
+            user_id=uid,
         )
         await s.commit()
     h = {"Authorization": f"Bearer {token}"}

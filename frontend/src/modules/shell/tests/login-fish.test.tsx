@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FishSchool } from "../LoginFish";
 
@@ -16,5 +16,29 @@ describe("FishSchool", () => {
     const first = render(<FishSchool />).container.innerHTML;
     const second = render(<FishSchool />).container.innerHTML;
     expect(first).toBe(second);
+  });
+
+  it("klik w rybkę ją straszy: obraca się i ucieka w przeciwną stronę, a po animationend wraca do ławki", () => {
+    const { container } = render(<FishSchool />);
+    const fish = container.querySelector<HTMLElement>('[data-species="small"]')!;
+    expect(fish.querySelector(".login-fish-tail")).not.toBeNull();
+    const inner = fish.firstElementChild as HTMLElement;
+    const wasFlipped = inner.classList.contains("login-creature-flip");
+
+    act(() => {
+      fish.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(container.querySelectorAll(".login-creature-flee")).toHaveLength(1);
+    expect(container.querySelectorAll(".login-creature-turn")).toHaveLength(1);
+    // Klik obraca rybkę na przeciwną stronę: klasa flipa się odwraca.
+    expect(inner.classList.contains("login-creature-flip")).toBe(!wasFlipped);
+
+    act(() => {
+      fish.dispatchEvent(new Event("animationend", { bubbles: true }));
+    });
+    expect(container.querySelectorAll(".login-creature-flee")).toHaveLength(0);
+    expect(container.querySelectorAll(".login-creature-turn")).toHaveLength(0);
+    // Po powrocie do ławki ryba znów pływa w swoją standardową stronę.
+    expect(inner.classList.contains("login-creature-flip")).toBe(wasFlipped);
   });
 });

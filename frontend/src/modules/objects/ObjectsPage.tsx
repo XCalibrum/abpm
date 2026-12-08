@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, VersionState } from "@/modules/design_system";
-import { Database, ListChecks } from "lucide-react";
+import { Database, ListChecks, Table2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { FileImportButton, FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { FileImportButton, FolderView, LinkButton, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { useAdvancedView } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -113,7 +113,22 @@ export function ObjectsPage() {
           subtitle={advanced ? o.key : undefined}
           dnd={dnd}
           audit={o}
-          action={<TileActions editTo={`${BASE}/${o.id}`} name={o.name} deletePath={`/objects/${o.id}`} deleteTitle={t("obj.delete_title")} deleteMessage={t("obj.delete_confirm", { name: o.name })} onDeleted={reload} onError={fail} />}
+          action={
+            <TileActions
+              editTo={`${BASE}/${o.id}`}
+              name={o.name}
+              deletePath={`/objects/${o.id}`}
+              deleteTitle={t("obj.delete_title")}
+              deleteMessage={t("obj.delete_confirm", { name: o.name })}
+              onDeleted={reload}
+              onError={fail}
+              extra={
+                <LinkButton to={`${BASE}/${o.id}/data`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("obj.data")}: ${o.name}`} title={`${t("obj.data")}: ${o.name}`}>
+                  <Table2 size={14} aria-hidden />
+                </LinkButton>
+              }
+            />
+          }
           meta={[
             <>
               <ListChecks size={12} aria-hidden />

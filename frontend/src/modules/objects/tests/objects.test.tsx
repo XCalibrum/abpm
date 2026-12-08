@@ -34,6 +34,7 @@ describe("Obiekty", () => {
     const tile = await screen.findByRole("link", { name: /^Klient/ });
     expect(tile).toHaveTextContent("2 pól");
     expect(tile).toHaveTextContent("v2");
+    expect(screen.getByRole("link", { name: "Dane: Klient" })).toHaveAttribute("href", "/config/objects/o1/data");
   });
 
   it("widok zaawansowany: ApiName obiektu i pola wylicza się z nazwy i etykiety, a ręczna zmiana jest wysyłana", async () => {

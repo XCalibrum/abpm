@@ -60,7 +60,6 @@ function SeaBackdrop({ sunk }: { sunk: SunkShip[] }) {
       {BLOCKS.map(([x, y, kind], i) => (
         <span key={i} className="login-block" style={{ left: `${x}%`, top: `${y}%`, ["--c" as string]: `var(${kind})`, animationDelay: `${i * -1.3}s` }} />
       ))}
-      <FishSchool />
       <SinkingShips ships={sunk} />
       <Wrecks />
       <svg className="login-seabed absolute bottom-0 left-0 h-28 w-full" viewBox="0 0 1200 120" preserveAspectRatio="none">
@@ -273,7 +272,7 @@ function LoginScene({ domain, expired }: { domain?: string; expired: boolean }) 
         onBlur={() => setFocus(null)}
         noValidate
         aria-labelledby={titleId}
-        className="login-rise login-ship relative z-10 w-full max-w-[22rem] [@media(min-width:640px)_and_(min-height:860px)]:scale-110 [@media(min-width:1024px)_and_(min-height:980px)]:scale-125"
+        className="login-rise login-ship pointer-events-auto relative z-10 w-full max-w-[22rem] [@media(min-width:640px)_and_(min-height:860px)]:scale-110 [@media(min-width:1024px)_and_(min-height:980px)]:scale-125"
       >
         <div aria-hidden className="login-mast" />
         <div aria-hidden className="login-yard" />
@@ -309,6 +308,8 @@ function LoginScene({ domain, expired }: { domain?: string; expired: boolean }) 
 }
 
 const PAGE_COOKIE = "abpm_login_page";
+/** Czas przejazdu między stronami, taki sam jak w `.login-slider` (index.css). */
+const SLIDE_MS = 1400;
 
 /** Ostatnio wybrana strona logowania, pamiętana w ciasteczku przez rok. */
 function readPage(): "local" | "domain" {
@@ -327,6 +328,14 @@ export function LoginPage() {
   // undefined: jeszcze nie wiadomo, czy jest logowanie domenowe
   const [domain, setDomain] = useState<string | null | undefined>(undefined);
   const [page, setPage] = useState(readPage);
+  // W trakcie przejazdu animacje obu stron stoją (płyną tylko wspólne ryby), inaczej przejazd się tnie.
+  const [sliding, setSliding] = useState(false);
+
+  useEffect(() => {
+    if (!sliding) return;
+    const id = window.setTimeout(() => setSliding(false), SLIDE_MS);
+    return () => window.clearTimeout(id);
+  }, [sliding, page]);
 
   useEffect(() => {
     api<{ domain?: string }>("/auth/status").then(
@@ -339,15 +348,22 @@ export function LoginPage() {
   const go = (next: "local" | "domain") => {
     setPage(next);
     savePage(next);
+    setSliding(true);
   };
 
   // Zapamiętana strona domenowa: czekamy na odpowiedź i pokazujemy ją od razu, bez przejazdu ze strony lokalnej.
-  if (domain === undefined && page === "domain") return <main aria-busy className="login-page login-domain min-h-screen" />;
+  if (domain === undefined && page === "domain") return <main aria-busy className="login-water login-domain min-h-screen" />;
 
   return (
-    <main className="relative min-h-screen overflow-hidden">
+    <main className={cn("relative min-h-screen overflow-hidden", sliding && "login-sliding")}>
       <LocaleSwitcher />
-      <div className={cn("login-slider flex min-h-screen", onDomain && "login-slider-domain")}>
+      {/* Trzy warstwy: woda obu stron, jedna wspólna ławica i treść stron. Dzięki temu ryby płyną przez granicę stron. */}
+      <div aria-hidden className={cn("login-slider absolute inset-0 flex", onDomain && "login-slider-domain")}>
+        <div className="login-water w-full shrink-0" />
+        {domain && <div className="login-water login-domain w-full shrink-0" />}
+      </div>
+      <FishSchool />
+      <div className={cn("login-slider pointer-events-none flex min-h-screen", onDomain && "login-slider-domain")}>
         <div className="login-slide w-full shrink-0" data-active={!onDomain || undefined} data-testid="login-local">
           <LoginScene expired={expired && !onDomain} />
         </div>

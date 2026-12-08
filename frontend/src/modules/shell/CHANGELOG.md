@@ -1,5 +1,9 @@
 # CHANGELOG — F01 shell
 
+## Płynny przejazd i wspólne ryby (2026-12-08)
+- Przejazd między kontem lokalnym a domenowym się nie tnie: na ten czas animacje obu stron stoją.
+- Ryby są jedne dla obu stron i płyną przez ich granicę, zamiast znikać na krawędzi.
+
 ## Pamięć strony logowania (2026-12-08)
 - Ostatnio wybrana strona (konto lokalne albo domenowe) jest w ciasteczku `abpm_login_page` i otwiera się od razu, bez przejazdu.
 

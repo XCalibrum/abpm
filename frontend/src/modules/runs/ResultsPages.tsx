@@ -1,0 +1,323 @@
+import { ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Alert, Button, Card, EmptyState, FilterBar, Page, Segmented, Tabs, Tile, TileGrid, TileIcon } from "@/modules/design_system";
+import { FormFill, type Form, type Values } from "@/modules/forms";
+import { AdvancedOnly } from "@/modules/shell";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { Markdown } from "@/shared/markdown";
+import { formatTime } from "./RunsPage";
+import type { ResultDetail, ResultItem } from "./runsApi";
+
+export const RESULTS = "/tasks/results";
+const PAGE = 20;
+
+/** Folder wyników jednego procesu. */
+type ResultFolder = { name: string; count: number; unread: number; last: string | null };
+
+/** Podmenu ekranu Zadania: do zrobienia i wyniki zadań (zakładki z adresami, więc działa wstecz i odświeżanie). */
+export function TasksTabs({ current, unread = 0 }: { current: "open" | "results"; unread?: number }) {
+  const t = useT();
+  const navigate = useNavigate();
+  return (
+    <Tabs
+      label={t("nav.tasks")}
+      value={current}
+      onChange={(v) => navigate(v === "open" ? "/tasks" : RESULTS)}
+      items={[
+        { value: "open", label: t("tasks.tab.open") },
+        { value: "results", label: unread > 0 ? t("tasks.tab.results_unread", { count: unread }) : t("tasks.tab.results") },
+      ]}
+    />
+  );
+}
+
+/** Wyniki zadań: kafelki z szukaniem i filtrem „nowe”; wynik otwiera się w podwidoku. */
+export function ResultsPage() {
+  const t = useT();
+  const [items, setItems] = useState<ResultItem[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [unread, setUnread] = useState(0);
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<"all" | "unread">("all");
+  const [status, setStatus] = useState("");
+  const [folders, setFolders] = useState<ResultFolder[]>([]);
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [params] = useSearchParams();
+  const subject = params.get("subject") ?? "";
+  const process = params.get("process") ?? "";
+  const [offset, setOffset] = useState(0);
+  const [prevProcess, setPrevProcess] = useState(process);
+  if (prevProcess !== process) {
+    setPrevProcess(process);
+    setOffset(0);
+  }
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+    if (query.trim()) params.set("q", query.trim());
+    if (only === "unread") params.set("unread", "true");
+    if (process) params.set("process", process);
+    if (status) params.set("status", status);
+    if (subject) params.set("subject", subject);
+    api<{ items: ResultItem[]; total: number; unread: number; folders?: ResultFolder[]; statuses?: string[] }>(`/results?${params}`, { signal: ctrl.signal }).then(
+      (r) => {
+        setItems(r.items);
+        setTotal(r.total);
+        setUnread(r.unread);
+        setFolders(r.folders ?? []);
+        setStatuses(r.statuses ?? []);
+      },
+      (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
+    );
+    return () => ctrl.abort();
+  }, [query, only, offset, process, status, subject]);
+
+  // bez filtrów i przy kilku procesach wyniki leżą w folderach procesów
+  const showFolders = !process && !query.trim() && only === "all" && !status && !subject && folders.length > 1;
+  const folderUrl = (name: string) => `${RESULTS}?${new URLSearchParams({ process: name })}`;
+
+  return (
+    <Page
+      title={process || t("nav.tasks")}
+      crumbs={process ? [{ label: t("tasks.tab.results"), to: RESULTS }] : undefined}
+    >
+      {!process && <TasksTabs current="results" unread={unread} />}
+      {error && <Alert>{error}</Alert>}
+      <FilterBar
+        search={query}
+        onSearch={(v) => {
+          setQuery(v);
+          setOffset(0);
+        }}
+        searchLabel={t("results.search")}
+        label={t("filters.title")}
+        active={[...(only === "unread" ? [t("results.unread")] : []), ...(status ? [status] : []), ...(subject ? [subject] : [])]}
+      >
+        {statuses.length > 0 && (
+          <Segmented
+            label={t("results.status")}
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              setOffset(0);
+            }}
+            options={[{ value: "", label: t("results.all") }, ...statuses.map((s) => ({ value: s, label: s }))]}
+          />
+        )}
+        <Segmented
+          label={t("filters.title")}
+          value={only}
+          onChange={(v) => {
+            setOnly(v);
+            setOffset(0);
+          }}
+          options={[
+            { value: "all", label: t("results.all") },
+            { value: "unread", label: t("results.unread") },
+          ]}
+        />
+      </FilterBar>
+      {showFolders && (
+        <TileGrid label={t("results.folders")}>
+          {folders.map((f) => (
+            <Tile
+              key={f.name}
+              to={folderUrl(f.name)}
+              mark={<TileIcon icon={Folder} />}
+              title={f.name || t("results.no_process")}
+              subtitle={t("results.folder_count", { count: f.count })}
+              meta={[f.last ? formatTime(f.last) : null, f.unread > 0 ? <strong key="new" className="text-accent">{t("results.folder_new", { count: f.unread })}</strong> : null].filter(Boolean)}
+            />
+          ))}
+        </TileGrid>
+      )}
+      {!showFolders && items && items.length === 0 && <EmptyState icon={FileText} text={t("results.empty")} />}
+      {!showFolders && items && items.length > 0 && (
+        <TileGrid label={t("tasks.tab.results")}>
+          {items.map((r) => (
+            <Tile
+              key={r.id}
+              to={`${RESULTS}/${r.id}`}
+              mark={<TileIcon icon={FileText} />}
+              title={r.headline || r.title}
+              subtitle={r.summary || [process ? "" : r.process_name, r.subject ? `${r.subject.object} ${r.subject.value}` : ""].filter(Boolean).join(" · ")}
+              meta={[
+                r.status || null,
+                ...(r.highlights ?? []).slice(0, 3).map((h) => `${h.label}: ${h.value}`),
+                formatTime(r.created_at),
+                r.read ? null : <strong key="new" className="text-accent">{t("results.new")}</strong>,
+              ].filter(Boolean)}
+            />
+          ))}
+        </TileGrid>
+      )}
+      {!showFolders && total > PAGE && (
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+            {t("mcp.prev_page")}
+          </Button>
+          <span>{t("picker.range", { from: offset + 1, to: offset + (items?.length ?? 0), total })}</span>
+          <Button variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
+            {t("mcp.next_page")}
+          </Button>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+/** Opis pochodzenia pola: z którego kroku, co wpisał człowiek, stała albo dane systemowe. */
+function origin(t: ReturnType<typeof useT>, s: ResultDetail["sources"][number]): string {
+  if (s.source === "step") return t("results.from_step", { step: s.step_title || s.step_id, part: t(`results.part.${s.part}`) });
+  if (s.source === "system") return t("results.from_system");
+  if (s.source === "const") return t("results.from_const");
+  if (s.source === "input") return t("results.from_input");
+  return t("results.from_human");
+}
+
+/** Panel „Skąd te dane”: oś kroków (chipy ze strzałkami) i lista pól z ich źródłem. */
+function Provenance({ result }: { result: ResultDetail }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const steps = [...new Set(result.sources.filter((s) => s.source === "step" && (s.step_title || s.step_id)).map((s) => s.step_title || s.step_id))];
+  return (
+    <Card title={t("results.provenance")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1.5 text-sm link">
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        {open ? t("results.provenance_hide") : t("results.provenance_show")}
+      </button>
+      {open && (
+        <div className="space-y-3">
+          <ol aria-label={t("results.flow")} className="flex flex-wrap items-center gap-2 text-xs">
+            {[...steps, result.title].map((name, i, all) => (
+              <li key={`${name}-${i}`} className="flex items-center gap-2">
+                <span className={i === all.length - 1 ? "rounded-md bg-accent/15 px-2 py-1 font-medium text-accent" : "rounded-md border border-border px-2 py-1"}>{name}</span>
+                {i < all.length - 1 && <ArrowRight size={12} aria-hidden className="text-muted" />}
+              </li>
+            ))}
+          </ol>
+          <ul className="divide-y divide-border text-sm">
+            {result.sources.map((s) => (
+              <li key={s.key} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+                <span className="font-medium">{s.label}</span>
+                <span className="text-xs text-muted">{origin(t, s)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Nagłówek raportu końcowego agenta na początku linii: „Podsumowanie:” (także jako **pogrubienie** albo nagłówek Markdown). */
+const REPORT_HEAD = /^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?Podsumowanie:?(?:\*\*)?:?[ \t]*$/gim;
+
+/** Odcina od tekstu końcowy raport agenta. Bez treści przed nagłówkiem nic nie odcina. */
+export function splitReport(text: string): { body: string; report: string } {
+  let at = -1;
+  for (const m of text.matchAll(REPORT_HEAD)) at = m.index;
+  if (at <= 0 || !text.slice(0, at).trim()) return { body: text, report: "" };
+  return { body: text.slice(0, at).trimEnd(), report: text.slice(at).trim() };
+}
+
+/** Wartości formularza bez raportów agenta (z pól tekstowych z kroku) oraz same raporty z etykietami pól. */
+function splitReports(form: Form, values: Values): { values: Values; reports: { key: string; label: string; text: string }[] } {
+  const out: Values = { ...values };
+  const reports: { key: string; label: string; text: string }[] = [];
+  for (const f of form.sections.flatMap((s) => s.fields)) {
+    const v = values[f.key];
+    if (f.source !== "step" || f.part !== "summary" || typeof v !== "string") continue;
+    const { body, report } = splitReport(v);
+    if (!report) continue;
+    out[f.key] = body;
+    reports.push({ key: f.key, label: f.label, text: report });
+  }
+  return { values: out, reports };
+}
+
+/** Domyślnie zwinięta sekcja z raportami końcowymi agentów. */
+function Reports({ reports }: { reports: { key: string; label: string; text: string }[] }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card title={t("results.reports")}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1.5 text-sm link">
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        {open ? t("results.provenance_hide") : t("results.reports_show")}
+      </button>
+      {open && (
+        <ul className="divide-y divide-border text-sm">
+          {reports.map((r) => (
+            <li key={r.key} className="space-y-1 py-2">
+              {reports.length > 1 && <p className="text-xs text-muted">{r.label}</p>}
+              <Markdown text={r.text} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Szczegóły wyniku: formularz tylko do odczytu (z prawdziwą tabelą). Raport agenta i pochodzenie danych tylko w widoku zaawansowanym. */
+export function ResultPage() {
+  const t = useT();
+  const { resultId = "" } = useParams();
+  const [result, setResult] = useState<ResultDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<ResultDetail>(`/results/${resultId}`).then(
+      (r) => {
+        setResult(r);
+        if (!r.read) void api(`/results/${resultId}/read`, { method: "POST" }).catch(() => undefined);
+      },
+      (e: unknown) => setError(humanMessage(e)),
+    );
+  }, [resultId]);
+
+  return (
+    <Page
+      title={result?.headline || result?.title || ""}
+      crumbs={[
+        { label: t("tasks.tab.results"), to: RESULTS },
+        ...(result?.process_name ? [{ label: result.process_name, to: `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` }] : []),
+      ]}
+    >
+      {error && <Alert>{error}</Alert>}
+      {result && (() => {
+        const { values, reports } = splitReports(result.form as Form, result.values as Values);
+        return (
+          <>
+            <p className="text-xs text-muted">
+              {result.process_name} · {formatTime(result.created_at)}
+            </p>
+            {result.summary && <p className="text-sm">{result.summary}</p>}
+            {result.highlights && result.highlights.length > 0 && (
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                {result.highlights.map((h) => (
+                  <div key={h.label} className="flex gap-1.5">
+                    <dt className="text-muted">{h.label}</dt>
+                    <dd className="font-medium">{h.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <Card>
+              <FormFill form={result.form as Form} values={values} onChange={() => undefined} label={result.title} readOnly />
+            </Card>
+            <AdvancedOnly>
+              {reports.length > 0 && <Reports reports={reports} />}
+              <Provenance result={result} />
+            </AdvancedOnly>
+          </>
+        );
+      })()}
+    </Page>
+  );
+}

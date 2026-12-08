@@ -1,0 +1,231 @@
+import { CheckCircle2, ListChecks, Pencil, Play, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon } from "@/modules/design_system";
+import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { api, humanMessage, type Page } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { BrokerDestinationField, BrokerSettingsCard, isBroker } from "./BrokerPages";
+import { CredentialPicker } from "./CredentialPicker";
+import type { Credential } from "./credentialKinds";
+import type { ServiceItem, ServiceSettings, TestResult } from "./servicesApi";
+
+const ENVIRONMENTS = ["test", "production"] as const;
+type Mode = "local" | "test" | "production";
+
+export function ServiceDetailPage() {
+  const t = useT();
+  const { serviceId = "" } = useParams();
+  const navigate = useNavigate();
+  const { advanced } = useAdvancedView();
+  const [svc, setSvc] = useState<ServiceItem | null>(null);
+  const [creds, setCreds] = useState<Credential[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [test, setTest] = useState<TestResult | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [s, c] = await Promise.all([api<ServiceItem>(`/services/${serviceId}`), api<Page<Credential>>("/credentials?limit=100")]);
+      setSvc(s);
+      setCreds(c.items);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  }, [serviceId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const patch = async (body: Record<string, unknown>) => {
+    try {
+      setSvc(await api<ServiceItem>(`/services/${serviceId}`, { method: "PATCH", body }));
+      setError(null);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
+  const updateEnvironment = (environment: "test" | "production", changes: { base_url?: string | null; credential_id?: string | null }) => {
+    if (!svc) return;
+    const settings: ServiceSettings = {
+      ...svc.settings,
+      environments: {
+        ...svc.settings.environments,
+        [environment]: { ...svc.settings.environments[environment], ...changes },
+      },
+    };
+    void patch({ settings });
+  };
+
+  const selectMode = (mode: Mode) => {
+    if (!svc) return;
+    if (mode === "local") {
+      void patch({ settings: { ...svc.settings, mock: true } });
+      return;
+    }
+    if (!svc.settings.environments[mode].base_url) {
+      setError(t("svc.environment.url_required"));
+      return;
+    }
+    void patch({ settings: { ...svc.settings, mock: false, active_environment: mode } });
+  };
+
+  const runTest = async () => {
+    setTesting(true);
+    try {
+      setTest(await api<TestResult>(`/services/${serviceId}/test`, { method: "POST" }));
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await api(`/services/${serviceId}`, { method: "DELETE" });
+      navigate("/config/services", { replace: true });
+    } catch (e) {
+      setError(humanMessage(e));
+      setDeleting(false);
+    }
+  };
+
+  if (!svc) return error ? <Alert>{error}</Alert> : null;
+  const activeEnvironment = svc.settings.active_environment;
+  const mode: Mode = svc.settings.mock ? "local" : activeEnvironment;
+
+  return (
+    <PageLayout
+      title={svc.name}
+      crumbs={[{ label: t("nav.services"), to: "/config/services" }]}
+      actions={
+        <>
+          <ExportLink kind="service" id={svc.id} name={svc.name} />
+          <Button variant="ghost" aria-label={t("svc.delete")} onClick={() => setDeleting(true)}>
+            <Trash2 size={14} aria-hidden />
+          </Button>
+          <Button variant="primary" onClick={() => void runTest()} busy={testing}>
+            <RefreshCw size={14} aria-hidden />
+            {t("svc.test_environment", { environment: t(`svc.environment.${mode}`) })}
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert>{error}</Alert>}
+      {test && (
+        <p className={`flex items-center gap-2 text-sm ${test.ok ? "" : "text-warning"}`} data-testid="test-result">
+          {test.ok ? <CheckCircle2 size={16} className="text-success" aria-hidden /> : <TriangleAlert size={16} aria-hidden />}
+          {test.message}
+        </p>
+      )}
+
+      <div className="space-y-4">
+        <Card title={t("svc.connection")} icon={Plug}>
+          <TextField label={t("svc.name")} value={svc.name} onCommit={(name) => void patch({ name })} />
+          {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
+          <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
+          <Segmented<Mode>
+            label={t("svc.environment.active")}
+            value={mode}
+            onChange={selectMode}
+            options={[
+              ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
+              { value: "test", label: t("svc.environment.test") },
+              { value: "production", label: t("svc.environment.production") },
+            ]}
+          />
+          {mode === "local" && (
+            <p className="text-sm text-muted" data-testid="mock-badge">
+              {t("svc.mock.hint")}
+            </p>
+          )}
+          {ENVIRONMENTS.map((environmentName) => {
+            const config = svc.settings.environments[environmentName];
+            const label = t(`svc.environment.${environmentName}`);
+            return (
+              <div key={environmentName} className="space-y-3 rounded-md border border-border p-3">
+                <h3 className="text-sm font-medium">
+                  {label}
+                  {environmentName === mode && <span className="ml-2 text-xs text-accent">{t("svc.environment.active_tag")}</span>}
+                </h3>
+                <TextField
+                  label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
+                  value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
+                  onCommit={(value) => updateEnvironment(environmentName, { base_url: value.trim() || null })}
+                />
+                <CredentialPicker
+                  label={t("svc.environment.credential", { environment: label })}
+                  value={config.credential_id ?? null}
+                  creds={creds}
+                  onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
+                />
+              </div>
+            );
+          })}
+          <AdvancedOnly>
+            <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
+          </AdvancedOnly>
+        </Card>
+        {isBroker(svc) && <BrokerSettingsCard svc={svc} onSave={(broker) => void patch({ settings: { ...svc.settings, broker } })} />}
+
+        <Card
+          title={t("svc.operations")}
+          icon={ListChecks}
+          flush
+          actions={
+            <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
+              <Plus size={14} aria-hidden />
+              {t(isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
+            </LinkButton>
+          }
+        >
+          <ul className="divide-y divide-border">
+            {(svc.operations ?? []).map((op) => (
+              <li key={op.name} className="flex items-center gap-3 px-4 py-2">
+                <span className="inline-block w-14 shrink-0 rounded bg-raised px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-muted">{op.protocol === "kafka" || op.protocol === "amqp" ? t(`svc.broker.badge.${op.protocol}`) : op.method}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm">{op.title}</p>
+                  {op.broker ? (
+                    <p className="truncate font-mono text-xs text-muted">{op.broker.topic || [op.broker.exchange || t("svc.broker.exchange_default"), op.broker.routing_key].filter(Boolean).join(" → ")}</p>
+                  ) : (
+                    <AdvancedOnly inline>
+                      <p className="truncate font-mono text-xs text-muted">{op.path || op.name}</p>
+                    </AdvancedOnly>
+                  )}
+                </div>
+                {svc.settings.mock && (op.mock_examples ?? []).length > 0 && (
+                  <span className="shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                    {t("op.mock.badge", { name: svc.settings.mock_active?.[op.name] || t("op.mock.by_rule_short") })}
+                  </span>
+                )}
+                {op.read_only && <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] text-success">{t("svc.read_only")}</span>}
+                <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}/edit`} aria-label={t("svc.operation.edit", { name: op.title })}>
+                  <Pencil size={14} aria-hidden />
+                </LinkButton>
+                <AdvancedOnly inline>
+                  <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}`} aria-label={t("svc.try", { name: op.title })}>
+                    <Play size={14} aria-hidden />
+                  </LinkButton>
+                </AdvancedOnly>
+                <Switch checked={op.enabled} onChange={(on) => void patch({ operations: { [op.name]: { enabled: on } } })} label={t("svc.op_toggle", { name: op.title })} className="[&>label]:sr-only" />
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <AuditCard audit={svc} />
+      </div>
+
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t("svc.delete_title")}
+        message={t("svc.delete_confirm", { name: svc.name })}
+        confirmLabel={t("common.delete")}
+        onConfirm={remove}
+      />
+    </PageLayout>
+  );
+}

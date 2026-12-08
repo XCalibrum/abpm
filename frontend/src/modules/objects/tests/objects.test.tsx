@@ -1,0 +1,318 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { displayValue, type ObjectField } from "../ObjectsPage";
+
+const KLIENT = { id: "o1", key: "klient", name: "Klient", description: "", version: 2, published_version: 2, has_unpublished_changes: false, field_count: 2 };
+const DETAIL = {
+  ...KLIENT,
+  fields: [
+    { key: "nazwa", label: "Nazwa", type: "text", required: true, unique: true, filterable: false, options: [] },
+    { key: "segment", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "a", label: "A" }, { key: "b", label: "B" }] },
+  ],
+};
+
+describe("Obiekty", () => {
+  it("lista pokazuje obiekty z liczbą pól i wersją", async () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /objects": () => ({ json: { items: [KLIENT], total: 1 } }) });
+    renderApp(<App />, { route: "/config/objects" });
+    const tile = await screen.findByRole("link", { name: /^Klient/ });
+    expect(tile).toHaveTextContent("2 pól");
+    expect(tile).toHaveTextContent("v2");
+  });
+
+  it("widok zaawansowany: ApiName obiektu i pola wylicza się z nazwy i etykiety, a ręczna zmiana jest wysyłana", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /objects": () => ({ status: 201, json: DETAIL }),
+      "GET /objects": () => ({ json: { items: [], total: 0 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/new" });
+    const api = await screen.findByLabelText("ApiName");
+    await user.type(await screen.findByLabelText(/^Nazwa \*/), "Duży klient");
+    expect(api).toHaveValue("duzy_klient");
+    await user.clear(api);
+    await user.type(api, "customer");
+    await user.type(screen.getByLabelText(/^Nazwa \*/), " 2");
+    expect(api).toHaveValue("customer");
+    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "Nazwa firmy");
+    expect(within(dialog).getByLabelText("ApiName")).toHaveValue("nazwa_firmy");
+    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ key: "customer", fields: [{ key: "", label: "Nazwa firmy" }] }));
+    localStorage.removeItem("abpm.advanced");
+  });
+
+  it("kafelek obiektu ze zmianami pokazuje znacznik szkicu, a nieopublikowany osobny znacznik", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects": () => ({ json: { items: [{ ...KLIENT, has_unpublished_changes: true }, { ...KLIENT, id: "o2", key: "zlecenie", name: "Zlecenie", published_version: null }], total: 2 } }),
+    });
+    renderApp(<App />, { route: "/config/objects" });
+    expect(await screen.findByRole("link", { name: /^Klient/ })).toHaveTextContent("v2 · szkic ze zmianami");
+    expect(screen.getByRole("link", { name: /^Zlecenie/ })).toHaveTextContent("Szkic niepublikowany");
+  });
+
+  it("publikacja obiektu to podwidok z notatką, a historia pozwala przywrócić wersję do szkicu", async () => {
+    let sent: unknown = null;
+    let restored = false;
+    const detail = { ...KLIENT, fields: [], published_version: 2, has_unpublished_changes: true };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: detail }),
+      "POST /objects/o1/publish": (body) => ((sent = body), { json: detail }),
+      "GET /objects/o1/versions": () => ({ json: { published_version: 2, items: [{ version: 2, note: "druga", created_at: "2026-11-24T10:00:00Z" }, { version: 1, note: "", created_at: "2026-11-20T10:00:00Z" }] } }),
+      "POST /objects/o1/versions/1/restore": () => ((restored = true), { json: detail }),
+    });
+    const user = userEvent.setup();
+    const view = renderApp(<App />, { route: "/config/objects/o1/publish" });
+    await user.type(await screen.findByLabelText("Notatka do wersji"), "dodano pole");
+    await user.click(screen.getByRole("button", { name: "Opublikuj" }));
+    await waitFor(() => expect(sent).toEqual({ note: "dodano pole" }));
+    view.unmount();
+    renderApp(<App />, { route: "/config/objects/o1/history" });
+    expect(await screen.findByText("druga")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Przywróć do szkicu: v1" }));
+    await waitFor(() => expect(restored).toBe(true));
+  });
+
+  it("nowy obiekt: pole dodaje się w oknie, z nową sekcją i opcjami wyboru, a zapis wysyła je razem", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /objects": () => ({ status: 201, json: DETAIL }),
+      "GET /objects": () => ({ json: { items: [], total: 0 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/new" });
+    await user.type(await screen.findByLabelText(/^Nazwa \*/), "Klient");
+    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(screen.getByRole("button", { name: "Gotowe" })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "Segment");
+    await user.click(within(dialog).getByRole("radio", { name: "Wybór" }));
+    expect(screen.getByRole("button", { name: "Gotowe" })).toBeDisabled();
+    await user.click(within(dialog).getByRole("button", { name: "Dodaj opcję" }));
+    await user.type(within(dialog).getByLabelText("Etykieta opcji 1"), "Bardzo wysoki");
+    expect(within(dialog).getByLabelText("Klucz opcji 1")).toHaveTextContent("bardzo_wysoki");
+    await user.click(within(dialog).getByRole("button", { name: "Dodaj opcję" }));
+    await user.type(within(dialog).getByLabelText("Etykieta opcji 2"), "Bardzo  wysoki!");
+    expect(within(dialog).getByLabelText("Klucz opcji 2")).toHaveTextContent("bardzo_wysoki_2");
+    await user.click(within(dialog).getByRole("radio", { name: "Nowa sekcja…" }));
+    await user.type(within(dialog).getByLabelText("Nazwa sekcji"), "Dane handlowe");
+    await user.click(within(dialog).getByRole("switch", { name: "Filtrowalne" }));
+    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Dane handlowe" })).toHaveTextContent("Segment");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "", label: "Bardzo wysoki" }, { key: "", label: "Bardzo  wysoki!" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1 }] }));
+  });
+
+  it("pole poufne: wyłącza unikalne i filtrowalne, zapis wysyła confidential", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /objects": () => ({ status: 201, json: DETAIL }),
+      "GET /objects": () => ({ json: { items: [], total: 0 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/new" });
+    await user.type(await screen.findByLabelText(/^Nazwa \*/), "Osoba");
+    await user.click(screen.getByRole("button", { name: "Dodaj pole" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Etykieta pola/), "PESEL");
+    await user.click(within(dialog).getByRole("switch", { name: "Filtrowalne" }));
+    await user.click(within(dialog).getByRole("switch", { name: "Poufne" }));
+    expect(within(dialog).getByRole("switch", { name: "Filtrowalne" })).toBeDisabled();
+    expect(within(dialog).getByRole("switch", { name: "Filtrowalne" })).toHaveAttribute("aria-checked", "false");
+    expect(within(dialog).getByRole("switch", { name: "Unikalne" })).toBeDisabled();
+    expect(within(dialog).getByText(/Agent dostaje \[POUFNE\]/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { fields: unknown[] }).fields[0]).toMatchObject({ label: "PESEL", confidential: true, unique: false, filterable: false }));
+  });
+
+  it("widok zaawansowany: ApiName zapisanego obiektu da się zmienić, a kolizja z serwera pokazuje się pod polem", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: DETAIL }),
+      "PUT /objects/o1": () => ({ status: 422, json: { error: { code: "validation", message: "Popraw obiekt.", issues: [{ code: "objects.key_taken", message: "Taki ApiName już istnieje.", path: "key" }] } } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1" });
+    const field = await screen.findByLabelText("ApiName");
+    await waitFor(() => expect(field).toHaveValue("klient"));
+    expect(screen.getByText(/z dawnym ApiName/)).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, "Customer");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ key: "customer" }));
+    expect(await screen.findAllByText("Taki ApiName już istnieje.")).not.toHaveLength(0);
+    localStorage.removeItem("abpm.advanced");
+  });
+
+  it("układ: kolumny sekcji przyciskami - i +, nowa pusta sekcja, a zapis wysyła sekcje w kolejności", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: { ...DETAIL, fields: DETAIL.fields.map((f) => ({ ...f, section: "Dane" })), sections: [{ title: "Dane", columns: 2 }] } }),
+      "PUT /objects/o1": () => ({ json: DETAIL }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1" });
+    const dane = await screen.findByRole("region", { name: "Dane" });
+    expect(within(dane).getByText("Kolumny: 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" }));
+    expect(within(dane).getByText("Kolumny: 4")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj kolumnę: Dane" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Dodaj sekcję" }));
+    expect(screen.getByRole("region", { name: "Sekcja 2" })).toHaveTextContent("Upuść tu pole");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ sections: [{ title: "Dane", columns: 4 }, { title: "Sekcja 2", columns: 1 }] }));
+  });
+
+  it("edycja wczytuje pola w sekcjach, zmiana nazwy sekcji dotyczy jej pól, a błąd typu z serwera pokazuje się przy polu", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: { ...DETAIL, fields: DETAIL.fields.map((f) => ({ ...f, section: "Podstawy" })) } }),
+      "PUT /objects/o1": () => ({ status: 422, json: { error: { code: "validation", message: "Popraw pola obiektu.", issues: [{ code: "objects.type_change", message: "Pola „Nazwa” nie można zmienić.", path: "fields.0.type" }] } } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1" });
+    const section = await screen.findByRole("region", { name: "Podstawy" });
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Zmień nazwę sekcji: Podstawy" }));
+    const rename = await screen.findByRole("dialog");
+    await user.clear(within(rename).getByLabelText("Nazwa sekcji"));
+    await user.type(within(rename).getByLabelText("Nazwa sekcji"), "Dane firmy");
+    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("region", { name: "Dane firmy" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pole: Nazwa" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Data" }));
+    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect((await screen.findAllByText(/nie można zmienić/)).length).toBeGreaterThan(0);
+    const body = calls.find((c) => c.method === "PUT")?.body as { fields: { section: string; type: string }[] };
+    expect(body.fields.every((f) => f.section === "Dane firmy")).toBe(true);
+    expect(body.fields[0]?.type).toBe("date");
+  });
+});
+
+const REC = { id: "r1", object_id: "o1", def_version: 2, data: { nazwa: "Acme", segment: "A" }, created_by: "user:1", created_at: "2026-11-24T10:00:00Z", updated_at: "2026-11-24T10:00:00Z" };
+
+describe("Dane obiektu", () => {
+  it("tabela rekordów, filtr po polu filtrowalnym i link do eksportu CSV", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: DETAIL }),
+      "GET /objects/o1/records": () => ({ json: { items: [REC], total: 1 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1/data" });
+    expect(await screen.findByRole("link", { name: "Acme" })).toHaveAttribute("href", "/config/objects/o1/data/r1");
+    expect(screen.getByRole("link", { name: /Eksport CSV/ })).toHaveAttribute("href", expect.stringContaining("/api/objects/o1/records.csv"));
+    await user.click(screen.getByRole("button", { name: /Filtry/ }));
+    await user.click(screen.getByRole("button", { name: "Edytuj filtr: Filtry" }));
+    const box = await screen.findByRole("dialog", { name: "Filtry" });
+    await user.click(within(box).getByRole("button", { name: "Dodaj warunek: Grupa 1" }));
+    await user.click(within(box).getByRole("button", { name: "Pole: Warunek 1 w grupie 1" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Wybierz pole" })).getByRole("button", { name: "Segment" }));
+    await user.type(within(box).getByLabelText("Wartość: Warunek 1 w grupie 1"), "A");
+    await waitFor(() => expect(calls.some((c) => c.path.includes("filters=") && decodeURIComponent(c.path).includes('"field":"segment"'))).toBe(true));
+  });
+
+  it("nowy rekord: błąd walidacji z serwera pokazuje się przy polu", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: DETAIL }),
+      "POST /objects/o1/records": () => ({ status: 422, json: { error: { code: "validation", message: "Popraw dane rekordu.", issues: [{ code: "objects.duplicate", message: "Nazwa: rekord z tą wartością już istnieje.", path: "data.nazwa" }] } } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1/data/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "Acme");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect((await screen.findAllByText(/rekord z tą wartością już istnieje/)).length).toBeGreaterThan(0);
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ data: { nazwa: "Acme" } });
+  });
+});
+
+describe("Pole „Plik”", () => {
+  const ZAM = {
+    id: "o2",
+    name: "Zamówienie",
+    fields: [
+      { key: "produkt", label: "Produkt", type: "text", required: true, unique: false, filterable: false, options: [] },
+      { key: "obrazek", label: "Obrazek", type: "file", required: false, unique: false, filterable: false, options: [] },
+    ],
+  };
+  const KOT = { id: "f1", name: "404.jpg", content_type: "image/jpeg", size: 2048 };
+
+  it("tabela rekordów pokazuje miniaturę obrazu z odnośnikiem do pliku", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o2": () => ({ json: ZAM }),
+      "GET /objects/o2/records": () => ({ json: { items: [{ ...REC, id: "r2", data: { produkt: "Kubek", obrazek: KOT } }], total: 1 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o2/data" });
+    const imgs = await screen.findAllByRole("img", { name: "404.jpg" });
+    expect(imgs[0]).toHaveAttribute("src", "/api/files/f1");
+    expect(screen.getAllByRole("link", { name: "Otwórz plik 404.jpg" })[0]).toHaveAttribute("href", "/api/files/f1");
+  });
+
+  it("formularz rekordu wysyła plik do magazynu i zapisuje jego opis w rekordzie", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o2": () => ({ json: ZAM }),
+      "POST /files": () => ({ status: 201, json: KOT }),
+      "POST /objects/o2/records": () => ({ status: 201, json: { ...REC, id: "r3" } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o2/data/new" });
+    await user.type(await screen.findByLabelText(/Produkt/), "Kubek");
+    await user.upload(screen.getByLabelText("Obrazek"), new File([new Uint8Array([255, 216, 255])], "404.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByRole("img", { name: "404.jpg" })).toHaveAttribute("src", "/api/files/f1");
+    expect(calls.find((c) => c.path === "/files")?.body).toBeInstanceOf(FormData);
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/objects/o2/records")?.body).toEqual({ data: { produkt: "Kubek", obrazek: KOT } }));
+  });
+});
+
+describe("Etykiety opcji", () => {
+  it("lista rekordów pokazuje etykiety opcji zamiast zapisanych kluczy", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: { ...DETAIL, fields: [{ key: "segment", label: "Segment", type: "choice", required: false, unique: false, filterable: false, options: [{ key: "duzy_klient", label: "Duży klient" }] }, { key: "tagi", label: "Tagi", type: "multi", required: false, unique: false, filterable: false, options: [{ key: "pilne", label: "Pilne sprawy" }, { key: "inne", label: "Inne" }] }] } }),
+      "GET /objects/o1/records": () => ({ json: { items: [{ ...REC, data: { segment: "duzy_klient", tagi: ["pilne", "inne"] } }], total: 1 } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1/data" });
+    expect((await screen.findAllByText("Duży klient")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Pilne sprawy, Inne").length).toBeGreaterThan(0);
+    expect(screen.queryByText("duzy_klient")).not.toBeInTheDocument();
+  });
+});
+
+describe("Odwołania między obiektami", () => {
+  it("displayValue pokazuje nazwę rekordu zamiast identyfikatora", () => {
+    const field: ObjectField = { key: "firma", label: "Firma", type: "reference", required: false, unique: false, filterable: false, options: [], ref_object: "o1" };
+    expect(displayValue(field, "r1", { r1: "Acme" })).toBe("Acme");
+    expect(displayValue(field, "r2", { r1: "Acme" })).toBe("r2");
+  });
+});
+
+describe("Układ formularza rekordu", () => {
+  it("formularz rekordu idzie za układem obiektu: kolejność sekcji i kolumny, puste sekcje pominięte", async () => {
+    const { formFor } = await import("../RecordFields");
+    const f = (key: string, section: string) => ({ key, label: key, type: "text" as const, required: false, unique: false, filterable: false, options: [], section });
+    const form = formFor([f("a", "Dane"), f("b", ""), f("c", "Kontakt")], {}, [{ title: "Kontakt", columns: 3 }, { title: "Pusta", columns: 1 }, { title: "Dane", columns: 1 }]);
+    expect(form.sections.map((s) => [s.title, s.columns, s.fields.map((x) => x.key)])).toEqual([
+      ["Kontakt", 3, ["c"]],
+      ["Dane", 1, ["a"]],
+      ["", 1, ["b"]],
+    ]);
+  });
+});

@@ -1,0 +1,14 @@
+{
+  "id": "A20",
+  "name": "forms",
+  "version": "0.11.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm editor/formbuilder (model), human/responses (walidacja) — bez zmiennych API: klucz pola z etykiety",
+  "provides": [
+    "`Form`, `FormSection`, `FormField`, `FormOption` ({key, label}; stary zapis list[str] migruje się z key = label; zakresy liczby, format i zakres daty, max_length i pattern tekstu) (typy: text, textarea, number, date, boolean, choice, multi + tylko do wyświetlania spacer, info; `Form.input_fields()`; klucz nadawany z etykiety), `slugify`",
+    "`validate_values(form, values)` → (wartości, uwagi), `summarize(form, values)` → tekst „etykieta: wartość”"
+  ],
+  "requires": ["core (errors)"],
+  "api_requires": [],
+  "tests": "pytest modules/forms"
+}

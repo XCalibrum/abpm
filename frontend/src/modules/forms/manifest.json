@@ -1,0 +1,13 @@
+{
+  "id": "F08",
+  "name": "forms",
+  "version": "0.22.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm frontend/src/modules/editor/formbuilder (paleta, płótno z sekcjami, panel pola, podgląd; natywne przeciąganie) — bez zmiennych API i typów KMD: użytkownik wpisuje tylko etykiety",
+  "provides": [
+    "FormBuilder (kreator: paleta, płótno, panel, podgląd), FormFill (formularz do wypełnienia)",
+    "formModel: typy Form/FormSection/FormField, insertField/moveField/updateField/removeField/duplicateField, addSection/removeSection, problems, cleanForm, initialValues"
+  ],
+  "requires": ["design_system", "A20 (kształt formularza)"],
+  "tests": "vitest run src/modules/forms"
+}

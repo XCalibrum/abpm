@@ -1,0 +1,59 @@
+/* React Flow w motywie ABPM (tokeny z index.css) — jak kanwa xbpm. */
+.abpm-canvas .react-flow {
+  --xy-background-color: rgb(var(--bg));
+  --xy-node-border-radius: 0.75rem;
+  --xy-minimap-background-color: rgb(var(--surface));
+  --xy-minimap-mask-background-color: rgb(var(--bg) / 0.7);
+  --xy-minimap-node-background-color: rgb(var(--muted) / 0.55);
+  --xy-minimap-node-stroke-color: rgb(var(--field));
+  --xy-background-pattern-color: rgb(var(--field) / 0.6);
+  background: radial-gradient(ellipse at 50% 0%, rgb(var(--raised) / 0.55), rgb(var(--bg)) 70%);
+}
+.abpm-canvas .react-flow__node {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.abpm-canvas .react-flow__node-wires,
+.abpm-canvas .react-flow__node-pool {
+  pointer-events: none !important;
+}
+.abpm-canvas .react-flow__attribution {
+  background: rgb(var(--surface) / 0.8);
+}
+.abpm-canvas .react-flow__attribution a {
+  color: rgb(var(--muted));
+}
+/* Płynne przejścia po każdej zmianie układu: kroki i poole przejeżdżają na nowe miejsca, przewody się przeginają. */
+.abpm-canvas .react-flow__node {
+  transition:
+    transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.abpm-canvas .abpm-wire-line {
+  transition:
+    d 340ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    stroke-width 150ms ease;
+}
+.abpm-canvas .abpm-anim {
+  transition-property: left, top, width, height, transform, opacity, background-color;
+  transition-duration: 340ms, 340ms, 150ms, 150ms, 150ms, 150ms, 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .abpm-canvas .react-flow__node,
+  .abpm-canvas .abpm-wire-line,
+  .abpm-canvas .abpm-anim {
+    transition: none;
+  }
+}
+
+/* Przeciąganie wskaźnikiem: bez zaznaczania tekstu, kursor „chwytam” na całej stronie. */
+html.abpm-dragging,
+html.abpm-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grabbing !important;
+}

@@ -1,0 +1,473 @@
+import { CheckCircle2, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
+import { AgentAvatar } from "@/modules/agents/AgentAvatar";
+import type { AgentDetail } from "@/modules/agents/agentsApi";
+import type { CatalogTool } from "@/modules/services/McpPage";
+import { ChatSea, readChatSea } from "@/modules/live";
+import { AdvancedOnly } from "@/modules/shell";
+import { api, humanMessage } from "@/shared/api";
+import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
+import { useLiveReload } from "@/shared/live";
+import { Markdown } from "@/shared/markdown";
+import { ACTIVE, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationDetail, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+
+interface ToolUse {
+  id: string;
+  name: string;
+  ok: boolean | null;
+}
+
+function toolsFrom(events: RunEventItem[]): ToolUse[] {
+  const uses: ToolUse[] = [];
+  for (const e of events) {
+    if (e.kind === "delegation") {
+      const id = `delegation:${String(e.data.child_run_id ?? "")}`;
+      const status = String(e.data.status ?? "");
+      const known = uses.find((u) => u.id === id);
+      if (known) known.ok = status === "succeeded";
+      else uses.push({ id, name: `delegate:${String(e.data.agent_name ?? "")}`, ok: status === "running" ? null : status === "succeeded" });
+    }
+    if (e.kind === "tool_use") uses.push({ id: String(e.data.id ?? ""), name: String(e.data.name ?? ""), ok: null });
+    if (e.kind === "tool_result") {
+      const use = uses.find((u) => u.id === e.data.tool_use_id);
+      if (use) use.ok = !e.data.is_error;
+    }
+  }
+  return uses;
+}
+
+function ToolList({ tools, labels }: { tools: ToolUse[]; labels: Record<string, string> }) {
+  const t = useT();
+  if (!tools.length) return null;
+  return (
+    <ul aria-label={t("chat.tools_used")} className="space-y-0.5 text-xs text-muted">
+      {tools.map((u) => (
+        <li key={u.id} className="flex items-center gap-1.5">
+          {u.ok === null ? <Loader2 size={12} className="animate-spin" aria-hidden /> : u.ok ? <CheckCircle2 size={12} className="text-success" aria-hidden /> : <TriangleAlert size={12} className="text-warning" aria-hidden />}
+          <Wrench size={12} aria-hidden />
+          <span>{u.name.startsWith("delegate:") ? t("chat.delegation", { name: u.name.slice(9) }) : toolLabel(u.name, labels, t)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Artifacts({ items }: { items: ArtifactItem[] }) {
+  const t = useT();
+  if (!items.length) return null;
+  return (
+    <ul aria-label={t("chat.results")} className="flex flex-wrap gap-2">
+      {items.map((a) =>
+        a.kind === "file" ? (
+          <li key={a.id}>
+            <a href={`/api/artifacts/${a.id}/download`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs hover:border-accent/60">
+              <FileText size={12} aria-hidden />
+              {a.name}
+              <Download size={12} aria-hidden />
+            </a>
+          </li>
+        ) : (
+          <li key={a.id}>
+            <a href={a.location} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-xs items-center gap-1.5 truncate rounded-md border border-border bg-surface px-2 py-1 text-xs hover:border-accent/60">
+              <ExternalLink size={12} aria-hidden />
+              <span className="truncate">{a.name}</span>
+            </a>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function AttachmentChips({ items, onRemove }: { items: AttachmentItem[]; onRemove?: (a: AttachmentItem) => void }) {
+  const t = useT();
+  if (!items.length) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((a) => (
+        <li key={a.id} className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs">
+          <Paperclip size={11} aria-hidden />
+          {a.name}
+          {onRemove && (
+            <button type="button" aria-label={t("chat.attachment.remove", { name: a.name })} onClick={() => onRemove(a)} className="text-muted hover:text-text">
+              <X size={11} aria-hidden />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Zakończona wiadomość agenta: narzędzia, odpowiedź (Markdown), wyniki; szczegóły w widoku zaawansowanym. */
+function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<string, string> }) {
+  const t = useT();
+  const [events, setEvents] = useState<RunEventItem[]>([]);
+  const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
+  useEffect(() => {
+    api<RunItem & { events: RunEventItem[] }>(`/runs/${run.id}`).then((r) => setEvents(r.events), () => setEvents([]));
+    api<{ items: ArtifactItem[] }>(`/runs/${run.id}/artifacts`).then((r) => setArtifacts(r.items), () => setArtifacts([]));
+  }, [run.id]);
+  const seconds = run.started_at && run.finished_at ? Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000) : null;
+  return (
+    <div className="space-y-2">
+      <ToolList tools={toolsFrom(events)} labels={labels} />
+      {run.result_text && <Markdown text={run.result_text} />}
+      {run.status !== "succeeded" && run.error && (
+        <p role="alert" className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
+          <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          {run.error}
+        </p>
+      )}
+      <Artifacts items={artifacts} />
+      <AdvancedOnly>
+        <p className="text-[11px] text-muted" data-testid="run-meta">
+          {[run.model, run.num_turns !== null && t("chat.meta.turns", { n: run.num_turns ?? 0 }), seconds !== null && `${seconds} s`, run.cost_usd !== null && `$${(run.cost_usd ?? 0).toFixed(4)}`, run.runtime_version && `CLI ${run.runtime_version}`].filter(Boolean).join(" · ")}
+        </p>
+      </AdvancedOnly>
+    </div>
+  );
+}
+
+/** Odpowiedź w toku: tekst na żywo (delty), narzędzia; na końcu wywołuje `onDone`. */
+function LiveAnswer({ run, labels, onDone }: { run: RunItem; labels: Record<string, string>; onDone: () => void }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const [events, setEvents] = useState<RunEventItem[]>([]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    let finished = false;
+    streamRun(
+      run.id,
+      (item) => {
+        if (item.kind === "text_delta") setText((x) => x + String(item.data.text ?? ""));
+        else if (item.kind === "tool_use" || item.kind === "tool_result") {
+          setEvents((list) => [...list, item]);
+          if (item.kind === "tool_use") setText((x) => (x && !x.endsWith("\n\n") ? `${x}\n\n` : x));
+        } else if (item.kind === "status") {
+          finished = true;
+          onDone();
+        }
+      },
+      ctrl.signal,
+    ).then(
+      () => {
+        if (!finished) onDone();
+      },
+      () => undefined,
+    );
+    return () => ctrl.abort();
+  }, [run.id, onDone]);
+  return (
+    <div className="space-y-2" aria-live="polite">
+      <ToolList tools={toolsFrom(events)} labels={labels} />
+      {text ? <Markdown text={text} /> : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />{run.status === "queued" ? t("chat.queued") : t("chat.thinking")}</p>}
+    </div>
+  );
+}
+
+/** Ikona z podsumowaniem agenta: pojawia się po najechaniu albo po ustawieniu na niej fokusu. */
+function AgentInfo({ agent }: { agent: AgentDetail }) {
+  const t = useT();
+  const text = (agent.spec?.description || "").trim();
+  const goal = (agent.spec?.goal || "").trim();
+  const lines = [
+    agent.model && `${t("chat.agent_info.model")}: ${agent.model}`,
+    agent.spec?.effort && `${t("agent.effort")}: ${t(`agent.effort.${agent.spec.effort}`)}`,
+    t("chat.agent_info.skills", { n: agent.skill_count ?? agent.spec?.skills?.length ?? 0 }),
+    t("chat.agent_info.tools", { n: agent.tool_count ?? 0 }),
+    agent.memory_mode === "forget" ? t("agent.memory.forget") : t("agent.memory.remember"),
+  ].filter(Boolean);
+  return (
+    <span className="group relative inline-flex">
+      <button type="button" aria-label={t("chat.agent_info")} aria-describedby="agent-info" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-text focus-visible:bg-raised">
+        <Info size={16} aria-hidden />
+      </button>
+      <div id="agent-info" role="tooltip" className="pointer-events-none invisible absolute right-0 top-full z-30 mt-1 w-72 space-y-2 rounded-lg border border-border bg-surface p-3 text-left text-sm opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+        <div className="flex items-center gap-2">
+          <AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} size={32} />
+          <div className="min-w-0">
+            <p className="truncate font-medium">{agent.name}</p>
+            {agent.role && <p className="truncate text-xs text-muted">{agent.role}</p>}
+          </div>
+        </div>
+        {text && <p className="whitespace-pre-wrap break-words text-xs">{text}</p>}
+        {goal && (
+          <p className="whitespace-pre-wrap break-words text-xs">
+            <span className="font-medium">{t("chat.agent_info.goal")}: </span>
+            {goal.length > 240 ? `${goal.slice(0, 240)}…` : goal}
+          </p>
+        )}
+        <p className="text-xs text-muted">{lines.join(" · ")}</p>
+      </div>
+    </span>
+  );
+}
+
+const HISTORY_KEY = "abpm.chat.history";
+
+function readHistoryOpen(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function ChatPage() {
+  const t = useT();
+  const navigate = useNavigate();
+  const { agentId = "", conversationId } = useParams();
+  const [agent, setAgent] = useState<AgentDetail | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [conv, setConv] = useState<ConversationDetail | null>(null);
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [builderItems, setBuilderItems] = useState<BuilderItem[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(readHistoryOpen);
+  const toggleHistory = () => {
+    const next = !historyOpen;
+    setHistoryOpen(next);
+    try {
+      localStorage.setItem(HISTORY_KEY, next ? "1" : "0");
+    } catch {
+      /* bez zapisu ustawienie działa do końca sesji */
+    }
+  };
+  const fileRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    api<AgentDetail>(`/agents/${agentId}`).then(setAgent, (e: unknown) => setError(humanMessage(e)));
+    api<{ items: CatalogTool[] }>("/mcp/tools").then(
+      (r) => setLabels(Object.fromEntries(r.items.map((x) => [x.name, `${x.service_name} · ${x.title}`]))),
+      () => undefined,
+    );
+  }, [agentId]);
+
+  const loadList = useCallback(() => {
+    api<{ items: ConversationSummary[] }>(`/agents/${agentId}/conversations`).then((r) => setConversations(r.items), () => undefined);
+  }, [agentId]);
+  useEffect(loadList, [loadList]);
+  // lista rozmów (w tym tytuł nowej) odświeża się sama, gdy agent zaczyna i kończy pracę
+  useLiveReload((e) => e.agent_id === agentId && (e.kind === "run.started" || e.kind === "run.finished"), loadList);
+
+  const loadConv = useCallback(async () => {
+    if (!conversationId) {
+      setConv(null);
+      return;
+    }
+    try {
+      setConv(await api<ConversationDetail>(`/conversations/${conversationId}`));
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  }, [conversationId]);
+  useEffect(() => {
+    void loadConv();
+  }, [loadConv]);
+
+  /** Elementy utworzone w rozmowie przez przewodnika (pusta lista chowa panel). */
+  const loadBuilderItems = useCallback(() => {
+    if (!conversationId) {
+      setBuilderItems([]);
+      return;
+    }
+    api<{ items: BuilderItem[] }>(`/conversations/${conversationId}/builder-items`).then((r) => setBuilderItems(r.items), () => setBuilderItems([]));
+  }, [conversationId]);
+  useEffect(loadBuilderItems, [loadBuilderItems]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [conv?.messages.length]);
+
+  const active = conv?.messages.find((m) => ACTIVE.includes(m.status)) ?? null;
+  const onDone = useCallback(() => {
+    void loadConv();
+    loadList();
+    loadBuilderItems();
+  }, [loadConv, loadList, loadBuilderItems]);
+  const relatedItems: RelatedItem[] = builderItems.map((i) => ({ id: i.id, name: i.title || i.id, to: i.link, kind: t(`chat.created.kind.${i.type}`) }));
+
+  /** Rozmowa istnieje albo zostaje założona (pierwsza wiadomość lub pierwszy załącznik). */
+  const ensureConversation = async (): Promise<string> => {
+    if (conversationId) return conversationId;
+    const created = await api<ConversationDetail>(`/agents/${agentId}/conversations`, { method: "POST", body: {} });
+    navigate(`/agents/${agentId}/chat/${created.id}`, { replace: true });
+    setConv(created);
+    return created.id;
+  };
+
+  const send = async () => {
+    if (busy || (!text.trim() && !conv?.pending_attachments.length)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await ensureConversation();
+      await api(`/conversations/${id}/messages`, { method: "POST", body: { text, attachment_ids: conv?.pending_attachments.map((a) => a.id) ?? [] } });
+      setText("");
+      setConv(await api<ConversationDetail>(`/conversations/${id}`));
+      loadList();
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setError(null);
+    try {
+      const id = await ensureConversation();
+      for (const file of Array.from(files)) {
+        const form = new FormData();
+        form.append("file", file);
+        await api(`/conversations/${id}/attachments`, { method: "POST", body: form });
+      }
+      setConv(await api<ConversationDetail>(`/conversations/${id}`));
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const removeAttachment = async (a: AttachmentItem) => {
+    if (!conv) return;
+    await api(`/conversations/${conv.id}/attachments/${a.id}`, { method: "DELETE" });
+    setConv(await api<ConversationDetail>(`/conversations/${conv.id}`));
+  };
+
+  const stop = async () => {
+    if (active) await api(`/runs/${active.id}/cancel`, { method: "POST" }).catch(() => undefined);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void send();
+    }
+  };
+
+  const crumbs = useMemo(
+    () => [
+      { label: t("nav.agents"), to: "/agents" },
+      { label: agent?.name ?? "…", to: `/agents/${agentId}` },
+    ],
+    [agent?.name, agentId, t],
+  );
+
+  return (
+    <section className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        title={conv?.title ?? t("chat.title")}
+        crumbs={crumbs}
+        actions={
+          <>
+            {agent && <AgentInfo agent={agent} />}
+            <Button variant="ghost" aria-label={historyOpen ? t("chat.history.hide") : t("chat.history.show")} aria-expanded={historyOpen} title={historyOpen ? t("chat.history.hide") : t("chat.history.show")} onClick={toggleHistory}>
+              {historyOpen ? <PanelLeftClose size={16} aria-hidden /> : <PanelLeftOpen size={16} aria-hidden />}
+            </Button>
+            {conv && conv.messages.length > 0 && (
+              <LinkButton to={`/runs/new?conversation=${conv.id}`}>
+                <Play size={14} aria-hidden />
+                {t("run.start")}
+              </LinkButton>
+            )}
+          </>
+        }
+      />
+      <div className={cn("grid min-h-0 flex-1 gap-4", historyOpen && "md:grid-cols-[15rem_minmax(0,1fr)]")}>
+        {historyOpen && (
+        <nav aria-label={t("chat.conversations")} className="flex max-h-48 min-h-0 flex-col gap-2 md:max-h-none">
+          <LinkButton to={`/agents/${agentId}/chat`} variant="secondary">
+            <MessageSquarePlus size={14} aria-hidden />
+            {t("chat.new")}
+          </LinkButton>
+          <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden">
+            {conversations.length === 0 && <li className="px-2.5 py-1.5 text-sm text-muted">{t("chat.history.empty")}</li>}
+            {conversations.map((c) => (
+              <li key={c.id}>
+                <Link to={`/agents/${agentId}/chat/${c.id}`} aria-current={c.id === conversationId ? "page" : undefined} className={cn("block truncate rounded-md px-2.5 py-1.5 text-sm", c.id === conversationId ? "bg-accent/10 font-medium text-accent" : "text-muted hover:bg-raised hover:text-text")}>
+                  {c.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        )}
+
+        <div className="flex min-h-0 flex-col gap-3">
+        <RelatedList label={t("chat.created")} items={relatedItems} collapseKey="chat.created" />
+        <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-surface">
+          <ol aria-label={t("chat.messages")} className="min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-4">
+            {!conv?.messages.length && agent && (
+              <li className="flex flex-col items-center gap-2 py-10 text-center">
+                <AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} size={48} />
+                <p className="text-sm text-muted">{agent.role || agent.name}</p>
+              </li>
+            )}
+            {conv?.messages.map((m) => (
+              <li key={m.id} className="space-y-3">
+                <div className="ml-auto w-fit max-w-[85%] space-y-1.5 rounded-lg bg-accent/10 px-3 py-2">
+                  <p className="whitespace-pre-wrap break-words text-sm">{m.prompt.split("\n\nZałączniki (pliki w katalogu roboczym):")[0]}</p>
+                  <AttachmentChips items={m.attachments ?? []} />
+                </div>
+                <div className="flex gap-3">
+                  {agent && <AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} size={28} />}
+                  <div className="min-w-0 flex-1">{ACTIVE.includes(m.status) ? <LiveAnswer run={m} labels={labels} onDone={onDone} /> : <AgentAnswer run={m} labels={labels} />}</div>
+                </div>
+              </li>
+            ))}
+            <li ref={endRef} aria-hidden />
+          </ol>
+
+          {agent && readChatSea() && <ChatSea agent={agent} conversationId={conv?.id} />}
+          <div className="space-y-2 border-t border-border p-3">
+            {error && (
+              <p role="alert" className="rounded-md border border-danger/50 bg-danger/10 px-3 py-1.5 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <AttachmentChips items={conv?.pending_attachments ?? []} onRemove={(a) => void removeAttachment(a)} />
+            <div className="flex items-end gap-2">
+              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} />
+              <Button variant="ghost" aria-label={t("chat.attach")} onClick={() => fileRef.current?.click()} disabled={active !== null}>
+                <Paperclip size={16} aria-hidden />
+              </Button>
+              <label htmlFor="chat-input" className="sr-only">
+                {t("chat.input")}
+              </label>
+              <textarea
+                id="chat-input"
+                rows={2}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                placeholder={t("chat.placeholder")}
+                className="min-w-0 flex-1 resize-none whitespace-pre-wrap break-words rounded-md border border-field bg-surface px-3 py-2 text-sm"
+              />
+              {active ? (
+                <Button variant="secondary" onClick={() => void stop()} aria-label={t("chat.stop")}>
+                  <Square size={14} aria-hidden />
+                  {t("chat.stop")}
+                </Button>
+              ) : (
+                <Button variant="primary" busy={busy} onClick={() => void send()} aria-label={t("chat.send")}>
+                  <Send size={14} aria-hidden />
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+    </section>
+  );
+}

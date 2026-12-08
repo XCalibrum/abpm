@@ -1,0 +1,346 @@
+"""Definicja procesu = poole agentów + kroki + przejścia (PLAN-REALIZACJI, „Proces”).
+
+Człowiek nie ma własnego poola: wchodzi do procesu przez zadanie agenta — gdy agent może go dopytać
+(``ask_human``) albo gdy wynik zadania wymaga jego akceptacji (``approval``) — albo przez zadanie manualne
+(``manual``, pool systemowy), które człowiek wykonuje sam, wypełniając formularz.
+
+Struktura (typy, długości, unikalne identyfikatory) jest walidowana przy zapisie — błąd = 422.
+Poprawność grafu (start, koniec, ścieżki, przejścia zależne od rodzaju kroku) sprawdza
+``validation.py``; jej uwagi nie blokują zapisu (proces buduje się krok po kroku), blokują
+dopiero uruchomienie (A15).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.core.filter_expr import FilterGroup
+from modules.forms import Form
+
+IDENT = r"^[a-z][a-z0-9_]{0,39}$"
+
+StepKind = Literal[
+    "task",
+    "manual",
+    "review",
+    "gate",
+    "wait",
+    "subprocess",
+    "object_save",
+    "object_read",
+    "publish",
+    "end",
+]
+EdgeKind = Literal["next", "rework", "error"]
+#: ``process``: proces pomocniczy, uruchamia go tylko inny proces (krok „Uruchom proces”)
+#: harmonogram nie jest już startem procesu, tylko usługą wyzwalającą „Harmonogram” (A19)
+TriggerKind = Literal["manual", "event", "process"]
+#: przedrostek wartości parametru podprocesu, którą buduje AI według opisu (``ask:opis``)
+ASK_PREFIX = "ask:"
+#: obsługa błędu przebiegu: ustawienie systemowe, własny proces albo nic
+ErrorHandling = Literal["default", "process", "none"]
+
+#: kroki z przejściem ``rework``: zadanie — „gdy odrzucone / do poprawki” (dowolny krok; bez przejścia odrzucony
+#: wynik wraca do tego samego zadania z uwagami), oczekiwanie — ponowienie wcześniejszego kroku
+REWORK_SOURCES = frozenset({"task", "wait", "review"})
+#: identyfikator poola systemowego — tworzy go i usuwa edytor, mieści kroki bez agenta (oczekiwanie, zadanie manualne)
+SYSTEM_POOL = "system"
+#: rodzaje kroków, które stoją wyłącznie w poolu systemowym
+SYSTEM_KINDS = frozenset(
+    {"wait", "manual", "review", "subprocess", "object_save", "object_read", "publish"}
+)
+#: kroki pracujące na obiektach (A22): zapis i odczyt rekordów
+OBJECT_KINDS = frozenset({"object_save", "object_read"})
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Pool(_Strict):
+    """Tor procesu: praca jednego agenta albo pool systemowy (``system`` — tylko oczekiwania, bez agenta).
+    ``error`` = ścieżka błędu: tu trafia proces, gdy krok się nie uda (A15); kroki nie muszą być osiągalne
+    ze startu, wejściem jest krok bez przejść do niego."""
+
+    id: str = Field(pattern=IDENT)
+    name: str = Field(default="", max_length=80)
+    agent_id: str | None = Field(default=None, min_length=1, max_length=36)
+    system: bool = False
+    error: bool = False
+
+    @model_validator(mode="after")
+    def _owner(self) -> Self:
+        if self.system and (self.agent_id or self.error):
+            raise ValueError("Pool systemowy nie ma agenta i nie jest ścieżką błędu")
+        if not self.system and not self.agent_id:
+            raise ValueError("Pool wymaga wybranego agenta")
+        return self
+
+
+def _object_field(step: dict[str, Any]) -> dict[str, Any]:
+    """Dawny ``object_form`` kroku (osobna sekcja) jako element „Obiekt” na początku formularza."""
+    old = step.pop("object_form")
+    if not isinstance(old, dict):
+        return step
+    field: dict[str, Any] = {
+        "key": "obiekt",
+        "label": "Obiekt",
+        "type": "object",
+        "object_id": old.get("object_id") or "",
+        "records_from": old.get("records_from") or "",
+        "save": old.get("save", True),
+    }
+    if old.get("key_field") and not field["records_from"]:
+        condition = {"field": old["key_field"], "op": "eq", "value": old.get("key_source") or ""}
+        field["filters"] = {"op": "and", "items": [condition]}
+    form = step.get("form")
+    sections = list(form.get("sections") or []) if isinstance(form, dict) else []
+    step["form"] = {
+        **(form if isinstance(form, dict) else {}),
+        "sections": [{"title": "", "columns": 1, "fields": [field]}, *sections],
+    }
+    return step
+
+
+MAX_MATCH_RULES = 8
+
+
+class MatchRule(_Strict):
+    """Reguła zaawansowanego odszukania rekordu (krok zapisu ``upsert``): warunek wyszukania (drzewo filtrów, wartości
+    jak w ``record_map``) i co zrobić z wynikiem. Brak trafień zawsze przechodzi do następnej reguły."""
+
+    filters: FilterGroup = Field(default_factory=FilterGroup)
+    #: znaleziono jeden rekord: zaktualizuj go, pomiń zapis albo zatrzymaj krok z błędem
+    on_one: Literal["update", "skip", "fail"] = "update"
+    #: znaleziono kilka: zaktualizuj pierwszy, zatrzymaj z błędem albo przejdź do następnej reguły
+    on_many: Literal["update_first", "fail", "next"] = "update_first"
+
+
+def _status_source(expr: str) -> dict[str, str] | None:
+    """Wyrażenie dawnego statusu publikacji jako źródło pola formularza (``None``: nie da się przenieść)."""
+    kind, _, rest = expr.partition(":")
+    head, _, tail = rest.partition(".")
+    if not expr or not rest:
+        return None
+    if kind == "const":
+        return {"source": "const", "value": rest}
+    if kind == "input":
+        return {"source": "input", "path": rest}
+    if kind == "step":
+        return {"source": "step", "step": rest, "part": "summary"}
+    if kind == "field" and tail:
+        return {"source": "step", "step": head, "part": "field", "field": tail}
+    if kind == "data":
+        return {"source": "step", "step": head, "part": "data", "path": tail}
+    if kind == "tool" and tail:
+        operation, _, path = tail.partition(".")
+        return {
+            "source": "step",
+            "step": head,
+            "part": "tool_response",
+            "operation": operation,
+            "path": path,
+        }
+    return None
+
+
+class Step(_Strict):
+    """Krok w poolu. Położenie na kanwie wynika z grafu (autolayout F06) — nie jest zapisywane."""
+
+    id: str = Field(pattern=IDENT)
+    pool: str = Field(pattern=IDENT)
+    kind: StepKind
+    title: str = Field(min_length=1, max_length=160)
+    #: zadanie: dodatkowy focus w tym procesie (cel pracy agenta jest w jego definicji) · przegląd: kryteria
+    #: · bramka: pytanie, które rozstrzyga gałąź · oczekiwanie, koniec: puste
+    instructions: str = Field(default="", max_length=20_000)
+    #: zadanie: agent może dopytać człowieka o doprecyzowanie (A16)
+    ask_human: bool = False
+    #: zadanie: człowiek akceptuje wynik przed dalszym krokiem; odrzucenie = poprawka w tym kroku (A16)
+    approval: bool = False
+    #: zadanie: ile razy najwyżej wraca do poprawki (potem decyduje człowiek — A16);
+    #: oczekiwanie z ponowieniem: ile razy najwyżej ponawia, potem idzie dalej
+    max_rounds: int = Field(default=3, ge=1, le=10)
+    #: oczekiwanie: ile minut proces stoi (najwyżej 30 dni)
+    wait_minutes: int = Field(default=5, ge=1, le=43_200)
+    #: zadanie manualne: formularz, który wypełnia człowiek (``instructions`` = polecenie dla niego)
+    form: Form = Field(default_factory=Form)
+    #: podgląd i akceptacja: czy człowiek może odrzucić dane (False = jeden przycisk „Dalej”)
+    allow_reject: bool = True
+    #: podproces: proces uruchamiany z tego kroku (``instructions`` = opis wejścia dla niego)
+    process_id: str | None = Field(default=None, min_length=1, max_length=36)
+    #: podproces: nazwa pola wejścia → krok, którego wynik je zasila (np. ``{"klient": "krok_1"}``)
+    input_map: dict[str, str] = Field(default_factory=dict, max_length=20)
+    #: podproces, tryb prosty: polecenie, według którego AI buduje wartości parametrów podprocesu
+    #: (schemat ``inputs`` podprocesu i opisy pól), np. „Przekaż dane klienta z poprzedniego kroku”
+    param_prompt: str = Field(default="", max_length=4000)
+    #: podproces, tryb zaawansowany: klucz parametru → źródło (``input:``, ``step:``, ``field:``, ``data:``,
+    #: ``const:``) albo ``ask:<opis dla AI>``
+    param_map: dict[str, str] = Field(default_factory=dict, max_length=50)
+    #: podproces: ile minut najwyżej czekać na jego wynik (potem krok kończy się błędem)
+    timeout_minutes: int | None = Field(default=None, ge=1, le=43_200)  # None = bez limitu
+    #: zapis/odczyt obiektu: obiekt (A22), na którym pracuje krok
+    object_id: str | None = Field(default=None, min_length=1, max_length=36)
+    #: zapis: ``create`` zawsze dodaje rekord, ``upsert`` aktualizuje rekord o tej samej wartości pola ``record_key``
+    record_mode: Literal["create", "upsert"] = "create"
+    record_key: str = Field(default="", max_length=40)
+    #: zapis ``upsert``: dalsze pola dopasowania w kolejności (np. telefon, potem e-mail), pierwszy trafiony aktualizuje,
+    #: brak trafień tworzy rekord. Puste = tylko ``record_key``. Pola muszą być unikalne albo filtrowalne
+    #: zapis wieloma wierszami: pomija wiersz, gdy to pole z ``record_map`` ma pustą wartość (np. opcjonalna rola)
+    record_skip_empty: str = Field(default="", max_length=40)
+    record_keys: list[str] = Field(default_factory=list, max_length=5)
+    #: zapis ``upsert``, tryb zaawansowany: reguły dopasowania po kolei (zastępują ``record_key`` + ``record_keys``),
+    #: a gdy żadna nie trafi, ``record_match_fallback``: dodaj nowy rekord, pomiń zapis albo zatrzymaj z błędem.
+    #: Pusta lista = tryb prosty (stare procesy wczytują się bez zmian)
+    record_match: list[MatchRule] = Field(default_factory=list, max_length=MAX_MATCH_RULES)
+    record_match_fallback: Literal["create", "skip", "fail"] = "create"
+    #: zapis: klucz pola obiektu → skąd wziąć wartość (``input:klucz``, ``step:id``, ``field:id.klucz``,
+    #: ``row:kolumna``, ``const:tekst``); odczyt: nieużywane
+    record_map: dict[str, str] = Field(default_factory=dict, max_length=50)
+    #: zapis: skąd wziąć wiele wierszy (``step:id`` = tabela z wyniku agenta, ``field:id.klucz`` = tabela z formularza);
+    #: pusty = jeden rekord. Kolumny wiersza są dostępne jako ``row:kolumna``
+    record_rows: str = Field(default="", max_length=120)
+    #: odczyt: wyrażenie filtra (grupy I/LUB z warunkami ``{"field", "op", "value"}``, wartość jak w ``record_map``;
+    #: dawna lista z ``group`` wczytuje się jako drzewo) i największa liczba wierszy
+    record_filters: FilterGroup = Field(default_factory=FilterGroup)
+    record_limit: int = Field(default=50, ge=1, le=200)
+    #: publikacja wyniku: rekord, do którego należy wynik (``object_id`` + pole ``record_key``, wartość z tego źródła),
+    #: status wyniku (``const:tekst`` albo źródło) i dodatkowe teksty do wyszukiwania (np. numer firmy, CreditRequestNo)
+    result_subject: str = Field(default="", max_length=200)
+    #: dawny status wyniku. Nowy zapis to pole formularza typu ``status``, tu zostaje tylko wyrażenie, którego nie da
+    #: się przenieść (np. ``tpl:``)
+    result_status: str = Field(default="", max_length=200)
+    result_search: list[str] = Field(default_factory=list, max_length=6)
+    #: publikacja: ``False`` = każde wejście w krok tworzy nowy wynik, ``True`` = aktualizuje wcześniejszy wynik tego
+    #: kroku powiązany z tym samym rekordem (``object_id`` + ``record_key`` = ``result_subject``)
+    result_update: bool = False
+    #: aktualizacja bez znalezionego wyniku: ``create`` tworzy nowy, ``error`` zatrzymuje krok z błędem
+    result_missing: Literal["create", "error"] = "create"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_object_form(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or "object_form" not in data:
+            return data
+        return _object_field(dict(data))
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_publish(cls, data: Any) -> Any:
+        """Stara publikacja: ustawiony klucz rekordu = aktualizacja włączona, status przeniesiony do pola formularza."""
+        if not isinstance(data, dict) or data.get("kind") != "publish":
+            return data
+        out = dict(data)
+        if "result_update" not in out and out.get("result_subject"):
+            out["result_update"] = True
+        status = out.get("result_status") or ""
+        form = out.get("form")
+        source = _status_source(status) if isinstance(status, str) else None
+        if source is not None and (form is None or isinstance(form, dict)):
+            form = dict(form or {})
+            sections = [dict(sec) for sec in form.get("sections") or []] or [
+                {"title": "", "fields": []}
+            ]
+            keys = {
+                f.get("key")
+                for sec in sections
+                for f in sec.get("fields") or []
+                if isinstance(f, dict)
+            }
+            key, n = "status", 2
+            while key in keys:
+                key, n = f"status_{n}", n + 1
+            field = {"key": key, "label": "Status", "type": "status", "required": False, **source}
+            sections[0] = {**sections[0], "fields": [field, *(sections[0].get("fields") or [])]}
+            out["form"] = {**form, "sections": sections}
+            out["result_status"] = ""
+        return out
+
+
+class Edge(_Strict):
+    """Przejście. ``rework``: z zadania — droga, gdy wynik odrzucono (człowiek albo agent-recenzent),
+    z oczekiwania — ponowienie wcześniejszego kroku. ``error``: z dowolnego kroku poza końcem — dokąd idzie
+    proces, gdy ten krok zawiedzie (najwyżej jedna). ``condition`` — tylko
+    z bramki: warunek słowami (rozstrzyga go silnik, A15); pusty = „w pozostałych przypadkach”."""
+
+    id: str = Field(pattern=IDENT)
+    source: str = Field(pattern=IDENT)
+    target: str = Field(pattern=IDENT)
+    kind: EdgeKind = "next"
+    condition: str = Field(default="", max_length=500)
+
+
+class Trigger(_Strict):
+    """Bloczek startowy: co uruchamia proces. ``manual`` — człowiek z czatu (po rozmowie) albo usługa
+    „Harmonogram”, ``event`` — zdarzenie o nazwie ``event``, ``process`` — tylko inny proces.
+    Kompletność (nazwa zdarzenia) sprawdza ``validation.py``."""
+
+    kind: TriggerKind = "manual"
+    event: str = Field(default="", max_length=120)
+    #: wartości parametrów wejściowych procesu (``inputs``) przekazywane przy uruchomieniu ze zdarzenia
+    params: dict[str, Any] = Field(default_factory=dict, max_length=50)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_schedule(cls, data: Any) -> Any:
+        """Dawny start „Harmonogram” (``kind=schedule``, pole ``schedule``) czyta się jako start ręczny. Termin
+        i parametry przeniosła migracja 0054 do usługi wyzwalającej „Harmonogram”."""
+        if isinstance(data, dict) and ("schedule" in data or data.get("kind") == "schedule"):
+            data = {k: v for k, v in data.items() if k != "schedule"}
+            if data.get("kind") == "schedule":
+                data = {**data, "kind": "manual", "params": {}}
+        return data
+
+
+class ProcessSpec(_Strict):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    pools: list[Pool] = Field(default_factory=list, max_length=20)
+    steps: list[Step] = Field(default_factory=list, max_length=200)
+    edges: list[Edge] = Field(default_factory=list, max_length=500)
+    #: pierwszy krok procesu (po bloczku startowym)
+    start: str | None = Field(default=None, pattern=IDENT)
+    trigger: Trigger = Field(default_factory=Trigger)
+    #: parametry wejściowe procesu: proste pola, których wartości podaje się przy uruchomieniu
+    #: (trafiają do agentów jako informacja o zadaniu)
+    inputs: Form = Field(default_factory=Form)
+    #: co uruchomić po błędzie przebiegu: ``default`` proces z Ustawień, ``process`` proces
+    #: ``error_process_id``, ``none`` nic
+    error_handling: ErrorHandling = "default"
+    error_process_id: str | None = Field(default=None, max_length=36)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_public(cls, data: Any) -> Any:
+        """Dawny formularz zewnętrzny (``public``) usunięto, a w zapisanych procesach klucz może jeszcze być."""
+        if isinstance(data, dict) and "public" in data:
+            return {k: v for k, v in data.items() if k != "public"}
+        return data
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> Self:
+        for what, ids in (
+            ("poola", [p.id for p in self.pools]),
+            ("kroku", [s.id for s in self.steps]),
+            ("przejścia", [e.id for e in self.edges]),
+        ):
+            if len(ids) != len(set(ids)):
+                raise ValueError(f"Identyfikator {what} występuje dwa razy")
+        return self
+
+    def step(self, step_id: str) -> Step | None:
+        return next((s for s in self.steps if s.id == step_id), None)
+
+    def pool(self, pool_id: str) -> Pool | None:
+        return next((p for p in self.pools if p.id == pool_id), None)
+
+    def outgoing(self, step_id: str, kind: EdgeKind | None = None) -> list[Edge]:
+        return [e for e in self.edges if e.source == step_id and kind in (None, e.kind)]
+
+    def incoming(self, step_id: str) -> list[Edge]:
+        return [e for e in self.edges if e.target == step_id]
+
+    def agent_ids(self) -> list[str]:
+        return [p.agent_id for p in self.pools if p.agent_id]

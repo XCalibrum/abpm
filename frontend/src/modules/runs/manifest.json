@@ -1,0 +1,13 @@
+{
+  "id": "F07",
+  "name": "runs",
+  "version": "0.23.0",
+  "status": "DONE",
+  "source": "nowy (wzór: xbpm instances/tasks, radykalnie uproszczony)",
+  "provides": [
+    "ActivityPage (/log, Dziennik na żywo), RunsPage (/runs), RunPage (/runs/:id), RunStartPage (/runs/new?process=&conversation=&from_run=), TasksPage (/tasks)",
+    "TaskForm (pytanie agenta, akceptacja/odrzucenie, zadanie manualne), runsApi (typy A15/A16)"
+  ],
+  "requires": ["design_system", "live (LiveBoard: widok Zatoka w Kolejce zadań)", "shared/live (odświeżanie list zdarzeniami)", "forms (FormFill)", "shell (AdvancedOnly)", "agents (AgentAvatar)", "A15 (/api/process-runs)", "A16 (/api/tasks)", "A17 (pobieranie artefaktów)", "chat (transkrypt rozmowy)"],
+  "tests": "vitest run src/modules/runs"
+}

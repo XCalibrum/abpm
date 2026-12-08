@@ -1,0 +1,49 @@
+# ABPM — uruchomienie w Dockerze (ADR-001): api + frontend (nginx) + postgres.
+#   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+# Zmienne (w .env): POSTGRES_PASSWORD (wymagane), POSTGRES_USER/DB, ABPM_HTTP_PORT (8180), ABPM_BIND_ADDR (127.0.0.1)
+# Uwaga: uruchamianie agentów (Claude CLI w kontenerze api) dochodzi w Fazie 2 (A09).
+name: abpm
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  api:
+    build: ../backend
+    environment:
+      ABPM_ENV: prod
+      ABPM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-abpm}:${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-abpm}
+      ABPM_DATA_DIR: /data
+      ABPM_CORS_ORIGINS: http://localhost:${ABPM_HTTP_PORT:-8180}
+    volumes: [data:/data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+    restart: unless-stopped
+
+  frontend:
+    build: ../frontend
+    ports: ["${ABPM_BIND_ADDR:-127.0.0.1}:${ABPM_HTTP_PORT:-8180}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-abpm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-abpm}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-abpm}"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  data:

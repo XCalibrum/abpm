@@ -1,0 +1,77 @@
+# CHANGELOG — A09 runtime
+
+## 0.18.0 — 2026-12-02
+- Dziennik zadań AI: przebieg ma `kind` (agent, process, chat, repair, delegation) i `context_ref` (przebieg procesu). Krótkie wywołania AI (`complete`) zostawiają wiersz w `ai_calls` (rodzaj, wykonawca, model, wynik, czas). `GET /runs/activity` łączy oba źródła z filtrami `kind`, `status`, `runtime` i stronicowaniem. `GET /runs/queue` zwraca też `kind`, `runtime`, `context_ref`. Migracja 0058.
+
+## 0.17.1 — 2026-12-02
+- `RunManager.complete_tracked`: jednorazowe zapytanie do AI widoczne na zatoce pod podaną nazwą. `GET /runs/queue` zwraca też `done` (50 ostatnio zakończonych).
+
+## 0.17.0 — 2026-12-02
+- Stały katalog agenta `<data_dir>/agents/<id agenta>/` (`wiedza/`, `skrypty/`, `INDEKS.md`, moduł `agent_home`): przeżywa kolejne uruchomienia, dostaje go agent z narzędziami plikowymi lub poleceniami (Claude CLI i Copilot CLI przez `--add-dir`) wraz z opisem w prompcie. Katalog przebiegu bez zmian. Testy w `test_runs.py`.
+
+## 0.16.0 — 2026-12-01
+- `RunManager.assist_choice(s, purpose)`: wykonawca i model krótkich zapytań z Ustawień (pusty model = domyślny wykonawcy, alias Claude u innego wykonawcy też). `complete()` nie przełącza się już po cichu na API OpenAI, gdy brak Claude CLI: używa zawsze wykonawcy z Ustawień.
+
+## 0.15.0 — 2026-12-01
+- `complete(..., purpose="process")`: model z `processes.system_agent_id`, a bez niego z `runtime.assist_agent_id`. Domyślne `purpose="assist"` działa jak dotąd.
+
+## 0.14.1 — 2026-11-28
+- `openai-compatible`: niedostępny serwer narzędzi MCP (np. zły `ABPM_INTERNAL_API_URL`) nie znika już po cichu. Przebieg dostaje wpis „Serwer narzędzi „abpm” nie odpowiada…” z podpowiedzią, agent pracuje dalej bez tych narzędzi (test).
+- Polityka ruchu wychodzącego (`app/core/outbound.py`): dozwolony loopback działa też po IPv6 (`::1` ma w Pythonie flagę `is_reserved` i był odrzucany, a Windows rozwiązuje `localhost` najpierw na `::1`). Test `tests/test_outbound.py`.
+
+## 0.14.0 — 2026-11-28
+- `RunManager.embedding_model`: bieżący model osadzeń (pusty bez modelu albo adresu), dla indeksu „Dane z ABPM”.
+- `RunManager.embed`: `/embeddings` serwera API zgodnego z OpenAI (adres i poświadczenie jak dla agentów, model z Ustawień), kolejność wg `index`.
+
+## 0.13.0 — 2026-11-28
+- `assist_text`: asystent pola tekstowego przez `complete()` (domyślny model z Ustawień), prompt z poleceniem, obecnym tekstem i formatem (Markdown edytora albo czysty tekst), odpowiedź bez otaczającego bloku kodu. Widoczny na zatoce jako przebieg wirtualnego agenta `assistant` („Asystent tekstu”, `LiveHub.track_ephemeral`, uzgadnianie z bazą go nie usuwa).
+
+## 0.12.0 — 2026-11-26
+- Agent `openai-compatible` działa przez OpenHands SDK (`runtime/openhands.py`, proces roboczy `backend/openhands_worker`): serwer modelu daje tylko adres API, a pliki, powłoka, wiedza i MCP (HTTP i stdio) idą przez OpenHands. Plik zadania z kluczem i przepustką w `run-secrets`, usuwany po przebiegu. Rozmowy w `<data_dir>/sessions/openhands`. Brak venv = błąd `runs.openhands_not_ready` z poleceniem instalacji.
+- Lekka pętla `/chat/completions` (`openai_compat.py`) zostaje tylko dla `complete()`.
+- Możliwości jak w CLI: grupy „odczyt plików” → `file_editor` (podgląd), `glob`, `grep`, „zapis plików” → zapis przez `file_editor`, „powłoka” → `terminal` (PowerShell na Windows). Narzędzia plikowe idą przez straż ścieżek (`openhands_worker/guard.py`): zapis tylko w katalogu roboczym, odczyt także w katalogach wiedzy, odmowa jako wynik narzędzia z błędem. Narzędzia MCP spoza listy agenta nie trafiają do modelu (`filter_tools_regex`). Katalogi wiedzy w prompcie systemowym. Grupa „web” nie ma odpowiednika w OpenHands. Koszt i tokeny liczone dla przebiegu, nie dla całej rozmowy.
+
+## 0.11.1 — 2026-11-26
+- Strumień na żywo: dziennik (poziom DEBUG) podaje liczbę strumieni użytkownika przy każdym otwarciu i zamknięciu. Test potwierdza, że rozłączenie klienta zwalnia subskrypcję od razu, a nie przy następnym pingu.
+
+
+## 0.11.0 — 2026-11-26
+- Strumień na żywo bez trwałej odmowy 429: limit 12 strumieni na użytkownika, a przy przekroczeniu najstarszy dostaje ramkę `replaced` (nowa karta zawsze się łączy). Subskrypcja powstaje przy pierwszej ramce odpowiedzi, więc zerwanie przed startem jej nie zostawia. Usunięte `can_subscribe` i `too_many_streams`.
+- `/api/internal/demote` zamyka strumienie ramką `bye`: klienci przechodzą na nowy węzeł od razu, a wygaszanie starego nie czeka na otwarte karty (wcześniej do 30 min).
+
+## 0.10.0 — 2026-11-26
+- Strumień na żywo: przy pustej sali uzgadnianie z bazą co 30 s (`IDLE_RECONCILE_S`), nowy przebieg na węźle przywraca rytm 2 s. Nasłuch nie woła modelu.
+
+## 0.9.0 — 2026-11-25
+- Odpowiedzi narzędzi w zdarzeniach `tool_result` do 100 000 znaków (było 4000), bo obcięty JSON nie dawał się czytać po ścieżce.
+
+## 0.9.0 - 2026-11-25
+- Delegacja do sub-agentów ([ADR-004](../../../docs/adr/ADR-004-delegacja-do-sub-agentow.md)): migracja `0042` (`agent_runs.parent_run_id`, `depth`, `delegation_task`), `RunManager.start(parent_run_id, delegation_task)`, dziecko omija kolejkę, kaskadowe przerwanie, `RunManager.emit`, `delegation.py` (narzędzia `delegate_to_agent`, `list_sub_agents`, sekcja promptu rodzica), ustawienia `runtime.max_delegation_depth` i `runtime.max_delegations_per_run`. `GET /runs/{id}` zwraca `sub_agents` (suma kosztu i tur poddrzewa), `GET /runs` pomija dzieci (`include_children`). Claude CLI dostaje `MCP_TOOL_TIMEOUT`.
+
+## 0.8.0 - 2026-11-25
+- `GET /api/runs/queue`: trwające i czekające zadania agentów (FIFO, pozycja, czas oczekiwania), limit puli; cudzy prywatny agent pominięty.
+
+## 0.7.0 — 2026-11-24
+- `GET /api/agents/{id}/activity`: uruchomienia w toku i w kolejce, z ostatniej godziny i doby, średni czas, limit współbieżności (dostęp jak do agenta).
+
+## 0.6.0 — 2026-11-24
+- Wykonawca `copilot-cli` (`copilot_cli.py`): `copilot -p` + strumień JSONL, rozmowa przez `--session-id`, grupy narzędzi spoza wyboru agenta odrzucane `--deny-tool`, MCP z pliku ABPM (`--additional-mcp-config`). `ClaudeCliRuntime` ma punkty rozszerzenia (`argv`, `parser`, `stdin_text`, `LineParser.final`).
+- Katalog modeli (`catalog.py`): `GET /api/models?runtime=&q=&limit=&offset=&refresh=` — Claude (aliasy), Copilot (z CLI), API OpenAI (`GET {adres}/models` z poświadczeniem); pamięć podręczna 5 min, brak listy = `problem` zamiast błędu.
+
+## 0.5.0 — 2026-11-24
+- `metrics`: jeden kontrakt metryk (czas, oczekiwanie, tury, tokeny, cache, koszt, narzędzia); brak pomiaru = `null`. `GET /runs/metrics?agent_id=` — agregacja per agent.
+
+## 0.2.0 — 2026-11-24
+- Zdarzenie `thinking` (myślenie agenta) w strumieniu; `RunManager.complete` — jednorazowe krótkie zapytanie do AI.
+
+## 0.1.1 — 2026-11-23
+- `RunManager.builtin_providers`: wbudowane narzędzia MCP ABPM dla agenta (np. pamięć A12) trafiają do przepustki, `--allowedTools` i promptu; serwer MCP ABPM startuje także bez narzędzi usług.
+
+## 0.2.0 — 2026-11-23
+- Uruchomienie dostaje także serwery MCP przypięte do wybranych skilli agenta.
+
+## 0.1.0 — 2026-11-23
+- Claude CLI `-p --output-format stream-json`: izolacja `--restricted`, `--tools`, `--strict-mcp-config`, `--permission-prompts none`; bez pomijania zgód.
+- Przepustka MCP per uruchomienie, konfiguracja MCP w pliku poza katalogiem roboczym (usuwana), audyt każdego wywołania narzędzia.
+- Limit równoległości i czasu z Ustawień, przerwanie (całe drzewo procesów), SSE z deltami tekstu, odzyskiwanie po restarcie.
+- Parser testowany na nagranych strumieniach prawdziwego CLI 2.1.330.

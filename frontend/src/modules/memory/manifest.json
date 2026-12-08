@@ -1,0 +1,10 @@
+{
+  "id": "F09",
+  "name": "memory",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": ["MemoryCard (karta „Pamięć i historia pracy” na stronie agenta: wpisy po zadaniach, notatki, szukanie, stronicowanie, usuwanie, wyczyszczenie)"],
+  "requires": ["design_system", "A12 (/api/agents/{id}/memory)"],
+  "tests": "vitest run src/modules/memory"
+}

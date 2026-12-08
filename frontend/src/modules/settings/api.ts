@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, humanMessage } from "@/shared/api";
+
+export interface SettingItem {
+  key: string;
+  kind: "choice" | "bool" | "int" | "path" | "url" | "text";
+  value: unknown;
+  default: unknown;
+  advanced: boolean;
+  choices?: string[];
+  minimum?: number;
+  maximum?: number;
+}
+
+export interface CliStatus {
+  installed: boolean;
+  ready: boolean;
+  path: string | null;
+  version: string | null;
+  logged_in: boolean;
+  auth_method: string | null;
+  subscription: string | null;
+  problem: string | null;
+}
+
+export const KEYS = {
+  defaultModel: "agents.default_model",
+  maxParallel: "runtime.max_parallel_runs",
+  timeout: "runtime.run_timeout_minutes",
+  cliPath: "runtime.claude_cli_path",
+  liveAgentLog: "ui.live_agent_log",
+  openaiUrl: "runtime.openai_base_url",
+  openaiCredential: "runtime.openai_credential_id",
+  openaiModel: "runtime.openai_default_model",
+  copilotPath: "runtime.copilot_cli_path",
+  copilotModel: "runtime.copilot_default_model",
+  openhandsPython: "runtime.openhands_python",
+  openhandsMaxIterations: "runtime.openhands_max_iterations",
+  defaultRuntime: "agents.default_runtime",
+  defaultErrorProcess: "processes.default_error_process_id",
+  repairEnabled: "repair.enabled",
+  resultsAiDigest: "results.ai_digest",
+  repairAgent: "repair.agent_id",
+  embeddingModel: "objects.embedding_model",
+  assistRuntime: "runtime.assist_runtime",
+  assistModel: "runtime.assist_model",
+  processRuntime: "processes.system_runtime",
+  processModel: "processes.system_model",
+  defaultEffort: "agents.default_effort",
+  assistEffort: "runtime.assist_effort",
+  processEffort: "processes.system_effort",
+} as const;
+
+/** Ustawienia systemowe: wczytanie, zapis jednej wartości, błędy per klucz. */
+export function useSettings() {
+  const [items, setItems] = useState<Record<string, SettingItem>>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    api<{ items: SettingItem[] }>("/settings", { signal: ctrl.signal }).then(
+      (r) => setItems(Object.fromEntries(r.items.map((i) => [i.key, i]))),
+      (e: unknown) => {
+        if ((e as Error).name !== "AbortError") setLoadError(humanMessage(e));
+      },
+    );
+    return () => ctrl.abort();
+  }, []);
+
+  const save = useCallback(async (key: string, value: unknown) => {
+    try {
+      const item = await api<SettingItem>(`/settings/${encodeURIComponent(key)}`, { method: "PUT", body: { value } });
+      setItems((prev) => ({ ...prev, [key]: item }));
+      setErrors((prev) => ({ ...prev, [key]: null }));
+      return true;
+    } catch (e) {
+      setErrors((prev) => ({ ...prev, [key]: humanMessage(e) }));
+      return false;
+    }
+  }, []);
+
+  return { items, loadError, errors, save };
+}
+
+/** Stan CLI na serwerze (`/settings/<claude-cli|copilot-cli>`). */
+export type StatusSource = "claude-cli" | "copilot-cli" | "openhands";
+
+export function useCliStatus(cli: StatusSource = "claude-cli") {
+  const [status, setStatus] = useState<CliStatus | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const check = useCallback(async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      setStatus(await api<CliStatus>(`/settings/${cli}`));
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  }, [cli]);
+  useEffect(() => {
+    void check();
+  }, [check]);
+  return { status, checking, error, check };
+}

@@ -1,0 +1,50 @@
+# F20 — live (Zatoka, żywa mapa pracy agentów)
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md · plan: todo/osmiornica.md
+
+**wersja kontraktu:** 0.3.0 · **Źródło:** nowy.
+
+## (a) Cel
+Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
+który można zostawić otwarty: ośmiornica to agent, statek to uruchomienie,
+łucznicy to wypowiedzi agenta, armaty to wywołania narzędzi, macka zatapia statek po sukcesie.
+Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad limity pierwszego planu
+(12 ośmiornic, 80 statków) widać jako odległe bitwy na horyzoncie z liczbami.
+
+## (b) Kontrakt
+**provides:** zob. `manifest.json`. **requires:** design_system, agents (`Octopus`), `shared/live.ts`, A09 (`/api/live/*`).
+
+## (c) Jak działa
+1. `shared/live.ts`: jedno połączenie SSE na przeglądarkę. Karty z widokiem na żywo czekają na zamek `navigator.locks`
+   (`abpm-live-leader`), lider trzyma połączenie i rozsyła ramki przez `BroadcastChannel` (`abpm-live`), nowa karta
+   dostaje od lidera migawkę z jego stanu, a przycisk „Połącz ponownie” w innej karcie idzie do lidera. Bez tych
+   interfejsów połączenie ma każda karta (ukryta zwalnia je po 30 s). 45 s ciszy (bez pingu) = martwe połączenie.
+   Ramka `replaced` bez komunikatu: ukryta karta łączy się po powrocie, widoczna po 10 s.
+   Reconnect 1/2/5/10 s z nową migawką, stan po `run_id`.
+   Stan ma przyczynę braku połączenia (`error`: `auth.required`, `network`, `http <kod>`) i numer próby (`attempt`).
+   401 `auth.required` wysyła `UNAUTHORIZED_EVENT` (powrót do logowania) i kończy ponawianie. `reconnect()` łączy od razu,
+   tak samo zdarzenia `online` i `visibilitychange`. Pasek liczników pokazuje przyczynę i przycisk „Połącz ponownie”.
+   Nasłuch nie woła modelu, serwer tylko czyta bazę (co 2 s, przy pustej sali co 30 s).
+2. `scene/model.ts`: czysty silnik (bez Reacta). `apply(migawka|zdarzenie)`, `step(dt)` ze stałym krokiem.
+   Reguły: `queued` = statek na kotwicowisku, `started` = rejs do ośmiornicy w osobnym torze, `thinking` = napięty łuk,
+   `speak` = salwa strzał (1 do 5), `tool_use` = wystrzał kuli, `tool_result` ok = trafienie z pluskiem w kolorze agenta,
+   błąd = pudło i czerwony plusk, `delegated` = szalupa, `finished`: sukces = macka i zatopienie, błąd/limit = płonie i tonie,
+   przerwanie = odpływa. Ośmiornica bez aktywności znika po 60 s.
+3. Horyzont: agenci ponad 12 to miniatury z plakietką „×N”, błyski z natężenia `tool_use`, liczniki zbiorcze po bokach.
+   Awans na pierwszy plan przy wzroście aktywności albo po kliknięciu (zamiana miejscami z najmniej aktywną).
+4. `scene/draw.ts` rysuje canvas, `SeaScene.tsx` składa canvas i ośmiornice DOM. Karta ukryta = pętla stoi,
+   po powrocie scena uzgadnia się z migawką. `prefers-reduced-motion`: statyczne ikony, bez pocisków.
+5. `?demo=1` (opcje `agents`, `ships`, `slots`): generator zdarzeń zamiast serwera, ten sam kod sceny i liczników.
+6. Układ pionowo: scena, pasek liczników (połączenie, sloty, kolejka, ostatnia godzina), zwijany dziennik i lista „W oddali”.
+   Klik w statek lub ośmiornicę otwiera podwidok z linkiem do `/runs/:id` albo `/agents/:id`.
+
+## (d) Granice
+- Strumień niesie tylko metadane. Moduł nigdy nie pokazuje treści promptów ani wyników.
+- Bez dźwięków, replayu historii i osobnych statków dla kroków procesu (plan: „poza zakresem”).
+
+## (e) Kryteria akceptacji i testy
+- [x] silnik sceny na sekwencjach zdarzeń (limity, znikanie, 20 i 40 agentów, awans, liczniki zgodne z migawką)
+- [x] klient strumienia: migawka + zdarzenia, reconnect bez duplikatów, `bye`, odpytywanie przy 429
+- [x] `LivePage`: liczniki z migawki, dziennik bez treści, przyczyna braku połączenia i ponowienie
+- [x] przeglądarka (Playwright): kolejka, salwy, armaty, zatopienie, 375 px bez przewijania poziomego, 57 fps przy 40 agentach i 150 statkach, prawdziwy przebieg widoczny na żywo
+- Komenda: `cd frontend && npx vitest run src/modules/live src/shared`

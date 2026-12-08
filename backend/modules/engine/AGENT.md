@@ -1,0 +1,49 @@
+# A15 — engine (wykonanie procesu)
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
+
+**wersja kontraktu:** 0.1.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
+ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów i bramek AND, bez lease
+i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).
+
+## (a) Cel
+Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka, zadania manualne, czekanie.
+
+## (b) Kontrakt
+**provides:** zob. `manifest.json`. **requires:** A03, A04, A09, A10, A14, A16, A17, A20, core.
+
+## (c) Jak działa
+1. `start` blokuje proces z uwagami (409 `engine.not_ready`), zapisuje przebieg z **migawką** definicji
+   (edycja procesu nie zmienia trwającego przebiegu) i uruchamia zadanie w tle.
+2. Stan (`ProcessRun.state`): `results` (wyniki kroków po kolei — agent dostaje je w poleceniu), `rounds`, `notes`
+   (uwagi do poprawki), `pending` (na co czeka), `error` (obsłużony błąd). Czekanie nie trzyma procesu: człowiek
+   (`on_task_done`) albo czas (`tick`, co 15 s) wznawia od zapisanego miejsca.
+3. **Zadanie:** polecenie = nazwa procesu i kroku, focus, dane wejściowe, wyniki wcześniejszych kroków, poprzednia
+   wersja i uwagi do poprawy; cel pracy jest w definicji agenta. Umowa tekstowa w odpowiedzi agenta
+   (`protocol.py`): `PYTANIE: …` (opcja `ask_human`, najwyżej 5 pytań, sesja CLI wznawiana `--resume`) i
+   `WERDYKT: OK` / `WERDYKT: ODRZUCONE …` (zadanie z drogą „gdy odrzucone”, bez `approval`).
+4. **Odrzucenie** (agent-recenzent albo człowiek przy `approval`): uwagi trafiają do kroku docelowego drogi `rework`
+   (bez niej — do tego samego zadania); po `max_rounds` poprawkach człowiek decyduje (akceptacja `final`: przyjmij
+   wynik albo zatrzymaj proces).
+5. **Zadanie manualne:** zadanie człowieka z formularzem (A16/A20); wynik = podsumowanie „etykieta: wartość”.
+6. **Bramka:** agent z poola (a w poolu systemowym — pierwszy agent procesu) odpowiada numerem drogi; brak
+   rozstrzygnięcia → droga bez warunku, a jej brak → błąd. **Oczekiwanie:** `wake_at`, po czasie ponowienie
+   wcześniejszego kroku (`rework`, najwyżej `max_rounds`) albo dalej.
+7. **Błąd kroku:** wejście ścieżki błędu (krok poola `error` bez przejść do niego; agent widzi komunikat jako wynik),
+   a bez niej — przebieg `failed` z komunikatem. Koniec przez ścieżkę błędu = `succeeded` z adnotacją „Obsłużony błąd”.
+8. `cancel` przerywa uruchomienie agenta i zamyka zadania człowieka.
+9. **Wznawianie:** `resume_run` (API „Wznów”) i `recover` po restarcie serwera ustawiają `state.resume` (sesja i katalog
+   ostatniego uruchomienia kroku) i prowadzą przebieg od bieżącego kroku: agent dostaje `--resume` tej samej sesji i
+   polecenie „dokończ od miejsca przerwania” (bez sesji — pełne polecenie kroku + ta informacja). Restart liczy się w
+   `state.restarts` (zerowane po ukończeniu kroku); po 10 próbach bez postępu przebieg kończy się błędem. Czekające na
+   człowieka/czas zostają bez zmian.
+
+## (d) Granice
+- Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), brak równoległych gałęzi,
+  brak limitu równoległości poza pulą uruchomień A09.
+
+## (e) Testy
+- Komenda: `cd backend && .venv/Scripts/python -m pytest modules/engine`
+
+## Dane strukturalne kroków
+Dane strukturalne kroków (`structured.py`: blok `abpm-data`, odpowiedzi narzędzi z RunEvent), `_at_publish`, `step-samples`, `retry`. Testy: `tests/test_publish.py`, `tests/test_event_paths.py`.

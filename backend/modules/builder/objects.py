@@ -1,0 +1,287 @@
+"""Zakres „objects”: narzędzia Budowniczego do definicji obiektów (A22). Bez usuwania."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core import filter_expr
+from app.core.errors import DomainError
+from modules import identity, mcp_gateway, objects
+from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+
+MAX_LIMIT = 50
+OBJECT_TOOLS = (
+    "builder_list_objects",
+    "builder_get_object",
+    "builder_create_object",
+    "builder_update_object",
+    "builder_publish_object",
+    "builder_query_records",
+    "builder_save_record",
+)
+PERMISSION = identity.Permission.OBJECT_MANAGE
+_ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
+_SPEC = {
+    "type": "object",
+    "description": "pełna definicja obiektu, zob. builder_get_schema(object)",
+}
+
+
+def _id(args: dict[str, Any]) -> str:
+    value = args.get("id")
+    if not isinstance(value, str) or not value:
+        raise DomainError("builder.bad_args", "Podaj id obiektu (tekst).")
+    return value
+
+
+def object_tools(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def list_objects(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        try:
+            limit = max(1, min(int(args.get("limit", 20)), MAX_LIMIT))
+            offset = max(0, int(args.get("offset", 0)))
+        except (TypeError, ValueError):
+            raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            rows, total = await objects.search(s, str(args.get("q", "")), limit, offset)
+            items = [objects.summary(r) for r in rows]
+        return {
+            "items": items,
+            "total": total,
+            "offset": offset,
+            "has_more": offset + len(items) < total,
+        }
+
+    async def get_object(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            return objects.to_dict(await objects.get(s, object_id))
+
+    async def save(grant: mcp_gateway.Grant, args: dict[str, Any], object_id: str | None) -> Any:
+        spec = parse(objects.ObjectSpec, args.get("spec"), "obiekt")
+        action = "update" if object_id else "create"
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                obj = (
+                    await objects.update(s, actor, object_id, spec)
+                    if object_id
+                    else await objects.create(s, actor, spec)
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, f"builder.object.{action}", "object", obj.id)
+            await s.commit()
+            return {
+                "id": obj.id,
+                "link": link_for("object", obj.id),
+                "name": obj.name,
+                "published_version": obj.published_version,
+                "has_unpublished_changes": objects.to_dict(obj)["has_unpublished_changes"],
+                "fields": [
+                    {"key": f["key"], "label": f["label"], "type": f["type"]}
+                    for f in objects.to_dict(obj)["fields"]
+                ],
+            }
+
+    async def create_object(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        return await save(grant, args, None)
+
+    async def update_object(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        return await save(grant, args, _id(args))
+
+    async def publish_object(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                obj = await objects.publish(s, actor, object_id, str(args.get("note", "")))
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.publish", "object", obj.id)
+            await s.commit()
+            return {
+                "id": obj.id,
+                "link": link_for("object", obj.id),
+                "published_version": obj.published_version,
+            }
+
+    async def query_records(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        try:
+            limit = max(1, min(int(args.get("limit", 20)), MAX_LIMIT))
+            offset = max(0, int(args.get("offset", 0)))
+        except (TypeError, ValueError):
+            raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
+        try:
+            filters = filter_expr.parse(args.get("filters") or None)
+        except ValueError:
+            raise DomainError(
+                "builder.bad_args",
+                'filters musi być drzewem {"op": "and"|"or", "items": [...]} albo listą {field, op, value}.',
+            ) from None
+        sort = args.get("sort")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            obj = await objects.get_live(s, object_id)
+            try:
+                rows, total = await objects.records.query_records(
+                    s,
+                    obj,
+                    filters=filters,
+                    sort=str(sort) if sort else None,
+                    desc=bool(args.get("desc")),
+                    limit=limit,
+                    offset=offset,
+                )
+            except DomainError as exc:
+                raise explain(exc) from None
+            items = [{"id": r.id, **objects.records.masked(obj, r.data)} for r in rows]
+        return {
+            "items": items,
+            "total": total,
+            "offset": offset,
+            "has_more": offset + len(items) < total,
+        }
+
+    async def save_record(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        data = args.get("data")
+        if not isinstance(data, dict):
+            raise DomainError("builder.bad_args", "data musi być obiektem {klucz_pola: wartość}.")
+        record_id = args.get("record_id")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            obj = await objects.get_live(s, object_id)
+            try:
+                if record_id:
+                    rec = await objects.records.update_record(
+                        s, obj, str(record_id), data, actor_id=actor.user_id, run_id=grant.run_id
+                    )
+                else:
+                    rec = await objects.records.create_record(
+                        s, obj, data, created_by=actor.user_id, run_id=grant.run_id
+                    )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.record.save", "object_record", rec.id)
+            await s.commit()
+            return {"id": rec.id, "data": rec.data, "link": link_for("object", obj.id) + "/data"}
+
+    page = {
+        "type": "object",
+        "properties": {
+            "q": {"type": "string", "description": "fragment nazwy"},
+            "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT},
+            "offset": {"type": "integer", "minimum": 0},
+        },
+    }
+    return {
+        t.name: t
+        for t in (
+            mcp_gateway.BuiltinTool(
+                name="builder_list_objects",
+                description="Lista obiektów (typów danych) z liczbą pól.",
+                input_schema=page,
+                handler=list_objects,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_get_object",
+                description="Obiekt z polami (klucz, etykieta, typ, opcje).",
+                input_schema=_ID,
+                handler=get_object,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_publish_object",
+                description=(
+                    "Publikuje szkic obiektu jako nową wersję, według której działają rekordy i strony. "
+                    "Po utworzeniu obiektu zapytaj użytkownika, czy opublikować, chyba że kazał to zrobić."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}, "note": {"type": "string"}},
+                    "required": ["id"],
+                },
+                handler=publish_object,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_query_records",
+                description=(
+                    "Rekordy obiektu (tylko odczyt, najwyżej 50 na stronę). filters: drzewo "
+                    '{"op": "and"|"or", "items": [{field, op, value} albo grupa]}, np. (A LUB B) I C, '
+                    "op warunku: eq, ne, gt, gte, lt, lte, contains. sort: klucz pola, desc: true/false."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "filters": {"type": ["object", "array"]},
+                        "sort": {"type": "string"},
+                        "desc": {"type": "boolean"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT},
+                        "offset": {"type": "integer", "minimum": 0},
+                    },
+                    "required": ["id"],
+                },
+                handler=query_records,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_save_record",
+                description=(
+                    "Dodaje rekord do obiektu (id obiektu, data = {klucz_pola: wartość}) albo aktualizuje "
+                    "istniejący (podaj record_id, zmieniasz tylko przesłane pola). Wartości są walidowane typem pola."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "record_id": {"type": "string"},
+                        "data": {"type": "object"},
+                    },
+                    "required": ["id", "data"],
+                },
+                handler=save_record,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_create_object",
+                description=(
+                    "Tworzy obiekt jako SZKIC (nazwa, pola). Klucze pól powstają z etykiet. Rekordy i strony "
+                    "zaczną go używać dopiero po builder_publish_object."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"spec": _SPEC},
+                    "required": ["spec"],
+                },
+                handler=create_object,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_update_object",
+                description=(
+                    "Zapisuje SZKIC obiektu po id (pełna definicja), opublikowana wersja działa dalej. Typ pola zmienisz tylko na zgodny, "
+                    "usunięte pole ukrywa dane, nie kasuje ich. Zachowaj klucze istniejących pól. Inny spec.key zmienia ApiName obiektu "
+                    "(pusty zostawia obecny), a pakiety i pliki stron z dawnym ApiName nadal trafiają w ten obiekt."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}, "spec": _SPEC},
+                    "required": ["id", "spec"],
+                },
+                handler=update_object,
+            ),
+        )
+    }

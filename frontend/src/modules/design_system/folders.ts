@@ -1,0 +1,47 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/shared/api";
+import type { AuditInfo } from "./AuthorLine";
+
+export interface FolderItem extends AuditInfo {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  owner_id?: string;
+  scope?: string;
+}
+
+/** Ścieżka folderu od korzenia („Rodzic / Dziecko”); pusta dla katalogu głównego. */
+export function folderPath(folders: FolderItem[], id: string | null | undefined): string {
+  return folderChain(folders, id)
+    .map((f) => f.name)
+    .join(" / ");
+}
+
+/** Foldery od korzenia do wskazanego (włącznie) — do breadcrumba. */
+export function folderChain(folders: FolderItem[], id: string | null | undefined): FolderItem[] {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const out: FolderItem[] = [];
+  const seen = new Set<string>();
+  for (let cur = id ? byId.get(id) : undefined; cur && !seen.has(cur.id); cur = cur.parent_id ? byId.get(cur.parent_id) : undefined) {
+    seen.add(cur.id);
+    out.unshift(cur);
+  }
+  return out;
+}
+
+/** Foldery jednego rodzaju zasobów (każdy rodzaj ma własne drzewo): agents | processes | skills | knowledge. */
+export function useFolders(scope: string) {
+  const [folders, setFolders] = useState<FolderItem[]>([]);
+  const reload = useCallback(
+    () =>
+      api<{ items: FolderItem[] }>(`/folders?scope=${scope}`).then(
+        (r) => setFolders(r.items),
+        () => setFolders([]),
+      ),
+    [scope],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { folders, reload };
+}

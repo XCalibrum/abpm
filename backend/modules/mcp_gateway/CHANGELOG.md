@@ -1,0 +1,21 @@
+# CHANGELOG — A08 mcp_gateway
+
+## 0.5.0 (2026-12-07)
+- `call_tool(server, name, arguments, gateway)`: ABPM sam wywołuje narzędzie zewnętrznego serwera (HTTP i stdio). `McpClientError` w publicznym API.
+
+## 0.4.0 — 2026-11-26
+- Import i eksport serwerów w formacie `mcpServers` (Claude Desktop, Claude Code, Cursor, VS Code `servers`, pojedynczy serwer). `interchange.parse/render`, `importer.preview/apply/export`.
+- `POST /api/mcp/servers/import/preview` (bez zapisu i uruchamiania), `POST /api/mcp/servers/import` (kolizje: pomiń, zastąp bez zmiany id, dodaj z sufiksem, stdio tylko z `confirm_commands`, jawny token z nagłówka trafia do nowego poświadczenia `bearer`), `GET /api/mcp/servers/export?ids=` (wartości `env` i nagłówki jako `${NAZWA}`). Audyt `mcp.import`, `mcp.export`.
+- `export_spec`/`import_spec` dla `abpm.mcp/1` (A24), `OutboundPolicy.precheck` (adres bez DNS) w core.
+
+## 0.3.0 — 2026-11-23
+- `Grant.user_id` / `issue(user_id=…)` (migracja `0030`): przepustka niesie inicjatora przebiegu; narzędzia zapisu Budowniczego (A21) działają z jego uprawnieniami. Stare przepustki: `None`.
+
+## 0.2.0 — 2026-11-23
+- `PUT /api/mcp/servers/{id}` — zmiana serwera (nazwa, polecenie/adres, poświadczenie; `env` pominięte = bez zmian) i od razu ponowne wczytanie narzędzi.
+
+## 0.1.0 — 2026-11-22
+- Serwer MCP ABPM (`POST /api/mcp`) z przepustkami uruchomień: agent widzi i woła tylko narzędzia z przepustki.
+- Narzędzia = włączone operacje usług (A07); nazwy ASCII `usluga__operacja`, odwołania po (usługa, operacja).
+- Rejestr zewnętrznych serwerów MCP (stdio/HTTP) z wykrywaniem narzędzi; zmienne środowiskowe szyfrowane.
+- `client_config` — wpis do `claude --mcp-config`; rejestr narzędzi wbudowanych (`BuiltinTool`).

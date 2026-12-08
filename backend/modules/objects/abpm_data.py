@@ -1,0 +1,135 @@
+"""„Dane z ABPM” dla agentów: narzędzia MCP ``objects_search`` i ``objects_get`` oraz opis obiektów w prompcie.
+
+Agent dostaje je, gdy któryś jego skill ma włączone ``abpm_data`` (wybrane obiekty albo wszystkie). Pola poufne są maskowane.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from modules import agents, mcp_gateway
+from modules.objects.models import ObjectDef, ObjectRecord
+from modules.objects.vectors import VectorIndex, public_data
+
+TOOLS = ("objects_search", "objects_get")
+
+
+def tools_for(spec: agents.ResolvedAgentSpec) -> list[str]:
+    return list(TOOLS) if spec.abpm_data.enabled else []
+
+
+async def _allowed(s: AsyncSession, spec: agents.ResolvedAgentSpec) -> list[ObjectDef]:
+    stmt = select(ObjectDef).where(ObjectDef.published_fields.is_not(None)).order_by(ObjectDef.name)
+    if spec.abpm_data.objects:
+        stmt = stmt.where(ObjectDef.id.in_(spec.abpm_data.objects))
+    return list(await s.scalars(stmt))
+
+
+async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: str) -> str:
+    """Opis dostępnych obiektów (nazwa i etykiety pól) do promptu systemowego."""
+    if not spec.abpm_data.enabled:
+        return ""
+    objs = await _allowed(s, spec)
+    if not objs:
+        return ""
+    lines = [
+        f"- {o.name}: "
+        + ", ".join(
+            f["label"] + (" (poufne)" if f.get("confidential") else "")
+            for f in o.published_fields or []
+            if not f.get("hidden")
+        )
+        for o in objs
+    ]
+    return (
+        "\n\n# Dane z ABPM\nMasz dostęp do rekordów obiektów firmy. Szukaj ich znaczeniowo przez `objects_search` "
+        "(pytanie słowami, opcjonalnie nazwa obiektu), a cały rekord pobieraj przez `objects_get`. Pola poufne są "
+        "ukryte jako [POUFNE]. Dostępne obiekty i ich pola:\n" + "\n".join(lines)
+    )
+
+
+async def _spec(s: AsyncSession, grant: mcp_gateway.Grant) -> agents.ResolvedAgentSpec | None:
+    if not grant.agent_id:
+        return None
+    agent = await agents.get(s, grant.agent_id)
+    spec = await agents.resolve(s, agents.AgentSpec.model_validate(agent.spec))
+    return spec if spec.abpm_data.enabled else None
+
+
+def _pick(objs: list[ObjectDef], name: str) -> list[ObjectDef]:
+    key = name.strip().lower()
+    return [o for o in objs if key in (o.id.lower(), o.name.lower(), (o.key or "").lower())]
+
+
+def builtins(
+    sessionmaker: async_sessionmaker[AsyncSession], index: VectorIndex
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def search_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        query = str(args.get("query", "")).strip()
+        if not query:
+            return "Podaj, czego szukasz (query)."
+        async with sessionmaker() as s:
+            spec = await _spec(s, grant)
+            if spec is None:
+                return "Ten agent nie ma włączonych danych z ABPM."
+            objs = await _allowed(s, spec)
+            if args.get("object"):
+                objs = _pick(objs, str(args["object"]))
+                if not objs:
+                    return (
+                        f"Brak dostępu do obiektu „{args['object']}” albo taki obiekt nie istnieje."
+                    )
+            try:
+                limit = int(args.get("limit", 5))
+            except (TypeError, ValueError):
+                limit = 5
+            hits = await index.search(s, query, [o.id for o in objs], limit)
+        return {"items": hits} if hits else "Nic nie pasuje. Zmień słowa albo wskaż inny obiekt."
+
+    async def get_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        record_id = str(args.get("record_id", "")).strip()
+        async with sessionmaker() as s:
+            spec = await _spec(s, grant)
+            if spec is None:
+                return "Ten agent nie ma włączonych danych z ABPM."
+            allowed = {o.id: o for o in await _allowed(s, spec)}
+            rec = await s.get(ObjectRecord, record_id) if record_id else None
+            if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
+                return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
+            obj = allowed[rec.object_id]
+            return {"object": obj.name, "record_id": rec.id, "data": public_data(obj, rec.data)}
+
+    return {
+        "objects_search": mcp_gateway.BuiltinTool(
+            name="objects_search",
+            description=(
+                "Wyszukiwanie znaczeniowe w rekordach obiektów ABPM (np. klienci, zamówienia). Zwraca najbliższe "
+                "rekordy z etykietami pól. Pola poufne są ukryte jako [POUFNE]."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Czego szukasz, słowami"},
+                    "object": {"type": "string", "description": "Nazwa obiektu (opcjonalnie)"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+                },
+                "required": ["query"],
+            },
+            handler=search_tool,
+            read_only=True,
+        ),
+        "objects_get": mcp_gateway.BuiltinTool(
+            name="objects_get",
+            description="Cały rekord obiektu ABPM po id (z objects_search), z etykietami pól.",
+            input_schema={
+                "type": "object",
+                "properties": {"record_id": {"type": "string"}},
+                "required": ["record_id"],
+            },
+            handler=get_tool,
+            read_only=True,
+        ),
+    }

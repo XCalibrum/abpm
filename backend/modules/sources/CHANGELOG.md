@@ -1,0 +1,29 @@
+# CHANGELOG: A27 sources
+
+## 0.8.0
+
+- Własne kategorie z opisem i wieloma wartościami, liczniki i filtr dokumentów, kategoryzacja w tle po zmianie kategorii, pełne położenie dokumentu.
+
+## 0.7.0
+- MCP: samo odświeżanie tylko przy wykrywaniu zmian na serwerze (lista zmian albo wersja elementu), inaczej ręcznie, także zbiorczo.
+
+## 0.6.0
+- Bez osobnego rodzaju Confluence: adres z poświadczeniem albo serwerem MCP. Przepis MCP niezależny od systemu, z przeglądaniem i wyborem elementów.
+
+## 0.5.0
+- Przeglądanie źródła i wybór pozycji (Confluence: przestrzenie i strony, katalog: foldery i pliki, adres: odnośniki z tego samego serwera). Ostrzeżenie o uciętej liście, limit stron Confluence 1000.
+
+## 0.4.0 (2026-12-07)
+- Kategorie dokumentów i sekcji (reguły, potem model), szum pomijany w wyszukiwaniu, filtry w `knowledge_search`, poprawka ręczna.
+- Odbiorcy treści z rolami użytkownika, `GET /api/knowledge-options`.
+
+## 0.3.0 (2026-12-07)
+- Dostęp przez serwer MCP: przepis na pobieranie układa agent systemowy (model proponuje wywołania, ABPM je wykonuje na wskazanych narzędziach odczytu), na co dzień przepis działa bez modelu. `POST /api/knowledge/{id}/recipe`.
+
+## 0.2.0 (2026-12-07)
+- Konektor `confluence` (REST): Cloud i Data Center, linki do stron z podstronami, wersje, pomijanie stron z ograniczeniami (także odziedziczonymi), odnośniki do sekcji.
+
+## 0.1.0 (2026-12-07)
+- Indeks źródeł wiedzy: pozycje (linki), dokumenty, sekcje wg nagłówków, fragmenty, FTS5 i wektory łączone rankingiem RRF.
+- Konektory `text`, `dir`, `url`. Sprawdzanie zmian co `config.check_minutes` w tle.
+- Narzędzia agenta `knowledge_search` i `knowledge_read`, fragment promptu, filtr odbiorców. Migracja `0059`.

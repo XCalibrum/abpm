@@ -1,0 +1,19 @@
+{
+  "id": "A07",
+  "name": "services",
+  "version": "0.10.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm modules/integration_api (catalog: import/CRUD/test/credential_usage, auth.py 1:1, pomocnicy client.py) + app/core/outbound.py 1:1",
+  "provides": [
+    "`ServiceGateway` (`call(svc_id, op_name, args, actor_type, actor_id, run_id)`, `test(svc)`, `http`) — w kontenerze jako `container.services`",
+    "`OperationDef` (`input_schema()`, schematy/przykłady odpowiedzi sukcesu i błędu, `read_only`, `enabled`), `ParamDef`, `import_definition(text, source_url)`",
+    "`get`, `search`, `to_dict`, `operations_of`, `credential_usage` (port A06; wszystkie środowiska), `ServiceCallError`, `CallResult`",
+    "Środowiska test/produkcja; usługa ręczna bez importu OpenAPI",
+    "Odpowiedź binarna (obraz, PDF) zapisana w A25, `body = {\"$file\": {id, name, content_type, size}}`",
+    "encja `Service` (Owned)",
+    "API (service.manage): POST /api/services/import/preview, GET/POST /api/services, GET/PATCH/DELETE /api/services/{id}, POST /api/services/{id}/test, CRUD /api/services/{id}/operations, POST /api/services/{id}/operations/{op}/call"
+  ],
+  "requires": ["A03", "A04", "A06", "A25", "core (outbound, errors, redaction, text)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/services"
+}

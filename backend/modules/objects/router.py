@@ -1,0 +1,301 @@
+"""API definicji obiektów (uprawnienie ``object.manage``)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import filter_expr
+from app.core.errors import Issue, ValidationFailed
+from app.core.filter_expr import FilterGroup
+from app.deps import db_session, get_container, page_params
+from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
+from modules.identity.deps import require
+from modules.objects import portable, records, service
+from modules.objects.models import ObjectDef
+from modules.objects.spec import ObjectSpec
+
+router = APIRouter(prefix="/objects", tags=["objects"], route_class=audited_route(ObjectDef))
+manage = require(Permission.OBJECT_MANAGE)
+
+
+@router.get("")
+async def list_objects(
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    folder_id: str | None = None,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    limit, offset = page_params(limit, offset, 100)
+    rows, total = await service.search(s, q[:100], limit, offset, folder_id)
+    return {"items": [service.summary(r) for r in rows], "total": total}
+
+
+@router.post("/import", status_code=201)
+async def import_object(
+    body: dict[str, Any], p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Nowy obiekt z pliku ``abpm.object/1`` (bez rekordów)."""
+    obj = await portable.import_object(s, p, body)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.post("", status_code=201)
+async def create_object(
+    body: ObjectSpec, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    obj = await service.create(s, p, body)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.get("/{object_id}/export")
+async def export_object(
+    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return portable.export_object(await service.get(s, object_id))
+
+
+settings_perm = require(Permission.SETTINGS_MANAGE)
+
+
+@router.get("/vector-index")
+async def vector_index_status(
+    request: Request, _: Principal = Depends(settings_perm), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Stan indeksu „Dane z ABPM”: rekordy, wpisy, wpisy z wektorem, ostatnia zmiana, ostatni błąd osadzeń."""
+    return await get_container(request).vectors.status(s)
+
+
+@router.post("/vector-index/rebuild")
+async def vector_index_rebuild(
+    request: Request, _: Principal = Depends(settings_perm), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Przebudowa indeksu od zera (np. po zmianie modelu osadzeń)."""
+    index = get_container(request).vectors
+    await s.close()
+    await index.rebuild()
+    async with index.sessionmaker() as fresh:
+        return await index.status(fresh)
+
+
+@router.get("/{object_id}")
+async def get_object(
+    object_id: str,
+    live: bool = False,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Szkic pól (edytor) albo, z ``live=true``, opublikowane pola (wprowadzanie i przeglądanie rekordów)."""
+    obj = await service.get(s, object_id)
+    if not live:
+        return service.to_dict(obj)
+    return {**service.to_dict(obj), "fields": service.to_dict(service.live(obj))["fields"]}
+
+
+@router.patch("/{object_id}/meta")
+async def object_meta(
+    object_id: str,
+    body: FolderMeta,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Folder obiektu (przeciągnięcie kafelka)."""
+    item = await service.get(s, object_id)
+    await move_to_folder(s, p, item, body)
+    await s.commit()
+    return service.to_dict(item)
+
+
+@router.put("/{object_id}")
+async def update_object(
+    object_id: str,
+    body: ObjectSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.update(s, p, object_id, body)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.delete("/{object_id}", status_code=204)
+async def delete_object(
+    object_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await service.delete(s, p, object_id)
+    await s.commit()
+
+
+publish_perm = manage
+
+
+class PublishIn(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/{object_id}/publish")
+async def publish_object(
+    object_id: str,
+    body: PublishIn,
+    p: Principal = Depends(publish_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.publish(s, p, object_id, body.note)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.post("/{object_id}/versions/{version}/restore")
+async def restore_object_version(
+    object_id: str,
+    version: int,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.restore(s, p, object_id, version)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.post("/{object_id}/discard-draft")
+async def discard_object_draft(
+    object_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    obj = await service.discard_draft(s, p, object_id)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.get("/{object_id}/versions")
+async def list_versions(
+    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    obj = await service.get(s, object_id)
+    rows = await service.versions(s, object_id)
+    return {
+        "published_version": obj.published_version,
+        "items": [
+            {
+                "version": v.version,
+                "note": v.note,
+                "fields": v.fields,
+                "created_at": v.created_at.isoformat(),
+            }
+            for v in rows
+        ],
+    }
+
+
+class RecordIn(BaseModel):
+    data: dict[str, Any]
+
+
+def _filters(raw: str) -> FilterGroup | None:
+    """Filtr jako JSON w parametrze zapytania: drzewo ``{"op":"and","items":[{"field","op","value"}, {"op":"or",...}]}``
+    albo dawna lista ``[{"field":"segment","op":"eq","value":"A","group":0}]``."""
+    if not raw:
+        return None
+    try:
+        return filter_expr.parse(json.loads(raw))
+    except (ValueError, TypeError):
+        raise ValidationFailed(
+            "Popraw filtr.",
+            [Issue("objects.bad_filter", "Filtr ma niepoprawny format.", "filters")],
+        ) from None
+
+
+@router.get("/{object_id}/records")
+async def list_records(
+    object_id: str,
+    filters: str = "",
+    sort: str = "",
+    desc: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.get_live(s, object_id)
+    limit, offset = page_params(limit, offset, 200)
+    rows, total = await records.query_records(
+        s, obj, filters=_filters(filters), sort=sort or None, desc=desc, limit=limit, offset=offset
+    )
+    return {
+        "items": [records.record_dict(r) for r in rows],
+        "total": total,
+        "refs": await records.labels_for(s, obj, rows),
+    }
+
+
+@router.get("/{object_id}/records.csv")
+async def export_records(
+    object_id: str,
+    filters: str = "",
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    obj = await service.get_live(s, object_id)
+    text, truncated = await records.export_csv(s, obj, _filters(filters))
+    headers = {"Content-Disposition": f'attachment; filename="{obj.key}.csv"'}
+    if truncated:
+        headers["X-Export-Truncated"] = "1"
+    return Response(text, media_type="text/csv; charset=utf-8", headers=headers)
+
+
+@router.post("/{object_id}/records", status_code=201)
+async def create_record(
+    object_id: str,
+    body: RecordIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.get_live(s, object_id)
+    rec = await records.create_record(s, obj, body.data, created_by=p.user_id)
+    await s.commit()
+    return records.record_dict(rec)
+
+
+@router.get("/{object_id}/records/{record_id}")
+async def get_record(
+    object_id: str,
+    record_id: str,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.get_live(s, object_id)
+    rec = await records.get_record(s, obj, record_id)
+    return {**records.record_dict(rec), "refs": await records.labels_for(s, obj, [rec])}
+
+
+@router.put("/{object_id}/records/{record_id}")
+async def update_record(
+    object_id: str,
+    record_id: str,
+    body: RecordIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.get_live(s, object_id)
+    rec = await records.update_record(s, obj, record_id, body.data, actor_id=p.user_id)
+    await s.commit()
+    return records.record_dict(rec)
+
+
+@router.delete("/{object_id}/records/{record_id}", status_code=204)
+async def delete_record(
+    object_id: str,
+    record_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    obj = await service.get_live(s, object_id)
+    await records.delete_record(s, obj, record_id, actor_id=p.user_id)
+    await s.commit()

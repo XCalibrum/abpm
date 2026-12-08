@@ -1,0 +1,142 @@
+import type { AvatarColor } from "@/modules/agents/agentsApi";
+import type { Form } from "@/modules/forms";
+
+/** Wynik kroku „Podgląd i akceptacja” (lista; szczegóły mają jeszcze formularz, wartości i źródła pól). */
+export interface ResultItem {
+  id: string;
+  run_id: string;
+  step_id: string;
+  process_name: string;
+  title: string;
+  /** opis od AI: tytuł rozpoznawczy, krótki opis i najważniejsze informacje (puste, gdy AI jeszcze nie skończyła) */
+  headline?: string;
+  summary?: string;
+  highlights?: { label: string; value: string }[];
+  created_at: string;
+  read: boolean;
+  /** status do filtrowania (np. Zaakceptowane) i rekord, do którego należy wynik */
+  status?: string;
+  subject?: { object: string; key: string; value: string } | null;
+}
+
+export interface ResultSource {
+  key: string;
+  label: string;
+  source: "manual" | "step" | "const" | "system" | "input";
+  part: string;
+  step_id: string;
+  step_title: string;
+}
+
+export interface ResultDetail extends ResultItem {
+  form: Form;
+  values: Record<string, unknown>;
+  sources: ResultSource[];
+}
+
+export type RunStatus = "running" | "waiting_human" | "waiting_time" | "succeeded" | "failed" | "cancelled";
+export const OPEN: RunStatus[] = ["running", "waiting_human", "waiting_time"];
+
+export interface RunSummary {
+  id: string;
+  process_id: string | null;
+  process_version: number;
+  name: string;
+  status: RunStatus;
+  current_step: string | null;
+  current_title: string | null;
+  input: string;
+  summary: string;
+  /** skąd start: ręcznie, z rozmowy, zdarzenie, harmonogram, formularz zewnętrzny, podproces */
+  source?: { kind: string; label: string };
+  error: string | null;
+  /** sprawa asystenta napraw czeka na decyzję człowieka */
+  repair?: { case: string } | null;
+  wake_at: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** Zdarzenie z uruchomienia agenta (`GET /runs/:id`). */
+export interface AgentEvent {
+  seq: number;
+  kind: string;
+  data: Record<string, unknown>;
+}
+
+export interface RunArtifact {
+  id: string;
+  kind: "file" | "link";
+  name: string;
+  location: string;
+  size: number | null;
+}
+
+export type StepStatus = "running" | "waiting" | "done" | "rejected" | "failed";
+/** Metryki wykonania; `null` = dostawca nie podał (to nie zero). Widoczne tylko w widoku zaawansowanym. */
+export interface RunMetrics {
+  duration_ms?: number | null;
+  wait_ms?: number | null;
+  num_turns?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_read_tokens?: number | null;
+  cache_write_tokens?: number | null;
+  cost_usd?: number | null;
+  tool_calls?: number | null;
+  tool_errors?: number | null;
+  model?: string | null;
+  runtime?: string | null;
+}
+
+export interface RunStep {
+  id: string;
+  step_id: string;
+  title: string;
+  kind: "task" | "manual" | "gate" | "wait" | "end";
+  status: StepStatus;
+  output: string;
+  note: string;
+  agent_run_id: string | null;
+  metrics?: RunMetrics;
+  agent: { id: string; name: string; avatar: { color: AvatarColor; variant: number } } | null;
+  artifacts: RunArtifact[];
+  started_at: string;
+  finished_at: string | null;
+}
+
+export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process";
+export interface HumanTask {
+  id: string;
+  run_id: string;
+  step_id: string;
+  kind: TaskKind;
+  title: string;
+  body: string;
+  form: Form | null;
+  /** podgląd i akceptacja: wartości wypełnione z procesu i pola wymagające decyzji człowieka */
+  prefill?: Record<string, unknown> | null;
+  undecided?: string[] | null;
+  final: boolean;
+  /** podgląd: czy można odrzucić (brak = tak) */
+  allow_reject?: boolean;
+  status: "open" | "done" | "cancelled";
+  created_at: string;
+}
+
+export interface RunDetail extends RunSummary {
+  steps: RunStep[];
+  tasks: HumanTask[];
+  result: string;
+  metrics?: RunMetrics;
+  handled_error: { step: string; title: string; message: string } | null;
+}
+
+export interface CompleteBody {
+  decision?: "approve" | "reject";
+  text?: string;
+  values?: Record<string, unknown>;
+}
+
+/** Ile milisekund odświeżać widok trwającego przebiegu. */
+export const POLL_MS = 2500;

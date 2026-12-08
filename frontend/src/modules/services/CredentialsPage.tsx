@@ -1,0 +1,148 @@
+import { KeyRound, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Button, ConfirmDialog, FolderView, FormPage, IconField, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
+import type { Credential } from "./credentialKinds";
+
+const BASE = "/config/credentials";
+
+export function CredentialsPage() {
+  const t = useT();
+  return (
+    <FolderView<Credential>
+      base={BASE}
+      scope="credentials"
+      visibility={false}
+      title={t("nav.credentials")}
+      emptyIcon={KeyRound}
+      emptyText={t("empty.credentials")}
+      searchLabel={t("cred.search")}
+      newItem={{ to: `${BASE}/new`, label: t("cred.add") }}
+      fetchItems={() => api<Page<Credential>>("/credentials?limit=100").then((r) => r.items)}
+      idOf={(c) => c.id}
+      nameOf={(c) => c.name}
+      folderOf={(c) => c.folder_id}
+      metaPath={(c) => `/credentials/${c.id}`}
+      renderTile={(c, { dnd, reload, fail }) => (
+        <Tile
+          to={`${BASE}/${c.id}`}
+          mark={<TileIcon icon={KeyRound} of={{ kind: "credential", id: c.id }} />}
+          title={c.name}
+          subtitle={t(`cred.kind.${c.kind}`)}
+          dnd={dnd}
+          audit={c}
+          actionCount={2}
+          action={<TileActions editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
+          meta={[
+            <span key="usage" title={c.used_by?.join(", ") || t("cred.unused")}>
+              {c.used_by?.length ? `${t("cred.used_by")}: ${c.used_by.join(", ")}` : t("cred.unused")}
+            </span>,
+          ]}
+        />
+      )}
+    />
+  );
+}
+
+/** Dodanie (`/new`) albo zmiana poświadczenia — podwidok z breadcrumbem. */
+export function CredentialFormPage() {
+  const t = useT();
+  const { credentialId } = useParams();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const editing = credentialId !== undefined && credentialId !== "new";
+  const [original, setOriginal] = useState<Credential | null>(null);
+  const [draft, setDraft] = useState<CredentialDraft>(emptyDraft());
+  const [issues, setIssues] = useState<ApiIssue[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    api<Credential>(`/credentials/${credentialId}`).then(
+      (c) => {
+        setOriginal(c);
+        setDraft({ name: c.name, kind: c.kind, values: { ...c.meta } });
+      },
+      (e: unknown) => setErrors([humanMessage(e)]),
+    );
+  }, [editing, credentialId]);
+
+  const folder = params.get("folder") ?? original?.folder_id ?? null;
+  const back = folder ? `${BASE}?folder=${folder}` : BASE;
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const { secret, meta } = toPayload(draft);
+      if (!editing) {
+        const created = await api<Credential>("/credentials", { method: "POST", body: { name: draft.name, kind: draft.kind, secret, meta } });
+        if (folder) await api(`/credentials/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+      } else if (original) {
+        if (draft.name.trim() !== original.name) await api(`/credentials/${original.id}`, { method: "PATCH", body: { name: draft.name } });
+        const metaKeys = new Set([...Object.keys(meta), ...Object.keys(original.meta)]);
+        const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
+        if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
+          await api(`/credentials/${original.id}/secret`, { method: "PUT", body: { secret, meta, kind: draft.kind } });
+        }
+      }
+      navigate(back, { replace: true });
+    } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
+      setErrors(e instanceof ApiError && e.issues.length ? [] : [humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!original) return;
+    try {
+      await api(`/credentials/${original.id}`, { method: "DELETE" });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+      setDeleting(false);
+    }
+  };
+
+  const title = editing ? (original?.name ?? "…") : t("cred.add");
+  return (
+    <FormPage
+      title={title}
+      audit={original ?? undefined}
+      crumbs={[{ label: t("nav.credentials"), to: BASE }]}
+      cancelTo={back}
+      onSubmit={submit}
+      busy={busy}
+      errors={errors}
+      extraActions={
+        original && (
+          <Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
+            <Trash2 size={14} aria-hidden />
+          </Button>
+        )
+      }
+    >
+      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} />}
+      {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
+      {editing && original && (
+        <p className="text-sm text-muted">
+          <strong>{t("cred.used_by")}: </strong>
+          {original.used_by?.length ? original.used_by.join(", ") : t("cred.unused")}
+        </p>
+      )}
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t("cred.delete_title")}
+        message={t("cred.delete_confirm", { name: original?.name ?? "" })}
+        confirmLabel={t("common.delete")}
+        onConfirm={remove}
+      />
+    </FormPage>
+  );
+}

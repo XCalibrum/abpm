@@ -1,0 +1,25 @@
+"""A15 — silnik procesów (przebieg krok po kroku, agenci, człowiek, czas). Publiczne API modułu."""
+
+from modules.engine import history
+from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
+from modules.engine.service import (
+    MAX_REPAIR_RESUMES,
+    Engine,
+    detail,
+    list_runs,
+    system_actor,
+    to_dict,
+)
+
+__all__ = [
+    "MAX_REPAIR_RESUMES",
+    "OPEN_STATUSES",
+    "Engine",
+    "ProcessRun",
+    "StepRun",
+    "detail",
+    "history",
+    "list_runs",
+    "system_actor",
+    "to_dict",
+]

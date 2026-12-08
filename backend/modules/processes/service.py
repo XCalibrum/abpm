@@ -1,0 +1,569 @@
+"""Katalog procesów: szkic i publikacja, uwagi do grafu, wersje, porównanie, duplikowanie."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import filter_expr
+from app.core.errors import Conflict, DomainError, Issue, NotFound
+from modules import agents, audit, objects
+from modules.identity import Principal, access, library
+from modules.processes.diff import diff_specs
+from modules.processes.models import Process, ProcessVersion
+from modules.processes.spec import ProcessSpec
+from modules.processes.validation import validate
+
+COPY_SUFFIX = " (kopia)"
+
+
+async def _agents(s: AsyncSession, spec: ProcessSpec) -> dict[str, agents.Agent]:
+    ids = spec.agent_ids()
+    if not ids:
+        return {}
+    return {a.id: a for a in await s.scalars(select(agents.Agent).where(agents.Agent.id.in_(ids)))}
+
+
+async def _callees(s: AsyncSession, process_ids: list[str]) -> dict[str, list[str]]:
+    """Dla procesów: identyfikatory podprocesów wołanych z ich definicji."""
+    out: dict[str, list[str]] = {}
+    for p in await s.scalars(select(Process).where(Process.id.in_(process_ids))):
+        out[p.id] = [
+            st["process_id"]
+            for st in (p.spec or {}).get("steps", [])
+            if st.get("kind") == "subprocess" and st.get("process_id")
+        ]
+    return out
+
+
+async def _subprocess_issues(
+    s: AsyncSession, spec: ProcessSpec, process_id: str | None
+) -> list[Issue]:
+    """Podproces: musi istnieć, nie może wołać samego siebie ani tworzyć cyklu procesów."""
+    found: list[Issue] = []
+    calls = {i: st for i, st in enumerate(spec.steps) if st.kind == "subprocess" and st.process_id}
+    if not calls:
+        return found
+    graph: dict[str, list[str]] = {}
+    frontier = {st.process_id for st in calls.values() if st.process_id}
+    visited: set[str] = set()
+    while frontier:
+        visited |= frontier
+        found_now = await _callees(s, list(frontier))
+        graph.update(found_now)
+        frontier = {c for cs in found_now.values() for c in cs} - visited
+
+    def reaches(start: str, goal: str, seen: set[str]) -> bool:
+        if start == goal:
+            return True
+        if start in seen:
+            return False
+        seen.add(start)
+        return any(reaches(n, goal, seen) for n in graph.get(start, []))
+
+    for i, st in calls.items():
+        pid = st.process_id or ""
+        path, params = f"steps.{i}.process_id", {"step": st.id}
+        if process_id and pid == process_id:
+            found.append(
+                Issue(
+                    "processes.subprocess_self",
+                    "Proces nie może uruchamiać samego siebie.",
+                    path,
+                    params,
+                )
+            )
+        elif pid not in graph:
+            found.append(
+                Issue(
+                    "processes.subprocess_gone",
+                    "Wybrany proces nie istnieje — wskaż inny.",
+                    path,
+                    params,
+                )
+            )
+        elif (target := await s.get(Process, pid)) is not None and target.published_version is None:
+            found.append(
+                Issue(
+                    "processes.subprocess_unpublished",
+                    f"Podproces „{target.name}” nie jest opublikowany — opublikuj go najpierw.",
+                    path,
+                    params,
+                )
+            )
+        elif process_id and reaches(pid, process_id, set()):
+            found.append(
+                Issue(
+                    "processes.subprocess_cycle",
+                    "Ten podproces uruchamia (pośrednio) proces nadrzędny — powstałaby pętla.",
+                    path,
+                    params,
+                )
+            )
+    return found
+
+
+async def issues(s: AsyncSession, spec: ProcessSpec, process_id: str | None = None) -> list[Issue]:
+    """Wszystko, co blokuje uruchomienie: graf + agenci, których już nie ma + poprawne podprocesy."""
+    known = await _agents(s, spec)
+    missing = [
+        Issue(
+            "processes.agent_missing",
+            f"Agent poola „{p.name or p.id}” nie istnieje — wybierz innego.",
+            f"pools.{i}.agent_id",
+            {"pool": p.id},
+        )
+        for i, p in enumerate(spec.pools)
+        if p.agent_id and p.agent_id not in known
+    ]
+    return (
+        missing
+        + validate(spec)
+        + await _subprocess_issues(s, spec, process_id)
+        + await _error_process_issues(s, spec, process_id)
+        + await _subprocess_param_issues(s, spec)
+        + await _match_field_issues(s, spec)
+    )
+
+
+async def _match_field_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:
+    """Reguły dopasowania rekordu szukają tylko po polach obiektu, które istnieją i są unikalne albo filtrowalne."""
+    found: list[Issue] = []
+    for i, st in enumerate(spec.steps):
+        if st.kind != "object_save" or st.record_mode != "upsert" or not st.record_match:
+            continue
+        if not st.object_id:
+            continue  # brak obiektu zgłasza walidacja grafu
+        try:
+            obj = await objects.get_live(s, st.object_id)
+        except DomainError:
+            continue  # obiekt usunięty albo szkic: zgłasza to zapis kroku
+        fields = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
+        for n, rule in enumerate(st.record_match):
+            for c in filter_expr.conditions(rule.filters):
+                f = fields.get(c.field)
+                if c.field and (f is None or not (f.get("unique") or f.get("filterable"))):
+                    found.append(
+                        Issue(
+                            "processes.object_match_field",
+                            f"Reguła {n + 1} w kroku „{st.title}” szuka po polu „{c.field}”, "
+                            "którego obiekt nie ma albo które nie jest unikalne ani filtrowalne.",
+                            f"steps.{i}.record_match.{n}",
+                            {"step": st.id},
+                        )
+                    )
+    return found
+
+
+async def _subprocess_param_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:
+    """Parametry podprocesu: wymagane mają źródło albo jest polecenie dla AI, mapowanie zgadza się z ``inputs``."""
+    found: list[Issue] = []
+    for i, st in enumerate(spec.steps):
+        if st.kind != "subprocess" or not st.process_id:
+            continue
+        target = await s.get(Process, st.process_id)
+        if target is None or target.published_version is None:
+            continue  # brak albo szkic zgłasza ``_subprocess_issues``
+        child = await published_spec(s, target)
+        fields = {f.key: f for f in child.inputs.input_fields()}
+        path, params = f"steps.{i}.param_map", {"step": st.id}
+        stale = sorted(k for k in st.param_map if k not in fields)
+        if stale:
+            found.append(
+                Issue(
+                    "processes.subprocess_params_changed",
+                    f"Podproces „{target.name}” nie ma już parametrów: {', '.join(stale)}. "
+                    "Popraw parametry w kroku.",
+                    path,
+                    params,
+                )
+            )
+        if st.param_prompt.strip():
+            continue
+        missing = [
+            f.label for k, f in fields.items() if f.required and not st.param_map.get(k, "").strip()
+        ]
+        if missing:
+            found.append(
+                Issue(
+                    "processes.subprocess_params_missing",
+                    f"Podaj wartości wymaganych parametrów podprocesu „{target.name}”: "
+                    f"{', '.join(missing)}, albo napisz polecenie dla AI.",
+                    path,
+                    params,
+                )
+            )
+    return found
+
+
+async def _error_process_issues(
+    s: AsyncSession, spec: ProcessSpec, process_id: str | None
+) -> list[Issue]:
+    """Własny proces obsługi błędów: istniejący, opublikowany i inny niż ten proces."""
+    pid = spec.error_process_id
+    if spec.error_handling != "process" or not pid:
+        return []
+    path = "error_process_id"
+    if process_id and pid == process_id:
+        return [
+            Issue(
+                "processes.error_process_self",
+                "Proces nie może obsługiwać własnych błędów. Wybierz inny proces.",
+                path,
+                {},
+            )
+        ]
+    target = await s.get(Process, pid)
+    if target is None:
+        return [
+            Issue(
+                "processes.error_process_gone",
+                "Proces obsługi błędów nie istnieje. Wskaż inny.",
+                path,
+                {},
+            )
+        ]
+    if target.published_version is None:
+        return [
+            Issue(
+                "processes.error_process_unpublished",
+                f"Proces obsługi błędów „{target.name}” nie jest opublikowany. Opublikuj go najpierw.",
+                path,
+                {},
+            )
+        ]
+    return []
+
+
+async def _check_name(s: AsyncSession, name: str, except_id: str | None = None) -> None:
+    stmt = select(Process.id).where(func.lower(Process.name) == name.lower())
+    if except_id:
+        stmt = stmt.where(Process.id != except_id)
+    if await s.scalar(stmt):
+        raise Conflict("processes.exists", "Proces o tej nazwie już istnieje.")
+
+
+def _audit(s: AsyncSession, actor: Principal, action: str, p: Process, **data: Any) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="process",
+        target_id=p.id,
+        data={"name": p.name, **data},
+    )
+
+
+async def create(s: AsyncSession, actor: Principal, spec: ProcessSpec) -> Process:
+    """Nowy proces to szkic bez wersji: dopiero „Opublikuj” tworzy wersję, według której działają przebiegi."""
+    await _check_name(s, spec.name)
+    process = Process(name=spec.name, spec=spec.model_dump(), owner_id=actor.user_id, version=0)
+    s.add(process)
+    await s.flush()
+    _audit(s, actor, "process.create", process)
+    return process
+
+
+async def get(s: AsyncSession, process_id: str) -> Process:
+    process = await s.get(Process, process_id)
+    if process is None:
+        raise NotFound("proces", process_id)
+    return process
+
+
+async def update(s: AsyncSession, actor: Principal, process_id: str, spec: ProcessSpec) -> Process:
+    """Zapis zmienia tylko szkic. Opublikowana wersja (i działające przebiegi) zostaje bez zmian."""
+    process = await get(s, process_id)
+    await _check_name(s, spec.name, process.id)
+    data = spec.model_dump()
+    if data == process.spec:
+        return process  # bez zmian
+    process.name, process.spec = spec.name, data
+    _audit(s, actor, "process.update", process)
+    return process
+
+
+async def duplicate(s: AsyncSession, actor: Principal, process_id: str) -> Process:
+    source = await get(s, process_id)
+    spec = ProcessSpec.model_validate(source.spec)
+    base = spec.name[: 120 - len(COPY_SUFFIX) - 3] + COPY_SUFFIX
+    name, n = base, 2
+    while await s.scalar(select(Process.id).where(func.lower(Process.name) == name.lower())):
+        name, n = f"{base} {n}", n + 1
+    return await create(s, actor, spec.model_copy(update={"name": name}))
+
+
+async def delete(s: AsyncSession, actor: Principal, process_id: str) -> None:
+    process = await get(s, process_id)
+    await s.delete(process)
+    _audit(s, actor, "process.delete", process)
+
+
+async def list_processes(
+    s: AsyncSession, actor: Principal | None = None, **filters: Any
+) -> list[Process]:
+    """Lista procesów; z ``actor`` — tylko widoczne dla niego (z filtrami scope/folder_id/tag/q)."""
+    stmt = select(Process).order_by(func.lower(Process.name))
+    if actor is not None:
+        stmt = library.apply_filters(stmt, Process, actor, **filters)
+    return list(await s.scalars(stmt))
+
+
+async def get_for(
+    s: AsyncSession, actor: Principal, process_id: str, *, edit: bool = False
+) -> Process:
+    """Proces z kontrolą dostępu: cudzy prywatny = 404, cudzy publiczny do edycji = 403."""
+    process = await get(s, process_id)
+    (access.ensure_edit if edit else access.ensure_view)(actor, process, "proces")
+    return process
+
+
+async def publish_issues(s: AsyncSession, process: Process) -> list[Issue]:
+    """Publiczny proces działa tylko z publicznymi agentami i podprocesami — inaczej inni nie mogliby go uruchomić."""
+    spec = ProcessSpec.model_validate(process.spec)
+    found: list[Issue] = []
+    for agent in (await _agents(s, spec)).values():
+        if agent.visibility != "public":
+            found.append(
+                Issue(
+                    "processes.publish_agent",
+                    f"Agent „{agent.name}” jest prywatny — opublikuj go albo wybierz innego.",
+                    "pools",
+                    {"agent": agent.id},
+                )
+            )
+    sub_ids = [st.process_id for st in spec.steps if st.kind == "subprocess" and st.process_id]
+    for pid in dict.fromkeys(sub_ids):
+        sub = await s.get(Process, pid)
+        if sub is not None and sub.visibility != "public":
+            found.append(
+                Issue(
+                    "processes.publish_subprocess",
+                    f"Podproces „{sub.name}” jest prywatny — opublikuj go najpierw.",
+                    "steps",
+                    {"process": sub.id},
+                )
+            )
+    return found
+
+
+async def versions(s: AsyncSession, process_id: str) -> list[ProcessVersion]:
+    await get(s, process_id)
+    rows = await s.scalars(
+        select(ProcessVersion)
+        .where(ProcessVersion.process_id == process_id)
+        .order_by(ProcessVersion.version.desc())
+    )
+    return list(rows)
+
+
+async def get_version(s: AsyncSession, process_id: str, version: int) -> ProcessSpec:
+    return ProcessSpec.model_validate((await _version_row(s, process_id, version)).spec)
+
+
+async def _version_row(s: AsyncSession, process_id: str, version: int) -> ProcessVersion:
+    row = await s.scalar(
+        select(ProcessVersion).where(
+            ProcessVersion.process_id == process_id, ProcessVersion.version == version
+        )
+    )
+    if row is None:
+        raise NotFound("wersja procesu", f"{process_id}@{version}")
+    return row
+
+
+async def version_detail(s: AsyncSession, process_id: str, version: int) -> dict[str, Any]:
+    row = await _version_row(s, process_id, version)
+    return {**_version_out(row), "spec": row.spec}
+
+
+def _version_out(v: ProcessVersion) -> dict[str, Any]:
+    return {
+        "version": v.version,
+        "note": v.note,
+        "created_at": v.created_at.isoformat(),
+        "created_by": v.created_by,
+    }
+
+
+async def _published_row(s: AsyncSession, process: Process) -> ProcessVersion | None:
+    if process.published_version is None:
+        return None
+    return await s.scalar(
+        select(ProcessVersion).where(
+            ProcessVersion.process_id == process.id,
+            ProcessVersion.version == process.published_version,
+        )
+    )
+
+
+async def published_spec(s: AsyncSession, process: Process) -> ProcessSpec:
+    """Definicja, według której działa proces (przebiegi, wyzwalacze, podprocesy). Jedyny punkt tej zasady.
+    Proces bez publikacji nie startuje (409)."""
+    row = await _published_row(s, process)
+    if row is None:
+        raise DomainError(
+            "processes.not_published",
+            "Ten proces nie jest opublikowany. Otwórz go w edytorze i użyj „Opublikuj”.",
+            status_code=409,
+        )
+    return ProcessSpec.model_validate(row.spec)
+
+
+async def published_specs(s: AsyncSession) -> list[tuple[Process, dict[str, Any]]]:
+    """Wszystkie opublikowane procesy z ich opublikowaną definicją (JSON), jednym zapytaniem. Dla wyzwalaczy
+    i formularzy publicznych, które nie mogą widzieć szkicu."""
+    rows = await s.execute(
+        select(Process, ProcessVersion.spec)
+        .join(
+            ProcessVersion,
+            (ProcessVersion.process_id == Process.id)
+            & (ProcessVersion.version == Process.published_version),
+        )
+        .order_by(Process.name)
+    )
+    return [(p, dict(spec or {})) for p, spec in rows.all()]
+
+
+async def has_unpublished_changes(s: AsyncSession, process: Process) -> bool:
+    row = await _published_row(s, process)
+    return row is None or row.spec != process.spec
+
+
+async def publish(s: AsyncSession, actor: Principal, process_id: str, note: str = "") -> Process:
+    """Szkic staje się nową wersją opublikowaną. Odmowa 422, gdy proces ma uwagi grafu (``ready=false``)."""
+    process = await get(s, process_id)
+    spec = ProcessSpec.model_validate(process.spec)
+    found = await issues(s, spec, process.id)
+    if found:
+        raise DomainError(
+            "processes.not_ready",
+            "Proces ma uwagi do poprawy, więc nie można go opublikować.",
+            issues=found,
+            status_code=422,
+        )
+    if not await has_unpublished_changes(s, process):
+        raise Conflict(
+            "processes.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji."
+        )
+    process.version += 1
+    process.published_version = process.version
+    s.add(
+        ProcessVersion(
+            process_id=process.id,
+            version=process.version,
+            spec=process.spec,
+            created_by=actor.user_id,
+            note=note.strip()[:500],
+        )
+    )
+    _audit(s, actor, "process.publish", process, version=process.version)
+    return process
+
+
+async def restore(s: AsyncSession, actor: Principal, process_id: str, version: int) -> Process:
+    """Kopiuje definicję wersji do szkicu. Niczego nie publikuje."""
+    process = await get(s, process_id)
+    spec = await get_version(s, process_id, version)
+    await _check_name(s, spec.name, process.id)
+    process.name, process.spec = spec.name, spec.model_dump()
+    _audit(s, actor, "process.restore", process, from_version=version)
+    return process
+
+
+async def discard_draft(s: AsyncSession, actor: Principal, process_id: str) -> Process:
+    """Szkic wraca do wersji opublikowanej."""
+    process = await get(s, process_id)
+    row = await _published_row(s, process)
+    if row is None:
+        raise Conflict(
+            "processes.not_published", "Proces nie ma opublikowanej wersji, do której można wrócić."
+        )
+    await _check_name(s, str(row.spec.get("name", process.name)), process.id)
+    process.name, process.spec = str(row.spec.get("name", process.name)), dict(row.spec)
+    _audit(s, actor, "process.discard_draft", process, version=row.version)
+    return process
+
+
+async def diff(
+    s: AsyncSession, process_id: str, from_version: int | None, to_version: int | None
+) -> dict[str, Any]:
+    """Zmiany między wersjami. ``None`` oznacza szkic (aktualną definicję)."""
+    process = await get(s, process_id)
+
+    async def spec_of(version: int | None) -> dict[str, Any]:
+        if version is None:
+            return dict(process.spec)
+        return dict((await _version_row(s, process_id, version)).spec)
+
+    return {
+        "from": from_version,
+        "to": to_version,
+        **diff_specs(await spec_of(from_version), await spec_of(to_version)),
+    }
+
+
+async def using_agent(s: AsyncSession, agent_id: str) -> list[str]:
+    """Nazwy procesów, których poole wskazują agenta (np. ostrzeżenie przed usunięciem)."""
+    return [
+        p.name
+        for p in await list_processes(s)
+        if agent_id in ProcessSpec.model_validate(p.spec).agent_ids()
+    ]
+
+
+def _pool_out(spec: ProcessSpec, known: dict[str, agents.Agent]) -> list[dict[str, Any]]:
+    out = []
+    for p in spec.pools:
+        agent = known.get(p.agent_id) if p.agent_id else None
+        avatar = agents.AgentSpec.model_validate(agent.spec).avatar.model_dump() if agent else None
+        out.append(
+            {
+                "id": p.id,
+                "name": p.name or (agent.name if agent else ""),
+                "agent_id": p.agent_id,
+                "agent_name": agent.name if agent else None,
+                "avatar": avatar,
+                "system": p.system,
+                "error": p.error,
+                "missing": not p.system and agent is None,
+            }
+        )
+    return out
+
+
+async def _out(s: AsyncSession, process: Process, *, full: bool) -> dict[str, Any]:
+    spec = ProcessSpec.model_validate(process.spec)
+    found = await issues(s, spec, process.id)
+    out: dict[str, Any] = {
+        **access.classification(process),
+        "id": process.id,
+        "name": spec.name,
+        "description": spec.description,
+        "pools": _pool_out(spec, await _agents(s, spec)),
+        "step_count": len([st for st in spec.steps if st.kind != "end"]),
+        #: rodzaj startu (``process`` = proces pomocniczy, bez ręcznego uruchamiania)
+        "trigger_kind": spec.trigger.kind,
+        "ready": not found,
+        "issue_count": len(found),
+        "version": process.version,
+        "published_version": process.published_version,
+        "has_unpublished_changes": await has_unpublished_changes(s, process),
+        "updated_at": process.updated_at.isoformat(),
+    }
+    if full:
+        out["spec"] = spec.model_dump()
+        out["issues"] = [i.to_dict() for i in found]
+    return out
+
+
+async def summary(s: AsyncSession, process: Process) -> dict[str, Any]:
+    return await _out(s, process, full=False)
+
+
+async def detail(s: AsyncSession, process: Process) -> dict[str, Any]:
+    """Definicja + poole z rozwiązanymi agentami + uwagi blokujące uruchomienie."""
+    return await _out(s, process, full=True)

@@ -1,0 +1,134 @@
+import { LayoutDashboard } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, Card, EmptyState, FileImportButton, FolderView, FormPage, Page, Tile, TileActions, TileGrid, TileIcon, ToggleList } from "@/modules/design_system";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import type { PageSummary } from "./pagesApi";
+
+/** Strony widoczne dla zalogowanego (własne, udostępnione, a dla zarządzających wszystkie). W edycji ułożone w foldery. */
+export function PagesPage({ config = false }: { config?: boolean }) {
+  const t = useT();
+  const { can } = useCurrentUser();
+  const navigate = useNavigate();
+  const [items, setItems] = useState<PageSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (config) return;
+    api<{ items: PageSummary[] }>("/pages?limit=100").then(
+      (r) => setItems(r.items),
+      (e: unknown) => setError(humanMessage(e)),
+    );
+  }, [config]);
+  const tileMeta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count }), p.published_version === null ? t("version.tile.unpublished") : `v${p.published_version}${p.has_unpublished_changes ? ` · ${t("version.tile.draft")}` : ""}`];
+  if (config) {
+    return (
+      <FolderView<PageSummary>
+        base="/config/pages"
+        scope="pages"
+        visibility={false}
+        title={t("nav.pages_config")}
+        emptyIcon={LayoutDashboard}
+        emptyText={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")}
+        searchLabel={t("pages.search")}
+        newItem={{ to: "/config/pages/new", label: t("pages.new") }}
+        fetchItems={() => api<{ items: PageSummary[] }>("/pages?limit=100").then((r) => r.items)}
+        idOf={(p) => p.id}
+        nameOf={(p) => p.name}
+        folderOf={(p) => p.folder_id}
+        metaPath={(p) => `/pages/${p.id}`}
+        extraActions={({ fail }) =>
+          can("object.manage") ? (
+            <FileImportButton
+              onLoad={(data) =>
+                api<PageSummary>("/pages/import", { method: "POST", body: data }).then(
+                  (p) => navigate(`/config/pages/${p.id}`),
+                  (e: unknown) => fail(humanMessage(e)),
+                )
+              }
+              onError={(key) => fail(t(key))}
+            >
+              {t("pages.import")}
+            </FileImportButton>
+          ) : undefined
+        }
+        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} meta={tileMeta(p)} actionCount={2} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
+      />
+    );
+  }
+  // strona bez komponentów nie ma czego pokazać, więc w „Pracy" nie widać jej kafelka (w Konfiguracji zostaje, bo tam ją uzupełniasz albo usuwasz)
+  const visible = (items ?? []).filter((p) => p.component_count > 0);
+  return (
+    <Page title={t("nav.pages")}>
+      {error && <Alert>{error}</Alert>}
+      {items && visible.length === 0 && <EmptyState icon={LayoutDashboard} text={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")} />}
+      {items && visible.length > 0 && (
+        <TileGrid label={t("nav.pages")}>
+          {visible.map((p) => (
+            <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} audit={p} meta={tileMeta(p)} />
+          ))}
+        </TileGrid>
+      )}
+    </Page>
+  );
+}
+
+interface Targets {
+  users: { id: string; username: string; display_name: string }[];
+  roles: string[];
+}
+interface Shares {
+  users: string[];
+  roles: string[];
+}
+
+/** Udostępnienie strony (`/config/pages/:id/share`): kto ją ogląda, osobno użytkownicy i role. Zapis zmienia dostęp od razu. */
+export function PageSharePage() {
+  const t = useT();
+  const { pageId = "" } = useParams();
+  const [name, setName] = useState("…");
+  const [targets, setTargets] = useState<Targets | null>(null);
+  const [shares, setShares] = useState<Shares>({ users: [], roles: [] });
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    Promise.all([api<{ name: string }>(`/pages/${pageId}`), api<Targets>("/pages/share-targets"), api<Shares>(`/pages/${pageId}/shares`)]).then(
+      ([p, tg, sh]) => {
+        setName(p.name);
+        setTargets(tg);
+        setShares(sh);
+      },
+      (e: unknown) => setErrors([humanMessage(e)]),
+    );
+  }, [pageId]);
+  const toggle = (kind: keyof Shares, id: string, on: boolean) => {
+    setSaved(false);
+    setShares((s) => ({ ...s, [kind]: on ? [...s[kind], id] : s[kind].filter((x) => x !== id) }));
+  };
+  const submit = async () => {
+    setBusy(true);
+    try {
+      setShares(await api<Shares>(`/pages/${pageId}/shares`, { method: "PUT", body: shares }));
+      setSaved(true);
+      setErrors([]);
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <FormPage title={t("pages.share")} crumbs={[{ label: t("nav.pages_config"), to: "/config/pages" }, { label: name, to: `/config/pages/${pageId}` }]} cancelTo="/config/pages" onSubmit={submit} busy={busy} errors={errors}>
+      {saved && <p role="status" className="text-sm text-success">{t("pages.share_saved")}</p>}
+      <Card title={t("pages.share_users")}>
+        <ToggleList label={t("pages.share_users")} items={(targets?.users ?? []).map((u) => ({ key: u.id, label: u.display_name || u.username, detail: u.username, checked: shares.users.includes(u.id) }))} onToggle={(k, on) => toggle("users", k, on)} />
+      </Card>
+      <Card title={t("pages.share_roles")}>
+        <ToggleList label={t("pages.share_roles")} items={(targets?.roles ?? []).map((r) => ({ key: r, label: t(`role.${r}`), checked: shares.roles.includes(r) }))} onToggle={(k, on) => toggle("roles", k, on)} />
+      </Card>
+      <p className="text-xs text-muted">{t("pages.share_hint")}</p>
+    </FormPage>
+  );
+}

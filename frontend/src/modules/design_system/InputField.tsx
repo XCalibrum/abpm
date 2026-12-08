@@ -1,0 +1,58 @@
+import { forwardRef, useId } from "react";
+import { cn } from "@/shared/cn";
+
+export interface InputFieldProps {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  type?: "text" | "password" | "url" | "number" | "date" | "datetime-local" | "time";
+  error?: string | null;
+  placeholder?: string;
+  autoComplete?: string;
+  required?: boolean;
+  className?: string;
+  /** atrybuty natywne pól liczby i tekstu (zakres, krok, długość) */
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+  maxLength?: number;
+}
+
+/** Pole formularza (kontrolowane) z etykietą i błędem pod polem — do okien i kreatorów. */
+export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
+  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength },
+  ref,
+) {
+  const id = useId();
+  const errId = `${id}-err`;
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <label htmlFor={id} className="text-sm text-muted">
+        {label}
+        {required && <span aria-hidden> *</span>}
+      </label>
+      <input
+        ref={ref}
+        id={id}
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        autoComplete={autoComplete ?? (type === "password" ? "new-password" : "off")}
+        required={required}
+        min={min}
+        max={max}
+        step={step}
+        maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errId : undefined}
+        className={cn("w-full min-w-0 rounded-md border bg-surface px-2.5 py-1.5 text-sm text-text", error ? "border-danger" : "border-field")}
+      />
+      {error && (
+        <p id={errId} className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+});

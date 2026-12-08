@@ -1,0 +1,4 @@
+# OpenHands SDK dla wykonawcy "openhands" (osobny venv: backend/.venv-openhands, Python >= 3.12)
+# Obie paczki zawsze w tej samej wersji.
+openhands-sdk==1.64.1
+openhands-tools==1.64.1

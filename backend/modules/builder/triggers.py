@@ -1,0 +1,259 @@
+"""Zakres „processes”: usługi wyzwalające (A19) dla Budowniczego: lista, tworzenie, przykładowe żądanie."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import DomainError
+from modules import identity, mcp_gateway, triggers
+from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
+
+TRIGGER_TOOLS = (
+    "builder_list_triggers",
+    "builder_create_trigger",
+    "builder_set_trigger_sample",
+    "builder_set_trigger_running",
+    "builder_list_trigger_events",
+    "builder_replay_trigger_events",
+)
+PERMISSION = identity.Permission.SERVICE_MANAGE
+
+_SAMPLE = {
+    "type": ["object", "null"],
+    "description": (
+        'Przykładowe żądanie: {"kind": "json", "json": {...}}, {"kind": "file", "file": {"name", "content_type", '
+        '"size"}} albo {"kind": "files", "files": [...]}. Pliki trafiają do procesu jako file albo files '
+        '({"$file": {...}}). Z przykładu wybór źródła buduje drzewo pól startu procesu. null usuwa przykład.'
+    ),
+}
+
+
+def _summary(svc: Any) -> dict[str, Any]:
+    out = triggers.to_dict(svc)
+    return {
+        "id": out["id"],
+        "name": out["name"],
+        "kind": out["kind"],
+        "event_name": out["event_name"],
+        "enabled": out["enabled"],
+        "listener": out["listener"],
+        **(
+            {"cron": out["config"].get("cron"), "process_id": out["config"].get("process_id")}
+            if out["kind"] == "schedule"
+            else {}
+        ),
+        "has_sample": bool(out["config"].get("sample")),
+        "link": link_for("trigger", out["id"]),
+    }
+
+
+def trigger_tools(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def list_triggers(grant: mcp_gateway.Grant, _args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            return {"items": [_summary(svc) for svc in await triggers.list_services(s)]}
+
+    async def create_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        name, kind, event = (str(args.get(k) or "").strip() for k in ("name", "kind", "event_name"))
+        if not name or (not event and kind != "schedule") or kind not in triggers.KINDS:
+            raise DomainError(
+                "builder.bad_args",
+                f"Podaj name, kind ({', '.join(triggers.KINDS)}) i event_name (poza schedule).",
+            )
+        config = args.get("config") or {}
+        if not isinstance(config, dict):
+            raise DomainError("builder.bad_args", "config musi być obiektem.")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                svc, _token = await triggers.create(
+                    s, actor, name=name, kind=kind, event_name=event, config=config, enabled=True
+                )
+                if args.get("sample"):
+                    await triggers.set_sample(s, svc.id, args["sample"])
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.create", "trigger_service", svc.id)
+            await s.commit()
+            # token webhooka zna tylko człowiek: adres pokazuje ekran usługi
+            return _summary(svc)
+
+    async def set_sample(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id = args.get("id")
+        if not isinstance(service_id, str) or not service_id:
+            raise DomainError("builder.bad_args", "Podaj id usługi wyzwalającej.")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                svc = await triggers.set_sample(s, service_id, args.get("sample"))
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.sample", "trigger_service", svc.id)
+            await s.commit()
+            return _summary(svc)
+
+    async def set_running(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id, running = args.get("id"), args.get("running")
+        if not isinstance(service_id, str) or not service_id or not isinstance(running, bool):
+            raise DomainError("builder.bad_args", "Podaj id usługi i running (true albo false).")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            try:
+                svc = await triggers.set_enabled(s, service_id, running)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.running", "trigger_service", svc.id)
+            await s.commit()
+            return _summary(svc)
+
+    async def list_events(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id = args.get("id")
+        if not isinstance(service_id, str) or not service_id:
+            raise DomainError("builder.bad_args", "Podaj id usługi wyzwalającej.")
+        status = args.get("status")
+        statuses = [str(x) for x in status] if isinstance(status, list) else None
+        limit = min(max(int(args.get("limit") or 20), 1), 100)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            try:
+                await triggers.get(s, service_id)
+            except DomainError as exc:
+                raise explain(exc) from None
+            items, total = await triggers.list_events(s, service_id, statuses, limit)
+            return {"total": total, "items": items}
+
+    async def replay_events(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id, ids = args.get("id"), args.get("event_ids")
+        if not isinstance(service_id, str) or not service_id:
+            raise DomainError("builder.bad_args", "Podaj id usługi wyzwalającej.")
+        if ids is not None and not (isinstance(ids, list) and all(isinstance(x, str) for x in ids)):
+            raise DomainError("builder.bad_args", "event_ids to lista identyfikatorów zdarzeń.")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            try:
+                await triggers.get(s, service_id)
+            except DomainError as exc:
+                raise explain(exc) from None
+            count = await triggers.queue_replay(s, service_id, ids or None)
+            audit_write(s, grant, "builder.trigger.replay", "trigger_service", service_id)
+            await s.commit()
+            return {"queued": count}
+
+    return {
+        "builder_list_trigger_events": mcp_gateway.BuiltinTool(
+            name="builder_list_trigger_events",
+            description=(
+                "Dziennik zdarzeń usługi wyzwalającej od najnowszych: każda odebrana wiadomość ze statusem "
+                "(done, failed, unmatched gdy żaden opublikowany proces nie czeka na zdarzenie, rejected gdy "
+                "wiadomości nie przyjęto, pending), powodem w error, pochodzeniem w source (np. temat:partycja:offset), "
+                "uruchomionymi przebiegami w started i treścią w payload. Filtr status to lista statusów."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "status": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": ["pending", "done", "failed", "unmatched", "rejected"],
+                        },
+                    },
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+                },
+                "required": ["id"],
+            },
+            handler=list_events,
+            read_only=True,
+        ),
+        "builder_replay_trigger_events": mcp_gateway.BuiltinTool(
+            name="builder_replay_trigger_events",
+            description=(
+                "Przetwarza ponownie zdarzenia failed i unmatched usługi (np. po poprawieniu mapowania parametrów "
+                "procesu albo jego publikacji). Bez event_ids wszystkie takie zdarzenia. Procesy, które już "
+                "wystartowały z danego zdarzenia, nie startują drugi raz. Wynik sprawdzisz po kilkunastu sekundach "
+                "w builder_list_trigger_events."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "event_ids": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["id"],
+            },
+            handler=replay_events,
+        ),
+        "builder_list_triggers": mcp_gateway.BuiltinTool(
+            name="builder_list_triggers",
+            description=(
+                "Usługi wyzwalające (webhook, soap, kafka, rabbitmq) z nazwą publikowanego zdarzenia oraz harmonogramy "
+                "(schedule, z cron i process_id w config). Kafka i rabbitmq mają listener.state: connected, connecting, "
+                "stopped albo error (z listener.error)."
+            ),
+            input_schema={"type": "object", "properties": {}},
+            handler=list_triggers,
+            read_only=True,
+        ),
+        "builder_create_trigger": mcp_gateway.BuiltinTool(
+            name="builder_create_trigger",
+            description=(
+                "Tworzy usługę wyzwalającą, która publikuje zdarzenie event_name (proces z bloczkiem startowym "
+                "„Zdarzenie” o tej nazwie startuje po każdym żądaniu). kind: webhook (config {}, adres z tokenem "
+                "pokazuje ekran usługi), soap (config {}, adres /api/soap/{token} z ekranu usługi przyjmuje kopertę "
+                "SOAP 1.1 albo 1.2, zawartość operacji z Body staje się ładunkiem JSON), kafka (config: bootstrap_servers, topic, group_id, "
+                "opcjonalnie tls, ca_pem, credential_id i sasl_mechanism PLAIN, SCRAM-SHA-256 albo SCRAM-SHA-512) "
+                "albo rabbitmq (config: url amqp:// albo amqps://, queue, opcjonalnie exchange, routing_key, "
+                "prefetch, credential_id). credential_id to poświadczenie z loginem i hasłem (basic), tokenem "
+                "(bearer) albo OAuth2 (token OAUTHBEARER w Kafce, hasło w RabbitMQ). Opcjonalnie sample, jak w builder_set_trigger_sample. "
+                "kind schedule (bez event_name) uruchamia wskazany proces według harmonogramu: config {cron (5 pól, "
+                "np. 0 8 * * 1-5, strefa serwera), process_id, params (wartości parametrów wejściowych procesu po ich "
+                "kluczach)}. Proces musi być opublikowany i nie może mieć startu „Inny proces”. Każde uruchomienie "
+                "widać w builder_list_trigger_events (payload to użyte parametry)."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "kind": {"type": "string", "enum": list(triggers.KINDS)},
+                    "event_name": {"type": "string"},
+                    "config": {"type": "object"},
+                    "sample": _SAMPLE,
+                },
+                "required": ["name", "kind"],
+            },
+            handler=create_trigger,
+        ),
+        "builder_set_trigger_sample": mcp_gateway.BuiltinTool(
+            name="builder_set_trigger_sample",
+            description="Ustawia przykładowe żądanie usługi wyzwalającej (treść JSON, plik albo lista plików).",
+            input_schema={
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "sample": _SAMPLE},
+                "required": ["id", "sample"],
+            },
+            handler=set_sample,
+        ),
+        "builder_set_trigger_running": mcp_gateway.BuiltinTool(
+            name="builder_set_trigger_running",
+            description=(
+                "Start (running true) albo stop (false) usługi wyzwalającej. Słuchacz Kafki lub RabbitMQ łączy się "
+                "w ciągu kilku sekund, stan sprawdzisz w builder_list_triggers."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "running": {"type": "boolean"}},
+                "required": ["id", "running"],
+            },
+            handler=set_running,
+        ),
+    }

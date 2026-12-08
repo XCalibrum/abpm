@@ -1,0 +1,27 @@
+{
+  "id": "A24",
+  "name": "transfer",
+  "version": "0.6.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (wzór: eksport i import obiektów A22 oraz stron A23)",
+  "provides": [
+    "`export_item(session, kind, id)` i `import_item(session, actor, kind, payload)` dla rodzajów `skill`, `knowledge`, `agent`, `process`, `service`, `mcp` (format `abpm.<rodzaj>/1`); `KINDS`",
+    "odwołania do innych elementów jako lista `refs` (id, rodzaj, nazwa), przy imporcie szukane po nazwie; brak elementu to błąd 422 z prośbą o import go najpierw; sekretów w pliku nie ma",
+    "API: GET /api/transfer/{rodzaj}/{id}/export, POST /api/transfer/{rodzaj}/import (uprawnienie zarządzania danym rodzajem)"
+  ],
+  "requires": [
+    "A03",
+    "A06",
+    "A07",
+    "A08",
+    "A10",
+    "A14",
+    "A22",
+    "A23",
+    "core (errors)"
+  ],
+  "api_requires": [
+    "A03 (deps: current_user)"
+  ],
+  "tests": "pytest modules/transfer"
+}

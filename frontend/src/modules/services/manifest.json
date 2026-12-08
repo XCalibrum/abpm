@@ -1,0 +1,24 @@
+{
+  "id": "F03",
+  "name": "services",
+  "version": "0.9.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm frontend/src/modules/integrations (CredentialsPage — uproszczony UX)",
+  "provides": [
+    "ServicesPage, ServiceDetailPage, ServiceWizard (import OpenAPI lub ręczne API), ServiceOperationFormPage",
+    "CredentialsPage",
+    "CredentialForm, emptyDraft, toPayload (do kreatora usługi)",
+    "Użycie poświadczeń na liście i w szczegółach; MCP wybiera tylko istniejące poświadczenia",
+    "Szczegóły MCP pokazują agentów używających serwera bezpośrednio lub przez skill jako osobną kartę pod formularzem",
+    "Konfiguracja środowiska testowego i produkcyjnego usługi"
+  ],
+  "requires": [
+    "design_system",
+    "shell (AdvancedOnly)",
+    "A06 (API /api/credentials)",
+    "A07 (API /api/services)",
+    "A08 (API /api/mcp/tools, /api/mcp/servers)",
+    "A10 (API /api/agents/mcp-servers/{id}/usage)"
+  ],
+  "tests": "vitest run src/modules/services"
+}

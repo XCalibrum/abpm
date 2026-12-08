@@ -1,0 +1,429 @@
+"""API agentów (lista, konfiguracja, wersje, duplikat, prompt) i biblioteki (skille, wiedza)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session
+from modules.agents import library, service
+from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
+from modules.agents.spec import AgentSpec, KnowledgeIn, SkillIn
+from modules.identity import Permission, Principal, Visibility, access
+from modules.identity import library as shared
+from modules.identity.deps import current_user, require
+
+router = APIRouter(
+    tags=["agents"], route_class=shared.audited_route(Agent, LibrarySkill, LibraryKnowledge)
+)
+manage = require(Permission.AGENT_MANAGE)
+library_manage = require(Permission.SKILL_MANAGE)  # skille i wiedza: rola skill_author
+
+
+@router.get("/agents")
+async def list_agents(
+    scope: str = "all",
+    folder_id: str | None = None,
+    tag: str | None = None,
+    q: str = "",
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Agenci widoczni dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa."""
+    found = await service.list_agents(s, p, scope=scope, folder_id=folder_id, tag=tag, q=q)
+    counts = await service.counts(s)
+    kc = await service.capability_counts(s, found)
+    usage = await service.sub_agent_usage(s)
+    return {"items": [service.summary(a, counts, kc, usage) for a in found]}
+
+
+@router.get("/agents/mcp-servers/{server_id}/usage")
+async def mcp_server_usage(
+    server_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    agents = await library.mcp_server_usage(s, server_id)
+    return {
+        "used_by": [a["name"] for a in agents],
+        "used_by_agents": agents,
+        "used_by_skills": await library.mcp_server_skills(s, server_id),
+    }
+
+
+@router.delete("/agents/{agent_id}/links/{field}/{item_id}", status_code=204)
+async def detach_link(
+    agent_id: str,
+    field: str,
+    item_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Odpina skill, źródło wiedzy albo serwer MCP od agenta (``field``: skills | knowledge | mcp_servers)."""
+    await service.get_for(s, p, agent_id, edit=True)
+    await service.detach(s, p, agent_id, field, item_id)
+    await s.commit()
+
+
+@router.post("/agents", status_code=201)
+async def create_agent(
+    body: AgentSpec, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    agent = await service.create(s, p, body)
+    await s.commit()
+    return await service.detail(s, agent)
+
+
+@router.get("/agents/{agent_id}")
+async def get_agent(
+    agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await service.detail(s, await service.get_for(s, p, agent_id))
+
+
+@router.put("/agents/{agent_id}")
+async def update_agent(
+    agent_id: str,
+    body: AgentSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await service.get_for(s, p, agent_id, edit=True)
+    agent = await service.update(s, p, agent_id, body)
+    await s.commit()
+    return await service.detail(s, agent)
+
+
+@router.delete("/agents/{agent_id}", status_code=204)
+async def delete_agent(
+    agent_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await service.get_for(s, p, agent_id, edit=True)
+    await service.delete(s, p, agent_id)
+    await s.commit()
+
+
+@router.post("/agents/{agent_id}/duplicate", status_code=201)
+async def duplicate_agent(
+    agent_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get_for(
+        s, p, agent_id
+    )  # kopię może zrobić każdy, kto agenta widzi (nowy właściciel, prywatna)
+    agent = await service.duplicate(s, p, agent_id)
+    await s.commit()
+    return await service.detail(s, agent)
+
+
+class MetaIn(BaseModel):
+    visibility: Visibility | None = None
+    folder_id: str | None = Field(default=None, max_length=36)
+    clear_folder: bool = False
+    tags: list[str] | None = Field(default=None, max_length=50)
+
+
+@router.patch("/agents/{agent_id}/meta")
+async def agent_meta(
+    agent_id: str,
+    body: MetaIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Widoczność, folder i tagi agenta (właściciel albo administrator)."""
+    agent = await service.get_for(s, p, agent_id, edit=True)
+    await shared.set_meta(
+        s,
+        p,
+        agent,
+        visibility=body.visibility,
+        folder_id=None if body.clear_folder else (body.folder_id if body.folder_id else False),
+        tags=body.tags,
+    )
+    await s.commit()
+    return await service.detail(s, agent)
+
+
+class ChildIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    overrides: dict[str, Any] = Field(default_factory=dict)
+
+
+class ParentIn(BaseModel):
+    parent_id: str | None = Field(default=None, max_length=36)
+
+
+@router.post("/agents/{agent_id}/children", status_code=201)
+async def create_child(
+    agent_id: str,
+    body: ChildIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Child agent: dziedziczy konfigurację tego agenta, nadpisuje tylko podane pola."""
+    child = await service.create_child(s, p, agent_id, body.name.strip(), body.overrides)
+    await s.commit()
+    return await service.detail(s, child)
+
+
+@router.get("/agents/{agent_id}/children")
+async def list_children(
+    agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get_for(s, p, agent_id)
+    counts = await service.counts(s)
+    kids = [
+        c
+        for c in await service.children(s, agent_id)
+        if access.can_view(p, c.owner_id, c.visibility)
+    ]
+    kc = await service.capability_counts(s, kids)
+    return {"items": [service.summary(c, counts, kc) for c in kids]}
+
+
+@router.get("/agents/{agent_id}/effective")
+async def effective_spec(
+    agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Pełna konfiguracja efektywna (dla childa: parent + nadpisania) — to ją przypina uruchomienie."""
+    agent = await service.get_for(s, p, agent_id)
+    return {"spec": agent.spec, "version": agent.version}
+
+
+@router.put("/agents/{agent_id}/parent")
+async def set_parent(
+    agent_id: str,
+    body: ParentIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zmiana parenta (``null`` — odłączenie: agent staje się pełnym, niezależnym)."""
+    agent = await service.set_parent(s, p, agent_id, body.parent_id)
+    await s.commit()
+    return await service.detail(s, agent)
+
+
+@router.get("/agents/{agent_id}/versions")
+async def list_versions(
+    agent_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get_for(s, _, agent_id)
+    rows = await service.versions(s, agent_id)
+    return {
+        "items": [
+            {
+                "version": v.version,
+                "created_at": v.created_at.isoformat(),
+                "created_by": v.created_by,
+            }
+            for v in rows
+        ]
+    }
+
+
+@router.get("/agents/{agent_id}/prompt")
+async def preview_prompt(
+    agent_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    agent = await service.get(s, agent_id)
+    return {"prompt": await service.system_prompt(s, AgentSpec.model_validate(agent.spec))}
+
+
+def _ids(raw: str) -> list[str] | None:
+    """``ids=a,b`` → lista identyfikatorów (puste = bez filtra), do rozwiązania nazw wybranych elementów."""
+    found = [x for x in raw.split(",") if x][:200]
+    return found or None
+
+
+# --- biblioteka: skille -----------------------------------------------------------------------
+
+
+@router.get("/skills")
+async def list_skills(
+    scope: str = "all",
+    folder_id: str | None = None,
+    tag: str | None = None,
+    q: str = "",
+    ids: str = "",
+    limit: int = 100,
+    offset: int = 0,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Skille widoczne dla użytkownika (zakres, folder, tag, nazwa), stronicowane."""
+    rows, total = await library.list_skills(
+        s,
+        p,
+        limit=limit,
+        offset=offset,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        q=q,
+        ids=_ids(ids),
+    )
+    index = await library.tool_index(s)
+    return {"items": [await library.skill_out(s, k, index) for k in rows], "total": total}
+
+
+@router.post("/skills", status_code=201)
+async def create_skill(
+    body: SkillIn, p: Principal = Depends(library_manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    skill = await library.create_skill(s, p, body)
+    await s.commit()
+    return await library.skill_out(s, skill, await library.tool_index(s))
+
+
+@router.get("/skills/{skill_id}")
+async def get_skill(
+    skill_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    skill = await library.skill_for(s, p, skill_id)
+    return await library.skill_out(s, skill, await library.tool_index(s))
+
+
+@router.put("/skills/{skill_id}")
+async def update_skill(
+    skill_id: str,
+    body: SkillIn,
+    p: Principal = Depends(library_manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await library.skill_for(s, p, skill_id, edit=True)
+    skill = await library.update_skill(s, p, skill_id, body)
+    await s.commit()
+    return await library.skill_out(s, skill, await library.tool_index(s))
+
+
+@router.delete("/skills/{skill_id}/links/{field}/{item_id}", status_code=204)
+async def detach_skill_link(
+    skill_id: str,
+    field: str,
+    item_id: str,
+    p: Principal = Depends(library_manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Odpina od skilla źródło wiedzy albo serwer MCP (``field``: knowledge | mcp_servers)."""
+    await library.skill_for(s, p, skill_id, edit=True)
+    await library.detach_from_skill(s, p, skill_id, field, item_id)
+    await s.commit()
+
+
+@router.delete("/skills/{skill_id}", status_code=204)
+async def delete_skill(
+    skill_id: str, p: Principal = Depends(library_manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await library.skill_for(s, p, skill_id, edit=True)
+    await library.delete_skill(s, p, skill_id)
+    await s.commit()
+
+
+# --- biblioteka: wiedza -----------------------------------------------------------------------
+
+
+@router.get("/knowledge")
+async def list_knowledge(
+    scope: str = "all",
+    folder_id: str | None = None,
+    tag: str | None = None,
+    q: str = "",
+    ids: str = "",
+    limit: int = 100,
+    offset: int = 0,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Źródła wiedzy widoczne dla użytkownika (zakres, folder, tag, nazwa), stronicowane."""
+    rows, total = await library.list_knowledge_for(
+        s,
+        p,
+        limit=limit,
+        offset=offset,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        q=q,
+        ids=_ids(ids),
+    )
+    return {"items": [await library.knowledge_out(s, k) for k in rows], "total": total}
+
+
+@router.post("/knowledge", status_code=201)
+async def create_knowledge(
+    body: KnowledgeIn, p: Principal = Depends(library_manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    item = await library.create_knowledge(s, p, body)
+    await s.commit()
+    return await library.knowledge_out(s, item)
+
+
+@router.get("/knowledge/{item_id}")
+async def get_knowledge(
+    item_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await library.knowledge_out(s, await library.knowledge_for(s, p, item_id))
+
+
+@router.put("/knowledge/{item_id}")
+async def update_knowledge(
+    item_id: str,
+    body: KnowledgeIn,
+    p: Principal = Depends(library_manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await library.knowledge_for(s, p, item_id, edit=True)
+    item = await library.update_knowledge(s, p, item_id, body)
+    await s.commit()
+    return await library.knowledge_out(s, item)
+
+
+@router.delete("/knowledge/{item_id}", status_code=204)
+async def delete_knowledge(
+    item_id: str, p: Principal = Depends(library_manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await library.knowledge_for(s, p, item_id, edit=True)
+    await library.delete_knowledge(s, p, item_id)
+    await s.commit()
+
+
+@router.patch("/skills/{skill_id}/meta")
+async def skill_meta(
+    skill_id: str,
+    body: MetaIn,
+    p: Principal = Depends(library_manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Widoczność, folder i tagi skilla (właściciel albo administrator)."""
+    skill = await library.skill_for(s, p, skill_id, edit=True)
+    await shared.set_meta(
+        s,
+        p,
+        skill,
+        visibility=body.visibility,
+        folder_id=None if body.clear_folder else (body.folder_id if body.folder_id else False),
+        tags=body.tags,
+    )
+    await s.commit()
+    return await library.skill_out(s, skill, await library.tool_index(s))
+
+
+@router.patch("/knowledge/{item_id}/meta")
+async def knowledge_meta(
+    item_id: str,
+    body: MetaIn,
+    p: Principal = Depends(library_manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Widoczność, folder i tagi źródła wiedzy. Poświadczenia nigdy nie są udostępniane (zostają przy źródle)."""
+    item = await library.knowledge_for(s, p, item_id, edit=True)
+    await shared.set_meta(
+        s,
+        p,
+        item,
+        visibility=body.visibility,
+        folder_id=None if body.clear_folder else (body.folder_id if body.folder_id else False),
+        tags=body.tags,
+    )
+    await s.commit()
+    return await library.knowledge_out(s, item)

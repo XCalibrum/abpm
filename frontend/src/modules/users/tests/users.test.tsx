@@ -1,0 +1,172 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useLocation, useNavigate } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import type { UserItem } from "../usersApi";
+
+const WORKER: UserItem = { id: "u2", username: "wykonawca", display_name: "Wykonawca", is_active: true, locked: false, has_password: true, roles: ["executor"], permissions: ["agent.run", "process.run", "task.work"], custom_permissions: false };
+const GROUPS = [
+  { group: "run", permissions: ["agent.run", "process.run", "task.work"] },
+  { group: "create", permissions: ["agent.manage", "skill.manage", "process.manage", "object.manage"] },
+];
+
+function api(extra: Record<string, Handler> = {}) {
+  let current = WORKER;
+  return mockApi({
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /users": () => ({ json: { items: [{ ...ADMIN, display_name: "Administrator", is_active: true, locked: false, has_password: true, roles: ["administrator"], permissions: ["*"], custom_permissions: false }, current] } }),
+    "GET /users/u2": () => ({ json: current }),
+    "GET /permissions": () => ({ json: { groups: GROUPS } }),
+    "PATCH /users/u2": (body) => {
+      const b = body as Partial<UserItem>;
+      current = { ...current, ...b, custom_permissions: b.permissions ? true : current.custom_permissions };
+      return { json: current };
+    },
+    ...extra,
+  });
+}
+
+describe("Użytkownicy", () => {
+  it("menu pokazuje pozycję Użytkownicy tylko z uprawnieniem user.manage", async () => {
+    api();
+    renderApp(<App />, { route: "/tasks" });
+    expect(await screen.findByRole("link", { name: "Użytkownicy" })).toBeInTheDocument();
+  });
+
+  it("wykonawca nie widzi konfiguracji w menu, tylko przebiegi i zadania", async () => {
+    mockApi({ "GET /me": () => ({ json: { ...ADMIN, permissions: ["task.work", "process.run"] } }) });
+    renderApp(<App />, { route: "/tasks" });
+    expect(await screen.findByRole("link", { name: /Zadania/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Użytkownicy" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: "Agenci" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ustawienia" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Przebiegi/ })).toBeInTheDocument();
+  });
+
+  it("lista pokazuje kafelki z rolą i statusem", async () => {
+    api();
+    renderApp(<App />, { route: "/config/users" });
+    const list = await screen.findByRole("list", { name: "Użytkownicy" });
+    expect(within(list).getByText("Wykonawca", { selector: "span.font-medium" })).toBeInTheDocument();
+    expect(within(list).getAllByText("Aktywne")).toHaveLength(2);
+  });
+
+  it("strona konta: szablon roli i przełączniki uprawnień zapisują się od razu", async () => {
+    const calls = api();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/users/u2" });
+    const create = await screen.findByRole("region", { name: "Tworzenie" });
+    await user.click(within(create).getByRole("switch", { name: "Tworzenie agentów" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ permissions: ["agent.run", "process.run", "task.work", "agent.manage"] }));
+    await user.click(screen.getByRole("radio", { name: "Konfigurator" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ roles: ["configurator"] }));
+  });
+
+  it("reset hasła pokazuje hasło tymczasowe raz", async () => {
+    api({ "POST /users/u2/reset-password": () => ({ json: { temporary_password: "Tmp-Haslo-1234" } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/users/u2" });
+    await user.click(await screen.findByRole("button", { name: "Resetuj hasło" }));
+    expect(await screen.findByTestId("temp-password")).toHaveTextContent("Tmp-Haslo-1234");
+  });
+
+  it("nowe konto: POST z rolą i przejście na stronę konta z hasłem tymczasowym", async () => {
+    const calls = api({ "POST /users": () => ({ status: 201, json: { ...WORKER, temporary_password: "Tmp-Nowe-5678" } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/users/new" });
+    await user.type(await screen.findByLabelText(/Login/), "nowy");
+    await user.click(screen.getByRole("radio", { name: "Autor agentów" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "nowy", display_name: "", roles: ["agent_author"] }));
+    expect(await screen.findByTestId("temp-password")).toHaveTextContent("Tmp-Nowe-5678");
+  });
+});
+
+describe("Logowanie", () => {
+  it("brak sesji pokazuje formularz logowania, a poprawne dane wpuszczają do aplikacji", async () => {
+    let logged = false;
+    const calls = mockApi({
+      "GET /me": () => (logged ? { json: ADMIN } : { status: 401, json: { error: { code: "auth.required", message: "Zaloguj się, aby kontynuować.", issues: [] } } }),
+      "POST /auth/login": () => {
+        logged = true;
+        return { json: { ...ADMIN, auth_enabled: true } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/tasks" });
+    await user.type(await screen.findByLabelText(/Login/), "admin");
+    await user.type(screen.getByLabelText(/Hasło/), "Atrapa-Testowa#1x9");
+    await user.click(screen.getByRole("button", { name: "Zaloguj" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/auth/login")?.body).toEqual({ username: "admin", password: "Atrapa-Testowa#1x9" }));
+    expect(await screen.findByRole("link", { name: /Zadania/ })).toBeInTheDocument();
+  });
+
+  it("błędne dane pokazują komunikat z serwera i zostają na logowaniu", async () => {
+    mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się, aby kontynuować.", issues: [] } } }),
+      "POST /auth/login": () => ({ status: 401, json: { error: { code: "auth.required", message: "Nieprawidłowy login lub hasło.", issues: [] } } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/tasks" });
+    await user.type(await screen.findByLabelText(/Login/), "admin");
+    await user.type(screen.getByLabelText(/Hasło/), "zle");
+    await user.click(screen.getByRole("button", { name: "Zaloguj" }));
+    expect(await screen.findByText("Nieprawidłowy login lub hasło.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zaloguj" })).toBeInTheDocument();
+  });
+});
+
+/** Atrapa przycisku „Wstecz” przeglądarki i podgląd bieżącej ścieżki. */
+function BackProbe() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return (
+    <>
+      <output data-testid="path">{pathname}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        wstecz-przegladarki
+      </button>
+    </>
+  );
+}
+
+describe("Nawigacja Wstecz", () => {
+  it("po zapisaniu nowego konta Wstecz prowadzi na listę, a nie z powrotem do wypełnionego formularza", async () => {
+    api({ "POST /users": () => ({ status: 201, json: { ...WORKER, temporary_password: "Tmp-1" } }) });
+    const user = userEvent.setup();
+    renderApp(
+      <>
+        <App />
+        <BackProbe />
+      </>,
+      { route: "/config/users" },
+    );
+    await user.click(await screen.findByRole("link", { name: "Nowy użytkownik" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/config/users/new");
+    await user.type(await screen.findByLabelText(/Login/), "nowy");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/config/users/u2"));
+    await user.click(screen.getByRole("button", { name: "wstecz-przegladarki" }));
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(/^\/config\/users$/));
+  });
+
+  it("Anuluj w formularzu nie dokłada wpisu do historii", async () => {
+    api();
+    const user = userEvent.setup();
+    renderApp(
+      <>
+        <App />
+        <BackProbe />
+      </>,
+      { route: "/config/users" },
+    );
+    await user.click(await screen.findByRole("link", { name: "Nowy użytkownik" }));
+    await user.click(await screen.findByRole("link", { name: "Anuluj" }));
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(/^\/config\/users$/));
+    await user.click(screen.getByRole("button", { name: "wstecz-przegladarki" }));
+    // po Anuluj bylo „replace”, więc Wstecz opuszcza listę (tu: początek historii testu), a nie wraca do formularza
+    expect(screen.getByTestId("path")).not.toHaveTextContent("/config/users/new");
+  });
+});

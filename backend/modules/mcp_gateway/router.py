@@ -1,0 +1,270 @@
+"""API bramy MCP: endpoint MCP dla agentów (przepustka), katalog narzędzi, zewnętrzne serwery MCP."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session, get_container
+from modules import services
+from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
+from modules.identity.deps import current_user, require
+from modules.mcp_gateway import catalog, external, grants, importer, interchange, server
+from modules.mcp_gateway.models import McpServer
+
+router = APIRouter(tags=["mcp"], route_class=audited_route(McpServer))
+manage = require(Permission.MCP_MANAGE)
+MAX_BODY = 500_000
+
+
+def _bearer(request: Request) -> str | None:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    return token.strip() if scheme.lower() == "bearer" and token.strip() else None
+
+
+@router.post("/mcp")
+async def mcp_endpoint(request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    """Serwer MCP ABPM (JSON-RPC przez HTTP). Dostęp wyłącznie z przepustką uruchomienia."""
+    token = _bearer(request)
+    grant = await grants.verify(s, token) if token else None
+    if grant is None:
+        return JSONResponse(
+            server.error(None, server.INVALID_REQUEST, "Brak ważnej przepustki MCP."),
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    raw = await request.body()
+    if len(raw) > MAX_BODY:
+        return JSONResponse(
+            server.error(None, server.INVALID_REQUEST, "Żądanie jest zbyt duże."), 413
+        )
+    try:
+        message = json.loads(raw)
+    except (ValueError, RecursionError):
+        return JSONResponse(server.error(None, server.PARSE_ERROR, "Niepoprawny JSON."), 400)
+    if isinstance(message, list):
+        return JSONResponse(
+            server.error(None, server.INVALID_REQUEST, "Wsadowe żądania nie są obsługiwane."), 400
+        )
+    c = get_container(request)
+    ctx = server.Context(session=s, grant=grant, services=c.services, builtins=c.mcp_builtins)
+    reply = await server.handle(ctx, message)
+    if reply is None:
+        return Response(status_code=202)
+    return JSONResponse(reply)
+
+
+@router.get("/mcp")
+async def mcp_stream_not_supported() -> Response:
+    """Bez strumienia SSE od serwera — klient używa samych odpowiedzi JSON."""
+    return Response(status_code=405, headers={"Allow": "POST"})
+
+
+@router.get("/mcp/tools/services")
+async def tool_services(
+    q: str = "",
+    folder_id: str | None = None,
+    ids: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Usługi z narzędziami do wyboru przez agenta (strona, folder, nazwa) — bez wczytywania wszystkich narzędzi."""
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
+    rows, total = await services.search(
+        s, q[:100], limit, offset, folder_id, [x for x in ids.split(",") if x][:200]
+    )
+    counts = {
+        svc.id: sum(1 for op in services.operations_of(svc).values() if op.enabled) for svc in rows
+    }
+    return {
+        "items": [
+            {"id": x.id, "name": x.name, "folder_id": x.folder_id, "tool_count": counts[x.id]}
+            for x in rows
+        ],
+        "total": total,
+    }
+
+
+@router.get("/mcp/tools")
+async def tools_catalog(
+    request: Request,
+    service_id: str | None = None,
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Narzędzia ABPM do wyboru przy budowie agenta (z usług) + adres serwera MCP.
+
+    ``service_id`` zawęża do jednej usługi (wybieranie w oknie przy dużej liczbie usług).
+    """
+    tools = await catalog.list_tools(s)
+    if service_id:
+        tools = [t for t in tools if t.ref.service_id == service_id]
+    builtins = [
+        {"name": b.name, "description": b.description, "read_only": b.read_only}
+        for b in get_container(request).mcp_builtins.values()
+    ]
+    return {
+        "items": [t.to_dict() for t in tools],
+        "builtins": builtins,
+        "server_url": str(request.base_url).rstrip("/") + "/api/mcp",
+    }
+
+
+class ServerIn(BaseModel):
+    name: str = Field(max_length=200)
+    transport: str = Field(max_length=8)
+    command: str | None = Field(default=None, max_length=500)
+    args: list[str] = Field(default_factory=list, max_length=40)
+    env: dict[str, str] = Field(default_factory=dict, max_length=40)
+    url: str | None = Field(default=None, max_length=2000)
+    credential_id: str | None = Field(default=None, max_length=36)
+
+
+@router.get("/mcp/servers")
+async def list_servers(
+    q: str = "",
+    folder_id: str | None = None,
+    ids: str = "",
+    limit: int = 200,
+    offset: int = 0,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    limit, offset = max(1, min(limit, 200)), max(0, offset)
+    rows, total = await external.search_servers(
+        s, q[:100], folder_id, limit, offset, [x for x in ids.split(",") if x][:200]
+    )
+    return {"items": [external.to_dict(x) for x in rows], "total": total}
+
+
+@router.post("/mcp/servers", status_code=201)
+async def create_server(
+    body: ServerIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zapis i od razu wykrycie narzędzi (błąd wykrycia nie blokuje zapisu — widać go w `last_error`)."""
+    srv = await external.create(s, p, **body.model_dump())
+    await s.commit()
+    await external.discover(s, srv, gateway=get_container(request).services)
+    await s.commit()
+    return external.to_dict(srv)
+
+
+class ServerUpdate(ServerIn):
+    #: ``None`` = zostaw zapisane zmienne środowiskowe (ich wartości nie wychodzą z API)
+    env: dict[str, str] | None = Field(default=None, max_length=40)  # type: ignore[assignment]
+
+
+@router.put("/mcp/servers/{server_id}")
+async def update_server(
+    server_id: str,
+    body: ServerUpdate,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zmiana serwera (adres, polecenie, poświadczenie…) i od razu ponowne wczytanie narzędzi."""
+    srv = await external.update(s, p, server_id, **body.model_dump())
+    await s.commit()
+    await external.discover(s, srv, gateway=get_container(request).services)
+    await s.commit()
+    return external.to_dict(srv)
+
+
+class ImportIn(BaseModel):
+    #: treść pliku (``mcpServers``, ``servers`` albo pojedynczy serwer)
+    text: str = Field(max_length=interchange.MAX_TEXT)
+    choices: list[dict[str, Any]] | None = Field(default=None, max_length=interchange.MAX_SERVERS)
+    confirm_commands: bool = False
+
+
+@router.post("/mcp/servers/import/preview")
+async def import_preview(
+    body: ImportIn,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Podgląd importu: serwery, kolizje nazw, brakujące sekrety. Nic nie zapisuje ani nie uruchamia."""
+    policy = get_container(request).services.http.policy
+    return await importer.preview(s, interchange.load(body.text), policy)
+
+
+@router.post("/mcp/servers/import", status_code=201)
+async def import_servers(
+    body: ImportIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zapis wybranych serwerów i wykrycie ich narzędzi (stdio tylko po ``confirm_commands``)."""
+    gateway = get_container(request).services
+    result = await importer.apply(
+        s,
+        p,
+        interchange.load(body.text),
+        choices=body.choices,
+        confirm_commands=body.confirm_commands,
+        policy=gateway.http.policy,
+    )
+    await s.commit()
+    for server_id in result["ids"]:
+        await external.discover(s, await external.get(s, server_id), gateway=gateway)
+        await s.commit()
+    return result
+
+
+@router.get("/mcp/servers/export")
+async def export_servers(
+    ids: str = "",
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Plik ``mcpServers`` (domyślnie wszystkie serwery) bez wartości ``env`` i nagłówków."""
+    result = await importer.export(s, p, [x for x in ids.split(",") if x][:200] or None)
+    await s.commit()
+    return result
+
+
+@router.patch("/mcp/servers/{server_id}/meta")
+async def server_meta(
+    server_id: str,
+    body: FolderMeta,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Folder serwera MCP (przeciągnięcie kafelka)."""
+    srv = await external.get(s, server_id)
+    await move_to_folder(s, p, srv, body)
+    await s.commit()
+    return external.to_dict(srv)
+
+
+@router.post("/mcp/servers/{server_id}/discover")
+async def discover_server(
+    server_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    srv = await external.get(s, server_id)
+    await external.discover(s, srv, gateway=get_container(request).services)
+    await s.commit()
+    return external.to_dict(srv)
+
+
+@router.delete("/mcp/servers/{server_id}", status_code=204)
+async def delete_server(
+    server_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await external.delete(s, server_id, p)
+    await s.commit()

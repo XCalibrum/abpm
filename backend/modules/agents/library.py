@@ -1,0 +1,484 @@
+"""Biblioteka: skille i źródła wiedzy definiowane raz, wybierane w agentach po identyfikatorze."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
+from modules import audit, mcp_gateway
+from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
+from modules.agents.spec import (
+    BUILDER_PERMISSIONS,
+    AbpmData,
+    AgentSpec,
+    Audience,
+    KnowledgeConfig,
+    KnowledgeIn,
+    SkillIn,
+    ToolRefIn,
+)
+from modules.credentials import Credential
+from modules.identity import Principal, Role, User, access
+from modules.identity import library as shared
+
+ToolIndex = dict[tuple[str, str], mcp_gateway.ToolInfo]
+
+
+async def tool_index(s: AsyncSession) -> ToolIndex:
+    tools = await mcp_gateway.list_tools(s, include_disabled=True)
+    return {(t.ref.service_id, t.ref.operation): t for t in tools}
+
+
+def resolve_tool(ref: ToolRefIn, index: ToolIndex) -> dict[str, Any]:
+    """Odwołanie do operacji usługi → dane do pokazania (brakująca usługa = ``missing``)."""
+    info = index.get((ref.service_id, ref.operation))
+    return {
+        "service_id": ref.service_id,
+        "operation": ref.operation,
+        "name": info.name if info else None,
+        "title": info.title if info else ref.operation,
+        "service_name": info.service_name if info else None,
+        "read_only": info.read_only if info else False,
+        "missing": info is None,
+    }
+
+
+def _audit(
+    s: AsyncSession, actor: Principal, action: str, target: str, id_: str, name: str
+) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type=target,
+        target_id=id_,
+        data={"name": name},
+    )
+
+
+async def _used_by_agents(s: AsyncSession, field: str, item_id: str) -> list[dict[str, str]]:
+    """Agenci (id + nazwa), których bieżąca konfiguracja wybiera dany skill / źródło wiedzy."""
+    agents = await s.scalars(select(Agent).order_by(func.lower(Agent.name)))
+    return [{"id": a.id, "name": a.name} for a in agents if item_id in (a.spec.get(field) or [])]
+
+
+async def _used_by(s: AsyncSession, field: str, item_id: str) -> list[str]:
+    """Nazwy agentów, których bieżąca konfiguracja wybiera dany skill / źródło wiedzy."""
+    return [a["name"] for a in await _used_by_agents(s, field, item_id)]
+
+
+async def mcp_server_skills(s: AsyncSession, server_id: str) -> list[dict[str, str]]:
+    """Skille, które wybierają serwer MCP."""
+    rows = await s.scalars(select(LibrarySkill).order_by(func.lower(LibrarySkill.name)))
+    return [{"id": k.id, "name": k.name} for k in rows if server_id in (k.mcp_servers or [])]
+
+
+async def mcp_server_usage(s: AsyncSession, server_id: str) -> list[dict[str, Any]]:
+    """Agenci, którzy wybierają serwer MCP bezpośrednio lub przez wybrany skill."""
+    if await s.get(mcp_gateway.McpServer, server_id) is None:
+        raise NotFound("serwer MCP", server_id)
+    skill_ids = {
+        skill.id
+        for skill in await s.scalars(select(LibrarySkill))
+        if server_id in skill.mcp_servers
+    }
+    agents = await s.scalars(select(Agent).order_by(func.lower(Agent.name)))
+    used_by: list[dict[str, Any]] = []
+    for agent in agents:
+        spec = AgentSpec.model_validate(agent.spec)
+        if any(skill_id in skill_ids for skill_id in spec.skills):
+            used_by.append({"id": agent.id, "name": agent.name, "direct": False})
+    return used_by
+
+
+# --- skille -----------------------------------------------------------------------------------
+
+
+async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = None) -> None:
+    stmt = select(LibrarySkill.id).where(func.lower(LibrarySkill.name) == body.name.lower())
+    if except_id:
+        stmt = stmt.where(LibrarySkill.id != except_id)
+    if await s.scalar(stmt):
+        raise Conflict("skills.exists", "Skill o tej nazwie już istnieje.")
+    index = await tool_index(s)
+    issues = [
+        Issue(
+            "skills.tool_missing", "To narzędzie nie istnieje — wybierz je ponownie.", f"tools.{i}"
+        )
+        for i, t in enumerate(body.tools)
+        if (t.service_id, t.operation) not in index
+    ]
+    servers = {server.id: server for server in await s.scalars(select(mcp_gateway.McpServer))}
+    issues.extend(
+        Issue(
+            "skills.mcp_missing",
+            "Ten serwer MCP nie istnieje — wybierz go ponownie.",
+            f"mcp_servers.{i}",
+        )
+        for i, server_id in enumerate(body.mcp_servers)
+        if server_id not in servers
+    )
+    for server_id, names in body.mcp_tool_filter.items():
+        server = servers.get(server_id)
+        known_names = {t.get("name") for t in server.tools} if server else set()
+        if server and (missing := [n for n in names if n not in known_names]):
+            issues.append(
+                Issue(
+                    "skills.mcp_tool_missing",
+                    f"Serwer nie ma narzędzia „{missing[0]}”.",
+                    f"mcp_tool_filter.{server_id}",
+                )
+            )
+    known = await knowledge_by_id(s, body.knowledge)
+    issues.extend(
+        Issue(
+            "skills.knowledge_missing",
+            "To źródło wiedzy nie istnieje — wybierz je ponownie.",
+            f"knowledge.{i}",
+        )
+        for i, kid in enumerate(body.knowledge)
+        if kid not in known
+    )
+    if issues:
+        raise ValidationFailed("Popraw narzędzia, serwery MCP i wiedzę skilla.", issues)
+
+
+async def list_skills(
+    s: AsyncSession,
+    actor: Principal | None = None,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    **filters: Any,
+) -> tuple[list[LibrarySkill], int]:
+    """Skille widoczne dla użytkownika (filtry scope/folder_id/tag/q) — strona + łączna liczba."""
+    stmt = select(LibrarySkill)
+    if actor is not None:
+        stmt = shared.apply_filters(stmt, LibrarySkill, actor, **filters)
+    total = await s.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = await s.scalars(
+        stmt.order_by(func.lower(LibrarySkill.name))
+        .limit(max(1, min(limit, 200)))
+        .offset(max(0, offset))
+    )
+    return list(rows), int(total)
+
+
+async def skill_for(
+    s: AsyncSession, actor: Principal, skill_id: str, *, edit: bool = False
+) -> LibrarySkill:
+    skill = await get_skill(s, skill_id)
+    (access.ensure_edit if edit else access.ensure_view)(actor, skill, "skill")
+    return skill
+
+
+async def get_skill(s: AsyncSession, skill_id: str) -> LibrarySkill:
+    skill = await s.get(LibrarySkill, skill_id)
+    if skill is None:
+        raise NotFound("skill", skill_id)
+    return skill
+
+
+def check_builder(actor: Principal, scopes: list[str], before: list[str] | None = None) -> None:
+    """Nie wolno nadać zakresu budowania, do którego sam nie masz uprawnień (dotyczy tylko nowych zakresów)."""
+    issues = [
+        Issue(
+            "agents.builder_forbidden",
+            f"Nie możesz włączyć zakresu „{scope}”, brak uprawnienia {BUILDER_PERMISSIONS[scope]}.",
+            f"builder.{i}",
+        )
+        for i, scope in enumerate(scopes)
+        if scope not in (before or []) and not actor.can(BUILDER_PERMISSIONS[scope])
+    ]
+    if issues:
+        raise ValidationFailed("Brak uprawnień do zakresu budowania.", issues)
+
+
+async def create_skill(s: AsyncSession, actor: Principal, body: SkillIn) -> LibrarySkill:
+    check_builder(actor, list(body.builder))
+    await _check_skill(s, body)
+    data = body.model_dump()
+    skill = LibrarySkill(**data, owner_id=actor.user_id)
+    s.add(skill)
+    await s.flush()
+    _audit(s, actor, "skill.create", "skill", skill.id, skill.name)
+    return skill
+
+
+async def update_skill(
+    s: AsyncSession, actor: Principal, skill_id: str, body: SkillIn
+) -> LibrarySkill:
+    skill = await get_skill(s, skill_id)
+    check_builder(actor, list(body.builder), list(skill.builder or []))
+    await _check_skill(s, body, skill.id)
+    for key, value in body.model_dump().items():
+        setattr(skill, key, value)
+    _audit(s, actor, "skill.update", "skill", skill.id, skill.name)
+    return skill
+
+
+async def delete_skill(s: AsyncSession, actor: Principal, skill_id: str) -> None:
+    skill = await get_skill(s, skill_id)
+    if users := await _used_by(s, "skills", skill.id):
+        raise Conflict("skills.in_use", f"Skill jest używany przez: {', '.join(users)}.")
+    await s.delete(skill)
+    _audit(s, actor, "skill.delete", "skill", skill.id, skill.name)
+
+
+async def detach_from_skill(
+    s: AsyncSession, actor: Principal, skill_id: str, field: str, item_id: str
+) -> LibrarySkill:
+    """Usuwa ze skilla odwołanie do źródła wiedzy (``knowledge``) albo serwera MCP (``mcp_servers``)."""
+    if field not in ("knowledge", "mcp_servers"):
+        raise NotFound("rodzaj powiązania", field)
+    skill = await get_skill(s, skill_id)
+    body = as_skill_in(skill).model_dump()
+    body[field] = [i for i in body[field] if i != item_id]
+    return await update_skill(s, actor, skill_id, SkillIn.model_validate(body))
+
+
+def as_skill_in(skill: LibrarySkill) -> SkillIn:
+    return SkillIn(
+        name=skill.name,
+        instructions=skill.instructions,
+        tools=[ToolRefIn.model_validate(t) for t in skill.tools],
+        mcp_servers=skill.mcp_servers,
+        mcp_tool_filter=dict(skill.mcp_tool_filter or {}),
+        knowledge=list(skill.knowledge or []),
+        builtin_tools=list(skill.builtin_tools or []),
+        builder=list(skill.builder or []),
+        abpm_data=AbpmData.model_validate(skill.abpm_data or {}),
+        output_template=skill.output_template,
+    )
+
+
+async def skill_out(s: AsyncSession, skill: LibrarySkill, index: ToolIndex) -> dict[str, Any]:
+    spec = as_skill_in(skill)
+    servers = (
+        {
+            server.id: server
+            for server in await s.scalars(
+                select(mcp_gateway.McpServer).where(mcp_gateway.McpServer.id.in_(spec.mcp_servers))
+            )
+        }
+        if spec.mcp_servers
+        else {}
+    )
+    known = await knowledge_by_id(s, spec.knowledge)
+    return {
+        **access.classification(skill),
+        "id": skill.id,
+        **spec.model_dump(),
+        "resolved_knowledge": [
+            {
+                "knowledge_id": kid,
+                "title": known[kid].title if kid in known else None,
+                "kind": known[kid].kind if kid in known else None,
+                "missing": kid not in known,
+            }
+            for kid in spec.knowledge
+        ],
+        "resolved_tools": [resolve_tool(t, index) for t in spec.tools],
+        "resolved_mcp_servers": [
+            {
+                "server_id": server_id,
+                "name": servers[server_id].name if server_id in servers else None,
+                "missing": server_id not in servers,
+            }
+            for server_id in spec.mcp_servers
+        ],
+        "used_by": await _used_by(s, "skills", skill.id),
+        "used_by_agents": await _used_by_agents(s, "skills", skill.id),
+        "updated_at": skill.updated_at.isoformat(),
+    }
+
+
+async def skills_by_id(s: AsyncSession, ids: list[str]) -> dict[str, LibrarySkill]:
+    if not ids:
+        return {}
+    rows = await s.scalars(select(LibrarySkill).where(LibrarySkill.id.in_(ids)))
+    return {r.id: r for r in rows}
+
+
+# --- wiedza -----------------------------------------------------------------------------------
+
+
+async def knowledge_for(
+    s: AsyncSession, actor: Principal, item_id: str, *, edit: bool = False
+) -> LibraryKnowledge:
+    item = await get_knowledge(s, item_id)
+    (access.ensure_edit if edit else access.ensure_view)(actor, item, "źródło wiedzy")
+    return item
+
+
+async def list_knowledge_for(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    **filters: Any,
+) -> tuple[list[LibraryKnowledge], int]:
+    stmt = shared.apply_filters(select(LibraryKnowledge), LibraryKnowledge, actor, **filters)
+    total = await s.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = await s.scalars(
+        stmt.order_by(func.lower(LibraryKnowledge.title))
+        .limit(max(1, min(limit, 200)))
+        .offset(max(0, offset))
+    )
+    return list(rows), int(total)
+
+
+async def list_knowledge(s: AsyncSession) -> list[LibraryKnowledge]:
+    rows = await s.scalars(select(LibraryKnowledge).order_by(func.lower(LibraryKnowledge.title)))
+    return list(rows)
+
+
+async def get_knowledge(s: AsyncSession, item_id: str) -> LibraryKnowledge:
+    item = await s.get(LibraryKnowledge, item_id)
+    if item is None:
+        raise NotFound("źródło wiedzy", item_id)
+    return item
+
+
+async def create_knowledge(
+    s: AsyncSession, actor: Principal, body: KnowledgeIn
+) -> LibraryKnowledge:
+    await _check_knowledge_credential(s, body)
+    data = body.model_dump()
+    data["config"] = (body.config or KnowledgeConfig()).model_dump()
+    item = LibraryKnowledge(**data, owner_id=actor.user_id)
+    s.add(item)
+    await s.flush()
+    _audit(s, actor, "knowledge.create", "knowledge", item.id, item.title)
+    return item
+
+
+async def update_knowledge(
+    s: AsyncSession, actor: Principal, item_id: str, body: KnowledgeIn
+) -> LibraryKnowledge:
+    item = await get_knowledge(s, item_id)
+    if body.kind != item.kind:
+        raise Conflict(
+            "knowledge.kind",
+            "Rodzaju zapisanego źródła nie da się zmienić. Utwórz nowe źródło.",
+        )
+    await _check_knowledge_credential(s, body)
+    data = body.model_dump()
+    if body.config is None:
+        del data["config"]
+    else:
+        old = item.config or {}
+        same = all(old.get(key) == data["config"][key] for key in ("mcp_server_id", "mcp_tools"))
+        # przepis układa serwer w tle: formularz bez niego nie ma go kasować
+        if data["config"]["recipe"] is None and same:
+            data["config"]["recipe"] = old.get("recipe")
+    for key, value in data.items():
+        setattr(item, key, value)
+    _audit(s, actor, "knowledge.update", "knowledge", item.id, item.title)
+    return item
+
+
+async def delete_knowledge(s: AsyncSession, actor: Principal, item_id: str) -> None:
+    item = await get_knowledge(s, item_id)
+    users = await _used_by(s, "knowledge", item.id)
+    users += [f"skill „{sk['name']}”" for sk in await knowledge_skills(s, item.id)]
+    if users:
+        raise Conflict("knowledge.in_use", f"Źródło jest używane przez: {', '.join(users)}.")
+    await s.delete(item)
+    _audit(s, actor, "knowledge.delete", "knowledge", item.id, item.title)
+
+
+async def knowledge_out(s: AsyncSession, item: LibraryKnowledge) -> dict[str, Any]:
+    return {
+        **access.classification(item),
+        "id": item.id,
+        "kind": item.kind,
+        "title": item.title,
+        "value": item.value,
+        "credential_id": item.credential_id,
+        "config": KnowledgeConfig.model_validate(item.config or {}).model_dump(),
+        "used_by": await _used_by(s, "knowledge", item.id),
+        "used_by_skills": await knowledge_skills(s, item.id),
+        "used_by_agents": await knowledge_agents(s, item.id),
+        "updated_at": item.updated_at.isoformat(),
+    }
+
+
+async def knowledge_skills(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+    """Skille, które wymagają źródła wiedzy."""
+    rows = await s.scalars(select(LibrarySkill).order_by(func.lower(LibrarySkill.name)))
+    return [{"id": k.id, "name": k.name} for k in rows if item_id in (k.knowledge or [])]
+
+
+async def knowledge_agents(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+    """Agenci używający źródła wiedzy: wprost (``via=direct``) albo przez wybrany skill (``via=skill``)."""
+    skills = {k["id"]: k["name"] for k in await knowledge_skills(s, item_id)}
+    out: list[dict[str, str]] = []
+    for a in await s.scalars(select(Agent).order_by(func.lower(Agent.name))):
+        for sid in a.spec.get("skills") or []:
+            if sid in skills:
+                out.append({"id": a.id, "name": a.name, "via": "skill", "skill_name": skills[sid]})
+    return out
+
+
+async def knowledge_by_id(s: AsyncSession, ids: list[str]) -> dict[str, LibraryKnowledge]:
+    if not ids:
+        return {}
+    rows = await s.scalars(select(LibraryKnowledge).where(LibraryKnowledge.id.in_(ids)))
+    return {r.id: r for r in rows}
+
+
+async def _check_audience(s: AsyncSession, audience: Audience) -> None:
+    roles = {r.value for r in Role}
+    issues = [
+        Issue("knowledge.audience_role", f"Nie ma roli „{r}”.", "config.audience.roles")
+        for r in audience.roles
+        if r not in roles
+    ]
+    if audience.users:
+        known = set(await s.scalars(select(User.id).where(User.id.in_(audience.users))))
+        if set(audience.users) - known:
+            issues.append(
+                Issue(
+                    "knowledge.audience_user",
+                    "Wybierz użytkowników z listy.",
+                    "config.audience.users",
+                )
+            )
+    if issues:
+        raise ValidationFailed("Popraw odbiorców.", issues)
+
+
+async def _check_knowledge_credential(s: AsyncSession, body: KnowledgeIn) -> None:
+    if body.config:
+        await _check_audience(s, body.config.audience)
+    server_id = body.config.mcp_server_id if body.config else ""
+    if server_id and await s.get(mcp_gateway.McpServer, server_id) is None:
+        raise ValidationFailed(
+            "Wybrany serwer MCP nie istnieje.",
+            [Issue("knowledge.mcp", "Wybierz serwer MCP z listy.", "config.mcp_server_id")],
+        )
+    if body.credential_id and await s.get(Credential, body.credential_id) is None:
+        raise ValidationFailed(
+            "Wybrane poświadczenie nie istnieje.",
+            [
+                Issue(
+                    "knowledge.credential",
+                    "Wybierz poświadczenie z listy.",
+                    "credential_id",
+                )
+            ],
+        )
+
+
+async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
+    """Port A06: zewnętrzne źródła wiedzy korzystające z poświadczenia."""
+    titles = await s.scalars(
+        select(LibraryKnowledge.title).where(LibraryKnowledge.credential_id == cred_id)
+    )
+    return [f"źródło wiedzy „{title}”" for title in titles]

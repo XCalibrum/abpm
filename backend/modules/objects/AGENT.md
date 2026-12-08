@@ -1,0 +1,29 @@
+# A22: objects (baza obiektów)
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · decyzje: [ADR-002](../../../docs/adr/ADR-002-baza-obiektow.md)
+
+**wersja kontraktu:** 0.2.0 · **Źródło:** nowy (typy pól i `slugify` z A20 `forms`).
+
+## (a) Cel
+Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy i zapis z procesów dochodzą w fazie B.
+
+## (b) Kontrakt
+**provides:** zob. `manifest.json`. **requires:** A03, A04, A20, core.
+
+## (c) Jak działa
+1. `ObjectSpec`: nazwa, opis, pola (`text`, `textarea`, `number`, `date`, `boolean`, `choice`, `multi`, `reference`,
+   `file`) z flagami „wymagane”, „unikalne”, „filtrowalne”. Klucz pola nadawany z etykiety, stały po zapisie.
+   Pole `file` trzyma opis pliku z A25 `files` (bajty pod `GET /api/files/{id}`).
+2. Każda zmiana pól = nowa wersja (`ObjectDefVersion`). Zmiana typu tylko na zgodny (`COMPATIBLE`).
+3. Usunięte pole zostaje w definicji jako `hidden`, a jego klucz nie wraca do użycia.
+4. ApiName obiektu (`key`) można zmienić przy zapisie (`objects.key_taken`, gdy zajęty). Dawny klucz trafia do
+   `key_history`, a `ids_by_key` rozpoznaje obiekt po obecnym i dawnych kluczach (pakiet `transfer`, plik strony).
+
+## (d) Granice
+- Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
+
+## (e) Testy
+- `cd backend && .venv/Scripts/python -m pytest modules/objects`
+
+## Dopasowanie po kilku polach
+`records.upsert_by_keys` (dopasowanie po liście pól).

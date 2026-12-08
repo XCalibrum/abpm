@@ -1,0 +1,454 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from modules.identity import principal_for
+from modules.identity.models import User
+
+CLIENT = {
+    "name": "Klient",
+    "fields": [
+        {"label": "Nazwa firmy", "type": "text", "required": True, "unique": True},
+        {"label": "Segment", "type": "choice", "options": ["A", "B"]},
+        {"label": "Obrót", "type": "number"},
+        {"label": "Od", "type": "date"},
+    ],
+}
+ORDER = {
+    "name": "Zamówienie",
+    "fields": [
+        {"label": "Firma", "type": "text"},
+        {"label": "Kwota", "type": "number"},
+    ],
+}
+ROWS = [
+    ("Acme", "A", 100, "2026-01-10"),
+    ("Beta", "A", 50, "2026-01-20"),
+    ("Gamma", "B", 30, "2026-02-05"),
+]
+
+
+@pytest.fixture
+async def world(client):
+    ids: dict[str, str] = {}
+    for key, spec in (("client", CLIENT), ("order", ORDER)):
+        r = await client.post("/api/objects", json=spec)
+        assert r.status_code == 201, r.text
+        ids[key] = r.json()["id"]
+    for name, seg, turnover, since in ROWS:
+        await client.post(
+            f"/api/objects/{ids['client']}/records",
+            json={"data": {"nazwa_firmy": name, "segment": seg, "obrot": turnover, "od": since}},
+        )
+    for firma, amount in (("Acme", 10), ("Acme", 20), ("Beta", 5)):
+        await client.post(
+            f"/api/objects/{ids['order']}/records", json={"data": {"firma": firma, "kwota": amount}}
+        )
+    return ids
+
+
+def _page(ids: dict[str, str], **extra) -> dict:
+    return {
+        "name": "Raport klientów",
+        "components": [
+            {
+                "id": "wybor",
+                "type": "filter",
+                "object_id": ids["client"],
+                "param": "firma",
+                "field": "nazwa_firmy",
+            },
+            {
+                "id": "liczba",
+                "type": "kpi",
+                "object_id": ids["client"],
+                "metric": "count",
+                "title": "Klienci",
+            },
+            {
+                "id": "suma",
+                "type": "kpi",
+                "object_id": ids["client"],
+                "metric": "sum",
+                "field": "obrot",
+                "filters": [{"field": "segment", "op": "eq", "value": "A"}],
+            },
+            {
+                "id": "wykres",
+                "type": "chart",
+                "object_id": ids["client"],
+                "chart": "bar",
+                "group_by": "segment",
+                "metric": "sum",
+                "field": "obrot",
+            },
+            {
+                "id": "tabela",
+                "type": "table",
+                "object_id": ids["client"],
+                "columns": ["nazwa_firmy", "obrot"],
+                "sort": "obrot",
+                "desc": True,
+                "limit": 2,
+            },
+            {
+                "id": "karta",
+                "type": "record",
+                "object_id": ids["client"],
+                "param": "firma",
+                "key_field": "nazwa_firmy",
+                "columns": ["nazwa_firmy", "segment"],
+                "related": [
+                    {
+                        "object_id": ids["order"],
+                        "match_field": "firma",
+                        "source_field": "nazwa_firmy",
+                    }
+                ],
+            },
+            {"id": "opis", "type": "markdown", "text": "## Uwagi"},
+        ],
+        **extra,
+    }
+
+
+async def _create(client, ids, **extra) -> dict:
+    r = await client.post("/api/pages", json=_page(ids, **extra))
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _data(client, page_id: str, cid: str, params: dict | None = None):
+    q = {"params": json.dumps(params)} if params else {}
+    return await client.get(f"/api/pages/{page_id}/components/{cid}/data", params=q)
+
+
+async def test_component_data_is_aggregated_on_server(client, world):
+    page = await _create(client, world)
+    pid = page["id"]
+    assert (await _data(client, pid, "liczba")).json() == {
+        "value": 3,
+        "metric": "count",
+        "count": 3,
+    }
+    assert (await _data(client, pid, "suma")).json()["value"] == 150
+    chart = (await _data(client, pid, "wykres")).json()
+    assert chart["kind"] == "bar" and chart["points"] == [
+        {"label": "A", "value": 150},
+        {"label": "B", "value": 30},
+    ]
+    table = (await _data(client, pid, "tabela")).json()
+    assert [r["nazwa_firmy"] for r in table["rows"]] == ["Acme", "Beta"] and table["total"] == 3
+    assert [c["label"] for c in table["columns"]] == ["Nazwa firmy", "Obrót"]
+    assert "segment" not in table["rows"][0]  # tylko pola z konfiguracji
+    options = (await _data(client, pid, "wybor")).json()
+    assert options == {"param": "firma", "options": ["Acme", "Beta", "Gamma"], "labels": {}}
+
+
+async def test_customer_360_record_with_related_objects(client, world):
+    page = await _create(client, world)
+    assert (await _data(client, page["id"], "karta")).json() == {"empty": True}
+    card = (await _data(client, page["id"], "karta", {"firma": "Acme"})).json()
+    assert [(f["label"], f["value"]) for f in card["fields"]] == [
+        ("Nazwa firmy", "Acme"),
+        ("Segment", "A"),
+    ]
+    # bez zapisanego układu: jedna sekcja bez nagłówka, dwie kolumny
+    assert card["sections"] == [{"title": "", "columns": 2, "keys": ["nazwa_firmy", "segment"]}]
+    [orders] = card["related"]
+    assert orders["title"] == "Zamówienie" and orders["total"] == 2
+    assert sorted(r["kwota"] for r in orders["rows"]) == [10, 20]
+    missing = (await _data(client, page["id"], "karta", {"firma": "Nie ma"})).json()
+    assert missing == {"empty": True, "missing": True}
+
+
+async def test_page_filter_param_narrows_components(client, world):
+    spec = _page(world)
+    spec["components"][1]["filters"] = [
+        {"field": "nazwa_firmy", "op": "eq", "value": "param:firma"}
+    ]
+    page = (await client.post("/api/pages", json=spec)).json()
+    assert (await _data(client, page["id"], "liczba")).json()[
+        "value"
+    ] == 3  # bez wyboru filtr nie działa
+    assert (await _data(client, page["id"], "liczba", {"firma": "Beta"})).json()["value"] == 1
+
+
+async def test_month_grouping_for_line_chart(client, world):
+    spec = _page(world)
+    spec["components"] = [
+        {
+            "id": "linia",
+            "type": "chart",
+            "chart": "line",
+            "object_id": world["client"],
+            "group_by": "od",
+            "by_month": True,
+        }
+    ]
+    page = (await client.post("/api/pages", json=spec)).json()
+    points = (await _data(client, page["id"], "linia")).json()["points"]
+    assert points == [{"label": "2026-01", "value": 2}, {"label": "2026-02", "value": 1}]
+
+
+async def test_spec_validation_and_missing_references(client, world):
+    bad = {
+        "name": "Zła",
+        "components": [{"id": "k", "type": "kpi", "object_id": world["client"], "metric": "sum"}],
+    }
+    assert (await client.post("/api/pages", json=bad)).status_code == 422
+    bad = {"name": "Zła", "components": [{"id": "t", "type": "table"}]}
+    assert (await client.post("/api/pages", json=bad)).status_code == 422
+    ghost = {
+        "name": "Zła",
+        "components": [
+            {"id": "t", "type": "table", "object_id": world["client"], "columns": ["nie_ma"]}
+        ],
+    }
+    r = await client.post("/api/pages", json=ghost)
+    assert r.status_code == 422 and r.json()["error"]["issues"][0]["code"] == "pages.field_missing"
+    gone = {"name": "Zła", "components": [{"id": "t", "type": "table", "object_id": "nie-ma"}]}
+    assert (await client.post("/api/pages", json=gone)).json()["error"]["issues"][0][
+        "code"
+    ] == "pages.object_missing"
+
+
+async def test_update_versions_and_delete(client, world):
+    page = await _create(client, world)
+    spec = _page(world)
+    spec["components"] = spec["components"][:2]
+    r = await client.put(f"/api/pages/{page['id']}", json=spec)
+    assert r.status_code == 200 and r.json()["version"] == 1
+    versions = (await client.get(f"/api/pages/{page['id']}/versions")).json()["items"]
+    assert [v["version"] for v in versions] == [2, 1]
+    assert (await client.delete(f"/api/pages/{page['id']}")).status_code == 204
+    actions = [e["action"] for e in (await client.get("/api/audit?limit=100")).json()["items"]]
+    assert {"page.create", "page.update", "page.delete"} <= set(actions)
+
+
+async def _act_as(client, container, user_id: str) -> None:
+    async with container.db.sessionmaker() as s:
+        user = await s.get(User, user_id)
+        assert user is not None
+        client._transport.app.state.identity_stub_principal = await principal_for(s, user)
+
+
+async def test_sharing_gives_access_to_page_and_data_only_to_chosen_users(client, container, world):
+    page = await _create(client, world)
+    ola = (await client.post("/api/users", json={"username": "ola", "roles": ["executor"]})).json()
+    ewa = (await client.post("/api/users", json={"username": "ewa", "roles": ["executor"]})).json()
+    admin_shares = await client.put(
+        f"/api/pages/{page['id']}/shares", json={"users": [ola["id"]], "roles": []}
+    )
+    assert admin_shares.status_code == 200 and admin_shares.json()["users"] == [ola["id"]]
+    assert (
+        await client.put(f"/api/pages/{page['id']}/shares", json={"users": ["zly"], "roles": []})
+    ).status_code == 422
+
+    await _act_as(client, container, ola["id"])
+    listed = (await client.get("/api/pages")).json()
+    assert [p["name"] for p in listed["items"]] == ["Raport klientów"]
+    assert (await client.get(f"/api/pages/{page['id']}")).json()["can_edit"] is False
+    assert (await _data(client, page["id"], "liczba")).json()["value"] == 3
+    # udostępnienie strony nie daje dostępu do obiektów ani do edycji
+    assert (await client.get(f"/api/objects/{world['client']}/records")).status_code == 403
+    assert (await client.put(f"/api/pages/{page['id']}", json=_page(world))).status_code == 403
+    assert (
+        await client.put(f"/api/pages/{page['id']}/shares", json={"users": [], "roles": []})
+    ).status_code == 403
+
+    await _act_as(client, container, ewa["id"])
+    assert (await client.get("/api/pages")).json()["items"] == []
+    assert (await client.get(f"/api/pages/{page['id']}")).status_code == 404
+    denied = await _data(client, page["id"], "liczba")
+    assert denied.status_code == 404 and "value" not in denied.text
+
+
+async def test_role_share_reaches_everyone_with_the_role(client, container, world):
+    page = await _create(client, world)
+    ola = (await client.post("/api/users", json={"username": "ola", "roles": ["auditor"]})).json()
+    inna = (
+        await client.post("/api/users", json={"username": "inna", "roles": ["executor"]})
+    ).json()
+    await client.put(f"/api/pages/{page['id']}/shares", json={"users": [], "roles": ["auditor"]})
+    await _act_as(client, container, ola["id"])
+    assert (await client.get(f"/api/pages/{page['id']}")).status_code == 200
+    await _act_as(client, container, inna["id"])
+    assert (await client.get(f"/api/pages/{page['id']}")).status_code == 404
+
+
+async def test_share_targets_lists_users_and_roles(client):
+    await client.post(
+        "/api/users", json={"username": "ola", "display_name": "Ola", "roles": ["executor"]}
+    )
+    out = (await client.get("/api/pages/share-targets")).json()
+    assert "ola" in [u["username"] for u in out["users"]] and "executor" in out["roles"]
+
+
+async def test_export_import_roundtrip_between_instances_uses_object_keys(client, world):
+    page = await _create(client, world)
+    page_file = (await client.get(f"/api/pages/{page['id']}/export")).json()
+    assert page_file["format"] == "abpm.page/1"
+    assert all("object_key" in c for c in page_file["components"] if c.get("object_id"))
+    client_file = (await client.get(f"/api/objects/{world['client']}/export")).json()
+    order_file = (await client.get(f"/api/objects/{world['order']}/export")).json()
+    assert client_file["format"] == "abpm.object/1" and client_file["key"] == "klient"
+    # „druga instalacja”: usuwamy wszystko i importujemy z plików
+    await client.delete(f"/api/pages/{page['id']}")
+    for oid in world.values():
+        await client.delete(f"/api/objects/{oid}")
+    missing = await client.post("/api/pages/import", json=page_file)
+    assert missing.status_code == 422
+    assert missing.json()["error"]["issues"][0]["code"] == "pages.object_missing"
+    for f in (client_file, order_file):
+        assert (await client.post("/api/objects/import", json=f)).status_code == 201
+    assert (await client.post("/api/objects/import", json=client_file)).status_code == 409
+    ok = await client.post("/api/pages/import", json=page_file)
+    assert ok.status_code == 201, ok.text
+    assert len(ok.json()["components"]) == 7
+    assert (await client.post("/api/pages/import", json={"format": "x"})).status_code == 422
+    assert (await client.post("/api/objects/import", json={"format": "x"})).status_code == 422
+
+
+async def test_sections_hold_components_in_columns_including_a_lone_right_column(client, world):
+    spec = _page(world)
+    spec["components"] = [
+        {"id": "s1", "type": "section", "title": "Podsumowanie", "layout_columns": 3},
+        {"id": "k1", "type": "kpi", "object_id": world["client"], "column": 2},
+        {"id": "k2", "type": "kpi", "object_id": world["client"], "column": 2},
+    ]
+    r = await client.post("/api/pages", json=spec)
+    assert r.status_code == 201, r.text
+    comps = r.json()["components"]
+    assert comps[0]["layout_columns"] == 3 and [c["column"] for c in comps[1:]] == [2, 2]
+    # sekcja bez tytułu to znacznik „bez sekcji” (komponenty między sekcjami), więc jest dozwolona
+    plain = {
+        **spec,
+        "name": "Inna",
+        "components": [
+            *spec["components"],
+            {"id": "m", "type": "section", "title": ""},
+            {"id": "k3", "type": "kpi", "object_id": world["client"]},
+        ],
+    }
+    assert (await client.post("/api/pages", json=plain)).status_code == 201
+    too_wide = {
+        **spec,
+        "name": "Trzecia",
+        "components": [{"id": "s", "type": "section", "title": "A", "layout_columns": 5}],
+    }
+    assert (await client.post("/api/pages", json=too_wide)).status_code == 422
+    bad_col = {
+        **spec,
+        "name": "Czwarta",
+        "components": [{"id": "k", "type": "kpi", "object_id": world["client"], "column": 4}],
+    }
+    assert (await client.post("/api/pages", json=bad_col)).status_code == 422
+    data = await _data(client, r.json()["id"], "s1")
+    assert data.status_code == 200 and data.json() == {}
+
+
+async def test_choice_fields_show_option_labels_but_filter_by_key(client):
+    obj = (
+        await client.post(
+            "/api/objects",
+            json={
+                "name": "Zgłoszenie",
+                "fields": [
+                    {"label": "Tytuł"},
+                    {
+                        "label": "Priorytet",
+                        "type": "choice",
+                        "options": [{"label": "Bardzo wysoki"}, {"label": "Niski"}],
+                        "filterable": True,
+                    },
+                    {
+                        "label": "Tagi",
+                        "type": "multi",
+                        "options": [{"label": "Pilne sprawy"}, {"label": "Inne"}],
+                    },
+                ],
+            },
+        )
+    ).json()
+    assert [o["key"] for o in obj["fields"][1]["options"]] == ["bardzo_wysoki", "niski"]
+    await client.post(
+        f"/api/objects/{obj['id']}/records",
+        json={"data": {"tytul": "A", "priorytet": "bardzo_wysoki", "tagi": ["pilne_sprawy"]}},
+    )
+    spec = {
+        "name": "Zgłoszenia",
+        "components": [
+            {
+                "id": "wybor",
+                "type": "filter",
+                "object_id": obj["id"],
+                "param": "p",
+                "field": "priorytet",
+            },
+            {
+                "id": "lista",
+                "type": "table",
+                "object_id": obj["id"],
+                "columns": ["tytul", "priorytet", "tagi"],
+                "filters": [{"field": "priorytet", "op": "eq", "value": "param:p"}],
+            },
+            {"id": "wykres", "type": "chart", "object_id": obj["id"], "group_by": "priorytet"},
+        ],
+    }
+    page = (await client.post("/api/pages", json=spec)).json()
+    table = (await _data(client, page["id"], "lista")).json()
+    assert table["rows"][0]["priorytet"] == "Bardzo wysoki" and table["rows"][0]["tagi"] == [
+        "Pilne sprawy"
+    ]
+    assert (await _data(client, page["id"], "wykres")).json()["points"][0][
+        "label"
+    ] == "Bardzo wysoki"
+    flt = (await _data(client, page["id"], "wybor")).json()
+    assert flt["options"] == ["bardzo_wysoki"] and flt["labels"] == {
+        "bardzo_wysoki": "Bardzo wysoki"
+    }
+    only = (await _data(client, page["id"], "lista", {"p": "bardzo_wysoki"})).json()
+    assert only["total"] == 1
+    none = (await _data(client, page["id"], "lista", {"p": "niski"})).json()
+    assert none["total"] == 0
+
+
+def test_record_sections_follow_object_layout():
+    from modules.objects.models import ObjectDef
+    from modules.pages.data import record_sections
+
+    obj = ObjectDef(
+        name="K",
+        fields=[
+            {"key": "a", "label": "A", "type": "text", "section": "Dane"},
+            {"key": "b", "label": "B", "type": "text", "section": ""},
+            {"key": "c", "label": "C", "type": "text", "section": "Kontakt"},
+        ],
+        sections=[
+            {"title": "", "columns": 1},
+            {"title": "Pusta", "columns": 2},
+            {"title": "Kontakt", "columns": 3},
+            {"title": "Dane", "columns": 2},
+        ],
+    )
+    assert record_sections(obj, ["a", "b", "c"]) == [
+        {"title": "", "columns": 1, "keys": ["b"]},
+        {"title": "Kontakt", "columns": 3, "keys": ["c"]},
+        {"title": "Dane", "columns": 2, "keys": ["a"]},
+    ]
+    assert [s["title"] for s in record_sections(obj, ["a"])] == ["Dane"]
+
+
+async def test_table_pages_by_offset_and_filter_offers_values_of_many_fields(client, world):
+    spec = _page(world)
+    spec["components"][4]["paginate"] = True
+    spec["components"][0]["columns"] = ["segment"]
+    page = (await client.post("/api/pages", json=spec)).json()
+    q = {"offset": 2}
+    second = (await client.get(f"/api/pages/{page['id']}/components/tabela/data", params=q)).json()
+    assert [r["nazwa_firmy"] for r in second["rows"]] == ["Gamma"] and second["offset"] == 2
+    options = (await _data(client, page["id"], "wybor")).json()["options"]
+    assert options == ["A", "Acme", "B", "Beta", "Gamma"]

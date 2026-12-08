@@ -1,0 +1,213 @@
+"""Opis operacji usługi: metoda, ścieżka, parametry ze schematem JSON (z importu, nie wpisywane).
+
+Inaczej niż w xbpm (szablony ``{{ }}`` + mapowanie KMD) operację wywołuje agent przez narzędzie
+MCP z argumentami JSON — dlatego operacja niesie gotowy JSON Schema wejścia (``input_schema``).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+OP_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection", "authorization"}
+READ_PREFIXES = ("get", "list", "find", "search", "read", "query", "fetch", "check", "count")
+BODY_ARG = "body"
+#: argument klucza wiadomości operacji brokera (klucz Kafki, ``message_id`` RabbitMQ)
+KEY_ARG = "key"
+BROKER_PROTOCOLS = ("kafka", "amqp")
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def humanize(name: str) -> str:
+    """Nazwa API po ludzku: ``customerNumber`` i ``customer_number`` dają „Customer number”."""
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    words = re.sub(r"[_\-.]+", " ", words).strip().lower()
+    return (words[:1].upper() + words[1:])[:120] if words else name[:120]
+
+
+def param_label(name: str, description: str, schema: dict[str, Any]) -> str:
+    """Etykieta parametru: tytuł ze schematu (OpenAPI/WSDL), krótki opis (do 60 znaków, jedno zdanie) albo nazwa."""
+    title = schema.get("title") if isinstance(schema, dict) else None
+    if isinstance(title, str) and title.strip():
+        return title.strip()[:120]
+    short = description.strip().split("\n")[0].rstrip(".")
+    if short and len(short) <= 60 and ". " not in short:
+        return short
+    return humanize(name)
+
+
+class ParamDef(_Strict):
+    #: nazwa API: tak idzie w wywołaniu i w specyfikacjach kroków, nie zmienia się
+    name: str = Field(min_length=1, max_length=120)
+    #: etykieta dla ludzi (puste = z tytułu schematu, krótkiego opisu albo z nazwy)
+    label: str = Field(
+        default="",
+        max_length=120,
+        description=(
+            "Etykieta dla ludzi (np. Numer klienta). Pusta: z tytułu schematu, krótkiego opisu albo z nazwy. "
+            "Wywołanie i kroki procesu używają name (nazwa API)."
+        ),
+    )
+    location: Literal["path", "query", "header"]
+    required: bool = False
+    description: str = Field(default="", max_length=1000)
+    schema_: dict[str, Any] = Field(default_factory=lambda: {"type": "string"}, alias="schema")
+    #: lista w zapytaniu: ``repeat`` = ``id=3&id=5``, ``csv`` = ``hourly=a,b`` (np. Open-Meteo)
+    style: Literal["repeat", "csv"] = "repeat"
+    #: wartość stała: zawsze wysyłana, agent jej nie widzi ani nie zmienia (np. ``models=dwd_icon_seamless``)
+    fixed: Any | None = None
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _header_ok(self) -> Self:
+        self.label = self.label.strip() or param_label(self.name, self.description, self.schema_)
+        if self.location == "header" and (
+            not HEADER_NAME.match(self.name) or self.name.lower() in FORBIDDEN_HEADERS
+        ):
+            raise ValueError(f"Niedozwolony nagłówek: {self.name}")
+        if self.location == "path":
+            self.required = True
+        return self
+
+
+class SoapDef(_Strict):
+    operation: str = Field(min_length=1, max_length=200)
+    namespace: str = Field(default="", max_length=500)
+    action: str = Field(default="", max_length=500)
+    version: Literal["1.1", "1.2"] = "1.1"
+
+
+class MockExample(_Strict):
+    """Nazwana odpowiedź trybu MOCK (np. ``sukces``, ``odrzucone``, ``błąd 500``). ``when_field`` i ``when_equals``
+    tworzą regułę: przykład działa, gdy argument wywołania (ścieżka z kropkami, np. ``body.CaseType``) jest równy wartości."""
+
+    name: str = Field(min_length=1, max_length=80)
+    status: int = Field(default=200, ge=100, le=599)
+    body: Any | None = None
+    when_field: str = Field(default="", max_length=200)
+    when_equals: str = Field(default="", max_length=500)
+
+
+class BrokerDef(_Strict):
+    """Dokąd operacja brokera wysyła wiadomość: temat Kafki albo exchange i routing key RabbitMQ (pusty exchange =
+    domyślny, routing key to wtedy nazwa kolejki). ``key_field`` to ścieżka pola wiadomości (np. ``order.id``), z którego
+    powstaje klucz, gdy agent go nie poda. ``headers`` to stałe nagłówki wiadomości."""
+
+    topic: str = Field(default="", max_length=249)
+    exchange: str = Field(default="", max_length=255)
+    routing_key: str = Field(default="", max_length=255)
+    key_field: str = Field(default="", max_length=200)
+    headers: dict[str, str] = Field(default_factory=dict, max_length=20)
+
+
+class OperationDef(_Strict):
+    """Operacja usługi = jedno narzędzie MCP agenta (A08). Protokoły ``kafka`` i ``amqp`` publikują wiadomość
+    (treść = argument ``body`` zgodny z ``body_schema``) w miejscu z ``broker``."""
+
+    title: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=2000)
+    protocol: Literal["rest", "soap", "kafka", "amqp"] = "rest"
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
+    path: str = Field(default="", max_length=2000)
+    params: list[ParamDef] = Field(default_factory=list, max_length=100)
+    body_schema: dict[str, Any] | None = None
+    body_required: bool = False
+    response_schema: dict[str, Any] | None = None
+    response_example: Any | None = None
+    error_schema: dict[str, Any] | None = None
+    error_example: Any | None = None
+    #: nazwane odpowiedzi MOCK; bez nich działa ``response_example``
+    mock_examples: list[MockExample] = Field(default_factory=list, max_length=10)
+    soap: SoapDef | None = None
+    broker: BrokerDef | None = None
+    #: operacja tylko czyta dane — agent może jej używać bez osobnej zgody (A10)
+    read_only: bool = False
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if "://" in self.path or self.path.startswith("//"):
+            raise ValueError("Ścieżka operacji musi być względna względem adresu usługi")
+        names = [p.name for p in self.params]
+        if len(names) != len(set(names)) or (BODY_ARG in names and self.body_schema is not None):
+            raise ValueError("Nazwy parametrów operacji muszą być unikalne")
+        missing = [
+            n for n in re.findall(r"\{([^}]+)\}", self.path) if n not in names
+        ]  # każdy fragment {x} ścieżki musi mieć parametr
+        if missing:
+            raise ValueError(f"Brak parametru ścieżki: {missing[0]}")
+        labels = [m.name for m in self.mock_examples]
+        if len(labels) != len(set(labels)):
+            raise ValueError("Nazwy przykładów MOCK muszą być unikalne")
+        if self.protocol == "soap" and self.soap is None:
+            raise ValueError("Operacja SOAP wymaga opisu koperty")
+        if self.protocol in BROKER_PROTOCOLS:
+            if self.broker is None:
+                raise ValueError("Operacja publikacji wymaga tematu albo exchange")
+            if self.protocol == "kafka" and not self.broker.topic.strip():
+                raise ValueError("Podaj temat")
+            if self.protocol == "amqp" and not (
+                self.broker.exchange.strip() or self.broker.routing_key.strip()
+            ):
+                raise ValueError("Podaj exchange albo kolejkę (routing key)")
+            if self.path or self.params:
+                raise ValueError("Operacja publikacji nie ma ścieżki ani parametrów")
+            if any(not HEADER_NAME.fullmatch(h) for h in self.broker.headers):
+                raise ValueError("Nazwa nagłówka: litery, cyfry i myślniki")
+            self.body_required = True
+            self.read_only = False
+        return self
+
+    def input_schema(self) -> dict[str, Any]:
+        """JSON Schema argumentów narzędzia (parametry + ``body``)."""
+        props: dict[str, Any] = {}
+        required: list[str] = []
+        for p in self.params:
+            if p.fixed is not None:
+                continue
+            schema = dict(p.schema_)
+            # etykieta w opisie argumentu narzędzia MCP, żeby agent łączył go z nazwą z formularzy
+            text = schema.get("description") or p.description
+            if p.label and p.label != p.name and p.label not in str(text or ""):
+                text = f"{p.label}. {text}" if text else p.label
+            if text:
+                schema["description"] = text
+            props[p.name] = schema
+            if p.required:
+                required.append(p.name)
+        if self.protocol in BROKER_PROTOCOLS:
+            props[BODY_ARG] = {
+                **(self.body_schema or {"type": "object"}),
+                "description": "Treść wiadomości (JSON).",
+            }
+            required.append(BODY_ARG)
+            props[KEY_ARG] = {
+                "type": "string",
+                "maxLength": 200,
+                "description": (
+                    "Klucz wiadomości (w temacie klucz partycji, w kolejce message_id). "
+                    "Opcjonalny, ta sama wartość pozwala odbiorcy pominąć powtórkę."
+                ),
+            }
+        elif self.body_schema is not None:
+            props[BODY_ARG] = self.body_schema
+            if self.body_required:
+                required.append(BODY_ARG)
+        out: dict[str, Any] = {"type": "object", "properties": props}
+        if required:
+            out["required"] = required
+        return out
+
+
+def guess_read_only(method: str, name: str, protocol: str = "rest") -> bool:
+    if protocol == "rest":
+        return method == "GET"
+    return name.lower().startswith(READ_PREFIXES)

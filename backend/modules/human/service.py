@@ -1,0 +1,590 @@
+"""Zadania człowieka: tworzenie (idempotentne), odpowiedź z walidacją, anulowanie.
+
+Moduł tylko zapisuje rozstrzygnięcie — wznowienie procesu robi silnik (A15) przez nasłuchiwanie
+``TaskListener`` wpiętego w ``app/wiring.py``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any, Literal
+
+from sqlalchemy import case, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import utcnow
+from app.core.errors import Conflict, DomainError, Issue, NotFound
+from app.core.redaction import redact
+from modules import audit
+from modules.forms import Form, validate_values
+from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
+from modules.identity import Permission, Principal
+
+Decision = Literal["approve", "reject"]
+TaskListener = Callable[[HumanTask], Awaitable[None]]
+#: sprawdzenia przed zapisem odpowiedzi (np. asystent napraw: czy wybrany tryb jest możliwy), rodzaj → funkcja
+Validator = Callable[[AsyncSession, HumanTask, Principal, dict[str, Any]], Awaitable[None]]
+VALIDATORS: dict[str, Validator] = {}
+MAX_TEXT = 20_000
+
+
+#: klucz w ``prefill`` zadania manualnego z formularzem obiektu (pola i rekordy do sprawdzenia)
+async def create(
+    s: AsyncSession,
+    *,
+    owner_id: str,
+    run_id: str,
+    step_id: str,
+    kind: str,
+    title: str,
+    body: str = "",
+    form: Form | None = None,
+    final: bool = False,
+    prefill: dict[str, Any] | None = None,
+    undecided: list[str] | None = None,
+    allow_reject: bool = True,
+) -> HumanTask:
+    """Nowe zadanie; jeśli ten krok ma już otwarte zadanie tego rodzaju — zwraca je (idempotencja)."""
+    if kind not in KINDS:
+        raise ValueError(kind)
+    existing = await s.scalar(
+        select(HumanTask).where(
+            HumanTask.run_id == run_id,
+            HumanTask.step_id == step_id,
+            HumanTask.kind == kind,
+            HumanTask.status == "open",
+        )
+    )
+    if existing is not None:
+        return existing
+    task = HumanTask(
+        owner_id=owner_id,
+        run_id=run_id,
+        step_id=step_id,
+        kind=kind,
+        title=title[:200],
+        body=body,
+        form=form.model_dump() if form else {},
+        final=final,
+        prefill=prefill or {},
+        undecided=undecided or [],
+        allow_reject=allow_reject,
+    )
+    s.add(task)
+    await s.flush()
+    return task
+
+
+#: kto widzi i rozstrzyga zadanie asystenta napraw
+_REPAIR_PERMISSION = {"repair": Permission.PROCESS_RUN, "repair_process": Permission.PROCESS_MANAGE}
+
+
+def visible_to(task: HumanTask, viewer: Principal | None) -> bool:
+    """Zwykłe zadania widzą wszyscy zalogowani, zadania naprawy tylko osoby z właściwym uprawnieniem."""
+    if viewer is None or task.kind not in REPAIR_KINDS:
+        return True
+    return viewer.can(_REPAIR_PERMISSION[task.kind])
+
+
+async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) -> HumanTask:
+    task = await s.get(HumanTask, task_id)
+    if task is None or not visible_to(task, viewer):
+        raise NotFound("zadanie", task_id)
+    return task
+
+
+async def list_tasks(
+    s: AsyncSession,
+    *,
+    open_only: bool = True,
+    run_id: str | None = None,
+    viewer: Principal | None = None,
+) -> list[HumanTask]:
+    stmt = select(HumanTask).order_by(HumanTask.created_at.desc())
+    if open_only:
+        stmt = stmt.where(HumanTask.status == "open")
+    if run_id:
+        stmt = stmt.where(HumanTask.run_id == run_id)
+    return [t for t in await s.scalars(stmt.limit(200)) if visible_to(t, viewer)]
+
+
+def _invalid(message: str, path: str = "") -> DomainError:
+    return DomainError(
+        "human.invalid",
+        message,
+        issues=[Issue("human.invalid", message, path)],
+        status_code=422,
+    )
+
+
+def _resolve_tables(form: Form, given: dict[str, Any], prefill: dict[str, Any]) -> None:
+    """Tabela: klient przysyła numery wierszy, a wiersze zawsze pochodzą z danych zadania (nie od klienta)."""
+    for f in form.input_fields():
+        if f.type != "table":
+            continue
+        rows = prefill.get(f.key)
+        rows = rows if isinstance(rows, list) else []
+        if f.select == "none":
+            picked = list(rows)
+        else:
+            raw = given.get(f.key)
+            idx = raw if isinstance(raw, list) else []
+            if any(
+                not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows) for i in idx
+            ):
+                msg = f"{f.label}: wskazano nieistniejący wiersz tabeli."
+                raise DomainError(
+                    "human.invalid",
+                    msg,
+                    issues=[Issue("human.invalid", msg, f"values.{f.key}", {"field": f.key})],
+                    status_code=422,
+                )
+            picked = [rows[i] for i in dict.fromkeys(idx)]
+        given[f.key] = picked
+        if not rows:
+            f.required = False  # nie ma z czego wybierać
+
+
+async def complete(
+    s: AsyncSession,
+    actor: Principal,
+    task_id: str,
+    *,
+    decision: Decision | None = None,
+    text: str = "",
+    values: dict[str, Any] | None = None,
+) -> HumanTask:
+    """Zapisuje odpowiedź (bez commita — robi to wołający, potem wywołuje nasłuchiwaczy)."""
+    task = await get(s, task_id, actor)
+    if task.status != "open":
+        raise Conflict("human.closed", "To zadanie zostało już zamknięte.")
+    text = text.strip()
+    if len(text) > MAX_TEXT:
+        raise _invalid(f"Tekst może mieć najwyżej {MAX_TEXT} znaków.", "text")
+    response: dict[str, Any] = {}
+    if task.kind == "question":
+        if not text:
+            raise _invalid("Napisz odpowiedź na pytanie agenta.", "text")
+        response = {"text": text}
+    elif task.kind == "approval":
+        if decision not in ("approve", "reject"):
+            raise _invalid("Zaakceptuj wynik albo odrzuć go z uwagami.", "decision")
+        if decision == "reject" and not text and not task.final:
+            raise _invalid("Napisz, co poprawić — agent dostanie Twoje uwagi.", "text")
+        response = {"decision": decision, "text": text}
+    elif task.kind in REPAIR_KINDS:
+        response = _repair_response(task, decision, text, values or {})
+        response["by"] = actor.user_id
+        if response["decision"] == "approve" and task.kind == "repair_process":
+            if not actor.can(Permission.PROCESS_PUBLISH):
+                raise DomainError(
+                    "human.publish_forbidden",
+                    "Zastosowanie poprawki publikuje proces, a Twoje konto nie ma do tego uprawnienia.",
+                    status_code=403,
+                )
+        validator = VALIDATORS.get(task.kind)
+        if validator is not None and response["decision"] == "approve":
+            await validator(s, task, actor, response)
+    elif task.kind == "review":
+        form = Form.model_validate(task.form)
+        if not task.allow_reject:
+            if decision == "reject":
+                raise _invalid("Tego podglądu nie można odrzucić.", "decision")
+            decision = "approve"
+        if decision not in ("approve", "reject"):
+            raise _invalid("Zaakceptuj dane albo odrzuć je z uwagami.", "decision")
+        if decision == "reject":
+            if not text:
+                raise _invalid("Napisz, dlaczego odrzucasz dane.", "text")
+            # wartości pól edytowalnych to informacje od człowieka dla agenta (poprawka)
+            given_values = values or {}
+            extra = {
+                f.key: given_values[f.key]
+                for f in form.input_fields()
+                if f.editable
+                and not form.read_only
+                and given_values.get(f.key) not in (None, "", [])
+            }
+            response = {"decision": "reject", "text": text, "values": extra}
+        else:
+            # pola tylko do odczytu (i już wypełnione) nie przyjmują zmian od klienta
+            given = dict(values or {})
+            for f in form.input_fields():
+                if f.type == "table":
+                    continue
+                locked = (form.read_only or not f.editable) and f.key not in task.undecided
+                if locked:
+                    given[f.key] = task.prefill.get(f.key)
+                elif f.key not in given and f.key in task.prefill:  # nietknięta, wypełniona wartość
+                    given[f.key] = task.prefill[f.key]
+            _resolve_tables(form, given, task.prefill)
+            clean, issues = validate_values(form, given)
+            if issues:
+                raise DomainError(
+                    "human.invalid", issues[0].message, issues=issues, status_code=422
+                )
+            response = {"decision": "approve", "values": clean, "text": text}
+    else:
+        form = Form.model_validate(task.form)
+        given_manual = dict(values or {})
+        # elementy „Obiekt”: poprawki rekordów {id_rekordu: {pole: wartość}}, sprawdza je silnik przy zapisie
+        object_keys = [f.key for f in form.all_fields() if f.type == "object"]
+        object_edits = {key: given_manual.pop(key, None) or {} for key in object_keys}
+        for key, value in task.prefill.items():  # nietknięte, wypełnione wartości zostają
+            if key not in object_keys:
+                given_manual.setdefault(key, value)
+        _resolve_tables(form, given_manual, task.prefill)
+        clean, issues = validate_values(form, given_manual)
+        if issues:
+            raise DomainError("human.invalid", issues[0].message, issues=issues, status_code=422)
+        response = {"values": clean, "text": text}
+        if object_keys:
+            if any(not isinstance(v, dict) for v in object_edits.values()):
+                raise _invalid("Poprawki danych obiektu mają niepoprawny format.", "values")
+            response["objects"] = object_edits
+            response["by"] = actor.user_id
+    task.response = response
+    task.status = "done"
+    task.completed_at = utcnow()
+    audit.record(
+        s,
+        action="task.complete",
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="task",
+        target_id=task.id,
+        run_id=task.run_id,
+        data={"kind": task.kind, "step": task.step_id, "response": redact(response)},
+    )
+    return task
+
+
+def _repair_response(
+    task: HumanTask, decision: Decision | None, text: str, values: dict[str, Any]
+) -> dict[str, Any]:
+    """Zadania asystenta napraw. Wznowienie: zatwierdzone wartości (z formularza zadania) albo odrzucenie.
+    Zmiana procesu: ``values.mode`` = ``run`` (wykonaj proces) albo ``continue`` (kontynuuj przebieg)."""
+    if decision not in ("approve", "reject"):
+        raise _invalid("Zatwierdź propozycję albo odrzuć ją.", "decision")
+    if decision == "reject":
+        return {"decision": "reject", "text": text}
+    if task.kind == "repair_process":
+        mode = str(values.get("mode") or "")
+        if mode not in ("run", "continue", "apply", "agent"):
+            raise _invalid(
+                "Wybierz, czy wykonać proces od nowa, kontynuować przebieg, czy tylko zastosować poprawkę.",
+                "values",
+            )
+        return {"decision": "approve", "mode": mode, "text": text}
+    form = Form.model_validate(task.form)
+    given = {k: v for k, v in values.items() if not k.startswith("$")}
+    for key, value in task.prefill.items():  # nietknięte, wypełnione przez AI wartości zostają
+        if not key.startswith("$"):
+            given.setdefault(key, value)
+    clean, issues = validate_values(form, given)
+    if issues:
+        raise DomainError("human.invalid", issues[0].message, issues=issues, status_code=422)
+    return {"decision": "approve", "values": clean, "text": text}
+
+
+async def cancel_for_run(s: AsyncSession, run_id: str) -> None:
+    """Przebieg zakończony przed odpowiedzią — zadania przestają czekać."""
+    for task in await list_tasks(s, run_id=run_id):
+        task.status = "cancelled"
+        task.completed_at = utcnow()
+
+
+def to_dict(task: HumanTask) -> dict[str, Any]:
+    return {
+        "id": task.id,
+        "run_id": task.run_id,
+        "step_id": task.step_id,
+        "kind": task.kind,
+        "title": task.title,
+        "body": task.body,
+        "form": task.form if task.kind in ("manual", "review", "repair") else None,
+        "prefill": task.prefill if task.kind in ("manual", "review", *REPAIR_KINDS) else None,
+        "undecided": task.undecided if task.kind in ("manual", "review", "repair") else None,
+        "final": task.final,
+        "allow_reject": task.allow_reject,
+        "status": task.status,
+        "response": task.response,
+        "created_at": task.created_at.isoformat(),
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+    }
+
+
+# --- wyniki zadań ------------------------------------------------------------------------------
+
+
+def _sources(form: Form, step_titles: dict[str, str]) -> list[dict[str, Any]]:
+    """Skąd pochodzi każde pole wyniku (dla panelu „Skąd te dane”); pola informacyjne pomijamy."""
+    out: list[dict[str, Any]] = []
+    for f in form.input_fields():
+        origin = f.step if f.source == "step" else ""
+        out.append(
+            {
+                "key": f.key,
+                "label": f.label,
+                "source": f.source,
+                "part": f.part if f.source in ("step", "system") else "",
+                "step_id": origin,
+                "step_title": step_titles.get(origin, "") if origin else "",
+            }
+        )
+    return out
+
+
+def _result_values(form: Form, values: dict[str, Any], prefill: dict[str, Any]) -> dict[str, Any]:
+    """Tabela w wyniku ma kształt ``{rows, selected}`` (wszystkie wiersze z zadania i numery wybranych)."""
+    out = dict(values)
+    for f in form.input_fields():
+        if f.type != "table":
+            continue
+        rows = prefill.get(f.key)
+        rows = rows if isinstance(rows, list) else []
+        chosen = values.get(f.key)
+        chosen = chosen if isinstance(chosen, list) else []
+        selected = [] if f.select == "none" else [i for i, row in enumerate(rows) if row in chosen]
+        out[f.key] = {"rows": rows, "selected": selected}
+    return out
+
+
+async def record_result(
+    s: AsyncSession,
+    *,
+    owner_id: str,
+    run_id: str,
+    step_id: str,
+    process_name: str,
+    title: str,
+    form: Form,
+    values: dict[str, Any],
+    step_titles: dict[str, str],
+    prefill: dict[str, Any] | None = None,
+    subject: dict[str, str] | None = None,
+    status: str = "",
+    search: list[str] | None = None,
+    update: bool = False,
+    missing: Literal["create", "error"] = "create",
+) -> TaskResult:
+    """Zapisuje wynik kroku z formularzem. Domyślnie każde wejście w krok to nowy wynik. ``update``: aktualizuje
+    ostatni wynik tego kroku (ten sam proces i właściciel) powiązany z tym samym rekordem (``subject``). Gdy go nie ma,
+    ``missing`` decyduje: ``create`` tworzy nowy, ``error`` zgłasza błąd."""
+    if update:
+        found = None
+        if subject and subject.get("value"):
+            found = await s.scalar(
+                select(TaskResult)
+                .where(
+                    TaskResult.owner_id == owner_id,
+                    TaskResult.step_id == step_id,
+                    TaskResult.process_name == process_name[:120],
+                    TaskResult.subject_object_id == subject.get("object_id"),
+                    TaskResult.subject_key == subject.get("key"),
+                    TaskResult.subject_value == subject.get("value"),
+                )
+                .order_by(TaskResult.created_at.desc())
+                .limit(1)
+            )
+        if found is not None:
+            found.run_id = run_id
+            found.title = title[:200]
+            found.form = form.model_dump()
+            found.values = redact(_result_values(form, values, prefill or {}))
+            found.sources = _sources(form, step_titles)
+            found.subject_object = (subject or {}).get("object")
+            found.status = status[:60]
+            found.search_text = " ".join(
+                [(subject or {}).get("value", ""), *(search or [])]
+            ).lower()[:2000]
+            found.read_at = None  # zmieniony wynik wraca jako nieprzeczytany
+            await s.flush()
+            return found
+        if missing == "error":
+            what = (
+                f"„{subject.get('object', '')}” {subject.get('key', '')} = {subject.get('value', '')}"
+                if subject and subject.get("value")
+                else "rekordu bez wartości klucza"
+            )
+            raise DomainError(
+                "human.result_missing",
+                f"Nie znaleziono wcześniejszego wyniku „{title}” dla {what}. "
+                "Włącz „Utwórz nowy”, jeśli brak wyniku ma tworzyć nowy.",
+            )
+    result = TaskResult(
+        owner_id=owner_id,
+        run_id=run_id,
+        step_id=step_id,
+        process_name=process_name[:120],
+        title=title[:200],
+        form=form.model_dump(),
+        values=redact(_result_values(form, values, prefill or {})),
+        sources=_sources(form, step_titles),
+        subject_object_id=(subject or {}).get("object_id"),
+        subject_object=(subject or {}).get("object"),
+        subject_key=(subject or {}).get("key"),
+        subject_value=(subject or {}).get("value"),
+        status=status[:60],
+        search_text=" ".join([(subject or {}).get("value", ""), *(search or [])]).lower()[:2000],
+    )
+    s.add(result)
+    await s.flush()
+    return result
+
+
+def _visible(actor: Principal) -> Any:
+    return None if actor.can("*") else TaskResult.owner_id == actor.user_id
+
+
+async def list_results(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    unread: bool = False,
+    q: str = "",
+    run_id: str | None = None,
+    process: str = "",
+    status: str = "",
+    subject: str = "",
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[TaskResult], int]:
+    stmt = select(TaskResult)
+    if (clause := _visible(actor)) is not None:
+        stmt = stmt.where(clause)
+    if unread:
+        stmt = stmt.where(TaskResult.read_at.is_(None))
+    if run_id:
+        stmt = stmt.where(TaskResult.run_id == run_id)
+    if q.strip():
+        like = f"%{q.strip().lower()}%"
+        stmt = stmt.where(
+            func.lower(TaskResult.title).like(like)
+            | func.lower(TaskResult.headline).like(like)
+            | func.lower(TaskResult.summary).like(like)
+            | func.lower(TaskResult.process_name).like(like)
+            | TaskResult.search_text.like(like)
+        )
+    if process.strip():
+        stmt = stmt.where(TaskResult.process_name == process.strip())
+    if status.strip():
+        stmt = stmt.where(TaskResult.status == status.strip())
+    if subject.strip():
+        stmt = stmt.where(func.lower(TaskResult.subject_value) == subject.strip().lower())
+    total = await s.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = await s.scalars(
+        stmt.order_by(TaskResult.created_at.desc())
+        .limit(max(1, min(limit, 100)))
+        .offset(max(0, offset))
+    )
+    return list(rows), int(total)
+
+
+async def set_digest(
+    s: AsyncSession,
+    result_id: str,
+    *,
+    headline: str,
+    summary: str,
+    highlights: list[dict[str, str]],
+) -> None:
+    """Zapisuje opis wyniku przygotowany przez AI (tytuł rozpoznawczy, krótki opis, najważniejsze informacje)."""
+    result = await s.get(TaskResult, result_id)
+    if result is None:
+        return
+    result.headline = " ".join(headline.split())[:200]
+    result.summary = " ".join(summary.split())[:600]
+    result.highlights = [
+        {"label": str(h["label"]).strip()[:40], "value": str(h["value"]).strip()[:80]}
+        for h in highlights[:5]
+        if str(h.get("label", "")).strip() and str(h.get("value", "")).strip()
+    ]
+
+
+async def get_result(s: AsyncSession, actor: Principal, result_id: str) -> TaskResult:
+    """Cudzy wynik wygląda jak nieistniejący (404), chyba że pytasz jako administrator."""
+    result = await s.get(TaskResult, result_id)
+    if result is None or (not actor.can("*") and result.owner_id != actor.user_id):
+        raise NotFound("wynik zadania", result_id)
+    return result
+
+
+async def mark_read(s: AsyncSession, actor: Principal, result_id: str) -> TaskResult:
+    result = await get_result(s, actor, result_id)
+    if result.read_at is None and result.owner_id == actor.user_id:
+        result.read_at = utcnow()
+    return result
+
+
+async def result_processes(s: AsyncSession, actor: Principal) -> list[str]:
+    """Nazwy procesów, które zostawiły wyniki (do filtra)."""
+    stmt = select(TaskResult.process_name).distinct().order_by(TaskResult.process_name)
+    if (clause := _visible(actor)) is not None:
+        stmt = stmt.where(clause)
+    return [name for name in await s.scalars(stmt) if name]
+
+
+async def result_folders(s: AsyncSession, actor: Principal) -> list[dict[str, Any]]:
+    """Foldery wyników: proces, liczba wyników, nieprzeczytane i data ostatniego (najnowsze na górze)."""
+    unread = func.sum(
+        case((TaskResult.read_at.is_(None) & (TaskResult.owner_id == actor.user_id), 1), else_=0)
+    )
+    last = func.max(TaskResult.created_at)
+    stmt = (
+        select(TaskResult.process_name, func.count(), unread, last)
+        .group_by(TaskResult.process_name)
+        .order_by(last.desc())
+    )
+    if (clause := _visible(actor)) is not None:
+        stmt = stmt.where(clause)
+    return [
+        {
+            "name": name or "",
+            "count": int(n),
+            "unread": int(u or 0),
+            "last": at.isoformat() if at else None,
+        }
+        for name, n, u, at in (await s.execute(stmt)).all()
+    ]
+
+
+async def result_statuses(s: AsyncSession, actor: Principal) -> list[str]:
+    stmt = select(TaskResult.status).distinct().order_by(TaskResult.status)
+    if (clause := _visible(actor)) is not None:
+        stmt = stmt.where(clause)
+    return [status for status in await s.scalars(stmt) if status]
+
+
+async def unread_count(s: AsyncSession, actor: Principal) -> int:
+    stmt = select(func.count()).select_from(TaskResult).where(TaskResult.read_at.is_(None))
+    stmt = stmt.where(TaskResult.owner_id == actor.user_id)
+    return int(await s.scalar(stmt) or 0)
+
+
+def result_to_dict(result: TaskResult, *, full: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": result.id,
+        "run_id": result.run_id,
+        "step_id": result.step_id,
+        "process_name": result.process_name,
+        "title": result.title,
+        "headline": result.headline,
+        "summary": result.summary,
+        "highlights": result.highlights,
+        "created_at": result.created_at.isoformat(),
+        "read": result.read_at is not None,
+        "status": result.status,
+        "subject": (
+            {
+                "object": result.subject_object,
+                "key": result.subject_key,
+                "value": result.subject_value,
+            }
+            if result.subject_value
+            else None
+        ),
+    }
+    if full:
+        out |= {"form": result.form, "values": result.values, "sources": result.sources}
+    return out

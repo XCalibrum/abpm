@@ -1,0 +1,37 @@
+# A21 — builder („Budowniczy ABPM”)
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · plan: todo/narzedziaabpm.md
+
+**wersja kontraktu:** 0.18.0 · **Źródło:** nowy (wzór: A12 knowledge).
+
+## (a) Cel
+Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów i procesy — narzędziami MCP ABPM, z uprawnieniami człowieka, który uruchomił przebieg.
+
+## (b) Kontrakt
+**provides / requires:** zob. `manifest.json`.
+
+## (c) Jak działa
+1. Opt-in: pole `builder` skilla (zakresy `services|skills|agents|processes|objects|pages`), agent dostaje sumę zakresów swoich skilli (`agents.resolve`). Bez zakresu agent nie widzi żadnego narzędzia (`tools_for`).
+2. Przepustka MCP niesie `user_id` inicjatora (A08 0.3.0). Handler zapisu woła `actor_for(s, grant, permission)` → `Principal` albo
+   `DomainError("builder.forbidden")`; bez człowieka w przepustce — brak zapisu.
+3. Każdy zapis audytowany `builder.<zasób>.<akcja>` z aktorem `agent` i `run_id` (`audit_write`).
+4. Agent nie widzi ani nie ustawia sekretów — tylko wskazuje istniejące poświadczenie po id.
+5. `builder_get_schema(kind)` — samoopis formatu zasobów (małe opisy narzędzi).
+
+6. Narzędzia (opt-in wg zakresu): odczyt `builder_list_*`/`builder_get_*`; `services` — `builder_create_service`, `builder_add_operation`, `builder_update_operation`, `builder_test_service` (tylko `read_only`), `builder_import_mcp_servers` (podgląd, zapis tylko HTTP bez sekretów), `builder_export_mcp_servers`; `skills` — skille i wiedza; `agents` — `builder_create|update_agent` (bez nadawania `builder`); `processes` — `builder_create|update_process` (odpowiedź z `ready`, `issues`).
+7. Limity: `MAX_WRITES_PER_RUN` = 50 zapisów na przebieg (`builder.quota`); uprawnienia wynikają wyłącznie z przepustki, nie z tekstu danych (test). Błędy walidacji wracają z listą „ścieżka: komunikat”.
+
+8. **Tryb przewodnika** (plan: todo/superagentabpm.md): agent z każdym zakresem (`services`, `skills`, `agents`, `processes`, `objects`, `pages`) jest przewodnikiem po rozwiązaniach, bez nowego pola w specyfikacji (`is_guide(spec)`). Przebieg w rozmowie czatu dostaje fragment promptu `GUIDE_PROMPT` (hak `RunManager.prompt_providers`), przebieg procesu go nie dostaje.
+   - **Rejestr** `builder_session_items` (`session.py`): każde `builder_create_*` i `builder_save_record` bez `record_id` wpisuje element do rozmowy (jedno miejsce: `guard.py`). `builder_session_list` zwraca elementy rozmowy.
+   - **Strażnik** `builder.not_owned` (też w `guard.py`): zmiana i publikacja elementu spoza rejestru rozmowy jest odrzucona z linkiem do ręcznej zmiany. Przepustka bez rozmowy (przebieg poza czatem) działa jak dawniej, bez rejestru.
+   - **Usuwanie** `builder_delete_service|operation|skill|knowledge|agent|process|object|record|page` (`delete.py`): tylko elementy rozmowy, bez kaskady, odmowa z listą użytkowników (`dependents.py`, `builder.in_use`), `deleted_at` w rejestrze, audyt `builder.<zasób>.delete`, liczy się do limitu 50 zapisów. Usuwanie bez rozmowy przewodnika: `builder.no_session`.
+   - Poza zakresem: elementy z innych rozmów, usuwanie masowe, wyzwalacze, nadawanie uprawnień. Zależności od wyzwalaczy (`triggers`) nie są sprawdzane.
+
+## (d) Granice
+Usuwanie tylko w trybie przewodnika (elementy rozmowy). Bez uruchamiania procesów, poświadczeń, serwerów MCP i wyzwalaczy (v2).
+
+## (e) Testy
+- `cd backend && .venv/Scripts/python -m pytest modules/builder`
+
+## Opisy schematów
+Schematy (`builder_get_schema`) opisują krok `publish`, `record_keys`, źródła strukturalne, przykłady MOCK i działania wierszy stron.

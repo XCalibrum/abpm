@@ -1,0 +1,247 @@
+"""B2 — narzędzia zapisu usług: REST (OpenAPI/ręcznie) i publikacja do brokera (Kafka, RabbitMQ), operacje, test
+operacji tylko do odczytu."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import DomainError
+from app.core.redaction import redact
+from modules import credentials, identity, mcp_gateway, services
+from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+
+WRITE_TOOLS = (
+    "builder_create_service",
+    "builder_add_operation",
+    "builder_update_operation",
+    "builder_test_service",
+)
+MAX_TEST_CHARS = 4000
+_PERM = identity.Permission.SERVICE_MANAGE
+
+
+async def _check_credential(s: AsyncSession, cred_id: str | None) -> None:
+    """Agent wskazuje tylko istniejące poświadczenie; przy pomyłce dostaje listę (id, nazwa)."""
+    if not cred_id:
+        return
+    try:
+        await credentials.get(s, cred_id)
+    except DomainError:
+        rows, _ = await credentials.search(s, limit=50)
+        known = ", ".join(f"{c.id} ({c.name})" for c in rows) or "brak"
+        raise DomainError(
+            "builder.unknown_credential",
+            f"Nie ma poświadczenia „{cred_id}”. Dostępne: {known}. Sekretów nie tworzysz, poproś człowieka.",
+        ) from None
+
+
+def _str(args: dict[str, Any], key: str) -> str:
+    value = args.get(key)
+    if not isinstance(value, str) or not value:
+        raise DomainError("builder.bad_args", f"Podaj „{key}” (tekst).")
+    return value
+
+
+def write_tools(
+    sessionmaker: async_sessionmaker[AsyncSession], gateway: services.ServiceGateway
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def create_service(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, _PERM)
+            await ensure_quota(s, grant)
+            cred_id = args.get("credential_id") or None
+            await _check_credential(s, cred_id)
+            text, url = args.get("openapi_text"), args.get("openapi_url")
+            broker = args.get("broker")
+            if broker is not None and not isinstance(broker, dict):
+                raise DomainError(
+                    "builder.bad_args", "broker to obiekt {kind, tls, sasl_mechanism}."
+                )
+            try:
+                definition = (
+                    await services.load_definition(text, url, gateway.http) if text or url else None
+                )
+                svc = await services.create_service(
+                    s,
+                    actor=actor,
+                    definition=definition,
+                    name=args.get("name"),
+                    base_url=args.get("base_url"),
+                    source_url=url or None,
+                    credential_id=cred_id,
+                    broker=broker,
+                )
+                raw_ops = args.get("operations") or {}
+                if not isinstance(raw_ops, dict):
+                    raise DomainError("builder.bad_args", "operations to obiekt {nazwa: operacja}.")
+                for name, body in raw_ops.items():
+                    op = parse(services.OperationDef, body, f"operacja {name}")
+                    await services.add_operation(s, svc.id, actor, name, op)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.service.create", "service", svc.id, name=svc.name)
+            await s.commit()
+            out = services.to_dict(svc)
+            return redact(
+                {
+                    "id": out["id"],
+                    "link": link_for("service", out["id"]),
+                    "name": out["name"],
+                    "base_url": out["base_url"],
+                    "operations": sorted(svc.operations),
+                }
+            )
+
+    async def _op_write(grant: mcp_gateway.Grant, args: dict[str, Any], *, new: bool) -> Any:
+        svc_id, name = _str(args, "service_id"), _str(args, "name")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, _PERM)
+            await ensure_quota(s, grant)
+            op = parse(services.OperationDef, args.get("operation"), f"operacja {name}")
+            try:
+                fn = services.add_operation if new else services.update_operation
+                svc = await fn(s, svc_id, actor, name, op)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            action = "create" if new else "update"
+            audit_write(
+                s, grant, f"builder.service.operation_{action}", "service", svc.id, operation=name
+            )
+            await s.commit()
+            return {"service_id": svc.id, "operation": name, "operations": sorted(svc.operations)}
+
+    async def add_operation(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        return await _op_write(grant, args, new=True)
+
+    async def update_operation(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        return await _op_write(grant, args, new=False)
+
+    async def test_service(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        svc_id, name = _str(args, "service_id"), _str(args, "operation")
+        call_args = args.get("args") or {}
+        if not isinstance(call_args, dict):
+            raise DomainError("builder.bad_args", "args to obiekt {parametr: wartość}.")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, _PERM)
+            svc = await services.get(s, svc_id)
+            op = services.operations_of(svc).get(name)
+            if op is None:
+                raise DomainError(
+                    "builder.unknown_operation",
+                    f"Brak operacji „{name}”. Dostępne: {', '.join(sorted(svc.operations)) or 'brak'}.",
+                )
+            if not op.read_only:
+                raise DomainError(
+                    "builder.not_read_only",
+                    "Test dozwolony tylko dla operacji read_only (nie zmienia danych).",
+                )
+        try:
+            result = await gateway.call(
+                svc_id,
+                name,
+                call_args,
+                actor_type="agent",
+                actor_id=grant.agent_id,
+                run_id=grant.run_id,
+            )
+        except DomainError as exc:
+            raise explain(exc) from None
+        body = json.dumps(redact(result.get("body")), ensure_ascii=False, default=str)
+        if len(body) > MAX_TEST_CHARS:
+            body = body[:MAX_TEST_CHARS] + "…(obcięto)"
+        return {"ok": result["ok"], "status": result["status"], "body": body}
+
+    op_schema = {
+        "type": "object",
+        "description": "OperationDef, zob. builder_get_schema(service_operation)",
+    }
+
+    def tool(
+        name: str,
+        description: str,
+        props: dict[str, Any],
+        required: list[str],
+        handler: Any,
+        ro: bool = False,
+    ) -> mcp_gateway.BuiltinTool:
+        return mcp_gateway.BuiltinTool(
+            name=name,
+            description=description,
+            input_schema={"type": "object", "properties": props, "required": required},
+            handler=handler,
+            read_only=ro,
+        )
+
+    text = {"type": "string"}
+    return {
+        t.name: t
+        for t in (
+            tool(
+                "builder_create_service",
+                "Tworzy usługę REST: z definicji OpenAPI/Swagger/WSDL (openapi_text albo openapi_url) "
+                "albo ręcznie (name + base_url + operations). credential_id tylko z builder_list_credentials. "
+                "Usługa publikująca do brokera: broker {kind: kafka albo rabbitmq, tls, sasl_mechanism}, "
+                "base_url to serwery Kafki host:port (po przecinku) albo adres amqp:// lub amqps://. "
+                "broker.destination (temat albo kolejka) od razu zakłada operację publikuj. Operacje "
+                "mają protocol kafka (broker.topic) albo amqp (broker.exchange, broker.routing_key), opcjonalnie "
+                "broker.key_field i body_schema wiadomości. Agent wywołuje je z argumentami body i key.",
+                {
+                    "name": text,
+                    "base_url": text,
+                    "openapi_text": text,
+                    "openapi_url": text,
+                    "credential_id": text,
+                    "broker": {
+                        "type": "object",
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["kafka", "rabbitmq"]},
+                            "tls": {"type": "boolean"},
+                            "destination": {
+                                "type": "string",
+                                "description": "temat (kafka) albo kolejka (rabbitmq)",
+                            },
+                            "sasl_mechanism": {
+                                "type": "string",
+                                "enum": ["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"],
+                            },
+                        },
+                        "required": ["kind"],
+                    },
+                    "operations": {
+                        "type": "object",
+                        "description": "{nazwa_operacji: OperationDef}",
+                    },
+                },
+                [],
+                create_service,
+            ),
+            tool(
+                "builder_add_operation",
+                "Dodaje operację do usługi (nazwa: małe litery, cyfry, _): REST w usłudze HTTP, publikację "
+                "(protocol kafka albo amqp z polem broker) w usłudze brokera.",
+                {"service_id": text, "name": text, "operation": op_schema},
+                ["service_id", "name", "operation"],
+                add_operation,
+            ),
+            tool(
+                "builder_update_operation",
+                "Zastępuje definicję istniejącej operacji usługi.",
+                {"service_id": text, "name": text, "operation": op_schema},
+                ["service_id", "name", "operation"],
+                update_operation,
+            ),
+            tool(
+                "builder_test_service",
+                "Próbne wywołanie operacji read_only usługi. Wynik jest skrócony i zredagowany.",
+                {"service_id": text, "operation": text, "args": {"type": "object"}},
+                ["service_id", "operation"],
+                test_service,
+                ro=True,
+            ),
+        )
+    }

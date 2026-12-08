@@ -1,0 +1,153 @@
+"""Aplikacja FastAPI."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+import app.models  # noqa: F401  — rejestruje tabele modułów
+from app import seed_dev
+from app.api.health import router as health_router
+from app.api.internal import router as internal_router
+from app.api.internal import start_background, stop_background
+from app.core.config import Settings, get_settings
+from app.core.errors import install_error_handlers
+from app.core.nulguard import NulGuardMiddleware
+from app.version import VERSION
+from app.wiring import Container, build_container
+from modules.agents.router import router as agents_router
+from modules.artifacts.router import router as artifacts_router
+from modules.audit.router import router as audit_router
+from modules.builder.router import router as builder_router
+from modules.chat.router import router as chat_router
+from modules.credentials.router import router as credentials_router
+from modules.engine.router import forms_router
+from modules.engine.router import router as engine_router
+from modules.files.router import icons_router
+from modules.files.router import router as files_router
+from modules.human.router import results_router as human_results_router
+from modules.human.router import router as human_router
+from modules.identity.router import router as identity_router
+from modules.knowledge.router import router as knowledge_router
+from modules.mcp_gateway.router import router as mcp_router
+from modules.objects.router import router as objects_router
+from modules.pages.router import router as pages_router
+from modules.processes.router import router as processes_router
+from modules.repair.router import router as repair_router
+from modules.runtime.router import activity_router, live_router, models_router
+from modules.runtime.router import router as runs_router
+from modules.services.router import router as services_router
+from modules.settings.router import router as settings_router
+from modules.sources.router import router as sources_router
+from modules.transfer.router import router as transfer_router
+from modules.triggers.router import public as hooks_router
+from modules.triggers.router import router as triggers_router
+
+API_PREFIX = "/api"
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+
+
+def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    if settings.database_url.startswith("sqlite"):
+        Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
+    docs_public = settings.env != "prod" or settings.public_api_docs
+    logging.basicConfig(level=logging.INFO)
+    if settings.env == "dev":
+        logging.getLogger("abpm").setLevel(logging.DEBUG)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        c = container or build_container(settings)
+        app.state.container = c
+        app.state.ticker = None
+        if settings.node_role == "primary":
+            if settings.auth_enabled and settings.env == "dev":
+                await seed_dev.seed(c.db.sessionmaker)  # konta z .secret/logowanie.md (jeśli jest)
+            # uruchomienia sprzed restartu nie mają już procesu; zegar budzi przebiegi po czasie oczekiwania
+            await start_background(app.state)
+        try:
+            yield
+        finally:
+            stopped = stop_background(app.state)
+            await asyncio.gather(*stopped, return_exceptions=True)
+            await c.runs.live.close()  # ramka `bye`: klienci łączą się z nowym węzłem
+            await c.engine.shutdown()
+            await c.close()
+
+    app = FastAPI(
+        title="ABPM API",
+        version=VERSION,
+        lifespan=lifespan,
+        docs_url=f"{API_PREFIX}/docs" if docs_public else None,
+        openapi_url=f"{API_PREFIX}/openapi.json" if docs_public else None,
+        redoc_url=None,
+    )
+    install_error_handlers(app)
+    app.add_middleware(NulGuardMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Accept-Language"],
+        expose_headers=["X-Export-Truncated", "Content-Disposition"],
+    )
+
+    @app.middleware("http")
+    async def security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        if not request.url.path.startswith(f"{API_PREFIX}/docs"):
+            for k, v in SECURITY_HEADERS.items():
+                response.headers.setdefault(k, v)
+        return response
+
+    for r in (
+        health_router,
+        internal_router,
+        identity_router,
+        audit_router,
+        settings_router,
+        credentials_router,
+        services_router,
+        mcp_router,
+        agents_router,
+        runs_router,
+        activity_router,
+        live_router,
+        models_router,
+        chat_router,
+        builder_router,
+        artifacts_router,
+        processes_router,
+        repair_router,
+        human_router,
+        human_results_router,
+        engine_router,
+        forms_router,
+        knowledge_router,
+        sources_router,
+        objects_router,
+        files_router,
+        icons_router,
+        pages_router,
+        transfer_router,
+        triggers_router,
+        hooks_router,
+    ):
+        app.include_router(r, prefix=API_PREFIX)
+    return app

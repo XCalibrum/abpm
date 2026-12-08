@@ -1,0 +1,53 @@
+"""Rejestracja tabel wszystkich modułów w ``Base.metadata`` (Alembic, testy).
+
+Każdy moduł z encjami eksportuje je w swoim ``__init__``; import pakietu rejestruje tabele.
+"""
+
+from __future__ import annotations
+
+import modules.agents
+import modules.artifacts
+import modules.audit
+import modules.builder
+import modules.chat
+import modules.credentials
+import modules.engine
+import modules.files
+import modules.forms
+import modules.human
+import modules.identity
+import modules.knowledge
+import modules.mcp_gateway
+import modules.objects
+import modules.pages
+import modules.processes
+import modules.repair
+import modules.runtime
+import modules.services
+import modules.settings
+import modules.sources
+import modules.triggers
+
+REGISTERED = (
+    modules.identity,
+    modules.audit,
+    modules.settings,
+    modules.credentials,
+    modules.services,
+    modules.mcp_gateway,
+    modules.agents,
+    modules.runtime,
+    modules.chat,
+    modules.artifacts,
+    modules.processes,
+    modules.human,
+    modules.engine,
+    modules.knowledge,
+    modules.files,
+    modules.objects,
+    modules.pages,
+    modules.triggers,
+    modules.builder,
+    modules.repair,
+    modules.sources,
+)

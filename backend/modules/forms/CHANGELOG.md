@@ -1,0 +1,39 @@
+# CHANGELOG — forms
+
+## 0.11.0 — 2026-12-07
+- Typ pola `object` (`object_id`, `records_from`, `filters`, `save`, `editable`).
+
+## 0.10.0 — 2026-11-25
+- Typy pól wyniku tylko do odczytu: `status` (opcje z `tone`), `amount` (waluta w `unit`), `data` (obiekt), `json`. Źródło `input` oraz części `data` i `tool_response` ze ścieżką `path` i `operation`. Klucze kolumn tabeli dopuszczają wielkie litery (`cardAction`).
+
+## 0.9.0 — 2026-11-24
+- `FormField.ai_mode` (`pick` albo `generate`): AI wybiera źródło z procesu albo tworzy dane według opisu.
+
+## 0.8.0 — 2026-11-24
+- Opcje wyboru jako `{key, label}`: wartość w wyniku to klucz (generowany z etykiety, unikalny w polu), etykieta tylko do wyświetlania. Stary zapis `list[str]` migruje się przy wczytaniu (key = label). Wartość stała wyboru musi być opcją. Walidacja przyjmuje też etykietę (np. od AI) i zamienia ją na klucz.
+- Tekst informacyjny może mieć `ai=true` i `prompt` (wymaganie dla AI); silnik (A15) generuje wtedy treść przy zadaniu podglądu, a `value` jest pusta.
+- Liczba: `min`, `max`, `step_by`, `unit`. Data: `date_format` (date, datetime, time), `min_date`, `max_date`. Tekst i tekst wielolinijkowy: `max_length`, `pattern`.
+
+## 0.7.0 — 2026-11-24
+- Tabela o stałej zawartości: `rows` (lista obiektów, klucze kolumn) przy `source=const`; obce klucze i wiersze przy innym źródle są odrzucane.
+
+## 0.6.0 — 2026-11-24
+- Kolumna tabeli: `align` (left, center, right), `format` (text, number, date, link, badge), `width` (narrow, auto, wide). Pole tabeli: `show_header`, `striped`, `compact` (domyślnie nagłówek i paski włączone).
+
+## 0.5.0 — 2026-11-24
+- `Form.read_only=true` wymusza `editable=false` w każdym polu (nie da się zdefiniować pola do zmiany w formularzu tylko do odczytu).
+
+## 0.6.0 — 2026-11-23
+- Pole `table` (kolumny, `select` none/one/many, limity 20×500), źródła `part=table|field`, `table_text`.
+
+## 0.5.0 — 2026-11-23
+- `Source` += `system`, `Part` += `error_message|error_step|process_name|run_link|started_at`.
+
+## 0.4.0 — 2026-11-23
+- Typy `spacer` (pusta linia, etykieta może być pusta) i `info` (Markdown w `value`): nie mają wartości, są pomijane w walidacji i podsumowaniu (`Form.input_fields()`); `Form.empty` liczy tylko pola z wartością.
+
+## 0.3.0 — 2026-11-24
+- `FormSection.columns`, `Form.read_only`, wiązania pól (`source`, `step`, `part`, `ai`, `prompt`, `value`, `editable`).
+
+## 0.1.0
+- Pierwsza wersja: `Form`, walidacja odpowiedzi, podsumowanie tekstowe.

@@ -1,0 +1,16 @@
+{
+  "name": "abpm",
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "node scripts/dev.mjs api",
+    "dev:web": "node scripts/dev.mjs web",
+    "migrate": "node scripts/backend-command.mjs -m alembic upgrade head",
+    "test": "node scripts/check.mjs test",
+    "lint": "node scripts/check.mjs lint",
+    "docker:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --build",
+    "docker:down": "docker compose -f infra/docker-compose.yml --env-file .env down"
+  }
+}

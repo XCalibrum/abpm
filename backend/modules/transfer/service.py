@@ -1,0 +1,268 @@
+"""Eksport i import elementów konfiguracji jako JSON (``abpm.<rodzaj>/1``).
+
+Odwołania do innych elementów (skille, agenci, usługi, obiekty…) są w pliku zapisane jako lista ``refs``
+(id z instalacji źródłowej, rodzaj i nazwa). Przy imporcie każde odwołanie jest szukane po nazwie w docelowej
+instalacji, a identyfikatory w treści podmieniane. Brakujący element to czytelny błąd z prośbą o import go najpierw.
+Sekretów nie ma w pliku: poświadczenia występują tylko jako nazwa.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import Issue, NotFound, ValidationFailed
+from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
+from modules.identity import Permission, Principal
+
+KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp")
+PERMISSIONS: dict[str, Permission] = {
+    "skill": Permission.SKILL_MANAGE,
+    "knowledge": Permission.SKILL_MANAGE,
+    "agent": Permission.AGENT_MANAGE,
+    "process": Permission.PROCESS_MANAGE,
+    "service": Permission.SERVICE_MANAGE,
+    "mcp": Permission.MCP_MANAGE,
+}
+LABELS = {
+    "skill": "skilla",
+    "knowledge": "źródła wiedzy",
+    "agent": "agenta",
+    "process": "procesu",
+    "service": "usługi",
+    "mcp": "serwera MCP",
+    "credential": "poświadczenia",
+    "object": "obiektu",
+}
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def format_of(kind: str) -> str:
+    return f"abpm.{kind}/1"
+
+
+async def catalog(s: AsyncSession) -> dict[str, tuple[str, str]]:
+    """Wszystkie elementy, do których coś może się odwoływać: id → (rodzaj, nazwa)."""
+    out: dict[str, tuple[str, str]] = {}
+    tables: tuple[tuple[str, Any, str], ...] = (
+        ("agent", agents.Agent, "name"),
+        ("skill", agents.LibrarySkill, "name"),
+        ("knowledge", agents.LibraryKnowledge, "title"),
+        ("service", services.Service, "name"),
+        ("mcp", mcp_gateway.McpServer, "name"),
+        ("credential", credentials.Credential, "name"),
+        ("object", objects.ObjectDef, "name"),
+        ("process", processes.Process, "name"),
+    )
+    for kind, model, column in tables:
+        for row in await s.scalars(select(model)):
+            out[str(row.id)] = (kind, str(getattr(row, column)))
+    return out
+
+
+async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
+    if kind == "skill":
+        return agents.as_skill_in(await agents.get_skill(s, item_id)).model_dump()
+    if kind == "knowledge":
+        k = await agents.get_knowledge(s, item_id)
+        return agents.KnowledgeIn(
+            kind=k.kind, title=k.title, value=k.value, credential_id=k.credential_id
+        ).model_dump()
+    if kind == "agent":
+        return agents.AgentSpec.model_validate((await agents.get(s, item_id)).spec).model_dump()
+    if kind == "process":
+        return processes.ProcessSpec.model_validate(
+            (await processes.get(s, item_id)).spec
+        ).model_dump()
+    if kind == "mcp":
+        return await mcp_gateway.export_spec(s, await mcp_gateway.get_server(s, item_id))
+    svc = await services.get(s, item_id)
+    return {
+        "name": svc.name,
+        "base_url": svc.base_url,
+        "source_format": svc.format,
+        "credential_id": svc.credential_id,
+        "operations": svc.operations,
+        "settings": svc.settings,
+    }
+
+
+async def export_item(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
+    if kind not in KINDS:
+        raise NotFound("rodzaj elementu", kind)
+    spec = await _spec_of(s, kind, item_id)
+    known = await catalog(s)
+    text = json.dumps(spec, ensure_ascii=False)
+    refs = [
+        {"id": ref, "kind": known[ref][0], "name": known[ref][1]}
+        for ref in sorted(set(UUID.findall(text)))
+        if ref in known and ref != item_id
+    ]
+    return {"format": format_of(kind), "refs": refs, **spec}
+
+
+def _bad(code: str, message: str, path: str = "") -> ValidationFailed:
+    return ValidationFailed("Popraw plik importu.", [Issue(code, message, path)])
+
+
+async def _resolve(s: AsyncSession, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+    if payload.get("format") != format_of(kind):
+        raise _bad("transfer.bad_format", f"Oczekiwano formatu {format_of(kind)}.", "format")
+    refs = payload.get("refs") or []
+    if not isinstance(refs, list) or not all(isinstance(r, dict) for r in refs):
+        raise _bad("transfer.bad_refs", "Lista odwołań w pliku jest niepoprawna.", "refs")
+    known = await catalog(s)
+    by_name = {(k, n): i for i, (k, n) in known.items()}
+    mapping: dict[str, str] = {}
+    issues: list[Issue] = []
+    for n, ref in enumerate(refs):
+        old, rkind, name = ref.get("id"), str(ref.get("kind")), str(ref.get("name"))
+        if not isinstance(old, str) or not UUID.fullmatch(old):
+            issues.append(Issue("transfer.bad_refs", "Niepoprawne odwołanie.", f"refs.{n}"))
+        elif (rkind, name) in by_name:
+            mapping[old] = by_name[(rkind, name)]
+        else:
+            label = LABELS.get(rkind, "elementu")
+            issues.append(
+                Issue(
+                    "transfer.missing",
+                    f"Brakuje {label} „{name}”. Zaimportuj go albo utwórz najpierw.",
+                    f"refs.{n}",
+                )
+            )
+    if issues:
+        raise ValidationFailed("Nie da się zaimportować elementu.", issues)
+    body = {k: v for k, v in payload.items() if k not in ("format", "refs")}
+    text = UUID.sub(lambda m: mapping.get(m.group(0), m.group(0)), json.dumps(body))
+    result: dict[str, Any] = json.loads(text)
+    return result
+
+
+async def import_item(
+    s: AsyncSession, actor: Principal, kind: str, payload: dict[str, Any]
+) -> dict[str, str]:
+    """Tworzy nowy element z pliku. Element o tej samej nazwie już istnieje = konflikt (nic nie nadpisujemy)."""
+    if kind not in KINDS:
+        raise NotFound("rodzaj elementu", kind)
+    body = await _resolve(s, kind, payload)
+    try:
+        if kind == "skill":
+            skill = await agents.create_skill(s, actor, agents.SkillIn.model_validate(body))
+            return {"id": skill.id, "kind": kind, "name": skill.name}
+        if kind == "knowledge":
+            item = await agents.create_knowledge(s, actor, agents.KnowledgeIn.model_validate(body))
+            return {"id": item.id, "kind": kind, "name": item.title}
+        if kind == "agent":
+            agent = await agents.create_agent(s, actor, agents.AgentSpec.model_validate(body))
+            return {"id": agent.id, "kind": kind, "name": agent.name}
+        if kind == "process":
+            spec = processes.ProcessSpec.model_validate(body)
+            process = await processes.create_process(s, actor, spec)
+            return {"id": process.id, "kind": kind, "name": process.name}
+        if kind == "mcp":
+            server = await mcp_gateway.import_spec(s, actor, body)
+            return {"id": server.id, "kind": kind, "name": server.name}
+        svc = await services.create_service(
+            s,
+            actor=actor,
+            definition={
+                "title": body.get("name", ""),
+                "base_url": body.get("base_url", ""),
+                "operations": body.get("operations") or {},
+                "format": body.get("source_format") or "manual",
+            },
+            name=body.get("name"),
+            base_url=body.get("base_url"),
+            source_url=None,
+            credential_id=body.get("credential_id"),
+            settings=body.get("settings"),
+        )
+        return {"id": svc.id, "kind": kind, "name": svc.name}
+    except ValidationError as exc:
+        raise ValidationFailed(
+            "Popraw plik importu.",
+            [
+                Issue("transfer.invalid", str(e["msg"]), ".".join(str(x) for x in e["loc"]))
+                for e in exc.errors()
+            ],
+        ) from None
+
+
+BUNDLE_FORMAT = "abpm.bundle/1"
+#: pozostałe elementy pakietu w kolejności importu (odwołania do wcześniejszych rozwiązywane po nazwie)
+BUNDLE_ITEMS = (
+    ("services", "service"),
+    ("knowledge", "knowledge"),
+    ("skills", "skill"),
+    ("agents", "agent"),
+    ("processes", "process"),
+)
+
+
+async def import_bundle(
+    s: AsyncSession, actor: Principal, payload: dict[str, Any]
+) -> dict[str, list[str]]:
+    """Pakiet obiektów i stron (``abpm.bundle/1``): tworzy i publikuje to, czego jeszcze nie ma (obiekt rozpoznany po
+    kluczu, strona po nazwie), więc import można powtarzać. Zwraca nazwy ``created`` i ``skipped``."""
+    if payload.get("format") != BUNDLE_FORMAT:
+        raise _bad("transfer.bad_format", f"Oczekiwano formatu {BUNDLE_FORMAT}.", "format")
+    created: list[str] = []
+    skipped: list[str] = []
+    try:
+        for raw in payload.get("objects") or []:
+            spec = objects.ObjectSpec.model_validate(raw)
+            if spec.key in await objects.ids_by_key(s):
+                skipped.append(spec.name)
+                continue
+            obj = await objects.create(s, actor, spec)
+            await objects.publish(s, actor, obj.id, "Import pakietu")
+            created.append(spec.name)
+        for raw in payload.get("pages") or []:
+            name = str(raw.get("name", ""))
+            if await s.scalar(select(pages.Page.id).where(pages.Page.name == name)):
+                skipped.append(name)
+                continue
+            page = await pages.import_page(s, actor, {**raw, "format": "abpm.page/1"})
+            await pages.publish(s, actor, page.id, "Import pakietu")
+            created.append(name)
+        object_ids = await objects.ids_by_key(s)
+        for raw in payload.get("records") or []:
+            obj_id = object_ids.get(str(raw.get("object")))
+            if obj_id is None:
+                raise _bad("transfer.missing", f"Brakuje obiektu „{raw.get('object')}”.", "records")
+            _rec, new = await objects.records.upsert_by_keys(
+                s,
+                await objects.get_live(s, obj_id),
+                [str(raw.get("key", ""))],
+                dict(raw.get("data") or {}),
+                created_by="bundle",
+            )
+            if new:
+                created.append(f"{raw.get('object')}: {raw['data'].get(raw.get('key'))}")
+        for key, kind in BUNDLE_ITEMS:
+            for raw in payload.get(key) or []:
+                name = str(raw.get("name") or raw.get("title") or "")
+                known = {(k, n) for k, n in (await catalog(s)).values()}
+                if (kind, name) in known:
+                    skipped.append(name)
+                    continue
+                made = await import_item(
+                    s, actor, kind, {"format": format_of(kind), "refs": [], **raw}
+                )
+                if kind == "process":
+                    await processes.publish_process(s, actor, made["id"], "Import pakietu")
+                created.append(made["name"])
+    except ValidationError as exc:
+        raise ValidationFailed(
+            "Popraw plik importu.",
+            [
+                Issue("transfer.invalid", str(e["msg"]), ".".join(str(x) for x in e["loc"]))
+                for e in exc.errors()
+            ],
+        ) from None
+    return {"created": created, "skipped": skipped}

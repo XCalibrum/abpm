@@ -1,0 +1,44 @@
+# Changelog: pages (A23)
+
+## 0.10.0 — 2026-11-30
+- Tabela: `paginate` i parametr `offset` w danych komponentu (strony po `limit` wierszy).
+- Filtr strony: `columns` to kolejne pola z wartościami do wyboru (obok `field`).
+
+## 0.9.0 — 2026-11-30
+- Dane komponentu `record` mają `sections` (`[{title, columns, keys}]`) według układu obiektu.
+
+## 0.8.0 — 2026-11-26
+- `Component.filters` to drzewo filtra (`FilterGroup`), warunek z `param:` bez wartości wypada z drzewa. Dawna lista z `group` wczytuje się bez zmiany znaczenia.
+
+## Foldery — 2026-11-25
+- Strony w folderach (`folder_scope` `pages`, migracja `0045`): `folder_id` w odpowiedzi i `PATCH /api/pages/{id}/meta`.
+
+## 0.7.0 — 2026-11-25
+- `Related.run_field`, `retry_field`, `retry_value`: wiersz niesie `_run` i `_retry`, a UI pokazuje linki „Przebieg”, „Wyniki” i przycisk „Ponów” z potwierdzeniem.
+
+## 0.6.0 — 2026-11-25
+- `Related.result_field`: wartość pola powiązanego rekordu trafia do wiersza jako `_result` i otwiera wyniki zadań.
+
+## 0.5.1 — 2026-11-25
+- Eksport `import_page` w API modułu (używa go `transfer`).
+
+## 0.4.0 — 2026-11-24
+- Szkic i publikacja: oglądający i dane komponentów dostają `published_components`, edytor szkic (`?draft=true`). Nieopublikowana strona jest ukryta przed oglądającymi. Endpointy `publish`, `versions/{n}/restore`, `discard-draft` (migracja `0040`).
+
+## 0.5.0 — 2026-11-24
+- `Component.column` (0 do 3): komponent stoi w kolumnie sekcji, komponenty jednej kolumny układają się w dół w kolejności listy. Pozwala mieć pustą lewą kolumnę i komponent tylko w prawej.
+
+## 0.4.0 — 2026-11-24
+- Pola wyboru pokazują etykiety opcji (tabela, rekord, wykres), filtr strony zwraca `labels` obok kluczy i filtruje po kluczu.
+
+## 0.3.0 — 2026-11-24
+- Komponent „section”: liczba kolumn (1 do 4) dla kolejnych komponentów. Każdy komponent wypełnia swoją kolumnę, `size` zostaje tylko dla starych stron i jest ignorowane.
+
+## 0.2.0 — 2026-11-24
+- Eksport i import strony (`abpm.page/1`, obiekty po kluczu), szablon `POST /pages/templates/customer-360` (obiekty Klient i Zamówienie klienta oraz strona).
+
+## 0.1.0
+- Strony z komponentów (tabela, karta wartości, wykres słupkowy/liniowy/kołowy, rekord z powiązanymi obiektami, filtr strony, Markdown), wersje, audyt `page.*`.
+- Dane komponentów liczone na serwerze, dostęp: autor, `object.manage` albo udostępnienie użytkownikowi lub roli (brak dostępu = 404).
+
+- Filtry komponentów z grupami LUB (`group`), usunięty szablon Customer 360 (`POST /pages/templates/customer-360`).

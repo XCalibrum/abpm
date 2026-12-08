@@ -1,0 +1,16 @@
+{
+  "id": "A26",
+  "name": "repair",
+  "version": "0.4.0",
+  "status": "DONE",
+  "source": "nowy moduł: asystent napraw, plan todo/asystent-napraw.md",
+  "provides": [
+    "`Repair` (`container.repair`): hak `on_start_failure` (usługi wyzwalające), `on_run_failed` (silnik), `on_task_done` (nasłuchiwacz zadań), `list`, `get`",
+    "encja `RepairCase` (Owned): sprawa naprawy startu ze zdarzenia albo kroku przebiegu, z propozycją AI",
+    "zadania człowieka rodzaju `repair` (wznów proces z danymi) i `repair_process` (zmiana procesu)",
+    "API: GET /api/repair/cases, GET /api/repair/cases/{id}"
+  ],
+  "requires": ["A03", "A04", "A05", "A09", "A13", "A14", "A15", "A16", "A19", "A20", "core (db, errors)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/repair"
+}

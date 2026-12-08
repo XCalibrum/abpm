@@ -1,0 +1,15 @@
+# CHANGELOG — A06 credentials
+
+## 0.3.0 — 2026-11-30
+- `rotate` z pustym sekretem przy tym samym rodzaju zachowuje zapisany sekret (zmiana samych ustawień, np. adresu tokenu OAuth2). Limit długości wartości meta.
+
+## 0.2.0 — 2026-11-24
+- `PUT /credentials/{id}/secret` przyjmuje `kind`: zmiana sposobu autentykacji z kompletem danych nowego rodzaju.
+
+## 0.1.1 — 2026-11-24
+- Lista i szczegóły poświadczeń pokazują miejsca użycia; usunięcie uwzględnia usługi, MCP i źródła wiedzy.
+
+## 0.1.0 — 2026-11-22
+- Przeniesione z xbpm M20 (0.1.2): szyfrowanie AES-256-GCM z kontekstem id, rodzaje api_key/bearer/basic/oauth2.
+- Nazwa czytelna dla człowieka (unikalna bez względu na wielkość liter, `PATCH` = zmiana nazwy); odwołania po id.
+- `owner_id`; `resolve(cred_id, run_id)`; klucz instalacji z `ABPM_SECRET_KEY` albo pliku `var/secret.key`.

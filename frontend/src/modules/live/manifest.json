@@ -1,0 +1,16 @@
+{
+  "id": "F20",
+  "name": "live",
+  "version": "0.6.0",
+  "status": "DONE",
+  "source": "nowy (plan: todo/osmiornica.md)",
+  "provides": [
+    "LiveBoard (treść Zatoki bez ramy ekranu, widok /log?view=sea), LiveDetailPage (/live/run/:runId, /live/agent/:agentId)",
+    "SeaScene (scena Zatoki: canvas ze statkami, łucznikami, pociskami i horyzontem plus ośmiornice DOM; tryb kompaktowy dla czatu)",
+    "SeaModel (czysty silnik sceny: apply(zdarzenie), step(dt), counts, horizon)",
+    "createDemoClient / parseDemoOptions (tryb demonstracyjny ?demo=1)",
+    "readEffects/saveEffects, readChatSea/saveChatSea (preferencje w localStorage)"
+  ],
+  "requires": ["design_system", "agents (Octopus, agentsApi)", "shared/live (klient strumienia /api/live/stream)", "A09 (GET /api/live/stream, /api/live/snapshot)"],
+  "tests": "vitest run src/modules/live src/shared"
+}

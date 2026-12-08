@@ -1,0 +1,11 @@
+{
+  "id": "A00",
+  "name": "nazwa_modulu",
+  "version": "0.1.0",
+  "status": "TODO",
+  "source": "kopia | adaptacja | nowy: pliki xbpm",
+  "provides": ["publiczne API / endpointy / eventy / encje"],
+  "requires": ["A00"],
+  "api_requires": [],
+  "tests": "pytest modules/nazwa_modulu"
+}

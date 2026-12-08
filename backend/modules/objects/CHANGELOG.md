@@ -1,0 +1,64 @@
+# Changelog: objects (A22)
+
+## 0.17.0 — 2026-11-30
+- Układ formularza rekordu: `ObjectSpec.sections` (`[{title, columns 1..4}]`, migracja `0049`), także puste sekcje, bez wersjonowania (wygląd). Pominięte w zapisie = bez zmiany.
+- Indeks wektorowy znosi stary zapis opcji (napisy), koniec wyjątków w `vectors.py`.
+- Zmiana modelu osadzeń bez przebudowy: port `ModelName` (bieżący model z Ustawień), odświeżanie w tle przelicza partiami wektory z innego modelu, indeks nie jest kasowany.
+
+## 0.16.0 — 2026-11-28
+- „Dane z ABPM” (D5): `VectorIndex` (migracja `0048` `object_record_vectors`): tekst rekordu z etykiet pól (bez pól poufnych i ukrytych), osadzenia przez port `Embedder`, odświeżanie w tle na węźle prowadzącym (nowe i zmienione rekordy, zmiana definicji przez podpis pól, usunięte rekordy znikają), przebudowa, stan. Wyszukiwanie kosinusem, bez modelu osadzeń po słowach. Narzędzia MCP `objects_search` i `objects_get` (tylko obiekty wybrane w agencie, pola poufne jako `[POUFNE]`) i opis obiektów w prompcie (`abpm_data`). `GET /objects/vector-index`, `POST /objects/vector-index/rebuild` (settings.manage).
+
+## 0.15.0 — 2026-11-28
+- Pole poufne (`confidential`, D4): wartość szyfrowana w bazie kluczem jak dla poświadczeń (`crypto.seal`, kontekst `object:<id>:<pole>`), odszyfrowana przy każdym wczytaniu rekordu (zdarzenie ORM `load`), więc lista, strony, silnik i eksport widzą tekst jawny dla uprawnionych. Pole poufne nie może być unikalne ani odwołaniem albo plikiem, filtrowanie wyłączone (poza indeksem). Publikacja ze zmianą pól poufnych szyfruje albo odszyfrowuje zapisane wartości (`reseal_records`). `records.masked`: dla agentów `[POUFNE]`.
+
+## 0.14.0 — 2026-11-26
+- Wyrażenie filtra jako drzewo grup I/LUB z nawiasami (`app/core/filter_expr.py`: `FilterGroup`, `Condition`, głębokość 4, 50 warunków). `query_records` i `GET /objects/{id}/records?filters=` przyjmują drzewo albo dawną listę z `group`. Składniki głównej grupy I z polami z indeksem idą do SQL, reszta na zawężonym zbiorze.
+- Naprawione szukanie `GET /objects?q=` (wcześniej błąd 500, bo warunek SQL był użyty w Pythonie).
+
+## 0.13.1 — 2026-11-26
+- `GET /objects?folder_id=` (`root` to poziom główny) do okna wyboru z folderami.
+
+## 0.13.0 — 2026-11-26
+- Pole typu `file` (Plik): rekord trzyma opis pliku z magazynu A25 (`id`, `name`, `content_type`, `size`). Przyjmuje odnośnik `{"$file": …}` z wyniku usługi, opis z `id` albo samo id, także jako tekst JSON. Nieistniejący plik to `objects.bad_file`. Pole nie może być unikalne ani filtrowalne, CSV pokazuje nazwę pliku.
+
+## 0.12.0 — 2026-11-26
+- ApiName obiektu da się zmienić po utworzeniu (`PUT` z innym `key`, kolizja `objects.key_taken`). Dawne klucze w `key_history` (migracja `0046`), `ids_by_key` rozpoznaje obiekt także po nich (import pakietu i strony).
+
+## Foldery — 2026-11-25
+- Obiekty w folderach (`folder_scope` `objects`, migracja `0045`): `folder_id` w odpowiedzi i `PATCH /api/objects/{id}/meta`.
+
+## 0.11.0 — 2026-11-25
+- `upsert_by_keys` działa także dla jednego pola filtrowalnego.
+
+## 0.10.0 — 2026-11-25
+- `records.upsert_by_keys`: dopasowanie rekordu po liście pól (unikalnych albo filtrowalnych), np. telefon, potem e-mail.
+
+## 0.9.0 — 2026-11-24
+- Szkic i publikacja: `fields` to szkic, `published_fields` i `published_version` wskazują wersję, według której działają rekordy, strony i silnik (kopia `live`, 409 `objects.not_published`). Endpointy `publish`, `versions/{n}/restore`, `discard-draft`, `GET ?live=true` (migracja `0040`).
+
+## 0.8.0 — 2026-11-24
+- Sortowanie i stronicowanie listy rekordów w SQL (pola tekst, liczba, data, wybór oraz daty zapisu), gdy filtry da się wykonać w SQL. Test na 100 tys. rekordów.
+
+## 0.7.0 — 2026-11-24
+- Pole typu `reference` (`ref_object`): odwołanie do rekordu innego obiektu, serwer sprawdza istnienie rekordu, odpowiedzi list i rekordu niosą `refs` z nazwami rekordów. Nie może być unikalne. Eksport definicji niesie id obiektu docelowego.
+
+## 0.6.0 — 2026-11-24
+- Opcje wyboru jako `{key, label}` (jak w formularzach): klucz powstaje z etykiety i jest stały, stary zapis `["A","B"]` wczytuje się z kluczem równym etykiecie; wartość rekordu to klucz (przyjmowana też etykieta).
+
+## 0.5.0 — 2026-11-24
+- Indeks pól filtrowalnych i unikalnych (`object_record_index`, migracja `0036`): filtry eq/ne/contains/zakresy i kontrola unikalności idą przez SQL, pozostałe filtry dopasowuje Python na zawężonym zbiorze. Przebudowa indeksu, gdy zmieni się zestaw takich pól.
+
+## 0.4.0 — 2026-11-24
+- `ObjectField.section`: pola pogrupowane w sekcje (widok obiektu i formularz rekordu).
+
+## 0.3.0 — 2026-11-24
+- Eksport i import definicji obiektu (`abpm.object/1`, bez rekordów): `GET /objects/{id}/export`, `POST /objects/import`.
+
+## 0.2.0
+- Rekordy (`ObjectRecord`, migracja `0034`): walidacja typami z `forms`, pola unikalne, filtry (eq, ne, gt, gte, lt, lte, contains), sortowanie, stronicowanie, miękkie usuwanie, upsert, eksport CSV; API `/api/objects/{id}/records`.
+
+## 0.1.0
+- Definicje obiektów z polami (typy z `forms`), wersje, audyt `object.*`, API CRUD, uprawnienie `object.manage`.
+
+- Filtr rekordów ma `group`: warunki z tą samą liczbą > 0 tworzą grupę LUB, grupa 0 to osobny warunek (I).
+

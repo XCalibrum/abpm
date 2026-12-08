@@ -1,0 +1,118 @@
+"""Logowanie: hasła, sesje (tylko HMAC tokenu w bazie), blokada po błędnych próbach."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.db import utcnow
+from app.core.errors import DomainError
+from modules.identity import security, service
+from modules.identity.models import AuthSession, User
+
+BAD_LOGIN = "Nieprawidłowy login lub hasło."
+
+
+def _digest(settings: Settings, token: str) -> str:
+    return security.token_digest(token, settings.resolved_secret_key())
+
+
+class AuthRequired(DomainError):
+    status_code = 401
+
+    def __init__(self, message: str = "Zaloguj się, aby kontynuować.") -> None:
+        super().__init__("auth.required", message)
+
+
+async def login(
+    s: AsyncSession, settings: Settings, username: str, password: str
+) -> tuple[str, User]:
+    """Zwraca token sesji i użytkownika. Błędne dane nie zdradzają, czy konto istnieje."""
+    user = await s.scalar(select(User).where(User.username == username.strip().lower()))
+    now = utcnow()
+    if user is not None and user.locked_until is not None and user.locked_until > now:
+        raise DomainError(
+            "auth.locked",
+            f"Konto jest zablokowane po błędnych logowaniach. Spróbuj za {settings.login_lock_minutes} minut.",
+            status_code=429,
+        )
+    ok = security.verify_password(user.password_hash if user else None, password)
+    if user is None or not ok or not user.is_active:
+        if user is not None and user.is_active:
+            user.failed_logins += 1
+            if user.failed_logins >= settings.login_max_failures:
+                user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+                user.failed_logins = 0
+            await s.flush()
+        raise AuthRequired(BAD_LOGIN)
+    user.failed_logins = 0
+    user.locked_until = None
+    token = security.new_session_token()
+    s.add(
+        AuthSession(
+            token_digest=_digest(settings, token),
+            user_id=user.id,
+            expires_at=now + timedelta(hours=settings.session_hours),
+        )
+    )
+    await s.flush()
+    return token, user
+
+
+async def authenticate(s: AsyncSession, settings: Settings, token: str | None) -> service.Principal:
+    if not token:
+        raise AuthRequired()
+    row = await s.get(AuthSession, _digest(settings, token))
+    if row is None or row.expires_at <= utcnow():
+        raise AuthRequired("Sesja wygasła. Zaloguj się ponownie.")
+    user = await s.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise AuthRequired("Konto jest nieaktywne.")
+    return await service.principal_for(s, user)
+
+
+async def logout(s: AsyncSession, settings: Settings, token: str | None) -> None:
+    if token:
+        await s.execute(
+            delete(AuthSession).where(AuthSession.token_digest == _digest(settings, token))
+        )
+
+
+async def end_sessions(s: AsyncSession, user_id: str) -> None:
+    """Zmiana uprawnień, blokada i reset hasła kończą sesje użytkownika."""
+    await s.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+
+
+async def set_password(s: AsyncSession, user: User, password: str) -> None:
+    problems = security.password_problems(password, user.username)
+    if problems:
+        raise DomainError("auth.weak_password", " ".join(problems), status_code=422)
+    user.password_hash = security.hash_password(password)
+    user.failed_logins = 0
+    user.locked_until = None
+    await s.flush()
+
+
+async def change_password(
+    s: AsyncSession, user: User, current: str, new: str, keep_token: str | None, settings: Settings
+) -> None:
+    if not security.verify_password(user.password_hash, current):
+        raise DomainError("auth.bad_password", "Obecne hasło jest nieprawidłowe.", status_code=400)
+    await set_password(s, user, new)
+    # inne sesje kończymy, bieżąca zostaje
+    await s.execute(
+        delete(AuthSession).where(
+            AuthSession.user_id == user.id,
+            AuthSession.token_digest != (_digest(settings, keep_token) if keep_token else ""),
+        )
+    )
+
+
+async def reset_password(s: AsyncSession, user: User) -> str:
+    password = security.generate_password(user.username)
+    await set_password(s, user, password)
+    await end_sessions(s, user.id)
+    return password

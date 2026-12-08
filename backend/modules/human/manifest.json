@@ -1,0 +1,16 @@
+{
+  "id": "A16",
+  "name": "human",
+  "version": "0.10.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm human (zadanie, walidacja odpowiedzi, idempotentne tworzenie) — bez ról, przypisań, plików i eskalacji",
+  "provides": [
+    "`TaskResult`, `record_result`, `list_results`, `get_result`, `mark_read`, `set_digest`, `unread_count`, `result_to_dict`; API: GET /api/results, GET /api/results/{id}, POST /api/results/{id}/read",
+    "encja `HumanTask` (Owned): rodzaje `question` (agent dopytuje), `approval` (akceptacja/odrzucenie wyniku, `final` po wyczerpaniu poprawek), `manual` (formularz A20)",
+    "`create` (idempotentne po kroku i rodzaju), `complete` (walidacja, audyt `task.complete`), `get`, `list_tasks`, `cancel_for_run`, `to_dict`, `TaskListener`",
+    "API: GET /api/tasks (?all, ?run_id), GET /api/tasks/{id}, POST /api/tasks/{id}/complete (task.work)"
+  ],
+  "requires": ["A03", "A04", "A20", "core (db, errors, redaction)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/human"
+}

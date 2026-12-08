@@ -1,0 +1,20 @@
+# CHANGELOG — live
+
+## 0.7.0 — 2026-12-02
+- Ośmiornice w Zatoce i w czacie mają wygląd ustawiony dla wykonawcy agenta (`AgentTraits.accessory`, `eyes`).
+
+## 0.6.0 — 2026-11-28
+- Nowa faza statku `toss` dla asystenta tekstu: ośmiornica łapie łódkę i wyrzuca ją łukiem za horyzont (z obrotem). Przy `prefers-reduced-motion` łódka znika bez animacji.
+
+## 0.5.0 — 2026-11-26
+- Jeden strumień na przeglądarkę (`shared/live.ts`): karty z widokiem na żywo czekają w kolejce do zamka `navigator.locks`, lider trzyma połączenie i rozsyła ramki przez `BroadcastChannel`, karta otwarta później dostaje bieżący stan od lidera. Zamknięcie karty lidera przekazuje połączenie następnej bez komunikatu. Liczba kart nie ma już znaczenia dla limitu strumieni ani dla 6 połączeń HTTP/1.1. Bez tych interfejsów każda karta łączy się sama, jak dotąd.
+- Ramka `replaced` bez czerwonego komunikatu: ukryta karta łączy się dopiero po powrocie (lider pyta też pozostałe karty), widoczna po 10 s. Usunięte komunikaty „Za dużo otwartych kart” i „przejęła nowsza karta”.
+- Strażnik ciszy: 45 s bez żadnej ramki (serwer pinguje co 15 s) zrywa martwe połączenie i łączy od nowa. Proxy Vite i proxy klastra (`scripts/proxy.mjs`) zrywają połączenie przeglądarki, gdy węzeł API przerwie odpowiedź (wcześniej karta wisiała na martwym strumieniu ze stanem „Na żywo”).
+
+
+## 0.4.0 — 2026-11-26
+- Klient strumienia (`shared/live.ts`): przy restarcie API (brak odpowiedzi, 502/503/504) trzy pierwsze próby bez komunikatu o błędzie, potem „API się restartuje, łączę ponownie.”. Ramka `replaced` kończy połączenie bez ponowień (powrót do karty albo „Połącz ponownie”). 429 ma własny komunikat.
+- Karta ukryta dłużej niż 30 s zwalnia strumień (przeglądarka ma tylko 6 połączeń HTTP/1.1 na serwer, siódma karta się nie ładowała), po powrocie łączy się z migawką. Podmiana modułu w trybie deweloperskim zamyka stare połączenie.
+
+## 0.3.0 — 2026-11-26
+- Zatoka jako widok Kolejki zadań (`/queue?view=live`), przyczyna braku połączenia, numer próby, „Połącz ponownie”.

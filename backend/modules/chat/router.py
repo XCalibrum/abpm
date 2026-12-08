@@ -1,0 +1,118 @@
+"""API rozmów z agentem: lista, rozmowa z wiadomościami, wysyłanie, załączniki."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import DomainError
+from app.deps import db_session, get_container
+from modules.chat import service
+from modules.identity import Permission, Principal
+from modules.identity.deps import current_user, require
+from modules.runtime import to_dict
+
+router = APIRouter(tags=["chat"])
+run_perm = require(Permission.AGENT_RUN)
+
+
+class ConversationIn(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+
+
+class MessageIn(BaseModel):
+    text: str = Field(default="", max_length=100_000)
+    attachment_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/agents/{agent_id}/conversations")
+async def list_conversations(
+    agent_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return {"items": [service.to_dict_conv(c) for c in await service.list_for_agent(s, agent_id)]}
+
+
+@router.post("/agents/{agent_id}/conversations", status_code=201)
+async def create_conversation(
+    agent_id: str,
+    body: ConversationIn,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    conv = await service.create(s, p, agent_id, body.title)
+    await s.commit()
+    return await service.detail(s, conv)
+
+
+@router.get("/conversations/{conv_id}")
+async def get_conversation(
+    conv_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await service.detail(s, await service.get(s, conv_id))
+
+
+@router.post("/conversations/{conv_id}/messages", status_code=201)
+async def send_message(
+    conv_id: str,
+    body: MessageIn,
+    request: Request,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    conv = await service.get(s, conv_id)
+    run = await service.send(
+        s, get_container(request).runs, p, conv, body.text, body.attachment_ids
+    )
+    return to_dict(run)
+
+
+@router.post("/conversations/{conv_id}/attachments", status_code=201)
+async def upload_attachment(
+    conv_id: str,
+    file: UploadFile,
+    request: Request,
+    _: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    conv = await service.get(s, conv_id)
+    data = await file.read(service.MAX_ATTACHMENT_BYTES + 1)
+    if not file.filename:
+        raise DomainError("chat.attachment_name", "Plik nie ma nazwy.", status_code=422)
+    att = await service.add_attachment(
+        s,
+        get_container(request).runs,
+        conv,
+        file.filename,
+        file.content_type or "application/octet-stream",
+        data,
+    )
+    await s.commit()
+    return service.attachment_dict(att)
+
+
+@router.delete("/conversations/{conv_id}/attachments/{att_id}", status_code=204)
+async def delete_attachment(
+    conv_id: str,
+    att_id: str,
+    request: Request,
+    _: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    conv = await service.get(s, conv_id)
+    await service.remove_attachment(s, get_container(request).runs, conv, att_id)
+    await s.commit()
+
+
+@router.delete("/conversations/{conv_id}", status_code=204)
+async def delete_conversation(
+    conv_id: str,
+    request: Request,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    conv = await service.get(s, conv_id)
+    await service.delete(s, get_container(request).runs, p, conv)
+    await s.commit()

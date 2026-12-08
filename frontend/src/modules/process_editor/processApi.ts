@@ -1,0 +1,426 @@
+import type { AuditInfo, FilterGroup } from "@/modules/design_system";
+import type { AvatarColor } from "@/modules/agents/agentsApi";
+import { emptyForm, type Form } from "@/modules/forms";
+
+/** Reguła zaawansowanego odszukania rekordu: warunek wyszukania i co zrobić z wynikiem. */
+export interface MatchRule {
+  filters: FilterGroup;
+  on_one: "update" | "skip" | "fail";
+  on_many: "update_first" | "fail" | "next";
+}
+
+export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "publish" | "end";
+export type EdgeKind = "next" | "rework" | "error";
+
+/**
+ * Pool = tor jednego agenta; człowiek wchodzi do procesu przez opcje zadania (`ask_human`, `approval`).
+ * Pool systemowy (`system`, bez agenta) mieści oczekiwania i zadania manualne — edytor tworzy go i usuwa sam.
+ * `error` = ścieżka błędu: tu trafia proces, gdy krok się nie uda.
+ */
+export interface Pool {
+  id: string;
+  name: string;
+  agent_id: string | null;
+  system?: boolean;
+  error?: boolean;
+}
+
+export interface Step {
+  id: string;
+  pool: string;
+  kind: StepKind;
+  title: string;
+  instructions: string;
+  /** zadanie: agent może dopytać człowieka o doprecyzowanie */
+  ask_human?: boolean;
+  /** zadanie: człowiek akceptuje wynik przed dalszym krokiem (odrzucenie = poprawka w tym kroku) */
+  approval?: boolean;
+  /** zadanie: najwięcej powrotów do poprawki; oczekiwanie z ponowieniem: najwięcej ponowień */
+  max_rounds: number;
+  /** oczekiwanie: ile minut proces stoi */
+  wait_minutes?: number;
+  /** podgląd i akceptacja: czy można odrzucić (domyślnie tak; nie = jeden przycisk „Dalej”) */
+  allow_reject?: boolean;
+  /** zadanie manualne: formularz, który wypełnia człowiek (`instructions` = jego polecenie) */
+  form?: Form;
+  /** podproces: uruchamiany proces (`instructions` = opis wejścia dla niego) */
+  process_id?: string | null;
+  /** podproces: polecenie, według którego AI buduje parametry */
+  param_prompt?: string;
+  /** podproces: klucz parametru → źródło albo `ask:opis dla AI` */
+  param_map?: Record<string, string>;
+  /** podproces: najwyżej tyle minut czekania na wynik */
+  timeout_minutes?: number | null;
+  /** zapis/odczyt obiektu: obiekt, na którym pracuje krok */
+  object_id?: string | null;
+  /** zapis: `create` dodaje rekord, `upsert` aktualizuje rekord o tej samej wartości pola `record_key` */
+  record_mode?: "create" | "upsert";
+  record_key?: string;
+  /** zapis: klucz pola obiektu → źródło wartości (`input:`, `step:`, `field:`, `row:`, `const:`) */
+  record_map?: Record<string, string>;
+  /** zapis: źródło wielu wierszy (tabela z kroku albo z formularza) */
+  record_rows?: string;
+  /** odczyt: filtry (`field`, `op`, `value`) i największa liczba wierszy */
+  /** wyrażenie filtra (drzewo grup I/LUB), dawna lista z `group` też się wczytuje */
+  record_filters?: FilterGroup | { field: string; op: string; value: string; group?: number }[];
+  record_limit?: number;
+  /** zapis (upsert): kolejne pola dopasowania po `record_key` (np. telefon, potem e-mail) */
+  record_keys?: string[];
+  /** zapis upsert, tryb zaawansowany: reguły dopasowania po kolei i co zrobić, gdy żadna nie trafi */
+  record_match?: MatchRule[];
+  record_match_fallback?: "create" | "skip" | "fail";
+  /** publikacja wyniku: wartość klucza rekordu (`object_id` + `record_key`), status i teksty do wyszukiwania (źródła jak w `record_map`) */
+  result_subject?: string;
+  result_status?: string;
+  /** publikacja: aktualizuj wcześniejszy wynik tego kroku dla tego samego rekordu (domyślnie nowy wynik) */
+  result_update?: boolean;
+  /** aktualizacja bez znalezionego wyniku: utwórz nowy albo zatrzymaj krok z błędem */
+  result_missing?: "create" | "error";
+  result_search?: string[];
+}
+
+export interface Edge {
+  id: string;
+  source: string;
+  target: string;
+  kind: EdgeKind;
+  /** tylko z bramki: warunek słowami; pusty = „w pozostałych przypadkach” */
+  condition: string;
+}
+
+export interface ProcessSpec {
+  name: string;
+  description: string;
+  pools: Pool[];
+  steps: Step[];
+  edges: Edge[];
+  /** pierwszy krok — po bloczku startowym */
+  start: string | null;
+  /** bloczek startowy: co uruchamia proces (brak = człowiek z czatu) */
+  trigger?: Trigger;
+  /** parametry wejściowe procesu — wartości podaje się przy uruchomieniu i trafiają do agentów */
+  inputs?: Form;
+  /** obsługa błędu przebiegu: proces z Ustawień, własny proces albo nic */
+  error_handling?: ErrorHandling;
+  error_process_id?: string | null;
+}
+
+export type ErrorHandling = "default" | "process" | "none";
+
+/** Zadanie manualne: dane obiektu do sprawdzenia i poprawy przez człowieka */
+/** Harmonogram nie jest startem procesu: to usługa wyzwalająca „Harmonogram”, która uruchamia proces z parametrami. */
+export type TriggerKind = "manual" | "event" | "process";
+export interface Trigger {
+  kind: TriggerKind;
+  /** nazwa zdarzenia (`event`) */
+  event: string;
+  /** wartości parametrów wejściowych przekazywane przy uruchomieniu ze zdarzenia */
+  params?: Record<string, unknown>;
+}
+export const TRIGGER_KINDS: TriggerKind[] = ["manual", "event", "process"];
+export const triggerOf = (spec: ProcessSpec): Trigger => spec.trigger ?? { kind: "manual", event: "" };
+
+export interface PoolOut {
+  id: string;
+  name: string;
+  agent_id: string | null;
+  system?: boolean;
+  error?: boolean;
+  agent_name: string | null;
+  avatar: { color: AvatarColor; variant: number } | null;
+  missing: boolean;
+}
+
+export interface Issue {
+  code: string;
+  message: string;
+  path: string;
+  params: { step?: string; pool?: string };
+}
+
+export interface ProcessSummary extends AuditInfo {
+  id: string;
+  owner_id?: string;
+  /** private — widzi tylko właściciel; public — wszyscy (tylko do odczytu i uruchamiania) */
+  visibility?: "private" | "public";
+  folder_id?: string | null;
+  tags?: string[];
+  name: string;
+  description: string;
+  pools: PoolOut[];
+  step_count: number;
+  ready: boolean;
+  issue_count: number;
+  /** numer ostatniej opublikowanej wersji (0 = nic nie opublikowano) */
+  version: number;
+  /** wersja, według której działają przebiegi; `null` = proces nieopublikowany */
+  published_version: number | null;
+  has_unpublished_changes: boolean;
+  updated_at: string;
+  /** rodzaj startu (`process` = proces pomocniczy, uruchamia go tylko inny proces) */
+  trigger_kind?: TriggerKind;
+}
+
+export interface ProcessDetail extends ProcessSummary {
+  spec: ProcessSpec;
+  issues: Issue[];
+}
+
+export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "publish", "end"];
+/** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
+export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "publish"];
+export const isSystemKind = (kind: StepKind) => SYSTEM_KINDS.includes(kind);
+/** rodzaje, które mogą stać też w torze agenta (np. „Uruchom proces” obok agenta, który zaczyna podproces); tylko układ */
+export const ANY_POOL_KINDS: StepKind[] = ["subprocess"];
+/** Kroki z drogą `rework`: zadanie — „gdy odrzucone”, oczekiwanie — ponowienie. */
+export const REWORK_SOURCES: StepKind[] = ["task", "wait", "review"];
+export const SYSTEM_POOL = "system";
+const systemPool: Pool = { id: SYSTEM_POOL, name: "", agent_id: null, system: true };
+export const isSystem = (pool: { system?: boolean } | undefined) => !!pool?.system;
+
+/** Pool systemowy istnieje dokładnie wtedy, gdy są w nim kroki bez agenta (oczekiwania, zadania manualne) — zawsze ostatni. */
+export function tidySystemPool(spec: ProcessSpec): ProcessSpec {
+  const pools = spec.pools.filter((p) => !p.system);
+  const system = spec.pools.find((p) => p.system) ?? systemPool;
+  const needed = spec.steps.some((s) => isSystemKind(s.kind) && (s.pool === system.id || !spec.pools.some((p) => p.id === s.pool && !p.system)));
+  return needed ? { ...spec, pools: [...pools, system] } : { ...spec, pools };
+}
+
+/** Czas oczekiwania słowami: „15 min”, „2 godz.”, „1 dzień”. */
+export function formatMinutes(min: number): string {
+  if (min % 1440 === 0) return `${min / 1440} ${min === 1440 ? "dzień" : "dni"}`;
+  if (min % 60 === 0) return `${min / 60} godz.`;
+  return `${min} min`;
+}
+
+/** Nowy identyfikator `<prefiks><n>` niekolidujący z istniejącymi. */
+export function newId(prefix: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) n += 1;
+  return `${prefix}${n}`;
+}
+
+export const nextOf = (spec: ProcessSpec, stepId: string) => spec.edges.filter((e) => e.source === stepId && e.kind === "next");
+export const reworkOf = (spec: ProcessSpec, stepId: string) => spec.edges.find((e) => e.source === stepId && e.kind === "rework");
+
+/**
+ * Zapis kroku z formularza: treść kroku, a dla bramki warunki jej gałęzi (w kolejności wyjść).
+ * Przejścia, pool, rodzaj i start zmienia się na kanwie — formularz ich nie dotyka.
+ */
+export function updateStep(spec: ProcessSpec, step: Step, conditions: string[] = []): ProcessSpec {
+  let n = 0;
+  const edges = spec.edges.map((e) => {
+    if (step.kind !== "gate" || e.source !== step.id || e.kind !== "next") return e;
+    const condition = conditions[n++];
+    return condition === undefined ? e : { ...e, condition: condition.trim() };
+  });
+  return { ...spec, steps: spec.steps.map((s) => (s.id === step.id ? step : s)), edges };
+}
+
+/** Miejsce wstawienia (z układu kanwy): przejście, krok przed nowym, krok po nowym (nad startem). */
+export interface Slot {
+  edge?: string;
+  after?: string;
+  before?: string;
+  /** pool, w którym leży punkt */
+  pool?: string;
+}
+
+/** Koniec nie przecina przejścia i nie staje przed startem — tylko dopisuje się na końcu drogi. */
+export const fits = (kind: StepKind, slot: Slot) => kind !== "end" || (!slot.edge && !slot.before);
+
+/**
+ * Pool dla nowego kroku: oczekiwanie i zadanie manualne — zawsze pool systemowy; inne — pool punktu, potem poole sąsiednich kroków,
+ * potem pierwszy pool agenta (nigdy systemowy).
+ */
+export function poolFor(spec: ProcessSpec, slot: Slot, kind: StepKind): string | null {
+  const edge = spec.edges.find((e) => e.id === slot.edge);
+  // „Uruchom proces” zostaje w torze agenta, gdy tam go upuszczono
+  if (ANY_POOL_KINDS.includes(kind) && slot.pool && spec.pools.some((p) => p.id === slot.pool && !p.system)) return slot.pool;
+  if (isSystemKind(kind)) return SYSTEM_POOL;
+  const near = [slot.pool, ...[edge?.source, edge?.target, slot.after, slot.before].map((id) => spec.steps.find((s) => s.id === id)?.pool)];
+  const agents = spec.pools.filter((p) => !p.system);
+  return near.find((id) => agents.some((p) => p.id === id)) ?? agents[0]?.id ?? null;
+}
+
+/**
+ * Wstawienie kroku w miejsce z kanwy (przeciągnięcie z palety albo „+”). Na przejściu krok wchodzi pomiędzy
+ * (warunek gałęzi bramki zostaje na wejściu), pod krokiem — dopisuje się po nim, nad startem — staje się startem.
+ * Zwraca `null`, gdy żaden pool nie przyjmuje rodzaju.
+ */
+export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title: string, existing?: Step): { spec: ProcessSpec; id: string } | null {
+  const pool = poolFor(spec, slot, kind);
+  if (!pool || !fits(kind, slot)) return null;
+  const id = existing?.id ?? newId("s", spec.steps.map((s) => s.id));
+  let edges = [...spec.edges];
+  const link = (source: string, target: string, kind: EdgeKind = "next", condition = "") => edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind, condition });
+  let pred: string | null = null;
+  let start = spec.start;
+  const cut = edges.find((e) => e.id === slot.edge);
+  if (cut) {
+    edges = edges.filter((e) => e !== cut);
+    link(cut.source, id, "next", cut.condition);
+    link(id, cut.target);
+    pred = cut.source;
+  } else if (slot.before) {
+    link(id, slot.before);
+    if (start === slot.before) start = id;
+  } else {
+    pred = slot.after ?? suggestAfter(spec);
+    if (pred) link(pred, id);
+  }
+  if (start === null && kind !== "end") start = id;
+  const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
+  return { spec: tidySystemPool({ ...spec, steps: [...spec.steps, step], edges, start }), id };
+}
+/**
+ * Odłączenie kroku bez rwania procesu: przejścia do niego prowadzą dalej tam, dokąd on prowadził (gdy miał jedną
+ * drogę dalej), jego wyjścia i zwroty do poprawki wskazujące na niego znikają; start przechodzi na następnika.
+ */
+export function detachStep(spec: ProcessSpec, stepId: string): ProcessSpec {
+  const step = spec.steps.find((s) => s.id === stepId);
+  const out = nextOf(spec, stepId);
+  const cont = step && step.kind !== "gate" && out.length === 1 ? (out[0]?.target ?? null) : null;
+  const edges: Edge[] = [];
+  const seen = new Set<string>();
+  for (const e of spec.edges) {
+    if (e.source === stepId) continue;
+    const moved = e.target === stepId ? (e.kind === "next" && cont && e.source !== cont ? { ...e, target: cont } : null) : e;
+    if (!moved || seen.has(`${moved.source}>${moved.target}:${moved.kind}`)) continue;
+    seen.add(`${moved.source}>${moved.target}:${moved.kind}`);
+    edges.push(moved);
+  }
+  return tidySystemPool({ ...spec, steps: spec.steps.filter((s) => s.id !== stepId), edges, start: spec.start === stepId ? cont : spec.start });
+}
+
+/** Przeniesienie kroku do innego poola agenta bez zmiany kolejności (przejścia zostają). */
+export function moveToPool(spec: ProcessSpec, stepId: string, poolId: string): ProcessSpec | null {
+  const step = spec.steps.find((s) => s.id === stepId);
+  const pool = spec.pools.find((p) => p.id === poolId);
+  if (!step || !pool || step.pool === poolId) return null;
+  if (!ANY_POOL_KINDS.includes(step.kind) && (pool.system || isSystemKind(step.kind))) return null;
+  return tidySystemPool({ ...spec, steps: spec.steps.map((s) => (s.id === stepId ? { ...s, pool: poolId } : s)) });
+}
+
+/** Czy punkt to obecne miejsce kroku (przejście do niego / z niego, punkt nad nim jako startem). */
+export function sameSpot(spec: ProcessSpec, stepId: string, slot: Slot): boolean {
+  const edge = spec.edges.find((e) => e.id === slot.edge);
+  return !!edge && (edge.source === stepId || edge.target === stepId) ? true : slot.after === stepId || slot.before === stepId;
+}
+
+/**
+ * Przeniesienie bramki razem z gałęziami: jej wyjścia (cele i warunki) zostają, zmienia się tylko wejście.
+ * Przejścia do bramki znikają (poprzednik zostaje bez drogi dalej — widać „+” i uwagę), w nowym miejscu:
+ * na przejściu A→B — A prowadzi do bramki, a B dochodzi jako kolejna gałąź; pod krokiem — krok prowadzi do bramki;
+ * nad startem — bramka staje się startem, a dotychczasowy start jej gałęzią.
+ */
+function moveGate(spec: ProcessSpec, gate: Step, slot: Slot): ProcessSpec | null {
+  const pool = poolFor(spec, slot, "gate");
+  if (!pool) return null;
+  const branches = nextOf(spec, gate.id);
+  let edges = spec.edges.filter((e) => e.target !== gate.id);
+  const link = (source: string, target: string, condition = "") => {
+    if (source === target || edges.some((e) => e.source === source && e.target === target && e.kind === "next")) return;
+    edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind: "next", condition });
+  };
+  let start = spec.start;
+  if (start === gate.id) start = branches.map((b) => spec.steps.find((s) => s.id === b.target)).find((s) => s && s.kind !== "end")?.id ?? null;
+  const cut = edges.find((e) => e.id === slot.edge);
+  if (slot.edge && !cut) return null;
+  if (cut) {
+    edges = edges.filter((e) => e !== cut);
+    link(cut.source, gate.id, cut.condition);
+    link(gate.id, cut.target);
+  } else if (slot.before) {
+    link(gate.id, slot.before);
+    if (start === slot.before || start === null) start = gate.id;
+  } else if (slot.after) {
+    link(slot.after, gate.id);
+  }
+  return { ...spec, steps: spec.steps.map((s) => (s.id === gate.id ? { ...s, pool } : s)), edges, start };
+}
+
+/**
+ * Przeniesienie kroku (przeciągnięcie na „+”): odłączenie i wstawienie w nowe miejsce z zachowaniem id,
+ * nazwy i instrukcji; bramka przenosi się razem z gałęziami (`moveGate`). `null` = przeniesienie niemożliwe.
+ */
+export function moveStep(spec: ProcessSpec, stepId: string, slot: Slot): ProcessSpec | null {
+  const step = spec.steps.find((s) => s.id === stepId);
+  if (!step || sameSpot(spec, stepId, slot) || !fits(step.kind, slot)) return null;
+  if (step.kind === "gate") return moveGate(spec, step, slot);
+  const detached = detachStep(spec, stepId);
+  if (slot.edge && !detached.edges.some((e) => e.id === slot.edge)) return null;
+  return insertStep({ ...detached, steps: detached.steps }, slot, step.kind, step.title, step)?.spec ?? null;
+}
+
+/** Usunięcie kroku razem z przejściami do niego i z niego; usunięty pierwszy krok oddaje start jedynemu następnikowi (nie końcowi). */
+export function removeStep(spec: ProcessSpec, stepId: string): ProcessSpec {
+  const out = nextOf(spec, stepId);
+  const steps = spec.steps.filter((s) => s.id !== stepId);
+  return tidySystemPool({
+    ...spec,
+    steps,
+    edges: spec.edges.filter((e) => e.source !== stepId && e.target !== stepId),
+    start: spec.start === stepId ? (steps.find((s) => out.length === 1 && s.id === out[0]?.target && s.kind !== "end")?.id ?? null) : spec.start,
+  });
+}
+
+/** Usunięcie poola razem z jego krokami. */
+export function removePool(spec: ProcessSpec, poolId: string): ProcessSpec {
+  const gone = spec.steps.filter((s) => s.pool === poolId).map((s) => s.id);
+  const cleared = gone.reduce(removeStep, spec);
+  return { ...cleared, pools: cleared.pools.filter((p) => p.id !== poolId) };
+}
+
+/** Czy z kroku `from` da się dojść do `to` przejściami „dalej”. */
+export function reaches(spec: ProcessSpec, from: string, to: string): boolean {
+  const seen = new Set([from]);
+  const queue = [from];
+  while (queue.length) {
+    const id = queue.shift() as string;
+    if (id === to) return true;
+    for (const e of nextOf(spec, id)) {
+      if (seen.has(e.target)) continue;
+      seen.add(e.target);
+      queue.push(e.target);
+    }
+  }
+  return false;
+}
+
+export type LinkMode = "next" | "rework" | "error";
+
+/**
+ * Połączenie przeciągnięte z kotwicy kroku na inny krok. Kotwica „dalej”: z bramki — kolejna gałąź; z zadania
+ * i oczekiwania — strzałka do wcześniejszego kroku to powrót (`rework`: do poprawki / ponowienie), do dalszego
+ * — droga dalej (zastępuje dotychczasową). Kotwica „gdy odrzucone” (zadanie z akceptacją) — `rework` w dowolne
+ * miejsce. `null` = połączenie bez sensu (do siebie, z końca, już istnieje).
+ */
+export function connectSteps(spec: ProcessSpec, sourceId: string, targetId: string, mode: LinkMode = "next"): ProcessSpec | null {
+  const source = spec.steps.find((s) => s.id === sourceId);
+  if (!source || sourceId === targetId || source.kind === "end" || !spec.steps.some((s) => s.id === targetId)) return null;
+  const has = (kind: EdgeKind) => spec.edges.some((e) => e.source === sourceId && e.target === targetId && e.kind === kind);
+  const add = (edges: Edge[], kind: EdgeKind) => [...edges, { id: newId("e", edges.map((e) => e.id)), source: sourceId, target: targetId, kind, condition: "" }];
+  if (mode === "error") {
+    if (has("error")) return null;
+    return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "error")), "error") };
+  }
+  const rework = mode === "rework" || (source.kind !== "gate" && REWORK_SOURCES.includes(source.kind) && reaches(spec, targetId, sourceId));
+  if (rework) {
+    if (!REWORK_SOURCES.includes(source.kind) || has("rework")) return null;
+    return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "rework")), "rework") };
+  }
+  if (has("next")) return null;
+  if (source.kind === "gate") return { ...spec, edges: add(spec.edges, "next") };
+  return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "next")), "next") };
+}
+
+/** Usunięcie jednego przejścia (klik w strzałkę i kosz). */
+export const removeEdge = (spec: ProcessSpec, edgeId: string): ProcessSpec => ({ ...spec, edges: spec.edges.filter((e) => e.id !== edgeId) });
+
+/** Domyślne miejsce nowego kroku: ostatni dodany krok, z którego nie wychodzi jeszcze droga dalej. */
+export function suggestAfter(spec: ProcessSpec): string | null {
+  const open = spec.steps.filter((s) => s.kind !== "end" && s.kind !== "gate" && nextOf(spec, s.id).length === 0);
+  return open.at(-1)?.id ?? null;
+}

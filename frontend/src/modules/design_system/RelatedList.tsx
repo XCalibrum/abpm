@@ -1,0 +1,110 @@
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { useT } from "@/shared/i18n";
+import { Button } from "./Button";
+import { Card } from "./Card";
+
+export const RELATED_PAGE = 10;
+
+export interface RelatedItem {
+  id: string;
+  name: string;
+  to: string;
+  /** Rodzaj powiązanego obiektu (np. Agent, Skill, Proces), osobna kolumna. */
+  kind?: string;
+  /** Dodatkowa informacja (np. nazwa zdarzenia, droga dziedziczenia), osobna kolumna. */
+  detail?: string;
+  /** Gdy podane, w ostatniej kolumnie pojawia się przycisk odpięcia powiązania. */
+  onRemove?: () => void;
+  removeLabel?: string;
+}
+
+/**
+ * Powiązane obiekty w jednym układzie wszędzie: zwijana karta z licznikiem i tabelą (nazwa jako odnośnik, opcjonalnie
+ * rodzaj i opis, odpięcie). Pusta lista nic nie renderuje.
+ */
+export function RelatedList({ label, items, collapseKey, detailLabel, actions, empty }: { label: string; items: RelatedItem[]; collapseKey?: string; detailLabel?: string; actions?: ReactNode; empty?: string }) {
+  const t = useT();
+  const [offset, setOffset] = useState(0);
+  if (items.length === 0 && !actions) return null;
+  if (items.length === 0)
+    return (
+      <Card title={label} collapseKey={collapseKey ?? `related.${label}`} actions={actions}>
+        {empty && <p className="text-sm text-muted">{empty}</p>}
+      </Card>
+    );
+  // lista mogła się skrócić (np. po odpięciu), więc przytnij przesunięcie do ostatniej strony
+  const start = Math.min(offset, Math.floor((items.length - 1) / RELATED_PAGE) * RELATED_PAGE);
+  const visible = items.slice(start, start + RELATED_PAGE);
+  const hasKind = items.some((i) => i.kind);
+  const hasDetail = items.some((i) => i.detail);
+  const hasRemove = items.some((i) => i.onRemove);
+  return (
+    <Card title={label} collapseKey={collapseKey ?? `related.${label}`} actions={actions} flush>
+      <div className="overflow-hidden">
+        <table aria-label={label} className="w-full text-left text-sm">
+          <thead className="border-b border-border text-xs text-muted">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">
+                {t("related.name")}
+              </th>
+              {hasKind && (
+                <th scope="col" className="px-3 py-2 font-medium">
+                  {t("related.kind")}
+                </th>
+              )}
+              {hasDetail && (
+                <th scope="col" className="px-3 py-2 font-medium">
+                  {detailLabel ?? t("related.detail")}
+                </th>
+              )}
+              {hasRemove && <th scope="col" className="w-10 px-3 py-2" aria-label={t("related.actions")} />}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {visible.map((item) => (
+              <tr key={item.id}>
+                <td className="px-4 py-2">
+                  <Link to={item.to} className="break-words link">
+                    {item.name}
+                  </Link>
+                </td>
+                {hasKind && <td className="px-3 py-2 text-muted">{item.kind}</td>}
+                {hasDetail && <td className="break-words px-3 py-2 text-muted">{item.detail}</td>}
+                {hasRemove && (
+                  <td className="px-3 py-2 text-right">
+                    {item.onRemove && (
+                      <button
+                        type="button"
+                        onClick={item.onRemove}
+                        aria-label={item.removeLabel ?? `Usuń ${item.name}`}
+                        title={item.removeLabel}
+                        className="rounded p-0.5 text-muted hover:bg-raised hover:text-danger"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {items.length > RELATED_PAGE && (
+        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted">
+          <span>{t("related.range", { from: start + 1, to: start + visible.length, total: items.length })}</span>
+          <span className="flex gap-1">
+            <Button variant="ghost" disabled={start === 0} onClick={() => setOffset(Math.max(0, start - RELATED_PAGE))} aria-label={t("related.prev")}>
+              <ChevronLeft size={14} aria-hidden />
+            </Button>
+            <Button variant="ghost" disabled={start + RELATED_PAGE >= items.length} onClick={() => setOffset(start + RELATED_PAGE)} aria-label={t("related.next")}>
+              <ChevronRight size={14} aria-hidden />
+            </Button>
+          </span>
+        </div>
+      )}
+    </Card>
+  );
+}

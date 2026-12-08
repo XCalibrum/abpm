@@ -1,0 +1,174 @@
+"""Rejestr znanych ustawień systemowych: typ, dopuszczalne wartości, wartość domyślna.
+
+Źródło: xbpm ``modules/settings/registry.py``; dodany rodzaj ``path`` (plik wykonywalny CLI).
+Nowe ustawienie = jeden wpis w ``REGISTRY`` + obsługa w UI. Nieznany klucz nigdy nie trafia do bazy.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import PurePath
+from typing import Any, Literal
+
+Kind = Literal["choice", "bool", "int", "path", "url", "text"]
+
+#: nazwy pliku wykonywalnego Claude CLI, które wolno wskazać ścieżką (ochrona przed uruchomieniem
+#: dowolnego programu przez ustawienie)
+CLI_NAMES = ("claude", "claude.exe", "claude.cmd")
+COPILOT_NAMES = ("copilot", "copilot.exe", "copilot.cmd")
+PYTHON_NAMES = ("python", "python.exe", "python3")
+MAX_PATH = 400
+
+
+@dataclass(frozen=True)
+class SettingDef:
+    key: str
+    kind: Kind
+    default: Any
+    choices: tuple[str, ...] = ()
+    minimum: int = 0
+    maximum: int = 0
+    #: ustawienie dla widoku zaawansowanego (UI ukrywa je domyślnie)
+    advanced: bool = False
+    #: dozwolone nazwy pliku dla rodzaju ``path`` (ochrona przed uruchomieniem dowolnego programu)
+    exe_names: tuple[str, ...] = CLI_NAMES
+
+    def check(self, value: Any) -> str | None:
+        """Czytelny powód odrzucenia wartości albo ``None``, gdy wartość jest poprawna."""
+        if self.kind == "choice":
+            if isinstance(value, str) and value in self.choices:
+                return None
+            return "Dozwolone wartości: " + ", ".join(self.choices) + "."
+        if self.kind == "bool":
+            return None if isinstance(value, bool) else "Podaj wartość tak/nie."
+        if self.kind == "path":
+            if not isinstance(value, str) or len(value) > MAX_PATH:
+                return "Podaj ścieżkę do pliku."
+            if value == "":
+                return None  # puste = wykrywanie automatyczne
+            if PurePath(value.replace("\\", "/")).name.lower() not in self.exe_names:
+                return f"Wskaż plik {self.exe_names[0]} ({self.exe_names[1]} na Windows)."
+            return None
+        if self.kind in ("url", "text"):
+            if not isinstance(value, str) or len(value) > MAX_PATH:
+                return "Podaj tekst (do 400 znaków)."
+            if self.kind == "url" and value and not value.startswith(("http://", "https://")):
+                return "Adres musi zaczynać się od http:// lub https://."
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            return "Podaj liczbę całkowitą."
+        if not self.minimum <= value <= self.maximum:
+            return f"Liczba musi być z zakresu {self.minimum}–{self.maximum}."
+        return None
+
+    def describe(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "kind": self.kind,
+            "default": self.default,
+            "advanced": self.advanced,
+        }
+        if self.kind == "choice":
+            out["choices"] = list(self.choices)
+        if self.kind == "int":
+            out["minimum"], out["maximum"] = self.minimum, self.maximum
+        return out
+
+
+DEFAULT_MODEL = "agents.default_model"
+MAX_PARALLEL_RUNS = "runtime.max_parallel_runs"
+RUN_TIMEOUT_MINUTES = "runtime.run_timeout_minutes"
+MAX_DELEGATION_DEPTH = "runtime.max_delegation_depth"
+MAX_DELEGATIONS = "runtime.max_delegations_per_run"
+CLAUDE_CLI_PATH = "runtime.claude_cli_path"
+LIVE_AGENT_LOG = "ui.live_agent_log"
+OPENAI_BASE_URL = "runtime.openai_base_url"
+OPENAI_CREDENTIAL = "runtime.openai_credential_id"
+OPENAI_DEFAULT_MODEL = "runtime.openai_default_model"
+COPILOT_CLI_PATH = "runtime.copilot_cli_path"
+COPILOT_DEFAULT_MODEL = "runtime.copilot_default_model"
+OPENHANDS_PYTHON = "runtime.openhands_python"
+OPENHANDS_MAX_ITERATIONS = "runtime.openhands_max_iterations"
+DEFAULT_RUNTIME = "agents.default_runtime"
+#: domyślny wysiłek modelu: agentów bez własnego, Asystenta AI i AI poola systemowego (pusty = domyślny CLI)
+DEFAULT_EFFORT = "agents.default_effort"
+ASSIST_EFFORT = "runtime.assist_effort"
+PROCESS_EFFORT = "processes.system_effort"
+EFFORTS = ("", "low", "medium", "high", "xhigh", "max")
+DEFAULT_ERROR_PROCESS = "processes.default_error_process_id"
+#: Asystent napraw: AI analizuje błąd procesu i proponuje dane do wznowienia oraz poprawkę procesu
+REPAIR_ENABLED = "repair.enabled"
+#: Wyniki zadań: AI nadaje tytuł, pisze krótki opis i wyciąga najważniejsze informacje na listę
+RESULTS_AI_DIGEST = "results.ai_digest"
+#: agent (z zakresem budowania procesów), któremu asystent napraw zleca trudniejsze poprawki w szkicu procesu
+REPAIR_AGENT = "repair.agent_id"
+#: Asystent AI (krótkie zapytania: asystent pól, podpowiedzi): wykonawca i model; pusty model = domyślny wykonawcy
+ASSIST_RUNTIME = "runtime.assist_runtime"
+ASSIST_MODEL = "runtime.assist_model"
+#: AI poola systemowego (pola AI podglądu i zadania manualnego, streszczenie startu, parametry podprocesu):
+#: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
+PROCESS_RUNTIME = "processes.system_runtime"
+PROCESS_MODEL = "processes.system_model"
+#: „Dane z ABPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
+EMBEDDING_MODEL = "objects.embedding_model"
+
+#: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, API zgodne z OpenAI
+RUNTIMES = ("claude-cli", "copilot-cli", "openai-compatible")
+
+#: aliasy modeli przyjmowane przez ``claude --model``
+MODELS = ("sonnet", "opus", "haiku")
+
+#: wygląd ośmiornicy agentów danego wykonawcy (strona agenta, Zatoka, czat): dodatek i oczy
+OCTOPUS_ACCESSORIES = ("none", "glasses", "hat", "headphones", "bowtie")
+OCTOPUS_EYES = ("normal", "sleepy", "star")
+
+
+def octopus_key(runtime: str, part: str) -> str:
+    return f"ui.octopus.{runtime}.{part}"
+
+
+_OCTOPUS_LOOKS = tuple(
+    d
+    for rt in RUNTIMES
+    for d in (
+        SettingDef(octopus_key(rt, "accessory"), "choice", "none", choices=OCTOPUS_ACCESSORIES),
+        SettingDef(octopus_key(rt, "eyes"), "choice", "normal", choices=OCTOPUS_EYES),
+    )
+)
+
+REGISTRY: dict[str, SettingDef] = {
+    d.key: d
+    for d in (
+        *_OCTOPUS_LOOKS,
+        SettingDef(DEFAULT_MODEL, "choice", "sonnet", choices=MODELS),
+        SettingDef(MAX_PARALLEL_RUNS, "int", 2, minimum=1, maximum=10, advanced=True),
+        SettingDef(RUN_TIMEOUT_MINUTES, "int", 30, minimum=1, maximum=240, advanced=True),
+        SettingDef(MAX_DELEGATION_DEPTH, "int", 3, minimum=1, maximum=5, advanced=True),
+        SettingDef(MAX_DELEGATIONS, "int", 20, minimum=1, maximum=100, advanced=True),
+        SettingDef(CLAUDE_CLI_PATH, "path", "", advanced=True),
+        SettingDef(LIVE_AGENT_LOG, "bool", True),
+        SettingDef(OPENAI_BASE_URL, "url", ""),
+        SettingDef(OPENAI_CREDENTIAL, "text", ""),
+        SettingDef(OPENAI_DEFAULT_MODEL, "text", ""),
+        SettingDef(COPILOT_CLI_PATH, "path", "", advanced=True, exe_names=COPILOT_NAMES),
+        SettingDef(COPILOT_DEFAULT_MODEL, "text", ""),
+        SettingDef(OPENHANDS_PYTHON, "path", "", advanced=True, exe_names=PYTHON_NAMES),
+        SettingDef(OPENHANDS_MAX_ITERATIONS, "int", 50, minimum=1, maximum=500, advanced=True),
+        SettingDef(DEFAULT_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),
+        SettingDef(DEFAULT_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(ASSIST_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(PROCESS_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(DEFAULT_ERROR_PROCESS, "text", ""),
+        SettingDef(REPAIR_ENABLED, "bool", True),
+        SettingDef(RESULTS_AI_DIGEST, "bool", True),
+        SettingDef(REPAIR_AGENT, "text", ""),
+        SettingDef(ASSIST_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),
+        SettingDef(ASSIST_MODEL, "text", "haiku"),
+        SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
+        SettingDef(PROCESS_MODEL, "text", ""),
+        SettingDef(EMBEDDING_MODEL, "text", ""),
+    )
+}
+
+
+def get_def(key: str) -> SettingDef | None:
+    return REGISTRY.get(key)

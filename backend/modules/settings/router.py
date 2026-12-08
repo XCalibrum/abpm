@@ -1,0 +1,65 @@
+"""API ustawień: lista, zmiana wartości, status Claude CLI."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session
+from modules.identity import Permission, Principal
+from modules.identity.deps import current_user, require
+from modules.settings import claude_cli, copilot_cli, openhands, service
+from modules.settings.registry import CLAUDE_CLI_PATH, COPILOT_CLI_PATH, OPENHANDS_PYTHON
+
+router = APIRouter(prefix="/settings", tags=["settings"])
+
+
+class SettingBody(BaseModel):
+    value: Any
+
+
+@router.get("")
+async def list_settings(
+    _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return {"items": await service.list_items(s)}
+
+
+@router.get("/claude-cli")
+async def claude_cli_status(
+    _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    configured = str(await service.get_value(s, CLAUDE_CLI_PATH))
+    await s.close()  # sprawdzenie CLI trwa do kilku sekund — bez trzymania połączenia z bazą
+    return (await claude_cli.detect(configured)).to_dict()
+
+
+@router.get("/copilot-cli")
+async def copilot_cli_status(
+    _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    configured = str(await service.get_value(s, COPILOT_CLI_PATH))
+    await s.close()
+    return (await copilot_cli.detect(configured)).to_dict()
+
+
+@router.get("/openhands")
+async def openhands_status(
+    _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    configured = str(await service.get_value(s, OPENHANDS_PYTHON))
+    await s.close()
+    return (await openhands.detect(configured)).to_dict()
+
+
+@router.put("/{key}")
+async def put_setting(
+    key: str,
+    body: SettingBody,
+    p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await service.put(s, key, body.value, user_id=p.user_id, username=p.username)

@@ -1,0 +1,27 @@
+"""A06 — sejf poświadczeń. Publiczne API modułu."""
+
+from modules.credentials.models import Credential
+from modules.credentials.service import (
+    KINDS,
+    CredentialStore,
+    ResolvedCredential,
+    UsageCheck,
+    create,
+    get,
+    rotate,
+    search,
+    to_dict,
+)
+
+__all__ = [
+    "KINDS",
+    "Credential",
+    "CredentialStore",
+    "ResolvedCredential",
+    "UsageCheck",
+    "create",
+    "get",
+    "rotate",
+    "search",
+    "to_dict",
+]

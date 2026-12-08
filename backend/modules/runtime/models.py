@@ -1,0 +1,97 @@
+"""Encje uruchomień agentów: przebieg (status, wynik, koszt) i zapisane zdarzenia strumienia."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import JSON, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, UTCDateTime, utcnow
+from modules.identity import Owned, new_id
+
+ACTIVE = ("queued", "running")
+
+
+class AgentRun(Owned, Base):
+    __tablename__ = "agent_runs"
+    __table_args__ = (
+        Index("ix_agent_runs_agent", "agent_id", "created_at"),
+        Index("ix_agent_runs_conversation", "conversation_id", "created_at"),
+        Index("ix_agent_runs_status", "status"),
+        Index("ix_agent_runs_parent", "parent_run_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    agent_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: rozmowa (A11) albo krok procesu (A15) — znacznik wołającego, bez zależności modułów
+    conversation_id: Mapped[str | None] = mapped_column(String(36))
+    #: przebieg rodzica, gdy to delegacja do sub-agenta (``delegate_to_agent``)
+    parent_run_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("agent_runs.id", ondelete="CASCADE")
+    )
+    #: głębokość delegacji (0 = przebieg główny)
+    depth: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    #: zadanie zlecone sub-agentowi
+    delegation_task: Mapped[str | None] = mapped_column(Text)
+    #: queued | running | succeeded | failed | cancelled | timeout
+    status: Mapped[str] = mapped_column(String(16), default="queued", nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    #: katalog roboczy (względem ``<data_dir>/runs``)
+    workdir: Mapped[str] = mapped_column(String(200), nullable=False)
+    session_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    resumed: Mapped[bool] = mapped_column(default=False, nullable=False)
+    runtime: Mapped[str] = mapped_column(String(32), default="claude-cli", nullable=False)
+    #: po co powstał: agent (ręcznie) | process | chat | repair | delegation
+    kind: Mapped[str] = mapped_column(String(16), default="agent", server_default="agent", nullable=False)
+    #: przebieg procesu (dla ``process``), do którego należy praca agenta
+    context_ref: Mapped[str | None] = mapped_column(String(36))
+    runtime_version: Mapped[str | None] = mapped_column(String(40))
+    model: Mapped[str | None] = mapped_column(String(80))
+    result_text: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    num_turns: Mapped[int | None] = mapped_column(Integer)
+    usage: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class RunEvent(Base):
+    """Zdarzenie przebiegu (bez delt tekstu) — do odtworzenia „co agent zrobił”."""
+
+    __tablename__ = "run_events"
+    __table_args__ = (Index("ix_run_events_run", "run_id", "seq"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    ts: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class AiCall(Base):
+    """Krótkie wywołanie AI bez agenta (pomoc przy tekście, asystent napraw, opisy wyników): ślad do dziennika."""
+
+    __tablename__ = "ai_calls"
+    __table_args__ = (Index("ix_ai_calls_created", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    #: text_assist | repair | process_ai | designer
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    owner_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    #: przebieg procesu, jeśli wywołanie dotyczy konkretnego przebiegu
+    context_ref: Mapped[str | None] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    runtime: Mapped[str | None] = mapped_column(String(32))
+    model: Mapped[str | None] = mapped_column(String(80))
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

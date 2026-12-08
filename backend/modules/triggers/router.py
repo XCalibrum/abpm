@@ -1,0 +1,621 @@
+"""API usług wyzwalających (zarządzanie) i publiczny odbiornik webhooków."""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+from typing import Any, Literal
+from urllib.parse import unquote_plus
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import DomainError, NotFound
+from app.core.ratelimit import RateLimiter
+from app.deps import db_session, get_container, page_params
+from modules import files
+from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
+from modules.identity.deps import require
+from modules.triggers import oauth_server, service, soap
+from modules.triggers.models import TriggerEvent, TriggerService
+from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
+
+log = logging.getLogger("abpm.triggers")
+router = APIRouter(
+    prefix="/trigger-services", tags=["triggers"], route_class=audited_route(TriggerService)
+)
+public = APIRouter(tags=["triggers"])
+manage = require(Permission.SERVICE_MANAGE)
+#: najwyżej tyle zdarzeń na minutę na jeden odbiornik (ochrona przed zalaniem)
+_limiter = RateLimiter(limit=300, window=60.0)
+#: odrzucenia ponad limit trafiają do dziennika zdarzeń najwyżej tyle razy na minutę (zalanie nie zapcha bazy)
+_reject_log = RateLimiter(limit=20, window=60.0)
+#: próby pobrania tokenu na klienta (ochrona przed zgadywaniem sekretu)
+_token_limiter = RateLimiter(limit=30, window=60.0)
+
+
+class TriggerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    kind: Literal["webhook", "soap", "kafka", "rabbitmq", "schedule"]
+    #: harmonogram nie publikuje zdarzenia (pusta nazwa), pozostałe rodzaje jej wymagają
+    event_name: str = Field(default="", max_length=120)
+    enabled: bool = True
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+class TriggerUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    event_name: str = Field(default="", max_length=120)
+    enabled: bool = True
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+class TestEventIn(BaseModel):
+    payload: dict[str, Any]
+    #: ten sam klucz dwa razy = to samo zdarzenie (jak nagłówek ``Idempotency-Key`` prawdziwego webhooka)
+    idempotency_key: str | None = Field(default=None, max_length=200)
+
+
+def _hook_path(token: str, kind: str = "webhook") -> str:
+    return f"/api/soap/{token}" if kind == "soap" else f"/api/hooks/{token}"
+
+
+@router.get("")
+async def list_services(
+    request: Request, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    rows = await service.list_services(s)
+    stats = await service.event_stats(s, [r.id for r in rows])
+    plans = await service.schedule_info(s, rows, get_container(request).triggers.timezone)
+    return {
+        "items": [
+            {**service.to_dict(r), "events": stats.get(r.id), "schedule": plans.get(r.id)}
+            for r in rows
+        ]
+    }
+
+
+@router.post("", status_code=201)
+async def create_service(
+    body: TriggerIn, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    svc, token = await service.create(
+        s,
+        p,
+        name=body.name.strip(),
+        kind=body.kind,
+        event_name=body.event_name.strip(),
+        config=body.config,
+        enabled=body.enabled,
+    )
+    await s.commit()
+    # token widać tylko tu i po rotacji — w bazie jest jego skrót
+    return {
+        **service.to_dict(svc),
+        "token": token,
+        "hook_path": _hook_path(token, svc.kind) if token else None,
+    }
+
+
+class ConnectionIn(BaseModel):
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/check-rabbitmq")
+async def check_rabbitmq(
+    body: ConnectionIn, request: Request, _: Principal = Depends(manage)
+) -> dict[str, Any]:
+    """Test połączenia z formularza usługi RabbitMQ (adres, poświadczenie, kolejka i powiązanie)."""
+    await get_container(request).triggers.check_rabbit(body.config)
+    return {"ok": True}
+
+
+@router.post("/check-auth")
+async def check_auth(
+    body: dict[str, Any],
+    request: Request,
+    _: Principal = Depends(manage),
+) -> dict[str, Any]:
+    """Test konfiguracji OAuth przed zapisem: pobranie kluczy publicznych od IdP."""
+    auth = clean_auth(body)
+    if auth["mode"] == "token":
+        raise DomainError("triggers.auth_mode", "Wybierz tryb OAuth.", status_code=422)
+    keys = await get_container(request).triggers.verifier.check(auth)
+    return {"keys": keys}
+
+
+@router.get("/event-sample")
+async def event_sample(
+    event: str,
+    _: Principal = Depends(require(Permission.PROCESS_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Ładunek z przykładowego żądania usługi, która publikuje zdarzenie (drzewo pól startu procesu)."""
+    return {"payload": await service.sample_for_event(s, event)}
+
+
+class SampleIn(BaseModel):
+    #: ``{"kind": "json", "json": …}``, ``{"kind": "file", "file": {name, content_type, size}}``,
+    #: ``{"kind": "files", "files": [...]}`` albo ``null`` (usuń przykład)
+    sample: dict[str, Any] | None
+
+
+@router.put("/{service_id}/sample")
+async def set_sample(
+    service_id: str,
+    body: SampleIn,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await service.set_sample(s, service_id, body.sample)
+    await s.commit()
+    return service.to_dict(svc)
+
+
+@router.post("/{service_id}/sample/from-last")
+async def sample_from_last(
+    service_id: str,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """„Zapamiętaj ostatnie żądanie jako przykład”."""
+    await service.get(s, service_id)
+    payload = await service.last_payload(s, service_id)
+    if payload is None:
+        raise DomainError(
+            "triggers.no_events",
+            "Usługa nie dostała jeszcze żadnego żądania. Wyślij je albo wklej przykład.",
+            status_code=422,
+        )
+    svc = await service.set_sample(s, service_id, service.sample_from_payload(payload))
+    await s.commit()
+    return service.to_dict(svc)
+
+
+@router.get("/cron-preview")
+async def cron_preview(
+    expr: str, request: Request, _: Principal = Depends(manage)
+) -> dict[str, Any]:
+    """Najbliższe trzy terminy wyrażenia cron (podgląd w formularzu harmonogramu). Zły cron = pusta lista."""
+    tz = get_container(request).triggers.timezone
+    return {"timezone": tz, "runs": service.upcoming_runs(" ".join(expr.split()), tz)}
+
+
+@router.get("/{service_id}")
+async def get_service(
+    service_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await service.get(s, service_id)
+    plans = await service.schedule_info(s, [svc], get_container(request).triggers.timezone)
+    return {
+        **service.to_dict(svc),
+        "processes": await service.listening_processes(s, svc),
+        "events": (await service.event_stats(s, [svc.id])).get(svc.id),
+        "schedule": plans.get(svc.id),
+    }
+
+
+@router.patch("/{service_id}/meta")
+async def trigger_meta(
+    service_id: str,
+    body: FolderMeta,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Folder usługi wyzwalającej (przeciągnięcie kafelka)."""
+    item = await service.get(s, service_id)
+    await move_to_folder(s, p, item, body)
+    await s.commit()
+    return service.to_dict(item)
+
+
+@router.put("/{service_id}")
+async def update_service(
+    service_id: str,
+    body: TriggerUpdate,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await service.update_service(
+        s,
+        service_id,
+        name=body.name.strip(),
+        event_name=body.event_name.strip(),
+        config=body.config,
+        enabled=body.enabled,
+    )
+    await s.commit()
+    return service.to_dict(svc)
+
+
+@router.post("/reconnect")
+async def reconnect(
+    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, int]:
+    """Prosi niepołączonych słuchaczy o natychmiastową próbę połączenia (ekran usług woła to co jakiś czas)."""
+    count = await service.request_reconnect(s)
+    await s.commit()
+    return {"woken": count}
+
+
+@router.post("/{service_id}/start")
+async def start_service(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Włącza usługę. Słuchacz kolejki lub tematu łączy się w najbliższym cyklu (kilka sekund)."""
+    svc = await service.set_enabled(s, service_id, True)
+    await s.commit()
+    return service.to_dict(svc)
+
+
+@router.post("/{service_id}/stop")
+async def stop_service(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Wyłącza usługę i zatrzymuje jej słuchacza."""
+    svc = await service.set_enabled(s, service_id, False)
+    await s.commit()
+    return service.to_dict(svc)
+
+
+@router.delete("/{service_id}", status_code=204)
+async def delete_service(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await service.delete_service(s, service_id)
+    await s.commit()
+
+
+@router.post("/{service_id}/run-now", status_code=202)
+async def run_now(
+    service_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Harmonogram: uruchomienie od razu, poza terminem (następny termin bez zmian). Wynik w dzienniku usługi."""
+    await service.get(s, service_id)
+    await s.close()
+    event_id = await get_container(request).triggers.run_now(service_id)
+    async with get_container(request).triggers.sessionmaker() as s2:
+        row = await s2.get(TriggerEvent, event_id)
+        return {
+            "event_id": event_id,
+            "status": row.status if row else None,
+            "error": row.error if row else None,
+            "runs": list(row.runs.values()) if row else [],
+        }
+
+
+@router.get("/{service_id}/token")
+async def show_token(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Adres webhooka wygenerowany wcześniej. Starsze usługi (tylko skrót tokena) zwracają ``null``."""
+    svc = await service.get(s, service_id)
+    if svc.kind not in service.TOKEN_KINDS:
+        raise DomainError(
+            "triggers.kind", "Token ma tylko webhook i odbiornik SOAP.", status_code=422
+        )
+    token = service.stored_token(svc)
+    return {"hook_path": _hook_path(token, svc.kind) if token else None}
+
+
+@router.post("/{service_id}/token")
+async def rotate_token(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Nowy token webhooka (stary przestaje działać); widoczny tylko w tej odpowiedzi."""
+    token = await service.rotate_token(s, service_id)
+    kind = (await service.get(s, service_id)).kind
+    await s.commit()
+    return {"token": token, "hook_path": _hook_path(token, kind)}
+
+
+@router.post("/{service_id}/test-event", status_code=202)
+async def send_test_event(
+    service_id: str,
+    body: TestEventIn,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Testowe zdarzenie wpisane ręcznie: przechodzi tę samą drogę co prawdziwy webhook (limit rozmiaru i częstości,
+    zapis, idempotencja, start procesów), a uwierzytelnianie zastępuje uprawnienie do usług wyzwalających."""
+    svc = await service.get(s, service_id)
+    if svc.kind not in service.TOKEN_KINDS:
+        raise DomainError(
+            "triggers.kind",
+            "Testowe zdarzenie mają tylko webhook i odbiornik SOAP.",
+            status_code=422,
+        )
+    if len(json.dumps(body.payload, ensure_ascii=False).encode()) > service.MAX_PAYLOAD:
+        raise DomainError("triggers.too_large", "Zbyt duży ładunek.", status_code=413)
+    if not _limiter.allow(svc.id):
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        service_id, body.payload, body.idempotency_key or None
+    )
+    return {"event_id": event_id, "duplicate": not fresh}
+
+
+@router.get("/{service_id}/events")
+async def list_events(
+    service_id: str,
+    limit: int = 30,
+    offset: int = 0,
+    status: str | None = None,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Dziennik zdarzeń usługi (od najnowszych): każda odebrana wiadomość, także odrzucona i bez odbiorcy."""
+    await service.get(s, service_id)
+    limit, offset = page_params(limit, offset, 100)
+    items, total = await service.list_events(
+        s, service_id, (status or "").split(","), limit, offset
+    )
+    return {"total": total, "items": items}
+
+
+@router.post("/{service_id}/events/{event_id}/replay", status_code=202)
+async def replay_event(
+    service_id: str,
+    event_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Przetwórz ponownie zdarzenie nieudane albo bez odbiorcy (procesy już uruchomione nie startują drugi raz)."""
+    event = await s.get(TriggerEvent, event_id)
+    if event is None or event.service_id != service_id:
+        raise NotFound("zdarzenie", event_id)
+    await s.close()
+    await get_container(request).triggers.replay(event_id)
+    async with get_container(request).triggers.sessionmaker() as s2:
+        row = await s2.get(TriggerEvent, event_id)
+        return {
+            "id": event_id,
+            "status": row.status if row else None,
+            "error": row.error if row else None,
+        }
+
+
+@router.post("/{service_id}/events/replay", status_code=202)
+async def replay_events(
+    service_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Przetwórz ponownie wszystkie nieudane zdarzenia usługi i te bez odbiorcy (najwyżej 500 naraz)."""
+    await service.get(s, service_id)
+    ids = list(
+        await s.scalars(
+            select(TriggerEvent.id)
+            .where(
+                TriggerEvent.service_id == service_id,
+                TriggerEvent.status.in_(service.REPLAYABLE),
+            )
+            .order_by(TriggerEvent.received_at)
+            .limit(500)
+        )
+    )
+    await s.close()
+    for event_id in ids:
+        await get_container(request).triggers.replay(event_id)
+    return {"count": len(ids)}
+
+
+@router.get("/{service_id}/clients")
+async def list_clients(
+    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get(s, service_id)
+    return {
+        "items": [
+            oauth_server.client_to_dict(c) for c in await oauth_server.list_clients(s, service_id)
+        ]
+    }
+
+
+class ClientIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+@router.post("/{service_id}/clients", status_code=201)
+async def create_client(
+    service_id: str,
+    body: ClientIn,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Nowy klient OAuth usługi. ``client_secret`` widać tylko w tej odpowiedzi."""
+    await service.get(s, service_id)
+    client, secret = await oauth_server.create_client(s, service_id, body.name)
+    await s.commit()
+    return {**oauth_server.client_to_dict(client), "client_secret": secret}
+
+
+@router.delete("/{service_id}/clients/{client_row_id}", status_code=204)
+async def delete_client(
+    service_id: str,
+    client_row_id: str,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    await oauth_server.delete_client(s, service_id, client_row_id)
+    await s.commit()
+
+
+@router.post("/oauth/rotate-key")
+async def rotate_signing_key(
+    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Nowy klucz podpisujący tokeny ABPM. Wydane wcześniej tokeny działają do wygaśnięcia."""
+    key = await oauth_server.rotate_key(s)
+    await s.commit()
+    return {"kid": key.kid}
+
+
+def _form_error(error: str, status: int) -> JSONResponse:
+    headers = {"WWW-Authenticate": "Basic"} if status == 401 else {}
+    return JSONResponse(
+        {"error": error}, status_code=status, headers={**headers, "Cache-Control": "no-store"}
+    )
+
+
+@public.post("/oauth/token")
+async def oauth_token(request: Request, s: AsyncSession = Depends(db_session)) -> JSONResponse:
+    """Serwer OAuth ABPM, przepływ client credentials (RFC 6749 §4.4). Dane klienta w formularzu albo w Basic."""
+    form = await request.form()
+    client_id, secret = str(form.get("client_id") or ""), str(form.get("client_secret") or "")
+    basic = request.headers.get("authorization", "")
+    if basic.lower().startswith("basic "):
+        try:
+            user, _, pwd = base64.b64decode(basic[6:]).decode().partition(":")
+            client_id, secret = unquote_plus(user), unquote_plus(pwd)
+        except ValueError:
+            return _form_error("invalid_client", 401)
+    if form.get("grant_type") != "client_credentials":
+        return _form_error("unsupported_grant_type", 400)
+    if not client_id or not secret:
+        return _form_error("invalid_request", 400)
+    if not _token_limiter.allow(client_id[:80]):
+        return _form_error("temporarily_unavailable", 429)
+    try:
+        token = await oauth_server.issue_token(s, client_id, secret)
+    except oauth_server.TokenError as exc:
+        log.warning("Token OAuth odrzucony dla klienta %s", client_id[:40])
+        return _form_error(exc.error, exc.status)
+    return JSONResponse(token, headers={"Cache-Control": "no-store"})
+
+
+@public.get("/oauth/jwks")
+async def oauth_jwks(s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
+    data = await oauth_server.jwks(s)
+    await s.commit()
+    return data
+
+
+async def _authorize(request: Request, s: AsyncSession, svc: TriggerService) -> None:
+    """Tryby OAuth webhooka i odbiornika SOAP: wymagany ``Authorization: Bearer``. Odrzucenie = 401 bez powodu."""
+    mode = mode_of(svc.config)
+    if mode in ("oauth_external", "oauth_internal"):
+        bearer = request.headers.get("authorization", "")
+        scheme, _, bearer_token = bearer.partition(" ")
+        try:
+            if scheme.lower() != "bearer" or not bearer_token.strip():
+                raise AuthRejected("brak nagłówka Authorization: Bearer")
+            if mode == "oauth_internal":
+                await oauth_server.verify_token(s, svc.id, bearer_token.strip())
+            else:
+                await get_container(request).triggers.verifier.verify(
+                    svc.config["auth"], bearer_token.strip()
+                )
+        except AuthRejected as exc:
+            log.warning("Webhook %s odrzucony: %s", svc.id, exc.reason)
+            raise DomainError(
+                "triggers.unauthorized",
+                "Brak autoryzacji.",
+                status_code=401,
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
+
+
+@public.post("/hooks/{token}", status_code=202)
+async def receive_webhook(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Publiczny odbiornik: bez logowania, uwierzytelnia sam token w adresie. Zdarzenie jest zapisywane od razu (202),
+    proces startuje w tle; ``Idempotency-Key`` (albo ``X-Event-Id``) chroni przed podwójną dostawą."""
+    body = await request.body()
+    multipart = request.headers.get("content-type", "").startswith("multipart/form-data")
+    svc = await service.find_by_token(s, token)
+    if svc is None:
+        raise NotFound("odbiornik", "-")
+    # pliki (multipart) mogą być większe niż sam JSON, do limitu magazynu plików
+    if len(body) > (files.MAX_FILE_BYTES if multipart else service.MAX_PAYLOAD):
+        await _rejected(request, svc.id, f"Zbyt duży ładunek ({len(body)} B).")
+        raise DomainError("triggers.too_large", "Zbyt duży ładunek.", status_code=413)
+    if not _limiter.allow(svc.id):
+        await _rejected(request, svc.id, "Zbyt wiele zdarzeń na minutę (limit 300).")
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    try:
+        await _authorize(request, s, svc)
+    except DomainError:
+        await _rejected(request, svc.id, "Brak autoryzacji (Bearer).")
+        raise
+    payload: dict[str, Any] = {}
+    if multipart:
+        form = await request.form(max_files=service.MAX_SAMPLE_FILES)
+        payload = await service.form_payload(s, svc.id, list(form.multi_items()))
+        await s.commit()  # pliki zapisane, zanim sesja zostanie zamknięta
+    elif body.strip():
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = {"value": body.decode("utf-8", "replace")[: service.MAX_PAYLOAD_TEXT]}
+        payload = data if isinstance(data, dict) else {"value": data}
+    key = request.headers.get("idempotency-key") or request.headers.get("x-event-id")
+    svc_id = svc.id
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        svc_id, payload, (key or None) and key[:200]
+    )
+    return {"event_id": event_id, "duplicate": not fresh}
+
+
+async def _rejected(
+    request: Request, svc_id: str, reason: str, payload: dict[str, Any] | None = None
+) -> None:
+    """Ślad odrzuconego żądania w dzienniku zdarzeń usługi (z limitem, żeby zalanie nie zapchało bazy)."""
+    if _reject_log.allow(svc_id):
+        await get_container(request).triggers.record_rejected(svc_id, reason, payload)
+
+
+def _soap_reply(text: str, ns: str, status: int) -> Response:
+    return Response(text, status_code=status, media_type=soap.content_type(ns))
+
+
+@public.post("/soap/{token}")
+async def receive_soap(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> Response:
+    """Publiczny odbiornik SOAP: koperta 1.1 albo 1.2 na adres z tokenem (jak webhook). Zawartość operacji z ``Body``
+    staje się ładunkiem zdarzenia (JSON). Odpowiedź to koperta z identyfikatorem zdarzenia albo SOAP Fault."""
+    body = await request.body()
+    svc = await service.find_by_token(s, token, "soap")
+    if svc is None:
+        return _soap_reply(soap.fault_envelope("", "Nieznany odbiornik."), "", 404)
+    if len(body) > service.MAX_PAYLOAD:
+        await _rejected(request, svc.id, f"Zbyt duży ładunek ({len(body)} B).")
+        return _soap_reply(soap.fault_envelope("", "Zbyt duży ładunek."), "", 413)
+    if not _limiter.allow(svc.id):
+        await _rejected(request, svc.id, "Zbyt wiele zdarzeń na minutę (limit 300).")
+        return _soap_reply(soap.fault_envelope("", "Zbyt wiele zdarzeń. Zwolnij."), "", 429)
+    try:
+        await _authorize(request, s, svc)
+    except DomainError:
+        await _rejected(request, svc.id, "Brak autoryzacji (Bearer).")
+        return _soap_reply(soap.fault_envelope("", "Brak autoryzacji."), "", 401)
+    try:
+        operation, payload, ns = soap.parse_envelope(body)
+    except soap.SoapError as exc:
+        text = body.decode("utf-8", "replace")[: service.MAX_PAYLOAD_TEXT]
+        await _rejected(request, svc.id, f"Niepoprawna koperta SOAP: {exc}", {"value": text})
+        return _soap_reply(soap.fault_envelope("", str(exc)), "", 422)
+    key = request.headers.get("idempotency-key") or request.headers.get("x-event-id")
+    svc_id = svc.id
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        svc_id, payload, (key or None) and key[:200]
+    )
+    return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)

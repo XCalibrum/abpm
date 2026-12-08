@@ -1,0 +1,161 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+
+const JIRA = { id: "c1", name: "Jira produkcja", kind: "api_key", meta: { location: "header", name: "X-API-Key" }, has_secret: true, created_at: "2026-11-22T10:00:00Z", rotated_at: null, used_by: ["usługa „Jira”"] };
+
+function api(list: unknown[], extra: Record<string, Handler> = {}) {
+  return mockApi({
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /credentials?limit=100": () => ({ json: { items: list, total: list.length } }),
+    "GET /credentials/c1": () => ({ json: JIRA }),
+    ...extra,
+  });
+}
+
+describe("Poświadczenia", () => {
+  it("pokazuje miejsca użycia na liście i w szczegółach", async () => {
+    api([JIRA]);
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText("Używane przez: usługa „Jira”")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /^Jira produkcja/ }));
+    const usageLabel = await screen.findByText("Używane przez:");
+    expect(usageLabel.parentElement).toHaveTextContent("usługa „Jira”");
+  });
+
+  it("kafelek i szczegóły pokazują, kto utworzył i kto ostatnio zmienił", async () => {
+    const audited = { ...JIRA, created_by: { id: "u1", name: "Jan Kowalski" }, updated_by: { id: "u2", name: "Anna Nowak" }, updated_at: "2026-11-23T10:00:00Z" };
+    api([audited], { "GET /credentials/c1": () => ({ json: audited }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText(/Utworzył: Jan Kowalski/)).toBeInTheDocument();
+    expect(screen.getByText(/Zmienił: Anna Nowak/)).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /^Jira produkcja/ }));
+    const info = await screen.findByRole("region", { name: "Informacje" });
+    expect(within(info).getByText(/Anna Nowak/)).toBeInTheDocument();
+  });
+
+  it("dodanie to podwidok z breadcrumbem; zapis wraca do listy", async () => {
+    const items: unknown[] = [];
+    const calls = api(items, {
+      "POST /credentials": (body) => {
+        items.push({ ...JIRA, name: (body as { name: string }).name });
+        return { status: 201, json: JIRA };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText("Nie zapisano jeszcze poświadczeń.")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Dodaj poświadczenie" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const crumbs = screen.getByRole("navigation", { name: "Ścieżka" });
+    expect(within(crumbs).getByRole("link", { name: "Poświadczenia" })).toHaveAttribute("href", "/config/credentials");
+    expect(screen.getByRole("heading", { level: 1, name: "Dodaj poświadczenie" })).toBeVisible();
+
+    await user.type(screen.getByLabelText(/Nazwa/), "Jira produkcja");
+    await user.type(screen.getByLabelText(/Klucz \*/), "sekret-123");
+    expect(screen.queryByLabelText(/Nazwa nagłówka/)).not.toBeInTheDocument(); // tylko widok zaawansowany
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Jira produkcja", kind: "api_key", secret: { value: "sekret-123" }, meta: {} });
+  });
+
+  it("„Anuluj” i breadcrumb wracają do listy bez zapisu", async () => {
+    const calls = api([JIRA]);
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/new" });
+    await user.click(await screen.findByRole("link", { name: "Anuluj" }));
+    expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
+    expect(calls.some((c) => c.method !== "GET")).toBe(false);
+  });
+
+  it("zmiana rodzaju pokazuje właściwe pola (login i hasło)", async () => {
+    api([]);
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/new" });
+    await user.click(await screen.findByRole("radio", { name: "Login i hasło" }));
+    expect(screen.getByLabelText(/Login/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Hasło/)).toHaveAttribute("type", "password");
+  });
+
+  it("błędy walidacji z serwera pokazują się przy polach", async () => {
+    api([], {
+      "POST /credentials": () => ({
+        status: 422,
+        json: { error: { code: "validation_failed", message: "Popraw dane poświadczenia.", issues: [{ code: "credential.required", message: "Uzupełnij pole „value”.", path: "secret.value" }] } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "X");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Uzupełnij pole „value”.")).toBeInTheDocument();
+  });
+
+  it("edycja (klik w wiersz) zmienia nazwę bez wysyłania pustego sekretu", async () => {
+    const calls = api([JIRA], { "PATCH /credentials/c1": () => ({ json: { ...JIRA, name: "Jira test" } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    await user.click(await screen.findByRole("link", { name: /^Jira produkcja/ }));
+    const name = await screen.findByLabelText(/Nazwa/);
+    await waitFor(() => expect(name).toHaveValue("Jira produkcja"));
+    expect(screen.getByRole("heading", { level: 1, name: "Jira produkcja" })).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, "Jira test");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`)).toEqual(["PATCH /credentials/c1"]));
+  });
+
+  it("usunięcie (w nagłówku poświadczenia) używanego poświadczenia pokazuje powód", async () => {
+    api([JIRA], {
+      "DELETE /credentials/c1": () => ({ status: 409, json: { error: { code: "credential.in_use", message: "To poświadczenie jest używane: Jira.", issues: [] } } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    await user.click(await screen.findByRole("link", { name: /^Jira produkcja/ }));
+    await user.click(await screen.findByRole("button", { name: "Usuń: Jira produkcja" }));
+    const confirm = await screen.findByRole("dialog", { name: "Usunąć poświadczenie?" });
+    await user.click(within(confirm).getByRole("button", { name: "Usuń" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("To poświadczenie jest używane: Jira.");
+  });
+
+  describe("foldery", () => {
+    const dt = () => {
+      const store: Record<string, string> = {};
+      return { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? "", effectAllowed: "" };
+    };
+    const FOLDER = { id: "f1", name: "Produkcja", parent_id: null, scope: "credentials" };
+
+    it("przeciągnięcie poświadczenia na folder przenosi je; lista pyta o foldery tego rodzaju", async () => {
+      const calls = api([JIRA], { "GET /folders": () => ({ json: { items: [FOLDER] } }), "PATCH /credentials/c1/meta": () => ({ json: JIRA }) });
+      renderApp(<App />, { route: "/config/credentials" });
+      const tile = (await screen.findByRole("link", { name: /^Jira produkcja/ })).closest("li") as HTMLElement;
+      const folderTile = screen.getByRole("link", { name: /^Produkcja/ }).closest("li") as HTMLElement;
+      const data = dt();
+      fireEvent.dragStart(tile, { dataTransfer: data });
+      fireEvent.dragOver(folderTile, { dataTransfer: data });
+      fireEvent.drop(folderTile, { dataTransfer: data });
+      await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/credentials/c1/meta")?.body).toEqual({ folder_id: "f1" }));
+      expect(calls.some((c) => c.method === "GET" && c.path.startsWith("/folders") && c.path.includes("scope=credentials"))).toBe(true);
+    });
+
+    it("nowe poświadczenie z widoku folderu ląduje w tym folderze", async () => {
+      const calls = api([], {
+        "GET /folders": () => ({ json: { items: [FOLDER] } }),
+        "POST /credentials": () => ({ status: 201, json: { ...JIRA, id: "c2" } }),
+        "PATCH /credentials/c2/meta": () => ({ json: JIRA }),
+      });
+      const user = userEvent.setup();
+      renderApp(<App />, { route: "/config/credentials?folder=f1" });
+      await user.click(await screen.findByRole("link", { name: "Dodaj poświadczenie" }));
+      await user.type(screen.getByLabelText(/Nazwa/), "Nowe");
+      await user.type(screen.getByLabelText(/Klucz \*/), "sekret");
+      await user.click(screen.getByRole("button", { name: "Zapisz" }));
+      await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/credentials/c2/meta")?.body).toEqual({ folder_id: "f1" }));
+    });
+  });
+});

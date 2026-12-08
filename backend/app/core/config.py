@@ -1,0 +1,101 @@
+"""Konfiguracja aplikacji (zmienne środowiskowe z prefiksem ABPM_)."""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+MIN_KEY_LENGTH = 32
+KEY_FILE = "secret.key"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ABPM_", env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "dev"
+    # tryb dwuwęzłowy (nadzorca `npm run dev`): węzeł „standby” nie wznawia przebiegów i nie uruchamia zegara,
+    # dopóki nadzorca go nie przejmie (``/api/internal/promote``, nagłówek X-Node-Token)
+    node_role: Literal["primary", "standby"] = "primary"
+    node_token: SecretStr | None = None
+    # strefa czasowa harmonogramów cron procesów (np. „0 8 * * 1-5” = 8:00 czasu lokalnego)
+    schedule_timezone: str = "Europe/Warsaw"
+    database_url: str = "sqlite+aiosqlite:///./var/abpm.db"
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5180"]
+    # katalog danych lokalnych (baza SQLite, plik klucza, katalogi robocze uruchomień agentów)
+    data_dir: str = "./var"
+    public_api_docs: bool = False
+    # logowanie: wyłączone = stub (jeden użytkownik „admin”, ADR-001 D9); włączone = sesje i hasła
+    auth_enabled: bool = False
+    session_hours: int = 12
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
+    # adres API widziany z serwera ABPM — pod nim Claude CLI łączy się z serwerem MCP ABPM
+    internal_api_url: str = "http://127.0.0.1:8000"
+    # klucz szyfrowania sekretów (AES-GCM); brak = plik ``<data_dir>/secret.key`` tworzony
+    # automatycznie przy pierwszym użyciu (w Dockerze leży na wolumenie danych)
+    secret_key: SecretStr | None = None
+    # poprzednie klucze (tylko odczyt) na czas rotacji: ABPM_SECRET_KEY_PREVIOUS="klucz1,klucz2"
+    secret_key_previous: Annotated[list[SecretStr], NoDecode] = []
+    # połączenia wychodzące do usług (SSRF): sieć prywatna dozwolona (systemy firmowe),
+    # loopback i metadane chmury zablokowane
+    outbound_allow_private: bool = True
+    outbound_allow_loopback: bool = False
+    outbound_deny_cidrs: Annotated[list[str], NoDecode] = []
+    outbound_allow_hosts: Annotated[list[str], NoDecode] = []
+
+    @field_validator("cors_origins", "outbound_deny_cidrs", "outbound_allow_hosts", mode="before")
+    @classmethod
+    def _split_list(cls, v: object) -> object:
+        if isinstance(v, str):
+            text = v.strip()
+            if text.startswith("["):
+                return json.loads(text)
+            return [o.strip() for o in text.split(",") if o.strip()]
+        return v
+
+    @field_validator("secret_key")
+    @classmethod
+    def _key_long_enough(cls, v: SecretStr | None) -> SecretStr | None:
+        if v is not None and len(v.get_secret_value()) < MIN_KEY_LENGTH:
+            raise ValueError(f"ABPM_SECRET_KEY musi mieć co najmniej {MIN_KEY_LENGTH} znaki")
+        return v
+
+    @field_validator("secret_key_previous", mode="before")
+    @classmethod
+    def _split_previous(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [k.strip() for k in v.split(",") if k.strip()]
+        return v
+
+    def previous_secret_keys(self) -> list[str]:
+        return [k.get_secret_value() for k in self.secret_key_previous]
+
+    def resolved_secret_key(self) -> str:
+        """Klucz z konfiguracji albo z pliku klucza (tworzonego przy pierwszym użyciu)."""
+        if self.secret_key is not None:
+            return self.secret_key.get_secret_value()
+        path = Path(self.data_dir) / KEY_FILE
+        if path.is_file():
+            key = path.read_text(encoding="utf-8").strip()
+            if len(key) >= MIN_KEY_LENGTH:
+                return key
+            raise RuntimeError(f"Plik klucza {path} jest uszkodzony (za krótki klucz).")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_urlsafe(48)
+        # tylko właściciel może czytać (na Windows uprawnienia dziedziczy katalog użytkownika)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(key)
+        return key
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

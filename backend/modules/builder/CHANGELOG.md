@@ -1,0 +1,155 @@
+# CHANGELOG — A21 builder
+
+## 0.34.0
+
+- Opis konfiguracji wiedzy: własne kategorie i stały rodzaj źródła.
+
+## 0.33.0 — 2026-12-07
+- Wiedza: `builder_refresh_knowledge`.
+
+## 0.32.0 — 2026-12-07
+- Wiedza: źródło Confluence to adres z `config.flavor`.
+
+## 0.31.0 — 2026-12-07
+- Wiedza: `builder_browse_knowledge` (przeglądanie źródła), pozycje także dla katalogu.
+
+## 0.30.0 — 2026-12-07
+- Opis elementu `object` w schemacie procesu zamiast `object_form`.
+
+## 0.29.0
+
+- Wiedza: rodzaj confluence, ograniczone `config` (częstość, wariant, kategorie) i `builder_add_knowledge_links`. Dostęp przez MCP i odbiorców ustawia tylko człowiek.
+
+## 0.28.0 — 2026-12-02
+- `builder_list_ai_activity` (zakres processes, tylko odczyt): ostatnie zadania AI z dziennika (przebiegi i krótkie wywołania).
+
+## 0.27.1 — 2026-12-02
+- `builder_create_skill` i `builder_update_skill` przyjmują `abpm_data` (Dane z ABPM należą do skilla), schemat agenta mówi, że na agencie pole jest odrzucane.
+
+## 0.27.0 — 2026-12-02
+- Zakres `processes`: `builder_list_repair_cases`, `builder_get_repair_case`, `builder_resolve_repair_case` (decyzja człowieka w rozmowie z tymi samymi uprawnieniami i walidacją co zadania), `builder_get_schema(repair)`.
+
+## 0.26.0 — 2026-12-01
+- `builder_create_trigger` tworzy harmonogram (`kind` `schedule`, bez `event_name`, `config` `{cron, process_id, params}`), `builder_list_triggers` pokazuje cron i proces, `builder_get_schema(process)` mówi, że harmonogram to usługa, nie start procesu.
+
+## 0.25.0 — 2026-12-01
+- `builder_create_service` przyjmuje `broker` (usługa publikująca do Kafki albo RabbitMQ), operacje publikacji przez `builder_add_operation` (`protocol` `kafka` albo `amqp`).
+- `builder_list_trigger_events` (dziennik zdarzeń usługi wyzwalającej z filtrem statusu) i `builder_replay_trigger_events` (ponowne przetworzenie nieudanych i bez odbiorcy).
+
+## 0.24.0 — 2026-12-01
+- Zakresy budowania pochodzą ze skilli agenta (`tools_for`, `is_guide` i `guide_prompt_for` dostają `ResolvedAgentSpec`). `builder_create_skill`/`builder_update_skill` przyjmują `builtin_tools` i `builder`, ale agent AI nie nadaje ani nie zmienia `builder` skilla, a `builder_create_agent`/`builder_update_agent` odmawiają zmiany zakresu budowania agenta przez dopięcie lub odpięcie takiego skilla (`builder.escalation`).
+
+## 0.23.0 — 2026-11-30
+- `builder_set_icon` w każdym zakresie: ikona elementu z pliku obrazu (PNG, JPEG, WebP, GIF do 256 KB) albo usunięcie ikony. Uprawnienie jak przy zmianie elementu, w trybie przewodnika tylko elementy rozmowy (test).
+
+## 0.22.3 — 2026-11-28
+- `builder_create_trigger` i `builder_list_triggers` znają rodzaj `soap` (odbiornik koperty SOAP, test).
+
+## 0.22.2 — 2026-11-28
+- Schemat agenta opisuje `abpm_data` (test).
+
+## 0.22.1 — 2026-11-28
+- `builder_query_records` maskuje pola poufne. Schemat obiektu opisuje `confidential`.
+
+## 0.22.0 — 2026-11-28
+- Usługi wyzwalające w zakresie `processes`: `builder_list_triggers`, `builder_create_trigger` (z opcjonalnym przykładem), `builder_set_trigger_sample`, w trybie przewodnika `builder_delete_trigger` (odmawia, gdy proces startuje z jej zdarzenia). Rejestr rozmowy: `trigger`.
+
+## 0.21.9 — 2026-11-28
+- Schemat operacji usługi opisuje `label` parametru.
+
+## 0.21.8 — 2026-11-28
+- Schemat procesu: publikacja z `result_update`, `result_missing` i statusem jako polem formularza typu `status`.
+
+## 0.21.7 — 2026-11-28
+- Schemat procesu: `field:<krok>.<pole>` także dla pól rekordu zapisanego krokiem `object_save`, źródło tylko z kroku osiągalnego przed krokiem (uwaga `source_unreachable`).
+
+## 0.21.6 — 2026-11-28
+- Schemat formularza opisuje klucz opcji ze sluga etykiety (np. duzy_klient), stały po zapisaniu. Schemat agenta: grupy `builtin_tools`, bez `web` przy `openai-compatible`.
+
+## 0.21.5 — 2026-11-26
+- Schemat agenta (`builder_get_schema`) wyjaśnia, kiedy wybrać wykonawcę `openai-compatible` (OpenHands, model lokalny albo inny dostawca).
+
+## 0.21.4 — 2026-11-26
+- Opis `record_match` i `record_match_fallback` z przykładem w narzędziach budowniczego.
+
+## 0.21.3 — 2026-11-26
+- Opis formularza: w trybie read_only każde pole musi mieć źródło.
+
+## 0.21.2 — 2026-11-26
+- Schemat procesu opisuje `object_form` kroku manual.
+
+## 0.21.1 — 2026-11-26
+- Schemat procesu opisuje procesy pomocnicze, `param_prompt` i `param_map`.
+
+## 0.21.0 — 2026-11-26
+- `builder_query_records` przyjmuje drzewo filtra (i dawną listę), opisy schematów procesu i strony opisują format `{op, items}`.
+
+## 0.20.2 — 2026-11-26
+- Schemat procesu opisuje `error_handling` i `error_process_id`.
+
+## 0.20.1 — 2026-11-26
+- Opis `result_search` mówi, do czego służy (wyszukiwarka Wyników).
+
+## 0.20.0 — 2026-11-26
+- Zakres `services`: `builder_import_mcp_servers` (domyślnie `dry_run` z podglądem, zapis tylko serwerów HTTP bez tokenów z pliku, stdio i tokeny odsyła do człowieka w `/config/mcp/import`, wlicza się do limitu zapisów, audyt `builder.mcp.import`) i `builder_export_mcp_servers` (bez sekretów). Uprawnienie `mcp.manage`. `builder_get_schema(mcp)` opisuje plik `mcpServers`.
+
+## 0.19.0 — 2026-11-25
+- Opisy schematów: krok `publish`, `record_keys`, źródła `input:`, `data:`, `tool:`, przykłady MOCK i działania wierszy stron. Test na obiektach scenariusza (zapis i odczyt rekordów).
+
+## 0.18.0 - 2026-11-25
+- Tryb przewodnika (`is_guide`, agent z wszystkimi zakresami): rejestr elementów rozmowy (`builder_session_items`, migracja 0043), strażnik `builder.not_owned` w narzędziach zmiany i publikacji, `builder_session_list`, narzędzia `builder_delete_*` (tylko elementy rozmowy, odmowa przy zależnościach, audyt `builder.<zasób>.delete`), fragment promptu przewodnika przez hak `RunManager.prompt_providers`.
+
+## 0.17.0 - 2026-11-25
+- Schemat agenta (`builder_get_schema`) opisuje `sub_agents` (do 10, bez cykli). Zapis agenta przez Budowniczego waliduje sub-agentów jak API.
+
+## 0.16.0 — 2026-11-24
+- `builder_publish_object` i `builder_publish_page`; `builder_update_object` i `builder_update_page` zapisują szkic, rekordy nieopublikowanego obiektu dają czytelny błąd.
+
+## 0.15.0 — 2026-11-24
+- `builder_update_process` zapisuje szkic, nowe `builder_publish_process` i `builder_list_process_versions`; aktor zapisu ustawia twórcę i edytującego.
+
+## 0.14.0 — 2026-11-24
+- Agent ma tylko skille: `builder_create_agent` odrzuca narzędzia, MCP i wiedzę wprost, `builder_create_skill` przyjmuje `mcp_tool_filter`; opis w `builder_get_schema(agent)`.
+
+## 0.13.0 — 2026-11-24
+- Opis opcji wyboru obiektu (etykiety, klucz z etykiety) w `builder_get_schema(object)`.
+
+## 0.12.0 — 2026-11-24
+- `ai_mode` opisany w `builder_get_schema(form)`.
+
+## 0.11.0 — 2026-11-24
+- Zakres `pages` (A23): `builder_list_pages`, `builder_get_page`, `builder_create_page`, `builder_update_page` oraz `builder_get_schema(page)` z przykładem strony (filtr, KPI, wykres, tabela, Customer 360).
+
+## 0.10.0 — 2026-11-24
+- Zakres `objects`: `builder_query_records` (tylko odczyt, ≤50) i `builder_save_record`; opis kroków `object_save`/`object_read` w `builder_get_schema(process)`.
+
+## 0.9.1 — 2026-11-24
+- `builder_get_schema(form)`: opis nowych ustawień pól (zakresy liczby, format daty, opcje `{label}` z kluczem z etykiety, `max_length`, `pattern`, AI z wskazówką).
+
+## 0.9.0 — 2026-11-24
+- Zakres `objects` (A22): `builder_list_objects`, `builder_get_object`, `builder_create_object`, `builder_update_object` oraz `builder_get_schema(object)`.
+
+## 0.8.0 — 2026-11-24
+- Przykład formularza opisuje tabelę stałą (`source=const` + `rows`).
+
+## 0.7.0 — 2026-11-24
+- Przykład formularza w `builder_get_schema(form)` pokazuje opcje kolumn tabeli (`align`, `format`, `width`) i wyglądu (`show_header`, `striped`, `compact`).
+
+## 0.6.0 — 2026-11-24
+- Wyniki zadań (W3): przykład formularza w `builder_get_schema(form)` (tabela i pole wiązane z krokiem agenta, krok `review` z `allow_reject=false`), odpowiedź `builder_create_process|update_process` ma `hints`: wskazówkę, gdy proces nie pokazuje wyniku człowiekowi formularzem w kroku `review`.
+
+## 0.5.0 — 2026-11-24
+- D1: limit 50 zapisów na przebieg (`builder.quota`), test odporności na wstrzykiwanie poleceń w danych; dokumentacja (AGENT.md, ARCHITECTURE.md).
+
+## 0.4.0 — 2026-11-24
+- B3–B5: skille i wiedza, agenci, procesy — `builder_create_*` / `builder_update_*` (pełna specyfikacja, walidacja Pydantic i serwisów modułów, błędy ze ścieżkami pól). Agent nie nadaje ani nie zmienia `AgentSpec.builder` (`builder.escalation`); aktualizacja tylko zasobów edytowalnych dla inicjatora (`get_for(edit=True)`); każda zmiana = nowa wersja. Proces: odpowiedź z `version`, `ready`, `issues`. Test wyjścia fazy B: usługa → skill → agent z narzędziem → proces `ready`.
+
+## 0.3.0 — 2026-11-24
+- B2: zakres `services` — `builder_create_service` (OpenAPI/Swagger/WSDL z tekstu lub URL, albo ręcznie z operacjami; SSRF jak w UI), `builder_add_operation`, `builder_update_operation`, `builder_test_service` (tylko `read_only`, wynik skrócony i zredagowany). Nieznane `credential_id` → błąd z listą dostępnych. Błędy walidacji wracają z listą „ścieżka: komunikat”. `builtins(sessionmaker, gateway)`.
+
+## 0.2.0 — 2026-11-24
+- B1: narzędzia odczytu per zakres (`builder_list_credentials|services|skills|agents|processes`, `builder_get_service|skill|agent|process`); uprawnienie inicjatora jak dla zapisu zakresu, widoczność jak w UI, wyniki przez `redact`, `limit ≤ 50`. Id poświadczenia usługi w polu `auth_id` (klucze `credential*` maskuje redakcja).
+
+## 0.1.0 — 2026-11-23
+- Szkielet: `builtins`, `tools_for`, helpery `actor_for` (uprawnienia inicjatora z przepustki) i `audit_write` (aktor `agent` + `run_id`).
+- `builder_get_schema(kind)` — JSON Schema `agent`, `process`, `form`, `service_operation` + krótki przykład. Pozostałe narzędzia — faza B.

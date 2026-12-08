@@ -1,0 +1,34 @@
+"""Budowniczy: dziennik zadań AI w rozmowie (tylko odczyt)."""
+
+from __future__ import annotations
+
+import json
+
+from modules import builder, identity, mcp_gateway
+from modules.agents import ResolvedAgentSpec
+from modules.builder.activity import ACTIVITY_TOOLS
+from modules.builder.tests.test_builder_resources import _call
+from modules.runtime import AiCall
+
+
+def test_processes_scope_has_activity_tool():
+    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["processes"])))
+    assert set(ACTIVITY_TOOLS) <= got
+
+
+async def test_agent_lists_recent_ai_activity(client, container):
+    await client.get("/api/agents")
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        s.add(AiCall(kind="text_assist", owner_id=uid, status="succeeded", runtime="claude-cli", duration_ms=500))
+        s.add(AiCall(kind="process_ai", owner_id=uid, status="failed", context_ref="r1", duration_ms=900))
+        token = await mcp_gateway.issue(
+            s, tools=[], builtins=list(ACTIVITY_TOOLS), run_id="run-a", agent_id="agent-a", user_id=uid
+        )
+        await s.commit()
+    h = {"Authorization": f"Bearer {token}"}
+    err, text = await _call(client, h, "builder_list_ai_activity", status="failed")
+    assert not err
+    out = json.loads(text)
+    assert [i["kind"] for i in out["items"]] == ["process_ai"]
+    assert out["items"][0]["link"] == "/runs/r1" and out["view"] == "/log"

@@ -1,0 +1,68 @@
+# A07 — services (usługi zewnętrzne)
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
+
+**wersja kontraktu:** 0.4.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
+(`catalog.py`: import, CRUD, `credential_usage`, `test_connection`; `auth.py` 1:1; pomocnicy z
+`client.py`), `app/core/outbound.py` 1:1. Zmiany: brak szablonów `{{ }}` i KMD — operacja niesie
+JSON Schema wejścia, bo wywołuje ją agent przez MCP (A08) z argumentami JSON.
+
+## (a) Cel
+Usługa zewnętrzna z definicji (OpenAPI/Swagger/WSDL) albo ręcznie opisana operacja REST +
+poświadczenie → operacje gotowe do wywołania przez agentów.
+
+## (b) Kontrakt
+**provides**
+- `ServiceGateway` (`container.services`): `call(svc_id, op_name, args, actor_type=…, actor_id=…, run_id=…)`,
+  `test(svc)`, `http` (fabryka klientów z polityką SSRF)
+- `OperationDef` (`input_schema()`, `read_only`, `enabled`), `ParamDef`, `import_definition`
+- środowiska test/produkcja z osobnymi adresami i poświadczeniami; CRUD ręcznych operacji REST,
+  w tym schematy i przykłady odpowiedzi sukcesu/błędu
+- `get`, `search`, `to_dict`, `operations_of`, `credential_usage` (port A06), `ServiceCallError`
+- encja `Service` (`Owned`); API — zob. `manifest.json`
+
+**requires:** A03, A04, A06, core (outbound, errors, redaction, text) · **api_requires:** A03
+
+## (c) Jak działa
+1. Kreator: import definicji (`POST /import/preview`) albo ręczna usługa → poświadczenia → test;
+   zapis importu ponownie weryfikuje definicję po stronie serwera.
+2. Format wykrywany sam (`<` → WSDL; JSON/YAML z `openapi`/`swagger`). Nazwa i adres z definicji.
+3. Parametry path/query/header + `body` → `input_schema()`; nagłówek `Authorization` z definicji
+   pomijany (daje go poświadczenie).
+4. Wywołanie: ścieżka względna (kodowana, bez `.`/`..`), poświadczenie tylko pod adres bazowy,
+   polityka SSRF (loopback/link-local/metadane chmury zablokowane), limit 5 MB, bez przekierowań.
+5. Każde wywołanie → audyt `service.call` (argumenty przez `redact`, `run_id`); test połączenia
+   rozróżnia: działa / brak lub zły login (401/403) / błąd serwera / brak połączenia.
+6. Usługi mają niezależne środowiska testowe i produkcyjne; port credential-usage uwzględnia
+   poświadczenia obu środowisk. Kontrakt sukcesu/błędu jest dołączany do opisu narzędzia MCP.
+
+8. MOCK (`settings.mock`): `call` zwraca `response_example` operacji, pomija sieć, poświadczenia i SSRF. Argumenty są walidowane jak zwykle.
+7. Parametry: lista w zapytaniu `csv`/`repeat`, wartość stała (`fixed`), kontrola argumentów względem schematu.
+   Szablony (`templates.py`): Open-Meteo i restful-api.dev dodawane jednym kliknięciem.
+
+9. **Usługa brokera** (`format` `kafka`/`rabbitmq`, `brokers.py`): operacje publikacji (`protocol` `kafka`/`amqp`) wysyłają
+   argument `body` jako JSON do tematu albo exchange i czekają na potwierdzenie brokera. Klucz z argumentu `key` albo
+   pola `broker.key_field`. TLS i SASL jak u słuchaczy A19 (wspólne `kafka_security_options`), poświadczenie A06
+   rozwiązywane w pamięci. Adres brokera ustawia człowiek, więc polityka SSRF go nie dotyczy (jak u słuchaczy A19).
+
+## (d) Granice — czego moduł NIE robi
+- Nie publikuje narzędzi MCP (A08) i nie decyduje, który agent może wołać operację (A10).
+- Brak logowania przez operację (np. JWT z `/login` restful-api.dev), stronicowania i ograniczania rozmiaru odpowiedzi; poświadczenie: klucz w nagłówku/zapytaniu, Bearer, Basic, OAuth2.
+- Brak ponowień i odświeżania definicji (ponowny import) — do dodania przy potrzebie.
+
+## (e) Kryteria akceptacji i testy
+- [x] import OpenAPI 3 (`$ref`, cykle, zmienne serwera), Swagger 2, WSDL document/literal + SOAP 1.2
+- [x] czytelne błędy złych plików; XML bomb odrzucony
+- [x] podgląd z adresu; przekierowanie i loopback zablokowane
+- [x] wywołanie z poświadczeniem, kodowaniem ścieżki i audytem; brak/nieznane argumenty → 422
+- [x] test połączenia; blokada usunięcia używanego poświadczenia
+- [x] ręczna usługa REST, operacje z parametrami i przykładami/schematami sukcesu oraz błędu
+- [x] osobne poświadczenia i adresy test/produkcja; aktywne środowisko jest używane przez runtime
+- [x] tryb MOCK: przykład odpowiedzi zamiast wywołania API, bez poświadczeń
+- Komenda: `cd backend && .venv/Scripts/python -m pytest modules/services`
+
+## (f) Referencje
+- PLAN-REALIZACJI.md: Faza 1 p.6; zasada 6; ADR-001 D6
+
+## Przykłady MOCK
+Import swaggera buduje przykłady odpowiedzi (`examples.py`), nazwane przykłady MOCK (`mock_examples`, `settings.mock_active`), wynik MOCK jest oznaczony.

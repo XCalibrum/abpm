@@ -1,0 +1,70 @@
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { cn } from "@/shared/cn";
+import { useCardCollapsed } from "@/shared/cardState";
+import { useT } from "@/shared/i18n";
+import { InfoTip } from "./InfoTip";
+
+/**
+ * Sekcja ekranu jako karta: nagłówek (ikona, tytuł, akcje sekcji po prawej) i treść.
+ * Region nazwany tytułem — czytnik ekranu i testy odnajdują sekcję po nazwie.
+ */
+export function Card({
+  title,
+  icon: Icon,
+  actions,
+  children,
+  className,
+  flush,
+  collapseKey,
+  initialCollapsed,
+  summary,
+  info,
+}: {
+  title?: string;
+  icon?: LucideIcon;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** treść bez wewnętrznego odstępu (np. lista z separatorami od krawędzi do krawędzi) */
+  flush?: boolean;
+  /** karta zwijana; stan (zwinięta/rozwinięta) pamiętany w ciasteczku pod tym kluczem */
+  collapseKey?: string;
+  /** karta zwijana bez pamiętania stanu: początkowo zwinięta albo rozwinięta (np. zwinięta przy edycji istniejącego elementu) */
+  initialCollapsed?: boolean;
+  /** podgląd treści w nagłówku zwiniętej karty (np. pierwsza linia tekstu) */
+  summary?: string;
+  /** podpowiedź przy tytule (ikona informacji zamiast przypisu pod polami) */
+  info?: string;
+}) {
+  const t = useT();
+  const [remembered, toggleRemembered] = useCardCollapsed(collapseKey);
+  const [local, setLocal] = useState(initialCollapsed ?? false);
+  const own = initialCollapsed !== undefined;
+  const collapsed = own ? local : remembered;
+  const toggle = own ? () => setLocal((c) => !c) : toggleRemembered;
+  const collapsible = own || !!collapseKey;
+  return (
+    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-lg border border-border bg-surface", className)}>
+      {title && (
+        <header className={cn("flex min-h-11 items-center justify-between gap-2 px-4 py-1.5", !collapsed && "border-b border-border")}>
+          <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            {collapsible && (
+              <button type="button" aria-expanded={!collapsed} aria-label={`${t(collapsed ? "card.expand" : "card.collapse")}: ${title}`} onClick={toggle} className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-raised hover:text-text">
+                {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
+              </button>
+            )}
+            {Icon && <Icon size={16} className="shrink-0 text-accent" aria-hidden />}
+            <span className="truncate">{title}</span>
+            {info && <InfoTip text={info} label={`${t("info.more")}: ${title}`} />}
+            {collapsed && summary && <span className="min-w-0 truncate font-normal text-muted">{summary}</span>}
+          </h2>
+          {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+        </header>
+      )}
+      <div hidden={collapsed} className={cn("flex-1", !flush && "space-y-4 p-4")}>
+        {children}
+      </div>
+    </section>
+  );
+}

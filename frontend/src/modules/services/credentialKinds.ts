@@ -1,0 +1,65 @@
+import type { AuditInfo } from "@/modules/design_system";
+/**
+ * Rodzaje poświadczeń (zgodne z backendem A06 `KINDS`) z ludzkimi etykietami pól.
+ * Użytkownik wybiera rodzaj, nie wpisuje nazw pól.
+ */
+
+export type CredentialKind = "api_key" | "bearer" | "basic" | "oauth2_client_credentials" | "oauth2_jwt";
+
+export interface KindField {
+  key: string;
+  labelKey: string;
+  secret: boolean;
+  /** pole widoczne tylko w widoku zaawansowanym (ma rozsądną wartość domyślną) */
+  advanced?: boolean;
+  /** pole ma wartość domyślną po stronie serwera, więc nie jest wymagane do minimalnego ustawienia */
+  optional?: boolean;
+  type?: "text" | "password" | "url" | "pem";
+  /** pole wyboru z listy (przyciski) zamiast tekstu; pierwsza wartość jest domyślna */
+  choices?: string[];
+}
+
+export const KIND_ORDER: CredentialKind[] = ["api_key", "bearer", "basic", "oauth2_client_credentials", "oauth2_jwt"];
+
+export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
+  api_key: [
+    { key: "value", labelKey: "cred.field.value", secret: true, type: "password" },
+    { key: "location", labelKey: "cred.field.key_location", secret: false, choices: ["header", "query"] },
+    { key: "name", labelKey: "cred.field.header_name", secret: false, optional: true },
+  ],
+  bearer: [{ key: "token", labelKey: "cred.field.token", secret: true, type: "password" }],
+  basic: [
+    { key: "username", labelKey: "cred.field.username", secret: true },
+    { key: "password", labelKey: "cred.field.password", secret: true, type: "password" },
+  ],
+  oauth2_client_credentials: [
+    { key: "client_id", labelKey: "cred.field.client_id", secret: true },
+    { key: "client_secret", labelKey: "cred.field.client_secret", secret: true, type: "password" },
+    { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url" },
+    { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
+    { key: "audience", labelKey: "cred.field.audience", secret: false, optional: true },
+  ],
+  oauth2_jwt: [
+    { key: "client_id", labelKey: "cred.field.client_id", secret: true },
+    { key: "private_key", labelKey: "cred.field.private_key", secret: true, type: "pem" },
+    { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url" },
+    { key: "grant", labelKey: "cred.field.grant", secret: false, choices: ["client_assertion", "jwt_bearer"] },
+    { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
+    { key: "algorithm", labelKey: "cred.field.algorithm", secret: false, advanced: true, choices: ["RS256", "PS256", "ES256"] },
+    { key: "key_id", labelKey: "cred.field.key_id", secret: false, advanced: true, optional: true },
+    { key: "audience", labelKey: "cred.field.jwt_audience", secret: false, advanced: true, optional: true },
+    { key: "subject", labelKey: "cred.field.subject", secret: false, advanced: true, optional: true },
+  ],
+};
+
+export interface Credential extends AuditInfo {
+  id: string;
+  name: string;
+  kind: CredentialKind;
+  folder_id?: string | null;
+  meta: Record<string, string>;
+  has_secret: boolean;
+  created_at: string;
+  rotated_at: string | null;
+  used_by?: string[];
+}

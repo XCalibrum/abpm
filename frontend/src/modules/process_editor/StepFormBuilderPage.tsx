@@ -1,0 +1,139 @@
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Sparkles, Trash2 } from "lucide-react";
+import { Alert, Button, Card, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
+import { removeStep, updateStep, type ProcessDetail, type Step } from "./processApi";
+import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
+import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
+import { StepKindHeader } from "./StepFormPage";
+import { useProcess } from "./useProcess";
+
+function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; step: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[] }) {
+  const sourcePicker = useFormSourcePicker();
+  const t = useT();
+  const navigate = useNavigate();
+  const back = `/processes/${process.id}`;
+  const [form, setForm] = useState<Form>(() => formOf(step.form));
+  // ustawienia kroku są nad formularzem: kliknięcie kroku na kanwie otwiera od razu formularz
+  const [title, setTitle] = useState(step.title);
+  const [instructions, setInstructions] = useState(step.instructions);
+  const [allowReject, setAllowReject] = useState(step.allow_reject !== false);
+  const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
+  const found = problems(form);
+  // odrzucenie można wyłączyć tylko w widoku tylko do odczytu
+  const canReject = !form.read_only || allowReject;
+
+  /** AI proponuje widok wyniku z kroków procesu; człowiek poprawia go w kreatorze i zapisuje. */
+  const suggest = async () => {
+    setSuggesting(true);
+    setSuggestError(null);
+    try {
+      const r = await api<{ form: Form }>("/process-runs/suggest-form", { method: "POST", body: { process: process.spec, step_id: step.id } });
+      setForm(formOf(r.form));
+    } catch (e) {
+      setSuggestError(humanMessage(e));
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const remove = async () => {
+    if (await save(removeStep(process.spec, step.id))) navigate(back, { replace: true });
+    setDeleting(false);
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    const savedKeys = new Set(allFields(formOf(step.form)).map((f) => f.key));
+    const base: Step = {
+      ...step,
+      title: title.trim() || t(`process.kind.${step.kind}`),
+      form: cleanForm(form, savedKeys),
+      ...(step.kind === "manual" ? { instructions } : {}),
+      ...(step.kind === "review" ? { allow_reject: canReject } : {}),
+    };
+    const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
+    // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
+    const spec = step.kind === "review" && !canReject ? { ...process.spec, edges: process.spec.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : process.spec;
+    const saved = await save(updateStep(spec, next));
+    setBusy(false);
+    if (saved) navigate(back, { replace: true });
+  };
+
+  return (
+    <Page
+      className="max-w-none"
+      title={step.title}
+      crumbs={[
+        { label: t("nav.processes"), to: "/processes" },
+        { label: process.name, to: back },
+      ]}
+      actions={
+        <>
+          {step.kind === "review" && (
+            <Button busy={suggesting} onClick={() => void suggest()}>
+              <Sparkles size={14} aria-hidden />
+              {t("process.form.suggest")}
+            </Button>
+          )}
+          <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
+            <Trash2 size={14} aria-hidden />
+          </Button>
+          <LinkButton to={back} replace variant="ghost">
+            {t("common.cancel")}
+          </LinkButton>
+          <Button variant="primary" busy={busy} disabled={found.length > 0} onClick={() => void submit()}>
+            {t("common.save")}
+          </Button>
+        </>
+      }
+    >
+      {saveErrors.length > 0 && <Alert>{saveErrors.join(" ")}</Alert>}
+      {suggestError && <Alert>{suggestError}</Alert>}
+      <Card>
+        <StepKindHeader kind={step.kind} title={title} setTitle={setTitle} />
+        {step.kind === "manual" && <RichTextField label={t("process.instructions.manual")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.manual_placeholder")} minRows={2} />}
+        {(step.kind === "review" || step.kind === "publish") && (
+          <div className="space-y-2">
+            <div>
+              <Switch checked={!!form.read_only} onChange={(on) => setForm(setReadOnly(form, on))} label={t("form.read_only")} />
+              <p className="pl-11 text-xs text-muted">{t("form.read_only_hint")}</p>
+            </div>
+            {step.kind === "review" && form.read_only && (
+              <div className="pl-11">
+                <Switch checked={allowReject} onChange={setAllowReject} label={t("process.step.allow_reject")} />
+                <span className="block pl-11 text-xs text-muted">{t("process.step.allow_reject_hint")}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+      {step.kind === "publish" && <PublishFields spec={process.spec} step={step} draft={publishDraft} setDraft={setPublishDraft} />}
+      <FormBuilder form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.step.delete_title")} message={t("process.step.delete_confirm", { name: step.title })} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </Page>
+  );
+}
+
+/** Kreator formularza zadania manualnego `/processes/:processId/steps/:stepId/form`. */
+export function StepFormBuilderPage() {
+  const t = useT();
+  const { processId = "", stepId = "" } = useParams();
+  const { process, error, saveErrors, save } = useProcess(processId);
+  if (!process) return error ? <Alert>{error}</Alert> : null;
+  const step = process.spec.steps.find((s) => s.id === stepId);
+  if (!step || (step.kind !== "manual" && step.kind !== "review" && step.kind !== "publish")) return <Alert>{t("errors.not_found")}</Alert>;
+  return (
+    <SourceScopeProvider value={{ process, stepId: step.id, crumbs: [process.name, step.title] }}>
+      <Builder key={step.id} process={process} step={step} save={save} saveErrors={saveErrors} />
+    </SourceScopeProvider>
+  );
+}

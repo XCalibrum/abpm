@@ -1,0 +1,51 @@
+# CHANGELOG — services
+
+## 0.9.0 — 2026-12-01
+- Usługa tematu albo kolejki: przycisk „Dodaj publikację” zamiast „Dodaj operację REST” (ekran usługi, lista usług bez narzędzi).
+- Ekran usługi tematu albo kolejki: pole „Nazwa tematu” albo „Nazwa kolejki” zmienia operację publikacji (bez operacji zakłada `publikuj`). Formularz publikacji do kolejki: „Nazwa kolejki”, exchange w widoku zaawansowanym.
+- Formularz usługi brokera: rodzaj „Temat” albo „Kolejka” (bez nazw Kafka i RabbitMQ), pole nazwy tematu albo kolejki. Po zapisie ekran usługi z gotowym narzędziem „Wyślij do…”. Znacznik operacji TEMAT albo KOLEJKA.
+- Kreator: wybór „Kolejka lub temat” prowadzi do formularza usługi brokera (`/config/services/new-broker`): rodzaj (Kafka albo RabbitMQ), serwery albo adres AMQP, TLS z CA, poświadczenie, mechanizm SASL. Po zapisie od razu nowa publikacja.
+- Operacja publikacji: temat albo exchange i routing key, pole klucza, przykład wiadomości (z niego schemat argumentu `body`), w widoku zaawansowanym schemat i stałe nagłówki.
+- Ekran usługi brokera: znacznik KAFKA albo AMQP i miejsce docelowe przy operacji, karta „Bezpieczeństwo połączenia”, etykiety adresu środowisk.
+
+## 0.8.0 — 2026-11-28
+- Kreator operacji: pole „Etykieta” obok „Nazwa API”, nagłówek parametru pokazuje etykietę.
+
+## 0.7.0 — 2026-11-26
+- Przykład MOCK wybiera się na widoku operacji („Przykład zwracany przy włączonym MOCK”, zapis w `settings.mock_active` usługi). Karta usługi nie ma już listy „Aktywny przykład”, przy operacji w wykazie widać tylko `MOCK: nazwa` albo `MOCK: wg reguły`.
+- Każda lista (usługi, poświadczenia, MCP) ma na kafelku ołówek i kosz (`TileActions`).
+
+## 0.6.0 — 2026-11-26
+- MCP: na liście „Importuj” (podwidok `/config/mcp/import`: wklejenie albo plik, podgląd serwerów, wybór akcji przy kolizji, uzupełnienie brakujących wartości, zatwierdzenie poleceń stdio) i „Eksport” (plik `mcpServers` bez sekretów). W szczegółach serwera „Eksport” pojedynczego serwera (`abpm.mcp/1`).
+
+## 0.5.0 — 2026-11-24
+- Karta parametru operacji: nagłówek z miejscem i nazwą, typ, miejsce i „wymagany” w jednym wierszu, opis, a wartości domyślne, stałe, dozwolone i zakres w zwijanej sekcji „Wartości i ograniczenia”.
+- Kreator: kroki nad formularzem są klikalne (powrót do Definicji), „Wstecz” jest zwykłym przyciskiem, zły adres (definicji lub usługi) blokuje „Dalej” i pokazuje błąd przy polu. Źródła nazwane „Adres definicji”, „Plik definicji”, „Wklej definicję”, „Ręcznie (REST)”. Usunięto „Gotowa usługa”.
+- Poświadczenia: zakres (scope) i odbiorca (audience) OAuth2 oraz miejsce klucza API (nagłówek lub query) i jego nazwa są widoczne bez trybu zaawansowanego.
+- Operacja REST: `{parametry}` wpisane w ścieżce dodają się do listy jako wymagane parametry ścieżki, a parametr ścieżki bez klamer w adresie ma przycisk „Wstaw {nazwa} do ścieżki”.
+
+## 0.4.2 — 2026-11-24
+- Kreator usługi: krok jest w adresie (`?step=`), więc „Wstecz” przeglądarki cofa o krok kreatora.
+
+## 0.4.1 — 2026-11-24
+- MCP: narzędzia wbudowane w grupach „Budowniczy ABPM” i „Pamięć” (odczyt/zapis).
+
+## 0.4.0 — 2026-11-24
+- Ekran usługi w jednej kolumnie (połączenie, potem operacje). Parametr operacji edytuje się polami (typ, dozwolone wartości, zakres, domyślna, styl listy, wartość stała); schemat JSON tylko w widoku zaawansowanym. Kreator: „Gotowa usługa”.
+
+## 0.3.3 — 2026-11-23
+- Agentów używających serwera MCP pokazuje osobna karta powiązań pod formularzem.
+
+## 0.3.2 — 2026-11-23
+- Szczegóły serwera MCP pokazują agentów, którzy używają go bezpośrednio lub przez skill.
+
+## 0.3.1 — 2026-11-23
+- Widok MCP pokazuje zewnętrzne serwery na górze, narzędzia ABPM poniżej i układa sekcje w jednej kolumnie.
+
+## 0.3.0 — 2026-11-24
+- Ręczne usługi REST i formularz operacji ze schematami/przykładami odpowiedzi.
+- Oddzielne ustawienia środowisk test/produkcja; w MCP można wyłącznie wybrać istniejące poświadczenie.
+- Lista i szczegóły poświadczeń pokazują miejsca użycia.
+
+## 0.2.0 — 2026-11-23
+- Serwer MCP można zmienić (`/config/mcp/:serverId`, ołówek na liście); logowanie do serwera HTTP: bez, istniejące albo nowe poświadczenie utworzone w formularzu; klucz na liście przy serwerze z poświadczeniem.

@@ -1,0 +1,325 @@
+"""API usług zewnętrznych: podgląd importu, CRUD, test połączenia, próbne wywołanie operacji."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import NotFound
+from app.deps import db_session, get_container, page_params
+from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
+from modules.identity.deps import require
+from modules.services import OperationDef, catalog, templates
+from modules.services.models import Service
+
+router = APIRouter(prefix="/services", tags=["services"], route_class=audited_route(Service))
+manage = require(Permission.SERVICE_MANAGE)
+MAX_TEXT = 2_100_000
+
+
+class Source(BaseModel):
+    """Skąd definicja: wklejony tekst / zawartość pliku albo adres."""
+
+    text: str | None = Field(default=None, max_length=MAX_TEXT)
+    url: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _one(self) -> Source:
+        if not (self.text or self.url):
+            raise ValueError("Wklej definicję, wskaż plik albo podaj adres.")
+        return self
+
+
+class EnvironmentConfigIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str | None = Field(default=None, max_length=2000)
+    credential_id: str | None = Field(default=None, max_length=36)
+
+
+class BrokerSettingsIn(BaseModel):
+    """Połączenie usługi brokera: TLS (z opcjonalnym CA w PEM) i mechanizm SASL dla loginu Kafki."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["kafka", "rabbitmq"] | None = None
+    tls: bool = False
+    ca_pem: str | None = Field(default=None, max_length=20000)
+    sasl_mechanism: Literal["PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"] = "PLAIN"
+
+
+class BrokerCreateIn(BrokerSettingsIn):
+    """Nowa usługa brokera: z ``destination`` (temat albo kolejka) od razu powstaje operacja publikacji."""
+
+    destination: str | None = Field(default=None, max_length=249)
+
+
+class ServiceSettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active_environment: Literal["test", "production"] = "test"
+    #: MOCK: operacje zwracają przykład poprawnej odpowiedzi, bez wywołania API i uwierzytelniania
+    mock: bool = False
+    #: wybrany przykład MOCK per operacja (``{"operacja": "nazwa przykładu"}``), ma pierwszeństwo przed regułą
+    mock_active: dict[str, str] = Field(default_factory=dict, max_length=300)
+    environments: dict[Literal["test", "production"], EnvironmentConfigIn]
+    #: tylko usługa brokera (Kafka, RabbitMQ)
+    broker: BrokerSettingsIn | None = None
+
+
+class CreateIn(BaseModel):
+    source: Source | None = None
+    name: str | None = Field(default=None, max_length=200)
+    base_url: str | None = Field(default=None, max_length=2000)
+    credential_id: str | None = Field(default=None, max_length=36)
+    disabled: list[str] = Field(default_factory=list, max_length=300)
+    settings: ServiceSettingsIn | None = None
+    #: usługa publikująca do tematu Kafki albo exchange RabbitMQ (adres brokera w ``base_url``)
+    broker: BrokerCreateIn | None = None
+
+
+class OperationFlags(BaseModel):
+    enabled: bool | None = None
+    read_only: bool | None = None
+
+
+class UpdateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    base_url: str | None = Field(default=None, max_length=2000)
+    credential_id: str | None = Field(default=None, max_length=36)
+    timeout_seconds: int | None = None
+    operations: dict[str, OperationFlags] | None = Field(default=None, max_length=300)
+    settings: ServiceSettingsIn | None = None
+
+    @model_validator(mode="after")
+    def _settings_not_null(self) -> UpdateIn:
+        if "settings" in self.model_fields_set and self.settings is None:
+            raise ValueError("Konfiguracja środowisk nie może być pusta")
+        return self
+
+
+class OperationCreateIn(BaseModel):
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    operation: OperationDef
+
+
+class CallIn(BaseModel):
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class TemplateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    credential_id: str | None = Field(default=None, max_length=36)
+
+
+@router.get("/templates")
+async def list_templates(_: Principal = Depends(manage)) -> dict[str, Any]:
+    """Gotowe usługi do dodania jednym kliknięciem."""
+    return {"items": templates.listing()}
+
+
+@router.post("/templates/{template_id}", status_code=201)
+async def create_from_template(
+    template_id: str,
+    body: TemplateIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    tpl = templates.TEMPLATES.get(template_id)
+    if tpl is None:
+        raise NotFound("szablon usługi", template_id)
+    operations = {
+        name: OperationDef.model_validate(op).model_dump(by_alias=True)
+        for name, op in tpl["operations"].items()
+    }
+    environments: dict[str, dict[str, Any]] = {
+        "test": {"base_url": tpl["base_url"], "credential_id": body.credential_id},
+        "production": {"base_url": tpl["production_url"], "credential_id": None},
+    }
+    svc = await catalog.create(
+        s,
+        actor=p,
+        definition={
+            "title": tpl["title"],
+            "base_url": tpl["base_url"],
+            "format": "manual",
+            "operations": operations,
+        },
+        name=body.name,
+        base_url=None,
+        source_url=None,
+        credential_id=body.credential_id,
+        settings={"active_environment": "test", "environments": environments},
+    )
+    await s.commit()
+    return catalog.to_dict(svc, with_operations=True)
+
+
+@router.post("/import/preview")
+async def preview(body: Source, request: Request, _: Principal = Depends(manage)) -> dict[str, Any]:
+    http = get_container(request).services.http
+    return catalog.summary(await catalog.load_definition(body.text, body.url, http))
+
+
+@router.get("")
+async def list_services(
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    folder_id: str | None = None,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    limit, offset = page_params(limit, offset, 100)
+    rows, total = await catalog.search(s, q[:100], limit, offset, folder_id)
+    return {"items": [catalog.to_dict(r) for r in rows], "total": total}
+
+
+@router.post("", status_code=201)
+async def create_service(
+    body: CreateIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    http = get_container(request).services.http
+    definition = (
+        await catalog.load_definition(body.source.text, body.source.url, http)
+        if body.source
+        else None
+    )
+    svc = await catalog.create(
+        s,
+        actor=p,
+        definition=definition,
+        name=body.name,
+        base_url=body.base_url,
+        source_url=body.source.url if body.source else None,
+        credential_id=body.credential_id,
+        disabled=body.disabled,
+        settings=body.settings.model_dump() if body.settings else None,
+        broker=body.broker.model_dump() if body.broker else None,
+    )
+    await s.commit()
+    return catalog.to_dict(svc, with_operations=True)
+
+
+@router.get("/{svc_id}")
+async def get_service(
+    svc_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return catalog.to_dict(await catalog.get(s, svc_id), with_operations=True)
+
+
+@router.patch("/{svc_id}/meta")
+async def service_meta(
+    svc_id: str,
+    body: FolderMeta,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Folder usługi (przeciągnięcie kafelka)."""
+    svc = await catalog.get(s, svc_id)
+    await move_to_folder(s, p, svc, body)
+    await s.commit()
+    return catalog.to_dict(svc)
+
+
+@router.patch("/{svc_id}")
+async def update_service(
+    svc_id: str,
+    body: UpdateIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    fields = body.model_fields_set
+    svc = await catalog.update(
+        s,
+        svc_id,
+        actor=p,
+        name=body.name,
+        base_url=body.base_url,
+        credential_id=body.credential_id if "credential_id" in fields else catalog.UNSET,
+        timeout_seconds=body.timeout_seconds,
+        operations={k: v.model_dump(exclude_none=True) for k, v in (body.operations or {}).items()},
+        settings=(
+            body.settings.model_dump()
+            if "settings" in fields and body.settings is not None
+            else catalog.UNSET
+        ),
+    )
+    await s.commit()
+    return catalog.to_dict(svc, with_operations=True)
+
+
+@router.post("/{svc_id}/operations", status_code=201)
+async def create_operation(
+    svc_id: str,
+    body: OperationCreateIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await catalog.add_operation(s, svc_id, p, body.name, body.operation)
+    await s.commit()
+    return catalog.to_dict(svc, with_operations=True)
+
+
+@router.put("/{svc_id}/operations/{op_name}")
+async def update_operation(
+    svc_id: str,
+    op_name: str,
+    body: OperationDef,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await catalog.update_operation(s, svc_id, p, op_name, body)
+    await s.commit()
+    return catalog.to_dict(svc, with_operations=True)
+
+
+@router.delete("/{svc_id}/operations/{op_name}", status_code=204)
+async def delete_operation(
+    svc_id: str,
+    op_name: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    await catalog.delete_operation(s, svc_id, p, op_name)
+    await s.commit()
+
+
+@router.delete("/{svc_id}", status_code=204)
+async def delete_service(
+    svc_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await catalog.delete(s, svc_id, p)
+    await s.commit()
+
+
+@router.post("/{svc_id}/test")
+async def test_service(
+    svc_id: str,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    svc = await catalog.get(s, svc_id)
+    await s.close()
+    return await get_container(request).services.test(svc)
+
+
+@router.post("/{svc_id}/operations/{op_name}/call")
+async def call_operation(
+    svc_id: str,
+    op_name: str,
+    body: CallIn,
+    request: Request,
+    p: Principal = Depends(manage),
+) -> dict[str, Any]:
+    """Próbne wywołanie operacji z UI (widok zaawansowany) — tak samo jak zrobi to agent."""
+    return await get_container(request).services.call(
+        svc_id, op_name, body.args, actor_type="user", actor_id=p.user_id
+    )

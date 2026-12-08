@@ -1,0 +1,17 @@
+{
+  "id": "A22",
+  "name": "objects",
+  "version": "0.17.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (ADR-002, plan: todo/baza.md; typy pól i slugify z A20 forms)",
+  "provides": [
+    "`ObjectSpec`/`ObjectField`, `create`, `update`, `get`, `search`, `delete`, `to_dict`, `to_spec`, `summary`, `ids_by_key` (ApiName obecny i dawne → id)",
+    "encje `ObjectDef` (Owned), `ObjectDefVersion`",
+    "rekordy: `records.create_record|update_record|upsert_record|delete_record|query_records|export_csv`, encja `ObjectRecord`, `Filter`",
+    "API: GET/POST /api/objects/{id}/records, GET/PUT/DELETE …/records/{rid}, GET …/records.csv",
+    "API: GET/POST /api/objects, GET/PUT/DELETE /api/objects/{id}, GET …/versions (object.manage)"
+  ],
+  "requires": ["A03", "A04", "A08", "A10", "A20", "A25", "core (db, errors, text)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/objects"
+}

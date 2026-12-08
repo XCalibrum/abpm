@@ -1,0 +1,31 @@
+# CHANGELOG — A16 human
+
+## 0.10.0 — 2026-12-07
+- Odpowiedź zadania manualnego: poprawki rekordów pod kluczem elementu „Obiekt”.
+
+## 0.9.0 — 2026-12-02
+- `TaskResult.headline`, `summary`, `highlights` i `set_digest`: opis wyniku od AI (tytuł rozpoznawczy, krótki opis, najważniejsze informacje) na liście „Wyników zadań”. Szukanie obejmuje tytuł i opis. Migracja `0057`.
+
+## 0.8.0 — 2026-12-02
+- Rodzaje zadań `repair` (wznów proces z danymi, formularz i pewność w `prefill["$repair"]`) i `repair_process` (zmiana procesu). Zadania naprawy widzą tylko osoby z uprawnieniem do uruchamiania (`repair`) albo edycji procesów (`repair_process`).
+
+## 0.7.0 — 2026-11-28
+- `record_result(update=, missing=)`: aktualizuje ostatni wynik tego kroku (ten sam proces i właściciel) powiązany z tym samym rekordem, wynik wraca jako nieprzeczytany. Brak wyniku: nowy albo błąd `human.result_missing`.
+
+## 0.6.0 — 2026-11-26
+- Zadanie manualne z formularzem obiektu: poprawki rekordów (`values["$object"]`) i autor odpowiedzi trafiają do `response` (`OBJECT_KEY`).
+
+## 0.5.0 — 2026-11-25
+- `TaskResult` ma powiązanie z rekordem (`subject_*`), `status` i `search_text` (migracja `0044`). `GET /api/results` filtruje po `process`, `status`, `subject` i szuka też po numerach z wyniku, a odpowiedź zawiera listy procesów i statusów do filtrów.
+
+## 0.4.0 — 2026-11-24
+- Wyniki zadań: `TaskResult` (migracja `0032`) zapisuje migawkę formularza z wartościami i źródłami pól po kroku „Podgląd i akceptacja”. API: `GET /api/results` (filtry `unread`, `q`, `run_id`, strony; odpowiedź z `unread`), `GET /api/results/{id}`, `POST /api/results/{id}/read`. Wynik widzi odbiorca, administrator wszystkie. Funkcje: `record_result`, `list_results`, `get_result`, `mark_read`, `unread_count`, `result_to_dict`.
+
+## 0.3.0 — 2026-11-23
+- Tabela w odpowiedzi: klient wysyła numery wierszy, wiersze z `prefill`; prefill także dla zadań manualnych.
+
+## 0.2.0 — 2026-11-23
+- `allow_reject` zadania podglądu (odrzucenie → 422), wartości pól edytowalnych w odrzuceniu; migracja `0029`.
+
+## 0.1.0 — 2026-11-23
+- Pierwsza wersja: zadania `question`, `approval`, `manual`; odpowiedź z walidacją; nasłuchiwacze wpinane w wiring (silnik A15).

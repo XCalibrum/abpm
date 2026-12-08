@@ -1,0 +1,291 @@
+"""B1 — narzędzia odczytu Budowniczego (``builder_list_*``, ``builder_get_*``): bez sekretów, strony ≤ 50."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import DomainError
+from app.core.redaction import redact
+from modules import agents, credentials, identity, mcp_gateway, processes, services
+from modules.builder.helpers import actor_for
+
+MAX_LIMIT = 50
+
+#: zakres → narzędzia odczytu dostępne po jego włączeniu
+READ_TOOLS: dict[str, tuple[str, ...]] = {
+    "services": ("builder_list_credentials", "builder_list_services", "builder_get_service"),
+    "skills": ("builder_list_skills", "builder_get_skill"),
+    "agents": ("builder_list_agents", "builder_get_agent"),
+    "processes": (
+        "builder_list_processes",
+        "builder_get_process",
+        "builder_list_process_versions",
+    ),
+}
+
+_PAGE = {
+    "q": {"type": "string", "description": "fragment nazwy"},
+    "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT},
+    "offset": {"type": "integer", "minimum": 0},
+}
+_ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
+
+
+def _page(args: dict[str, Any]) -> tuple[str, int, int]:
+    try:
+        limit = int(args.get("limit", 20))
+        offset = int(args.get("offset", 0))
+    except (TypeError, ValueError):
+        raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
+    return str(args.get("q", "")), max(1, min(limit, MAX_LIMIT)), max(0, offset)
+
+
+def _id(args: dict[str, Any]) -> str:
+    value = args.get("id")
+    if not isinstance(value, str) or not value:
+        raise DomainError("builder.bad_args", "Podaj id zasobu (tekst).")
+    return value
+
+
+def _listing(items: list[dict[str, Any]], total: int, offset: int) -> dict[str, Any]:
+    return {
+        "items": items,
+        "total": total,
+        "offset": offset,
+        "has_more": offset + len(items) < total,
+    }
+
+
+def read_tools(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def run(grant: mcp_gateway.Grant, permission: identity.Permission, work: Any) -> Any:
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, permission)
+            return redact(await work(s, actor))
+
+    async def list_credentials(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
+            rows, total = await credentials.search(s, q=q, limit=limit, offset=offset)
+            items = [{"id": c.id, "name": c.name, "kind": c.kind} for c in rows]
+            return _listing(items, total, offset)
+
+        return await run(grant, identity.Permission.SERVICE_MANAGE, work)
+
+    async def list_services(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
+            rows, total = await services.search(s, q=q, limit=limit, offset=offset)
+            items = [
+                {k: d[k] for k in ("id", "name", "base_url", "operation_count")}
+                | {"auth_id": d["credential_id"]}
+                for d in (services.to_dict(r) for r in rows)
+            ]
+            return _listing(items, total, offset)
+
+        return await run(grant, identity.Permission.SERVICE_MANAGE, work)
+
+    async def get_service(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        svc_id = _id(args)
+
+        async def work(s: AsyncSession, _actor: identity.Principal) -> Any:
+            svc = await services.get(s, svc_id)
+            full = services.to_dict(svc, with_operations=True)
+            # klucz „credential_*” maskuje redakcja — id poświadczenia podajemy jako auth_id
+            out = {k: full[k] for k in ("id", "name", "base_url", "format")}
+            out["auth_id"] = full["credential_id"]
+            out["operations"] = [
+                {
+                    k: op[k]
+                    for k in (
+                        "name",
+                        "title",
+                        "method",
+                        "path",
+                        "read_only",
+                        "enabled",
+                        "input_schema",
+                    )
+                }
+                for op in full["operations"]
+            ]
+            return out
+
+        return await run(grant, identity.Permission.SERVICE_MANAGE, work)
+
+    async def list_skills(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            rows, total = await agents.list_skills(
+                s, actor, limit=limit, offset=offset, **({"q": q} if q else {})
+            )
+            return _listing([{"id": r.id, "name": r.name} for r in rows], total, offset)
+
+        return await run(grant, identity.Permission.SKILL_MANAGE, work)
+
+    async def get_skill(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        skill_id = _id(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            skill = await agents.skill_for(s, actor, skill_id)
+            return {"id": skill.id, **agents.as_skill_in(skill).model_dump()}
+
+        return await run(grant, identity.Permission.SKILL_MANAGE, work)
+
+    async def list_agents(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            rows = await agents.list_agents(s, actor, **({"q": q} if q else {}))
+            page = rows[offset : offset + limit]
+            items = [
+                {k: d[k] for k in ("id", "name", "role", "model", "version")}
+                for d in (agents.summary(a) for a in page)
+            ]
+            return _listing(items, len(rows), offset)
+
+        return await run(grant, identity.Permission.AGENT_MANAGE, work)
+
+    async def get_agent(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        agent_id = _id(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            agent = await agents.get_for(s, actor, agent_id)
+            spec = agents.AgentSpec.model_validate(agent.spec)
+            return {"id": agent.id, "version": agent.version, "spec": spec.model_dump()}
+
+        return await run(grant, identity.Permission.AGENT_MANAGE, work)
+
+    async def list_processes(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            rows = await processes.list_processes(s, actor, **({"q": q} if q else {}))
+            page = rows[offset : offset + limit]
+            items = []
+            for p in page:
+                d = await processes.summary(s, p)
+                items.append(
+                    {
+                        k: d[k]
+                        for k in (
+                            "id",
+                            "name",
+                            "ready",
+                            "step_count",
+                            "published_version",
+                            "has_unpublished_changes",
+                        )
+                    }
+                )
+            return _listing(items, len(rows), offset)
+
+        return await run(grant, identity.Permission.PROCESS_MANAGE, work)
+
+    async def get_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        process_id = _id(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            process = await processes.get_for(s, actor, process_id)
+            d = await processes.detail(s, process)
+            return {
+                k: d[k]
+                for k in (
+                    "id",
+                    "published_version",
+                    "has_unpublished_changes",
+                    "ready",
+                    "issues",
+                    "spec",
+                )
+            }
+
+        return await run(grant, identity.Permission.PROCESS_MANAGE, work)
+
+    async def list_process_versions(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        process_id = _id(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            process = await processes.get_for(s, actor, process_id)
+            rows = await processes.list_versions(s, process.id)
+            return {
+                "published_version": process.published_version,
+                "items": [
+                    {"version": v.version, "note": v.note, "created_at": v.created_at.isoformat()}
+                    for v in rows[:MAX_LIMIT]
+                ],
+            }
+
+        return await run(grant, identity.Permission.PROCESS_MANAGE, work)
+
+    def tool(
+        name: str, description: str, schema: dict[str, Any], handler: Any
+    ) -> mcp_gateway.BuiltinTool:
+        return mcp_gateway.BuiltinTool(
+            name=name,
+            description=description,
+            input_schema=schema,
+            handler=handler,
+            read_only=True,
+        )
+
+    page = {"type": "object", "properties": _PAGE}
+    return {
+        t.name: t
+        for t in (
+            tool(
+                "builder_list_credentials",
+                "Lista poświadczeń (id, nazwa, typ), bez wartości. Wskazuj je po id.",
+                page,
+                list_credentials,
+            ),
+            tool(
+                "builder_list_services",
+                "Lista usług REST z liczbą operacji. Pole auth_id to id podpiętego poświadczenia.",
+                page,
+                list_services,
+            ),
+            tool(
+                "builder_get_service",
+                "Usługa z operacjami (nazwa, metoda, ścieżka, schemat wejścia).",
+                _ID,
+                get_service,
+            ),
+            tool("builder_list_skills", "Lista skilli z biblioteki.", page, list_skills),
+            tool("builder_get_skill", "Skill: instrukcje, narzędzia, serwery MCP.", _ID, get_skill),
+            tool(
+                "builder_list_agents",
+                "Lista agentów widocznych dla użytkownika.",
+                page,
+                list_agents,
+            ),
+            tool("builder_get_agent", "Pełna specyfikacja agenta.", _ID, get_agent),
+            tool(
+                "builder_list_processes",
+                "Lista procesów (ready = gotowy do uruchomienia).",
+                page,
+                list_processes,
+            ),
+            tool(
+                "builder_get_process",
+                "Szkic procesu (spec), uwagi grafu i numer wersji opublikowanej.",
+                _ID,
+                get_process,
+            ),
+            tool(
+                "builder_list_process_versions",
+                "Opublikowane wersje procesu (numer, notatka, data).",
+                _ID,
+                list_process_versions,
+            ),
+        )
+    }
+
+
+__all__ = ["READ_TOOLS", "read_tools"]

@@ -1,0 +1,15 @@
+{
+  "id": "A04",
+  "name": "audit",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "kopia: xbpm modules/audit (instance_id → run_id, aktor `agent` zamiast `ai`)",
+  "provides": [
+    "`record(...)` (w bieżącej transakcji), `query`, `AuditQuery`, `export_csv`, `export_json`, `to_dict`",
+    "encje: `AuditLog`, `ActorType` (user, system, agent, api)",
+    "API: GET /api/audit, GET /api/audit/export?format=json|csv (uprawnienie audit.read)"
+  ],
+  "requires": ["core (db, redaction, timeparam)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/audit"
+}

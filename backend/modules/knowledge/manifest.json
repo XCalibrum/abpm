@@ -1,0 +1,16 @@
+{
+  "id": "A12",
+  "name": "knowledge",
+  "version": "0.2.0",
+  "status": "DONE",
+  "source": "nowy (wzór wiązania z MCP: xbpm mcp; wyszukiwanie: start słowa kluczowe, wektory — druga faza, ADR D5)",
+  "provides": [
+    "encja `MemoryItem` (Owned): wpisy `run` (po zadaniu) i `note` (ręczne / `memory_save`)",
+    "`collector(sessionmaker)` — hak `RunManager.post_run`; `tools_for(spec)` → narzędzia MCP agenta; `builtins(sessionmaker)` → `memory_search`, `memory_save`",
+    "`remember`, `search`, `list_items`, `delete_item`, `clear`, `to_dict`",
+    "API: GET/POST/DELETE /api/agents/{id}/memory, DELETE /api/agents/{id}/memory/{item} (agent.manage dla zapisu)"
+  ],
+  "requires": ["A03", "A09", "A08", "A10", "A13", "core (db, errors, redaction)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/knowledge"
+}

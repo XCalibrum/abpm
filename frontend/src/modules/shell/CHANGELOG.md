@@ -1,0 +1,48 @@
+# CHANGELOG — F01 shell
+
+## 0.13.0 — 2026-12-07
+- Ekran logowania: każde błędne hasło topi statek. Sylwetka żaglowca pojawia się nad ekranem, przechyla się i powoli tonie za dnem (animacja `login-sink`, pozycja i tempo deterministyczne dla każdej próby). Jednocześnie tonie co najwyżej kilka statków, najstarsy rozpuszcza się w ciemności po skonczeniu animacji.
+
+## 0.12.0 — 2026-12-07
+- Ekran logowania: przełącznik języka PL/EN (`LocaleSwitcher`, prawy górny róg) — kontrolka `Segmented` (AGENT-COMMON §7), opcje generowane z rejestru `AVAILABLE_LOCALES` w `shared/i18n.ts`; wybór zapisuje się w localStorage (`abpm.locale`) i natychmiast reakuje w UI (`useLocale`). Etykiety opcji to endonimy z wielkim inicjałem — „Polski / English": spójny wygląd przełącznika, niezmienny przy przełączeniu i niezależny od locale przeglądarki (użytkownik zawsze znajduje swój język).
+- `shared/i18n.ts`: rejestr locale + negocjacja z przeglądarką (`resolveLocale` na `navigator.languages` — frontendowy odpowiednik nagłówka `Accept-Language`: pełny tag → język → fallback EN) + hook `useLocale`; klucz `ui.language` w słownikach PL i EN. Dodanie nowego języka = jeden wpis w `AVAILABLE_LOCALES` + słownik.
+
+## 0.11.0 — 2026-12-02
+- Autoryzacja (ADR-001 D9): nowa bramka `AuthGate` obejmuje `<App/>` i podejmuje decyzję, co wyświetlić (logowanie / ładowanie / aplikacja), zanim `App` dowie się o sesji. Wygasła sesja (401) już nie „mignie" ekranem aplikacji — zamiast najpierw pokazać powłokę z zastępczym kontem i sekundę później wylogować, od razu wyświetlany jest ekran logowania.
+- `CurrentUserProvider` dostarcza dodatkowo `needsLogin`, odróżniający brak sesji (pokaż logowanie) od trwającego pierwszego `/api/me` (pokaż ładowanie).
+- Testy: nowy test regresji `AuthGate` (401 na `/me` → logowanie, bez powłoki); testy komponentowe z `renderApp(<App/>)` czekają (`findBy*`) na asynchroniczny render powłoki.
+
+## 0.10.0 — 2026-12-01
+- Ekran logowania: ośmiornica budzi się w nowym kolorze — paleta (ciało, macki, policzki, rączki, przyssawki) losowana jest raz przy wczytaniu strony, więc z każdym odświeżeniem jest inna.
+
+## 0.9.1 — 2026-12-01
+- Poprawka: przejściowy błąd `/api/me` (restart węzła API, 502, brak sieci) zostawiał aplikację bez użytkownika, czyli bez znaczka konta i wylogowania. Teraz zapytanie jest ponawiane, aż serwer odpowie.
+
+## 0.9.0 — 2026-12-01
+- Ekran logowania jako wrak statku: pola loginu i hasła na flagach masztu, ster loguje (kręci się w trakcie), logotyp namalowany na burcie, ośmiornica na rei. W tle więcej pęcherzyków oraz wraki statków i łódek na dnie.
+
+## 0.8.0 — 2026-12-01
+- Ekran logowania: podwodna scena (promienie, pęcherzyki, dryfujące bloczki procesu) i ośmiornica trzymająca kartę. Oczy śledzą kursor, przy haśle zasłania je mackami, po błędzie kręci głową, przy logowaniu podskakuje.
+
+## 0.7.0 — 2026-11-25
+- Przy „Zadania” znacznik liczby nowych wyników obok liczby otwartych zadań.
+
+## 0.6.0 - 2026-11-25
+- Menu: nowa sekcja „Monitoring” (Przebiegi przeniesione z „Praca”, Kolejka zadań).
+
+## 0.5.0 — 2026-11-24
+- Nawigacja: nowy ekran zaczyna od góry, „Wstecz” przeglądarki wraca na zapamiętaną pozycję przewijania.
+
+## 0.4.0 — 2026-11-24
+- Logowanie: brak sesji (401 `auth.required`) pokazuje ekran logowania zamiast aplikacji (poza `/public/*`), koniec sesji w trakcie pracy wraca do logowania z komunikatem. Menu użytkownika: zmiana hasła i wylogowanie. Pozycje menu są ukryte bez odpowiedniego uprawnienia (wykonawca widzi Przebiegi i Zadania); nowa pozycja Użytkownicy (`user.manage`).
+
+## 0.3.0 — 2026-11-23
+- Menu: sekcja „System” (Procesy, Agenci) · sekcja „Praca” (Przebiegi, Zadania — `/runs`, `/tasks`) · Konfiguracja · Ustawienia.
+
+## 0.2.0 — 2026-11-22
+- Bez górnego paska: logo w menu, konto (`UserMenu`) na dole menu.
+- Przełącznik widoku zaawansowanego i motyw przeniesione do Ustawień (F02); usunięty `ThemeToggle`.
+
+## 0.1.0 — 2026-11-22
+- Układ z menu Procesy · Agenci · Konfiguracja (Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia.
+- Globalny „Widok zaawansowany” (`AdvancedOnly`), motyw, bieżący użytkownik z `/api/me`.

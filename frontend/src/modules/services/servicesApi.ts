@@ -1,0 +1,114 @@
+import type { AuditInfo } from "@/modules/design_system";
+export interface OperationSummary {
+  name: string;
+  title: string;
+  method: string;
+  path: string;
+  protocol: "rest" | "soap" | "kafka" | "amqp";
+  read_only: boolean;
+}
+
+export type BrokerKind = "kafka" | "rabbitmq";
+/** Połączenie usługi brokera: TLS, CA w PEM i mechanizm SASL dla loginu Kafki. */
+export interface BrokerSettings {
+  kind: BrokerKind;
+  tls: boolean;
+  ca_pem?: string | null;
+  sasl_mechanism: string;
+}
+/** Dokąd operacja brokera publikuje: temat Kafki albo exchange i routing key RabbitMQ. */
+export interface BrokerTarget {
+  topic: string;
+  exchange: string;
+  routing_key: string;
+  key_field: string;
+  headers: Record<string, string>;
+}
+
+export interface ServiceEnvironment {
+  base_url: string | null;
+  credential_id: string | null;
+}
+
+export interface MockExample {
+  name: string;
+  status: number;
+  body: unknown;
+  when_field: string;
+  when_equals: string;
+}
+
+export interface ServiceSettings {
+  active_environment: "test" | "production";
+  mock?: boolean;
+  /** Wybrany przykład MOCK per operacja (pusty = wg reguły albo pierwszy). */
+  mock_active?: Record<string, string>;
+  environments: Record<"test" | "production", ServiceEnvironment>;
+  /** tylko usługa brokera (format `kafka` albo `rabbitmq`) */
+  broker?: BrokerSettings;
+}
+
+export interface ImportPreview {
+  format: "openapi" | "swagger2" | "wsdl" | "manual";
+  title: string;
+  base_url: string;
+  operations: OperationSummary[];
+  total: number;
+  skipped: string[];
+  truncated: boolean;
+}
+
+export interface Operation extends OperationSummary {
+  description: string;
+  enabled: boolean;
+  input_schema: Record<string, unknown>;
+  params: { name: string; /** etykieta dla ludzi (serwer liczy ją z opisu albo nazwy, gdy pusta) */ label?: string; location: "path" | "query" | "header"; required: boolean; description: string; schema: Record<string, unknown>; style?: "repeat" | "csv"; fixed?: unknown }[];
+  body_schema: Record<string, unknown> | null;
+  body_required: boolean;
+  response_schema: Record<string, unknown> | null;
+  response_example: unknown;
+  error_schema: Record<string, unknown> | null;
+  error_example: unknown;
+  mock_examples?: MockExample[];
+  broker?: BrokerTarget | null;
+}
+
+export interface ServiceItem extends AuditInfo {
+  id: string;
+  name: string;
+  base_url: string;
+  format: string;
+  source_url: string | null;
+  credential_id: string | null;
+  folder_id?: string | null;
+  settings: ServiceSettings;
+  timeout_seconds: number;
+  operation_count: number;
+  enabled_count: number;
+  operations?: Operation[];
+}
+
+export interface TestResult {
+  ok: boolean;
+  message: string;
+  status: number | null;
+  latency_ms: number | null;
+}
+
+export type DefinitionSource = { text: string } | { url: string };
+
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+export interface ServiceTemplate {
+  id: string;
+  title: string;
+  description: string;
+  base_url: string;
+  operations: number;
+}

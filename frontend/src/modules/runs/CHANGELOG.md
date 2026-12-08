@@ -1,0 +1,92 @@
+# CHANGELOG — F07 runs
+
+## 0.23.0 — 2026-12-07
+- Rekordy elementu „Obiekt” w miejscu elementu w formularzu, w układzie obiektu, także tylko do wglądu.
+
+## 0.22.0 — 2026-12-02
+- Dziennik na żywo (`/log`) zastępuje Kolejkę zadań i Historię napraw w menu: widok Lista (Teraz i Historia wszystkich zadań AI z filtrami rodzaju, wyniku i wykonawcy) oraz Zatoka. Widok Morze usunięty. Dawne `/queue`, `/live`, `/repairs` przekierowują.
+- Lista przebiegów: plakietki statusu, filtry procesu i okresu pod „Więcej filtrów”. Historia napraw jest w przebiegu (karta), a błędy startu bez przebiegu pod listą.
+
+## 0.21.1 — 2026-12-02
+- Dane wejściowe przebiegu: tabele jako tabele, JSON zdarzenia sformatowany w bloku, bez numerowanej listy i surowego `abpm-table`.
+
+## 0.21.0 — 2026-12-02
+- Widok przebiegu: oczekujące zadanie to link do ekranu Zadania (bez formularza w przebiegu). Sekcje Wynik, Na żywo, Odtwarzacz i Metryki zwijane.
+- Odtwarzacz pokazuje proces tylko do odczytu z podświetloną drogą (przebyte kroki i przewody, reszta wygaszona, bieżący krok z ramką). Lista kroków zwijana. Brakujący czas trwania nie jest pokazywany.
+
+## 0.20.1 — 2026-12-02
+- Kolejka zadań: sekcja „Zakończone” (wynik i czas), listy z przewijaniem.
+
+## 0.20.0 — 2026-12-02
+- Zadania asystenta napraw w skrzynce: „Wznów proces” (wartości od AI z pewnością, źródłem i ostrzeżeniami, pola do uzupełnienia, odrzucenie przebiegu albo zdarzenia) i „Popraw proces” (było i będzie, tryby wykonaj, kontynuuj, zastosuj). Znacznik „Czeka na decyzję” przy przebiegu.
+
+## 0.19.0 — 2026-12-01
+- Lista przebiegów stronicowana po 50 (Poprzednie i Następne, zakres „1–50 z N”, „Strona 1 z 2”) zamiast „Pokaż kolejne”. Odświeżanie trzyma bieżącą stronę.
+- Filtr procesu z adresu `/runs?process=<id>` jako znacznik „Proces: nazwa” z przyciskiem zdjęcia filtra.
+- Przy przebiegu krótki dopisek źródła startu: zdarzenie z nazwą, harmonogram, podproces, po błędzie, formularz zewnętrzny.
+
+## 0.18.0 — 2026-11-26
+- Zadanie z formularzem obiektu: jeden rekord jako formularz rekordu, wiele jako lista z edycją w wierszu i znacznikiem „poprawiony”, wysyłane są tylko zmienione pola.
+
+## 0.17.1 — 2026-11-26
+- Ręczny start nie pokazuje procesów pomocniczych (start „Inny proces”).
+
+## 0.17.0 — 2026-11-26
+- Kolejka zadań ma trzy widoki: Lista, Morze i Zatoka (`LiveBoard` z modułu `live`). Wybór w adresie (`?view=`), zapamiętany między wejściami. W Zatoce kolejka nie jest odpytywana. Pozycja „Zatoka” zniknęła z menu, `/live` przekierowuje do `/queue?view=live`.
+
+## 0.16.0 — 2026-11-25
+- Wyniki zadań: filtry procesu i statusu, rekord biznesowy w kafelku, filtr `?subject=` z linków. Licznik nowych wyników przy „Zadania” w menu.
+
+## 0.15.0 - 2026-11-25
+- Dziennik pracy agenta pokazuje zdarzenia `delegation` jako zwijane karty (agent, zadanie, status, koszt, wynik).
+
+## 0.14.0 - 2026-11-25
+- Kolejka zadań: przełącznik Lista/Morze (pamiętany w przeglądarce). „Morze” (`SeaScene`, Canvas 2D): ośmiornica na agenta, statki w kolejce FIFO, kolory i podpisy agentów (ośmiornica i statek), statek walczy z ośmiornicą do końca zadania, udane zadanie kończy się zatopieniem statku, nieudane jego ucieczką i krakenem (katastrofa tylko po błędzie, bez przycisku), sztorm z piorunami przy przeciążeniu kolejki. Tłok: do 240 ośmiornic (siatka, rozmiar i szczegóły zależne od liczby, przy ponad 40 agentach tylko pracujący, statek w mackach nad głową zamiast długich macek), do 5 rzędów statków w kolejce z licznikiem reszty, huragan z ulewą, wiatrem i seriami piorunów. `/runs/queue` (limit 500) zwraca `agent_color` i `finished` (wyniki z ostatniej minuty). Respektuje `prefers-reduced-motion`.
+
+## 0.13.0 - 2026-11-25
+- Ekran „Kolejka zadań” (`/queue`, `QueuePage`): miejsca w puli, trwające i czekające zadania, odświeżanie co 3 s.
+
+## 0.12.0 — 2026-11-25
+- Usunięto stronę `PublicFormPage` (`/public/processes/:slug`).
+
+## 0.11.1 — 2026-11-24
+- Szczegóły przebiegu linkują do wersji procesu, na której działał; start oferuje tylko opublikowane procesy.
+
+## 0.11.0 — 2026-11-24
+- Odtwarzacz przebiegu w szczegółach: droga kroków z rundami i przewodami „gdy odrzucone”/„gdy błąd”, odtwarzanie z prędkością 0,5x/1x/2x, krok wstecz i dalej, suwak osi czasu, klawiatura (spacja, strzałki), panel kroku i podsumowanie. Bez animacji przy `prefers-reduced-motion`.
+
+## 0.10.1 — 2026-11-24
+- Uruchomienie z konkretnego procesu (`/runs/new?process=`): ekran pokazuje tylko ten proces (tytuł „Uruchom: nazwa” i opis), bez listy pozostałych. Lista wyboru zostaje tylko przy uruchomieniu bez wskazanego procesu.
+
+## 0.10.0 — 2026-11-24
+- Wyniki zadań: zakładki „Do zrobienia” i „Wyniki zadań” na ekranie Zadania (`/tasks/results`), lista kafelków z szukaniem i filtrem Nowe, szczegóły z formularzem tylko do odczytu (prawdziwa tabela) i panelem „Skąd te dane” (oś kroków i źródło każdego pola).
+
+## 0.9.0 — 2026-11-23
+- Zadanie manualne z prefillem i tabelą (wybór wierszy).
+
+## 0.8.0 — 2026-11-23
+- Podgląd: „Akceptuję”/„Odrzucam” z powodem i wartościami pól edytowalnych, wariant z jednym przyciskiem „Dalej”.
+
+## 0.7.0 — 2026-11-24
+- Publiczny formularz `/public/processes/:slug` (poza menu, do osadzenia w iframe; numer zgłoszenia, klucz idempotencji); źródło startu w szczegółach przebiegu; start z rozmowy zapisuje źródło „chat”.
+
+## 0.6.0 — 2026-11-24
+- „Dane wykonania” (sumy przebiegu i metryki kroków) tylko w widoku zaawansowanym; brak pomiaru jako „—”.
+
+## 0.5.0 — 2026-11-24
+- Usuwanie przebiegu (szczegóły) i zbiorcze zaznaczanie na liście; znacznik liczby otwartych zadań przy „Zadania” (shell).
+
+## 0.4.0 — 2026-11-24
+- Start procesu: pole „Podsumowanie” (puste → AI streszcza dane wejściowe); „Dodatkowy prompt” i „Dane wejściowe” w edytorze WYSIWYG.
+- Strona przebiegu: podsumowanie, „Wznów” dla przerwanego przebiegu, log pracy agenta na żywo (myślenie, narzędzia) — włączany w Ustawieniach.
+
+## 0.3.0 — 2026-11-23
+- „Kontynuuj” na zakończonym przebiegu: start procesu (`/runs/new?from_run=`) z wiedzą z przebiegu (wejście, wyniki kroków, wynik, błąd) jako wejściem i dodatkowym promptem.
+
+## 0.2.0 — 2026-11-23
+- Lista przebiegów zamiast kafelków: wiersze, filtr statusu, szukanie po nazwie, „Pokaż kolejne” (API ze stronicowaniem).
+
+## 0.1.0 — 2026-11-23
+- Pierwsza wersja: lista i szczegóły przebiegu, skrzynka zadań, start procesu (też z czatu).
+
+- Lista przebiegów bez przycisku „Uruchom proces”, szukanie w danych i wynikach. Szczegóły przebiegu pokazują tylko odtwarzacz (bez drugiej listy kroków).

@@ -1,0 +1,114 @@
+"""Usługi wyzwalające (webhook, Kafka), dziennik zdarzeń i stan harmonogramów."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, UTCDateTime, utcnow
+from modules.identity import Audited, Foldered, Owned, new_id
+
+
+class TriggerService(Audited, Owned, Foldered, Base):
+    """Źródło zdarzeń: ``webhook``, ``soap``, ``kafka`` albo ``rabbitmq`` publikuje zdarzenie o nazwie ``event_name``,
+    które uruchamia procesy z bloczkiem startowym „Zdarzenie” o tej nazwie. ``schedule`` (bez nazwy zdarzenia)
+    uruchamia wskazany proces według wyrażenia cron: ``config = {cron, process_id, params}``."""
+
+    __tablename__ = "trigger_services"
+    folder_scope = "triggers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    event_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    #: webhook: ``{"token_hash": …}`` · kafka: ``{"bootstrap_servers", "topic", "group_id"}``
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: ostatni błąd źródła (np. brak połączenia z Kafką) — do pokazania w UI
+    last_error: Mapped[str | None] = mapped_column(Text)
+    #: stan słuchacza Kafki/RabbitMQ zapisywany przez konsumenta: ``connecting``, ``connected`` albo ``error``
+    listener_state: Mapped[str | None] = mapped_column(String(12))
+    #: kiedy słuchacz ostatnio zmienił stan
+    listener_since: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class TriggerEvent(Base):
+    """Odebrane zdarzenie — zapisywane zanim cokolwiek się wykona, więc przeżywa restart i jest ponawiane."""
+
+    __tablename__ = "trigger_events"
+    __table_args__ = (
+        UniqueConstraint("service_id", "dedupe_key"),
+        Index("ix_trigger_events_status", "status", "received_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    service_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("trigger_services.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    event_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: ten sam klucz od tej samej usługi = to samo zdarzenie (ponowiona dostawa, ten sam offset Kafki)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: pending → done | failed
+    status: Mapped[str] = mapped_column(String(10), default="pending", nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+    #: przebiegi uruchomione przez to zdarzenie: ``{process_id: run_id}`` (ponowienie nie startuje ich drugi raz)
+    runs: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    processed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ScheduleState(Base):
+    """Kiedy usługa „Harmonogram” ma uruchomić proces następnym razem. Zapis w bazie → restart nie gubi terminu,
+    a przejęcie jest atomowe (``UPDATE … WHERE next_at = poprzedni``), więc dwa węzły nie uruchomią go podwójnie.
+    Każde uruchomienie zostaje w dzienniku zdarzeń usługi (``TriggerEvent``)."""
+
+    __tablename__ = "schedule_state"
+
+    service_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("trigger_services.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: wyrażenie cron, dla którego policzono ``next_at`` (zmiana harmonogramu przelicza termin)
+    schedule: Mapped[str] = mapped_column(String(120), nullable=False)
+    next_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class OAuthKey(Base):
+    """Klucz podpisujący tokeny wydawane przez ABPM (ES256). Prywatny zaszyfrowany, stare klucze zostają do wygaśnięcia
+    wydanych nimi tokenów, dzięki czemu rotacja nie zrywa działających integracji."""
+
+    __tablename__ = "oauth_keys"
+
+    kid: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    private_sealed: Mapped[str] = mapped_column(Text, nullable=False)
+    public_jwk: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class OAuthClient(Base):
+    """Klient integrujący się z jedną usługą wyzwalającą (client credentials). W bazie tylko skrót sekretu."""
+
+    __tablename__ = "oauth_clients"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    service_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("trigger_services.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    secret_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

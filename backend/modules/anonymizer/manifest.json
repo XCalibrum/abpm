@@ -1,0 +1,11 @@
+{
+  "id": "A13",
+  "name": "anonymizer",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm app/core/redaction.py (idea maskowania) — tu dane osobowe, nie sekrety",
+  "provides": ["`anonymize(text)` — maskuje e-mail, PESEL, NIP, IBAN, karty (Luhn), telefony, IPv4 numerowanymi znacznikami ([EMAIL-1])"],
+  "requires": [],
+  "api_requires": [],
+  "tests": "pytest modules/anonymizer"
+}

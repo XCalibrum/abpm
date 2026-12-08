@@ -1,0 +1,12 @@
+{
+  "id": "F11",
+  "name": "objects",
+  "version": "0.10.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (ADR-002, plan: todo/baza.md)",
+  "provides": [
+    "ObjectsPage (lista obiektów), ObjectFormPage (nazwa i pola obiektu)"
+  ],
+  "requires": ["design_system", "A22 (API /objects)"],
+  "tests": "vitest run src/modules/objects"
+}

@@ -1,0 +1,123 @@
+# CHANGELOG — A15 engine
+
+## 0.36.0 — 2026-12-07
+- Rekordy elementów „Obiekt” dla instancji (warunki albo krok odczytu), poprawki i audyt osobno dla każdego elementu. Pusta wartość warunku zatrzymuje krok.
+
+## 0.35.0 — 2026-12-02
+- Wznowienie nieudanego przebiegu od kroku z błędem z poprawionymi danymi: `POST /process-runs/{id}/resume` przyjmuje `fixes` (ścieżka źródła `input:` → wartość, ma pierwszeństwo przed parametrami i zdarzeniem) i `note` (wskazówka dla agenta). Wcześniejsze kroki nie są powtarzane. Limit 5 wznowień przez asystenta napraw.
+- `POST /process-runs/{id}/discard`: odrzucenie przebiegu po błędzie (status `cancelled`, powód w `error`).
+- `Engine.failure_hooks` (hak awarii dla asystenta napraw), pole `repair` w przebiegu.
+
+## 0.34.0 — 2026-12-01
+- Praca AI w przebiegu (pola AI podglądu i zadania manualnego, teksty informacyjne AI, streszczenie startu, parametry podprocesu) idzie przez `complete(purpose="process")`, czyli model „AI poola systemowego” (test). Podpowiedzi w edytorze zostają przy Asystencie AI.
+
+## 0.33.0 — 2026-11-28
+- `POST /api/forms/assist-text` (`instruction`, `text`, `format`): nowy tekst pola, nic nie jest zapisywane. Pusta odpowiedź AI daje 422 `runs.assist_failed`.
+
+## 0.32.1 — 2026-11-28
+- Wynik kroku „Odczytaj z obiektu” (tekst dla agentów) pokazuje pola poufne jako `[POUFNE]`.
+
+## 0.32.0 — 2026-11-28
+- „Publikuj wynik”: status z pierwszego pola formularza typu `status` (etykieta opcji), gdy `result_status` jest puste. Aktualizacja wcześniejszego wyniku według `result_update`/`result_missing`.
+
+## 0.31.0 — 2026-11-28
+- Krok „Zapisz do obiektu” zostawia pola zapisanego rekordu (ostatniego przy wielu wierszach) w `values[krok]`, więc dalsze kroki biorą je przez `field:krok.pole` tak jak pola formularza.
+
+## 0.30.0 — 2026-11-26
+- Zapis z regułami dopasowania: reguły po kolei (pusta wartość warunku = brak trafień), akcje dla jednego i kilku trafień, na końcu dodanie, pominięcie albo błąd. Wynik kroku mówi, która reguła trafiła („Dopasowanie: reguła 1: 2, bez trafień: 1 (dodano)”), szczegóły per wiersz w stanie przebiegu (`matches`) i w audycie `object_record.match`.
+
+## 0.29.0 — 2026-11-26
+- Narzędzie MCP `agent_runs_search` (`history.py`, rejestracja w `app/wiring.py`): agent z pamięcią (`remember`) przeszukuje wyniki swojej pracy w procesach (data, proces, krok, status, wynik, link do przebiegu), tylko przebiegi użytkownika, w którego imieniu pracuje (administrator wszystkie). Dzięki temu w czacie odpowiada na pytania typu „jakie faktury dziś sprawdziłeś?”. `requires` += A08.
+
+## 0.28.0 — 2026-11-26
+- Formularz obiektu w zadaniu manualnym: rekordy kroku odczytu (`st.records`) albo rekord po kluczu trafiają do zadania (`prefill["$object"]`), poprawki człowieka zapisują się w rekordach (gdy `save`) z audytem `object_record.correct` (kto, stare i nowe wartości) i idą dalej jako tabela w wyniku kroku.
+
+## 0.27.0 — 2026-11-26
+- Parametry podprocesu: źródła z `param_map`, resztę buduje jednorazowe zapytanie do AI według schematu `inputs` i opisów pól (`help`), z rolą agenta toru poprzedniego kroku jako kontekstem, wynik sprawdza walidacja parametrów. Proces ze startem `process` nie startuje ręcznie ani z czatu (`engine.process_only`, 409).
+
+## 0.26.1 — 2026-11-26
+- Krok `object_read` wykonuje drzewo filtra, źródła wartości rozwiązywane w każdym warunku.
+
+## 0.26.0 — 2026-11-26
+- Obsługa błędów według procesu: własny proces, brak albo ustawienie systemowe. Błąd w obsłudze błędu nadal nie uruchamia jej ponownie.
+
+## 0.25.0 — 2026-11-25
+- `POST /api/process-runs/{id}/retry`: nowy przebieg tego samego procesu z tym samym zdarzeniem i wejściem. Źródła `system:run_id` i `system:process_id`. Procesy scenariusza kończą ścieżki błędu zadaniem „Ponów wysyłkę” (powód, żądanie).
+
+## 0.24.0 — 2026-11-25
+- Źródła `tpl:` (tekst z wstawkami `{źródło}`), `row:#` (numer wiersza), `system:error_message`, pomijanie wiersza przy pustym polu (`record_skip_empty`), liczby i obiekty w polach tekstowych jako tekst (po redakcji), podproces dostaje dane zdarzenia rodzica.
+
+## 0.23.0 — 2026-11-25
+- `GET /api/process-runs/step-samples`: próbka danych kroku do drzewa pól w edytorze (ostatni przebieg albo odpowiedzi MOCK narzędzi agenta).
+
+## 0.22.0 — 2026-11-25
+- `_at_publish`: zapis wyniku do „Wyników zadań” bez czekania na człowieka (także na ścieżce błędu). Dane strukturalne (`structured.py`): blok `abpm-data` agenta (`state.data`) i surowe odpowiedzi narzędzi z oznaczeniem MOCK (`state.tools`, z RunEvent). Pola formularza czytają `source=input`, `part=data` i `part=tool_response` po ścieżce, wartości w kształcie typu pola (status, kwota, dane, JSON, tabela z listy).
+
+## 0.21.0 — 2026-11-25
+- Źródła kroków obiektowych po ścieżce z JSON zdarzenia: `input:customer.company.companyNumber`, tablica jako `record_rows: input:...`, zagnieżdżone `row:a.b`. Pełny JSON zdarzenia w `state.event`.
+
+## 0.20.0 — 2026-11-25
+- Krok „Zapisz do obiektu” w trybie upsert dopasowuje rekord po `record_key`, a potem po `record_keys` (pierwszy trafiony aktualizuje).
+
+## 0.19.0 — 2026-11-25
+- Usunięto publiczny formularz (`/api/public/processes/...`). Źródło `web_form` zostaje dla starych przebiegów.
+
+## 0.18.0 — 2026-11-24
+- Start przebiegu, proces błędu i formularz publiczny biorą opublikowaną wersję procesu (409 `processes.not_published`).
+
+## 0.17.0 — 2026-11-24
+- `POST /api/forms/suggest-field`: AI przygotowuje pole formularza z opisu słowami (zwalidowane przez `FormField`, błędy jako czytelny komunikat, nic nie jest zapisywane).
+
+## 0.16.0 — 2026-11-24
+- `GET /api/process-runs/{id}/timeline`: zdarzenia kroków w kolejności wykonania (runda, czasy, wynik i uwaga bez sekretów, przejście krawędzią next/rework/error). Bez zmian w formacie `ProcessRun.state`.
+
+## 0.15.0 — 2026-11-24
+- Wykonanie kroków `object_save` (create, upsert po polu unikalnym, wiele rekordów z tabeli) i `object_read` (wynik jako tabela `abpm-table`); błąd walidacji kończy krok czytelnym komunikatem i nic nie zapisuje. Wymaga A22.
+
+## 0.14.0 — 2026-11-24
+- Pole tabeli ze źródłem „stała” dostaje wiersze z definicji formularza (prefill zadania).
+
+## 0.13.0 — 2026-11-24
+- `POST /process-runs/suggest-form`: AI proponuje formularz widoku dla kroku „Podgląd i akceptacja” (walidacja `Form`, wiązania z nieistniejącymi krokami czyszczone). Pole „wynik” (`part=summary`) nie zawiera bloku `abpm-table`.
+
+## 0.12.0 — 2026-11-24
+- Krok „Podgląd i akceptacja” zapisuje wynik w „Wynikach zadań” (A16 `record_result`) po zatwierdzeniu. Polecenie kroku agenta dostaje wymóg zwrócenia tabeli (blok `abpm-table` z kluczami kolumn), gdy późniejszy formularz bierze z niego pole `table`.
+
+## 0.11.0 — 2026-11-23
+- Blok `abpm-table` z wyniku agenta (`protocol.parse_table`), prefill zadań manualnych, wartości zadań (`state.values`) do wiązania pól `part=field`, błąd kroku przy wymaganej, błędnej tabeli.
+
+## 0.10.0 — 2026-11-23
+- Przewód „gdy błąd” z kroku (limit `max_rounds` na krok), pola podglądu `source=system` (dane błędu/przebiegu), domyślny proces obsługi błędów jako nowy przebieg (`source.kind=error`, ochrona przed pętlą, audyt `run.error_handler_failed`).
+
+## 0.9.0 — 2026-11-23
+- Odrzucenie podglądu z drogą `rework` wraca do kroku z uwagami: powód + wartości pól edytowalnych (limit `max_rounds`, potem błąd kroku); `allow_reject` do zadania; podproces bez limitu czasu.
+
+## 0.8.0 — 2026-11-24
+- Źródło startu przebiegu (`state.source`: manual/chat/event/schedule/web_form/subprocess + opis) w audycie i w API; publiczny formularz `GET /api/public/processes/{slug}` i `POST …/runs` (bez logowania, limit 10/min na IP, `Idempotency-Key`, odpowiedź tylko z numerem zgłoszenia).
+
+## 0.7.0 — 2026-11-24
+- Parametry wejściowe procesu (`spec.inputs`): wartości przy starcie (`values`) są walidowane i trafiają do agentów jako blok „Parametry procesu”; bloczek startowy może nieść domyślne `params`.
+
+## 0.6.0 — 2026-11-24
+- Krok `review` („Podgląd i akceptacja”): wypełnianie pól z wyników poprzednich kroków, AI przy polach `ai` (brak pewności → „wymaga decyzji”); zaakceptowane wartości stają się wynikiem kroku, odrzucenie = błąd kroku. Human: zadanie `review` (`prefill`, `undecided`), migracja 0020.
+
+## 0.5.0 — 2026-11-24
+- Szczegóły przebiegu: `metrics` w każdym kroku i suma przebiegu.
+
+## 0.4.0 — 2026-11-24
+- Krok „Uruchom proces” (`subprocess`): podproces w migawce bieżącej wersji, wynik trafia do kroku nadrzędnego; błąd/limit czasu → ścieżka błędu; anulowanie rodzica anuluje podproces; blokada rekurencji i cykli (walidacja + `lineage`).
+- Usuwanie przebiegów: `DELETE /process-runs/{id}`, `POST /process-runs/delete` (tylko zakończone, 409 dla trwających, audyt).
+
+## 0.3.0 — 2026-11-24
+- Podsumowanie przebiegu (`summary`, migracja 0018): podane przy starcie albo generowane przez AI z danych wejściowych (przy porażce — pierwsza linia).
+
+## 0.2.0 — 2026-11-23
+- Wznawianie: `POST /api/process-runs/{id}/resume` (przerwany/nieudany przebieg wraca do bieżącego kroku; agent dostaje swoją sesję CLI `--resume` i katalog roboczy). Po restarcie serwera przebiegi „w toku” wznawiają się same (najwyżej 10 razy bez ukończonego kroku), zamiast kończyć się błędem.
+
+## 0.1.1 — 2026-11-23
+- `GET /api/process-runs`: stronicowanie (`limit`, `offset`), filtr `status` (lista po przecinku), `q` (fragment nazwy); odpowiedź ma `total`.
+
+## 0.1.0 — 2026-11-23
+- Pierwsza wersja: przebieg procesu z migawką definicji; kroki zadanie / zadanie manualne / bramka / oczekiwanie / koniec; pytanie agenta, akceptacja, droga „gdy odrzucone”, limit poprawek z decyzją człowieka; ścieżka błędu; wznowienie po odpowiedzi człowieka i po upływie czasu; przerwanie.
+
+- Szukanie przebiegów (`q`): wiele słów, każde w nazwie, danych wejściowych, podsumowaniu, błędzie, id albo tytule i wyniku kroku.

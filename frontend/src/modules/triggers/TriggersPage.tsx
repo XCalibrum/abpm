@@ -1,0 +1,703 @@
+import type { AuditInfo } from "@/modules/design_system";
+import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
+import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
+import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
+import { cleanParams, CronField, ScheduleCountdown, SchedulePanel, ScheduleProcess, type ScheduleInfo } from "./ScheduleTrigger";
+import type { Values } from "@/modules/forms";
+
+const BASE = "/config/triggers";
+const BROKER_CREDENTIALS = ["basic", "bearer", "oauth2_client_credentials", "oauth2_jwt"];
+
+/** Wybór poświadczenia ogólnego dla tematu albo kolejki. Ponowny klik odznacza (połączenie bez logowania). */
+function CredentialChoice({ creds, value, onChange }: { creds: { id: string; name: string; kind: string }[]; value: string; onChange: (id: string) => void }) {
+  const t = useT();
+  if (creds.length === 0)
+    return (
+      <p className="text-sm text-muted">
+        {t("trigger.kafka.no_credentials")} <Link to="/config/credentials" className="link">{t("trigger.kafka.add_credential")}</Link>
+      </p>
+    );
+  return (
+    <div className="space-y-1">
+      <div className="text-sm font-medium">{t("trigger.broker.credential")}</div>
+      <ChoiceList label={t("trigger.broker.credential")} value={value || null} onChange={(v) => onChange(v === value ? "" : v)} choices={creds.map((c) => ({ value: c.id, label: `${c.name} (${t(`cred.kind.${c.kind}`)})` }))} />    </div>
+  );
+}
+
+const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq";
+
+export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule";
+const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock };
+/** Harmonogram nie publikuje zdarzenia: uruchamia wskazany proces z zapisanymi parametrami. */
+const scheduled = (k: TriggerKind) => k === "schedule";
+/** Rodzaje przyjmujące żądania HTTP na adres z tokenem. */
+const hasAddress = (k: TriggerKind) => k === "webhook" || k === "soap";
+type AuthMode = "token" | "oauth_external" | "oauth_internal";
+interface OAuthConfig {
+  mode?: AuthMode;
+  issuer?: string;
+  audience?: string;
+  jwks_url?: string;
+  scopes?: string[];
+}
+export interface TriggerService extends AuditInfo {
+  id: string;
+  name: string;
+  kind: TriggerKind;
+  event_name: string;
+  enabled: boolean;
+  folder_id?: string | null;
+  address_available?: boolean;
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; process_id?: string; params?: Record<string, unknown> };
+  last_error: string | null;
+  listener?: ListenerStatus | null;
+  events?: EventStats | null;
+  schedule?: ScheduleInfo | null;
+}
+export type ListenerState = "stopped" | "connecting" | "connected" | "error";
+interface ListenerStatus {
+  state: ListenerState;
+  since: string | null;
+  error: string | null;
+}
+const STATE_DOT: Record<ListenerState, string> = { connected: "bg-success", connecting: "bg-warning animate-pulse", stopped: "bg-warning", error: "bg-danger" };
+const STATE_TEXT: Record<ListenerState, string> = { connected: "text-success", connecting: "text-warning", stopped: "text-warning", error: "text-danger" };
+
+function StateBadge({ state, title }: { state: ListenerState; title?: string }) {
+  const t = useT();
+  return (
+    <span className={`flex items-center gap-1.5 ${STATE_TEXT[state]}`} title={title}>
+      <span className={`inline-block size-2 rounded-full ${STATE_DOT[state]}`} aria-hidden />
+      {t(`trigger.state.${state}`)}
+    </span>
+  );
+}
+
+/** Stan słuchacza kolejki lub tematu odświeżany co kilka sekund, z przyciskiem Start albo Stop. */
+function ListenerPanel({ serviceId, onChange }: { serviceId: string; onChange: (enabled: boolean) => void }) {
+  const t = useT();
+  const [status, setStatus] = useState<ListenerStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => api<TriggerService>(`/trigger-services/${serviceId}`).then((s) => setStatus(s.listener ?? null), () => undefined), [serviceId]);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(), 3000);
+    return () => clearInterval(timer);
+  }, [load]);
+  if (!status) return null;
+  const running = status.state !== "stopped";
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const s = await api<TriggerService>(`/trigger-services/${serviceId}/${running ? "stop" : "start"}`, { method: "POST" });
+      setStatus(s.listener ?? null);
+      onChange(s.enabled);
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label={t("trigger.state")} className="space-y-2 rounded-md border border-border p-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium">{t("trigger.state")}</span>
+        <span role="status" className="text-sm">
+          <StateBadge state={status.state} />
+        </span>
+        {status.since && <span className="text-xs text-muted">{t("trigger.state.since", { time: formatTime(status.since) })}</span>}
+        <Button className="ml-auto" variant={running ? "ghost" : "primary"} onClick={() => void toggle()} disabled={busy}>
+          {running ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+          {t(running ? "trigger.stop" : "trigger.start")}
+        </Button>
+      </div>
+      {status.error && <p className="break-words text-xs text-danger">{status.error}</p>}
+      {error && <Alert>{error}</Alert>}
+    </section>
+  );
+}
+
+
+/** Usługi wyzwalające: źródła zdarzeń (webhook, SOAP, temat, kolejka), które uruchamiają procesy z bloczkiem startowym „Zdarzenie”. Ułożone w foldery. */
+/** Co ile ms lista usług prosi niepołączonych słuchaczy o kolejną próbę i co ile odświeża ich stan. */
+export const RECONNECT_MS = 30000;
+export const REFRESH_MS = 5000;
+
+export function TriggersPage() {
+  const t = useT();
+  useEffect(() => {
+    const reconnect = () => void api("/trigger-services/reconnect", { method: "POST" }).catch(() => undefined);
+    reconnect();
+    const timer = setInterval(reconnect, RECONNECT_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <FolderView<TriggerService>
+      base={BASE}
+      refreshMs={REFRESH_MS}
+      scope="triggers"
+      visibility={false}
+      title={t("nav.triggers")}
+      emptyIcon={Zap}
+      emptyText={t("empty.triggers")}
+      searchLabel={t("trigger.search")}
+      newItem={{ to: `${BASE}/new`, label: t("trigger.new") }}
+      fetchItems={() => api<{ items: TriggerService[] }>("/trigger-services").then((r) => r.items)}
+      idOf={(s) => s.id}
+      nameOf={(s) => s.name}
+      folderOf={(s) => s.folder_id}
+      metaPath={(s) => `/trigger-services/${s.id}`}
+      renderTile={(s, { dnd, reload, fail }) => (
+        <Tile
+          to={`${BASE}/${s.id}`}
+          mark={<TileIcon icon={KIND_ICON[s.kind] ?? Radio} of={{ kind: "trigger", id: s.id }} />}
+          title={s.name}
+          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { process: s.schedule?.process ?? t("trigger.schedule.no_process"), cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
+          dnd={dnd}
+          audit={s}
+          actionCount={2}
+          action={<TileActions editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          meta={[
+            t(`trigger.kind.${s.kind}`),
+            scheduled(s.kind) ? (
+              <ScheduleCountdown key="countdown" info={s.schedule} />
+            ) : s.listener ? (
+              <StateBadge key="state" state={s.listener.state} title={s.listener.error ?? undefined} />
+            ) : s.last_error ? (
+              <span key="err" className="flex items-center gap-1 text-danger" title={s.last_error}>
+                <AlertTriangle size={12} aria-hidden />
+                {t("trigger.error")}
+              </span>
+            ) : (
+              t(s.enabled ? "trigger.enabled" : "trigger.disabled")
+            ),
+            ...(s.address_available === false ? [<span key="legacy" className="text-warning">{t("trigger.legacy_tile")}</span>] : []),
+            ...(s.events ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),
+          ]}
+        />
+      )}
+    />
+  );
+}
+
+/** Nowa usługa albo jej zmiana (`/config/triggers/new`, `/config/triggers/:id`): nazwa, rodzaj, zdarzenie, połączenie. */
+export function TriggerFormPage() {
+  const t = useT();
+  const navigate = useNavigate();
+  const { serviceId = "new" } = useParams();
+  const [params] = useSearchParams();
+  const editing = serviceId !== "new";
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<TriggerKind>(params.get("kind") === "schedule" ? "schedule" : "webhook");
+  const [cron, setCron] = useState("0 8 * * 1-5");
+  const [processId, setProcessId] = useState(params.get("process") ?? "");
+  const [schedParams, setSchedParams] = useState<Values>({});
+  const [eventName, setEventName] = useState("");
+  const [enabled, setEnabled] = useState(true);
+  const [cfg, setCfg] = useState({ bootstrap_servers: "", topic: "", group_id: "" });
+  const [sec, setSec] = useState({ tls: false, sasl_mechanism: "PLAIN", credential_id: "", ca_pem: "" });
+  const [rabbit, setRabbit] = useState({ url: "", queue: "", exchange: "", routing_key: "", prefetch: "10", credential_id: "" });
+  // poświadczenia ogólne do brokerów: login i hasło, token albo OAuth2
+  const [brokerCreds, setBrokerCreds] = useState<{ id: string; name: string; kind: string }[]>([]);
+  useEffect(() => {
+    api<{ items: { id: string; name: string; kind: string }[] }>("/credentials?limit=100").then(
+      (r) => setBrokerCreds(r.items.filter((c) => BROKER_CREDENTIALS.includes(c.kind))),
+      () => setBrokerCreds([]),
+    );
+  }, []);
+  const loginCred = brokerCreds.find((c) => c.id === sec.credential_id)?.kind === "basic";
+  const secConfig = () => ({
+    tls: sec.tls,
+    ...(sec.tls && sec.ca_pem.trim() ? { ca_pem: sec.ca_pem } : {}),
+    ...(sec.credential_id ? { credential_id: sec.credential_id, sasl_mechanism: loginCred ? sec.sasl_mechanism : "PLAIN" } : {}),
+  });
+  const [authMode, setAuthMode] = useState<AuthMode>("token");
+  const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
+  const [checked, setChecked] = useState<string | null>(null);
+  const [audit, setAudit] = useState<TriggerService | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [processes, setProcesses] = useState<{ id: string; name: string }[]>([]);
+  const [issues, setIssues] = useState<ApiIssue[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    api<TriggerService & { processes?: { id: string; name: string }[] }>(`/trigger-services/${serviceId}`).then(
+      (s) => {
+        setAudit(s);
+        setProcesses(s.processes ?? []);
+        setName(s.name);
+        setKind(s.kind);
+        setEventName(s.event_name);
+        setEnabled(s.enabled);
+        setLastError(s.last_error);
+        setCron(s.config.cron ?? "");
+        setProcessId(s.config.process_id ?? "");
+        setSchedParams((s.config.params ?? {}) as Values);
+        setCfg({ bootstrap_servers: s.config.bootstrap_servers ?? "", topic: s.config.topic ?? "", group_id: s.config.group_id ?? "" });
+        setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
+        setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
+        const a = s.config.auth;
+        setAuthMode(a?.mode ?? "token");
+        setOauth({ issuer: a?.issuer ?? "", audience: a?.audience ?? "", jwks_url: a?.jwks_url ?? "", scopes: (a?.scopes ?? []).join(" ") });
+      },
+      (e: unknown) => setErrors([humanMessage(e)]),
+    );
+  }, [editing, serviceId]);
+
+  const authConfig = () => (authMode === "oauth_internal" ? { auth: { mode: authMode } } : authMode === "oauth_external" ? { auth: { mode: authMode, ...oauth, scopes: oauth.scopes.split(/[\s,]+/).filter(Boolean) } } : {});
+  const checkIdp = async () => {
+    setChecked(null);
+    setErrors([]);
+    try {
+      const body = authConfig().auth;
+      const r = await api<{ keys: number }>("/trigger-services/check-auth", { method: "POST", body });
+      setChecked(t("trigger.auth.checked", { count: r.keys }));
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    }
+  };
+  const rabbitConfig = () => ({ url: rabbit.url.trim(), queue: rabbit.queue.trim(), exchange: rabbit.exchange.trim(), routing_key: rabbit.routing_key.trim(), prefetch: Number(rabbit.prefetch) || 10, ...(rabbit.credential_id ? { credential_id: rabbit.credential_id } : {}) });
+  const folder = params.get("folder") ?? audit?.folder_id ?? null;
+  const back = folder ? `${BASE}?folder=${folder}` : BASE;
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim(), process_id: processId, params: cleanParams(schedParams) } : authConfig();
+      if (editing) {
+        await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: eventName, enabled, config } });
+        navigate(back, { replace: true });
+      } else {
+        const created = await api<{ id: string; hook_path: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: eventName, enabled, config } });
+        if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+        // token webhooka widać tylko raz — osobny ekran z adresem
+        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path } });
+      }
+    } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
+      setErrors([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    try {
+      await api(`/trigger-services/${serviceId}`, { method: "DELETE" });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+      setDeleting(false);
+    }
+  };
+  const field = (path: string) => issues.find((i) => i.path === path)?.message;
+
+  return (
+    <>
+      <FormPage
+        title={editing ? name || "…" : t("trigger.new")}
+        audit={audit ?? undefined}
+        crumbs={[{ label: t("nav.triggers"), to: BASE }]}
+        cancelTo={back}
+        onSubmit={submit}
+        busy={busy}
+        errors={errors}
+        below={
+          editing && audit ? (
+            <div className="space-y-4">
+              {!scheduled(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind)} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
+              <RelatedList
+              label={t("trigger.used_by")}
+              detailLabel={t(scheduled(kind) ? "trigger.schedule.cron" : "trigger.event")}
+              items={processes.map((p) => ({ id: p.id, name: p.name, kind: t("related.kind.process"), detail: scheduled(kind) ? cron : eventName, to: `/processes/${p.id}` }))}
+              />
+            </div>
+          ) : undefined
+        }
+        extraActions={
+          editing ? (
+            <>
+              {hasAddress(kind) && (
+                <LinkButton to={`${BASE}/${serviceId}/test`} variant="ghost">
+                  <Send size={14} aria-hidden />
+                  {t("trigger.test")}
+                </LinkButton>
+              )}
+              <LinkButton to={`${BASE}/${serviceId}/events`} variant="ghost">
+                <ListOrdered size={14} aria-hidden />
+                {t(scheduled(kind) ? "trigger.schedule.log" : "trigger.events")}
+              </LinkButton>
+              <Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
+                <Trash2 size={14} aria-hidden />
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {editing && listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
+        {editing && scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
+        {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
+        {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
+        <InputField label={t("trigger.name")} value={name} onChange={setName} required error={field("name")} />
+        {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
+        {!editing && <Segmented<TriggerKind> label={t("trigger.kind")} value={kind} onChange={setKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }]} />}
+        {scheduled(kind) ? (
+          <>
+            <CronField value={cron} onChange={setCron} error={field("config.cron")} />
+            <ScheduleProcess processId={processId} onProcess={setProcessId} params={schedParams} onParams={setSchedParams} />
+          </>
+        ) : (
+          <>
+            <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />
+            <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>
+          </>
+        )}
+        {kind === "kafka" && (
+          <>
+            <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />
+            <InputField label={t("trigger.kafka.topic")} value={cfg.topic} onChange={(v) => setCfg({ ...cfg, topic: v })} required />
+            <InputField label={t("trigger.kafka.group")} value={cfg.group_id} onChange={(v) => setCfg({ ...cfg, group_id: v })} required />
+            <CredentialChoice creds={brokerCreds} value={sec.credential_id} onChange={(v) => setSec({ ...sec, credential_id: v })} />
+            {loginCred && (
+              <Segmented<string>
+                label={t("trigger.kafka.mechanism")}
+                value={sec.sasl_mechanism}
+                onChange={(v) => setSec({ ...sec, sasl_mechanism: v })}
+                options={[
+                  { value: "PLAIN", label: "PLAIN" },
+                  { value: "SCRAM-SHA-256", label: "SCRAM-SHA-256" },
+                  { value: "SCRAM-SHA-512", label: "SCRAM-SHA-512" },
+                ]}
+              />
+            )}
+            <Switch label={t("trigger.kafka.tls")} checked={sec.tls} onChange={(v) => setSec({ ...sec, tls: v })} />
+            {sec.tls && <TextArea label={t("trigger.kafka.ca")} value={sec.ca_pem} onChange={(v) => setSec({ ...sec, ca_pem: v })} rows={4} mono placeholder="-----BEGIN CERTIFICATE-----" />}
+          </>
+        )}
+        {kind === "rabbitmq" && (
+          <>
+            <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
+            <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
+            <CredentialChoice creds={brokerCreds} value={rabbit.credential_id} onChange={(v) => setRabbit({ ...rabbit, credential_id: v })} />
+            <details className="rounded-md border border-border" open={Boolean(rabbit.exchange || rabbit.routing_key)}>
+              <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("trigger.rabbit.binding")}</summary>
+              <div className="grid gap-3 p-3 sm:grid-cols-3">
+                <InputField label={t("trigger.rabbit.exchange")} value={rabbit.exchange} onChange={(v) => setRabbit({ ...rabbit, exchange: v })} />
+                <InputField label={t("trigger.rabbit.routing_key")} value={rabbit.routing_key} onChange={(v) => setRabbit({ ...rabbit, routing_key: v })} />
+                <InputField label={t("trigger.rabbit.prefetch")} type="number" value={rabbit.prefetch} onChange={(v) => setRabbit({ ...rabbit, prefetch: v })} />
+              </div>
+            </details>
+          </>
+        )}
+        {hasAddress(kind) && (
+          <>
+            <Segmented<AuthMode>
+              label={t("trigger.auth")}
+              value={authMode}
+              onChange={setAuthMode}
+              options={[
+                { value: "token", label: t("trigger.auth.token") },
+                { value: "oauth_external", label: t("trigger.auth.oauth_external") },
+                { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
+              ]}
+            />
+            {authMode === "oauth_external" && (
+              <>
+                <InputField label={t("trigger.auth.issuer")} value={oauth.issuer} onChange={(v) => setOauth({ ...oauth, issuer: v })} required placeholder="https://idp.firma.pl/realms/abpm" />
+                <InputField label={t("trigger.auth.audience")} value={oauth.audience} onChange={(v) => setOauth({ ...oauth, audience: v })} required />
+                <InputField label={t("trigger.auth.jwks")} value={oauth.jwks_url} onChange={(v) => setOauth({ ...oauth, jwks_url: v })} placeholder={t("trigger.auth.jwks_placeholder")} />
+                <InputField label={t("trigger.auth.scopes")} value={oauth.scopes} onChange={(v) => setOauth({ ...oauth, scopes: v })} placeholder="events:write" />
+                <div className="flex items-center gap-3">
+                  <Button onClick={() => void checkIdp()}>{t("trigger.auth.check")}</Button>
+                  {checked && <span className="text-xs text-success">{checked}</span>}
+                </div>
+                <p className="text-xs text-muted">{t("trigger.auth.hint")}</p>
+              </>
+            )}
+          </>
+        )}
+        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} />}
+        {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
+      </FormPage>
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </>
+  );
+}
+
+interface OAuthClient {
+  id: string;
+  name: string;
+  client_id: string;
+  last_used_at: string | null;
+}
+
+/** Klienci OAuth usługi (ABPM jako serwer): lista, dodanie z sekretem widocznym raz, usunięcie. */
+function OAuthClients({ serviceId }: { serviceId: string }) {
+  const t = useT();
+  const [items, setItems] = useState<OAuthClient[]>([]);
+  const [name, setName] = useState("");
+  const [fresh, setFresh] = useState<{ client_id: string; client_secret: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<OAuthClient | null>(null);
+  const load = useCallback(
+    () =>
+      api<{ items: OAuthClient[] }>(`/trigger-services/${serviceId}/clients`).then(
+        (r) => setItems(r.items),
+        (e: unknown) => setError(humanMessage(e)),
+      ),
+    [serviceId],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const add = async () => {
+    setError(null);
+    try {
+      const c = await api<{ client_id: string; client_secret: string }>(`/trigger-services/${serviceId}/clients`, { method: "POST", body: { name } });
+      setFresh(c);
+      setName("");
+      await load();
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+  const remove = async () => {
+    if (!removing) return;
+    try {
+      await api(`/trigger-services/${serviceId}/clients/${removing.id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+    setRemoving(null);
+  };
+  const tokenUrl = `${window.location.origin}/api/oauth/token`;
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-surface p-3">
+      <h3 className="text-sm font-medium">{t("trigger.clients")}</h3>
+      {error && <p className="text-xs text-danger">{error}</p>}
+      {fresh && (
+        <div role="status" className="space-y-1 rounded-md border border-border bg-raised p-2 text-xs">
+          <p>{t("trigger.clients.once")}</p>
+          <p className="break-all font-mono">client_id: {fresh.client_id}</p>
+          <p className="break-all font-mono">client_secret: {fresh.client_secret}</p>
+        </div>
+      )}
+      {items.length === 0 ? (
+        <p className="text-xs text-muted">{t("trigger.clients.empty")}</p>
+      ) : (
+        <ul aria-label={t("trigger.clients")} className="divide-y divide-border text-sm">
+          {items.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2 py-1.5">
+              <span className="min-w-0">
+                <span className="block truncate">{c.name}</span>
+                <span className="block truncate font-mono text-xs text-muted">{c.client_id}</span>
+              </span>
+              <span className="shrink-0 text-xs text-muted">{c.last_used_at ? formatTime(c.last_used_at) : t("trigger.clients.unused")}</span>
+              <Button variant="ghost" aria-label={t("trigger.clients.delete", { name: c.name })} onClick={() => setRemoving(c)}>
+                <Trash2 size={14} aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <InputField label={t("trigger.clients.name")} value={name} onChange={setName} />
+        </div>
+        <Button onClick={() => void add()} disabled={!name.trim()}>
+          {t("trigger.clients.add")}
+        </Button>
+      </div>
+      <p className="text-xs text-muted">{t("trigger.clients.usage", { url: tokenUrl })}</p>
+      <ConfirmDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} title={t("trigger.clients.delete_title")} message={t("trigger.clients.delete_confirm", { name: removing?.name ?? "" })} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </div>
+  );
+}
+
+/** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
+function WebhookToken({ serviceId, oauth, soap }: { serviceId: string; oauth: boolean; soap: boolean }) {
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const [path, setPath] = useState<string | null | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    api<{ hook_path: string | null }>(`/trigger-services/${serviceId}/token`).then(
+      (r) => setPath(r.hook_path),
+      (e: unknown) => setError(humanMessage(e)),
+    );
+  }, [serviceId]);
+  const rotate = async () => {
+    try {
+      const r = await api<{ hook_path: string }>(`/trigger-services/${serviceId}/token`, { method: "POST" });
+      setPath(r.hook_path);
+      setCopied(false);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+  const url = path ? `${window.location.origin}${path}` : "";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {error && <p className="text-xs text-danger">{error}</p>}
+      {path ? (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="hook-url" className="text-sm text-muted">
+            {t(soap ? "trigger.soap_url" : "trigger.hook_url")}
+          </label>
+          <div className="flex gap-2">
+            <input id="hook-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
+            <Button onClick={() => void copy()}>{copied ? t("trigger.copied") : t("trigger.copy")}</Button>
+          </div>
+          <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
+        </div>
+      ) : (
+        path === null && <p className="text-xs text-muted">{t("trigger.hook_legacy")}</p>
+      )}
+      <Button onClick={() => void rotate()}>{t("trigger.rotate")}</Button>
+      <p className="text-xs text-muted">{t("trigger.rotate_hint")}</p>
+    </div>
+  );
+}
+
+/** Adres webhooka (`/config/triggers/:id/hook`) — token widać tylko tutaj, zaraz po utworzeniu albo rotacji. */
+export function TriggerHookPage() {
+  const t = useT();
+  const { serviceId = "" } = useParams();
+  const { state } = useLocation() as { state: { hookPath?: string } | null };
+  const [copied, setCopied] = useState(false);
+  const [stored, setStored] = useState<string | null>(null);
+  useEffect(() => {
+    if (state?.hookPath) return;
+    api<{ hook_path: string | null }>(`/trigger-services/${serviceId}/token`).then(
+      (r) => setStored(r.hook_path),
+      () => setStored(null),
+    );
+  }, [serviceId, state?.hookPath]);
+  const path = state?.hookPath ?? stored;
+  const soap = Boolean(path?.startsWith("/api/soap/"));
+  const url = path ? `${window.location.origin}${path}` : "";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <Page title={t(soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>
+      {path ? (
+        <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+          <p className="text-sm">{t("trigger.hook_once")}</p>
+          <input readOnly aria-label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} value={url} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
+          <Button onClick={() => void copy()}>{copied ? t("trigger.copied") : t("trigger.copy")}</Button>
+          <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
+        </div>
+      ) : (
+        <Alert>{t("trigger.hook_gone")}</Alert>
+      )}
+    </Page>
+  );
+}
+
+/** Testowe zdarzenie (`/config/triggers/:id/test`): body JSON wysyłane tą samą drogą co prawdziwy webhook. */
+export function TriggerTestPage() {
+  const t = useT();
+  const { serviceId = "" } = useParams();
+  const [body, setBody] = useState("");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ event_id: string; duplicate: boolean } | null>(null);
+  const [event, setEvent] = useState<TriggerEvent | null>(null);
+
+  const load = useCallback(
+    (eventId: string) =>
+      api<{ items: TriggerEvent[] }>(`/trigger-services/${serviceId}/events`).then(
+        (r) => setEvent(r.items.find((e) => e.id === eventId) ?? null),
+        () => undefined,
+      ),
+    [serviceId],
+  );
+  useEffect(() => {
+    if (!sent) return;
+    void load(sent.event_id);
+    const timer = setInterval(() => void load(sent.event_id), 2000);
+    return () => clearInterval(timer);
+  }, [sent, load]);
+
+  const send = async () => {
+    setError(null);
+    let payload: unknown;
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      setError(t("trigger.test.bad_json"));
+      return;
+    }
+    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+      setError(t("trigger.test.bad_json"));
+      return;
+    }
+    setBusy(true);
+    setEvent(null);
+    try {
+      setSent(await api<{ event_id: string; duplicate: boolean }>(`/trigger-services/${serviceId}/test-event`, { method: "POST", body: { payload, idempotency_key: key.trim() || null } }));
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page
+      title={t("trigger.test")}
+      crumbs={[{ label: t("nav.triggers"), to: BASE }, { label: t("trigger.back"), to: `${BASE}/${serviceId}` }]}
+      actions={
+        <Button variant="primary" onClick={() => void send()} disabled={busy}>
+          <Send size={14} aria-hidden />
+          {t("trigger.test.send")}
+        </Button>
+      }
+    >
+      {error && <Alert>{error}</Alert>}
+      <TextArea label={t("trigger.test.body")} value={body} onChange={setBody} rows={18} mono placeholder={"{\n  \"klucz\": \"wartość\"\n}"} />
+      <InputField label={t("trigger.test.key")} value={key} onChange={setKey} />
+      {sent && (
+        <div role="status" className="space-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+          <p>{sent.duplicate ? t("trigger.test.duplicate") : t("trigger.test.accepted")}</p>
+          {event && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className={STATUS_LOOK[event.status].tone}>{t(`trigger.status.${event.status}`)}</span>
+              {event.runs.map((id) => (
+                <Link key={id} to={`/runs/${id}`} className="link">
+                  {t("trigger.run")}
+                </Link>
+              ))}
+              {event.error && <span className="text-danger">{event.error}</span>}
+            </div>
+          )}
+        </div>
+      )}
+    </Page>
+  );
+}

@@ -1,0 +1,164 @@
+import { Check, X } from "lucide-react";
+import { useState } from "react";
+import { Button, FormErrorSummary, TextArea } from "@/modules/design_system";
+import { FormFill, toPayload, withPrefill, type Values } from "@/modules/forms";
+import { api, ApiError, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { Markdown } from "@/shared/markdown";
+import { changedOnly, initialEdits, ObjectFormTask, type ObjectEdits, type ObjectFormPayload } from "./ObjectFormTask";
+import { isRepair, RepairTask } from "./RepairTask";
+import type { CompleteBody, HumanTask } from "./runsApi";
+
+/**
+ * Odpowiedź człowieka na zadanie procesu: pytanie agenta (tekst), akceptacja wyniku (zaakceptuj / odrzuć z uwagami)
+ * albo zadanie manualne (formularz). Po sukcesie woła `onDone` — widok odświeża się i pokazuje dalszy ciąg.
+ */
+export function TaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }) {
+  return isRepair(task) ? <RepairTask task={task} onDone={onDone} /> : <PlainTaskForm task={task} onDone={onDone} />;
+}
+
+function PlainTaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const elements = (task.form?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.type === "object");
+  const payloadOf = (key: string) => task.prefill?.[key] as ObjectFormPayload | undefined;
+  const [values, setValues] = useState<Values>(() => (task.form ? withPrefill(task.form, task.prefill) : {}));
+  const [edits, setEdits] = useState<Record<string, ObjectEdits>>(() =>
+    Object.fromEntries(
+      elements.flatMap((f) => {
+        const payload = payloadOf(f.key);
+        return payload ? [[f.key, initialEdits(payload)]] : [];
+      }),
+    ),
+  );
+  const objectChanges = () =>
+    Object.fromEntries(
+      elements.flatMap((f) => {
+        const payload = payloadOf(f.key);
+        return payload ? [[f.key, changedOnly(payload, edits[f.key] ?? {})]] : [];
+      }),
+    );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [messages, setMessages] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const send = async (body: CompleteBody) => {
+    setBusy(true);
+    setErrors({});
+    setMessages([]);
+    try {
+      await api(`/tasks/${task.id}/complete`, { method: "POST", body });
+      onDone();
+    } catch (e) {
+      if (e instanceof ApiError && e.issues.length) {
+        const byField: Record<string, string> = {};
+        const rest: string[] = [];
+        for (const i of e.issues) {
+          const field = (i.params as { field?: string } | undefined)?.field;
+          if (field) byField[field] = i.message.replace(/^[^:]+:\s*/, "");
+          else rest.push(i.message);
+        }
+        setErrors(byField);
+        setMessages(rest);
+      } else setMessages([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (task.kind === "review" && task.form) {
+    const form = task.form;
+    const canReject = task.allow_reject !== false;
+    const locked = new Set((form.sections ?? []).flatMap((s) => s.fields.filter((f) => f.editable === false).map((f) => f.key)));
+    return (
+      <div className="space-y-4">
+        {task.body && <Markdown text={task.body} />}
+        <FormFill form={form} values={values} onChange={setValues} errors={errors} label={t("task.form")} readOnly={!!form.read_only} lockedKeys={locked} undecided={task.undecided ?? []} decisionLabel={t("form.needs_decision")} />
+        {canReject && <TextArea label={t("task.reject_notes")} value={text} onChange={setText} rows={2} error={errors.text} />}
+        <FormErrorSummary messages={messages} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" busy={busy} onClick={() => void send({ decision: "approve", values: toPayload(form, values) })}>
+            <Check size={14} aria-hidden />
+            {t(canReject ? "task.accept_data" : "task.next")}
+          </Button>
+          {canReject && (
+            <Button busy={busy} onClick={() => void send({ decision: "reject", text, values: toPayload(form, values) })}>
+              <X size={14} aria-hidden />
+              {t("task.reject_data")}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (task.kind === "manual" && task.form) {
+    const manualForm = task.form;
+    return (
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send({ values: { ...toPayload(manualForm, values), ...objectChanges() } });
+        }}
+        className="space-y-4"
+      >
+        {task.body && <Markdown text={task.body} />}
+        <FormFill
+          form={task.form}
+          values={values}
+          onChange={setValues}
+          errors={errors}
+          label={t("task.form")}
+          renderObject={(f) => {
+            const payload = payloadOf(f.key);
+            return payload ? <ObjectFormTask payload={payload} title={f.label} edits={edits[f.key] ?? {}} onChange={(v) => setEdits({ ...edits, [f.key]: v })} /> : null;
+          }}
+        />
+        <FormErrorSummary messages={messages} />
+        <Button type="submit" variant="primary" busy={busy}>
+          <Check size={14} aria-hidden />
+          {t("task.send")}
+        </Button>
+      </form>
+    );
+  }
+
+  if (task.kind === "approval") {
+    return (
+      <div className="space-y-3">
+        <Markdown text={task.body} />
+        <TextArea label={task.final ? t("task.notes_optional") : t("task.notes")} value={text} onChange={setText} rows={3} error={errors.text} />
+        <FormErrorSummary messages={messages} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" busy={busy} onClick={() => void send({ decision: "approve", text })}>
+            <Check size={14} aria-hidden />
+            {task.final ? t("task.accept_last") : t("task.accept")}
+          </Button>
+          <Button busy={busy} onClick={() => void send({ decision: "reject", text })}>
+            <X size={14} aria-hidden />
+            {task.final ? t("task.stop") : t("task.reject")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send({ text });
+      }}
+      className="space-y-3"
+    >
+      <Markdown text={task.body} />
+      <TextArea label={t("task.answer")} value={text} onChange={setText} rows={3} />
+      <FormErrorSummary messages={messages} />
+      <Button type="submit" variant="primary" busy={busy}>
+        {t("task.reply")}
+      </Button>
+    </form>
+  );
+}

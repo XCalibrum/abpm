@@ -1,0 +1,76 @@
+/** Klient API: jednolity format błędów (komunikat ludzki + lista problemów). Źródło: xbpm `shared/api.ts`. */
+
+import { hasKey, t } from "./i18n";
+
+export interface ApiIssue {
+  code: string;
+  message: string;
+  path: string;
+  params?: Record<string, unknown>;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly issues: ApiIssue[];
+  readonly technical?: string;
+
+  constructor(status: number, code: string, message: string, issues: ApiIssue[] = [], technical?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.issues = issues;
+    this.technical = technical;
+  }
+}
+
+/** Zdarzenie okna: serwer odpowiedział 401 `auth.required` (brak albo koniec sesji). */
+export const UNAUTHORIZED_EVENT = "abpm:unauthorized";
+
+export interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+/** Komunikat dla człowieka: z serwera albo z klucza i18n (np. `errors.network`). */
+export function humanMessage(err: unknown): string {
+  if (err instanceof Error) return hasKey(err.message) ? t(err.message) : err.message;
+  return t("errors.generic");
+}
+
+export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
+  const headers: Record<string, string> = { Accept: "application/json" };
+  let body: BodyInit | undefined;
+  if (opts.body instanceof FormData) body = opts.body;
+  else if (opts.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(opts.body);
+  }
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { method: opts.method ?? "GET", headers, body, signal: opts.signal });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    throw new ApiError(0, "network", "errors.network");
+  }
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    // brak JSON-a z błędem = nie odpowiada nasze API (np. proxy deweloperskie przy zatrzymanym serwerze)
+    if (data === null && (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504)) {
+      throw new ApiError(res.status, "network", "errors.network");
+    }
+    const e = (data as { error?: Partial<ApiError> & { issues?: ApiIssue[] } } | null)?.error;
+    // sesja wygasła albo jej brak: shell pokazuje logowanie (samo logowanie błędne zostaje błędem formularza)
+    if (res.status === 401 && e?.code === "auth.required" && path !== "/auth/login") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw new ApiError(res.status, e?.code ?? "http_error", e?.message ?? "errors.generic", e?.issues ?? [], e?.technical);
+  }
+  return data as T;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}

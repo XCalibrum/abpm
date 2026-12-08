@@ -1,0 +1,37 @@
+# Changelog: objects (F11)
+
+## 0.10.0 — 2026-12-07
+- `RecordFields`: tryb tylko do odczytu.
+
+## 0.9.0 — 2026-11-30
+- Edytor obiektu: sekcje jako boxy z kolumnami (przyciski - i +), dodawanie, usuwanie i przeciąganie sekcji, pola przeciągane między sekcjami i w sekcji. Formularz rekordu (nowy i edycja) w tym układzie (`layout.ts`, `layoutOf`).
+
+## 0.8.0 — 2026-11-28
+- Przełącznik „Poufne” w oknie pola obiektu: wyłącza „Unikalne” i „Filtrowalne” (z wyjaśnieniem), niedostępny dla pliku i odwołania.
+
+## 0.7.0 — 2026-11-26
+- `RecordFields` i `useRefOptions` (`RecordFields.tsx`): kontrolki rekordu (z polem Plik i Odwołanie) wspólne dla formularza rekordu i zadań, `formFor` przeniesiony tam.
+
+## 0.6.0 — 2026-11-26
+- Lista rekordów: filtr przez `FilterBuilder` (dowolne pola, grupy I/LUB), szukanie dokłada warunek do drzewa.
+
+## 0.6.0 — 2026-11-26
+- Typ pola „Plik”. Tabela rekordów pokazuje miniaturę obrazu (klik otwiera plik), inne pliki jako nazwę z ikoną. Formularz rekordu: podgląd, „Wybierz plik” (wysyłka do `POST /api/files`), „Usuń plik”.
+
+## 0.5.0 — 2026-11-24
+- Edytor obiektu: stan szkicu, Opublikuj, Odrzuć zmiany, historia z przywracaniem; widok danych używa opublikowanych pól; znacznik wersji na kafelku.
+
+## 0.5.0 — 2026-11-24
+- Edytor opcji wyboru: etykieta pierwsza, klucz generowany z niej (podgląd), lista opcji zamiast pola z przecinkami; widok danych pokazuje etykiety.
+
+## 0.4.0 — 2026-11-24
+- Widok obiektu: pola w sekcjach, dodawanie i edycja pola w oknie, zmiana nazwy sekcji, kolejność i sekcja przeciąganiem.
+
+## 0.3.0 — 2026-11-24
+- Importuj i Eksport definicji obiektu.
+
+## 0.2.0
+- Widok danych obiektu: tabela rekordów z filtrem po polach filtrowalnych, dodawanie i edycja rekordu (`FormFill`), usuwanie, eksport CSV.
+
+## 0.1.0
+- Konfiguracja → Obiekty: lista kafelków i edytor pól (typ, wymagane, unikalne, filtrowalne, opcje wyboru).

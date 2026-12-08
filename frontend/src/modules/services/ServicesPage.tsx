@@ -1,0 +1,74 @@
+import { Globe, KeyRound, Plug, Wrench } from "lucide-react";
+import { FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { api, type Page } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { hostOf, type ServiceItem } from "./servicesApi";
+
+export const SERVICES = "/config/services";
+
+export function ServicesPage() {
+  const t = useT();
+  return (
+    <FolderView<ServiceItem>
+      base={SERVICES}
+      scope="services"
+      transfer="service"
+      visibility={false}
+      title={t("nav.services")}
+      emptyIcon={Plug}
+      emptyText={t("empty.services")}
+      searchLabel={t("svc.search")}
+      newItem={{ to: `${SERVICES}/new`, label: t("svc.add") }}
+      fetchItems={() => api<Page<ServiceItem>>("/services?limit=100").then((r) => r.items)}
+      idOf={(s) => s.id}
+      nameOf={(s) => s.name}
+      folderOf={(s) => s.folder_id}
+      metaPath={(s) => `/services/${s.id}`}
+      renderTile={(s, { dnd, reload, fail }) => (
+        <Tile
+          to={`${SERVICES}/${s.id}`}
+          mark={<TileIcon icon={Plug} of={{ kind: "service", id: s.id }} />}
+          title={s.name}
+          subtitle={hostOf(s.base_url)}
+          dnd={dnd}
+          audit={s}
+          actionCount={2}
+          action={<TileActions editTo={`${SERVICES}/${s.id}`} name={s.name} deletePath={`/services/${s.id}`} deleteTitle={t("svc.delete_title")} deleteMessage={t("svc.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          meta={[
+            <EnvironmentBadge key="env" environment={s.settings.mock ? "local" : s.settings.active_environment} />,
+            <>
+              <Wrench size={12} aria-hidden />
+              {t("svc.op_count", { count: s.enabled_count })}
+            </>,
+            s.credential_id ? (
+              <>
+                <KeyRound size={12} aria-hidden />
+                {t("svc.has_credential")}
+              </>
+            ) : (
+              <>
+                <Globe size={12} aria-hidden />
+                {t("svc.cred.none")}
+              </>
+            ),
+          ]}
+        />
+      )}
+    />
+  );
+}
+
+const BADGE = {
+  local: "border-border bg-raised text-muted",
+  test: "border-warning/50 bg-warning/10 text-warning",
+  production: "border-danger bg-danger text-bg",
+};
+
+function EnvironmentBadge({ environment }: { environment: "local" | "test" | "production" }) {
+  const t = useT();
+  return (
+    <span data-environment={environment} className={`rounded border px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide ${BADGE[environment]}`}>
+      {t(`svc.environment.${environment}`)}
+    </span>
+  );
+}

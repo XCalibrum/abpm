@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import json
+
+import httpx
+from sqlalchemy import select
+
+from app.core.outbound import HttpFactory
+from modules import identity, mcp_gateway
+from modules.audit import AuditLog
+
+TOOLS = [
+    "builder_create_service",
+    "builder_add_operation",
+    "builder_update_operation",
+    "builder_test_service",
+    "builder_list_credentials",
+]
+OPENAPI = {
+    "openapi": "3.0.0",
+    "info": {"title": "NBP"},
+    "servers": [{"url": "https://api.nbp.example/api"}],
+    "paths": {
+        "/rates/{table}": {
+            "get": {
+                "operationId": "getRates",
+                "parameters": [{"name": "table", "in": "path", "required": True}],
+            }
+        }
+    },
+}
+RATES = {
+    "method": "GET",
+    "path": "/rates/{table}",
+    "params": [{"name": "table", "location": "path", "required": True}],
+    "read_only": True,
+}
+
+
+def rpc(tool, **arguments):
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": arguments},
+    }
+
+
+async def _headers(container, user_id):
+    async with container.db.sessionmaker() as s:
+        token = await mcp_gateway.issue(
+            s, tools=[], builtins=TOOLS, run_id="run-b2", agent_id="agent-b2", user_id=user_id
+        )
+        await s.commit()
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def _call(client, h, tool, **arguments):
+    r = (await client.post("/api/mcp", json=rpc(tool, **arguments), headers=h)).json()["result"]
+    return r["isError"], r["content"][0]["text"]
+
+
+async def _admin(container, client):
+    await client.get("/api/services")  # tworzy użytkownika-administratora
+    async with container.db.sessionmaker() as s:
+        return (await identity.resolve_principal(s)).user_id
+
+
+async def test_create_from_openapi_and_manual_with_operations(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(client, h, "builder_create_service", openapi_text=json.dumps(OPENAPI))
+    assert not err, text
+    first = json.loads(text)
+    assert first["operations"] == ["get_rates"]
+
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_service",
+        name="Ręczna",
+        base_url="https://api.reczna.example",
+        operations={"get_rates": RATES},
+    )
+    assert not err, text
+    manual = json.loads(text)
+    assert manual["operations"] == ["get_rates"]
+
+    err, text = await _call(
+        client,
+        h,
+        "builder_add_operation",
+        service_id=manual["id"],
+        name="get_one",
+        operation={**RATES, "path": "/one/{table}"},
+    )
+    assert not err, text
+    err, text = await _call(
+        client,
+        h,
+        "builder_update_operation",
+        service_id=manual["id"],
+        name="get_one",
+        operation={**RATES, "path": "/uno/{table}", "title": "Jeden"},
+    )
+    assert not err, text
+    svc = (await client.get(f"/api/services/{manual['id']}")).json()
+    assert {o["name"]: o["path"] for o in svc["operations"]}["get_one"] == "/uno/{table}"
+
+    async with container.db.sessionmaker() as s:
+        actions = {
+            (a.action, a.actor_type, a.run_id)
+            for a in await s.scalars(select(AuditLog).where(AuditLog.run_id == "run-b2"))
+        }
+    assert ("builder.service.create", "agent", "run-b2") in actions
+    assert ("builder.service.operation_update", "agent", "run-b2") in actions
+
+
+async def test_validation_errors_come_back_with_field_paths(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_service",
+        name="Zła",
+        base_url="https://x.example",
+        operations={"op": {**RATES, "path": "/a/{brak}", "params": []}},
+    )
+    assert err
+    assert "brak" in text
+    # nic nie zostalo zapisane
+    assert (await client.get("/api/services")).json()["items"] == []
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_service",
+        name="Zła2",
+        base_url="https://x.example",
+        operations={"op": {"methode": "GET"}},
+    )
+    assert err and "methode" in text
+
+
+async def test_ssrf_unknown_credential_and_permissions(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client, h, "builder_create_service", openapi_url="http://127.0.0.1:9/spec.json"
+    )
+    assert err
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_service",
+        name="Z",
+        base_url="https://x.example",
+        credential_id="nie-ma",
+    )
+    assert err and "Dostępne" in text
+
+    async with container.db.sessionmaker() as s:
+        executor = identity.User(username="wykonawca3", display_name="W")
+        s.add(executor)
+        await s.flush()
+        s.add(identity.UserRole(user_id=executor.id, role="executor"))
+        await s.commit()
+    h2 = await _headers(container, executor.id)
+    for name, args in [
+        ("builder_create_service", {"name": "Z", "base_url": "https://x.example"}),
+        ("builder_add_operation", {"service_id": "x", "name": "a", "operation": RATES}),
+        ("builder_update_operation", {"service_id": "x", "name": "a", "operation": RATES}),
+        ("builder_test_service", {"service_id": "x", "operation": "a"}),
+    ]:
+        err, text = await _call(client, h2, name, **args)
+        assert err and "service.manage" in text, name
+
+
+async def test_test_service_only_read_only_and_redacted(client, container):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"rate": 4.2, "token": "sk-live-SUPER-SECRET-123"})
+
+    container.services.http = HttpFactory(transport=httpx.MockTransport(handler))
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_service",
+        name="Kursy",
+        base_url="https://api.kursy.example",
+        operations={"read": RATES, "write": {**RATES, "method": "POST", "read_only": False}},
+    )
+    svc = json.loads(text)["id"]
+    err, text = await _call(
+        client, h, "builder_test_service", service_id=svc, operation="read", args={"table": "A"}
+    )
+    assert not err, text
+    assert "4.2" in text and "SUPER-SECRET" not in text
+    err, text = await _call(client, h, "builder_test_service", service_id=svc, operation="write")
+    assert err and "read_only" in text

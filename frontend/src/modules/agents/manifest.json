@@ -1,0 +1,25 @@
+{
+  "id": "F04",
+  "name": "agents",
+  "version": "0.20.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "AgentsPage, AgentCreatePage, AgentPage",
+    "SkillsPage, SkillFormPage, KnowledgePage, KnowledgeFormPage",
+    "AgentAvatar",
+    "Octopus",
+    "AgentSummary (podsumowanie agenta tylko do odczytu)"
+  ],
+  "requires": [
+    "design_system",
+    "shared/live (strumień na żywo: liczniki aktywności, znacznik Pracuje)",
+    "shell (AdvancedOnly)",
+    "sources (pola i indeks źródła wiedzy)",
+    "services (typy katalogu MCP)",
+    "A10 (API /api/agents, /api/skills, /api/knowledge)",
+    "A08 (GET /api/mcp/tools, /api/mcp/servers)",
+    "A05 (GET /api/settings)"
+  ],
+  "tests": "vitest run src/modules/agents"
+}

@@ -1,0 +1,50 @@
+# Polityka prywatności portalu ABPM
+
+Wersja 1.0 z dnia [DATA]
+
+> Informacja z art. 13 RODO. Projekt do weryfikacji przez prawnika.
+
+## Administrator
+
+Administratorem danych osobowych jest Calibrum Sp. z o.o., [adres], NIP [NIP],
+e-mail [ADRES E-MAIL].
+
+## Jakie dane zbieramy
+
+Z Formularza zgłoszenia: nazwa firmy, NIP lub numer VAT-UE, adres, kraj, imię i nazwisko oraz e-mail
+i opcjonalnie telefon osoby kontaktowej, e-mail do faktur, wskazane podmioty powiązane, zgoda na wymienienie firmy
+jako użytkownika ABPM.
+
+Portal nie używa plików cookies analitycznych ani marketingowych. Serwer zapisuje techniczne logi (adres IP, czas
+żądania) wyłącznie w celu ochrony przed nadużyciami i przechowuje je nie dłużej niż 30 dni.
+
+## Cele i podstawy prawne
+
+1. Zawarcie i wykonanie umowy licencyjnej (art. 6 ust. 1 lit. b RODO, a dla danych osoby kontaktowej
+   działającej w imieniu firmy art. 6 ust. 1 lit. f RODO, czyli prawnie uzasadniony interes polegający na
+   kontakcie z kontrahentem).
+2. Wystawianie faktur i prowadzenie rozliczeń wymaganych przepisami podatkowymi (art. 6 ust. 1 lit. c RODO).
+3. Dochodzenie lub obrona roszczeń (art. 6 ust. 1 lit. f RODO).
+4. Wymienienie firmy jako użytkownika ABPM, wyłącznie za zgodą (art. 6 ust. 1 lit. a RODO).
+
+## Okres przechowywania
+
+1. Dane z Formularza są przechowywane na serwerze Portalu tylko do czasu ich pobrania do rejestru
+   Administratora (nie dłużej niż 30 dni), a potem usuwane z Portalu.
+2. W rejestrze Administratora dane są przechowywane przez czas trwania umowy, a następnie do upływu okresu
+   przedawnienia roszczeń i okresu przechowywania dokumentacji podatkowej (5 lat od końca roku podatkowego).
+
+## Odbiorcy
+
+Dostawca hostingu Portalu ([NAZWA DOSTAWCY, np. Hetzner Online GmbH, serwery w UE]) oraz biuro rachunkowe
+i dostawca programu do fakturowania używanego przez Administratora. Dane z Portalu są przechowywane wyłącznie na
+serwerach w Unii Europejskiej i nie są przekazywane poza EOG.
+
+## Prawa
+
+Przysługuje Ci prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia,
+sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie oraz cofnięcia zgody w dowolnym momencie.
+Możesz złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).
+
+Podanie danych jest dobrowolne, ale niezbędne do zawarcia umowy licencyjnej. Dane nie służą do
+zautomatyzowanego podejmowania decyzji ani profilowania.

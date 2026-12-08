@@ -1,0 +1,17 @@
+{
+  "id": "A05",
+  "name": "settings",
+  "version": "0.7.0",
+  "status": "DONE",
+  "source": "adaptacja: xbpm modules/settings (registry, service, router, SystemSetting); nowy claude_cli.py",
+  "provides": [
+    "`REGISTRY`, `SettingDef`, `get_def`, klucze `DEFAULT_MODEL`, `MAX_PARALLEL_RUNS`, `RUN_TIMEOUT_MINUTES`, `CLAUDE_CLI_PATH`, `MODELS`",
+    "`get_value`, `list_items`, `put`",
+    "`locate`, `detect`, `CliStatus`",
+    "encja `SystemSetting`",
+    "API: GET /api/settings, PUT /api/settings/{key} (settings.manage), GET /api/settings/claude-cli"
+  ],
+  "requires": ["A04", "core (db, errors)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/settings"
+}

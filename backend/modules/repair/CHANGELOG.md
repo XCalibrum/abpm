@@ -1,0 +1,16 @@
+# CHANGELOG — A26 repair
+
+## 0.4.1 — 2026-12-02
+- Po odrzuceniu zadania „Wznów proces” poprawka procesu dla startu zdarzenia nadal oferuje „Uruchom” (obok „Zastosuj”). Analiza AI jest widoczna na zatoce jako „Asystent napraw”.
+
+## 0.4.0 — 2026-12-02
+- Poprawki trudniejsze niż operacje asystenta: `escalate`, ustawienie `repair.agent_id`, tryb `agent` (agent budujący zmienia tylko szkic), osobne zadanie z różnicą i publikacją po zatwierdzeniu.
+
+## 0.3.0 — 2026-12-02
+- Narzędzia ABPM (A21 0.27.0) i UI zadań (F07 0.15.0).
+
+## 0.2.0 — 2026-12-02
+- Zadanie `repair_process` (zmiana procesu, tylko dla uprawnienia edycji i publikacji): operacje `trigger_param`, `record_map`, `step_text` sprawdzane przez serwer, zastosowanie do szkicu i publikacja, tryby `run` (wykonaj od nowa), `continue` (kontynuuj przebieg na nowej definicji) i `apply`. Szkic z cudzymi zmianami blokuje zastosowanie.
+
+## 0.1.0 — 2026-12-02
+- Nowy moduł: sprawy naprawy (start ze zdarzenia i błąd w kroku), analiza AI poola systemowego z walidacją po stronie serwera, zadanie „Wznów proces” z pewnością per wartość.

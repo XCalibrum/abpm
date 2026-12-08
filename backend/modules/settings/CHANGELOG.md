@@ -1,0 +1,42 @@
+# CHANGELOG — A05 settings
+
+## 0.11.0 — 2026-12-02
+- Wygląd ośmiornicy per wykonawca: `ui.octopus.<runtime>.accessory` (none, glasses, hat, headphones, bowtie) i `ui.octopus.<runtime>.eyes` (normal, sleepy, star).
+
+## 0.5.0 — 2026-12-02
+- Ustawienie `repair.enabled` (Asystent napraw, domyślnie włączony).
+
+## 0.10.0 — 2026-12-01
+- Asystent AI i AI poola systemowego wybierają wykonawcę i model wprost zamiast agenta: `runtime.assist_runtime` (domyślnie `claude-cli`) i `runtime.assist_model` (domyślnie `haiku`), `processes.system_runtime` (puste = jak Asystent AI) i `processes.system_model`. Pusty model = model domyślny wykonawcy. Usunięte `runtime.assist_agent_id` i `processes.system_agent_id`.
+
+## 0.9.0 — 2026-12-01
+- Ustawienie `processes.system_agent_id` („AI poola systemowego”): agent, którego wykonawca i model prowadzą pracę AI poola systemowego w przebiegu procesu. Puste albo usunięty agent = Asystent AI.
+
+## 0.8.0 — 2026-11-30
+- Ustawienie `runtime.assist_agent_id`: agent, którego wykonawca i model obsługują krótkie zapytania do AI (`complete()`: asystent pól, podpowiedzi). Puste albo usunięty agent = dotychczasowe haiku.
+
+## 0.7.0 — 2026-11-28
+- Ustawienie `objects.embedding_model` (model osadzeń, puste = wyszukiwanie po słowach).
+
+## 0.6.0 — 2026-11-26
+- `GET /api/settings/openhands`: gotowość OpenHands (Python z `backend/.venv-openhands`, zgodne wersje `openhands-sdk` i `openhands-tools`). Nowe ustawienia `runtime.openhands_python` (pusta = venv w backendzie) i `runtime.openhands_max_iterations` (domyślnie 50).
+
+## 0.5.1 — 2026-11-26
+- „Claude CLI nie odpowiada” podaje przyczynę: treść błędu procesu (stderr), wyjątek przy uruchomieniu (np. `PermissionError`) albo przekroczony czas. Wcześniej przyczyna ginęła i nie dało się odróżnić braku instalacji od zablokowanego uruchamiania procesów.
+
+## 0.5.0 — 2026-11-25
+- Ustawienia `runtime.max_delegation_depth` (domyślnie 3) i `runtime.max_delegations_per_run` (domyślnie 20) dla delegacji do sub-agentów.
+
+## 0.4.0 — 2026-11-23
+- Ustawienie `processes.default_error_process_id` (domyślny proces obsługi błędów).
+
+## 0.3.0 — 2026-11-24
+- GitHub Copilot CLI: `copilot_cli.py` (`locate`, `detect`, `list_models` z `copilot help config`), `GET /api/settings/copilot-cli`; logowanie rozpoznawane po tokenie w środowisku albo koncie w `~/.copilot/config.json`.
+- Ustawienia `runtime.copilot_cli_path`, `runtime.copilot_default_model`, `agents.default_runtime`; `SettingDef.exe_names` (nazwy pliku dozwolone dla ścieżki CLI).
+
+## 0.2.0 — 2026-11-24
+- Ustawienie `ui.live_agent_log` (log pracy agenta na żywo na stronie przebiegu).
+
+## 0.1.0 — 2026-11-22
+- Rejestr ustawień z xbpm M77: domyślny model, równoległe uruchomienia, limit czasu, ścieżka CLI.
+- Wykrywanie Claude CLI (`detect`, `GET /api/settings/claude-cli`). Migracja `0002_settings`.

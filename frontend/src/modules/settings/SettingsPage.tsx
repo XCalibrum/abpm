@@ -1,0 +1,162 @@
+import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
+import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
+import { Bot, Cloud, Workflow, Cpu, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Alert, Card, ChoiceField, Page, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
+import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { api } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { useTheme, type ThemePreference } from "@/shared/theme";
+import { KEYS, useSettings } from "./api";
+import { ClaudePane, CopilotPane, OpenAiPane } from "./RuntimeTabs";
+import { AbpmDataCard } from "./AbpmDataCard";
+import { AiModelsCard } from "./AiModelsCard";
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-sm text-muted">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** Domyślny proces obsługi błędów: uruchamia się jako nowy przebieg, gdy krok zawiedzie bez własnej drogi błędu. */
+function ErrorProcessCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
+  const t = useT();
+  const [processes, setProcesses] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    api<{ items: { id: string; name: string }[] }>("/processes").then((r) => setProcesses(r.items), () => setProcesses([]));
+  }, []);
+  return (
+    <Card title={t("settings.error_process")} icon={Workflow}>
+      <ChoiceField label={t("settings.error_process")} value={value} onChange={onChange} choices={[{ value: "", label: t("settings.error_process.none") }, ...processes.map((p) => ({ value: p.id, label: p.name }))]} />
+      {error && <p className="text-xs text-danger">{error}</p>}
+    </Card>
+  );
+}
+
+/** Agent, któremu asystent napraw zleca trudniejsze poprawki procesu (zmienia tylko szkic). */
+function RepairAgentCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
+  const t = useT();
+  const [agents, setAgents] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    api<{ items: { id: string; name: string }[] }>("/agents").then((r) => setAgents(r.items), () => setAgents([]));
+  }, []);
+  return (
+    <Card title={t("settings.repair_agent")} icon={Bot}>
+      <ChoiceField label={t("settings.repair_agent")} value={value} onChange={onChange} choices={[{ value: "", label: t("settings.repair_agent.none") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]} />
+      {error && <p className="text-xs text-danger">{error}</p>}
+    </Card>
+  );
+}
+
+interface Health {
+  status: string;
+  version: string;
+  checks: Record<string, string>;
+}
+
+type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "system";
+const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "system"];
+
+export function SettingsPage() {
+  const t = useT();
+  const { preference, setPreference } = useTheme();
+  const { advanced, setAdvanced } = useAdvancedView();
+  const [octopus, setOctopus] = useState(readOctopusVariant);
+  const [chatSea, setChatSea] = useState(readChatSea);
+  const [liveEffects, setLiveEffects] = useState(readEffects);
+  const { items, loadError, errors, save } = useSettings();
+  const [params, setParams] = useSearchParams();
+  const [health, setHealth] = useState<Health | null>(null);
+  useEffect(() => {
+    api<Health>("/health").then(setHealth, () => setHealth(null));
+  }, []);
+
+  const requested = params.get("tab");
+  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "general";
+  const tabs: TabItem<Tab>[] = [
+    { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
+    { value: "claude", label: t("settings.cli"), icon: Terminal },
+    { value: "copilot", label: t("settings.copilot"), icon: Cpu },
+    { value: "openai", label: t("settings.openai"), icon: Cloud },
+    { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
+    { value: "system", label: t("settings.system"), icon: Server },
+  ];
+
+  const pane = { items, errors, save };
+  const num = (key: string) => String(items[key]?.value ?? "");
+  const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
+
+  return (
+    <Page title={t("nav.settings")}>
+      {loadError && <Alert>{loadError}</Alert>}
+      <Tabs label={t("nav.settings")} value={tab} items={tabs} onChange={(next) => setParams(next === "general" ? {} : { tab: next }, { replace: true })} />
+
+      {tab === "general" && <AiModelsCard {...pane} />}
+
+      {tab === "processes" && (
+        <>
+          <Card title={t("settings.agents")} icon={Bot}>
+            <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />
+            <Switch checked={octopus === "ships"} onChange={(on) => { const v = on ? "ships" : "arms"; saveOctopusVariant(v); setOctopus(v); }} label={t("settings.octopus_ships")} />
+            <Switch checked={chatSea} onChange={(on) => { saveChatSea(on); setChatSea(on); }} label={t("settings.chat_sea")} />
+            <Switch checked={liveEffects} onChange={(on) => { saveEffects(on); setLiveEffects(on); }} label={t("settings.live_effects")} />
+            {errors[KEYS.liveAgentLog] && <p className="text-xs text-danger">{errors[KEYS.liveAgentLog]}</p>}
+            <Switch checked={items[KEYS.repairEnabled]?.value !== false} onChange={(v) => void save(KEYS.repairEnabled, v)} label={t("settings.repair_enabled")} />
+            {errors[KEYS.repairEnabled] && <p className="text-xs text-danger">{errors[KEYS.repairEnabled]}</p>}
+            <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
+            {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}
+            <AdvancedOnly>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField type="number" label={t("settings.max_parallel")} value={num(KEYS.maxParallel)} onCommit={saveInt(KEYS.maxParallel)} error={errors[KEYS.maxParallel]} />
+                <TextField type="number" label={t("settings.timeout")} value={num(KEYS.timeout)} onCommit={saveInt(KEYS.timeout)} error={errors[KEYS.timeout]} />
+              </div>
+            </AdvancedOnly>
+          </Card>
+          <RepairAgentCard value={String(items[KEYS.repairAgent]?.value ?? "")} error={errors[KEYS.repairAgent]} onChange={(id) => void save(KEYS.repairAgent, id)} />
+          <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
+        </>
+      )}
+
+      {tab === "claude" && <ClaudePane {...pane} />}
+      {tab === "copilot" && <CopilotPane {...pane} />}
+      {tab === "openai" && <OpenAiPane {...pane} />}
+
+      {tab === "system" && (
+        <>
+          <Card title={t("settings.look")} icon={Palette}>
+            <Row label={t("settings.theme")}>
+              <Segmented<ThemePreference>
+                label={t("settings.theme")}
+                value={preference}
+                onChange={setPreference}
+                options={[
+                  { value: "light", label: t("theme.light"), icon: Sun },
+                  { value: "dark", label: t("theme.dark"), icon: Moon },
+                  { value: "system", label: t("theme.system"), icon: Monitor },
+                ]}
+              />
+            </Row>
+            <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} />
+          </Card>
+          <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
+          <AdvancedOnly>
+            <Card title={t("settings.system")} icon={Server}>
+              <Row label={t("settings.version")}>
+                <span className="text-sm" data-testid="app-version">
+                  {health?.version ?? "?"}
+                </span>
+              </Row>
+              <Row label={t("settings.database")}>
+                <span className="text-sm">{t(`settings.status.${health?.checks.database ?? "error"}`)}</span>
+              </Row>
+            </Card>
+          </AdvancedOnly>
+        </>
+      )}
+    </Page>
+  );
+}

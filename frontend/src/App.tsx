@@ -1,0 +1,152 @@
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AgentPage } from "@/modules/agents/AgentPage";
+import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
+import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
+import { SourceDocumentPage } from "@/modules/sources";
+import { ChatPage } from "@/modules/chat/ChatPage";
+import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
+import { PoolFormPage } from "@/modules/process_editor/PoolFormPage";
+import { ProcessEditorPage } from "@/modules/process_editor/ProcessEditorPage";
+import { ProcessCreatePage, ProcessesPage } from "@/modules/process_editor/ProcessesPage";
+import { ProcessInputsPage, ProcessPropertiesPage, ProcessStartPage } from "@/modules/process_editor/ProcessFormPages";
+import { LiveDetailPage } from "@/modules/live";
+import { ActivityPage, ResultPage, ResultsPage, RunPage, RunsPage, RunStartPage, TasksPage } from "@/modules/runs";
+import { ProcessHistoryPage, ProcessPublishPage, ProcessVersionPreviewPage } from "@/modules/process_editor/VersionPages";
+import { StepFormPage } from "@/modules/process_editor/StepFormPage";
+import { StepFormBuilderPage } from "@/modules/process_editor/StepFormBuilderPage";
+import { CredentialFormPage, CredentialsPage } from "@/modules/services/CredentialsPage";
+import { McpImportPage } from "@/modules/services/McpImportPage";
+import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
+import { OperationTryPage } from "@/modules/services/OperationTryPage";
+import { ServiceOperationFormPage } from "@/modules/services/ServiceOperationFormPage";
+import { ServiceDetailPage } from "@/modules/services/ServiceDetailPage";
+import { ServicesPage } from "@/modules/services/ServicesPage";
+import { BrokerServicePage } from "@/modules/services/BrokerPages";
+import { ServiceWizardPage } from "@/modules/services/ServiceWizard";
+import { SettingsPage } from "@/modules/settings/SettingsPage";
+import { ResourceVersionPage } from "@/modules/design_system";
+import { PageEditorPage } from "@/modules/pages/PageEditor";
+import { PageViewPage } from "@/modules/pages/PageView";
+import { PagesPage, PageSharePage } from "@/modules/pages/PagesPage";
+import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
+import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
+import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
+import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
+import { AppShell, AuthGate } from "@/modules/shell";
+import { PasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
+import { UsersPage } from "@/modules/users/UsersPage";
+
+/** Dawne adresy Zatoki i Kolejki zadań: teraz widok Dziennika na żywo (parametry, np. `demo=1`, przechodzą dalej). */
+function LogRedirect({ sea }: { sea?: boolean }) {
+  const params = new URLSearchParams(useLocation().search);
+  if (sea || params.get("view") === "live") params.set("view", "sea");
+  else if (params.get("view") === "sea") params.set("view", "list");
+  const query = params.toString();
+  return <Navigate to={query ? `/log?${query}` : "/log"} replace />;
+}
+
+export function App() {
+  return (
+    <AuthGate>
+      <ErrorBoundary>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<Navigate to="/processes" replace />} />
+          <Route path="processes" element={<ProcessesPage />} />
+          <Route path="processes/new" element={<ProcessCreatePage />} />
+          <Route path="processes/:processId" element={<ProcessEditorPage />} />
+          <Route path="processes/:processId/publish" element={<ProcessPublishPage />} />
+          <Route path="processes/:processId/history" element={<ProcessHistoryPage />} />
+          <Route path="processes/:processId/versions/:version" element={<ProcessVersionPreviewPage />} />
+          <Route path="processes/:processId/properties" element={<ProcessPropertiesPage />} />
+          <Route path="processes/:processId/start" element={<ProcessStartPage />} />
+          <Route path="processes/:processId/inputs" element={<ProcessInputsPage />} />
+          <Route path="processes/:processId/pools/:poolId" element={<PoolFormPage />} />
+          <Route path="processes/:processId/steps/:stepId" element={<StepFormPage />} />
+          <Route path="processes/:processId/steps/:stepId/form" element={<StepFormBuilderPage />} />
+          <Route path="runs" element={<RunsPage />} />
+          <Route path="log" element={<ActivityPage />} />
+          <Route path="queue" element={<LogRedirect />} />
+          <Route path="repairs" element={<Navigate to="/runs" replace />} />
+          <Route path="live" element={<LogRedirect sea />} />
+          <Route path="live/run/:runId" element={<LiveDetailPage kind="run" />} />
+          <Route path="live/agent/:agentId" element={<LiveDetailPage kind="agent" />} />
+          <Route path="runs/new" element={<RunStartPage />} />
+          <Route path="runs/:runId" element={<RunPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="tasks/results" element={<ResultsPage />} />
+          <Route path="tasks/results/:resultId" element={<ResultPage />} />
+          <Route path="agents" element={<AgentsPage />} />
+          <Route path="agents/new" element={<AgentCreatePage />} />
+          <Route path="agents/folders/new" element={<FolderFormPage base="/agents" scope="agents" titleKey="nav.agents" />} />
+          <Route path="agents/folders/:folderId" element={<FolderFormPage base="/agents" scope="agents" titleKey="nav.agents" />} />
+          <Route path="processes/folders/new" element={<FolderFormPage base="/processes" scope="processes" titleKey="nav.processes" />} />
+          <Route path="processes/folders/:folderId" element={<FolderFormPage base="/processes" scope="processes" titleKey="nav.processes" />} />
+          <Route path="config/skills/folders/new" element={<FolderFormPage base="/config/skills" scope="skills" titleKey="nav.skills" />} />
+          <Route path="config/skills/folders/:folderId" element={<FolderFormPage base="/config/skills" scope="skills" titleKey="nav.skills" />} />
+          <Route path="config/knowledge/folders/new" element={<FolderFormPage base="/config/knowledge" scope="knowledge" titleKey="nav.knowledge" />} />
+          <Route path="config/knowledge/folders/:folderId" element={<FolderFormPage base="/config/knowledge" scope="knowledge" titleKey="nav.knowledge" />} />
+          <Route path="agents/:agentId" element={<AgentPage />} />
+          <Route path="agents/:agentId/child/new" element={<AgentChildCreatePage />} />
+          <Route path="agents/:agentId/chat" element={<ChatPage />} />
+          <Route path="agents/:agentId/chat/:conversationId" element={<ChatPage />} />
+          <Route path="config/skills" element={<SkillsPage />} />
+          <Route path="config/skills/:skillId" element={<SkillFormPage />} />
+          <Route path="config/knowledge" element={<KnowledgePage />} />
+          <Route path="config/knowledge/:itemId" element={<KnowledgeFormPage />} />
+          <Route path="config/knowledge/:itemId/documents/:docId" element={<SourceDocumentPage />} />
+          <Route path="config/services" element={<ServicesPage />} />
+          <Route path="config/services/folders/new" element={<FolderFormPage base="/config/services" scope="services" titleKey="nav.services" />} />
+          <Route path="config/services/folders/:folderId" element={<FolderFormPage base="/config/services" scope="services" titleKey="nav.services" />} />
+          <Route path="config/credentials/folders/new" element={<FolderFormPage base="/config/credentials" scope="credentials" titleKey="nav.credentials" />} />
+          <Route path="config/credentials/folders/:folderId" element={<FolderFormPage base="/config/credentials" scope="credentials" titleKey="nav.credentials" />} />
+          <Route path="config/mcp/folders/new" element={<FolderFormPage base="/config/mcp" scope="mcp" titleKey="nav.mcp" />} />
+          <Route path="config/mcp/folders/:folderId" element={<FolderFormPage base="/config/mcp" scope="mcp" titleKey="nav.mcp" />} />
+          <Route path="config/services/new" element={<ServiceWizardPage />} />
+          <Route path="config/services/new-broker" element={<BrokerServicePage />} />
+          <Route path="config/services/:serviceId" element={<ServiceDetailPage />} />
+          <Route path="config/services/:serviceId/operations/new" element={<ServiceOperationFormPage />} />
+          <Route path="config/services/:serviceId/operations/:operation/edit" element={<ServiceOperationFormPage />} />
+          <Route path="config/services/:serviceId/operations/:operation" element={<OperationTryPage />} />
+          <Route path="config/credentials" element={<CredentialsPage />} />
+          <Route path="config/credentials/:credentialId" element={<CredentialFormPage />} />
+          <Route path="config/users" element={<UsersPage />} />
+          <Route path="config/users/new" element={<UserCreatePage />} />
+          <Route path="config/users/:userId" element={<UserPage />} />
+          <Route path="account/password" element={<PasswordPage />} />
+          <Route path="pages" element={<PagesPage />} />
+          <Route path="pages/:pageId" element={<PageViewPage />} />
+          <Route path="config/pages" element={<PagesPage config />} />
+          <Route path="config/pages/new" element={<PageEditorPage />} />
+          <Route path="config/pages/:pageId" element={<PageEditorPage />} />
+          <Route path="config/pages/:pageId/share" element={<PageSharePage />} />
+          <Route path="config/objects" element={<ObjectsPage />} />
+          <Route path="config/objects/folders/new" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />
+          <Route path="config/objects/folders/:folderId" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />
+          <Route path="config/pages/folders/new" element={<FolderFormPage base="/config/pages" scope="pages" titleKey="nav.pages_config" />} />
+          <Route path="config/pages/folders/:folderId" element={<FolderFormPage base="/config/pages" scope="pages" titleKey="nav.pages_config" />} />
+          <Route path="config/triggers/folders/new" element={<FolderFormPage base="/config/triggers" scope="triggers" titleKey="nav.triggers" />} />
+          <Route path="config/triggers/folders/:folderId" element={<FolderFormPage base="/config/triggers" scope="triggers" titleKey="nav.triggers" />} />
+          <Route path="config/objects/:objectId/publish" element={<ResourceVersionPage kind="publish" param="objectId" apiPrefix="/objects" uiPrefix="/config/objects" listLabelKey="nav.objects" listTo="/config/objects" />} />
+          <Route path="config/objects/:objectId/history" element={<ResourceVersionPage kind="history" param="objectId" apiPrefix="/objects" uiPrefix="/config/objects" listLabelKey="nav.objects" listTo="/config/objects" />} />
+          <Route path="config/pages/:pageId/publish" element={<ResourceVersionPage kind="publish" param="pageId" apiPrefix="/pages" uiPrefix="/config/pages" listLabelKey="nav.pages_config" listTo="/config/pages" />} />
+          <Route path="config/pages/:pageId/history" element={<ResourceVersionPage kind="history" param="pageId" apiPrefix="/pages" uiPrefix="/config/pages" listLabelKey="nav.pages_config" listTo="/config/pages" />} />
+          <Route path="config/objects/:objectId" element={<ObjectFormPage />} />
+          <Route path="config/objects/:objectId/data" element={<ObjectDataPage />} />
+          <Route path="config/objects/:objectId/data/:recordId" element={<RecordFormPage />} />
+          <Route path="config/triggers" element={<TriggersPage />} />
+          <Route path="config/triggers/:serviceId" element={<TriggerFormPage />} />
+          <Route path="config/triggers/:serviceId/hook" element={<TriggerHookPage />} />
+          <Route path="config/triggers/:serviceId/events" element={<TriggerEventsPage />} />
+          <Route path="config/triggers/:serviceId/test" element={<TriggerTestPage />} />
+          <Route path="config/mcp" element={<McpPage />} />
+          <Route path="config/mcp/import" element={<McpImportPage />} />
+          <Route path="config/mcp/:serverId" element={<McpServerFormPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/processes" replace />} />
+        </Route>
+      </Routes>
+      </ErrorBoundary>
+    </AuthGate>
+  );
+}

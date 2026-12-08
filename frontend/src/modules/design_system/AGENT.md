@@ -1,0 +1,37 @@
+# design_system — wspólne kontrolki UI
+
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
+
+**wersja kontraktu:** 0.11.0 · **Źródło:** kopia — xbpm `modules/design_system` (`Button`,
+`ErrorBoundary`, `ProgressIndicator`, `ConfirmDialog`, `modalLayer`); nowe: `Switch`, `PageHeader`, `EmptyState`, `Segmented`, `TextField`, `InputField`, `TextArea`, `ChoiceList`, `FormPage`, `LinkButton`, `RelatedList`.
+Kolejne kontrolki xbpm (`ModalSearch`, `FormDialog`, `Tabs`, `Toast`, `EdgePanner`…) przenosimy,
+gdy pierwszy moduł ich potrzebuje.
+
+## (a) Cel
+Jedno źródło kontrolek; moduły nie tworzą lokalnych kopii.
+
+## (b) Kontrakt
+**provides:** układ ekranu — `Page` (ta sama szerokość, nagłówek z akcjami w prawym górnym rogu),
+`Card` (sekcja jako karta: ikona, tytuł, akcje sekcji), `CardGrid` (karty w dwóch kolumnach),
+`TileGrid`/`Tile`/`TileIcon`/`TileActions` (lista jako kafelki o identycznych wymiarach, akcja kafelka = ołówek i kosz z potwierdzeniem, metadane do dwóch wierszy, `variant="folder"` odróżnia folder od elementu, `TileIcon of={{ kind, id }}` pokazuje własną ikonę elementu), `IconField` + `ImageCropper` (ikona elementu z obrazu: kadr, powiększenie, obrót, tło, zapis od razu do `/api/icons`), `Alert`, `ToggleList`
+(wybór wielu elementów przełącznikami, możliwość zablokowania pozycji); `Button`, `LinkButton`, `ConfirmDialog` (jedyne okno — potwierdzenie
+usunięcia), `FormPage` (formularz jako podwidok: Anuluj/Zapisz w nagłówku, pola w karcie), `EmptyState`, `ErrorBoundary`, `PageHeader` (ekran z menu: tytuł
+tylko dla czytników; podwidok: `crumbs` + widoczny tytuł), `ProgressIndicator`, `InputField`, `TextArea`, `ChoiceList`,
+`Segmented` (wybór opcji zamiast `<select>`), `Switch`, `TextField` (zapis po wyjściu z pola/Enter; `rows` > 1 — wielowierszowe),
+`RelatedList` (powiązane encje jako linki w osobnej karcie); wspólna klasa `.link` (`index.css`) dla odnośników między elementami: tekst + cienka linia, akcent na najechaniu; `FormPage` może wyświetlić drugorzędną treść pod formularzem przez `below`,
+`RichTextField` (WYSIWYG dla tekstów czytanych przez AI: wyróżnione sekcje, podsekcje,
+listy, formatowanie tekstu i blok kodu; wartość = Markdown, kolory poziomów `--lvl1..3` w `.rich`, `index.css`; Tiptap)
+(`modules/design_system/index.ts`). **requires:** `shared/cn`, `shared/i18n`.
+
+## (c) Jak działa
+1. Kolory wyłącznie z tokenów `index.css` (kontrast pilnuje `src/test/contrast.test.ts`).
+2. Dostępność: role i etykiety (`Switch` = `role="switch"` + `<label>`; `Card` = region nazwany tytułem).
+3. Jeden układ każdego ekranu (AGENT-COMMON §7): `Page` → akcje w nagłówku (główna najbardziej z prawej) →
+   treść jako `TileGrid` (lista), `CardGrid` z `Card` (szczegóły, ustawienia) albo `FormPage` (formularz).
+
+## (d) Granice — czego moduł NIE robi
+- Nie woła API i nie zna logiki modułów.
+
+## (e) Kryteria akceptacji i testy
+- [x] kontrast tokenów WCAG AA; brak poziomego przewijania (testy w `src/test`)
+- Komenda: `cd frontend && npx vitest run src/test`

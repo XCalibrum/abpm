@@ -1,0 +1,52 @@
+# Changelog: pages (F12)
+
+## 0.11.0 — 2026-11-30
+- Lista w „Pracy” nie pokazuje stron bez komponentów. W Konfiguracji strona zostaje, bo tam ją uzupełniasz albo usuwasz.
+
+## 0.10.0 — 2026-11-30
+- Okno właściwości komponentu: typ widać w nagłówku (ikona i nazwa typu), także gdy komponent ma własną nazwę.
+
+## 0.9.0 — 2026-11-30
+- Liczba kolumn sekcji przyciskami - i + w nagłówku sekcji na kanwie, bez strzałek lewo/prawo na komponentach (jest przeciąganie).
+- Rekord: na stronie i od razu na kanwie edytora w sekcjach i kolumnach obiektu, przypis bez „karta klienta 360”.
+
+## 0.8.0 — 2026-11-26
+- Filtr komponentu przez `FilterBuilder` (okno z grupami I/LUB i nawiasami, wartość stała albo parametr filtra strony), zapis jako drzewo.
+
+## 0.7.0 — 2026-11-25
+- Działania wiersza powiązanego rekordu: Wyniki, Przebieg i Ponów (po potwierdzeniu, przechodzi do nowego przebiegu).
+
+## 0.6.0 — 2026-11-25
+- Wiersz powiązanego obiektu z `result_field` ma link „Wyniki” do wyników zadań tego rekordu.
+
+## 0.5.0 — 2026-11-24
+- Edytor strony: stan szkicu, Opublikuj, Odrzuć zmiany, historia z przywracaniem; edytor czyta szkic, widok stron opublikowaną wersję; znacznik wersji na kafelku.
+
+## 0.9.0 — 2026-11-24
+- Builder: przenoszenie całych sekcji przeciąganiem (też na koniec strony), duplikowanie komponentu, strzałki do sąsiedniej kolumny, cofnij i ponów (przyciski oraz Ctrl+Z, Ctrl+Y; zmiany w oknie właściwości to jeden krok).
+
+## 0.8.0 — 2026-11-24
+- Sekcja jako box z kolumnami: każda kolumna to stos komponentów z własnym polem do upuszczania (także pusta), przeciąganie z palety i między kolumnami, kolejność w stosie, „Dodaj sekcję” na dole. Podgląd zachowuje puste kolumny.
+
+## 0.7.0 — 2026-11-24
+- Filtr strony pokazuje etykiety opcji wyboru.
+
+## 0.6.0 — 2026-11-24
+- Pole „Dodaj komponent” na końcu każdej sekcji (upuszczenie z palety, przeniesienie karty albo wybór z listy), także dla pustej sekcji.
+
+## 0.5.0 — 2026-11-24
+- Sekcje z 1 do 4 kolumn w builderze i podglądzie (siatka 12-kolumnowa), strona na całą szerokość ekranu (`Page wide`), bez wyboru Cała/Połowa.
+
+## 0.4.0 — 2026-11-24
+- Podgląd strony w „Pracy” bez żadnej edycji i udostępniania (te akcje tylko w Konfiguracji).
+
+## 0.3.0 — 2026-11-24
+- Builder stron jak w Lightning App Builder: paleta komponentów (przeciągnij albo kliknij), kanwa w układzie strony, właściwości komponentu w oknie, kolejność i szerokość na kanwie.
+
+## 0.2.0 — 2026-11-24
+- Szablon Customer 360, Importuj i Eksport strony.
+
+## 0.1.0
+- Podgląd stron w „Pracy” (filtr strony, karta wartości, wykresy, tabela, Customer 360, Markdown), edytor i udostępnianie w Konfiguracji → Edycja stron.
+
+- Przypis z rodzajem komponentu na kafelku, filtry w osobnej sekcji z grupami LUB, bez szablonu Customer 360.

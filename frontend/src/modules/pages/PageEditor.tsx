@@ -1,0 +1,867 @@
+import { BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, LineChart as LineChartIcon, Minus, Pencil, PieChart as PieChartIcon, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, ToggleList, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
+import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
+import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
+import { CHARTS, COMPONENT_TYPES, METRICS, newComponent, problem, type ChartKind, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+
+interface ObjField {
+  key: string;
+  label: string;
+  type: string;
+}
+interface ObjItem {
+  id: string;
+  name: string;
+}
+const CONFIG = "/config/pages";
+
+/** Pola wskazanego obiektu (pobierane raz na obiekt). */
+function useFields(objectId: string | null): ObjField[] {
+  const [fields, setFields] = useState<ObjField[]>([]);
+  useEffect(() => {
+    if (!objectId) {
+      setFields([]);
+      return;
+    }
+    api<{ fields: ObjField[] }>(`/objects/${objectId}`).then(
+      (o) => setFields(o.fields),
+      () => setFields([]),
+    );
+  }, [objectId]);
+  return fields;
+}
+
+const fieldChoices = (fields: ObjField[], types?: string[]): Choice[] => fields.filter((f) => !types || types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }));
+
+/** Wybór wielu pól obiektu: wybrane w kolejności i okno z szukaniem, bo pól bywa dużo. */
+function FieldsField({ label, fields, value, onChange, empty }: { label: string; fields: ObjField[]; value: string[]; onChange: (keys: string[]) => void; empty?: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
+  const found = needle ? fields.filter((f) => f.label.toLowerCase().includes(needle)) : fields;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">{label}</span>
+        <Button aria-label={`${t("pages.c.pick_fields")}: ${label}`} onClick={() => setOpen(true)} className="h-7 px-2 text-xs">
+          <Search size={13} aria-hidden />
+          {t("pages.c.pick_fields")}
+        </Button>
+      </div>
+      {value.length === 0 ? (
+        <p className="text-sm text-muted">{empty ?? t("pages.c.fields_none")}</p>
+      ) : (
+        <ul aria-label={label} className="flex flex-wrap gap-1.5">
+          {value.map((k) => (
+            <li key={k} className="flex items-center gap-1 rounded-full border border-border bg-raised py-0.5 pl-2.5 pr-1 text-xs">
+              {labelOf(k)}
+              <button type="button" aria-label={t("picker.remove", { name: labelOf(k) })} onClick={() => onChange(value.filter((x) => x !== k))} className="grid h-5 w-5 place-items-center rounded-full text-muted hover:text-text">
+                <X size={12} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title={label}
+        actions={
+          <Button variant="primary" onClick={() => setOpen(false)}>
+            {t("filter.done")}
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
+            <Search size={14} aria-hidden className="text-muted" />
+            <input aria-label={t("filter.search_field")} placeholder={t("filter.search_field")} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          </label>
+          {found.length === 0 ? (
+            <p className="text-sm text-muted">{t("picker.no_results")}</p>
+          ) : (
+            <ToggleList label={label} items={found.map((f) => ({ key: f.key, label: f.label, checked: value.includes(f.key) }))} onToggle={(k, on) => onChange(on ? [...value.filter((x) => x !== k), k] : value.filter((x) => x !== k))} />
+          )}
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+const CHART_ICONS: Record<ChartKind, LucideIcon> = { bar: BarChart3, line: LineChartIcon, pie: PieChartIcon };
+const DATE_TYPES = ["date"];
+
+/** Unikalna nazwa parametru filtra strony z klucza pola (nazwa API nie jest pokazywana w formularzu). */
+export function paramFor(field: string, taken: string[]): string {
+  const base = (field.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^[^a-z]+/, "") || "filtr").slice(0, 34);
+  let name = base;
+  for (let n = 2; taken.includes(name); n += 1) name = `${base}_${n}`;
+  return name;
+}
+
+function ComponentSettings({ c, objects, params, onChange }: { c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
+  const t = useT();
+  const fields = useFields(c.object_id);
+  const withObject = c.type !== "markdown" && c.type !== "section";
+  const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
+    <div className="space-y-1">
+      <span className="text-sm text-muted">{label}</span>
+      <ChoiceField modal label={label} value={value || (none ? "" : null)} onChange={set} choices={[...(none ? [{ value: "", label: none }] : []), ...fieldChoices(fields, types)]} />
+    </div>
+  );
+  const typeOf = (key: string) => fields.find((f) => f.key === key)?.type ?? "";
+  const groupIsDate = DATE_TYPES.includes(typeOf(c.group_by));
+  const filterFields = c.type === "filter" ? [c.field, ...c.columns].filter(Boolean) : [];
+  const pageParams = params.filter((p) => p !== c.param);
+  return (
+    <div className="space-y-3">
+      <InputField label={t("pages.c.title")} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
+      {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
+      {withObject && (
+        <div className="space-y-1">
+          <span className="flex items-center gap-1.5 text-sm text-muted">
+            {t("pages.c.object")}
+            <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
+          </span>
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", by_month: false, key_field: "", related: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
+        </div>
+      )}
+      {withObject && c.object_id && (
+        <>
+          {(c.type === "kpi" || c.type === "chart") && (
+            <>
+              <Segmented<Metric> label={t("pages.c.metric")} value={c.metric} onChange={(v) => onChange({ metric: v })} options={METRICS.map((m) => ({ value: m, label: t(`pages.metric.${m}`) }))} />
+              {c.metric !== "count" && pick(t("pages.c.field"), c.field, (v) => onChange({ field: v }), ["number"])}
+            </>
+          )}
+          {c.type === "chart" && (
+            <>
+              <Segmented<ChartKind> label={t("pages.c.chart")} value={c.chart} onChange={(v) => onChange({ chart: v })} options={CHARTS.map((k) => ({ value: k, label: t(`pages.chart.${k}`), icon: CHART_ICONS[k] }))} />
+              {pick(t("pages.c.group_by"), c.group_by, (v) => onChange({ group_by: v, by_month: DATE_TYPES.includes(typeOf(v)) && c.by_month }))}
+              {groupIsDate && <Switch checked={c.by_month} onChange={(v) => onChange({ by_month: v })} label={t("pages.c.by_month")} />}
+            </>
+          )}
+          {(c.type === "table" || c.type === "record") && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
+          {c.type === "table" && (
+            <>
+              {pick(t("pages.c.sort"), c.sort, (v) => onChange({ sort: v }), undefined, t("pages.c.sort_none"))}
+              <div className="flex flex-wrap items-end gap-4">
+                {c.sort && <Switch checked={c.desc} onChange={(v) => onChange({ desc: v })} label={t("pages.c.desc")} />}
+                <InputField className="w-32" type="number" label={t("pages.c.limit")} value={String(c.limit)} onChange={(v) => onChange({ limit: Math.min(200, Math.max(1, Number(v) || 20)) })} />
+                <Switch checked={c.paginate} onChange={(v) => onChange({ paginate: v })} label={t("pages.c.paginate")} />
+              </div>
+            </>
+          )}
+          {c.type === "filter" && (
+            <FieldsField
+              label={t("pages.c.filter_fields")}
+              empty={t("pages.c.filter_fields_none")}
+              fields={fields}
+              value={filterFields}
+              onChange={([first = "", ...rest]) => onChange({ field: first, columns: rest, param: first && (!c.param || c.param === "klient" || c.param === paramFor(c.field, pageParams)) ? paramFor(first, pageParams) : c.param })}
+            />
+          )}
+          {c.type === "record" && (
+            <>
+              {params.length === 0 ? (
+                <p className="text-sm text-muted">{t("pages.c.no_page_params")}</p>
+              ) : (
+                <ChoiceList label={t("pages.c.page_param")} value={c.param || null} onChange={(v) => onChange({ param: v })} choices={params.map((p) => ({ value: p, label: p }))} />
+              )}
+              {pick(t("pages.c.key_field"), c.key_field, (v) => onChange({ key_field: v }))}
+            </>
+          )}
+          {c.type !== "filter" && c.type !== "record" && <Filters c={c} fields={fields} params={params} onChange={onChange} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Filtr komponentu: wyrażenie z grupami I/LUB i nawiasami, wartość stała albo parametr filtra strony. */
+function Filters({ c, fields, params, onChange }: { c: Component; fields: ObjField[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
+  const t = useT();
+  return (
+    <div className="rounded-lg border-2 border-border bg-raised/60 p-3">
+      <FilterBuilder
+        label={t("pages.c.filters")}
+        fields={fields.map((f) => ({ key: f.key, label: f.label, type: f.type }))}
+        value={c.filters}
+        onChange={(filters) => onChange({ filters })}
+        recentKey={c.object_id ?? "pages"}
+        empty={t("pages.c.filters_empty")}
+        valueText={(v) => (typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
+        renderValue={(f, setValue, name) => (
+          <div className="space-y-1.5">
+            <InputField label={name} value={String(f.value ?? "")} onChange={setValue} />
+            {params.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {params.map((p) => (
+                  <button key={p} type="button" onClick={() => setValue(`param:${p}`)} className="rounded-full border border-field px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent">
+                    {t("pages.c.use_param", { name: p })}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      />
+    </div>
+  );
+}
+
+const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
+  filter: SlidersHorizontal,
+  kpi: Hash,
+  chart: BarChart3,
+  table: Table2,
+  record: UserSquare,
+  markdown: Type,
+  section: Columns3,
+};
+
+/** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
+function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<string, string | number>) => string): string {
+  const obj = objects.find((o) => o.id === c.object_id)?.name ?? "";
+  switch (c.type) {
+    case "kpi":
+      return `${t(`pages.metric.${c.metric}`)}${c.field ? `: ${c.field}` : ""} · ${obj}`;
+    case "chart":
+      return `${t(`pages.chart.${c.chart}`)} · ${obj}`;
+    case "table":
+      return `${obj}${c.columns.length ? ` · ${t("pages.c.columns_n", { n: c.columns.length })}` : ""}`;
+    case "filter":
+      return `${c.param} · ${c.field || "?"} · ${obj}`;
+    case "record":
+      return `${c.key_field || "?"} = ${c.param} · ${obj}`;
+    case "section":
+      return t("pages.c.columns_layout", { n: c.layout_columns });
+    default:
+      return c.text.replace(/[#*_`>]/g, "").slice(0, 80);
+  }
+}
+
+interface ObjectLayout {
+  fields: { key: string; label: string; section?: string; type: string }[];
+  sections?: ObjectSection[] | null;
+}
+const layoutCache = new Map<string, Promise<ObjectLayout | null>>();
+
+/** Szkic rekordu: od razu sekcje i kolumny z definicji obiektu (etykiety pól bez danych). */
+function RecordSketch({ c }: { c: Component }) {
+  const [obj, setObj] = useState<ObjectLayout | null>(null);
+  useEffect(() => {
+    if (!c.object_id) return setObj(null);
+    let stop = false;
+    if (!layoutCache.has(c.object_id)) layoutCache.set(c.object_id, api<ObjectLayout>(`/objects/${c.object_id}?live=true`).catch(() => null));
+    void layoutCache.get(c.object_id)?.then((o) => !stop && setObj(o));
+    return () => void (stop = true);
+  }, [c.object_id]);
+  const bar = "rounded bg-accent/25";
+  if (!obj)
+    return (
+      <div aria-hidden className="grid grid-cols-2 gap-2">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className={cn("h-2.5", bar)} />
+        ))}
+      </div>
+    );
+  const shown = obj.fields.filter((f) => c.columns.length === 0 || c.columns.includes(f.key));
+  return (
+    <div aria-hidden className="space-y-2">
+      {layoutOf(shown, obj.sections)
+        .filter((s) => s.fields.length > 0)
+        .map((s, k) => (
+          <div key={k} className="space-y-1">
+            {s.title && <span className="block truncate border-b border-border text-[10px] font-semibold uppercase tracking-wide text-muted">{s.title}</span>}
+            <div className={cn("grid gap-x-3 gap-y-1", COLUMNS_CLASS[s.columns])}>
+              {s.fields.map((f) => (
+                <span key={f.key} className="min-w-0">
+                  <span className="block truncate text-[10px] text-muted">{f.label}</span>
+                  <span className={cn("block h-2", bar)} />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+/** Szkic wykresu z opisem osi: co jest na osi X (grupy), a co na osi Y (miara). */
+function ChartSketch({ c }: { c: Component }) {
+  const t = useT();
+  const fields = useFields(c.object_id);
+  const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
+  const bar = "rounded bg-accent/25";
+  const x = c.group_by ? `${labelOf(c.group_by)}${c.by_month ? ` (${t("pages.c.month")})` : ""}` : "?";
+  const y = `${t(`pages.metric.${c.metric}`)}${c.metric !== "count" && c.field ? `: ${labelOf(c.field)}` : ""}`;
+  const shape =
+    c.chart === "pie" ? (
+      <div aria-hidden className="mx-auto h-16 w-16 rounded-full border-8 border-accent/30 border-t-accent/70" />
+    ) : c.chart === "line" ? (
+      <svg aria-hidden viewBox="0 0 100 30" className="h-16 w-full text-accent/60">
+        <polyline fill="none" stroke="currentColor" strokeWidth="2" points="0,25 20,15 40,20 60,8 80,12 100,3" />
+      </svg>
+    ) : (
+      <div aria-hidden className="flex h-16 items-end gap-2">
+        {[60, 90, 40, 75, 55].map((h, i) => (
+          <span key={i} className={cn("w-6", bar)} style={{ height: `${h}%` }} />
+        ))}
+      </div>
+    );
+  return (
+    <div className="space-y-1">
+      {shape}
+      <p className="flex flex-wrap gap-x-3 text-[11px] text-muted">
+        <span>
+          {t(c.chart === "pie" ? "pages.c.slices" : "pages.c.axis_x")}: <span className="text-text">{x}</span>
+        </span>
+        <span>
+          {t(c.chart === "pie" ? "pages.c.size" : "pages.c.axis_y")}: <span className="text-text">{y}</span>
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** Schematyczny podgląd komponentu (bez danych): kształt taki jak na stronie, żeby układ był czytelny. */
+function Sketch({ c }: { c: Component }) {
+  const bar = "rounded bg-accent/25";
+  if (c.type === "section")
+    return (
+      <div aria-hidden className="flex gap-2">
+        {Array.from({ length: c.layout_columns }, (_, i) => (
+          <span key={i} className="h-6 flex-1 rounded border border-dashed border-accent/50 bg-accent/5" />
+        ))}
+      </div>
+    );
+  if (c.type === "kpi") return <div className="text-3xl font-semibold text-muted/60">123</div>;
+  if (c.type === "chart") return <ChartSketch c={c} />;
+  if (c.type === "table")
+    return (
+      <div aria-hidden className="space-y-1.5">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex gap-2">
+            <span className={cn("h-2.5 flex-1", bar)} />
+            <span className={cn("h-2.5 w-1/4", bar)} />
+          </div>
+        ))}
+      </div>
+    );
+  if (c.type === "record") return <RecordSketch c={c} />;
+  if (c.type === "filter") return <div aria-hidden className="h-7 w-2/3 rounded-md border border-border bg-raised" />;
+  return <div aria-hidden className="space-y-1.5"><span className={cn("block h-2.5 w-full", bar)} /><span className={cn("block h-2.5 w-2/3", bar)} /></div>;
+}
+
+/**
+ * Builder stron w Konfiguracji (`/config/pages/new`, `/config/pages/:id`), jak Lightning App Builder: z lewej paleta
+ * komponentów, na środku kanwa z sekcjami. Sekcja to box z kolumnami, a każda kolumna to stos komponentów z własnym
+ * polem do upuszczania (także w pustej kolumnie, np. od razu w prawej). Właściwości komponentu są w oknie.
+ */
+export function PageEditorPage() {
+  const t = useT();
+  const navigate = useNavigate();
+  const { pageId = "new" } = useParams();
+  const [urlParams] = useSearchParams();
+  const editing = pageId !== "new";
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [components, setComponents] = useState<Component[]>([]);
+  /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w oknie właściwości to jeden krok */
+  const [past, setPast] = useState<Component[][]>([]);
+  const [future, setFuture] = useState<Component[][]>([]);
+  const [objects, setObjects] = useState<ObjItem[]>([]);
+  const [issues, setIssues] = useState<ApiIssue[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [pickAt, setPickAt] = useState<{ index: number; column: number } | null>(null);
+  /** miejsce upuszczenia pod kursorem: przed/za komponentem albo pole kolumny */
+  const [over, setOver] = useState<{ kind: "item"; index: number; after: boolean } | { kind: "cell"; key: string } | { kind: "section" } | { kind: "group"; index: number; after: boolean } | null>(null);
+  const dragFrom = useRef<number | null>(null);
+  const dragNew = useRef<ComponentType | null>(null);
+
+  useEffect(() => {
+    api<{ items: ObjItem[] }>("/objects?limit=100").then((r) => setObjects(r.items), () => setObjects([]));
+  }, []);
+  const [audit, setAudit] = useState<PageDetail | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    api<PageDetail>(`/pages/${pageId}?draft=true`).then(
+      (p) => {
+        setAudit(p);
+        setName(p.name);
+        setDescription(p.description);
+        setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
+      },
+      (e: unknown) => setErrors([humanMessage(e)]),
+    );
+  }, [editing, pageId]);
+
+  const snapshot = useCallback(() => {
+    setPast((p) => [...p.slice(-49), components]);
+    setFuture([]);
+  }, [components]);
+  /** Zmiana struktury strony z zapamiętaniem poprzedniego stanu. */
+  const apply = (next: (all: Component[]) => Component[]) => {
+    snapshot();
+    setComponents((all) => tidy(next(all)));
+  };
+  const undo = useCallback(() => {
+    const prev = past[past.length - 1];
+    if (!prev) return;
+    setPast(past.slice(0, -1));
+    setFuture((f) => [components, ...f]);
+    setComponents(prev);
+  }, [past, components]);
+  const redo = useCallback(() => {
+    const next = future[0];
+    if (!next) return;
+    setFuture(future.slice(1));
+    setPast((p) => [...p, components]);
+    setComponents(next);
+  }, [future, components]);
+  const dragGroup = useRef<number | null>(null);
+  const groups = groupsOf(components);
+  const patch = (id: string, change: Partial<Component>) => setComponents((all) => all.map((c) => (c.id === id ? { ...c, ...change } : c)));
+  const params = components.filter((c) => c.type === "filter" && c.param).map((c) => c.param);
+  const dragging = () => dragNew.current !== null || dragFrom.current !== null;
+  const resetDrag = () => {
+    dragNew.current = null;
+    dragFrom.current = null;
+    dragGroup.current = null;
+    setOver(null);
+  };
+
+  /** Liczba kolumn sekcji (przyciski - i +): komponenty z usuniętej kolumny przechodzą do ostatniej. */
+  const setColumns = (g: Group, cols: number) => {
+    const n = Math.max(1, Math.min(4, cols));
+    apply((all) => all.map((c, i) => (i === g.headerIndex ? { ...c, layout_columns: n } : i > g.headerIndex && i < g.end && (c.column ?? 0) >= n ? { ...c, column: n - 1 } : c)));
+  };
+  /** Wstawia nowy komponent na pozycję listy, w kolumnie sekcji, i od razu otwiera jego właściwości. */
+  const insertAt = (target: number, column: number, type: ComponentType) => {
+    const made = newComponent(type, components);
+    apply((all) => place(all, made, null, target, column));
+    setOpenId(made.id);
+  };
+  /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
+  const dropAt = (target: number, column: number) => {
+    const fresh = dragNew.current;
+    const from = dragFrom.current;
+    resetDrag();
+    if (fresh) return fresh === "section" ? undefined : insertAt(target, column, fresh);
+    if (from === null) return;
+    const moved = components[from];
+    if (!moved || moved.type === "section") return;
+    apply((all) => place(all, moved, from, target, column));
+  };
+  const addSection = () => insertAt(components.length, 0, "section");
+  const addFromPalette = (type: ComponentType) => {
+    if (type === "section") return addSection();
+    const last = groups[groups.length - 1];
+    insertAt(last ? last.end : components.length, 0, type);
+  };
+
+  const folder = urlParams.get("folder") ?? audit?.folder_id ?? null;
+  const back = folder ? `${CONFIG}?folder=${folder}` : CONFIG;
+  const submit = async () => {
+    setBusy(true);
+    setIssues([]);
+    try {
+      const body = { name, description, components };
+      const saved = await (editing ? api<PageDetail>(`/pages/${pageId}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body }));
+      if (!editing && folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
+      setErrors([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    try {
+      await api(`/pages/${pageId}`, { method: "DELETE" });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+      setDeleting(false);
+    }
+  };
+  const issueFor = (i: number) => issues.filter((x) => (x.path ?? "").startsWith(`components.${i}`)).map((x) => x.message);
+  const openSettings = (id: string | null) => {
+    if (id !== null && id !== openId) snapshot();
+    setOpenId(id);
+  };
+  const open = components.find((c) => c.id === openId) ?? null;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (openId !== null || pickAt !== null || !(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, [contenteditable=true]")) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (key === "y" || (key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openId, pickAt, undo, redo]);
+
+  const itemCard = ({ c, i }: Cell, column: number) => {
+    const Icon = TYPE_ICONS[c.type];
+    const problemKey = problem(c);
+    const bad = issueFor(i)[0] ?? (problemKey ? t(`pages.problem.${problemKey}`) : null);
+    const hover = over?.kind === "item" && over.index === i ? over : null;
+    return (
+      <li
+        key={c.id}
+        className="relative min-w-0"
+        onDragOver={(e) => {
+          if (!dragging() || dragNew.current === "section") return;
+          e.preventDefault();
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          if (over?.kind !== "item" || over.index !== i || over.after !== after) setOver({ kind: "item", index: i, after });
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropAt(hover?.after ? i + 1 : i, column);
+        }}
+      >
+        {hover && <span aria-hidden className={cn("pointer-events-none absolute inset-x-0 z-10 h-1 rounded bg-accent", hover.after ? "-bottom-2" : "-top-2")} />}
+        <div className={cn("rounded-lg border bg-surface shadow-sm", bad ? "border-danger/60" : "border-border")}>
+          <div className="flex items-center gap-1.5 border-b border-border px-2 py-1.5">
+            <button
+              type="button"
+              draggable
+              aria-label={`${t("pages.drag")}: ${c.id}`}
+              title={t("pages.drag")}
+              onDragStart={(e) => {
+                e.dataTransfer.setData("text/plain", c.id);
+                e.dataTransfer.effectAllowed = "move";
+                dragFrom.current = i;
+              }}
+              onDragEnd={resetDrag}
+              className="grid h-7 w-7 shrink-0 cursor-grab place-items-center rounded text-muted hover:bg-raised"
+            >
+              <GripVertical size={14} aria-hidden />
+            </button>
+            <Icon size={14} className="shrink-0 text-accent" aria-hidden />
+            <button type="button" onClick={() => openSettings(c.id)} aria-label={`${t("pages.settings")}: ${c.title || t(`pages.type.${c.type}`)}`} className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent">
+              {c.title || t(`pages.type.${c.type}`)}
+            </button>
+            <Button variant="ghost" aria-label={`${t("pages.duplicate")}: ${c.id}`} title={t("pages.duplicate")} onClick={() => apply((all) => duplicate(all, i))}>
+              <Copy size={14} aria-hidden />
+            </Button>
+            <Button variant="ghost" aria-label={`${t("pages.settings")}: ${c.id}`} onClick={() => openSettings(c.id)}>
+              <Pencil size={14} aria-hidden />
+            </Button>
+            <Button variant="ghost" aria-label={`${t("pages.remove_component")}: ${c.id}`} onClick={() => apply((all) => all.filter((x) => x.id !== c.id))}>
+              <Trash2 size={14} aria-hidden />
+            </Button>
+          </div>
+          <button type="button" onClick={() => openSettings(c.id)} tabIndex={-1} aria-hidden className="block w-full space-y-2 p-3 text-left">
+            <Sketch c={c} />
+            <span className="block truncate text-xs text-muted">
+              <span className="font-medium">{t(`pages.type.${c.type}`)}</span>
+              {summaryOf(c, objects, t) ? ` · ${summaryOf(c, objects, t)}` : ""}
+            </span>
+          </button>
+          {bad && <p className="border-t border-danger/40 px-3 py-1.5 text-xs text-danger">{bad}</p>}
+        </div>
+      </li>
+    );
+  };
+
+  const columnCell = (g: Group, k: number) => {
+    const key = `${g.headerIndex}:${k}`;
+    const active = over?.kind === "cell" && over.key === key;
+    const items = g.columns[k] ?? [];
+    return (
+      <div
+        key={k}
+        role="group"
+        aria-label={`${g.header?.title || t("pages.no_section")}: ${t("pages.column")} ${k + 1}`}
+        className={cn("min-w-0 space-y-2 rounded-lg border-2 border-dashed p-2 transition-colors", active ? "border-accent bg-accent/10" : "border-border bg-raised/40")}
+        onDragOver={(e) => {
+          if (!dragging() || dragNew.current === "section") return;
+          e.preventDefault();
+          if (!active) setOver({ kind: "cell", key });
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o?.kind === "cell" && o.key === key ? null : o));
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          dropAt(g.end, k);
+        }}
+      >
+        {items.length > 0 && <ul aria-label={`${t("pages.components")}: ${t("pages.column")} ${k + 1}`} className="space-y-3">{items.map((cell) => itemCard(cell, k))}</ul>}
+        <button
+          type="button"
+          aria-label={`${t("pages.slot_add")} (${g.header?.title || t("pages.no_section")}, ${t("pages.column")} ${k + 1})`}
+          onClick={() => setPickAt({ index: g.end, column: k })}
+          className={cn("grid w-full place-items-center rounded-lg text-center text-xs text-muted hover:text-accent", items.length === 0 ? "min-h-28 border border-dashed border-border/70 hover:border-accent/60" : "h-9")}
+        >
+          <span className="flex items-center gap-1.5">
+            <Plus size={14} aria-hidden />
+            {items.length === 0 ? t("pages.slot_empty") : t("pages.slot_add")}
+          </span>
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <FormPage
+
+        title={editing ? name || "…" : t("pages.new")}
+        audit={audit ?? undefined}
+        crumbs={[{ label: t("nav.pages_config"), to: CONFIG }]}
+        cancelTo={back}
+        onSubmit={submit}
+        busy={busy}
+        errors={errors}
+        extraActions={
+          editing ? (
+            <>
+              {audit && <VersionActions apiBase={`/pages/${pageId}`} uiBase={`${CONFIG}/${pageId}`} state={audit} onChanged={() => window.location.reload()} />}
+              <a href={`/api/pages/${pageId}/export`} download={`${name || "strona"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
+                {t("pages.export")}
+              </a>
+              <Button variant="ghost" aria-label={t("pages.delete")} onClick={() => setDeleting(true)}>
+                <Trash2 size={14} aria-hidden />
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {audit && <VersionStatus state={audit} />}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <InputField label={t("pages.name")} value={name} onChange={setName} required />
+          <InputField label={t("pages.description")} value={description} onChange={setDescription} />
+        </div>
+        {editing && <IconField owner={{ kind: "page", id: pageId }} fallback={<TileIcon icon={LayoutDashboard} />} />}
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <aside aria-label={t("pages.palette")} className="shrink-0 space-y-1.5 lg:w-56">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pages.palette")}</p>
+              <span className="flex gap-0.5">
+                <Button variant="ghost" aria-label={t("pages.undo")} title={`${t("pages.undo")} (Ctrl+Z)`} disabled={past.length === 0} onClick={undo}>
+                  <Undo2 size={14} aria-hidden />
+                </Button>
+                <Button variant="ghost" aria-label={t("pages.redo")} title={`${t("pages.redo")} (Ctrl+Y)`} disabled={future.length === 0} onClick={redo}>
+                  <Redo2 size={14} aria-hidden />
+                </Button>
+              </span>
+            </div>
+            <ul className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+              {COMPONENT_TYPES.map((type) => {
+                const Icon = TYPE_ICONS[type];
+                return (
+                  <li key={type}>
+                    <button
+                      type="button"
+                      draggable
+                      aria-label={t("pages.add_type", { type: t(`pages.type.${type}`) })}
+                      title={t("pages.palette_hint")}
+                      onDoubleClick={() => addFromPalette(type)}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", type);
+                        e.dataTransfer.effectAllowed = "copy";
+                        dragNew.current = type;
+                      }}
+                      onDragEnd={resetDrag}
+                      className="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60 hover:shadow-glow"
+                    >
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
+                        <Icon size={16} aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{t(`pages.type.${type}`)}</span>
+                        <span className="block truncate text-[11px] text-muted">{t(`pages.type_hint.${type}`)}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {objects.length === 0 && <p className="text-xs text-muted">{t("pages.no_objects")}</p>}
+          </aside>
+
+          <div role="group" aria-label={t("pages.canvas")} className="min-w-0 flex-1 space-y-4">
+            {groups.map((g) => (
+              <Fragment key={g.headerIndex}>
+              <section
+                aria-label={g.header?.title || t("pages.no_section")}
+                className="relative rounded-xl border border-border bg-surface shadow-sm"
+                onDragOver={(e) => {
+                  // sekcja z palety albo przenoszona sekcja: wstawienie przed lub za tę sekcję wg połowy wysokości
+                  if (dragNew.current !== "section" && dragGroup.current === null) return;
+                  if (dragGroup.current === g.headerIndex) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientY > r.top + r.height / 2;
+                  if (over?.kind !== "group" || over.index !== g.headerIndex || over.after !== after) setOver({ kind: "group", index: g.headerIndex, after });
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o?.kind === "group" && o.index === g.headerIndex ? null : o));
+                }}
+                onDrop={(e) => {
+                  if (dragNew.current !== "section" && dragGroup.current === null) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientY > r.top + r.height / 2;
+                  const fresh = dragNew.current === "section";
+                  const from = groups.find((x) => x.headerIndex === dragGroup.current);
+                  resetDrag();
+                  if (!after && g.headerIndex < 0) {
+                    // przed komponentami bez sekcji z początku strony: zostają bez sekcji za wstawioną sekcją
+                    const made = fresh ? newComponent("section", components) : null;
+                    if (!made && !from) return;
+                    apply((all) => beforeLeading(all, plainMarker([...all, ...(made ? [made] : [])], newComponent), made ? [made] : [], from ?? null));
+                    if (made) setOpenId(made.id);
+                    return;
+                  }
+                  if (fresh) return insertAt(after ? g.end : g.headerIndex, 0, "section");
+                  if (from) apply((all) => moveGroup(all, from, after ? (g.end < all.length ? g.end : null) : g.headerIndex));
+                }}
+              >
+                {over?.kind === "group" && over.index === g.headerIndex && (
+                  <span aria-hidden className={cn("pointer-events-none absolute inset-x-0 z-10 h-1 rounded bg-accent", over.after ? "-bottom-2.5" : "-top-2.5")} />
+                )}
+                <div className="flex items-center gap-2 rounded-t-xl border-b border-border bg-raised px-3 py-2">
+                  {g.header ? (
+                    <button
+                      type="button"
+                      draggable
+                      aria-label={`${t("pages.drag_section")}: ${g.header.title}`}
+                      title={t("pages.drag_section")}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", g.header?.id ?? "");
+                        e.dataTransfer.effectAllowed = "move";
+                        dragGroup.current = g.headerIndex;
+                      }}
+                      onDragEnd={resetDrag}
+                      className="grid h-7 w-7 shrink-0 cursor-grab place-items-center rounded text-muted hover:bg-border/40"
+                    >
+                      <GripVertical size={14} aria-hidden />
+                    </button>
+                  ) : null}
+                  <Columns3 size={16} className="shrink-0 text-accent" aria-hidden />
+                  {g.header ? (
+                    <>
+                      <button type="button" onClick={() => openSettings(g.header?.id ?? null)} aria-label={`${t("pages.settings")}: ${g.header.title}`} className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent">
+                        {g.header.title}
+                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5 text-xs text-muted">
+                        <button type="button" disabled={g.cols <= 1} onClick={() => setColumns(g, g.cols - 1)} aria-label={`${t("obj.section.remove_column")}: ${g.header.title}`} title={t("obj.section.remove_column")} className="grid h-6 w-6 place-items-center rounded hover:bg-surface hover:text-text disabled:opacity-30">
+                          <Minus size={12} aria-hidden />
+                        </button>
+                        <span className="min-w-16 text-center">{t("pages.c.columns_layout", { n: g.cols })}</span>
+                        <button type="button" disabled={g.cols >= 4} onClick={() => setColumns(g, g.cols + 1)} aria-label={`${t("obj.section.add_column")}: ${g.header.title}`} title={t("obj.section.add_column")} className="grid h-6 w-6 place-items-center rounded hover:bg-surface hover:text-text disabled:opacity-30">
+                          <Plus size={12} aria-hidden />
+                        </button>
+                      </div>
+                      <Button variant="ghost" aria-label={`${t("pages.settings")}: ${g.header.id}`} onClick={() => openSettings(g.header?.id ?? null)}>
+                        <Pencil size={14} aria-hidden />
+                      </Button>
+                      <Button variant="ghost" aria-label={`${t("pages.remove_component")}: ${g.header.id}`} onClick={() => apply((all) => all.filter((x) => x.id !== g.header?.id))}>
+                        <Trash2 size={14} aria-hidden />
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate text-sm text-muted">{t("pages.no_section")}</span>
+                  )}
+                </div>
+                <div className={cn("grid gap-3 p-3", COLUMNS_CLASS[g.cols])}>{Array.from({ length: g.cols }, (_, k) => columnCell(g, k))}</div>
+              </section>
+              </Fragment>
+            ))}
+            {groups.length === 0 && (
+              <div
+                aria-label={t("pages.canvas_empty")}
+                onDragOver={(e) => {
+                  if (!dragging()) return;
+                  e.preventDefault();
+                  setOver({ kind: "section" });
+                }}
+                onDragLeave={() => setOver(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fresh = dragNew.current;
+                  resetDrag();
+                  if (fresh) insertAt(0, 0, fresh);
+                }}
+                className={cn("grid min-h-48 w-full place-items-center rounded-xl border-2 border-dashed text-sm", over?.kind === "section" ? "border-accent bg-accent/10 text-accent" : "border-border text-muted")}
+              >
+                {t("pages.canvas_empty")}
+              </div>
+            )}
+          </div>
+        </div>
+      </FormPage>
+      {pickAt !== null && (
+        <Modal open onOpenChange={(o) => !o && setPickAt(null)} title={t("pages.pick_component")}>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {COMPONENT_TYPES.filter((type) => type !== "section").map((type) => {
+              const Icon = TYPE_ICONS[type];
+              return (
+                <li key={type}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const at = pickAt;
+                      setPickAt(null);
+                      insertAt(at.index, at.column, type);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60"
+                  >
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
+                      <Icon size={16} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{t(`pages.type.${type}`)}</span>
+                      <span className="block truncate text-[11px] text-muted">{t(`pages.type_hint.${type}`)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Modal>
+      )}
+      {open && (
+        <Modal
+          open
+          onOpenChange={(o) => !o && setOpenId(null)}
+          icon={TYPE_ICONS[open.type]}
+          kicker={t(`pages.type.${open.type}`)}
+          title={open.title || t(`pages.type.${open.type}`)}
+          actions={<Button variant="primary" onClick={() => setOpenId(null)}>{t("obj.field.done")}</Button>}
+        >
+          <ComponentSettings c={open} objects={objects} params={params} onChange={(change) => patch(open.id, change)} />
+        </Modal>
+      )}
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("pages.delete_title")} message={t("pages.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </>
+  );
+}

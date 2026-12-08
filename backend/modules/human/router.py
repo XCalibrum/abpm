@@ -1,0 +1,113 @@
+"""API zadań człowieka: lista, szczegóły, odpowiedź."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session, get_container
+from app.wiring import Container
+from modules.human import service
+from modules.human.service import Decision
+from modules.identity import Permission, Principal
+from modules.identity.deps import current_user, require
+
+router = APIRouter(prefix="/tasks", tags=["human"])
+work = require(Permission.TASK_WORK)
+
+
+class CompleteIn(BaseModel):
+    decision: Decision | None = None
+    text: str = Field(default="", max_length=service.MAX_TEXT + 1000)
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("")
+async def list_tasks(
+    all: bool = False,
+    run_id: str | None = None,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    tasks = await service.list_tasks(s, open_only=not all, run_id=run_id, viewer=p)
+    return {"items": [service.to_dict(t) for t in tasks]}
+
+
+results_router = APIRouter(prefix="/results", tags=["human"])
+
+
+@results_router.get("")
+async def list_results(
+    unread: bool = False,
+    q: str = "",
+    run_id: str | None = None,
+    process: str = "",
+    status: str = "",
+    subject: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    rows, total = await service.list_results(
+        s,
+        p,
+        unread=unread,
+        q=q,
+        run_id=run_id,
+        process=process,
+        status=status,
+        subject=subject,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "items": [service.result_to_dict(r) for r in rows],
+        "total": total,
+        "unread": await service.unread_count(s, p),
+        "processes": await service.result_processes(s, p),
+        "folders": await service.result_folders(s, p),
+        "statuses": await service.result_statuses(s, p),
+    }
+
+
+@results_router.get("/{result_id}")
+async def get_result(
+    result_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return service.result_to_dict(await service.get_result(s, p, result_id), full=True)
+
+
+@results_router.post("/{result_id}/read", status_code=204)
+async def read_result(
+    result_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> None:
+    await service.mark_read(s, p, result_id)
+    await s.commit()
+
+
+@router.get("/{task_id}")
+async def get_task(
+    task_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return service.to_dict(await service.get(s, task_id, p))
+
+
+@router.post("/{task_id}/complete")
+async def complete_task(
+    task_id: str,
+    body: CompleteIn,
+    p: Principal = Depends(work),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    task = await service.complete(
+        s, p, task_id, decision=body.decision, text=body.text, values=body.values
+    )
+    await s.commit()
+    for listener in c.task_listeners:  # silnik wznawia proces (A15)
+        await listener(task)
+    return service.to_dict(task)

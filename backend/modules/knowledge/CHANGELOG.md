@@ -1,0 +1,7 @@
+# CHANGELOG — A12 knowledge
+
+## 0.2.0
+- Indeks FTS5 (`memory_fts`), abstrakcja `MemoryStore`, stronicowanie kursorem (`next_cursor`), migracja 0019.
+
+## 0.1.0 — 2026-11-23
+- Pierwsza wersja: pamięć agenta po zadaniu, narzędzia MCP `memory_search`/`memory_save`, tryb zapominalski, anonimizacja, API podglądu. Migracja `0016`.

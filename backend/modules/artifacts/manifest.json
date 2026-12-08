@@ -1,0 +1,14 @@
+{
+  "id": "A17",
+  "name": "artifacts",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`collector(sessionmaker)` — hak `RunManager.post_run`; `extract_links`, `for_run`, `to_dict`; encja `Artifact`",
+    "API: GET /api/runs/{id}/artifacts, GET /api/artifacts/{id}/download"
+  ],
+  "requires": ["A03", "A09", "core (errors)"],
+  "api_requires": ["A03 (deps: current_user)"],
+  "tests": "pytest modules/artifacts"
+}

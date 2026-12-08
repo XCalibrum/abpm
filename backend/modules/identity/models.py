@@ -1,0 +1,148 @@
+"""Encje tożsamości: użytkownik i domieszka ``Owned`` (``owner_id``) dla encji biznesowych."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import false as sa_false
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column
+
+from app.core.db import Base, UTCDateTime, utcnow
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # konto techniczne widzi szczegóły techniczne błędów (``technical``)
+    is_technical: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    failed_logins: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    #: false = uprawnienia wynikają z ról (szablony); true = administrator ustawił je na koncie (``UserPermission``)
+    custom_permissions: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=sa_false(), nullable=False
+    )
+
+
+class UserPermission(Base):
+    """Uprawnienie nadane na koncie (obowiązuje, gdy ``User.custom_permissions``)."""
+
+    __tablename__ = "user_permissions"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    permission: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
+class AuthSession(Base):
+    """Sesja logowania: w bazie tylko HMAC tokenu, nigdy sam token."""
+
+    __tablename__ = "auth_sessions"
+
+    token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class UserRole(Base):
+    """Przypisanie roli użytkownikowi (rola = nazwa z ``service.Role``; użytkownik może mieć kilka)."""
+
+    __tablename__ = "user_roles"
+    __table_args__ = (Index("ix_user_roles_role", "role"),)
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(24), primary_key=True)
+
+
+class Audited:
+    """Domieszka elementu konfiguracji: twórca i ostatni edytujący z datami.
+
+    Pola ustawia jedno miejsce (``identity.library.stamp_session``, zdarzenie ``before_flush``), aktor pochodzi z
+    ``session.info["actor_id"]`` (``current_user``, ``builder.actor_for``). Bez klucza obcego (dodanie go w SQLite wymaga przebudowy tabel); użytkownik nieistniejący = ``null`` w API."""
+
+    @declared_attr
+    def created_by(cls) -> Mapped[str | None]:
+        return mapped_column(String(36), nullable=True)
+
+    @declared_attr
+    def updated_by(cls) -> Mapped[str | None]:
+        return mapped_column(String(36), nullable=True)
+
+    @declared_attr
+    def updated_at(cls) -> Mapped[datetime]:
+        return mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Folder(Audited, Base):
+    """Folder użytkownika (hierarchia); mieści zasoby różnych typów. Usunięcie folderu nie usuwa zasobów."""
+
+    __tablename__ = "folders"
+    __table_args__ = (UniqueConstraint("owner_id", "parent_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("folders.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: do jakiego rodzaju zasobów należy drzewo (agents | processes | skills | knowledge) — każdy ma własną strukturę
+    scope: Mapped[str] = mapped_column(
+        String(16), default="agents", server_default="agents", nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class Foldered:
+    """Domieszka zasobu układanego w folderach (``folder_id``); podklasa ustawia ``folder_scope`` — z którego drzewa
+    folderów korzysta (każdy rodzaj zasobów ma własne)."""
+
+    folder_scope: str = "agents"
+
+    @declared_attr
+    def folder_id(cls) -> Mapped[str | None]:
+        return mapped_column(String(36), ForeignKey("folders.id", ondelete="SET NULL"), index=True)
+
+
+class Classified(Foldered):
+    """Domieszka zasobu współdzielonego: widoczność, folder i tagi (obok ``Owned``)."""
+
+    @declared_attr
+    def visibility(cls) -> Mapped[str]:
+        return mapped_column(
+            String(8), default="private", server_default="private", nullable=False, index=True
+        )
+
+    @declared_attr
+    def tags(cls) -> Mapped[list[str]]:
+        return mapped_column(JSON, default=list, server_default="[]", nullable=False)
+
+
+class Owned:
+    """Domieszka dla encji biznesowych: właściciel rekordu (użytkownik)."""
+
+    @declared_attr
+    def owner_id(cls) -> Mapped[str]:
+        return mapped_column(
+            String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+        )

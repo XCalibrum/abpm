@@ -1,0 +1,359 @@
+"""Samoopis formatu zasobów dla agenta: JSON Schema + krótki przykład (``builder_get_schema``)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.core.errors import DomainError
+from modules import agents, forms, objects, pages, processes, services
+
+#: opis wyrażenia filtra rekordów (kroki procesu, komponenty stron, builder_query_records)
+FILTER_TREE = (
+    'Filtr to drzewo {"op": "and"|"or", "items": [warunek albo grupa]}, warunek {field, op, value}, '
+    "op warunku: eq, ne, gt, gte, lt, lte, contains, do 4 poziomów grup i 50 warunków, np. "
+    '(A LUB B) I C = {"op":"and","items":[{"op":"or","items":[A,B]},C]}. '
+    'Stara płaska lista z "group" (ta sama liczba > 0 to LUB) też jest przyjmowana.'
+)
+
+SCHEMA_KINDS = ("agent", "process", "form", "service_operation", "object", "page", "mcp", "repair")
+
+_EXAMPLES: dict[str, dict[str, Any]] = {
+    "agent": {
+        "name": "Analityk kursów",
+        "role": "Analityk",
+        "goal": "Pobierz kursy walut i przygotuj podsumowanie.",
+        "skills": ["<id skilla z builder_create_skill>"],
+        "sub_agents": [
+            {"agent_id": "<id innego agenta>", "hint": "Kiedy zlecać temu agentowi zadania"}
+        ],
+        "uwaga": "Agent ma tylko skille. Narzędzia usług, serwery MCP i wiedzę dodajesz do skilla (builder_create_skill), "
+        "a skill do agenta przez pole skills. Narzędzia wbudowane (builtin_tools) i Dane z ABPM (abpm_data) też należą do skilla. "
+        "Pola tools, mcp_servers, knowledge, builtin_tools, builder i abpm_data na agencie są odrzucane. "
+        "Pole sub_agents (do 10) pozwala agentowi zlecać zadania innym agentom z katalogu. Agent nie może być swoim sub-agentem ani tworzyć cyklu.",
+    },
+    "form": {
+        "read_only": True,
+        "sections": [
+            {
+                "title": "",
+                "columns": 2,
+                "fields": [
+                    {
+                        "label": "Kursy walut",
+                        "type": "table",
+                        "source": "step",
+                        "step": "<id kroku agenta>",
+                        "part": "table",
+                        "select": "none",
+                        "editable": False,
+                        "columns": [
+                            {"label": "Waluta", "width": "narrow"},
+                            {"label": "Kurs", "format": "number", "align": "right"},
+                            {"label": "Stan", "format": "badge"},
+                        ],
+                        "striped": True,
+                        "compact": False,
+                    },
+                    {
+                        "label": "Podsumowanie",
+                        "type": "textarea",
+                        "source": "step",
+                        "step": "<id kroku agenta>",
+                        "part": "summary",
+                        "editable": False,
+                    },
+                ],
+            }
+        ],
+        "kolumny": "Kolumna ma align (left|center|right), format (text|number|date|link|badge) i width (narrow|auto|wide). "
+        'Tabela ma show_header, striped i compact. Tabela o stałej zawartości: source="const", columns z key '
+        "oraz rows (lista obiektów, po jednym na wiersz, klucze = klucze kolumn).",
+        "pola": "Liczba: min, max, step_by, unit. Data: date_format (date|datetime|time), min_date, max_date w tym formacie. "
+        "Tekst i tekst wielolinijkowy: max_length, pattern (wyrażenie regularne). Wybór jednej i wielu opcji: options to lista "
+        '{"label": "Wysoki"}. Klucz (wartość w wyniku) powstaje ze sluga etykiety: małe litery bez polskich znaków, '
+        '"_" zamiast spacji, np. „Duży klient” daje duzy_klient, powtórzenie dostaje _2. Klucz jest stały po zapisaniu '
+        '(zmiana etykiety go nie zmienia), można też podać "key". Zmiana albo usunięcie klucza opcji z danymi sprawia, '
+        "że wcześniejsze przebiegi pokażą sam klucz. "
+        'Stała wartość wyboru to klucz opcji (dla multi klucze po przecinku). Przykład: {"label": "Priorytet", "type": "choice", '
+        '"options": [{"label": "Wysoki"}, {"label": "Niski"}]}. Źródło wartości: manual, step, const, system albo ai=true '
+        "z prompt (wskazówka do 1000 znaków). W formularzu read_only=true każde pole musi mieć źródło "
+        "(step, input, const, system albo ai=true), bo człowiek niczego nie wpisze. Pole manual to problem walidacji.",
+        "ai_mode": "Pole z ai=true ma tryb ai_mode: pick (AI wybiera źródło z procesu) albo generate (AI tworzy dane według prompt, dla stałych danych i tabel).",
+        "uwaga": "Formularz trafia do kroku „review” (Podgląd) z allow_reject=false. "
+        "Człowiek zobaczy go w Zadaniach, a po zatwierdzeniu w Wynikach zadań.",
+    },
+    "object": {
+        "name": "Klient",
+        "description": "Karta klienta",
+        "fields": [
+            {"label": "Nazwa firmy", "type": "text", "required": True, "unique": True},
+            {"label": "Obrót", "type": "number", "filterable": True},
+            {
+                "label": "Segment",
+                "type": "choice",
+                "options": [{"label": "Duży klient"}, {"label": "Średni"}, {"label": "Mały"}],
+            },
+        ],
+        "uwaga": "Typy pól: text, textarea, number, date, boolean, choice, multi, reference (odwołanie do rekordu innego obiektu, wymaga ref_object z id obiektu docelowego, wartość rekordu to id rekordu), file (plik z typem zawartości, np. obraz pokazywany jako podgląd; wartość to "
+        'opis pliku z wyniku usługi {"$file": {"id": …}} albo samo id pliku, w kroku zapisu wskaż pole body wyniku usługi). '
+        'Usługa zwracająca obraz, PDF lub inny plik daje w wyniku body = {"$file": {id, name, content_type, size}}. Klucz pola powstaje z etykiety '
+        "i jest stały. Opcje wyboru podajesz jako etykiety, a klucz opcji (zapisywana wartość) powstaje z etykiety. Przy aktualizacji zachowaj klucze istniejących pól.",
+    },
+    "page": {
+        "name": "Raport klientów",
+        "components": [
+            {
+                "id": "wybor",
+                "type": "filter",
+                "title": "Klient",
+                "object_id": "<id obiektu>",
+                "param": "klient",
+                "field": "nazwa_firmy",
+            },
+            {
+                "id": "liczba",
+                "type": "kpi",
+                "title": "Klienci",
+                "object_id": "<id obiektu>",
+                "metric": "count",
+                "size": "half",
+            },
+            {
+                "id": "obrot",
+                "type": "kpi",
+                "title": "Obrót",
+                "object_id": "<id obiektu>",
+                "metric": "sum",
+                "field": "obrot",
+                "size": "half",
+            },
+            {
+                "id": "segmenty",
+                "type": "chart",
+                "title": "Obrót wg segmentu",
+                "object_id": "<id obiektu>",
+                "chart": "bar",
+                "group_by": "segment",
+                "metric": "sum",
+                "field": "obrot",
+            },
+            {
+                "id": "lista",
+                "type": "table",
+                "title": "Najwięksi klienci",
+                "object_id": "<id obiektu>",
+                "columns": ["nazwa_firmy", "obrot"],
+                "sort": "obrot",
+                "desc": True,
+                "limit": 10,
+            },
+            {
+                "id": "karta",
+                "type": "record",
+                "title": "Karta klienta",
+                "object_id": "<id obiektu>",
+                "param": "klient",
+                "key_field": "nazwa_firmy",
+                "related": [
+                    {
+                        "object_id": "<id zamówień>",
+                        "match_field": "firma",
+                        "source_field": "nazwa_firmy",
+                    }
+                ],
+            },
+        ],
+        "uwaga": "Komponenty układają się w dół, size=half dzieli wiersz z sąsiednim half. Klucze pól to klucze pól "
+        "obiektu (builder_get_object). Filtr strony ustawia parametr, a filtr komponentu odwołuje się do niego "
+        'wartością "param:<nazwa>". filters komponentu: ' + FILTER_TREE + " "
+        "W related można dodać result_field (pole, którego wartość otwiera wyniki zadań rekordu), run_field (pole z id przebiegu, link „Przebieg”) oraz retry_field i retry_value (wiersz o tej wartości ma przycisk „Ponów”, który uruchamia proces jeszcze raz z tymi samymi danymi). Typy: table (columns, sort, desc, limit, paginate=true dzieli wiersze na strony), kpi (metric count|sum|avg|min|max), chart (bar|line|pie, group_by, "
+        "by_month dla dat), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text). Stronę udostępnia człowiek w UI.",
+    },
+    "process": {
+        "uwaga": "Kroki object_save i object_read stoją w poolu systemowym. object_save: object_id, record_mode "
+        "(create|upsert), record_key (pole unikalne dla upsert) i opcjonalnie record_keys (kolejne pola dopasowania, np. telefon, potem e-mail; pola unikalne albo filtrowalne, pierwszy trafiony aktualizuje), record_map {klucz_pola_obiektu: źródło}, opcjonalnie "
+        "record_rows (step:<id> z tabelą agenta albo field:<id>.<klucz> z tabelą formularza, jeden rekord na wiersz). "
+        "Źródła: input:<parametr procesu> albo input:<ścieżka w JSON zdarzenia, np. customer.company.companyNumber> (tylko start ze zdarzenia, tablica jako record_rows: input:customer.orderCase.caseItem, w wierszu row:cardAction albo row:a.b), step:<id kroku>, field:<id kroku>.<klucz pola formularza albo pola obiektu zapisanego krokiem object_save>, "
+        "row:<kolumna wiersza>, const:<tekst>. object_read: object_id, record_filters (drzewo filtra jak w stronach, wartość warunku może być źródłem), "
+        "record_limit (≤200); wynik kroku to tabela, którą kolejny formularz wiąże jak tabelę z agenta. "
+        "Źródło może wskazywać tylko krok, który leży przed krokiem na jakiejś drodze od startu (krok ścieżki błędu widzi "
+        "cały główny przebieg). Krok za blokiem albo z innej gałęzi bramki daje uwagę source_unreachable i proces "
+        "nie ruszy.",
+        "publikacja_wyniku": "Krok publish (pool systemowy) zostawia w Wynikach zadań formularz tylko do odczytu i idzie dalej "
+        "bez czekania na człowieka: form (pola z source step|input|const|system). Domyślnie każde wejście w krok tworzy "
+        "nowy wynik (result_update=false). result_update=true aktualizuje ostatni wynik tego kroku powiązany z tym samym "
+        "rekordem: object_id, record_key (pole unikalne obiektu) i result_subject (źródło wartości klucza), a "
+        "result_missing (create|error) mówi, co gdy wyniku nie ma. Podaj result_update jawnie: stary zapis z "
+        "result_subject bez result_update wczytuje się jako aktualizacja. Status wyniku (filtr w Wynikach) to pierwsze pole "
+        "formularza typu status, result_status zostaw puste. result_search (do 6 źródeł, w UI „Wartości do wyszukiwania wyniku”: po nich użytkownik znajduje wynik w wyszukiwarce Wyników, "
+        "np. numer zamówienia albo NIP klienta). "
+        "Agent kończy odpowiedź blokiem ```abpm-data z obiektem JSON (np. request_status, credit_request_no), a silnik zapisuje też "
+        "surowe odpowiedzi jego narzędzi z oznaczeniem mock. Pole formularza czyta je przez source=step part=data path=a.b.0 "
+        "albo part=tool_response operation=<operacja> path=a.b.0 (path @status, @mock to metadane), a dane ze zdarzenia przez "
+        "source=input path=customer.company.companyName. W krokach obiektowych te same źródła to data:<krok>.<ścieżka> i "
+        "tool:<krok>.<operacja>.<ścieżka>. Typy pól wyniku: status (options z key, label i tone success|danger|warning|info), "
+        "amount (unit = waluta), data (obiekt jako pary), json. Tabela z listy obiektów: type table, columns z kluczami pól.",
+        "przyklad_zapisu": {
+            "id": "zapis",
+            "pool": "system",
+            "kind": "object_save",
+            "title": "Zapisz klienta",
+            "object_id": "<id obiektu>",
+            "record_mode": "upsert",
+            "record_key": "nazwa_firmy",
+            "record_map": {"nazwa_firmy": "field:dane.firma", "obrot": "field:dane.obrot"},
+        },
+        "zaawansowane_odszukanie": "object_save z record_mode=upsert może zamiast record_key/record_keys mieć "
+        "record_match: do 8 reguł sprawdzanych po kolei. Reguła: filters (drzewo filtra jak record_filters, pola unikalne "
+        "albo filtrowalne, wartości to źródła z kroków przed zapisem), on_one (update|skip|fail, gdy znaleziono jeden "
+        "rekord), on_many (update_first|fail|next, gdy kilka). Brak trafień albo pusta wartość warunku przechodzi do "
+        "następnej reguły, a po ostatniej działa record_match_fallback (create|skip|fail). Wynik kroku i audyt "
+        "(object_record.match) mówią, która reguła trafiła.",
+        "przyklad_odszukania": {
+            "record_mode": "upsert",
+            "record_match": [
+                {
+                    "filters": {
+                        "op": "and",
+                        "items": [{"field": "nip", "op": "eq", "value": "data:weryfikacja.nip"}],
+                    }
+                },
+                {
+                    "filters": {
+                        "op": "and",
+                        "items": [
+                            {"field": "e_mail", "op": "eq", "value": "input:email"},
+                            {"field": "nazwisko", "op": "eq", "value": "input:nazwisko"},
+                        ],
+                    },
+                    "on_many": "fail",
+                },
+            ],
+            "record_match_fallback": "create",
+        },
+        "obsluga_bledow": "error_handling: default (proces z Ustawień, domyślnie), process (wtedy error_process_id: id "
+        "innego, opublikowanego procesu) albo none (po błędzie nic się nie uruchamia). Proces obsługi dostaje parametry "
+        "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
+        "harmonogram": "Start procesu to trigger.kind manual, event albo process. Uruchamianie według harmonogramu "
+        "(cron) nie jest startem procesu: zostaw manual i utwórz usługę builder_create_trigger z kind schedule, "
+        "process_id tego procesu i params z wartościami jego parametrów wejściowych.",
+        "podprocesy": "Proces pomocniczy ma trigger.kind = process (nie startuje ręcznie ani z czatu, tylko z kroku "
+        "subprocess innego procesu). Jego parametry to inputs, a pole help każdego parametru mówi AI, co ma tam trafić. "
+        "Krok subprocess przekazuje wartości na dwa sposoby: param_prompt (tryb prosty, AI buduje wszystkie brakujące "
+        "parametry według schematu inputs i opisów) albo param_map {klucz_parametru: źródło} (źródła jak w record_map: "
+        "input:, step:, field:, data:, const:, a ask:<opis> oddaje ten parametr AI). Wymagane parametry muszą mieć "
+        "źródło albo musi być param_prompt.",
+        "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
+        "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
+        "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "
+        "w układzie obiektu i poprawia je, poprawki zapisują się w rekordach (gdy save) z audytem "
+        "object_record.correct i idą dalej w przebiegu jako tabela. editable: false = tylko podgląd.",
+    },
+    "service_operation": {
+        "name": "get_rates",
+        "method": "GET",
+        "path": "/rates/{table}",
+        "uwaga": "Tryb MOCK usługi zwraca response_example albo nazwane przykłady mock_examples "
+        "[{name, status, body, when_field, when_equals}]. Przykład z regułą (pole żądania, np. body.CaseType, równe wartości) "
+        "wygrywa, bez reguły działa pierwszy. Człowiek wybiera aktywny przykład na widoku operacji, a zapis trafia do ustawień "
+        "usługi (settings.mock_active {operacja: nazwa}, brak wpisu = wg reguły). Import swaggera sam buduje przykłady odpowiedzi ze schematu.",
+    },
+}
+
+
+#: plik ``mcpServers`` (standard de facto Claude Desktop, Claude Code, Cursor, VS Code)
+MCP_FILE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "mcpServers": {
+            "type": "object",
+            "description": "nazwa serwera → serwer (VS Code: klucz servers)",
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "type": {"type": "string", "enum": ["stdio", "http", "sse"]},
+                    "command": {"type": "string"},
+                    "args": {"type": "array", "items": {"type": "string"}},
+                    "env": {"type": "object", "additionalProperties": {"type": "string"}},
+                    "url": {"type": "string"},
+                    "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+                },
+            },
+        }
+    },
+}
+
+
+def schema_for(kind: str) -> dict[str, Any]:
+    if kind == "mcp":
+        return {
+            "kind": kind,
+            "schema": MCP_FILE_SCHEMA,
+            "example": {
+                "mcpServers": {
+                    "wiki": {
+                        "type": "http",
+                        "url": "https://mcp.example.com/mcp",
+                        "headers": {"Authorization": "Bearer ${TOKEN_WIKI}"},
+                    },
+                    "fs": {
+                        "command": "npx",
+                        "args": ["-y", "@modelcontextprotocol/server-filesystem"],
+                    },
+                }
+            },
+            "uwaga": "Wartość ${NAZWA} to placeholder: w env zostaje do uzupełnienia, w nagłówku Bearer wskazuje "
+            "poświadczenie o nazwie zapisanej wielkimi literami z podkreśleniami (Token wiki → TOKEN_WIKI). "
+            "Typ sse jest dodawany jako http. Pola inputs, disabled, timeout są pomijane.",
+        }
+    if kind == "repair":
+        return {
+            "kind": kind,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "case": "sprawa naprawy: kind start (zdarzenie nie uruchomiło procesu) albo step (przebieg stanął na kroku)",
+                    "status": "analysing, awaiting (czeka na człowieka), resolved, discarded",
+                    "proposal": "ai, confidence 0 do 100, fields (parametr → path, value, confidence, reason), fixes i needs (krok), ops (zmiany procesu), warnings",
+                    "tasks": "resume_task_id (wznów proces z danymi, uprawnienie do uruchamiania) i process_task_id (zmiana procesu, uprawnienie do edycji i publikacji)",
+                },
+            },
+            "example": {
+                "list": "builder_list_repair_cases",
+                "approve_data": {
+                    "case_id": "<id>",
+                    "task": "resume",
+                    "decision": "approve",
+                    "values": {"orderid": "1"},
+                },
+                "approve_process": {
+                    "case_id": "<id>",
+                    "task": "process",
+                    "decision": "approve",
+                    "mode": "continue",
+                },
+            },
+            "uwaga": "AI nigdy nie wznawia procesu sama. Decyzję podejmuje człowiek, więc najpierw pokaż propozycję "
+            "z pewnością i ostrzeżeniami, a dopiero na jego polecenie użyj builder_resolve_repair_case.",
+        }
+    if kind == "agent":
+        model: Any = agents.AgentSpec
+    elif kind == "process":
+        model = processes.ProcessSpec
+    elif kind == "form":
+        model = forms.Form
+    elif kind == "object":
+        model = objects.ObjectSpec
+    elif kind == "page":
+        model = pages.PageSpec
+    elif kind == "service_operation":
+        model = services.OperationDef
+    else:
+        raise DomainError(
+            "builder.unknown_kind",
+            f"Nieznany rodzaj „{kind}”. Dostępne: {', '.join(SCHEMA_KINDS)}.",
+        )
+    out: dict[str, Any] = {"kind": kind, "schema": model.model_json_schema()}
+    if kind in _EXAMPLES:
+        out["example"] = _EXAMPLES[kind]
+    return out

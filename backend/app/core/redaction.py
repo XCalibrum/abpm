@@ -1,0 +1,99 @@
+"""Maskowanie sekretów przed zapisem do logów, audytu, pamięci agentów i odpowiedzi API.
+
+Jedno miejsce reguł — używane przez audyt, runtime agentów, pamięć i eksporty.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+MASK = "***"
+_SECRET_KEY = re.compile(
+    r"(pass(word)?|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key)",
+    re.IGNORECASE,
+)
+_BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
+_TRUTHY_STRINGS = frozenset({"true", "1", "yes", "y", "on", "t"})
+# ``klucz=wartość`` / ``klucz: wartość`` / ``"klucz": "wartość"`` w dowolnym tekście (także podglądzie
+# ładunku, który nie jest JSON-em); wartość może zaczynać się od schematu ``Bearer``/``Basic``
+_TEXT_SECRET = re.compile(
+    r"(?i)((?:password|passwd|secret|token|api[_-]?key|authorization|bearer)[\w-]{0,32})"
+    r"([\"']?\s*[=:]\s*)"
+    r"((?:(?:bearer|basic)\s+)?(?:\"[^\"]*\"|'[^']*'|[^\s,;&\"'}\])]+))"
+)
+_TEXT_SCHEME = re.compile(r"(?i)\b(bearer|basic)\s+[^\s,;\"'}\])]+")
+# rozpoznawalne tokeny po treści (nie po nazwie pola): OpenAI-like, GitHub, Slack, GitLab, Atlassian, AWS, JWT
+TOKEN_LITERAL = re.compile(
+    r"\b(?:(?:sk|pk|rk)-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
+    r"|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{16,}|ATATT[A-Za-z0-9_=-]{16,}|AKIA[0-9A-Z]{16}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*)"
+)
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+MAX_DEPTH = 20
+
+
+def is_truthy_flag(value: Any) -> bool:
+    """Prawdziwościowa postać flagi: ``True``, liczba ≠ 0, napis ``true``/``1``/``yes``/…"""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int | float):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in _TRUTHY_STRINGS
+    return False
+
+
+def redact_text(text: str) -> str:
+    """Maskuje w tekście wzorce ``klucz=wartość``/``klucz: wartość`` kluczy sekretów i nagłówki
+    ``Bearer``/``Basic`` (bez rozróżniania wielkości liter)."""
+    text = _TEXT_SECRET.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK}", text)
+    return _TEXT_SCHEME.sub(lambda m: f"{m.group(1)} {MASK}", text)
+
+
+def redact_message(value: Any, limit: int = 300) -> str:
+    """Tekst bezpieczny do komunikatu dla użytkownika: struktura maskowana po nazwach kluczy,
+    potem tekst (``klucz=wartość``, Bearer/Basic, tokeny po treści), bez znaków sterujących, skrócony."""
+    safe = redact(value)
+    text = safe if isinstance(safe, str) else json.dumps(safe, ensure_ascii=False, default=str)
+    text = TOKEN_LITERAL.sub(MASK, redact_text(_CONTROL.sub(" ", text))).strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def is_secret_key(key: str) -> bool:
+    return bool(_SECRET_KEY.search(key))
+
+
+def redact(value: Any, *, _depth: int = 0) -> Any:
+    """Zwraca kopię wartości z zamaskowanymi sekretami.
+
+    Maskuje: klucze o nazwach sekretów, rekordy z ``access.secret`` prawdziwościowym (true, "true", 1, "yes"),
+    pola ``secret_ref`` oraz nagłówki ``Bearer``/``Basic`` w tekstach.
+    """
+    if _depth > MAX_DEPTH:
+        return MASK
+    if isinstance(value, dict):
+        access = value.get("access")
+        if isinstance(access, dict) and is_truthy_flag(access.get("secret")) and "body" in value:
+            masked = {k: redact(v, _depth=_depth + 1) for k, v in value.items() if k != "body"}
+            masked["body"] = MASK
+            return masked
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            key = str(k)
+            if is_secret_key(key) and not isinstance(v, bool) and v is not None:
+                out[key] = MASK
+            else:
+                out[key] = redact(v, _depth=_depth + 1)
+        return out
+    if isinstance(value, list | tuple):
+        return [redact(v, _depth=_depth + 1) for v in value]
+    if isinstance(value, str):
+        return _BEARER.sub(lambda m: f"{m.group(1)} {MASK}", value)
+    return value
+
+
+def mask_path(text: str) -> str:
+    """Ścieżka żądania do logu bez tokenów w zapytaniu (``?token=…``)."""
+    return redact_text(text)

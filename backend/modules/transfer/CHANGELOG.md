@@ -1,0 +1,25 @@
+# CHANGELOG: transfer
+
+## 0.6.0 — 2026-12-08
+- Usunięty `GET /api/transfer/bundle/order-scenario` razem z przykładowymi danymi `seeds` modułów. `POST /bundle/import` bez zmian.
+
+## 0.5.0 — 2026-11-26
+- Rodzaj `mcp` (`abpm.mcp/1`, uprawnienie `mcp.manage`): serwer z nazwą poświadczenia (w `refs`), nazwami zmiennych env bez wartości i nazwą folderu. Import zostawia env puste i wykrywa narzędzia od razu tylko dla HTTP. Pakiet `abpm.bundle/1` nie niesie serwerów MCP (ma uprawnienie obiektów).
+
+## 0.4.0 — 2026-11-25
+- Pakiet `abpm.bundle/1` ma `records` (upsert po wskazanym polu, np. domyślna Reguła wysyłki). Pakiet startowy zawiera też procesy i agenta Operator zamówień.
+
+## 0.3.1 — 2026-11-25
+- Pakiet startowy zamówienia zachowuje `refs` skilli i agentów (odwołania do usług i skilli rozwiązywane po nazwie).
+
+## 0.3.0 — 2026-11-25
+- Pakiet `abpm.bundle/1` obejmuje usługi, wiedzę, skille, agentów i procesy (odwołania po nazwie, procesy publikowane).
+
+## 0.2.0 — 2026-11-25
+- Pakiet `abpm.bundle/1` (obiekty i strony): `import_bundle`, `POST /api/transfer/bundle/import`. Tworzy i publikuje brakujące elementy, powtórzenie pomija istniejące.
+
+## 0.1.1 - 2026-11-25
+- Eksport i import agenta niesie `sub_agents` jako odwołania do agentów (mapowanie po nazwie, brak sub-agenta = 422 „Brakuje agenta”). Bez zmian w kodzie, dodany test.
+
+## 0.1.0
+- Eksport i import skilli, źródeł wiedzy, agentów, procesów i usług (`abpm.<rodzaj>/1`) z odwołaniami po nazwie.

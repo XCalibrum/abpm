@@ -1,0 +1,221 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Motyw jasny (domyślny); ciemny pod klasą .dark. Pary tekst/tło spełniają WCAG AA (≥ 4.5:1),
+   obramowania pól ≥ 3:1. Tokeny przeniesione z xbpm (src/index.css). */
+:root {
+  --bg: 248 249 250;     /* #f8f9fa */
+  --surface: 255 255 255;/* #ffffff */
+  --raised: 241 243 244; /* #f1f3f4 */
+  --border: 218 220 224; /* #dadce0 — tylko dekoracyjne podziały */
+  --field: 118 124 130;  /* #767c82 — obramowanie pól ≥ 3:1 */
+  --text: 32 33 36;      /* #202124 */
+  --muted: 95 99 104;    /* #5f6368 */
+  --accent: 25 103 210;  /* #1967d2 */
+  --danger: 197 34 31;   /* #c5221f */
+  --success: 19 115 51;  /* #137333 */
+  --warning: 150 82 0;   /* #965200 */
+  --advanced: 234 118 0; /* #ea7600 — wyróżnienie widoku zaawansowanego */
+  /* poziomy struktury w edytorze tekstów dla AI (sekcja, podsekcja, punkt, podpunkt) */
+  --lvl1: 25 103 210;    /* #1967d2 */
+  --lvl2: 124 58 237;    /* #7c3aed */
+  --lvl3: 15 118 110;    /* #0f766e */
+  /* rodzaje bloczków na płótnie procesu (≥ 4.5:1 względem surface i raised) */
+  --kind-agent: 25 103 210; /* #1967d2 */
+  --kind-form: 19 115 51; /* #137333 */
+  --kind-object: 15 118 110; /* #0f766e */
+  --kind-publish: 161 38 143; /* #a1268f */
+  --kind-sub: 109 40 217; /* #6d28d9 */
+  --kind-event: 181 64 10; /* #b5400a */
+  --kind-gate: 150 82 0; /* #965200 */
+  --kind-wait: 95 99 104; /* #5f6368 */
+  --kind-end: 197 34 31; /* #c5221f */
+  color-scheme: light;
+}
+
+:root.dark {
+  --bg: 13 15 21;        /* #0d0f15 */
+  --surface: 21 24 33;   /* #151821 */
+  --raised: 30 34 46;    /* #1e222e */
+  --border: 52 58 76;    /* #343a4c */
+  --field: 116 125 153;  /* #747d99 */
+  --text: 230 232 239;   /* #e6e8ef */
+  --muted: 160 167 184;  /* #a0a7b8 */
+  --accent: 104 160 255; /* #68a0ff */
+  --danger: 255 122 122; /* #ff7a7a */
+  --success: 84 214 151; /* #54d697 */
+  --warning: 245 196 92; /* #f5c45c */
+  --advanced: 255 150 50;/* #ff9632 */
+  --lvl1: 104 160 255;   /* #68a0ff */
+  --lvl2: 180 150 255;   /* #b496ff */
+  --lvl3: 64 210 190;    /* #40d2be */
+  --kind-agent: 104 160 255; /* #68a0ff */
+  --kind-form: 84 214 151; /* #54d697 */
+  --kind-object: 64 210 190; /* #40d2be */
+  --kind-publish: 240 138 216; /* #f08ad8 */
+  --kind-sub: 180 150 255; /* #b496ff */
+  --kind-event: 255 158 94; /* #ff9e5e */
+  --kind-gate: 245 196 92; /* #f5c45c */
+  --kind-wait: 160 167 184; /* #a0a7b8 */
+  --kind-end: 255 122 122; /* #ff7a7a */
+  color-scheme: dark;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+}
+
+/* Linki między elementami (nazwy w kartach powiązań, linki w treści i czacie): spokojny tekst z cienką linią,
+   niebieski dopiero na najechaniu. Akcent (`--accent`) zostawiamy przyciskom, menu, zaznaczeniom i statusom. */
+@layer components {
+  .link {
+    @apply text-text underline decoration-muted/50 underline-offset-2 transition-colors hover:text-accent hover:decoration-accent;
+  }
+}
+
+/* Edytor tekstów dla AI (RichTextField): sekcje i poziomy list w kolorach — struktura widoczna od razu. */
+.rich > * + * { margin-top: 0.5rem; }
+.rich h1, .rich h2, .rich h3 { font-weight: 650; line-height: 1.35; }
+.rich h1 { border-left: 4px solid rgb(var(--lvl1)); border-radius: 0.4rem; background: linear-gradient(90deg, rgb(var(--lvl1) / 0.14), rgb(var(--lvl1) / 0.025)); padding: 0.55rem 0.75rem; font-size: 1.1rem; color: rgb(var(--lvl1)); }
+.rich h2 { border: 1px solid rgb(var(--lvl1) / 0.22); border-left: 4px solid rgb(var(--lvl1)); border-radius: 0.45rem; background: linear-gradient(90deg, rgb(var(--lvl1) / 0.12), rgb(var(--lvl1) / 0.025)); padding: 0.45rem 0.7rem; font-size: 0.98rem; color: rgb(var(--lvl1)); }
+.rich h3 { border-bottom: 1px solid rgb(var(--lvl2) / 0.22); padding: 0.2rem 0.15rem 0.3rem; font-size: 0.9rem; color: rgb(var(--lvl2)); }
+.rich h1 + *, .rich h2 + *, .rich h3 + * { margin-top: 0.4rem; }
+.rich ul, .rich ol { padding-left: 1.35rem; }
+.rich ul { list-style: disc; }
+.rich ol { list-style: decimal; }
+.rich li > p { margin: 0; }
+.rich li + li { margin-top: 0.15rem; }
+.rich li::marker { color: rgb(var(--lvl1)); font-weight: 700; }
+.rich li li::marker { color: rgb(var(--lvl2)); }
+.rich li li li::marker { color: rgb(var(--lvl3)); }
+.rich li > ul, .rich li > ol { margin-top: 0.15rem; border-left: 2px solid rgb(var(--lvl2) / 0.35); margin-left: -0.9rem; padding-left: 2.05rem; }
+.rich li li > ul, .rich li li > ol { border-color: rgb(var(--lvl3) / 0.35); }
+.rich ul ul { list-style: circle; }
+.rich ul ul ul { list-style: square; }
+.rich strong { font-weight: 600; }
+.rich code { border-radius: 4px; background: rgb(var(--raised)); padding: 0 0.25rem; font-family: theme("fontFamily.mono"); font-size: 0.85em; }
+.rich pre { position: relative; overflow: hidden; border: 1px solid rgb(var(--border)); border-radius: 0.7rem; background: rgb(var(--raised)); padding: 1.1rem 0.85rem 0.75rem; font-family: theme("fontFamily.mono"); font-size: 0.78rem; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 3px 0 rgb(var(--lvl3) / 0.65); }
+.rich pre code { background: none; padding: 0; }
+.rich blockquote { border-left: 3px solid rgb(var(--border)); padding-left: 0.6rem; color: rgb(var(--muted)); }
+.rich hr { border-color: rgb(var(--border)); }
+.rich p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: rgb(var(--muted)); }
+.rich { overflow-wrap: anywhere; }
+
+/* Ośmiornica na stronie agenta (Octopus.tsx) — delikatny ruch; wyłączany przez prefers-reduced-motion. */
+@keyframes octo-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes octo-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes octo-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes octo-twinkle { 0%, 100% { transform: scale(0.6); opacity: 0.5; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes octo-float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2px, -3px); } }
+@keyframes octo-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes octo-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes octo-ship { 0% { transform: translate(var(--sx), var(--sy)) scale(1); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(0, 0) scale(0.4); opacity: 0; } }
+.octo-ship { animation: octo-ship 3.2s ease-in infinite; }
+.octo-bob { animation: octo-bob 3.2s ease-in-out infinite; }
+.octo-sway { transform-origin: 80px 80px; animation: octo-sway 4s ease-in-out infinite; }
+.octo-blink { animation: octo-blink 5s ease-in-out infinite; }
+.octo-twinkle { animation: octo-twinkle 1.8s ease-in-out infinite; }
+.octo-float { animation: octo-float 2.6s ease-in-out infinite; }
+.octo-pulse { animation: octo-pulse 2.2s ease-in-out infinite; }
+.octo-shake { animation: octo-shake 200ms ease-in-out; }
+.octo-aim { transform-box: fill-box; transform-origin: center; transform: scale(1.03); }
+@keyframes octo-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+@keyframes octo-strike { 0% { stroke-dashoffset: 1; } 37% { stroke-dashoffset: 0; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
+.octo-strike { stroke-dasharray: 1; stroke-dashoffset: 1; animation: octo-strike 670ms ease-out both; }
+.octo-pop { transform-box: fill-box; transform-origin: center bottom; animation: octo-pop 260ms ease-out; }
+
+/* Ekran logowania (LoginPage.tsx, LoginOctopus.tsx): podwodna scena, jasna laguna albo głębina w motywie ciemnym. */
+.login-page { background: linear-gradient(180deg, #e3f3ff 0%, #a9d8f5 45%, #4f9fd6 100%); }
+:root.dark .login-page { background: linear-gradient(180deg, #0c2a4a 0%, #08172d 50%, #030a17 100%); }
+.login-rays { position: absolute; inset: -20% -10% auto; height: 90%; background: repeating-linear-gradient(100deg, rgb(255 255 255 / 0) 0 6%, rgb(255 255 255 / 0.28) 7% 9%, rgb(255 255 255 / 0) 10% 16%); filter: blur(14px); transform-origin: top center; animation: login-rays 12s ease-in-out infinite alternate; -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%); mask-image: linear-gradient(180deg, #000, transparent 85%); }
+:root.dark .login-rays { opacity: 0.35; }
+@keyframes login-rays { from { transform: skewX(-6deg) translateX(-2%); } to { transform: skewX(6deg) translateX(2%); } }
+.login-bubble { position: absolute; bottom: -24px; border-radius: 9999px; background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.15) 60%, rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5); animation: login-bubble 10s linear infinite; }
+@keyframes login-bubble { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.9; } 50% { transform: translate(14px, -55vh); } 100% { transform: translate(-6px, -110vh); opacity: 0; } }
+.login-block { position: absolute; width: 46px; height: 32px; margin: -16px 0 0 -23px; border-radius: 10px; background: rgb(var(--c) / 0.2); border: 2px solid rgb(var(--c) / 0.55); box-shadow: 0 0 24px rgb(var(--c) / 0.35); backdrop-filter: blur(4px); animation: login-drift 7s ease-in-out infinite; }
+.login-block::before { content: ""; position: absolute; left: 7px; top: 7px; width: 8px; height: 8px; border-radius: 9999px; background: rgb(var(--c) / 0.8); }
+.login-block::after { content: ""; position: absolute; left: 19px; right: 7px; top: 8px; height: 5px; border-radius: 3px; background: rgb(var(--c) / 0.45); box-shadow: 0 9px 0 -1px rgb(var(--c) / 0.3); }
+.login-halo { background: radial-gradient(circle, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 65%); animation: octo-pulse 5s ease-in-out infinite; }
+:root.dark .login-halo { background: radial-gradient(circle, rgb(64 140 255 / 0.22), rgb(64 140 255 / 0) 65%); }
+@keyframes login-drift { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 50% { transform: translate(6px, -14px) rotate(4deg); } }
+.login-flow { stroke: rgb(255 255 255 / 0.55); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; animation: login-flow 1.6s linear infinite; }
+:root.dark .login-flow { stroke: rgb(104 160 255 / 0.45); }
+@keyframes login-flow { to { stroke-dashoffset: -24; } }
+.login-seabed path { fill: #2d6f9e; opacity: 0.55; }
+.login-seabed .login-seabed-front { fill: #1d4f78; opacity: 0.8; }
+:root.dark .login-seabed path { fill: #0a2340; }
+:root.dark .login-seabed .login-seabed-front { fill: #061428; opacity: 1; }
+.login-rise { animation: login-rise 700ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
+@keyframes login-rise { from { translate: 0 40px; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+.login-wrecks path, .login-wrecks g > path { fill: #2a6797; opacity: 0.5; }
+.login-wrecks .login-wreck-oar { fill: none; stroke: #2a6797; }
+:root.dark .login-wrecks path { fill: #0d2a4a; opacity: 0.9; }
+:root.dark .login-wrecks .login-wreck-oar { stroke: #0d2a4a; }
+/* Wrak: maszt z reją, flagi z polami (zawsze jasne jak płótno, także w motywie ciemnym), kadłub z nazwą i ster. */
+.login-paper { --surface: 255 252 243; --raised: 246 238 220; --border: 200 180 150; --field: 140 112 80; --text: 52 34 18; --muted: 104 78 52; --danger: 176 30 28; color-scheme: light; }
+.login-mast { position: absolute; left: 90px; top: 64px; bottom: 118px; width: 12px; border-radius: 4px; background: linear-gradient(90deg, #5a3519, #a06a3c 45%, #6b4223); box-shadow: 4px 0 10px rgb(0 0 0 / 0.25); }
+.login-yard { position: absolute; left: 34px; top: 76px; width: 124px; height: 9px; border-radius: 4px; background: linear-gradient(180deg, #a06a3c, #5a3519); }
+.login-flag { position: relative; padding: 12px 40px 14px 18px; background: linear-gradient(90deg, rgb(0 0 0 / 0.08), transparent 12%), repeating-linear-gradient(90deg, rgb(255 255 255 / 0) 0 38px, rgb(120 80 40 / 0.07) 40px 44px), #f6ecd4; clip-path: polygon(0 0, 100% 4%, 90% 50%, 100% 96%, 0 100%); transform-origin: left center; animation: login-flag 3.6s ease-in-out infinite; }
+.login-flag::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #c5221f; }
+.login-flag-2 { background-color: #efe0bd; animation-delay: -1.8s; }
+.login-flag-2::before { background: #1967d2; }
+@keyframes login-flag { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-1.2deg) scaleX(0.985); } }
+.login-note { border-radius: 10px; padding: 8px; background: #f6ecd4; box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
+.login-helm { z-index: 5; }
+.login-wheel { transition: transform 600ms cubic-bezier(0.3, 1.3, 0.5, 1); }
+.login-helm:hover .login-wheel, .login-helm:focus-visible .login-wheel { transform: rotate(90deg); }
+.login-wheel-spin { animation: login-spin 900ms linear infinite; }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+.login-helm-post { width: 10px; height: 14px; margin-top: -4px; background: linear-gradient(90deg, #5a3519, #8a5a34, #5a3519); }
+.login-helm-label { margin-top: -2px; border-radius: 6px; padding: 3px 12px; background: linear-gradient(180deg, #8a5a34, #5a3519); color: #fdf3dc; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 3px 8px rgb(0 0 0 / 0.4); transition: transform 150ms; }
+.login-helm:hover .login-helm-label { transform: translateY(-1px); background: linear-gradient(180deg, #a06a3c, #6b4223); }
+.login-helm[aria-busy] { cursor: progress; }
+.login-weed { fill: none; stroke: #2f8f4e; stroke-width: 6; stroke-linecap: round; transform-box: fill-box; transform-origin: bottom center; animation: login-weed 4s ease-in-out infinite; }
+@keyframes login-weed { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(8deg); } }
+.login-porthole { animation: login-glow 3s ease-in-out infinite; }
+@keyframes login-glow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.55; } }
+.login-shake { animation: login-shake 420ms ease-in-out; }
+@keyframes login-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+.login-octo { opacity: 0.4; filter: drop-shadow(0 10px 14px rgb(4 30 66 / 0.35)); }
+.login-octo-arm { animation: login-arm 3.4s ease-in-out infinite; }
+@keyframes login-arm { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-7deg); } }
+.login-octo-arm:nth-child(n + 4) { animation-name: login-arm-r; }
+@keyframes login-arm-r { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+.login-octo-head { transform-origin: 120px 104px; animation: login-breathe 3.2s ease-in-out infinite; }
+@keyframes login-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.025, 0.975); } }
+.login-octo-eyes { transform-origin: 120px 64px; animation: octo-blink 4.5s ease-in-out infinite; }
+.login-octo-hands { transform: translateY(46px); opacity: 0; transition: transform 320ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 160ms; }
+.login-octo[data-mood="shy"] .login-octo-hands { transform: none; opacity: 1; }
+.login-octo[data-mood="oops"] .login-octo-head { animation: login-no 450ms ease-in-out 2; }
+@keyframes login-no { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+.login-octo[data-mood="happy"] .login-octo-bounce { animation: login-hop 520ms ease-in-out infinite; }
+@keyframes login-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+/* Morscy mieszkańcy (LoginFish.tsx): rybki, rekiny i wieloryby płynące przez viewport pod formularzem. Animacja translateX
+   przesuwa całe zwierzę przez ekran, wewnętrzny svg kołysze w pionie; --dur/--delay/--bob ustawiane inline per zwierzę. */
+.login-creature { position: absolute; left: 0; animation: login-swim var(--dur, 20s) linear infinite; animation-delay: var(--delay, 0s); }
+.login-creature-rtl { animation-direction: reverse; }
+.login-creature-flip { display: block; transform: scaleX(-1); }
+.login-creature svg { display: block; width: 100%; height: auto; overflow: visible; animation: login-bob var(--bob, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+.login-creature path { fill: #2a6797; opacity: 0.45; }
+.login-creature .login-fish-eye { fill: #eaf6ff; opacity: 0.8; }
+.login-creature .login-fish-line { fill: none; stroke: #2a6797; stroke-width: 3; stroke-linecap: round; opacity: 0.45; }
+:root.dark .login-creature path { fill: #16406e; opacity: 0.9; }
+:root.dark .login-creature .login-fish-eye { fill: #9cc8ff; opacity: 0.6; }
+:root.dark .login-creature .login-fish-line { stroke: #16406e; opacity: 0.9; }
+@keyframes login-swim { from { transform: translateX(-120%); } to { transform: translateX(calc(100vw + 20%)); } }
+@keyframes login-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+/* Statki zatapiane błędnym hasłem (SinkingShip.tsx): statek pojawia się nad ekranem, przechyla się i powoli tonie za dnem.
+   --dur/--tilt/--dx ustawiane inline per statek; globalna reguła prefers-reduced-motion wyłącza animację (statek niewidzialny). */
+.login-sinking { position: absolute; top: -20%; transform: translateX(-50%); animation: login-sink var(--dur, 5.5s) cubic-bezier(0.5, 0.05, 0.85, 0.4) forwards; }
+.login-sinking svg { display: block; width: 100%; height: auto; }
+.login-sinking path { fill: #2a6797; opacity: 0.6; }
+.login-sinking .login-sinking-sail { fill: #6fa8cf; opacity: 0.75; }
+:root.dark .login-sinking path { fill: #0d2a4a; opacity: 0.95; }
+:root.dark .login-sinking .login-sinking-sail { fill: #1d4f78; opacity: 0.95; }
+@keyframes login-sink { 0% { transform: translate(-50%, 0) rotate(0deg); opacity: 0; } 6% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx, 0px)), 130vh) rotate(var(--tilt, 55deg)); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

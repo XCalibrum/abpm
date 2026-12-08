@@ -1,0 +1,160 @@
+"""Kontener zależności procesu API: baza, ustawienia i porty wstrzykiwane między modułami.
+
+Moduły nie importują się „w górę” — implementacje portów (np. runtime agenta dla silnika,
+sprawdzenia użycia poświadczeń przez usługi) są składane tutaj.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from app.core import crypto
+from app.core.config import Settings
+from app.core.db import Database
+from app.core.outbound import HttpFactory, OutboundPolicy
+from modules import agents, artifacts, builder, human, knowledge, mcp_gateway, objects
+from modules import services as services_module
+from modules import sources as sources_module
+from modules import triggers as triggers_module
+from modules.credentials import CredentialStore, UsageCheck
+from modules.engine import Engine
+from modules.engine import history as engine_history
+from modules.human import TaskListener
+from modules.repair import Repair
+from modules.runtime import RunContext, RunManager, delegation
+from modules.services import ServiceGateway
+from modules.sources import KnowledgeTools, SourceIndex
+from modules.triggers import Triggers
+
+
+@dataclass
+class Container:
+    settings: Settings
+    db: Database
+    credentials: CredentialStore
+    services: ServiceGateway
+    runs: RunManager
+    engine: Engine
+    triggers: Triggers
+    repair: Repair
+    #: „Dane z ABPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
+    vectors: objects.VectorIndex
+    #: indeks źródeł wiedzy (A27) i narzędzia agenta
+    sources: SourceIndex
+    knowledge_tools: KnowledgeTools
+    #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
+    credential_usage: list[UsageCheck] = field(default_factory=list)
+    #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
+    task_listeners: list[TaskListener] = field(default_factory=list)
+    #: wbudowane narzędzia MCP ABPM (np. pamięć — A12), nazwa → narzędzie
+    mcp_builtins: dict[str, mcp_gateway.BuiltinTool] = field(default_factory=dict)
+
+    async def close(self) -> None:
+        # zdarzenia w tle (zapis do bazy) zatrzymane przed zamknięciem puli połączeń
+        await self.triggers.shutdown()
+        await self.services.close()
+        await self.db.dispose()
+
+
+def merge_builtins(
+    *parts: dict[str, mcp_gateway.BuiltinTool],
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    """Łączy rejestry narzędzi wbudowanych MCP; kolizja nazw = błąd przy starcie."""
+    out: dict[str, mcp_gateway.BuiltinTool] = {}
+    for part in parts:
+        if clash := sorted(set(out) & set(part)):
+            raise RuntimeError(f"Kolizja nazw narzędzi wbudowanych MCP: {', '.join(clash)}")
+        out.update(part)
+    return out
+
+
+def build_container(settings: Settings) -> Container:
+    crypto.configure(settings.resolved_secret_key(), settings.previous_secret_keys())
+    db = Database(settings.database_url)
+    credentials = CredentialStore(db.sessionmaker)
+    policy = OutboundPolicy(
+        allow_private=settings.outbound_allow_private,
+        allow_loopback=settings.outbound_allow_loopback,
+        deny_cidrs=tuple(settings.outbound_deny_cidrs),
+        allow_hosts=tuple(settings.outbound_allow_hosts),
+    )
+    http = HttpFactory(policy)
+    gateway = ServiceGateway(db.sessionmaker, http, credentials)
+    runs = RunManager(db.sessionmaker, settings, gateway)
+    runs.post_run.append(artifacts.collector(db.sessionmaker))  # A17: pliki i linki z wyniku
+
+    async def source_agent(prompt: str, system: str) -> str:
+        return await runs.complete(
+            prompt, system, timeout=120.0, purpose="process", kind="source_agent"
+        )
+
+    sources = SourceIndex(
+        db.sessionmaker,
+        http,
+        gateway.credential_headers,
+        runs.embed,
+        runs.embedding_model,
+        mcp=sources_module.gateway_ports(db.sessionmaker, gateway),
+        complete=source_agent,
+    )
+    knowledge_tools = KnowledgeTools(db.sessionmaker, sources)
+    remember = knowledge.collector(db.sessionmaker)
+
+    async def remember_open(ctx: RunContext) -> None:
+        # pamięć agenta jest wspólna: treść o zawężonych odbiorcach do niej nie trafia
+        if ctx.run_id not in knowledge_tools.restricted_runs:
+            await remember(ctx)
+
+    runs.post_run.append(remember_open)  # A12: pamięć po zadaniu
+    runs.builtin_providers.append(
+        sources_module.tools_for
+    )  # A27: knowledge_search / knowledge_read
+    runs.prompt_providers.append(sources_module.prompt_for)
+    runs.builtin_providers.append(knowledge.tools_for)  # A12: memory_search / memory_save
+    runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy ABPM (opt-in agenta)
+    runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
+    runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
+    runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z ABPM
+    runs.prompt_providers.append(objects.abpm_data.prompt_for)
+    vectors = objects.VectorIndex(db.sessionmaker, runs.embed, runs.embedding_model)
+    runs.builtin_providers.append(
+        engine_history.tools_for
+    )  # A15: wyniki pracy agenta w przebiegach
+    engine = Engine(db.sessionmaker, runs)
+    triggers = Triggers(
+        db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
+    )
+    repair = Repair(db.sessionmaker, engine, runs)
+    engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
+    triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
+    repair.event_done = triggers.repair_done
+    human.VALIDATORS["repair_process"] = repair.validate_process_task
+    listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
+    return Container(
+        settings=settings,
+        db=db,
+        credentials=credentials,
+        services=gateway,
+        runs=runs,
+        engine=engine,
+        triggers=triggers,
+        repair=repair,
+        vectors=vectors,
+        sources=sources,
+        knowledge_tools=knowledge_tools,
+        credential_usage=[
+            services_module.credential_usage,
+            mcp_gateway.credential_usage,
+            agents.credential_usage,
+            triggers_module.credential_usage,
+        ],
+        task_listeners=listeners,
+        mcp_builtins=merge_builtins(
+            knowledge.builtins(db.sessionmaker),
+            builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources),
+            delegation.builtins(runs),
+            engine_history.builtins(db.sessionmaker),
+            objects.abpm_data.builtins(db.sessionmaker, vectors),
+            knowledge_tools.builtins(),
+        ),
+    )

@@ -1,0 +1,74 @@
+# CHANGELOG — A19 triggers
+
+## 0.6.1 — 2026-12-02
+- Tabela z listy obiektów zdarzenia: kolumny parametru są szukane w wierszu po kluczu albo etykiecie, także w zagnieżdżonych obiektach (`ProductId.IBAN`), a `{"event": "lista", "columns": {"kolumna": "a.b"}}` wskazuje ścieżki wprost. Wiersze bez dopasowanych wartości odpadają, więc tabela nie zostaje po cichu pusta (`[{}]`).
+
+## 0.6.0 — 2026-12-02
+- Status zdarzenia `repair` (czeka na decyzję asystenta napraw), `start_failure_hooks`, `repair_done`. Błąd danych przy starcie trafia do asystenta zamiast od razu do `failed`.
+
+## 0.14.0 — 2026-12-01
+- Harmonogram to rodzaj usługi wyzwalającej `schedule` (bez nazwy zdarzenia): `config = {cron, process_id, params}`, walidacja cronu (`triggers.cron`), procesu (istnieje, nie jest pomocniczy, `triggers.schedule_process`) i parametrów (klucze z parametrów wejściowych procesu, `triggers.schedule_params`). Pozostałe rodzaje wymagają nazwy zdarzenia (`triggers.event_name`).
+- `ScheduleState` per usługa (`service_id`, migracja `0054`). Każde uruchomienie to `TriggerEvent` z parametrami w `payload` i źródłem `schedule:<termin>` albo `now:<id>`, więc dziennik, ponowne przetworzenie i liczniki działają jak dla zdarzeń. Proces nieopublikowany albo usunięty daje `unmatched` z powodem.
+- `POST /trigger-services/{id}/run-now` (uruchomienie poza terminem), `GET /trigger-services/cron-preview?expr=` (trzy najbliższe terminy i strefa), pole `schedule` (`next_at`, `prev_at`, `last_at`, proces) na liście i w szczegółach usługi.
+- Migracja `0054`: procesy ze startem „Harmonogram” dostają usługę „Harmonogram: <proces>” z tym samym cronem i parametrami, ich bloczek startowy staje się ręczny.
+- UI: rodzaj „Harmonogram” w formularzu (cron z wzorami i podglądem terminów, wybór procesu, formularz jego parametrów), kafelek z pierścieniem odliczania, ekran z dużym odliczaniem i „Uruchom teraz”, „Dziennik uruchomień”.
+
+## 0.13.0 — 2026-12-01
+- Ślad każdej wiadomości w dzienniku zdarzeń: nowe statusy `unmatched` (żaden opublikowany proces nie czeka na zdarzenie, wcześniej cichy `done` bez przebiegu) i `rejected` (wiadomość nieprzyjęta: RabbitMQ spoza JSON, za duży ładunek, ponad limit, brak autoryzacji, zła koperta SOAP; zapis z powodem, najwyżej 20 na minutę na usługę).
+- Błąd danych albo procesu przy starcie (`DomainError` 4xx, np. brak wymaganego parametru) kończy zdarzenie od razu jako `failed` z powodem i szczegółami. Ponawiane są tylko błędy przejściowe.
+- `POST /trigger-services/{id}/events/{eid}/replay` i `POST …/events/replay` (wszystkie nieudane i bez odbiorcy): ponowne przetworzenie po poprawieniu procesu, uruchomione już procesy nie startują drugi raz. `queue_replay` (dla Budowniczego) oddaje zdarzenia pętli.
+- `GET …/events`: filtr `status`, `total`, `source` (temat:partycja:offset, amqp:id, klucz idempotencji), `started` z nazwą procesu, `processed_at`. Lista usług i usługa mają `events` = liczniki z 24 h wg statusu i czas ostatniej wiadomości.
+- Mapowanie ze zdarzenia: pole tabeli przyjmuje listę obiektów, liczba albo wartość logiczna do pola tekstowego staje się tekstem. Puste odwołanie `{"event": ""}` to uwaga procesu `processes.trigger_param_event`.
+- UI: dziennik zdarzeń na żywo (co 3 s) z filtrem statusu, licznikiem, „Pokaż kolejne”, rozwijaną treścią i przyciskami „Przetwórz ponownie”. Panel z ostatnią wiadomością i licznikami w formularzu usługi, liczniki na kafelku.
+- Budowniczy: `builder_list_trigger_events`, `builder_replay_trigger_events`.
+- `GET /trigger-services/event-sample`: bez wklejonego przykładu zwraca ostatnią przyjętą wiadomość zdarzenia (podpowiedzi pól w procesie działają od razu dla Kafki i RabbitMQ).
+
+## 0.12.0 — 2026-11-30
+- Stan „błąd” słuchacza dopiero po `FAIL_LIMIT` (3) nieudanych próbach z rzędu, wcześniej „łączenie”.
+- `POST /trigger-services/reconnect`: znacznik `retry` w bazie budzi konsumentów czekających na kolejną próbę (działa też, gdy konsument jest na innym węźle). Lista usług woła to przy wejściu i co 30 s, a stan odświeża co 5 s (`FolderView.refreshMs`).
+
+## 0.11.0 — 2026-11-30
+- Kafka i RabbitMQ: adres serwera, TLS i CA zostają w usłudze, uwierzytelnienie to poświadczenie ogólne A06: login i hasło (`basic`, w Kafce SASL PLAIN albo SCRAM wg `sasl_mechanism`), stały token (`bearer`) albo OAuth2 client credentials (token z adresu tokenu w poświadczeniu, `TokenCache` z A07). Token idzie do Kafki jako SASL OAUTHBEARER, a do RabbitMQ jako hasło (wtyczka OAuth 2). Kafka: `tls` zamiast `security_protocol` (stary zapis działa dalej).
+- Słuchacz sprawdza po połączeniu, czy temat istnieje (Kafka), a kolejkę deklaruje pasywnie (RabbitMQ, niczego nie zakłada). Brak = stan „błąd” z komunikatem.
+- UI: wybór poświadczenia (login i hasło, token, OAuth2, ponowny klik odznacza), mechanizm SASL tylko przy loginie i haśle, przełącznik „Szyfrowanie TLS” z polem CA.
+
+## 0.10.0 — 2026-11-30
+- Stan słuchacza Kafki i RabbitMQ: kolumny `listener_state` (`connecting`, `connected`, `error`) i `listener_since` (migracja 0050) zapisuje konsument. `to_dict` zwraca `listener` = `{state, since, error}` ze stanem `stopped` dla wyłączonej usługi. `POST /trigger-services/{id}/start` i `/stop` włączają i wyłączają usługę (`set_enabled`).
+- UI: na ekranie usługi Kafka/RabbitMQ sekcja „Stan” z kropką (zielona połączony, żółta łączenie albo zatrzymany, czerwona błąd), odświeżana co 3 s, z przyciskiem Start albo Stop. Zniknął przycisk „Sprawdź połączenie” i przełącznik „Włączona” przy edycji słuchacza. Kafelek pokazuje stan. Rodzaje nazwane „Temat (Kafka)” i „Kolejka (RabbitMQ)”.
+- Budowniczy: `builder_set_trigger_running`, `builder_list_triggers` zwraca `listener`.
+
+## 0.9.0 — 2026-11-28
+- Odbiornik SOAP (`kind = soap`): adres `/api/soap/{token}` z tokenem jak webhook (pokazanie, rotacja, OAuth, testowe zdarzenie, przykład z ostatniego żądania). Koperta SOAP 1.1 albo 1.2 (`defusedxml`), zawartość operacji z `Body` bez przestrzeni nazw staje się ładunkiem JSON (liczby i `true`/`false` zamienione, liczby z wiodącym zerem zostają tekstem, `xsi:nil` = `null`, powtórzone elementy = lista). Odpowiedź to koperta `<{operacja}Response>` z `eventId` albo SOAP Fault (błędny XML 422 bez zapisu zdarzenia, nieznany token 404, brak autoryzacji 401).
+- `Triggers.shutdown` zatrzymuje też przetwarzanie zdarzeń w tle (zdarzenie wraca jako czekające), kontener woła je przed zamknięciem bazy. Odstęp ponownego łączenia konsumentów to `Triggers.retry_delay` (test RabbitMQ nie podmienia już globalnego `asyncio.sleep`, co rozpędzało pętle w tle i wieszało pytest przy zamykaniu).
+
+## 0.8.0 — 2026-11-28
+- Wyzwalacz RabbitMQ (`kind = rabbitmq`, `aio-pika`): adres `amqp://`/`amqps://` bez hasła, login i hasło z poświadczenia `basic`, kolejka (trwała), opcjonalnie exchange i routing key, prefetch 1 do 1000. Konsument tylko na węźle prowadzącym pracę w tle (jak Kafka), ponowne łączenie z rosnącym odstępem (do 60 s), `ack` po zapisaniu zdarzenia, klucz idempotencji z `message_id`. Treść, która nie jest JSON, jest odrzucana bez ponowienia (`reject`) z wpisem audytu `trigger.message_rejected`. `POST /trigger-services/check-rabbitmq` sprawdza połączenie i kolejkę. Przykładowe żądanie działa jak dla innych rodzajów.
+
+## 0.7.0 — 2026-11-28
+- Przykładowe żądanie usługi (`config.sample`: treść JSON, plik albo lista plików z nazwą, typem i rozmiarem): `PUT /{id}/sample`, `POST /{id}/sample/from-last` (ostatnie żądanie jako przykład), `GET /event-sample?event=` (ładunek dla drzewa pól startu procesu). Webhook przyjmuje `multipart/form-data`: pola tekstowe pod swoimi nazwami, pliki w magazynie plików (A25) jako `file` albo `files` (`{"$file": …}`), limit jak dla plików. Edycja usługi nie gubi przykładu. Publiczne `list_services`, `delete_service`, `set_sample`, `KINDS`.
+
+## 0.7.0 — 2026-11-25
+- Usługi wyzwalające w folderach (`folder_scope` `triggers`, migracja `0045`): `folder_id` w odpowiedzi i `PATCH /api/trigger-services/{id}/meta`.
+
+## 0.6.0 — 2026-11-25
+- `POST /api/trigger-services/{id}/test-event`: testowe zdarzenie z ręcznie wpisanym JSON tą samą drogą co webhook (limity, idempotencja, start procesów), tylko webhook i uprawnienie do usług wyzwalających. Do procesu dociera pełny JSON zdarzenia (`source.payload`).
+
+## 0.5.0 — 2026-11-25
+- ABPM jako serwer OAuth dla webhooków (tryb `oauth_internal`, migracja `0041`): klienci per usługa (`/trigger-services/{id}/clients`, sekret widoczny raz, w bazie skrót), `POST /api/oauth/token` (client credentials, formularz albo Basic, limit 30 prób/min na klienta), tokeny JWT ES256 na godzinę z `aud` = id usługi, `GET /api/oauth/jwks`, rotacja klucza `POST /trigger-services/oauth/rotate-key` (stare tokeny działają dalej), usunięcie klienta od razu odcina jego tokeny.
+- Kafka: `security_protocol` (PLAINTEXT, SSL, SASL_PLAINTEXT, SASL_SSL), `sasl_mechanism` (PLAIN, SCRAM-SHA-256/512), `credential_id` (poświadczenie `basic`, hasło tylko w pamięci konsumenta), `ca_pem`; zmiana hasła w poświadczeniu restartuje konsumenta, poświadczenie w użyciu nie da się usunąć.
+- `address_available` w odpowiedzi: webhook sprzed zapamiętywania tokena jest oznaczony na liście.
+
+## 0.4.0 — 2026-11-25
+- Autoryzacja webhooka tokenem OAuth z zewnętrznego IdP (`config.auth`, tryb `oauth_external`): JWT z JWKS (RS/PS/ES), `iss`, `aud`, `exp`, opcjonalne scope, odkrywanie przez `.well-known`, test `POST /trigger-services/check-auth`. Domyślnie nadal sam token w adresie.
+
+## 0.3.1 — 2026-11-24
+- Wyzwalacze zdarzenie i cron czytają opublikowaną definicję procesu.
+
+## 0.3.0 — 2026-11-24
+- Token webhooka zapisany też zaszyfrowany (`GET /trigger-services/{id}/token` pokazuje adres ponownie, starsze usługi mają tylko skrót), szczegóły usługi zawierają `processes` nasłuchujące zdarzenia.
+
+## 0.2.0 — 2026-11-24
+- Parametry startu ze zdarzenia z pól ładunku (`event_params`), źródło startu w przebiegu (zdarzenie/harmonogram), limit 300 zdarzeń/min na odbiornik.
+
+## 0.1.0 — 2026-11-24
+- Usługi wyzwalające: webhook i Kafka, dziennik zdarzeń z idempotencją i ponawianiem, harmonogram cron w bazie (odporny na restart i drugi węzeł).

@@ -1,0 +1,20 @@
+{
+  "id": "A25",
+  "name": "files",
+  "version": "0.2.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`save(s, data, name, content_type)`, `get`, `content`, `ref` (opis pliku), `file_id` (id z odnośnika `{\"$file\": …}`), `is_binary`, `safe_name`; encja `StoredFile`",
+    "API: POST /api/files (multipart), GET /api/files/{id} (obrazy i PDF inline, reszta jako załącznik)",
+    "ikony elementów: `icons.save_icon`, `icons.set_from_file`, `icons.delete_icon`, `icons.versions`, `icons.sniff_image`, encja `ElementIcon` (tabela `element_icons`, klucz rodzaj + id); API: GET /api/icons (mapa `rodzaj:id` → wersja), GET/PUT/DELETE /api/icons/{rodzaj}/{id}, GET …/source, GET …/meta"
+  ],
+  "requires": [
+    "A03",
+    "core (db, errors)"
+  ],
+  "api_requires": [
+    "A03 (deps: current_user)"
+  ],
+  "tests": "pytest modules/files"
+}

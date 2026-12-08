@@ -1,0 +1,258 @@
+import { Folder, FolderUp, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { Button, LinkButton } from "./Button";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { EmptyState } from "./EmptyState";
+import { FilterBar } from "./FilterBar";
+import { folderChain, useFolders, type FolderItem } from "./folders";
+import { FormPage } from "./FormPage";
+import { InputField } from "./InputField";
+import { Alert, Page } from "./Page";
+import { Segmented } from "./Segmented";
+import { ImportButton, type TransferKind } from "./TransferButtons";
+import { Tile, TileGrid, TileIcon, type DragItem, type TileDnd } from "./Tile";
+
+export type Scope = "all" | "mine" | "public";
+
+export interface FolderViewProps<T> {
+  /** ścieżka listy (`/agents`, `/processes`, `/config/skills`…) — podwidoki folderu to `{base}/folders/…` */
+  base: string;
+  /** rodzaj zasobów — własne drzewo folderów (`agents`, `processes`, `skills`, `knowledge`) */
+  scope: string;
+  title: string;
+  /** filtr „Moje / Publiczne” — tylko zasoby, które mają widoczność (domyślnie tak) */
+  visibility?: boolean;
+  /** dodatkowa zawartość pod kafelkami w katalogu głównym */
+  footer?: ReactNode;
+  emptyIcon: LucideIcon;
+  emptyText: string;
+  searchLabel: string;
+  newItem: { to: string; label: string };
+  /** rodzaj elementu z eksportem i importem: na liście pojawia się „Importuj” */
+  transfer?: TransferKind;
+  /** własne przyciski akcji obok „Nowy folder” (np. import z pliku) */
+  extraActions?: (ctx: { fail: (message: string) => void; reload: () => Promise<void> }) => ReactNode;
+  fetchItems: (scope: Scope) => Promise<T[]>;
+  idOf: (item: T) => string;
+  nameOf: (item: T) => string;
+  folderOf: (item: T) => string | null | undefined;
+  /** ścieżka API zasobu do `PATCH …/meta` (zmiana folderu przez przeciągnięcie) */
+  metaPath: (item: T) => string;
+  renderTile: (item: T, ctx: { dnd: TileDnd; reload: () => Promise<void>; fail: (message: string) => void }) => ReactNode;
+  /** odświeżanie listy co tyle ms, póki widok jest otwarty (np. stan słuchaczy) */
+  refreshMs?: number;
+}
+
+const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${id}` : base);
+
+/**
+ * Lista zasobów jak katalogi i pliki: widać zawartość jednego folderu (podfoldery i zasoby jako kafelki), breadcrumb
+ * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
+ * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
+ */
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs }: FolderViewProps<T>) {
+  const t = useT();
+  const [items, setItems] = useState<T[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope>("all");
+  const [sort, setSort] = useState<"name" | "updated">("name");
+  const { folders, reload: reloadFolders } = useFolders(folderScope);
+  const current = params.get("folder");
+  const searching = query.trim().length > 0;
+
+  const load = () =>
+    fetchItems(scope).then(
+      (r) => setItems(r),
+      (e: unknown) => setError(humanMessage(e)),
+    );
+  useEffect(() => {
+    void load();
+    if (!refreshMs) return;
+    // ciche odświeżanie: błąd pojedynczego odczytu nie zasłania listy
+    const timer = setInterval(() => void fetchItems(scope).then(setItems, () => undefined), refreshMs);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, refreshMs]);
+
+  const chain = useMemo(() => folderChain(folders, current), [folders, current]);
+  const here = chain.at(-1) ?? null;
+  const hereId = here?.id ?? null;
+  const subfolders = folders.filter((f) => (f.parent_id ?? null) === hereId);
+  const q = query.trim().toLocaleLowerCase("pl");
+  const matching = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : (folderOf(i) ?? null) === hereId));
+  const updatedOf = (i: T) => (i as { updated_at?: string }).updated_at ?? "";
+  const shown = sort === "updated" ? [...matching].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a))) : matching;
+  const countIn = (folderId: string) => (items ?? []).filter((i) => folderOf(i) === folderId).length + folders.filter((f) => f.parent_id === folderId).length;
+
+  /** Przeniesienie przeciągniętego zasobu albo folderu do folderu `target` (``null`` — katalog główny). */
+  const move = async (drag: DragItem, target: string | null) => {
+    try {
+      if (drag.kind === "folder") await api(`/folders/${drag.id}`, { method: "PUT", body: target ? { parent_id: target } : { to_root: true } });
+      else {
+        const item = (items ?? []).find((i) => idOf(i) === drag.id);
+        if (item) await api(`${metaPath(item)}/meta`, { method: "PATCH", body: target ? { folder_id: target } : { clear_folder: true } });
+      }
+      await Promise.all([load(), reloadFolders()]);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
+  // usunięcie folderu (z kafelka albo z widoku folderu): zawartość trafia piętro wyżej, nic nie ginie
+  const [folderToDelete, setFolderToDelete] = useState<FolderItem | null>(null);
+  const removeFolder = async () => {
+    const target = folderToDelete;
+    if (!target) return;
+    try {
+      await api(`/folders/${target.id}`, { method: "DELETE" });
+      setFolderToDelete(null);
+      // zawartość folderu trafia piętro wyżej: odświeżamy zasoby i drzewo folderów także wtedy,
+      // gdy usuwamy folder, w którym jesteśmy — inaczej po powrocie do rodzica widać stare kafelki
+      await Promise.all([load(), reloadFolders()]);
+      if (target.id === here?.id) navigate(folderUrl(base, target.parent_id), { replace: true });
+    } catch (e) {
+      setError(humanMessage(e));
+      setFolderToDelete(null);
+    }
+  };
+
+  const withFolder = (to: string) => (here ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
+  const actions = (
+    <>
+      {here && (
+        <Button variant="ghost" aria-label={t("folder.delete")} title={t("folder.delete")} onClick={() => setFolderToDelete(here)}>
+          <Trash2 size={14} aria-hidden />
+        </Button>
+      )}
+      {extraActions?.({ fail: setError, reload: load })}
+      {transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
+      <LinkButton to={`${base}/folders/new${here ? `?parent=${here.id}` : ""}`}>
+        <Folder size={14} aria-hidden />
+        {t("folder.new")}
+      </LinkButton>
+      <LinkButton to={withFolder(newItem.to)} variant="primary">
+        <Plus size={14} aria-hidden />
+        {newItem.label}
+      </LinkButton>
+    </>
+  );
+  const crumbs = here ? [{ label: title, to: base }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))] : undefined;
+  const nothing = items !== null && items.length === 0 && folders.length === 0;
+
+  return (
+    <Page title={here?.name ?? title} crumbs={crumbs} actions={actions}>
+      {error && <Alert>{error}</Alert>}
+      {items && !nothing && (
+        <FilterBar search={query} onSearch={setQuery} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : [])]}>
+          {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={setScope} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
+          <Segmented label={t("sort.label")} value={sort} onChange={setSort} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+        </FilterBar>
+      )}
+      {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
+      {items && !nothing && (
+        <TileGrid label={here?.name ?? title}>
+          {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+          {!searching &&
+            subfolders.map((f: FolderItem) => (
+              <Tile
+                key={f.id}
+                variant="folder"
+                to={folderUrl(base, f.id)}
+                mark={<TileIcon icon={Folder} />}
+                title={f.name}
+                audit={f}
+                subtitle={t("folder.count", { count: countIn(f.id) })}
+                dnd={{ item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) }}
+                actionCount={2}
+                action={
+                  <span className="flex gap-1">
+                    <LinkButton to={`${base}/folders/${f.id}`} variant="ghost" aria-label={`${t("folder.edit")}: ${f.name}`} className="h-7 w-7 p-0">
+                      <Pencil size={14} aria-hidden />
+                    </LinkButton>
+                    <Button variant="ghost" aria-label={`${t("folder.delete")}: ${f.name}`} title={t("folder.delete")} className="h-7 w-7 p-0" onClick={() => setFolderToDelete(f)}>
+                      <Trash2 size={14} aria-hidden />
+                    </Button>
+                  </span>
+                }
+              />
+            ))}
+          {shown.map((i) => (
+            <FragmentKey key={idOf(i)}>{renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}</FragmentKey>
+          ))}
+        </TileGrid>
+      )}
+      {!here && footer}
+      <ConfirmDialog
+        open={folderToDelete !== null}
+        onOpenChange={(o) => !o && setFolderToDelete(null)}
+        title={t("folder.delete_title")}
+        message={folderToDelete ? (countIn(folderToDelete.id) === 0 ? t("folder.delete_confirm", { name: folderToDelete.name }) : t("folder.delete_confirm_moves", { name: folderToDelete.name, count: countIn(folderToDelete.id) })) : ""}
+        confirmLabel={t("common.delete")}
+        onConfirm={removeFolder}
+      />
+      {items && searching && shown.length === 0 && <p className="text-sm text-muted">{t("folder.none_found")}</p>}
+    </Page>
+  );
+}
+
+function FragmentKey({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
+/** Folder (podwidok `{base}/folders/new?parent=` i `{base}/folders/:folderId`): nazwa, a przy edycji także usunięcie. */
+export function FolderFormPage({ base, scope, titleKey }: { base: string; scope: string; titleKey: string }) {
+  const t = useT();
+  const title = t(titleKey);
+  const navigate = useNavigate();
+  const { folderId } = useParams();
+  const [params] = useSearchParams();
+  const { folders } = useFolders(scope);
+  const existing = folders.find((f) => f.id === folderId);
+  const parent = existing ? existing.parent_id : params.get("parent");
+  const [name, setName] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (existing && !loaded) {
+      setName(existing.name);
+      setLoaded(true);
+    }
+  }, [existing, loaded]);
+  const back = folderUrl(base, parent);
+  const chain = folderChain(folders, parent);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (folderId) await api(`/folders/${folderId}`, { method: "PUT", body: { name } });
+      else await api("/folders", { method: "POST", body: { name, scope, parent_id: parent } });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <FormPage
+        title={folderId ? t("folder.edit") : t("folder.new")}
+        audit={existing}
+        crumbs={[{ label: title, to: base }, ...chain.map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))]}
+        cancelTo={back}
+        onSubmit={save}
+        busy={busy}
+        errors={errors}
+      >
+        <InputField label={t("folder.name")} value={name} onChange={setName} required />
+      </FormPage>
+    </>
+  );
+}

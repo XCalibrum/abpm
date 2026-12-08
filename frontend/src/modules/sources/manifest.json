@@ -1,0 +1,20 @@
+{
+  "id": "F13",
+  "name": "sources",
+  "version": "0.5.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "AddressAccessFields, IndexSettingsFields (pola formularza źródła wiedzy)",
+    "SourceIndexPanel (przepis MCP, linki ze stanem, drzewo wyboru, dokumenty, próbne wyszukiwanie)",
+    "SourceDocumentPage (sekcje dokumentu i poprawianie kategorii)",
+    "DEFAULT_CONFIG, INDEXED_KINDS, KnowledgeConfig"
+  ],
+  "requires": [
+    "design_system",
+    "A27 (/api/knowledge/{id}/index|items|browse|documents|search|recipe, /api/knowledge-options)",
+    "A10 (GET /api/knowledge/{id})",
+    "A08 (GET /api/mcp/servers)"
+  ],
+  "tests": "vitest run src/modules/sources"
+}

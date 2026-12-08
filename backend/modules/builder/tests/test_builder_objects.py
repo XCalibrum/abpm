@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+import json
+
+from modules import builder
+from modules.agents import ResolvedAgentSpec
+from modules.builder.tests.test_builder_resources import _call, _headers
+
+TOOLS = [
+    "builder_list_objects",
+    "builder_get_object",
+    "builder_create_object",
+    "builder_update_object",
+]
+SPEC = {
+    "name": "Klient",
+    "fields": [{"label": "Nazwa firmy", "required": True}, {"label": "Obrót", "type": "number"}],
+}
+
+
+def test_objects_scope_adds_tools():
+    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["objects"])))
+    assert set(TOOLS) | {"builder_get_schema"} <= got
+
+
+async def test_agent_creates_lists_and_updates_object(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    assert not err, text
+    out = json.loads(text)
+    assert out["link"] == f"/config/objects/{out['id']}"
+    assert [f["key"] for f in out["fields"]] == ["nazwa_firmy", "obrot"]
+    err, text = await _call(client, h, "builder_list_objects")
+    assert not err and json.loads(text)["total"] == 1
+    spec = {**SPEC, "fields": [*SPEC["fields"], {"label": "Miasto"}]}
+    err, text = await _call(client, h, "builder_update_object", id=out["id"], spec=spec)
+    assert not err and json.loads(text)["has_unpublished_changes"] is True
+    err, text = await _call(client, h, "builder_publish_object", id=out["id"], note="z miastem")
+    assert not err and json.loads(text)["published_version"] == 1
+    err, text = await _call(client, h, "builder_get_object", id=out["id"])
+    assert not err and len(json.loads(text)["fields"]) == 3
+
+
+async def test_object_errors_explain_fields_and_executor_is_forbidden(client, container):
+    h = await _headers(container, client)
+    bad = {"name": "Zly", "fields": [{"label": "Wybór", "type": "choice"}]}
+    err, text = await _call(client, h, "builder_create_object", spec=bad)
+    assert err and "fields.0" in text
+    h = await _headers(container, client, role="executor")
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    assert err and "object.manage" in text
+
+
+async def test_agent_saves_and_queries_records(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    oid = json.loads(text)["id"]
+    err, text = await _call(
+        client, h, "builder_save_record", id=oid, data={"nazwa_firmy": "Acme", "obrot": 5}
+    )
+    assert err and "nie jest opublikowany" in text  # szkic nie przyjmuje rekordów
+    err, text = await _call(client, h, "builder_publish_object", id=oid)
+    assert not err, text
+    err, text = await _call(
+        client, h, "builder_save_record", id=oid, data={"nazwa_firmy": "Acme", "obrot": 5}
+    )
+    assert not err, text
+    rid = json.loads(text)["id"]
+    err, text = await _call(
+        client, h, "builder_save_record", id=oid, record_id=rid, data={"obrot": 9}
+    )
+    assert not err and json.loads(text)["data"]["obrot"] == 9
+    err, text = await _call(
+        client,
+        h,
+        "builder_query_records",
+        id=oid,
+        filters=[{"field": "obrot", "op": "gte", "value": 9}],
+    )
+    out = json.loads(text)
+    assert not err and out["total"] == 1 and out["items"][0]["nazwa_firmy"] == "Acme"
+    tree = {
+        "op": "or",
+        "items": [
+            {"field": "obrot", "op": "lt", "value": 0},
+            {"op": "and", "items": [{"field": "nazwa_firmy", "op": "contains", "value": "acm"}]},
+        ],
+    }
+    err, text = await _call(client, h, "builder_query_records", id=oid, filters=tree)
+    assert not err and json.loads(text)["total"] == 1, text
+    err, text = await _call(client, h, "builder_save_record", id=oid, data={"obrot": "abc"})
+    assert err and "obrot" in text
+    err, text = await _call(
+        client,
+        h,
+        "builder_query_records",
+        id=oid,
+        filters=[{"field": "zly", "op": "eq", "value": 1}],
+    )
+    assert err and "zly" in text
+
+
+def test_process_schema_documents_object_steps():
+    out = builder.schema_for("process")
+    assert "object_save" in json.dumps(out["example"], ensure_ascii=False)
+    text = json.dumps(out, ensure_ascii=False)
+    assert "param_prompt" in text and "param_map" in text and '"process"' in text
+    assert "error_handling" in text and '"or"' in text
+
+
+async def test_agent_builds_page_on_objects(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    oid = json.loads(text)["id"]
+    spec = {
+        "name": "Raport",
+        "components": [
+            {"id": "liczba", "type": "kpi", "object_id": oid, "metric": "count"},
+            {"id": "wykres", "type": "chart", "object_id": oid, "group_by": "obrot"},
+        ],
+    }
+    err, text = await _call(client, h, "builder_create_page", spec=spec)
+    out = json.loads(text)
+    assert (
+        not err
+        and out["components"] == ["liczba", "wykres"]
+        and out["link"] == f"/pages/{out['id']}"
+    )
+    spec["components"].append(
+        {"id": "tab", "type": "table", "object_id": oid, "columns": ["nie_ma"]}
+    )
+    err, text = await _call(client, h, "builder_update_page", id=out["id"], spec=spec)
+    assert err and "nie_ma" in text
+    err, text = await _call(client, h, "builder_list_pages")
+    assert not err and json.loads(text)["total"] == 1
+    err, text = await _call(client, h, "builder_get_page", id=out["id"])
+    assert not err and json.loads(text)["published_version"] is None
+    err, text = await _call(client, h, "builder_publish_page", id=out["id"])
+    assert not err and json.loads(text)["published_version"] == 1
+
+
+def test_page_scope_and_schema():
+    assert "builder_create_page" in builder.tools_for(
+        ResolvedAgentSpec(name="Bud", builder=["pages"])
+    )
+    out = builder.schema_for("page")
+    assert out["schema"]["properties"]["components"] and out["example"]["components"]
+
+
+async def test_builder_schemas_describe_process_service_and_page_features(client, container):
+    from modules import identity, mcp_gateway
+    from modules.builder.tests.test_builder_resources import TOOLS as ALL
+
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        token = await mcp_gateway.issue(
+            s,
+            tools=[],
+            builtins=[*ALL, "builder_get_schema"],
+            run_id="r",
+            agent_id="a",
+            user_id=uid,
+        )
+        await s.commit()
+    h = {"Authorization": f"Bearer {token}"}
+    for kind, needle in (
+        ("process", "publish"),
+        ("process", "record_keys"),
+        ("process", "abpm-data"),
+        ("service_operation", "mock_examples"),
+        ("page", "retry_field"),
+    ):
+        err, text = await _call(client, h, "builder_get_schema", kind=kind)
+        assert not err and needle in text, (kind, needle)

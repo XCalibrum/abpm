@@ -1,0 +1,27 @@
+# CHANGELOG — A03 identity
+
+## 0.6.0 — 2026-11-24
+- Domieszka `Audited` (`created_by`, `updated_by`, `updated_at`), stemplowanie w jednym miejscu (`before_flush`), `audited_route` dokłada twórcę i edytującego do odpowiedzi API (migracja `0038`). Uprawnienie `process.publish` w roli autora procesów.
+
+## 0.5.0 — 2026-11-24
+- Usunięcie folderu przenosi podfoldery i zasoby piętro wyżej (folder nadrzędny albo katalog główny), nic nie ginie; kolizja nazwy podfolderu w miejscu docelowym = 409 `folders.name_taken`. Dotąd niepusty folder nie dawał się usunąć.
+
+## 0.4.0 — 2026-11-24
+- Logowanie (wersja nieprodukcyjna): hasła Argon2id, sesje (w bazie tylko HMAC tokenu; Bearer albo ciasteczko `abpm_session`), blokada po błędnych próbach, zmiana i reset hasła. `ABPM_AUTH_ENABLED=false` (domyślnie) zostawia stub „admin”.
+- Uprawnienia na koncie: `User.custom_permissions` + `UserPermission`; szablony ról (nowe: agent_author, configurator, auditor) nakłada administrator, a potem może włączać i wyłączać pojedyncze uprawnienia. Zmiana kończy sesje użytkownika. Ostatni aktywny administrator chroniony (409 `identity.last_admin`).
+- API użytkowników: PATCH, unlock, reset-password, `GET /roles`, `GET /permissions`; audyt `user.*` (bez haseł). Migracja `0031`.
+- Seed deweloperski `app/seed_dev.py` z `.secret/logowanie.md`; `scripts/dev.mjs` włącza logowanie, gdy plik istnieje.
+
+## 0.3.0 — 2026-11-24
+- Foldery: `PUT /folders/{id}` zmienia nazwę i/albo przenosi folder (`parent_id`, `to_root`) z walidacją cyklu, głębokości i kolizji nazw.
+
+## 0.2.0 — 2026-11-24
+- Role (executor, skill_author, process_author, administrator) → uprawnienia po stronie serwera; `GET /me/permissions`, `/users` (administrator); stub „admin” ma rolę administratora (migracja 0021).
+- Własność i widoczność (`private`/`public`): `Classified` (visibility, folder_id, tags) dla procesów i agentów, foldery (`/folders`), `PATCH …/meta`, filtry listy (scope, folder, tag, q), publiczne zasoby tylko do odczytu/uruchomienia, kopia = nowy właściciel (migracja 0022). Publikacja procesu wymaga publicznych agentów i podprocesów.
+
+## 0.1.1 — 2026-11-22
+- `Permission.SETTINGS_MANAGE` (A05), `Permission.CREDENTIAL_MANAGE` (A06), `Permission.SERVICE_MANAGE` (A07), `Permission.MCP_MANAGE` (A08), `Permission.AGENT_MANAGE` (A10), `Permission.AGENT_RUN` (A09).
+
+## 0.1.0 — 2026-11-22
+- Stub `current_user` („admin”, wszystkie uprawnienia), `require`, `Principal`, `Permission`.
+- Encja `User`, domieszka `Owned` (`owner_id`), `GET /api/me`.

@@ -1,0 +1,405 @@
+"""B3–B5 — narzędzia zapisu: skille i wiedza, agenci, procesy (szkic i publikacja, bez usuwania)."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import DomainError
+from modules import agents, identity, mcp_gateway, processes
+from modules import sources as sources_module
+from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+
+SKILL_TOOLS = (
+    "builder_create_skill",
+    "builder_update_skill",
+    "builder_create_knowledge",
+    "builder_update_knowledge",
+    "builder_add_knowledge_links",
+    "builder_browse_knowledge",
+    "builder_refresh_knowledge",
+)
+AGENT_TOOLS = ("builder_create_agent", "builder_update_agent")
+ESCALATION_SKILL = "Agent nie nadaje zakresu budowania (builder) skillom. Włącza go człowiek w UI."
+ESCALATION_AGENT = (
+    "Nie zmieniasz zakresu budowania agenta. Nie dodawaj ani nie usuwaj skilli z polem builder, "
+    "zakres budowania nadaje człowiek w UI."
+)
+#: ustawienia źródła, które wolno ustawić agentowi. Dostęp przez MCP, narzędzia, przepis, odbiorców
+#: i strony z ograniczeniami wybiera wyłącznie człowiek w UI.
+KNOWLEDGE_SETTINGS = ("check_minutes", "flavor", "categories")
+ESCALATION_KNOWLEDGE = (
+    "W config ustawiasz tylko check_minutes, flavor i categories. Dostęp przez MCP, odbiorców treści "
+    "i strony z ograniczeniami ustawia człowiek w UI."
+)
+PROCESS_TOOLS = (
+    "builder_create_process",
+    "builder_update_process",
+    "builder_publish_process",
+)
+
+#: wynik pracy: (rodzaj zasobu, id, odpowiedź dla agenta)
+Work = Callable[[AsyncSession, identity.Principal], Awaitable[tuple[str, str, dict[str, Any]]]]
+
+
+def _id(args: dict[str, Any]) -> str:
+    value = args.get("id")
+    if not isinstance(value, str) or not value:
+        raise DomainError("builder.bad_args", "Podaj id zasobu (tekst).")
+    return value
+
+
+def _knowledge_body(args: dict[str, Any], current: dict[str, Any] | None) -> agents.KnowledgeIn:
+    """``config`` z agenta nakłada się na dotychczasowe ustawienia, tylko dozwolone pola."""
+    given = args.get("config")
+    if given is not None:
+        if not isinstance(given, dict) or set(given) - set(KNOWLEDGE_SETTINGS):
+            raise DomainError("builder.escalation", ESCALATION_KNOWLEDGE)
+        args = {**args, "config": {**(current or {}), **given}}
+    return parse(agents.KnowledgeIn, args, "wiedza")
+
+
+def _process_hints(spec: processes.ProcessSpec) -> list[str]:
+    """Wskazówki (nie błędy): wynik dla człowieka ma iść przez krok „review” z formularzem, nie tekstem."""
+    hints: list[str] = []
+    has_agent = any(st.kind == "task" for st in spec.steps)
+    shows_result = any(st.kind == "review" and not st.form.empty for st in spec.steps)
+    if has_agent and not shows_result:
+        hints.append(
+            "Proces nie ma kroku „review” z formularzem wyniku, więc człowiek dostanie tylko tekst agenta. "
+            "Dodaj krok review (allow_reject=false) z polami wiązanymi z krokami agenta, np. tabelą. "
+            "Przykład formularza: builder_get_schema(form)."
+        )
+    return hints
+
+
+def write_resource_tools(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    source_index: sources_module.SourceIndex | None = None,
+) -> dict[str, mcp_gateway.BuiltinTool]:
+    async def save(
+        grant: mcp_gateway.Grant, permission: identity.Permission, action: str, work: Work
+    ) -> dict[str, Any]:
+        """Uprawnienie inicjatora → praca → audyt ``builder.<zasób>.<akcja>`` → commit."""
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, permission)
+            await ensure_quota(s, grant)
+            try:
+                kind, target, out = await work(s, actor)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, f"builder.{kind}.{action}", kind, target)
+            await s.commit()
+            return {"id": target, "link": link_for(kind, target), **out}
+
+    # --- B3: skille i wiedza -------------------------------------------------------------------
+    async def create_skill(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        body = parse(agents.SkillIn, args, "skill")
+        if body.builder:
+            raise DomainError("builder.escalation", ESCALATION_SKILL)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            skill = await agents.create_skill(s, actor, body)
+            return "skill", skill.id, {"name": skill.name}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "create", work)
+
+    async def update_skill(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        skill_id = _id(args)
+        body = parse(agents.SkillIn, {k: v for k, v in args.items() if k != "id"}, "skill")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await agents.skill_for(s, actor, skill_id, edit=True)
+            if list(body.builder) != list(current.builder or []):
+                raise DomainError(
+                    "builder.escalation",
+                    "Nie zmieniasz zakresu budowania skilla (builder). Zostaw taki jak w builder_get_skill.",
+                )
+            skill = await agents.update_skill(s, actor, skill_id, body)
+            return "skill", skill.id, {"name": skill.name}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "update", work)
+
+    async def create_knowledge(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        body = _knowledge_body(args, None)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            item = await agents.create_knowledge(s, actor, body)
+            return "knowledge", item.id, {"title": item.title}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "create", work)
+
+    async def update_knowledge(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        item_id = _id(args)
+        rest = {k: v for k, v in args.items() if k != "id"}
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await agents.knowledge_for(s, actor, item_id, edit=True)
+            body = _knowledge_body(rest, current.config)
+            item = await agents.update_knowledge(s, actor, item_id, body)
+            return "knowledge", item.id, {"title": item.title}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "update", work)
+
+    async def add_knowledge_links(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        assert source_index is not None
+        item_id = _id(args)
+        links = args.get("links")
+        if not isinstance(links, list) or not all(isinstance(x, str) for x in links):
+            raise DomainError("builder.bad_args", "Podaj links jako listę adresów.")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            item = await agents.knowledge_for(s, actor, item_id, edit=True)
+            rows = await source_index.add_items(
+                s, actor, item, links[:100], bool(args.get("include_children"))
+            )
+            note = "Linki sprawdzi praca w tle, treść pojawi się w indeksie po chwili."
+            return "knowledge", item.id, {"added": len(rows), "note": note}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "update", work)
+
+    async def browse_knowledge(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        assert source_index is not None
+        item_id = _id(args)
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, identity.Permission.SKILL_MANAGE)
+            try:
+                item = await agents.knowledge_for(s, actor, item_id, edit=True)
+                nodes = await source_index.browse(s, item, str(args.get("ref") or "")[:2000])
+            except DomainError as exc:
+                raise explain(exc) from None
+        return {"items": nodes[:200], "truncated": len(nodes) > 200}
+
+    async def refresh_knowledge(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        assert source_index is not None
+        item_id = _id(args)
+        wanted = [str(x) for x in args.get("item_ids") or []][:500]
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            item = await agents.knowledge_for(s, actor, item_id, edit=True)
+            count = await source_index.request_refresh(s, item.id, wanted)
+            return "knowledge", item.id, {"refreshing": count, "note": "Pobieranie ruszy w tle."}
+
+        return await save(grant, identity.Permission.SKILL_MANAGE, "update", work)
+
+    # --- B4: agenci ---------------------------------------------------------------------------
+    async def create_agent(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        spec = parse(agents.AgentSpec, args.get("spec"), "agent")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            if (await agents.resolve(s, spec)).builder:
+                raise DomainError("builder.escalation", ESCALATION_AGENT)
+            agent = await agents.create_agent(s, actor, spec)
+            return "agent", agent.id, {"name": agent.name, "version": agent.version}
+
+        return await save(grant, identity.Permission.AGENT_MANAGE, "create", work)
+
+    async def update_agent(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        agent_id = _id(args)
+        spec = parse(agents.AgentSpec, args.get("spec"), "agent")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await agents.get_for(s, actor, agent_id, edit=True)
+            before = await agents.resolve(s, agents.AgentSpec.model_validate(current.spec))
+            if set((await agents.resolve(s, spec)).builder) != set(before.builder):
+                raise DomainError("builder.escalation", ESCALATION_AGENT)
+            agent = await agents.update_agent(s, actor, agent_id, spec)
+            return "agent", agent.id, {"name": agent.name, "version": agent.version}
+
+        return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
+
+    # --- B5: procesy --------------------------------------------------------------------------
+    async def _process_out(s: AsyncSession, process: Any) -> tuple[str, str, dict[str, Any]]:
+        d = await processes.detail(s, process)
+        spec = processes.ProcessSpec.model_validate(d["spec"])
+        return (
+            "process",
+            process.id,
+            {
+                "published_version": d["published_version"],
+                "has_unpublished_changes": d["has_unpublished_changes"],
+                "ready": d["ready"],
+                "issues": d["issues"],
+                "hints": _process_hints(spec),
+            },
+        )
+
+    async def create_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        spec = parse(processes.ProcessSpec, args.get("spec"), "proces")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            return await _process_out(s, await processes.create_process(s, actor, spec))
+
+        return await save(grant, identity.Permission.PROCESS_MANAGE, "create", work)
+
+    async def update_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        process_id = _id(args)
+        spec = parse(processes.ProcessSpec, args.get("spec"), "proces")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            await processes.get_for(s, actor, process_id, edit=True)
+            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+
+        return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
+
+    async def publish_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        process_id = _id(args)
+        note = str(args.get("note", ""))
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            await processes.get_for(s, actor, process_id, edit=True)
+            process = await processes.publish_process(s, actor, process_id, note)
+            return "process", process.id, {"published_version": process.published_version}
+
+        return await save(grant, identity.Permission.PROCESS_PUBLISH, "publish", work)
+
+    def tool(
+        name: str, description: str, props: dict[str, Any], required: list[str], handler: Any
+    ) -> mcp_gateway.BuiltinTool:
+        return mcp_gateway.BuiltinTool(
+            name=name,
+            description=description,
+            input_schema={"type": "object", "properties": props, "required": required},
+            handler=handler,
+        )
+
+    text = {"type": "string"}
+    skill_props = {
+        "name": text,
+        "instructions": {"type": "string", "description": "Markdown"},
+        "tools": {"type": "array", "description": "[{service_id, operation}]"},
+        "mcp_servers": {"type": "array", "items": text},
+        "mcp_tool_filter": {
+            "type": "object",
+            "description": "{id serwera MCP: [nazwy narzędzi]}, brak wpisu = cały serwer",
+        },
+        "knowledge": {"type": "array", "items": text},
+        "builtin_tools": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["files_read", "files_write", "shell", "web"]},
+            "description": "narzędzia wbudowane, agent z tym skillem dostaje je automatycznie",
+        },
+        "builder": {
+            "type": "array",
+            "items": text,
+            "description": "zakresy Budowania w ABPM, nadaje je tylko człowiek w UI (zostaw bez zmian)",
+        },
+        "abpm_data": {
+            "type": "object",
+            "description": "{enabled, objects: [id obiektów]}, daje agentowi z tym skillem wyszukiwanie w rekordach obiektów (puste objects = wszystkie)",
+        },
+        "output_template": text,
+    }
+    know_props = {
+        "kind": {"type": "string", "enum": ["dir", "url", "repo", "text"]},
+        "title": text,
+        "value": text,
+        "credential_id": text,
+        "config": {
+            "type": "object",
+            "description": "{check_minutes, flavor: cloud|datacenter (tylko gdy adres to Confluence czytany przez REST), categories: [{key, label, level: document|section, multi, values: [{value, description, heading, title, labels, text, hidden}]}]}. Własne kategorie użytkownika to jeden wymiar {key: category, label: Kategorie, level: section, multi: true}, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
+        },
+    }
+    spec_arg = {"type": "object", "description": "pełna specyfikacja, zob. builder_get_schema"}
+    tools = {
+        t.name: t
+        for t in (
+            tool(
+                "builder_create_skill",
+                "Tworzy skill w bibliotece (instrukcje, narzędzia usług, MCP).",
+                skill_props,
+                ["name"],
+                create_skill,
+            ),
+            tool(
+                "builder_update_skill",
+                "Zastępuje definicję skilla (pełna, jak przy tworzeniu) + id.",
+                {"id": text, **skill_props},
+                ["id", "name"],
+                update_skill,
+            ),
+            tool(
+                "builder_create_knowledge",
+                "Dodaje źródło wiedzy (kind: dir|url|repo|text). Dla Confluence: kind url, config.flavor, a strony dodaje builder_add_knowledge_links.",
+                know_props,
+                ["kind", "title", "value"],
+                create_knowledge,
+            ),
+            tool(
+                "builder_update_knowledge",
+                "Zastępuje źródło wiedzy + id.",
+                {"id": text, **know_props},
+                ["id", "kind", "title", "value"],
+                update_knowledge,
+            ),
+            tool(
+                "builder_create_agent",
+                "Tworzy agenta z pełnej specyfikacji (spec). Agent ma tylko skille: narzędzia, MCP i wiedzę dawaj skillom. Nie nadaje zakresu builder.",
+                {"spec": spec_arg},
+                ["spec"],
+                create_agent,
+            ),
+            tool(
+                "builder_update_agent",
+                "Zapisuje nową wersję agenta (pełny spec) po id.",
+                {"id": text, "spec": spec_arg},
+                ["id", "spec"],
+                update_agent,
+            ),
+            tool(
+                "builder_create_process",
+                "Tworzy proces jako SZKIC z pełnej specyfikacji (nie startuje, dopóki go nie opublikujesz). "
+                "Zwraca ready, uwagi grafu (issues) i wskazówki (hints). "
+                "Wynik dla człowieka pokaż krokiem review z formularzem (builder_get_schema form), nie tekstem agenta.",
+                {"spec": spec_arg},
+                ["spec"],
+                create_process,
+            ),
+            tool(
+                "builder_update_process",
+                "Zapisuje SZKIC procesu (pełny spec) po id. Przebiegi dalej działają według opublikowanej wersji. "
+                "Zwraca ready i issues.",
+                {"id": text, "spec": spec_arg},
+                ["id", "spec"],
+                update_process,
+            ),
+            tool(
+                "builder_publish_process",
+                "Publikuje szkic procesu jako nową wersję, według której działają przebiegi i wyzwalacze. "
+                "Wymaga ready=true. Po utworzeniu procesu zapytaj użytkownika, czy opublikować, chyba że kazał to zrobić.",
+                {"id": text, "note": {"type": "string", "description": "komentarz do wersji"}},
+                ["id"],
+                publish_process,
+            ),
+        )
+    }
+    if source_index is not None:
+        tools["builder_add_knowledge_links"] = tool(
+            "builder_add_knowledge_links",
+            "Dodaje pozycje do źródła wiedzy: linki lub identyfikatory (url) albo ścieżki względne (dir). include_children obejmuje elementy podrzędne.",
+            {
+                "id": text,
+                "links": {"type": "array", "items": text},
+                "include_children": {"type": "boolean"},
+            },
+            ["id", "links"],
+            add_knowledge_links,
+        )
+        tools["builder_browse_knowledge"] = tool(
+            "builder_browse_knowledge",
+            "Jeden poziom źródła wiedzy do wyboru (przestrzenie, strony, foldery, pliki). Bez ref korzeń, z ref zawartość elementu. Wybrane ref dodaj przez builder_add_knowledge_links.",
+            {"id": text, "ref": text},
+            ["id"],
+            browse_knowledge,
+        )
+        tools["builder_refresh_knowledge"] = tool(
+            "builder_refresh_knowledge",
+            "Zleca ponowne pobranie pozycji źródła wiedzy (item_ids puste = wszystkie).",
+            {"id": text, "item_ids": {"type": "array", "items": text}},
+            ["id"],
+            refresh_knowledge,
+        )
+    return tools

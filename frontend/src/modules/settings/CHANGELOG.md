@@ -1,0 +1,30 @@
+# CHANGELOG — F02 settings
+
+## 0.9.0 — 2026-12-01
+- Nowy układ zakładek: Ogólne (Modele AI), wykonawcy, „Procesy / Przebiegi” (Agenci, domyślny proces obsługi błędów) i „System” (Wygląd, Dane z ABPM, w widoku zaawansowanym wersja i baza). Zakładka System widoczna zawsze.
+- API zgodne z OpenAI: poświadczenie wybiera się w oknie z szukaniem (`CredentialPicker`) zamiast listy w miejscu.
+
+## 0.8.0 — 2026-12-01
+- Karta „Modele AI” w Ogólnych zamiast wyboru wykonawcy w karcie Agenci i kart `AiAgentCard`: trzy sekcje (Nowi agenci, Asystent AI, AI poola systemowego), w każdej wykonawca, model i znacznik z faktycznie używanym wykonawcą i modelem. Zmiana wykonawcy czyści model.
+
+## 0.7.0 — 2026-12-01
+- Karta „AI poola systemowego” w Ogólnych: wybór agenta, którego model prowadzi pracę AI poola systemowego w procesach. Wspólny komponent `AiAgentCard` z kartą Asystenta AI.
+
+## 0.6.0 — 2026-11-30
+- Karta „Asystent AI” w Ogólnych: wybór agenta dla asystenta pól tekstowych i podpowiedzi AI.
+
+## 0.5.0 — 2026-11-28
+- Karta „Dane z ABPM”: model osadzeń, stan indeksu (rekordy, w indeksie, z wektorem, ostatnia zmiana, błąd serwera) i „Przebuduj indeks”.
+
+## 0.4.0 — 2026-11-26
+- Zakładka „API zgodne z OpenAI”: karta „OpenHands (wykonawca działań)” ze stanem OpenHands (wersja albo polecenie instalacji, „Sprawdź”), w widoku zaawansowanym ścieżka do Pythona z OpenHands i limit kroków agenta. Nowa uwaga: serwer modelu podaje adres, działania wykonuje OpenHands.
+
+## 0.3.0 — 2026-11-23
+- Karta „Domyślny proces obsługi błędów” w Ogólnych.
+
+## 0.2.0 — 2026-11-24
+- Jedna kolumna z podmenu (zakładki): Ogólne (wygląd, domyślny wykonawca nowych agentów, limity), Claude CLI, GitHub Copilot CLI, API OpenAI, System (zaawansowane); zakładka w adresie `?tab=`.
+- Każdy wykonawca: stan/połączenie i model domyślny wybierany z listy (`ModelField`); API OpenAI — adres, poświadczenie, lista modeli pobierana z dostawcy; ostrzeżenia o utraconych narzędziach.
+
+## 0.1.0 — 2026-11-22
+- Ustawienia: wygląd (motyw, widok zaawansowany), domyślny model, limity (zaawansowane), stan Claude CLI.

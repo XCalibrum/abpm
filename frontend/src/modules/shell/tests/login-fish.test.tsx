@@ -41,5 +41,7 @@ describe("FishSchool", () => {
     expect(container.querySelectorAll(".login-creature-turn")).toHaveLength(0);
     // Po powrocie do ławki ryba znów pływa w swoją standardową stronę.
     expect(inner.classList.contains("login-creature-flip")).toBe(wasFlipped);
+    // Wraca zza krawędzi (dodatnie opóźnienie startu trasy), a nie ze środka ekranu.
+    expect(parseFloat(fish.style.getPropertyValue("--delay"))).toBeGreaterThan(0);
   });
 });

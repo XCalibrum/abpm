@@ -202,11 +202,14 @@
 @keyframes login-arm-hide { from { transform: scale(1); opacity: 1; } to { transform: scale(0.06); opacity: 0; } }
 @keyframes login-arm-show { from { transform: scale(0.06); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* Morscy mieszkańcy (LoginFish.tsx): rybki, rekiny i wieloryby płynące przez viewport pod formularzem. Animacja translateX
-   przesuwa całe zwierzę przez ekran, wewnętrzny svg kołysze w pionie; --dur/--delay/--bob ustawiane inline per zwierzę. */
-.login-creature { position: absolute; left: 0; animation: login-swim var(--dur, 20s) linear infinite; animation-delay: var(--delay, 0s); }
+   przesuwa całe zwierzę przez ekran, wewnętrzny svg kołysze w pionie; --dur/--delay/--bob ustawiane inline per zwierzę.
+   Nic nie wyskakuje znikąd: te, które na starcie są już w kadrze, wyłaniają się z głębi (login-emerge, --emerge), a reszta
+   i uciekinierzy wpływają zza krawędzi (fill-mode both trzyma je poza ekranem przez dodatnie opóźnienie). */
+.login-creature { position: absolute; left: 0; animation: login-swim var(--dur, 20s) linear infinite both; animation-delay: var(--delay, 0s); }
 .login-creature-rtl { animation-direction: reverse; }
 .login-creature-flip { display: block; transform: scaleX(-1); }
-.login-creature svg { display: block; width: 100%; height: auto; overflow: visible; animation: login-bob var(--bob, 6s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+.login-creature svg { display: block; width: 100%; height: auto; overflow: visible; animation: login-bob var(--bob, 6s) ease-in-out var(--delay, 0s) infinite, login-emerge 3.5s ease-out var(--emerge, 0s) backwards; }
+@keyframes login-emerge { from { opacity: 0; scale: 0.2; filter: blur(6px); } 60% { filter: blur(2px); } to { opacity: 1; scale: 1; filter: blur(0); } }
 .login-creature path { fill: #2a6797; opacity: 0.45; }
 .login-creature .login-fish-eye { fill: #eaf6ff; opacity: 0.8; }
 .login-creature .login-fish-line { fill: none; stroke: #2a6797; stroke-width: 3; stroke-linecap: round; opacity: 0.45; }

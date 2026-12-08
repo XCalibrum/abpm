@@ -133,6 +133,8 @@ interface Flee {
 /** Cała scena: 18 zwierząt płynących przez viewport w różnych głębokościach i tempach; kliknięcie straszy je ucieczką. */
 export function FishSchool() {
   const [flees, setFlees] = useState<Record<number, Flee>>({});
+  // Po ucieczce: po ilu sekundach zwierzę wpłynie z powrotem zza krawędzi.
+  const [returns, setReturns] = useState<Record<number, number>>({});
 
   /** Klik w zwierzę: obroci się i ucieka w przeciwną stronę niż dotąd; ucieczka startuje z bieżącej pozycji (bez skoku). */
   const startFlee = (i: number, c: Creature) => (e: ReactMouseEvent<HTMLSpanElement>) => {
@@ -145,14 +147,16 @@ export function FishSchool() {
     setFlees((prev) => ({ ...prev, [i]: { from, to, dur } }));
   };
 
-  /** Koniec animacji ucieczki: zwierzę wraca do normalnego pływania (od lewej krawędzi, jak zawsze). */
-  const endFlee = (i: number) =>
+  /** Koniec animacji ucieczki: po chwili poza ekranem zwierzę zaczyna trasę od początku, więc wpływa zza krawędzi. */
+  const endFlee = (i: number) => {
+    setReturns((prev) => ({ ...prev, [i]: tenth(1.5 + Math.random() * 3) }));
     setFlees((prev) => {
       if (!(i in prev)) return prev;
       const next = { ...prev };
       delete next[i];
       return next;
     });
+  };
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -173,7 +177,8 @@ export function FishSchool() {
               top: `${c.top}%`,
               width: c.width,
               ["--dur" as string]: `${c.dur}s`,
-              ["--delay" as string]: `${c.delay}s`,
+              ["--delay" as string]: `${returns[i] ?? c.delay}s`,
+              ["--emerge" as string]: `${tenth((i * 0.7) % 2.5)}s`,
               ["--bob" as string]: `${c.bob}s`,
               ...(flee
                 ? {

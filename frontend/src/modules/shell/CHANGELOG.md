@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## Ryby z głębi (2026-12-08)
+- Ekran logowania: ryby nie pojawiają się nagle. Na starcie wyłaniają się z głębi, a spłoszone wracają zza krawędzi ekranu.
+
 ## Faktura ośmiornicy (2026-12-08)
 - Ekran logowania: ośmiornica nie jest już przezroczysta, ma plamki na skórze i przyssawki na mackach. Kliknięta macka chowa się i wraca wolniej.
 

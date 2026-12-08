@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrycie GitHub Copilot CLI na serwerze: ścieżka, wersja, logowanie, lista modeli.
 
 Copilot CLI nie ma polecenia „auth status”, więc zalogowanie rozpoznajemy po tokenie w środowisku

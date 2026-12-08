@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { KnowledgeConfig } from "@/modules/sources";
 import type { AuditInfo } from "@/modules/design_system";
 export const COLORS = ["blue", "teal", "green", "amber", "orange", "red", "pink", "violet"] as const;

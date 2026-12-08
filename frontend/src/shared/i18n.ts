@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Teksty UI przez `t("klucz")`. Dwa pakiety w kodzie: PL (niżej) i EN (`shared/i18n.en`).
  * Język wykrywany z przeglądarki (`navigator.language`), zapamiętany w `localStorage` (`abpm.locale`).
@@ -1675,6 +1676,11 @@ const PL: Record<string, string> = {
   "settings.cli.check": "Sprawdź",
   "settings.cli.path_found": "Ścieżka",
   "settings.system": "System",
+  "settings.about": "O programie",
+  "settings.about.version": "ABPM {version}, właściciel praw: {licensor}",
+  "settings.about.free": "Użytek niekomercyjny bezpłatnie ({license}).",
+  "settings.about.commercial": "Użytek komercyjny: {price} EUR netto rocznie.",
+  "settings.about.portal": "Zgłoś korzystanie komercyjne",
   "settings.cli_path": "Ścieżka do Claude CLI",
   "settings.cli_path_auto": "wykrywana automatycznie",
   "settings.version": "Wersja aplikacji",

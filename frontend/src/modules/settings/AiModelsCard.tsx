@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Bot, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, ModelField, Segmented } from "@/modules/design_system";

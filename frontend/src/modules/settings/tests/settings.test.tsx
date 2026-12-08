@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -42,6 +43,17 @@ const models = (runtime: string, items: unknown[], problem: string | null = null
 });
 
 describe("Ustawienia", () => {
+  it("O programie w zakładce System: wersja, właściciel praw i warunki licencji, bez linku przed startem portalu", async () => {
+    api({
+      "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm Noncommercial 1.0.0", commercial_price_eur_year: 1000, portal_url: "" } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "O programie" });
+    expect(card).toHaveTextContent("ABPM 0.1.0, właściciel praw: Calibrum Sp. z o.o.");
+    expect(card).toHaveTextContent("1000 EUR netto rocznie");
+    expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("domyślny proces obsługi błędów: wybór zapisuje identyfikator procesu", async () => {
     const saved: unknown[] = [];
     api({

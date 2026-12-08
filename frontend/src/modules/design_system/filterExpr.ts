@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Wyrażenie filtra rekordów: drzewo grup I/LUB z warunkami `{field, op, value}` (ten sam format co backend,
  * `app/core/filter_expr.py`). Dawna płaska lista z `group` wczytuje się bez zmiany znaczenia.

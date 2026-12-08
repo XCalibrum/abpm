@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Metryki wykonania agenta: jeden kontrakt niezależny od dostawcy.
 
 Czego dostawca nie podał, to ``None`` — nigdy ``0`` udające pomiar. Nie zawiera argumentów narzędzi ani odpowiedzi

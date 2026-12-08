@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, UNAUTHORIZED_EVENT } from "@/shared/api";
 

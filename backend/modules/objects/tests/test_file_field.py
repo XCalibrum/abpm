@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pole „Plik”: rekord przechowuje opis pliku z magazynu (nazwa, typ zawartości, rozmiar)."""
 
 from __future__ import annotations

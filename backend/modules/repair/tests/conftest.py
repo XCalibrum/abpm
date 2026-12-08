@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Fixtury testów asystenta napraw (atrapa wykonawcy z testów silnika)."""
 
 import pytest

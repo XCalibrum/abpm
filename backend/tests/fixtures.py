@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Fixtures współdzielone przez testy modułów."""
 
 from __future__ import annotations

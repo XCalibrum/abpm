@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A20 — formularze zadań manualnych (definicja, walidacja odpowiedzi). Publiczne API modułu."""
 
 from modules.forms.spec import (

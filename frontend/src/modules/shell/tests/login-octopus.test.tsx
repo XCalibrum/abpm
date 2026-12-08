@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { LoginOctopus, octopusPalette } from "../LoginOctopus";

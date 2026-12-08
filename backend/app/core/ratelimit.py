@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Prosty limit zapytań w pamięci procesu (okno przesuwne) dla publicznych punktów wejścia.
 
 Limit liczy się osobno na każdy węzeł API — wystarcza jako ochrona przed zalewaniem formularza,

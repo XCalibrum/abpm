@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useElementIcon } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import type { AvatarColor } from "./agentsApi";

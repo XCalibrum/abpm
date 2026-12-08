@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // Dwa węzły API (a/b) za jednym adresem: wymiana kodu bez przerwy w dostępie i bez przerywania pracy agentów.
 //
 // Przełączenie: nowy węzeł startuje jako „standby” (bez pracy w tle) → czekamy na /api/health → proxy kieruje na niego

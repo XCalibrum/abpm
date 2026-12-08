@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Download } from "lucide-react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";

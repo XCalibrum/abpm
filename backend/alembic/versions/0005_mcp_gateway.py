@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """mcp_gateway
 
 Revision ID: 0005

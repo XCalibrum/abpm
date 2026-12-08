@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wspólna konfiguracja testów backendu (ustawiana przed importem aplikacji)."""
 
 from __future__ import annotations

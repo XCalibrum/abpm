@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Klient API: jednolity format błędów (komunikat ludzki + lista problemów). Źródło: xbpm `shared/api.ts`. */
 
 import { hasKey, t } from "./i18n";

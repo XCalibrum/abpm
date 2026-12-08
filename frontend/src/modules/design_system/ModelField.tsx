@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Check, Pencil, RefreshCw, Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { api, humanMessage } from "@/shared/api";

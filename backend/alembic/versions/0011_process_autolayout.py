@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """process_autolayout: kroki bez pola ``row`` — układ kanwy wynika z grafu
 
 Revision ID: 0011

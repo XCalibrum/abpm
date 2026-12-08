@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import * as Dialog from "@radix-ui/react-dialog";
 import { Hourglass, Sparkles, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Database } from "lucide-react";
 import { useState } from "react";
 import { Card, PickerField, Segmented, Switch, type PickerSource } from "@/modules/design_system";

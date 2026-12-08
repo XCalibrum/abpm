@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, Download, GripVertical, Minus, Plus, Table2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

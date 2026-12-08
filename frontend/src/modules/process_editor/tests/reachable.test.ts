@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import type { EdgeKind, ProcessSpec, Step } from "../processApi";
 import { pickSpec, reachableBefore } from "../reachable";

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A03 — tożsamość (stub bez logowania). Publiczne API modułu."""
 
 from modules.identity import access, folders, library

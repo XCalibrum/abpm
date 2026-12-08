@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rejestr sesji przewodnika: co agent utworzył w danej rozmowie i co wolno mu zmieniać lub usuwać."""
 
 from __future__ import annotations

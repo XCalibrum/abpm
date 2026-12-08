@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przeglądanie źródła i wybór pozycji: katalog, adres, Confluence, ostrzeżenie o uciętej liście."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Octopus } from "@/modules/agents/Octopus";
 import { isAlias, type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";

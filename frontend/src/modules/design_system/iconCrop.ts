@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { IconBackground, IconCrop } from "./elementIcons";
 
 /**

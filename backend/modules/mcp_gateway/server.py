@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Serwer MCP ABPM (JSON-RPC 2.0 przez HTTP): narzędzia usług i wbudowane narzędzia ABPM.
 
 Źródło: xbpm ``modules/mcp/server.py`` (``handle``, ``_error``, kody błędów, limity, maskowanie

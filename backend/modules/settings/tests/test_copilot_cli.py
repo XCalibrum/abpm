@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrywanie Copilot CLI i lista modeli na podstawionym runnerze (prawdziwe CLI nie jest uruchamiane)."""
 
 from __future__ import annotations

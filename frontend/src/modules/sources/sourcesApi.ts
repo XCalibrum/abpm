@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Typy API indeksu wiedzy (moduł backendu `sources`) i konfiguracji źródła. */
 
 export const INDEXED_KINDS = ["text", "dir", "url"];

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja artefaktu: wynik uruchomienia agenta (plik z katalogu roboczego albo link)."""
 
 from __future__ import annotations

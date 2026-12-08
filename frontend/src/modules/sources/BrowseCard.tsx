@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronRight, FileText, Folder, Library } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Switch } from "@/modules/design_system";

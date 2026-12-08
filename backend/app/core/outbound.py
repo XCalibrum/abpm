@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Połączenia wychodzące: ochrona przed SSRF i fabryka klientów HTTP.
 
 Instalacje on-premise łączą się z systemami w sieci firmowej, więc adresy prywatne

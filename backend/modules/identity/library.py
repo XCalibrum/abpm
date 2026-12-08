@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wspólne dla zasobów (procesy, agenci): filtr listy „Moje / Publiczne”, folder, tag, szukanie; zmiana metadanych."""
 
 from __future__ import annotations

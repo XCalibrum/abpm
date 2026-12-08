@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { KeyRound, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ChoiceList, PickerDialog, type PickerSource } from "@/modules/design_system";

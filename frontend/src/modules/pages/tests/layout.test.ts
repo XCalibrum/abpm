@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import { beforeLeading, duplicate, groupsOf, moveGroup, place, tidy } from "../layout";
 import { newComponent, type Component } from "../pagesApi";

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zadanie dla człowieka w trakcie procesu: pytanie agenta, akceptacja wyniku albo zadanie manualne."""
 
 from __future__ import annotations

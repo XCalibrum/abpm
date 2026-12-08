@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 from __future__ import annotations
 
 from modules.anonymizer import anonymize

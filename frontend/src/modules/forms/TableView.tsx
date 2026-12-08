@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { CheckSquare2, Circle, CircleDot, Square, type LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "@/shared/cn";

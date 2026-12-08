@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja usługi zewnętrznej: środowiska, poświadczenia i operacje."""
 
 from __future__ import annotations

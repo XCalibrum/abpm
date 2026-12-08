@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Opis operacji usługi: metoda, ścieżka, parametry ze schematem JSON (z importu, nie wpisywane).
 
 Inaczej niż w xbpm (szablony ``{{ }}`` + mapowanie KMD) operację wywołuje agent przez narzędzie

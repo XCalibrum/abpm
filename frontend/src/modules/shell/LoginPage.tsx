@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, InputField } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";

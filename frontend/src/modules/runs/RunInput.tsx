@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Markdown } from "@/shared/markdown";
 
 type Part = { kind: "text" | "table" | "json"; body: string };

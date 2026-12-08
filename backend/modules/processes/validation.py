@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Poprawność grafu procesu (adaptacja xbpm ``flow_def/validation.py``: przejścia, osiągalność,
 wyjście z pętli). Wynik = lista uwag z miejscem (``path``) i krokiem (``params.step``).
 

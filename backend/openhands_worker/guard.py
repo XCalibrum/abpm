@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Straż ścieżek dla narzędzi plikowych OpenHands (``file_editor``, ``glob``, ``grep``).
 
 ``LocalWorkspace`` SDK nie ogranicza dostępu do dysku, więc narzędzia plikowe są zastąpione

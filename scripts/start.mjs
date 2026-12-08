@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // npm run start: przy pierwszym uruchomieniu instaluje zależności (setup), potem startuje API i UI (dev).
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

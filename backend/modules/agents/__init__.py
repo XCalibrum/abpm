@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A10 — agenci z bloczków. Publiczne API modułu."""
 
 from modules.agents.library import (

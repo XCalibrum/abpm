@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Trudniejsze poprawki: agent budujący zmienia szkic, człowiek zatwierdza różnicę osobnym zadaniem."""
 
 from __future__ import annotations

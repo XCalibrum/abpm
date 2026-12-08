@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API usług wyzwalających (zarządzanie) i publiczny odbiornik webhooków."""
 
 from __future__ import annotations

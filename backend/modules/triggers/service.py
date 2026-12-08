@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Usługi wyzwalające: zapis zdarzeń (idempotentny), uruchamianie procesów, harmonogram i konsumenci Kafki.
 
 Zasada odporności: zdarzenie jest najpierw zapisane w bazie (``TriggerEvent``), dopiero potem przetwarzane — restart

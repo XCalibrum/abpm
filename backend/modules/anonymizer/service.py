@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Maskowanie danych osobowych w tekście: e-mail, PESEL, NIP, IBAN, karty płatnicze, telefony, adresy IP.
 
 Zamienniki są numerowane w obrębie jednego wywołania (``[EMAIL-1]``) — ta sama wartość dostaje ten sam

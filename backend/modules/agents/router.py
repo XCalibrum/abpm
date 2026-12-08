@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API agentów (lista, konfiguracja, wersje, duplikat, prompt) i biblioteki (skille, wiedza)."""
 
 from __future__ import annotations

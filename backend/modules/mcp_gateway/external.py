@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zewnętrzne serwery MCP: rejestr, wykrywanie narzędzi (HTTP i stdio), konfiguracja dla Claude CLI.
 
 Źródło: xbpm ``modules/mcp/client.py`` (``rpc``, ``discover_tools``, ``parse_tools``, limity).

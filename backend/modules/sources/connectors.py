@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Konektory: jak z pozycji listy zrobić dokumenty. Rdzeń indeksu nie zna systemów źródłowych."""
 
 from __future__ import annotations

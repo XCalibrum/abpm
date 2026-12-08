@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Analiza błędu przez AI: prompty, odczyt odpowiedzi i sprawdzenie propozycji po stronie serwera.
 
 Model tylko wskazuje, skąd wziąć wartości. Serwer sprawdza, czy ścieżka istnieje w danych, czy typ pasuje, i sam

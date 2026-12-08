@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dostęp do zasobów: własność i widoczność (``private`` / ``public``).
 
 Zasady: prywatny zasób widzi właściciel i administrator; publiczny mogą oglądać i uruchamiać wszyscy, ale edytuje

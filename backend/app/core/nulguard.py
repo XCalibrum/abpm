@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Odrzuca znak NUL (U+0000) w żądaniach — PostgreSQL nie przyjmie go w tekście ani w JSON.
 
 Jedno miejsce dla wszystkich endpointów: sprawdza ciało (sekwencja ``\\u0000`` w JSON) i adres

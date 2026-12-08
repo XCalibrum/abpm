@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wymiana serwerów MCP w formacie ``mcpServers`` (Claude Desktop, Claude Code ``.mcp.json``, Cursor, VS Code).
 
 ``parse`` rozpoznaje warianty wejścia (``mcpServers``, ``servers``, pojedynczy serwer) i zwraca szkice

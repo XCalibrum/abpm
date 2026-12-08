@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zadania człowieka: tworzenie (idempotentne), odpowiedź z walidacją, anulowanie.
 
 Moduł tylko zapisuje rozstrzygnięcie — wznowienie procesu robi silnik (A15) przez nasłuchiwanie

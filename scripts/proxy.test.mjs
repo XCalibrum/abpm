@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // Proxy trybu dwuwęzłowego: strumień przerwany przez węzeł zrywa też połączenie klienta.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useT } from "@/shared/i18n";
 
 export interface Point {

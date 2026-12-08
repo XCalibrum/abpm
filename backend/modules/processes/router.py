@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API procesów: lista, definicja (zapis w całości), wersje, duplikat."""
 
 from __future__ import annotations

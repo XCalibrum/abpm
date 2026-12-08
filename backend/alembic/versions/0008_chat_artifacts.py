@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """chat_artifacts
 
 Revision ID: 0008

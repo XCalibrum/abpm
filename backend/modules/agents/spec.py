@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Konfiguracja agenta = bloczki (PLAN-REALIZACJI, model pojęciowy). Walidowana przy każdym zapisie."""
 
 from __future__ import annotations

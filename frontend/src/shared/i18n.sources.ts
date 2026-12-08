@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Teksty indeksu wiedzy (moduł `sources`). PL i EN mają ten sam zestaw kluczy, dołącza je `shared/i18n.ts`. */
 
 export const SOURCES_PL: Record<string, string> = {

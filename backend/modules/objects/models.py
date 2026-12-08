@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Definicje obiektów użytkownika (jak encje w Salesforce) i ich wersje."""
 
 from __future__ import annotations

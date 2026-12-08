@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """skille i wiedza: widoczność, folder i tagi
 
 Revision ID: 0025

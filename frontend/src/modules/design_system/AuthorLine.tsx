@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Info } from "lucide-react";
 import { useT } from "@/shared/i18n";
 import { Card } from "./Card";

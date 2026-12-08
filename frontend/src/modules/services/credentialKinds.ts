@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
 /**
  * Rodzaje poświadczeń (zgodne z backendem A06 `KINDS`) z ludzkimi etykietami pól.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zależności FastAPI wspólne dla routerów modułów (dostęp do kontenera i sesji DB)."""
 
 from __future__ import annotations

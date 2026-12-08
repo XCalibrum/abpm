@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A07 — usługi zewnętrzne: import OpenAPI/WSDL, katalog, wywołania z ochroną SSRF. Publiczne API."""
 
 from modules.services.auth import TokenCache

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useMemo, useState } from "react";
 import type { ProcessSpec } from "./processApi";
 import { computeMuted, pruneRoots, unmuteRoots, type Muted } from "./muting";

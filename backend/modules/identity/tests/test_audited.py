@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Twórca i ostatni edytujący na elementach konfiguracji (domieszka ``Audited``)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-ABPM */
 /* React Flow w motywie ABPM (tokeny z index.css) — jak kanwa xbpm. */
 .abpm-canvas .react-flow {
   --xy-background-color: rgb(var(--bg));

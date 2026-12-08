@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """agent ma tylko skille: narzędzia, serwery MCP i wiedza z agentów przechodzą do skilli
 
 Revision ID: 0037

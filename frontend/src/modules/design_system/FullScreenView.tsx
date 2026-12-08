@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";

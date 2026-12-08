@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { forwardRef, useId } from "react";
 import { cn } from "@/shared/cn";
 

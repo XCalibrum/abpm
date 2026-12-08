@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """„Dane z ABPM” przechodzą z agenta do skilla
 
 Revision ID: 0056

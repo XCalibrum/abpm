@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Poprawki procesu proponowane przez asystenta: wąska lista dozwolonych operacji, każda sprawdzana przez serwer.
 
 Operacje: ``trigger_param`` (parametr startu bierze wartość z pola zdarzenia), ``record_map`` (źródło wartości pola

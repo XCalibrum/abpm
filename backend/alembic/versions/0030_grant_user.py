@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """przepustka MCP: inicjator przebiegu (narzędzia Budowniczego działają z jego uprawnieniami)
 
 Revision ID: 0030

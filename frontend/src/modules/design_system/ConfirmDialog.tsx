@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import * as Dialog from "@radix-ui/react-dialog";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";

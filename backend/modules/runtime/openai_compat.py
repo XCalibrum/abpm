@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykonawca ``openai-compatible``: API ``/chat/completions`` (OpenAI, Azure, Ollama, vLLM, LM Studio…).
 
 Pętla agenta po stronie ABPM: model dostaje narzędzia z serwerów MCP agenta (przepustka ABPM i

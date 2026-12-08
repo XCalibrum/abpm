@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import { computeLayout, gapHeight, LAYOUT, overlaps } from "../layout";
 import { connectSteps, detachStep, insertStep, moveStep, moveToPool, removeEdge, removePool, removeStep, updateStep, type ProcessSpec, type Step } from "../processApi";

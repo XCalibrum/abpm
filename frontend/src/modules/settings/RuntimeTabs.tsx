@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Bot, CheckCircle2, Cloud, Cpu, Palette, RefreshCw, Terminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Octopus } from "@/modules/agents/Octopus";

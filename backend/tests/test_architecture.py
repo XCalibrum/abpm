@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Granice modułów (AGENT-COMMON §2): import innego modułu tylko przez jego ``__init__``.
 
 Wyjątek: ``modules.<x>.deps`` (zależności FastAPI) oraz routery w ``app/main.py``.

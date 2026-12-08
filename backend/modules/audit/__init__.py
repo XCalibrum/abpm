@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A04 — audyt. Publiczne API: ``record``, ``query``, eksporty."""
 
 from modules.audit.models import ActorType, AuditLog

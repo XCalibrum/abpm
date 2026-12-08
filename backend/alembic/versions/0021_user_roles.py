@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """role użytkowników
 
 Revision ID: 0021

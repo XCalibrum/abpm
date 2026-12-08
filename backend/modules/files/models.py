@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja pliku: bajty z nazwą i typem zawartości (odpowiedź usługi, plik dodany do rekordu obiektu)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Strony użytkownika (jak Flexi Page): układ z komponentów pokazujących rekordy obiektów."""
 
 from __future__ import annotations

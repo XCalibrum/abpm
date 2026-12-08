@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Agent ``openai-compatible`` przez OpenHands: atrapa procesu roboczego (prawdziwe procesy)."""
 
 from __future__ import annotations

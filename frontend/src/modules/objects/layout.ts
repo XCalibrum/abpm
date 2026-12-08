@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { ObjectField } from "./ObjectsPage";
 
 export type SectionColumns = 1 | 2 | 3 | 4;

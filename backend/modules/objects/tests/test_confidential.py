@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pole poufne (etap 9, D4): szyfrowanie w bazie, odczyt jawny dla uprawnionych, bez indeksu, maska dla agenta,
 włączenie i wyłączenie na istniejącym polu."""
 

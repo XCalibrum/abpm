@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Gotowe usługi zewnętrzne (szablony): kilka popularnych API opisanych raz, do dodania jednym kliknięciem.
 
 Szablon to to samo, co ręcznie opisana usługa — po dodaniu jest zwykłą usługą, którą można zmienić. Służy

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """zadania człowieka: wypełnienie formularza podglądu
 
 Revision ID: 0020

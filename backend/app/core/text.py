@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Drobne wspólne reguły tekstowe: nazwy zasobów i bezpieczne wyszukiwanie po fragmencie."""
 
 from __future__ import annotations

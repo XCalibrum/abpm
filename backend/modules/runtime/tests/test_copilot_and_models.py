@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Copilot CLI: argumenty, parser JSONL; katalog modeli: Claude, Copilot, API OpenAI."""
 
 from __future__ import annotations

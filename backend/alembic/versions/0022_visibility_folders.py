@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """foldery, widoczność i tagi procesów oraz agentów
 
 Revision ID: 0022

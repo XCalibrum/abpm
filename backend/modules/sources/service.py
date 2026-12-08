@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pozycje źródła, synchronizacja, sprawdzanie zmian w tle i wyszukiwanie."""
 
 from __future__ import annotations

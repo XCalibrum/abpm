@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wspólne pomocniki narzędzi Budowniczego: uprawnienia inicjatora i audyt zapisów agenta."""
 
 from __future__ import annotations

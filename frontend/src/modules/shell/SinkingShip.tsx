@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Statki zatapiane błędnym hasłem: sylwetka żaglowca pojawia się nad ekranem, przechyla się
  * i powoli tonie za dnem (animacja `login-sink` w index.css). Każde błędne hasło topi statek.

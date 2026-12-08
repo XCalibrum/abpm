@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Definicja procesu = poole agentów + kroki + przejścia (PLAN-REALIZACJI, „Proces”).
 
 Człowiek nie ma własnego poola: wchodzi do procesu przez zadanie agenta — gdy agent może go dopytać

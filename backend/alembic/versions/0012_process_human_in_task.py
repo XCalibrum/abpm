@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """process_human_in_task: człowiek jako opcja zadania zamiast poola i kroków pytania/akceptacji
 
 Revision ID: 0012

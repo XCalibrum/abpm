@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Samoopis formatu zasobów dla agenta: JSON Schema + krótki przykład (``builder_get_schema``)."""
 
 from __future__ import annotations

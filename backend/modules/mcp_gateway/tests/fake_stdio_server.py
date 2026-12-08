@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Minimalny serwer MCP na stdio do testów wykrywania narzędzi (bez zależności)."""
 
 import json

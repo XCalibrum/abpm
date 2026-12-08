@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Parametr usługi: nazwa API (bez zmian w wywołaniu) i etykieta dla ludzi (etap 6, pkt 5)."""
 
 from __future__ import annotations

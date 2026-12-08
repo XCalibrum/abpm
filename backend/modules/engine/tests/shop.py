@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zmyślony sklep do testów: dane zdarzenia „nowe zamówienie” oraz usługa MOCK, skill i agent oceny kredytowej."""
 
 from __future__ import annotations

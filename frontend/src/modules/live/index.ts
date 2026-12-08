@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 export { ChatSea } from "./ChatSea";
 export { LiveDetailPage } from "./LiveDetailPage";
 export { LiveBoard } from "./LivePage";

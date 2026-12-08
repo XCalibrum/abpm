@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Strumień na żywo (Zatoka): migawka, sekwencja zdarzeń, brak treści, uzgadnianie z bazą, przepełnienie."""
 
 from __future__ import annotations

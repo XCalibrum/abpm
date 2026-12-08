@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: usługi wyzwalające i przykładowe żądanie (etap 7)."""
 
 from __future__ import annotations

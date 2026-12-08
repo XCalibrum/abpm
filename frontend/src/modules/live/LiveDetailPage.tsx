@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Link, useParams } from "react-router-dom";
 import { EmptyState, Page } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";

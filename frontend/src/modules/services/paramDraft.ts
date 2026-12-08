@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { Operation } from "./servicesApi";
 
 export type ParamType = "string" | "number" | "integer" | "boolean" | "array";

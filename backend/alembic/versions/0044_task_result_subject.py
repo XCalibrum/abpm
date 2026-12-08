@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """powiązanie wyniku zadania z rekordem biznesowym, status i tekst do wyszukiwania
 
 Revision ID: 0044

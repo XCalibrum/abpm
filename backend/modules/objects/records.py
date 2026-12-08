@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rekordy obiektów: walidacja przez definicję (typy z ``forms``), unikalność, filtry, sortowanie, upsert, CSV."""
 
 from __future__ import annotations

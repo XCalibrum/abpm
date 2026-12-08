@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A23 — strony: CRUD z wersjami, sprawdzenie odwołań do obiektów (A22), audyt ``page.*``."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Hasła (Argon2id) i tokeny sesji (losowe, w bazie tylko HMAC)."""
 
 from __future__ import annotations

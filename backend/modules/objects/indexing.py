@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Indeks pól filtrowalnych i unikalnych: filtry i kontrola unikalności idą przez SQL zamiast skanu wszystkich rekordów.
 
 Wartość pola trafia do ``object_record_index`` (tekst w małych literach, liczba osobno), a pola wielokrotnego wyboru dają

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Parser strumienia na nagranych przebiegach prawdziwego Claude CLI (2.1.330)."""
 
 from __future__ import annotations

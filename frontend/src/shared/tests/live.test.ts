@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNAUTHORIZED_EVENT } from "../api";
 import { EMPTY_STATE, LiveClient, reduce, type LiveEvent, type LiveMessage, type LiveSnapshot, type SharedTabs, type TabChannel, type TabLocks } from "../live";

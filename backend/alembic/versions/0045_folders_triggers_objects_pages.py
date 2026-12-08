@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """foldery dla usług wyzwalających, obiektów i stron
 
 Revision ID: 0045

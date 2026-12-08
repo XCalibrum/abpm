@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """library: skille i wiedza definiowane raz, agent wybiera je po identyfikatorze
 
 Revision ID: 0009

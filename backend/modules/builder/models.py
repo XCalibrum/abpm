@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rejestr elementów utworzonych przez agenta-przewodnika w danej rozmowie."""
 
 from __future__ import annotations

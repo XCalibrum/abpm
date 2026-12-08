@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """obiekty i strony: szkic i publikacja (published_version, kopia opublikowanej treści, notatka do wersji)
 
 Revision ID: 0040

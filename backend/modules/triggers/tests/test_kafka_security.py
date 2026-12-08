@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Kafka: serwery, TLS i CA w usłudze wyzwalającej, uwierzytelnienie z poświadczenia ogólnego (A06): login i hasło
 dają SASL PLAIN albo SCRAM, token albo OAuth2 dają SASL OAUTHBEARER."""
 

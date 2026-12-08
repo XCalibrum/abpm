@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Magazyn plików w bazie: zapis bajtów z typem zawartości, odnośnik ``{"$file": {...}}`` dla procesów i rekordów.
 
 Odnośnik zawiera tylko opis (id, nazwa, typ, rozmiar), bajty pobiera się przez ``GET /api/files/{id}``.

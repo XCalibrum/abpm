@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 export { AdvancedOnly, AdvancedViewProvider, useAdvancedView } from "./AdvancedView";
 export { AppShell } from "./AppShell";
 export { AuthGate } from "./AuthGate";

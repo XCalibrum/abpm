@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dane komponentów strony liczone po stronie serwera: filtry, agregacje (liczba, suma, średnia, min, max), rekord 360.
 
 Komponent dostaje tylko pola, które sam wskazuje w konfiguracji, więc dostęp do strony nie otwiera reszty obiektu.

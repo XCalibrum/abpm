@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Błąd wywołania usługi zewnętrznej — komunikat ludzki, szczegół techniczny osobno."""
 
 from __future__ import annotations

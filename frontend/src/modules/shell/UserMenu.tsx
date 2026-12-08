@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { KeyRound, LogOut } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/shared/cn";

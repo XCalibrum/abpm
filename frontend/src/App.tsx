@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";

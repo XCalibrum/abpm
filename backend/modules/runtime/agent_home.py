@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Stały katalog agenta: wiedza i skrypty do ponownego użycia, wspólne dla wszystkich jego uruchomień.
 
 Leży w ``<data_dir>/agents/<id agenta>/`` poza katalogami przebiegów, więc przeżywa kolejne uruchomienia.

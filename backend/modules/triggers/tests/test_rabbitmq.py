@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wyzwalacz RabbitMQ (etap 8, D6) na atrapie połączenia: potwierdzenie po zapisie, odrzucenie bez ponowienia
 z audytem, ponowne łączenie, test połączenia i walidacja konfiguracji."""
 

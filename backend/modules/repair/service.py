@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Asystent napraw: AI poola systemowego analizuje błąd, serwer sprawdza propozycję, człowiek zatwierdza.
 
 Dwa źródła spraw: start ze zdarzenia, który się nie udał (brak przebiegu), oraz przebieg, który stanął na kroku.

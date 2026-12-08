@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Kategoryzacja dokumentów i sekcji wg wymiarów źródła: najpierw reguły, potem jedno pytanie do modelu na dokument.
 
 Wymiar ma poziom ``document`` albo ``section``. Wymiar ``multi`` przyjmuje wiele wartości naraz (lista). Wartość z ``hidden`` oznacza szum (np. historia zmian): taka sekcja

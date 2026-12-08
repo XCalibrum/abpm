@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Import i eksport serwerów MCP (plik ``mcpServers``): podgląd bez zapisu, zapis wybranych, eksport bez sekretów.
 
 Podgląd niczego nie zapisuje ani nie uruchamia. Import serwerów stdio wymaga jawnego zatwierdzenia poleceń

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Port ``AgentRuntime`` i implementacja ``claude-cli`` (ADR-001 D2–D4).
 
 Uruchomienie: ``claude -p`` z promptem na stdin, strumień ``stream-json``. Izolacja:

@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.35.0
+
+- `builder_get_about` (każdy zakres): wersja ABPM, właściciel praw i licencja.
+
 ## 0.34.0
 
 - Opis konfiguracji wiedzy: własne kategorie i stały rodzaj źródła.

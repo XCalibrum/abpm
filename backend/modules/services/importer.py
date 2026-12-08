@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Import definicji usługi: OpenAPI 3 / Swagger 2 (JSON lub YAML) albo WSDL — format wykrywany sam.
 
 Źródło: xbpm ``integration_api/catalog.py`` (``import_openapi``, ``import_wsdl``, ``_deref``,

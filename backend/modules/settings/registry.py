@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rejestr znanych ustawień systemowych: typ, dopuszczalne wartości, wartość domyślna.
 
 Źródło: xbpm ``modules/settings/registry.py``; dodany rodzaj ``path`` (plik wykonywalny CLI).

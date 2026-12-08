@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Lock, UserPlus, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, EmptyState, FilterBar, LinkButton, Page, Tile, TileGrid, TileIcon } from "@/modules/design_system";

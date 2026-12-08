@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dziedziczenie konfiguracji agenta (child agent): czyste funkcje, bez bazy.
 
 Zapis childa = ``parent_id`` + ``overrides`` (tylko pola zmienione przez niego). Konfiguracja efektywna

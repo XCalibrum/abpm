@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Umowa tekstowa między silnikiem a agentem: znaczniki w odpowiedzi i budowa polecenia kroku.
 
 Agent nie ma osobnych narzędzi silnika — jeśli ma dopytać człowieka albo ocenić cudzy wynik, kończy odpowiedź

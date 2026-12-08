@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Asystent AI pola tekstowego (etap 10, pkt 2): polecenie + tekst + format, odpowiedź bez bloku kodu, łódka na zatoce."""
 
 from __future__ import annotations

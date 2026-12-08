@@ -1,16 +1,35 @@
 # ABPM
 
 Aplikacja do tworzenia agentów AI z bloczków (rola, model, skille, narzędzia, wiedza, zasady)
-i układania ich w procesy. Architektura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+i układania ich w procesy z udziałem ludzi.
 
-Właściciel praw: Calibrum Sp. z o.o. Zasady korzystania: [`LICENSE.md`](LICENSE.md) (bezpłatnie do użytku
-niekomercyjnego, użytek komercyjny na osobnej licencji).
+[English version below](#english)
+
+## Licencja
+
+- **Bezpłatnie** do użytku niekomercyjnego (PolyForm Noncommercial 1.0.0): osoby prywatne, szkoły, uczelnie,
+  fundacje i administracja.
+- **Bezpłatnie** dla freelancera lub jednoosobowej firmy, która używa ABPM wyłącznie dla siebie.
+- **1 000 EUR netto rocznie** za użytek komercyjny, bez limitu instalacji i użytkowników. Firma może przez
+  30 dni oceniać ABPM bezpłatnie.
+
+Wiążące warunki: [`LICENSE.md`](LICENSE.md) i [Licencja Komercyjna](docs/wydanie/LICENCJA-KOMERCYJNA.md).
+Właściciel praw: Calibrum Sp. z o.o. Portal zgłoszeń komercyjnych jest w przygotowaniu.
+Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+## Co potrafi
+
+- Agenci z bloczków: rola, model, skille z narzędziami (usługi REST i SOAP, serwery MCP) i wiedzą, pamięć.
+- Procesy na kanwie: zadania agentów, akceptacje i formularze dla ludzi, bramki, podprocesy, wyzwalacze.
+- Własne obiekty z rekordami i strony z tabelami i wykresami.
+- Rozmowa z agentem, który potrafi zbudować rozwiązanie na Twoją prośbę.
+- Dziennik pracy AI, użytkownicy i uprawnienia, interfejs po polsku i angielsku.
 
 ## Wymagania
 
-- Python ≥ 3.12, Node.js 22, npm
-- [Claude CLI](https://docs.claude.com/en/docs/claude-code) zalogowane na serwerze
-  (`claude auth status`) — potrzebne od Fazy 2 do uruchamiania agentów
+- Python 3.12 lub nowszy, Node.js 22, npm
+- [Claude CLI](https://docs.claude.com/en/docs/claude-code) zalogowane na Twoje konto (`claude auth status`),
+  potrzebne do uruchamiania agentów. Nie jest dołączane do ABPM. Alternatywą jest API zgodne z OpenAI (niżej).
 
 ## Start (bez Dockera)
 
@@ -34,16 +53,37 @@ python -m venv .venv-openhands            # Python >= 3.12
 .venv-openhands/Scripts/python -m pytest openhands_worker
 ```
 
-## Testy i lint
-
-```bash
-npm test        # pytest + vitest
-npm run lint    # ruff, ruff format, mypy --strict, eslint, tsc
-```
-
 ## Docker (PostgreSQL)
 
 ```bash
 cp .env.example .env    # ustaw POSTGRES_PASSWORD
 npm run docker:up       # UI: http://localhost:8180
 ```
+
+## Rozwój
+
+```bash
+npm test        # pytest + vitest
+npm run lint    # ruff, mypy, eslint, tsc, nagłówki i licencje
+```
+
+Zasady: [`CONTRIBUTING.md`](CONTRIBUTING.md). Architektura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Podatności zgłaszaj prywatnie: [`SECURITY.md`](SECURITY.md). Zmiany: [`CHANGELOG.md`](CHANGELOG.md).
+
+## English
+
+ABPM lets you build AI agents from blocks (role, model, skills, tools, knowledge, rules) and arrange them
+into processes with humans in the loop: approvals, forms, gateways, subprocesses and triggers. It also has
+custom objects, dashboard pages, a chat that can build solutions for you, and an activity log.
+
+**License**
+
+- Free for noncommercial use (PolyForm Noncommercial 1.0.0).
+- Free for a freelancer or a one-person company using ABPM only for itself.
+- EUR 1,000 net per year for commercial use, unlimited installations and users, 30-day free evaluation.
+
+See [`LICENSE.md`](LICENSE.md). The Polish [Commercial License](docs/wydanie/LICENCJA-KOMERCYJNA.md) is binding.
+Rights owner: Calibrum Sp. z o.o. The code is source-available.
+
+**Quick start:** Python 3.12+, Node.js 22 and a logged-in Claude CLI (or an OpenAI-compatible API with
+OpenHands), then `npm run setup` and `npm run dev`. The UI runs at http://localhost:5180.

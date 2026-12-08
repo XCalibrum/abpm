@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """processes: definicje procesów (poole, kroki, przejścia) i ich wersje
 
 Revision ID: 0010

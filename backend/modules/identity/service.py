@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Tożsamość bez logowania (ADR-001 D9): jeden użytkownik „admin” jako ``current_user``.
 
 Włączenie logowania = nowa implementacja ``resolve_principal`` (sesja/token zamiast stuba);

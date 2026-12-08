@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """„Dane z ABPM” (etap 12, D5): indeks wektorowy rekordów obiektów do wyszukiwania przez agentów.
 
 Tekst rekordu powstaje z etykiet pól i wartości (bez pól poufnych i ukrytych). Osadzenia liczy serwer API zgodnego

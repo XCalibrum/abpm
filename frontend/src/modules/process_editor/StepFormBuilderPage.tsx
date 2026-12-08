@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Sparkles, Trash2 } from "lucide-react";

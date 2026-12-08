@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Autoryzacja webhooka tokenem OAuth z zewnętrznego IdP: konfiguracja, pobieranie JWKS i weryfikacja JWT.
 
 Akceptowane są tylko algorytmy asymetryczne (nigdy ``none`` ani HS*), a klucz wybiera ``kid`` z JWKS wskazanego w

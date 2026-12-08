@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API zadań człowieka: lista, szczegóły, odpowiedź."""
 
 from __future__ import annotations

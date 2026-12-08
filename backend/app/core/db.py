@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Silnik bazy danych i sesje (SQLAlchemy 2, async)."""
 
 from __future__ import annotations

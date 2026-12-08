@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje tożsamości: użytkownik i domieszka ``Owned`` (``owner_id``) dla encji biznesowych."""
 
 from __future__ import annotations

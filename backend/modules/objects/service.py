@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A22 — definicje obiektów: CRUD, wersje, walidacja zmian typu pól, audyt ``object.*``."""
 
 from __future__ import annotations

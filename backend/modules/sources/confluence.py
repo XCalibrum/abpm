@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Konektor Confluence przez REST: Cloud (``/wiki/api/v2``) i Data Center (``/rest/api``).
 
 Pozycja listy to link do strony, opcjonalnie „z podstronami”. Strony z ograniczeniami odczytu (własnymi albo

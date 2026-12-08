@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Foldery użytkownika: hierarchia, normalizacja nazw, usuwanie bez utraty zasobów."""
 
 from __future__ import annotations

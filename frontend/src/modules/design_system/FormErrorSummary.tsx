@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
 
 /** Lista błędów nad formularzem (z xbpm `Field.tsx`). */

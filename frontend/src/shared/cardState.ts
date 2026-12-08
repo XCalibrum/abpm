@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useState } from "react";
 
 const COOKIE = "abpm_cards";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
 import { useEffect, useId, useState } from "react";
 import { cn } from "@/shared/cn";

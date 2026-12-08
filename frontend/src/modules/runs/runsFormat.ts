@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 export const formatTime = (iso: string) => new Date(iso).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" });
 
 /** Czas trwania po ludzku: sekundy, minuty albo godziny. */

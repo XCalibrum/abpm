@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zaawansowane odszukanie rekordu (``record_match``): reguły po kolei, kilka trafień, akcje końcowe, wiele wierszy."""
 
 from __future__ import annotations

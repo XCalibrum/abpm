@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """zdarzenia przetworzone bez przebiegu dostają status „bez odbiorcy”
 
 Dawniej zdarzenie, na które nie czekał żaden opublikowany proces, kończyło się jako ``done`` bez przebiegu. Teraz ma

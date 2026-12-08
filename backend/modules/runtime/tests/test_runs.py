@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Uruchomienia przez API na atrapie Claude CLI (prawdziwe procesy, nagrany strumień)."""
 
 from __future__ import annotations

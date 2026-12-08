@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { CircleAlert, CircleCheck, CircleOff, ChevronLeft, ChevronRight, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";

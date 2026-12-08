@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia agenta ``knowledge_search`` i ``knowledge_read`` oraz opis źródeł w prompcie.
 
 Agent dostaje je, gdy któryś jego skill ma źródło wiedzy z indeksem. O dostępie decyduje użytkownik, który uruchomił

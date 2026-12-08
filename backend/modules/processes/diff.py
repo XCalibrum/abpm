@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Porównanie dwóch definicji procesu (liczone na serwerze): zmienione kroki, przejścia, poole i pola procesu."""
 
 from __future__ import annotations

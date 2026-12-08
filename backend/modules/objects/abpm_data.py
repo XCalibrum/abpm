@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """„Dane z ABPM” dla agentów: narzędzia MCP ``objects_search`` i ``objects_get`` oraz opis obiektów w prompcie.
 
 Agent dostaje je, gdy któryś jego skill ma włączone ``abpm_data`` (wybrane obiekty albo wszystkie). Pola poufne są maskowane.

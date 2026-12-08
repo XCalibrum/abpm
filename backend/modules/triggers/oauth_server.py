@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """ABPM jako serwer OAuth dla webhooków (client credentials).
 
 Klient ma ``client_id`` i sekret (w bazie tylko skrót SHA-256, bo sekret to 256 bitów losowości, więc wolne haszowanie

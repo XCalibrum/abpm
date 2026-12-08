@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Adres z serwerem MCP dowolnego systemu: agent układa przeglądanie, człowiek wybiera, indeks pobiera."""
 
 from __future__ import annotations

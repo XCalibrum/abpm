@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Szkic i publikacja stron: oglądający widzą wersję opublikowaną, edytor pracuje na szkicu."""
 
 from __future__ import annotations

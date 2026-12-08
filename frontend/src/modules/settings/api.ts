@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useEffect, useState } from "react";
 import { api, humanMessage } from "@/shared/api";
 

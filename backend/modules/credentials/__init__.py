@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A06 — sejf poświadczeń. Publiczne API modułu."""
 
 from modules.credentials.models import Credential

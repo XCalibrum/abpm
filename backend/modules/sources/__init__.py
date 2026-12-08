@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A27 — indeks źródeł wiedzy: pozycje (linki), konektory, sekcje, wyszukiwanie, narzędzia agenta."""
 
 from modules.sources.confluence import ConfluenceConnector

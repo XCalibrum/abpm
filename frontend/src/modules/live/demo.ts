@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Tryb demonstracyjny Zatoki (`/live?demo=1`): generator fałszywych zdarzeń w tym samym formacie co prawdziwy strumień.
  * Zamiast serwera podstawiamy atrapę `fetch`, więc scena, liczniki i dziennik działają tym samym kodem co produkcyjnie.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Maskowanie sekretów przed zapisem do logów, audytu, pamięci agentów i odpowiedzi API.
 
 Jedno miejsce reguł — używane przez audyt, runtime agentów, pamięć i eksporty.

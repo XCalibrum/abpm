@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API eksportu i importu elementów konfiguracji (uprawnienie zależy od rodzaju elementu)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Błąd w trakcie przebiegu: AI proponuje dane, człowiek wznawia od kroku z błędem albo odrzuca przebieg."""
 
 from __future__ import annotations

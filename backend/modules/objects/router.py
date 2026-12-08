@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API definicji obiektów (uprawnienie ``object.manage``)."""
 
 from __future__ import annotations

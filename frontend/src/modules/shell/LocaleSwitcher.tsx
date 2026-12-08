@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Segmented, type SegmentedOption } from "@/modules/design_system";
 import { AVAILABLE_LOCALES, type Locale, setLocale, useLocale, useT } from "@/shared/i18n";
 

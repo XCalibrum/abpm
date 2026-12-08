@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import { emptyParam, paramBody, paramDraft } from "../paramDraft";
 

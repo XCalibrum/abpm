@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja dziennika audytu."""
 
 from __future__ import annotations

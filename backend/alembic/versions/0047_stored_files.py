@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """magazyn plików (bajty z typem zawartości)
 
 Revision ID: 0047

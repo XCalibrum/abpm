@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrycie OpenHands SDK: Python z osobnego venv (``backend/.venv-openhands``) i wersje paczek.
 
 Agent ``openai-compatible`` działa przez proces roboczy ``backend/openhands_worker/worker.py``

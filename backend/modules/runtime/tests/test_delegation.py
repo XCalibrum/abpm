@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Delegacja do sub-agentów na skryptowym wykonawcy (wywołuje narzędzie tak jak robi to CLI przez MCP)."""
 
 from __future__ import annotations

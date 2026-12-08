@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import type { LiveEvent, LiveMessage, LiveRunSummary } from "@/shared/live";
 import { SeaModel, queueSpot, type SeaConfig } from "../scene/model";

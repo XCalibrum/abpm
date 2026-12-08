@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Silnik procesów: przebieg krok po kroku w procesie API (jedno zadanie asyncio na przebieg).
 
 Stan przebiegu żyje w bazie (``ProcessRun.state``), więc czekanie na człowieka lub zegar nie wymaga procesu:

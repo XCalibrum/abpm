@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Katalog modeli wykonawców: Claude CLI (aliasy), Copilot CLI (z ``copilot help config``), API OpenAI (``GET /models``).
 
 Listy z sieci/CLI są krótko pamiętane w pamięci procesu (``TTL``); błąd pobrania nie przerywa pracy —

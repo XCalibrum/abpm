@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Sterowanie węzłem w trybie dwuwęzłowym (`npm run dev`): przejęcie i oddanie pracy w tle.
 
 Tylko dla nadzorcy na tej samej maszynie: wymaga nagłówka ``X-Node-Token`` zgodnego z ``ABPM_NODE_TOKEN``

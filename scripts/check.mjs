@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // Testy i lint całego repo bez make (Windows bez Git Bash): npm test / npm run lint
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -22,6 +23,8 @@ const steps = mode === "lint"
       [python, ["-m", "ruff", "check", "."], backend],
       [python, ["-m", "ruff", "format", "--check", "."], backend],
       [python, ["-m", "mypy", "app", "modules"], backend],
+      [process.execPath, ["scripts/check-headers.mjs"], root],
+      [python, ["scripts/licenses.py", "--check"], root],
       ["npm", ["run", "lint"], frontend],
       ["npm", ["run", "typecheck"], frontend],
     ]

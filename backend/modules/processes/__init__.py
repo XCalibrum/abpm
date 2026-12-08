@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A14 — definicje procesów (poole, kroki, przejścia, wersje). Publiczne API modułu."""
 
 from modules.processes.models import Process, ProcessVersion

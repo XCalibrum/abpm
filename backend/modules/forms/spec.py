@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Formularz zadania manualnego: sekcje z polami. Użytkownik wpisuje tylko etykiety — klucz pola
 (nazwa techniczna) powstaje z etykiety i nie zmienia się przy późniejszej zmianie etykiety."""
 

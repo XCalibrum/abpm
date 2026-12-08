@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import { t } from "@/shared/i18n";
 import { predecessors } from "../muting";

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Sprawa naprawy: błąd procesu (przy starcie ze zdarzenia albo w trakcie przebiegu) z propozycją asystenta AI."""
 
 from __future__ import annotations

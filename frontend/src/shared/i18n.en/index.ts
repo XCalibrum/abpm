@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Angielskie teksty UI — pełny odpowiednik kluczy z PL w shared/i18n.ts. */
 
 export const EN: Record<string, string> = {
@@ -1635,6 +1636,11 @@ export const EN: Record<string, string> = {
   "settings.cli.check": "Check",
   "settings.cli.path_found": "Path",
   "settings.system": "System",
+  "settings.about": "About",
+  "settings.about.version": "ABPM {version}, rights owner: {licensor}",
+  "settings.about.free": "Noncommercial use is free ({license}).",
+  "settings.about.commercial": "Commercial use: EUR {price} net per year.",
+  "settings.about.portal": "Register commercial use",
   "settings.cli_path": "Path to Claude CLI",
   "settings.cli_path_auto": "detected automatically",
   "settings.version": "Application version",

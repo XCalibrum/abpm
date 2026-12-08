@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przykładowe wartości zbudowane ze schematu JSON (import swaggera → tryb MOCK działa bez ręcznego uzupełniania).
 
 Pierwszeństwo: ``example``, ``default``, ``const``, pierwsza wartość ``enum``, potem wartość według typu i formatu.

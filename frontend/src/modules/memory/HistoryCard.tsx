@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { History, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Segmented } from "@/modules/design_system";

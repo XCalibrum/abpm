@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zakres „processes”: sprawy asystenta napraw (A26) w rozmowie. Superagent pokazuje, co czeka na decyzję,
 a decyzję podejmuje człowiek, którego przepustką pracuje agent. Narzędzie niczego nie obchodzi: te same
 uprawnienia i walidacje co przyciski w zadaniach (wznowienie wymaga uruchamiania procesów, zmiana procesu edycji)."""

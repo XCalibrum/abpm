@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timeout";
 
 export interface AttachmentItem {

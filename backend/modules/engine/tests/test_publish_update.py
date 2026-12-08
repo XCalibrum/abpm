@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Publikacja wyniku (D1): domyślnie nowy wynik, „Aktualizuj istniejący rekord” z wyborem przy braku, status z pola."""
 
 from __future__ import annotations

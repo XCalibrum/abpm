@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """skille: źródła wiedzy wymagane przez skill
 
 Revision ID: 0024

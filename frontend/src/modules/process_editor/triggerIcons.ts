@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { MessageSquare, Workflow, Zap, type LucideIcon } from "lucide-react";
 import type { TriggerKind } from "./processApi";
 

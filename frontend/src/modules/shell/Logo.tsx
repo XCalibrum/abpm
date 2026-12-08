@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { cn } from "@/shared/cn";
 
 /** Znak ABPM: głowa robota z anteną. Dekoracyjny — nazwę podaje napis obok. */

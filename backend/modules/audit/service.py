@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Audyt (A04): zapis akcji z sanitizacją, zapytania i eksport JSON/CSV."""
 
 from __future__ import annotations

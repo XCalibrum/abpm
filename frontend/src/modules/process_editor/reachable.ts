@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { predecessors } from "./muting";
 import type { ProcessSpec } from "./processApi";
 

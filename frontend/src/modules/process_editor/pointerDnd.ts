@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Przeciąganie wskaźnikiem — adaptacja xbpm `editor/canvas/pointerDnd.ts` (M69): jedna maszyna dla palety
  * i kroków na kanwie. Zdarzenia wskaźnika zamiast HTML5 DnD: własny „duch”, podświetlanie celów, przyciąganie

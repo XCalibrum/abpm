@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API indeksu źródeł wiedzy: pozycje (linki), sprawdzanie, dokumenty i próbne wyszukiwanie."""
 
 from __future__ import annotations

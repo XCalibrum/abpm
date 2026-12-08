@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Usługa zewnętrzna publikująca do tematu Kafki albo exchange RabbitMQ (atrapa brokera zamiast sieci)."""
 
 from __future__ import annotations

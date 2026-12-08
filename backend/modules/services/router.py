@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API usług zewnętrznych: podgląd importu, CRUD, test połączenia, próbne wywołanie operacji."""
 
 from __future__ import annotations

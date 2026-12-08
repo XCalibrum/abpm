@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import type { ProcessDetail, ProcessSpec } from "./processApi";

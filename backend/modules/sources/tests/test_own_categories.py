@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Własne kategorie (wiele na treść), liczniki, pełne położenie dokumentu i stały rodzaj źródła."""
 
 from __future__ import annotations

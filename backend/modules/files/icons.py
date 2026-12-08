@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Własne ikony elementów: mały kwadratowy obraz na kafelek, oryginał i kadr do ponownej edycji.
 
 Element wskazuje para ``(kind, element_id)``, np. ``("agent", "<id>")``. Moduł nie zna rodzajów elementów,

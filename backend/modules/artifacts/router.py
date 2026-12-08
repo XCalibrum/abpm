@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API artefaktów: lista wyników uruchomienia i pobranie pliku."""
 
 from __future__ import annotations

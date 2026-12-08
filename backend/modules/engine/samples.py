@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przykładowe dane kroku do podglądu w edytorze formularza wyniku (drzewo pól do kliknięcia, bez wpisywania ścieżek).
 
 Najpierw dane z ostatniego przebiegu procesu, a gdy go brak, odpowiedzi MOCK narzędzi agenta tego kroku.

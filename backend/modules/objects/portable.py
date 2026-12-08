@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Eksport i import definicji obiektu jako JSON (bez rekordów). Format ``abpm.object/1``."""
 
 from __future__ import annotations

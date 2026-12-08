@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { ChoiceList, conditionsOf, emptyFilter, FilterBuilder, PickerChoiceField, Switch, toFilterTree } from "@/modules/design_system";
 import type { FormField } from "@/modules/forms";

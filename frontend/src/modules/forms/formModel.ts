@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Model formularza zadania manualnego (zgodny z `forms.Form` z A20) i czyste operacje edytora.
  * Użytkownik wpisuje tylko etykiety — klucz pola powstaje z etykiety przy dodaniu i już się nie zmienia.

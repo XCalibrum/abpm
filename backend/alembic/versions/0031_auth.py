@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """logowanie: hasła, blokady, uprawnienia na koncie i sesje
 
 Revision ID: 0031

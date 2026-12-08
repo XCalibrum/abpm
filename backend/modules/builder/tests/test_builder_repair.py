@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: sprawy asystenta napraw w rozmowie (lista, szczegóły, decyzja człowieka)."""
 
 from __future__ import annotations

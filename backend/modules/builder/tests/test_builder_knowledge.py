@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia wiedzy Budowniczego: źródło Confluence, linki i granice tego, co ustawia agent."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """foldery per rodzaj zasobów (każdy ma własne drzewo)
 
 Revision ID: 0027

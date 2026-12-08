@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Szkic i publikacja obiektów: rekordy działają na wersji opublikowanej, szkic jej nie rusza."""
 
 from __future__ import annotations

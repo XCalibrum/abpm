@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Sejf poświadczeń (A06): sekrety do usług zewnętrznych, szyfrowane w spoczynku.
 
 Źródło: xbpm ``modules/credentials/service.py``. Zmiany: nazwa czytelna dla człowieka (odwołania

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: dziennik zdarzeń usługi wyzwalającej i ponowne przetworzenie."""
 
 from __future__ import annotations

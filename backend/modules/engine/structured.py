@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dane strukturalne kroków: blok ``abpm-data`` z odpowiedzi agenta i surowe odpowiedzi jego narzędzi.
 
 Dzięki temu wynik formularza (np. status weryfikacji, limit kredytowy, numery referencyjne) nie zależy od tego, co agent

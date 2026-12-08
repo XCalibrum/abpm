@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";

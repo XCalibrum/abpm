@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja poświadczenia: sekret wyłącznie zaszyfrowany (AES-GCM, kontekst = id rekordu)."""
 
 from __future__ import annotations

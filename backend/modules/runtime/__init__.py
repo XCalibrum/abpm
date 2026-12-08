@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A09 — wykonawca agentów (port ``AgentRuntime``, implementacja ``claude-cli``). Publiczne API."""
 
 from modules.runtime import delegation, metrics

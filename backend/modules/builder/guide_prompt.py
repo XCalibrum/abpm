@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Fragment promptu trybu przewodnika: dołączany do promptu systemowego w rozmowie z agentem o pełnym zakresie."""
 
 from __future__ import annotations

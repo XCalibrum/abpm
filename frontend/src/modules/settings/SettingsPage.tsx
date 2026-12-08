@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
 import { Bot, Cloud, Workflow, Cpu, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
@@ -11,6 +12,7 @@ import { useTheme, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
 import { ClaudePane, CopilotPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
+import { AboutCard } from "./AboutCard";
 import { AiModelsCard } from "./AiModelsCard";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -142,6 +144,7 @@ export function SettingsPage() {
             </Row>
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} />
           </Card>
+          <AboutCard />
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
           <AdvancedOnly>
             <Card title={t("settings.system")} icon={Server}>

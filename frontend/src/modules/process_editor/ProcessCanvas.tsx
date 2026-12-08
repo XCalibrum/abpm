@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, X } from "lucide-react";

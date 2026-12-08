@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przykłady MOCK: generowane z importu swaggera i nazwane warianty (sukces, odrzucone, błąd) z regułą i wyborem."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API ikon elementów: mapa wersji, obraz ikony, oryginał do kadrowania, zapis i usunięcie."""
 
 from __future__ import annotations

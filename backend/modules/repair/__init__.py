@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A26 — asystent napraw: AI analizuje błędy procesów, człowiek zatwierdza wznowienie i poprawkę. Publiczne API modułu."""
 
 from modules.repair.models import KINDS, OPEN_STATUSES, RepairCase

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """trigger_listener_state
 
 Revision ID: 0050

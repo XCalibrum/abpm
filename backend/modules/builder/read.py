@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """B1 — narzędzia odczytu Budowniczego (``builder_list_*``, ``builder_get_*``): bez sekretów, strony ≤ 50."""
 
 from __future__ import annotations

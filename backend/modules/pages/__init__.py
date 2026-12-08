@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A23 — strony użytkownika (komponenty na danych obiektów, udostępnianie). Publiczne API modułu."""
 
 from modules.pages.data import component_data

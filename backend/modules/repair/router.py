@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API asystenta napraw: sprawy do odczytu. Decyzje człowieka idą zadaniami (``/api/tasks``)."""
 
 from __future__ import annotations

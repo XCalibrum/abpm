@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zakres „processes”: dziennik zadań AI w rozmowie. Superagent pokazuje, co AI robiła i z jakim skutkiem
 (przebiegi agentów oraz krótkie wywołania: pomoc przy tekście, dane przygotowane w procesie). Tylko odczyt."""
 

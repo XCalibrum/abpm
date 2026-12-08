@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Konfiguracja aplikacji (zmienne środowiskowe z prefiksem ABPM_)."""
 
 from __future__ import annotations

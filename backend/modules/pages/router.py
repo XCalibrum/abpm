@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API stron. Edycja: ``object.manage``. Oglądanie i dane komponentów: autor, ``object.manage`` albo udostępnienie."""
 
 from __future__ import annotations

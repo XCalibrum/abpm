@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: usługa publikująca do tematu Kafki (broker, operacja kafka)."""
 
 from __future__ import annotations

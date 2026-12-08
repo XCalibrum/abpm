@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API bramy MCP: endpoint MCP dla agentów (przepustka), katalog narzędzi, zewnętrzne serwery MCP."""
 
 from __future__ import annotations

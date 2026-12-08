@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Magazyn pamięci: abstrakcja ``MemoryStore`` i implementacja SQLite FTS5 (start).
 
 Implementację wektorową można dodać później (``STORES['vector']``) bez zmiany API modułu —

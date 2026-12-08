@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Atrapa Claude CLI dla testów A09: odtwarza nagrany strumień, zapisuje argumenty.
 
 Sterowanie słowami w prompcie (stdin): ``SLEEP`` — czeka (przerwanie/limit czasu), ``FAIL`` —

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wyniki pracy agenta w przebiegach jako narzędzie MCP ``agent_runs_search``.
 
 Rozmowa z agentem (i jego kolejne zadania) może zapytać o to, co agent zrobił w procesach: kroki, które wykonał,

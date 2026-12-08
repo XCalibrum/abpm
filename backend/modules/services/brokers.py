@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Brokery wiadomości: publikacja do tematu Kafki albo exchange RabbitMQ (usługa zewnętrzna ``kafka``/``rabbitmq``)
 oraz wspólne ustawienia połączenia (TLS, SASL, token OAUTHBEARER) używane też przez słuchaczy A19.
 

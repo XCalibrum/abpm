@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useSyncExternalStore } from "react";
 
 /** Preferencja użytkownika; „system” podąża za ustawieniem systemu operacyjnego. */

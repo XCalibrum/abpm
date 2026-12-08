@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Healthcheck (bez danych wrażliwych)."""
 
 from __future__ import annotations
@@ -7,11 +8,18 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import func, select, text
 
+from app.about import about
 from app.deps import get_container
 from app.version import VERSION
 from modules.runtime import ACTIVE, AgentRun
 
 router = APIRouter(tags=["health"])
+
+
+@router.get("/about")
+async def about_app() -> dict[str, Any]:
+    """Wersja i licencja, bez danych instalacji."""
+    return about()
 
 
 @router.get("/health")

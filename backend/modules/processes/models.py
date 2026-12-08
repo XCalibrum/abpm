@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje procesu: szkic (``Process.spec``) i opublikowane wersje (silnik A15 przypina wersję)."""
 
 from __future__ import annotations

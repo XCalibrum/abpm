@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Tryb przewodnika: rejestr rozmowy, strażnik własności, usuwanie, fragment promptu."""
 
 from __future__ import annotations

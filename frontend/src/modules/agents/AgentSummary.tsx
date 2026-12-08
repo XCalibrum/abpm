@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, FileText, ListChecks, Maximize2, Pencil, Sparkles, Target, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { LinkButton, Modal, RichTextView } from "@/modules/design_system";

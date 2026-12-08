@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zakres „objects”: narzędzia Budowniczego do definicji obiektów (A22). Bez usuwania."""
 
 from __future__ import annotations

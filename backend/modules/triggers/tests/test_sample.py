@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przykładowe żądanie zdarzenia (etap 7, pkt 4): JSON, plik, lista plików, ostatnie żądanie jako przykład."""
 
 from __future__ import annotations

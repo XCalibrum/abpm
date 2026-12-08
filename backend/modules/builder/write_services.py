@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """B2 — narzędzia zapisu usług: REST (OpenAPI/ręcznie) i publikacja do brokera (Kafka, RabbitMQ), operacje, test
 operacji tylko do odczytu."""
 

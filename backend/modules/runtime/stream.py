@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Parser strumienia ``claude -p --output-format stream-json --verbose --include-partial-messages``.
 
 Wiersz JSON → zdarzenia ABPM (``RuntimeEvent``). Nieznane typy i pola są pomijane — format CLI

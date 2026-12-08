@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Upload } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/shared/cn";

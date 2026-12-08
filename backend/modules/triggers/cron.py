@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wyrażenia cron (5 pól) bez zależności: obliczanie następnego uruchomienia.
 
 Obsługa: ``*``, liczby, zakresy ``a-b``, listy ``a,b``, kroki ``*/n`` i ``a-b/n``. Dzień tygodnia 0–7 (0 i 7 = niedziela).

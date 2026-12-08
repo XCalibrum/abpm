@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Morscy mieszkańcy ekranu logowania: ławka małych rybek, dwa rekiny i dwa wieloryby.
  * Każde zwierzę to sylwetka płynąca przez cały viewport (animacje CSS w index.css: login-swim, login-bob),

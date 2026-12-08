@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zależności FastAPI: bieżący użytkownik i wymagane uprawnienia.
 
 Każdy endpoint biznesowy zależy od ``current_user`` albo ``require(...)`` — to jedyny punkt,

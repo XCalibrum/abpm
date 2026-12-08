@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia Budowniczego dla serwerów MCP: podgląd i import pliku ``mcpServers``, eksport bez sekretów.
 
 Agent importuje sam tylko serwery HTTP bez jawnych sekretów. Polecenia stdio (uruchamiane na serwerze ABPM)

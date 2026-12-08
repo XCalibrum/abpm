@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zakres „processes”: usługi wyzwalające (A19) dla Budowniczego: lista, tworzenie, przykładowe żądanie."""
 
 from __future__ import annotations

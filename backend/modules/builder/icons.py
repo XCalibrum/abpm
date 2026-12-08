@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzie Budowniczego: własna ikona elementu z pliku (załącznik rozmowy, plik z odpowiedzi usługi).
 
 Kadrowanie i zmniejszanie robi człowiek w edytorze ikony. Agent ustawia gotowy mały obraz

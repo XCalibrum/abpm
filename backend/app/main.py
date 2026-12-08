@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Aplikacja FastAPI."""
 
 from __future__ import annotations

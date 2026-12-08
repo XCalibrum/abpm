@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wznowienie przebiegu od kroku z błędem z poprawionymi danymi (asystent napraw, faza A)."""
 
 from __future__ import annotations

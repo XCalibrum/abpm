@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { Component } from "./pagesApi";
 
 export interface Cell {

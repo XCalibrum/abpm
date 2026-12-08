@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Katalog agentów: zapis bloczków z walidacją odwołań, wersje, duplikowanie, podgląd promptu."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Card, ChoiceField, InputField, Segmented, Switch, TextArea, ToggleList } from "@/modules/design_system";

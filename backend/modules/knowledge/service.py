@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pamięć agentów (start: wyszukiwanie słów kluczowych; wektory — druga faza modułu, ADR D5).
 
 Wszystko, co trafia do pamięci, przechodzi przez ``redact`` (sekrety), a dla agenta z opcją „anonimizuj” także

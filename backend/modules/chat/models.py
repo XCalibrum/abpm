@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje rozmowy z agentem: rozmowa (sesja CLI, katalog roboczy) i załączniki."""
 
 from __future__ import annotations

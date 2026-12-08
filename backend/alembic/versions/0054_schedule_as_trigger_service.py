@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """harmonogram jako usługa wyzwalająca
 
 Start procesu „Harmonogram” (``trigger.kind = schedule``) przechodzi do usług wyzwalających: każdy taki proces dostaje

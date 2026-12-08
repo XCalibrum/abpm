@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Specyfikacja strony: komponenty ułożone w dół, każdy związany z obiektem (A22). Klucze pól to klucze pól obiektu."""
 
 from __future__ import annotations

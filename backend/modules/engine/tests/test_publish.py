@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Krok „Publikuj wynik”, dane strukturalne agenta (``abpm-data``) i surowe odpowiedzi narzędzi (E1 do E4)."""
 
 from __future__ import annotations

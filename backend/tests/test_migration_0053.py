@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Migracja 0053: zdarzenia „done” bez przebiegu dostają status „bez odbiorcy”."""
 
 from __future__ import annotations

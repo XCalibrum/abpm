@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { CheckCircle2, FileUp, Globe, Link2, Radio, TriangleAlert } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";

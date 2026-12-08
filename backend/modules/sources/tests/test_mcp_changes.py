@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Odświeżanie przez MCP: samo tylko z wykrywaniem zmian, inaczej na żądanie człowieka."""
 
 from __future__ import annotations

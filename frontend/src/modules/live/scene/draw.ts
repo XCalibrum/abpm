@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Rysowanie sceny Zatoki na canvasie: morze, horyzont, statki, łucznicy, pociski i cząstki (bez zewnętrznych obrazów). */
 
 import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";

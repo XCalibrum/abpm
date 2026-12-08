@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """process_review_is_task: krok „Przegląd” → zwykłe zadanie agenta-recenzenta
 
 Revision ID: 0013

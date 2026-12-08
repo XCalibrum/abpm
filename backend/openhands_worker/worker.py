@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Proces roboczy wykonawcy ``openai-compatible``: OpenHands SDK jako pętla agenta.
 
 Uruchamiany Pythonem z ``backend/.venv-openhands`` (nie importuje nic z ``app`` ani ``modules``)::

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrywanie Claude CLI na podstawionym runnerze (prawdziwe CLI nie jest uruchamiane)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Bot, ClipboardCheck, Database, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 export interface NavItem {

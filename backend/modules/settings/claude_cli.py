@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrycie Claude CLI na serwerze: ścieżka, wersja, stan logowania (ADR-001 D3).
 
 CLI uruchamiamy przez ``subprocess.run`` w wątku (``asyncio.to_thread``), nie przez

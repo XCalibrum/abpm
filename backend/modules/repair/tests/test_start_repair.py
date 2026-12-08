@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Start ze zdarzenia, który się nie udał: AI dopasowuje parametry, człowiek zatwierdza, proces startuje."""
 
 from __future__ import annotations

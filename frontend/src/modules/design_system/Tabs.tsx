@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/shared/cn";

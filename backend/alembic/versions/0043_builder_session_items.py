@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """rejestr elementów utworzonych w rozmowie przez agenta-przewodnika
 
 Revision ID: 0043

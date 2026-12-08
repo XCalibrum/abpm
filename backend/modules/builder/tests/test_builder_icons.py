@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: własna ikona elementu z pliku i jej usunięcie."""
 
 from __future__ import annotations

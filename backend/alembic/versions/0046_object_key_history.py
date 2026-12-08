@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """dawne ApiName obiektu (zmiana klucza po utworzeniu)
 
 Revision ID: 0046

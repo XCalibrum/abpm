@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """wyniki zadań: migawka formularza z wartościami po kroku „Podgląd i akceptacja”
 
 Revision ID: 0032

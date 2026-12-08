@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A12 — pamięć agentów (zapis po zadaniu, wyszukiwanie, narzędzia MCP, tryb zapominalski). Publiczne API modułu."""
 
 from modules.knowledge.models import MemoryItem

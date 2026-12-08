@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Szyfrowanie danych poufnych w spoczynku (AES-256-GCM, klucze wyprowadzone z ABPM_SECRET_KEY).
 
 Zaszyfrowana wartość ma postać ``{"$sealed": "<szyfrogram>"}`` — łatwo ją rozpoznać

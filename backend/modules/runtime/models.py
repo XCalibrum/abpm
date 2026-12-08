@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje uruchomień agentów: przebieg (status, wynik, koszt) i zapisane zdarzenia strumienia."""
 
 from __future__ import annotations

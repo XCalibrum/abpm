@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 export interface UserItem {
   id: string;
   username: string;

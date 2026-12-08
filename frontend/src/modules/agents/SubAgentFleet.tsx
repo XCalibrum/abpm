@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";

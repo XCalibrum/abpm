@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API audytu: przegląd i eksport (uprawnienie ``audit.read``)."""
 
 from __future__ import annotations

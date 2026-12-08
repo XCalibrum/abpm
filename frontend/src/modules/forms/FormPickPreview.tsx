@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { TYPE_ICONS } from "./FormBuilder";

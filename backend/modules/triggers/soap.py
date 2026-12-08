@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wyzwalacz SOAP: rozpakowanie koperty do JSON-a i odpowiedzi w kopercie (potwierdzenie albo Fault).
 
 Ładunek zdarzenia to zawartość elementu operacji z ``soap:Body`` (bez przestrzeni nazw), więc ten sam komunikat

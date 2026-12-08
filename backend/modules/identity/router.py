@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API tożsamości: logowanie, bieżący użytkownik i (dla administratora) użytkownicy z uprawnieniami."""
 
 from __future__ import annotations

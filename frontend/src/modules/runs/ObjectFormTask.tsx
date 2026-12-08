@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Eye, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/modules/design_system";

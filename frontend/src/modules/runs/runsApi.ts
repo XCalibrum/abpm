@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { Form } from "@/modules/forms";
 

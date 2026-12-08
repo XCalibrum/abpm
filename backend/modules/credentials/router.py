@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API poświadczeń. Sekret jest tylko do zapisu — odpowiedzi zawierają wyłącznie metadane."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Konta przykładowe środowiska deweloperskiego z pliku ``.secret/logowanie.md`` (poza gitem).
 
 Plik ma tabelę Markdown z kolumnami: Login, Hasło, Rola. Brakujące konta są zakładane,

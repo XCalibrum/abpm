@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Eksport i import stron (``abpm.page/1``).
 
 W pliku obiekty są wskazane kluczem (``object_key``), a nie id, więc strona przenosi się między instalacjami.

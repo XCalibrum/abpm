@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Walidacja odpowiedzi na formularz i jej tekstowe podsumowanie (dla kolejnych kroków procesu)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """zadanie podglądu: czy można odrzucić
 
 Revision ID: 0029

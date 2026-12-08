@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useSyncExternalStore } from "react";
 import { api } from "@/shared/api";
 

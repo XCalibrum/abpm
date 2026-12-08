@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
 import { InputField, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";

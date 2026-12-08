@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Nakładanie uwierzytelniania z sejfu poświadczeń (A06) na żądanie HTTP (w tym OAuth2).
 
 Źródło: xbpm ``integration_api/auth.py`` — bez zmian logiki; ``BlockError`` → ``ServiceCallError``.

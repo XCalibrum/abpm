@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Atrapa procesu roboczego OpenHands (``openhands_worker/worker.py``) dla testów runtime.
 
 Czyta plik zadania (argv[1]) i prompt (stdin), zapisuje je w ``.fake_call.json`` katalogu roboczego,

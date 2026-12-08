@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 /**

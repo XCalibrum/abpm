@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Treść dokumentu: HTML na Markdown, podział na sekcje wg nagłówków i na fragmenty."""
 
 from __future__ import annotations

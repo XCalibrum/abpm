@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Polityka ruchu wychodzącego (SSRF): loopback IPv4 i IPv6 traktowane tak samo."""
 
 from __future__ import annotations

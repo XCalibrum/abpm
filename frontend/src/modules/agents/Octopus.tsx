@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { cn } from "@/shared/cn";
 import type { AvatarColor, ModelAlias } from "./agentsApi";

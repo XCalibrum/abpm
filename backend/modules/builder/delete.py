@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia usuwania trybu przewodnika: tylko elementy z rejestru rozmowy, bez kaskady."""
 
 from __future__ import annotations

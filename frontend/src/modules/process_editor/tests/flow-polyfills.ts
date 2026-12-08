@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Polyfille jsdom potrzebne React Flow (pomiar elementów) — kopia z xbpm `editor/canvas/tests`, lokalnie dla testów kanwy. */
 const SIZE = { width: 160, height: 90 };
 

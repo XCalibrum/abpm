@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.10.0 — 2026-12-08
+- Karta „O programie” w zakładce System: wersja, właściciel praw, warunki licencji i link do portalu, gdy jest ustawiony (`GET /api/about`).
+
 ## 0.9.0 — 2026-12-01
 - Nowy układ zakładek: Ogólne (Modele AI), wykonawcy, „Procesy / Przebiegi” (Agenci, domyślny proces obsługi błędów) i „System” (Wygląd, Dane z ABPM, w widoku zaawansowanym wersja i baza). Zakładka System widoczna zawsze.
 - API zgodne z OpenAI: poświadczenie wybiera się w oknie z szukaniem (`CredentialPicker`) zamiast listy w miejscu.

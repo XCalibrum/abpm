@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """klucze podpisujące i klienci OAuth usług wyzwalających
 
 Revision ID: 0041

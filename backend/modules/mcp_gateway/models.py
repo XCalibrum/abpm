@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje bramy MCP: przepustka uruchomienia (token → dozwolone narzędzia) i zewnętrzne serwery MCP."""
 
 from __future__ import annotations

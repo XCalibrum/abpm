@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Źródło przez serwer MCP: przepis na przeglądanie i pobieranie oraz agent systemowy, który go układa.
 
 Przepis jest niezależny od systemu po drugiej stronie. Mówi, którym narzędziem pobrać element i gdzie w odpowiedzi

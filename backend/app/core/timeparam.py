@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Parametry czasu z zapytań HTTP: data bez strefy oznacza UTC (jedna reguła dla wszystkich filtrów)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, ChoiceList, conditionsOf, emptyFilter, FieldPickerDialog, FilterBuilder, InputField, PickerChoiceField, pruneFilter, Segmented, toFilterTree, type Choice, type FilterGroup, type PickerSource } from "@/modules/design_system";

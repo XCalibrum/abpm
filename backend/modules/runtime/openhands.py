@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Agent ``openai-compatible`` przez OpenHands SDK (proces roboczy ``backend/openhands_worker``).
 
 Serwer modelu (OpenAI, Ollama, vLLM, LM Studio…) daje tylko adres API z Ustawień. Pętlę agenta,

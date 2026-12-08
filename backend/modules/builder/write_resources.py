@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """B3–B5 — narzędzia zapisu: skille i wiedza, agenci, procesy (szkic i publikacja, bez usuwania)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Biblioteka: skille i źródła wiedzy definiowane raz, wybierane w agentach po identyfikatorze."""
 
 from __future__ import annotations

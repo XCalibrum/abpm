@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Prompt systemowy agenta złożony z bloczków (rola, główne zadanie, zasady, skille, forma wyniku).
 
 A09 przekazuje go do Claude CLI przez ``--append-system-prompt``; UI pokazuje podgląd w widoku

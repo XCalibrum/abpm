@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { LucideIcon } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";

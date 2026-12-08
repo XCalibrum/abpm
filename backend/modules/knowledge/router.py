@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API pamięci agenta: podgląd (na czym pracował, jak rozwiązał), notatka, usunięcie, wyczyszczenie."""
 
 from __future__ import annotations

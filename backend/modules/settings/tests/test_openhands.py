@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykrycie OpenHands SDK (Python z ``.venv-openhands``) bez uruchamiania prawdziwego venv."""
 
 from __future__ import annotations

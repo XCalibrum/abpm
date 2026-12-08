@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """knowledge credentials
 
 Revision ID: 0017

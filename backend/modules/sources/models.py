@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Indeks wiedzy: pozycje źródła (linki), dokumenty, sekcje i fragmenty."""
 
 from __future__ import annotations

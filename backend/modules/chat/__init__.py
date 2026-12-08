@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A11 — rozmowy z agentem (sesja CLI, załączniki). Publiczne API modułu."""
 
 from modules.chat.models import Attachment, Conversation

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Check, FileText, GitBranch, IdCard, ListChecks, MessageSquare, Network, Plus, Sparkles, Target, Terminal, Trash2, Undo2, Unlink, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";

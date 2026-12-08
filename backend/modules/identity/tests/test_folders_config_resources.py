@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Foldery usług wyzwalających, obiektów i stron: własne drzewa, przeniesienie przez ``/meta``, usunięcie folderu."""
 
 from __future__ import annotations

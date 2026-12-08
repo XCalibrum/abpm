@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rozmowy z agentem (A11): wiadomości = uruchomienia A09 w jednej sesji CLI i jednym katalogu.
 
 Pierwsza wiadomość zakłada sesję (``--session-id``), kolejne ją kontynuują (``--resume``) —

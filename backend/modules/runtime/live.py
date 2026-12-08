@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Globalny strumień „na żywo” (Zatoka): tylko metadane uruchomień, nigdy treść rozmów i wyników.
 
 Szyna zdarzeń jest w pamięci węzła (``LiveHub``), a pętla uzgadniania co ``RECONCILE_S`` porównuje bazę z tym, co

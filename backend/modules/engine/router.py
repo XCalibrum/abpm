@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API przebiegów procesów: start, lista, szczegóły, przerwanie."""
 
 from __future__ import annotations

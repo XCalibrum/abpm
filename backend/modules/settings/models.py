@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encja ustawienia systemowego (klucz z rejestru → wartość JSON)."""
 
 from __future__ import annotations

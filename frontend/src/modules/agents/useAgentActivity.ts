@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import { useLiveReload, useLiveSelector } from "@/shared/live";

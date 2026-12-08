@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zapis dokumentu do indeksu i wyszukiwanie: pełny tekst (FTS5) i wektory łączone rankingiem RRF."""
 
 from __future__ import annotations

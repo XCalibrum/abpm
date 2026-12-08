@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Globe, KeyRound, Plug, Wrench } from "lucide-react";
 import { FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, type Page } from "@/shared/api";

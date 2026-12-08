@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // Lokalny reverse proxy HTTP dla trybu dwuwęzłowego: jeden stały adres API, ruch trafia do aktywnego węzła.
 // Strumienie (SSE) przechodzą bez buforowania; liczymy żądania w toku, żeby stary węzeł można było wyłączyć
 // dopiero po ich zakończeniu. Gdy żaden węzeł nie odpowiada — uczciwy błąd 503 (bez zmyślonych wyników).

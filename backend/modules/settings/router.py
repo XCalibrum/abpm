@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API ustawień: lista, zmiana wartości, status Claude CLI."""
 
 from __future__ import annotations

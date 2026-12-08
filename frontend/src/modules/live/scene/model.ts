@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Silnik sceny Zatoki: czysty (bez Reacta i bez przeglądarki), napędzany zdarzeniami strumienia na żywo.
  * Współrzędne to ułamki szerokości i wysokości kontenera (0..1). `apply` przyjmuje migawkę i zdarzenia,

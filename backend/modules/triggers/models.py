@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Usługi wyzwalające (webhook, Kafka), dziennik zdarzeń i stan harmonogramów."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A19 — usługi wyzwalające (webhook, Kafka) i harmonogram procesów. Publiczne API modułu."""
 
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService

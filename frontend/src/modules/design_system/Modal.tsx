@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import * as Dialog from "@radix-ui/react-dialog";
 import { X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";

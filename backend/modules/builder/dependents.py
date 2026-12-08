@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zależności elementów: kto używa elementu, który agent chce usunąć (narzędzia nie robią kaskady)."""
 
 from __future__ import annotations

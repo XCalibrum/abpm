@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """„Dane z ABPM” (etap 12, D5): indeks wektorowy rekordów, wyszukiwanie, narzędzia agenta i opis w prompcie."""
 
 from __future__ import annotations

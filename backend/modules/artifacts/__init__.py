@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A17 — artefakty uruchomień (pliki, linki). Publiczne API modułu."""
 
 from modules.artifacts.models import Artifact

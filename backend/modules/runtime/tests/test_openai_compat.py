@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykonawca openai-compatible na atrapie serwera: strumień, pętla narzędzi, historia, błędy."""
 
 from __future__ import annotations

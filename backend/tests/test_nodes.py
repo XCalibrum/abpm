@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Tryb dwuwęzłowy: węzeł standby nie robi pracy w tle, dopóki nadzorca go nie przejmie."""
 
 from __future__ import annotations

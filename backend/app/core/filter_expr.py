@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wyrażenie filtra rekordów: drzewo grup I/LUB z warunkami ``{field, op, value}``.
 
 Jeden format dla kroków procesu, komponentów stron, listy rekordów i narzędzi budowniczego. Dawny zapis

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia MCP „Budowniczy ABPM” — rejestracja (``app/wiring.py``) i dobór narzędzi dla agenta."""
 
 from __future__ import annotations
@@ -7,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.about import about
 from modules import human, mcp_gateway, services, sources
 from modules.agents import ResolvedAgentSpec
 from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
@@ -31,6 +33,7 @@ from modules.builder.write_services import WRITE_TOOLS as SERVICE_WRITE_TOOLS
 from modules.builder.write_services import write_tools
 
 SCHEMA_TOOL = "builder_get_schema"
+ABOUT_TOOL = "builder_get_about"
 #: narzędzia dodatkowe wg zakresu — odczyt (B1); zapis dochodzi w B2–B5
 SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     **READ_TOOLS,
@@ -62,7 +65,7 @@ def tools_for(spec: ResolvedAgentSpec) -> list[str]:
     """Narzędzia Budowniczego agenta: bez zakresu — żadnych; z zakresem — schematy + narzędzia zakresu."""
     if not spec.builder:
         return []
-    out = [SCHEMA_TOOL, ICON_TOOL]
+    out = [SCHEMA_TOOL, ICON_TOOL, ABOUT_TOOL]
     for scope in spec.builder:
         out += SCOPE_TOOLS.get(scope, ())
     if is_guide(spec):
@@ -81,7 +84,20 @@ def builtins(
     async def get_schema(_grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         return schema_for(str(args.get("kind", "")))
 
+    async def get_about(_grant: mcp_gateway.Grant, _args: dict[str, Any]) -> Any:
+        return about()
+
     return {
+        ABOUT_TOOL: mcp_gateway.BuiltinTool(
+            name=ABOUT_TOOL,
+            description=(
+                "O programie ABPM: wersja, właściciel praw, licencja (bezpłatna niekomercyjna i komercyjna) "
+                "oraz adres portalu zgłoszeń."
+            ),
+            input_schema={"type": "object", "properties": {}},
+            handler=get_about,
+            read_only=True,
+        ),
         **guard_tools(
             {
                 **write_tools(sessionmaker, gateway),

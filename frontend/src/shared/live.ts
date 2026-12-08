@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /// <reference types="vite/client" />
 /**
  * Klient strumienia na żywo (`GET /api/live/stream`): jedno połączenie SSE na całą przeglądarkę.

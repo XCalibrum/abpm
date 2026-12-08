@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """foldery dla usług, poświadczeń i serwerów MCP
 
 Revision ID: 0028

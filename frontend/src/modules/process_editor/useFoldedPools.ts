@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useMemo, useState } from "react";
 
 /** Zwinięte pule procesu: stan widoku użytkownika (przeglądarka), nie część definicji procesu. */

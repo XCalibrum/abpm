@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button, TextArea } from "@/modules/design_system";

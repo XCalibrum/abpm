@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Jedno miejsce rejestru i strażnika własności: owija istniejące narzędzia zapisu Budowniczego.
 
 Tryb przewodnika: tworzenie wpisuje element do rejestru rozmowy, zmiana wymaga wpisu (``builder.not_owned``).

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """usługi wyzwalające, dziennik zdarzeń i stan harmonogramów
 
 Revision ID: 0026

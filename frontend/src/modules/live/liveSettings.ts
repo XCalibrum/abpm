@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Preferencje Zatoki i sceny w czacie (tylko ta przeglądarka, `localStorage` w `try/catch`). */
 
 const EFFECTS_KEY = "abpm.live.effects";

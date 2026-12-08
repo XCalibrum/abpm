@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Testy procesu roboczego OpenHands (tylko w ``.venv-openhands``).
 
 Uruchomienie: ``cd backend && .venv-openhands/Scripts/python -m pytest openhands_worker -p no:cacheprovider``.

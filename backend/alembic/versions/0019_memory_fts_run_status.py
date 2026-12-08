@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """indeks FTS5 pamięci agentów i indeks statusu przebiegów
 
 Revision ID: 0019

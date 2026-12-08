@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przepustki MCP: token dla jednego uruchomienia agenta z listą dozwolonych narzędzi.
 
 Token trafia do Claude CLI w ``--mcp-config`` (nagłówek ``Authorization: Bearer``); w bazie

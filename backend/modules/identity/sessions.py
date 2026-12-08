@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Logowanie: hasła, sesje (tylko HMAC tokenu w bazie), blokada po błędnych próbach."""
 
 from __future__ import annotations

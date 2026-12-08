@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Źródła wartości po ścieżce z JSON zdarzenia (zdarzenie ze zmyślonego sklepu)."""
 
 from __future__ import annotations

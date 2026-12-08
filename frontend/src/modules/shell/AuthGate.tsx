@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ProgressIndicator } from "@/modules/design_system";

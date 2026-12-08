@@ -34,6 +34,8 @@ npm run lint
 ```
 
 - Testy i lint muszą przechodzić.
+- Nowy plik źródłowy ma nagłówek licencji. Dopisze go `node scripts/check-headers.mjs --fix`.
+- Po zmianie zależności odśwież listę licencji: `backend/.venv/Scripts/python scripts/licenses.py`.
 - Do zmiany zachowania dodaj test.
 - Nie dodawaj do repozytorium sekretów, baz danych, logów ani prawdziwych danych osób i firm. Dane przykładowe
   muszą być zmyślone, a adresy e-mail i URL w domenach `example.com`, `example.org` albo `.local`.

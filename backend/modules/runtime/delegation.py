@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Delegacja zadań do sub-agentów: narzędzia MCP ``delegate_to_agent`` i ``list_sub_agents``.
 
 Sub-agent działa jako zwykły, osobny przebieg (``AgentRun`` z ``parent_run_id``), z własnymi zdarzeniami,

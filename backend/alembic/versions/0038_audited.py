@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """twórca i ostatni edytujący na elementach konfiguracji (created_by, updated_by, updated_at)
 
 Revision ID: 0038

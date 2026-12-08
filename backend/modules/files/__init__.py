@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A25 — magazyn plików (bajty z typem zawartości). Publiczne API modułu."""
 
 from modules.files import icons

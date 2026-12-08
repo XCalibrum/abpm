@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API uruchomień: start, stan, zdarzenia na żywo (SSE), przerwanie."""
 
 from __future__ import annotations

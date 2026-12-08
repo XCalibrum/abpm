@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """skills_require_mcp_servers
 
 Revision ID: 0015

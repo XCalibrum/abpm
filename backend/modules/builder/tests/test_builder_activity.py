@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Budowniczy: dziennik zadań AI w rozmowie (tylko odczyt)."""
 
 from __future__ import annotations
@@ -49,3 +50,25 @@ async def test_agent_lists_recent_ai_activity(client, container):
     out = json.loads(text)
     assert [i["kind"] for i in out["items"]] == ["process_ai"]
     assert out["items"][0]["link"] == "/runs/r1" and out["view"] == "/log"
+
+
+async def test_agent_reads_version_and_license(client, container):
+    from app.version import VERSION
+
+    await client.get("/api/agents")
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        token = await mcp_gateway.issue(
+            s,
+            tools=[],
+            builtins=["builder_get_about"],
+            run_id="run-b",
+            agent_id="agent-b",
+            user_id=uid,
+        )
+        await s.commit()
+    h = {"Authorization": f"Bearer {token}"}
+    err, text = await _call(client, h, "builder_get_about")
+    assert not err and VERSION in text and "Calibrum" in text
+    public = (await client.get("/api/about")).json()
+    assert public["version"] == VERSION and public["license"] == "LicenseRef-ABPM"

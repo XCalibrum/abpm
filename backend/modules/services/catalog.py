@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Katalog usług zewnętrznych: import i ręczne REST, CRUD, test, wywołanie operacji.
 
 Źródło: xbpm ``integration_api/catalog.py`` (CRUD, ``credential_usage``, ``test_connection``,

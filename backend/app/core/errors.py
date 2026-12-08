@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Błędy domenowe i jednolity format odpowiedzi błędu (reguła UI 7.7).
 
 Użytkownik zawsze dostaje komunikat ludzki; szczegół techniczny tylko

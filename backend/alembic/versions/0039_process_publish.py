@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """procesy: szkic i publikacja (published_version, notatka do wersji), istniejące procesy są opublikowane
 
 Revision ID: 0039

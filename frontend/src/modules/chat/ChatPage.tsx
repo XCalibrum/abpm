@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { CheckCircle2, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";

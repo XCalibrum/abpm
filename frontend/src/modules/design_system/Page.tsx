@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
 import { cn } from "@/shared/cn";
 import { PageHeader, type Crumb } from "./PageHeader";

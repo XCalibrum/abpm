@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A05 — ustawienia systemowe i status Claude CLI. Publiczne API."""
 
 from modules.settings.claude_cli import CliStatus, detect, locate

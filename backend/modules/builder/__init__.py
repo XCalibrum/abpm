@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A21 — Budowniczy ABPM: narzędzia MCP tworzące zasoby z opisu agenta. Publiczne API modułu."""
 
 from modules.builder.guide_prompt import GUIDE_PROMPT, guide_prompt_for

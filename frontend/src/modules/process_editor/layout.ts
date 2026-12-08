@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Układ automatyczny procesu — adaptacja xbpm `editor/canvas/layout.ts` (M64): czysta funkcja
  * `spec → poole, tory, prostokąty kroków, trasy przejść, punkty „+”`. Ten sam graf daje zawsze ten sam układ.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Eksport i import elementów konfiguracji jako JSON (``abpm.<rodzaj>/1``).
 
 Odwołania do innych elementów (skille, agenci, usługi, obiekty…) są w pliku zapisane jako lista ``refs``

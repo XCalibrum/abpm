@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Katalog procesów: szkic i publikacja, uwagi do grafu, wersje, porównanie, duplikowanie."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Artefakty uruchomień (A17): pliki utworzone/zmienione przez agenta i linki z podsumowania.
 
 Podsumowanie dla człowieka = ``AgentRun.result_text`` (prompt systemowy A10 każe agentowi kończyć

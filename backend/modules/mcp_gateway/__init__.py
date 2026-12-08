@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """A08 — brama MCP: serwer MCP ABPM, narzędzia z usług, zewnętrzne serwery MCP. Publiczne API."""
 
 from modules.mcp_gateway.catalog import ToolInfo, ToolRef, list_tools, slug, tools_for

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """narzędzia wbudowane i Budowanie w ABPM przechodzą z agenta do skilla
 
 Revision ID: 0052

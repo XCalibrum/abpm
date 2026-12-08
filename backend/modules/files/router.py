@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API plików: dodanie (formularz rekordu) i pobranie z właściwym typem zawartości (podgląd obrazów)."""
 
 from __future__ import annotations

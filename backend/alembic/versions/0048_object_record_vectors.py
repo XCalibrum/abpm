@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dane z ABPM: tekst i wektor osadzenia rekordu obiektu
 
 Revision ID: 0048

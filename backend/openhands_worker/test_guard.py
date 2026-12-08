@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Straż ścieżek, filtr narzędzi MCP i prompt wiedzy (tylko w ``.venv-openhands``)."""
 
 from __future__ import annotations

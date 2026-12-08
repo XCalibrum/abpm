@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pamięć agenta: zapisane wnioski z poprzednich zadań i ręczne notatki."""
 
 from __future__ import annotations

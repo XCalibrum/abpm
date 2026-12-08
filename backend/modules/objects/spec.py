@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Specyfikacja obiektu: pola z typami z formularzy (``forms``). Klucz pola powstaje z etykiety i jest stały."""
 
 from __future__ import annotations

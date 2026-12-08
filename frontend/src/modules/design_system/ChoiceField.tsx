@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useT } from "@/shared/i18n";

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Migracje Alembic tworzą dokładnie schemat z modeli (jedna ścieżka schematu, ADR-001)."""
 
 from __future__ import annotations

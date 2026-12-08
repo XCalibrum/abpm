@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rejestracja tabel wszystkich modułów w ``Base.metadata`` (Alembic, testy).
 
 Każdy moduł z encjami eksportuje je w swoim ``__init__``; import pakietu rejestruje tabele.

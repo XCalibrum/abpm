@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, LineChart as LineChartIcon, Minus, Pencil, PieChart as PieChartIcon, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";

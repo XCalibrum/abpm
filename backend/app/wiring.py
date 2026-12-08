@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Kontener zależności procesu API: baza, ustawienia i porty wstrzykiwane między modułami.
 
 Moduły nie importują się „w górę” — implementacje portów (np. runtime agenta dla silnika,

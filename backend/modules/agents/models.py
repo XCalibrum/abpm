@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje agenta: bieżąca konfiguracja (bloczki), migawki wersji i biblioteka (skille, wiedza)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wykonawca ``copilot-cli``: GitHub Copilot CLI w trybie nieinteraktywnym (``copilot -p``, strumień JSONL).
 
 Izolacja (słabsza niż w ``claude-cli`` — Copilot CLI nie ma odpowiednika ``--restricted``):

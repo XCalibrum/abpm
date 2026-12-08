@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Pola formularza próbnego wywołania operacji, wyprowadzone z JSON Schema argumentów. */
 
 type Schema = Record<string, unknown>;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";

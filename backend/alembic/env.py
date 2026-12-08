@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Środowisko migracji (async). URL: ABPM_DATABASE_URL albo -x url=..."""
 
 from __future__ import annotations

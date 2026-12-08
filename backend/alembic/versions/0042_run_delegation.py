@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """przebiegi powiązane z rodzicem (delegacja do sub-agentów)
 
 Revision ID: 0042

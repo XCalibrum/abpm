@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Encje wykonania procesu: przebieg (z migawką definicji) i rekordy kroków."""
 
 from __future__ import annotations

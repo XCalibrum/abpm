@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Fragment, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 

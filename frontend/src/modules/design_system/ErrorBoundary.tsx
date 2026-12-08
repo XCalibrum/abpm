@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useT } from "@/shared/i18n";
 

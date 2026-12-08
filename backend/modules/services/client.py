@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Wywołanie operacji usługi z argumentami JSON (od agenta przez MCP albo z podglądu w UI).
 
 Źródło pomocników: xbpm ``integration_api/client.py`` (``xml_to_obj``, ``parse_body``,

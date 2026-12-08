@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Menedżer uruchomień agentów: przygotowanie, limit równoległości, zdarzenia na żywo, audyt, sprzątanie.
 
 Kolejność jednego uruchomienia:

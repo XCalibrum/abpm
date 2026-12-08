@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Zarządca warstw okien (M78): okno otwarte z okna zawsze leży NAD nim. Każde otwarte okno wchodzi na stos
  * i dostaje `z-index` = `LAYER_BASE + LAYER_STEP × pozycja`; wrapper `ModalLayer` tworzy kontekst nakładania,

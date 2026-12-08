@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API rozmów z agentem: lista, rozmowa z wiadomościami, wysyłanie, załączniki."""
 
 from __future__ import annotations

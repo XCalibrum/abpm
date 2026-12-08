@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zadanie „Popraw proces”: zmiana procesu po zatwierdzeniu, dwa tryby (wykonaj od nowa, kontynuuj)."""
 
 from __future__ import annotations

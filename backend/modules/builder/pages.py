@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Zakres „pages”: narzędzia Budowniczego do stron (A23). Tworzenie i zmiana, bez usuwania i bez udostępniania."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Odpowiedź binarna (obraz z http.cat) trafia do magazynu plików, wynik niesie tylko opis pliku."""
 
 from __future__ import annotations

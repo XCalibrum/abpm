@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """API: elementy utworzone przez przewodnika w rozmowie (panel „Utworzone w tej rozmowie”)."""
 
 from __future__ import annotations

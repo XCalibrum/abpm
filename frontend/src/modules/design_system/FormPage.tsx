@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { useId, type FormEvent, type ReactNode } from "react";
 import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";

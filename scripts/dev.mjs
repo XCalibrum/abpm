@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, statSync, watch } from "node:fs";
 import { fileURLToPath } from "node:url";

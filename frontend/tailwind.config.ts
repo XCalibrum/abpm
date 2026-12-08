@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 import type { Config } from "tailwindcss";
 
 // Kolory jako zmienne CSS (src/index.css) — kontrast sprawdzony pod WCAG AA.

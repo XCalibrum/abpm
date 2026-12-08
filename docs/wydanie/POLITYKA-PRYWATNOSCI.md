@@ -33,9 +33,8 @@ Serwer Portalu nie prowadzi dziennika adresów IP.
 
 ## Okres przechowywania
 
-1. Dane z Formularza są przechowywane na serwerze Portalu tylko do czasu ich pobrania do rejestru
-   Administratora (nie dłużej niż 30 dni), a potem usuwane z Portalu. Kopie zapasowe
-   bazy Portalu są usuwane po 7 dniach.
+1. Dane z Formularza trafiają od razu do bazy rejestru licencji na serwerze Administratora. Portal może je tam
+   tylko dopisać: nie ma prawa ich odczytać, zmienić ani usunąć. Kopie zapasowe bazy są usuwane po 30 dniach.
 2. W rejestrze Administratora dane są przechowywane przez czas trwania umowy, a następnie do upływu okresu
    przedawnienia roszczeń i okresu przechowywania dokumentacji podatkowej (5 lat od końca roku podatkowego).
 

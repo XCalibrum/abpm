@@ -138,12 +138,13 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
       className={cn(
         "relative h-full w-full rounded-2xl border border-dashed",
+        others && "rounded-tr-none",
         pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && (pool.missing ? "border-warning/60 bg-warning/5" : "border-accent/40 bg-accent/5"),
       )}
       style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
     >
       <div
-        className={cn("flex h-14 items-center gap-2.5 rounded-t-2xl px-3", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
+        className={cn("flex h-14 items-center gap-2.5 rounded-t-2xl px-3", others && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
         style={hex ? { backgroundColor: `${hex}1f` } : undefined}
       >
         {pool.system ? (
@@ -180,15 +181,20 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
           <ChevronsRightLeft size={15} aria-hidden />
         </button>
       </div>
-      {/* „Zwiń pozostałe” jako zakładka notesu: w prawym górnym rogu, w całości NA ZEWNĄTRZ obrysu poola (nie nakłada się na ramkę) */}
+      {/* „Zwiń pozostałe” jako zakładka notesu: na zewnątrz poola i zrośnięta z jego ramką (ten sam kolor i linia,
+          górna krawędź w jednej linii, bez przerwy, a róg poola w miejscu styku jest prosty) */}
       {others && (
         <button
           type="button"
           aria-label={t("process.pool.fold_others", { name })}
           title={t("process.pool.fold_others", { name })}
           onClick={() => canvas.foldOthers(pool.id)}
-          style={{ pointerEvents: "auto" }}
-          className="absolute left-full top-0 z-10 ml-1 grid h-14 w-5 place-items-center rounded-r-lg border border-l-0 border-field bg-raised text-muted shadow-sm transition-colors hover:border-accent hover:text-accent"
+          style={{ pointerEvents: "auto", ...(hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}1f` } : undefined) }}
+          className={cn(
+            "absolute left-full z-10 grid w-5 place-items-center rounded-r-lg border-dashed text-muted transition-colors hover:text-accent",
+            pool.error ? "-top-0.5 ml-0.5 h-[58px] border-2 border-l-0 border-danger/60 bg-danger/10" : "-top-px ml-px h-[57px] border border-l-0",
+            !pool.error && !hex && (pool.system ? "border-muted/50 bg-raised" : pool.missing ? "border-warning/60 bg-warning/10" : "border-accent/40 bg-accent/10"),
+          )}
         >
           <Shrink size={13} aria-hidden />
         </button>

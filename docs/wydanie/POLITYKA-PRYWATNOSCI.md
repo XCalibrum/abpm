@@ -7,7 +7,7 @@ Wersja 1.0 z dnia [DATA]
 ## Administrator
 
 Administratorem danych osobowych jest Calibrum Sp. z o.o., [adres], NIP [NIP],
-e-mail [ADRES E-MAIL].
+e-mail office@calibrum.pl.
 
 ## Jakie dane zbieramy
 
@@ -15,8 +15,12 @@ Z Formularza zgłoszenia: nazwa firmy, NIP lub numer VAT-UE, adres, kraj, imię 
 i opcjonalnie telefon osoby kontaktowej, e-mail do faktur, wskazane podmioty powiązane, zgoda na wymienienie firmy
 jako użytkownika ABPM.
 
-Portal nie używa plików cookies analitycznych ani marketingowych. Serwer zapisuje techniczne logi (adres IP, czas
-żądania) wyłącznie w celu ochrony przed nadużyciami i przechowuje je nie dłużej niż 30 dni.
+Przy zgłoszeniu zapisujemy też skrót adresu IP, aby chronić Formularz przed nadużyciami i móc wykazać
+zawarcie umowy.
+
+Portal nie używa plików cookies analitycznych ani marketingowych. Ruch do Portalu przechodzi przez usługę
+Cloudflare, która przetwarza adres IP i dane techniczne żądania w celu zabezpieczenia i szyfrowania połączenia.
+Serwer Portalu nie prowadzi dziennika adresów IP.
 
 ## Cele i podstawy prawne
 
@@ -30,15 +34,18 @@ Portal nie używa plików cookies analitycznych ani marketingowych. Serwer zapis
 ## Okres przechowywania
 
 1. Dane z Formularza są przechowywane na serwerze Portalu tylko do czasu ich pobrania do rejestru
-   Administratora (nie dłużej niż 30 dni), a potem usuwane z Portalu.
+   Administratora (nie dłużej niż 30 dni), a potem usuwane z Portalu. Kopie zapasowe
+   bazy Portalu są usuwane po 7 dniach.
 2. W rejestrze Administratora dane są przechowywane przez czas trwania umowy, a następnie do upływu okresu
    przedawnienia roszczeń i okresu przechowywania dokumentacji podatkowej (5 lat od końca roku podatkowego).
 
 ## Odbiorcy
 
-Dostawca hostingu Portalu ([NAZWA DOSTAWCY, np. Hetzner Online GmbH, serwery w UE]) oraz biuro rachunkowe
-i dostawca programu do fakturowania używanego przez Administratora. Dane z Portalu są przechowywane wyłącznie na
-serwerach w Unii Europejskiej i nie są przekazywane poza EOG.
+Cloudflare, Inc. (pośrednictwo w ruchu do Portalu), dostawca poczty elektronicznej, biuro rachunkowe
+i dostawca programu do fakturowania używanego przez Administratora. Dane z Formularza są zapisywane na serwerze
+Administratora ([LOKALIZACJA SERWERA]). Ruch przechodzący przez Cloudflare może być przetwarzany poza
+Europejskim Obszarem Gospodarczym na podstawie decyzji o adekwatności (EU-US Data Privacy Framework) lub
+standardowych klauzul umownych.
 
 ## Prawa
 

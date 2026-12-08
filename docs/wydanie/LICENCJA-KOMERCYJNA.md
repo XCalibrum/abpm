@@ -6,7 +6,7 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 1. Strony i definicje
 
-1. **Licencjodawca**: Calibrum Sp. z o.o., [adres], NIP [NIP], e-mail [ADRES E-MAIL], twórca
+1. **Licencjodawca**: Calibrum Sp. z o.o., [adres], NIP [NIP], e-mail office@calibrum.pl, twórca
    i jedyny podmiot uprawniony z autorskich praw majątkowych do ABPM.
 2. **Licencjobiorca**: przedsiębiorca (osoba fizyczna prowadząca działalność gospodarczą, osoba prawna lub
    jednostka organizacyjna), który zgłosił korzystanie z ABPM na Portalu i zaakceptował niniejszy regulamin.

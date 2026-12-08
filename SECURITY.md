@@ -2,7 +2,7 @@
 
 ## Zgłaszanie podatności
 
-Nie zakładaj publicznego zgłoszenia (issue) z opisem podatności. Napisz na adres [E-MAIL-BEZPIECZEŃSTWA].
+Nie zakładaj publicznego zgłoszenia (issue) z opisem podatności. Napisz na adres office@calibrum.pl.
 
 W zgłoszeniu podaj:
 
@@ -28,5 +28,5 @@ zewnętrznych (SSRF), serwer MCP i przepustki agentów, webhooki oraz izolacja p
 
 ## English
 
-Please report vulnerabilities privately to [E-MAIL-BEZPIECZEŃSTWA], not in public issues. Include the version,
+Please report vulnerabilities privately to office@calibrum.pl, not in public issues. Include the version,
 the steps to reproduce and the impact. We acknowledge reports within 5 business days.

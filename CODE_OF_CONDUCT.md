@@ -16,10 +16,10 @@ Chcemy, żeby każdy mógł brać udział w projekcie bez obaw, niezależnie od 
 
 ## Zgłaszanie
 
-Naruszenia zgłaszaj na adres [E-MAIL-KONTAKTOWY]. Zgłoszenia traktujemy poufnie. Opiekun projektu może usunąć
+Naruszenia zgłaszaj na adres office@calibrum.pl. Zgłoszenia traktujemy poufnie. Opiekun projektu może usunąć
 treść, ostrzec albo zablokować osobę naruszającą te zasady.
 
 ## English
 
 Be respectful and constructive. Harassment, discrimination and publishing private data are not accepted.
-Report violations to [E-MAIL-KONTAKTOWY].
+Report violations to office@calibrum.pl.

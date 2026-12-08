@@ -32,7 +32,9 @@ async def users_of(s: AsyncSession, kind: str, resource_id: str) -> list[str]:
                 found.append(f"proces „{name}”")
     elif kind == "object":
         for name, spec in _process_specs(await processes.list_processes(s)):
-            if any(st.object_id == resource_id for st in spec.steps):
+            if spec.trigger.object_id == resource_id or any(
+                st.object_id == resource_id for st in spec.steps
+            ):
                 found.append(f"proces „{name}”")
         rows, _ = await pages.search(s, limit=10_000)
         for page in rows:

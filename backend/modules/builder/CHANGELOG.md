@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.38.0 — 2026-12-08
+- Opis startu: harmonogram jako zdarzenie (`builder_create_trigger` wymaga `event_name` także dla `schedule`), start z obiektu i pola rekordu w podprocesie.
+
 ## 0.37.0 — 2026-12-08
 - Widoki list rekordów: `builder_list_views`, `builder_save_view`, `builder_delete_view`, opis w `builder_get_schema(object)`.
 

@@ -116,6 +116,8 @@ def _trigger(v: _V) -> None:
         )
     if t.kind == "event" and not t.event:
         v.err("trigger_event", "Podaj zdarzenie, które uruchamia proces.", "trigger.event")
+    if t.kind == "object" and not t.object_id:
+        v.err("trigger_object", "Wybierz obiekt, dla którego działa proces.", "trigger.object_id")
 
 
 #: rodzaje, które mogą stać w poolu systemowym albo w torze agenta (tylko układ, wykonanie bez zmian)

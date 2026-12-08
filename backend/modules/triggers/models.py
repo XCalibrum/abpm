@@ -14,9 +14,9 @@ from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
 class TriggerService(Audited, Owned, Shared, Foldered, Base):
-    """Źródło zdarzeń: ``webhook``, ``soap``, ``kafka`` albo ``rabbitmq`` publikuje zdarzenie o nazwie ``event_name``,
-    które uruchamia procesy z bloczkiem startowym „Zdarzenie” o tej nazwie. ``schedule`` (bez nazwy zdarzenia)
-    uruchamia wskazane procesy według wyrażenia cron: ``config = {cron, processes: [{process_id, params}]}``."""
+    """Źródło zdarzeń: ``webhook``, ``soap``, ``kafka``, ``rabbitmq`` albo ``schedule`` (wyrażenie cron w ``config``)
+    publikuje zdarzenie o nazwie ``event_name``, które uruchamia procesy z bloczkiem startowym „Zdarzenie” o tej
+    nazwie."""
 
     __tablename__ = "trigger_services"
     folder_scope = "triggers"

@@ -444,13 +444,27 @@ describe("Procesy", () => {
     expect(await screen.findByRole("button", { name: /^Zadanie · Analiza/ })).toBeInTheDocument();
   });
 
-  it("bloczek startowy: klik otwiera ustawienia startu, bez harmonogramu (ten jest usługą wyzwalającą)", async () => {
+  it("start z obiektu: wybór obiektu pokazuje jego formularz i dodaje parametr z rekordem", async () => {
+    const calls = api({
+      "GET /objects": () => ({ json: { items: [{ id: "o1", name: "Klient" }] } }),
+      "GET /objects/o1": () => ({ json: { name: "Klient", fields: [{ key: "nazwa", label: "Nazwa firmy", type: "text", required: true }] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/start" });
+    await user.click(await screen.findByRole("radio", { name: "Z obiektu" }));
+    await user.click(await screen.findByRole("radio", { name: "Klient" }));
+    expect(await screen.findByLabelText(/Nazwa firmy/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "object", object_id: "o1" }));
+    expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ type: "record", object_id: "o1", label: "Klient" });
+  });
+
+  it("bloczek startowy: klik otwiera ustawienia startu, bez osobnego harmonogramu (to zwykłe zdarzenie)", async () => {
     const calls = api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
     await user.click(await screen.findByRole("button", { name: "Start: Z rozmowy" }));
     expect(screen.queryByRole("radio", { name: "Harmonogram" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /usłudze wyzwalającej „Harmonogram”/ })).toHaveAttribute("href", "/config/triggers/new?kind=schedule&process=w1");
     await user.click(await screen.findByRole("radio", { name: "Zdarzenie" }));
     await user.type(screen.getByLabelText(/Nazwa zdarzenia|Zdarzenie/, { selector: "input" }), "nowe");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

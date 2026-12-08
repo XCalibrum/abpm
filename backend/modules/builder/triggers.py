@@ -41,11 +41,7 @@ def _summary(svc: Any) -> dict[str, Any]:
         "event_name": out["event_name"],
         "enabled": out["enabled"],
         "listener": out["listener"],
-        **(
-            {"cron": out["config"].get("cron"), "processes": out["config"].get("processes")}
-            if out["kind"] == "schedule"
-            else {}
-        ),
+        **({"cron": out["config"].get("cron")} if out["kind"] == "schedule" else {}),
         "has_sample": bool(out["config"].get("sample")),
         "link": link_for("trigger", out["id"]),
     }
@@ -73,10 +69,10 @@ def trigger_tools(
 
     async def create_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         name, kind, event = (str(args.get(k) or "").strip() for k in ("name", "kind", "event_name"))
-        if not name or (not event and kind != "schedule") or kind not in triggers.KINDS:
+        if not name or not event or kind not in triggers.KINDS:
             raise DomainError(
                 "builder.bad_args",
-                f"Podaj name, kind ({', '.join(triggers.KINDS)}) i event_name (poza schedule).",
+                f"Podaj name, kind ({', '.join(triggers.KINDS)}) i event_name.",
             )
         config = args.get("config") or {}
         if not isinstance(config, dict):
@@ -216,7 +212,8 @@ def trigger_tools(
             name="builder_list_triggers",
             description=(
                 "Usługi wyzwalające (webhook, soap, kafka, rabbitmq) z nazwą publikowanego zdarzenia oraz harmonogramy "
-                "(schedule, z cron i processes w config). Kafka i rabbitmq mają listener.state: connected, connecting, "
+                "(schedule, z cron w config). Procesy czekają na zdarzenie w bloczku startowym. "
+                "Kafka i rabbitmq mają listener.state: connected, connecting, "
                 "stopped albo error (z listener.error)."
             ),
             input_schema={"type": "object", "properties": {}},
@@ -234,11 +231,10 @@ def trigger_tools(
                 "albo rabbitmq (config: url amqp:// albo amqps://, queue, opcjonalnie exchange, routing_key, "
                 "prefetch, credential_id). credential_id to poświadczenie z loginem i hasłem (basic), tokenem "
                 "(bearer) albo OAuth2 (token OAUTHBEARER w Kafce, hasło w RabbitMQ). Opcjonalnie sample, jak w builder_set_trigger_sample. "
-                "kind schedule (bez event_name) uruchamia wskazane procesy według harmonogramu: config {cron (5 pól, "
-                "np. 0 8 * * 1-5, strefa serwera), processes: [{process_id, params (wartości parametrów wejściowych "
-                "tego procesu po ich kluczach)}]}, najwyżej 20 procesów. Uruchamia tylko opublikowane, żaden nie może "
-                "mieć startu „Inny proces”. Każde uruchomienie widać w builder_list_trigger_events (payload to użyte "
-                "parametry pod nazwami procesów)."
+                "kind schedule publikuje zdarzenie event_name według harmonogramu: config {cron (5 pól, np. "
+                "0 8 * * 1-5, strefa serwera)}. Proces czeka na nie jak na każde zdarzenie (trigger.kind = event, "
+                "trigger.event = event_name). Uruchamiane są tylko procesy opublikowane, a każde uruchomienie widać "
+                "w builder_list_trigger_events."
             ),
             input_schema={
                 "type": "object",

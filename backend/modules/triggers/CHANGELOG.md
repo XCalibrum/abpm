@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.16.0 — 2026-12-08
+- Harmonogram to zwykłe zdarzenie: ma `event_name`, `config = {cron}`, procesy czekają na nie bloczkiem „Zdarzenie” (migracje `0063`, `0064`). Pole zdarzenia typu obiekt może wypełnić parametr „Rekord obiektu”.
+
 ## 0.15.0 — 2026-12-08
 - Harmonogram uruchamia wiele procesów: `config = {cron, processes: [{process_id, params}]}` (migracja `0060`). Nieopublikowany proces zostawia wpis `unmatched` z nazwą, pozostałe startują. `processes` usługi ma `inactive` (`unpublished`, `draft`).
 

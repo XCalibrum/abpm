@@ -367,12 +367,13 @@ def test_validation_trigger_event_and_legacy_schedule():
 
     assert codes(kind="event") == ["trigger_event"]
     assert codes(kind="event", event="nowe zgłoszenie") == []
-    # harmonogram to usługa wyzwalająca: dawny zapis czyta się jako start ręczny bez parametrów
+    # harmonogram to zwykłe zdarzenie: dawny start „Harmonogram” czyta się jako ręczny
     legacy = Trigger.model_validate(
-        {"kind": "schedule", "schedule": "0 8 * * 1-5", "params": {"a": 1}}
+        {"kind": "schedule", "schedule": "0 8 * * 1-5", "service_id": "s1", "params": {"a": 1}}
     )
     assert (legacy.kind, legacy.params) == ("manual", {})
-    assert codes(kind="schedule", schedule="codziennie") == []
+    assert codes(kind="object") == ["trigger_object"]
+    assert codes(kind="object", object_id="o1") == []
 
 
 def test_migration_0012_moves_human_steps_into_task_options():

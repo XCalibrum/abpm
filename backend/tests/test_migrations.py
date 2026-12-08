@@ -416,7 +416,7 @@ def test_0054_moves_process_schedule_into_schedule_trigger_service(tmp_path: Pat
             ),
             {"s": spec},
         )
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0062")  # sprzed 0063: lista procesów jeszcze w konfiguracji usługi
     with engine.connect() as conn:
         svc = conn.execute(
             text("SELECT name, kind, event_name, enabled, config, owner_id FROM trigger_services")
@@ -441,3 +441,79 @@ def test_0054_moves_process_schedule_into_schedule_trigger_service(tmp_path: Pat
         == json.loads(published)["trigger"]
     )
     assert draft == published
+
+
+def test_0063_moves_schedule_binding_from_service_config_into_process_spec(tmp_path: Path):
+    """Migracja 0063 przenosi listę procesów z ``trigger_services.config`` do bloczków startowych procesów
+    (``kind=schedule`` + ``service_id``); w konfiguracji usługi zostaje samo cron."""
+    import json
+
+    from sqlalchemy import text
+
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'data.db').as_posix()}"
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+    cfg.cmd_opts = type("Opts", (), {"x": [f"url={url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "0062")
+    spec = json.dumps({"name": "Raport", "trigger": {"kind": "manual", "event": "", "params": {}}})
+    engine = create_engine(url.replace("+aiosqlite", ""))
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, username, display_name, is_active, is_technical, created_at)"
+                " VALUES ('u1', 'jan', 'Jan', 1, 0, '2026-01-01')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO processes (id, name, spec, version, created_at, updated_at, owner_id, visibility,"
+                " tags, created_by, updated_by, published_version) VALUES ('p1', 'Raport', :s, 1, '2026-01-01',"
+                " '2026-01-01', 'u1', 'private', '[]', 'u1', 'u1', 1)"
+            ),
+            {"s": spec},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO process_versions (id, process_id, version, spec, created_at, note)"
+                " VALUES ('v1', 'p1', 1, :s, '2026-01-01', '')"
+            ),
+            {"s": spec},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO trigger_services (id, name, kind, event_name, enabled, config, created_at, owner_id)"
+                " VALUES ('s1', 'Co rano', 'schedule', '', 1, :c, '2026-01-01', 'u1')"
+            ),
+            {
+                "c": json.dumps(
+                    {
+                        "cron": "0 8 * * 1-5",
+                        "processes": [{"process_id": "p1", "params": {"klient": "ACME"}}],
+                    }
+                )
+            },
+        )
+    command.upgrade(cfg, "0063")
+    with engine.connect() as conn:
+        config = conn.execute(text("SELECT config FROM trigger_services")).scalar_one()
+        draft = conn.execute(text("SELECT spec FROM processes")).scalar_one()
+        published = conn.execute(text("SELECT spec FROM process_versions")).scalar_one()
+    engine.dispose()
+    assert json.loads(config) == {"cron": "0 8 * * 1-5"}  # lista procesów zniknęła z konfiguracji
+    expected = {
+        "kind": "schedule",
+        "event": "",
+        "service_id": "s1",
+        "params": {"klient": "ACME"},
+    }
+    assert json.loads(draft)["trigger"] == expected == json.loads(published)["trigger"]
+    # 0064: harmonogram to zwykłe zdarzenie, proces czeka na nie po nazwie
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        event = conn.execute(text("SELECT event_name FROM trigger_services")).scalar_one()
+        draft = conn.execute(text("SELECT spec FROM processes")).scalar_one()
+        published = conn.execute(text("SELECT spec FROM process_versions")).scalar_one()
+    engine.dispose()
+    assert event == "Co rano"
+    expected = {"kind": "event", "event": "Co rano", "params": {"klient": "ACME"}}
+    assert json.loads(draft)["trigger"] == expected == json.loads(published)["trigger"]

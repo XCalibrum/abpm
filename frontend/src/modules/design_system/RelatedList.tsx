@@ -23,12 +23,12 @@ export interface RelatedItem {
 
 /**
  * Powiązane obiekty w jednym układzie wszędzie: zwijana karta z licznikiem i tabelą (nazwa jako odnośnik, opcjonalnie
- * rodzaj i opis, odpięcie). Pusta lista nic nie renderuje.
+ * rodzaj i opis, odpięcie). Pusta lista bez `empty` i `actions` nic nie renderuje.
  */
 export function RelatedList({ label, items, collapseKey, detailLabel, actions, empty }: { label: string; items: RelatedItem[]; collapseKey?: string; detailLabel?: string; actions?: ReactNode; empty?: string }) {
   const t = useT();
   const [offset, setOffset] = useState(0);
-  if (items.length === 0 && !actions) return null;
+  if (items.length === 0 && !actions && !empty) return null;
   if (items.length === 0)
     return (
       <Card title={label} collapseKey={collapseKey ?? `related.${label}`} actions={actions}>

@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.40.0 — 2026-12-08
+- Bloczek startowy: „Z obiektu” z podglądem formularza obiektu, bez osobnej zakładki harmonogramu. Podproces: cały rekord albo pola obiektu.
+
 ## 0.39.0 — 2026-12-08
 - Start procesu: usługę wyzwalającą wybiera się w oknie z szukaniem (zamiast chmurek zdarzeń).
 

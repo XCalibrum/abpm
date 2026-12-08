@@ -139,7 +139,7 @@ function EventRow({ e, serviceId, onReplayed, schedule = false }: { e: TriggerEv
       {error && <p className="text-xs text-danger">{error}</p>}
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex max-w-full items-center gap-1 text-left text-xs text-muted hover:text-text">
         {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
-        <span className={open ? "" : "truncate"}>{open ? t(schedule ? "trigger.schedule.params" : "trigger.events.payload") : schedule && Object.keys(e.payload).length === 0 ? t("trigger.schedule.no_params_used") : JSON.stringify(e.payload)}</span>
+        <span className={open ? "" : "truncate"}>{open ? t("trigger.events.payload") : JSON.stringify(e.payload)}</span>
       </button>
       {open && <pre className="max-h-80 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md bg-raised p-2 text-xs">{JSON.stringify(e.payload, null, 2)}</pre>}
     </li>

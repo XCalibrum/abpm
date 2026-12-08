@@ -109,16 +109,18 @@ export interface ProcessSpec {
 export type ErrorHandling = "default" | "process" | "none";
 
 /** Zadanie manualne: dane obiektu do sprawdzenia i poprawy przez człowieka */
-/** Harmonogram nie jest startem procesu: to usługa wyzwalająca „Harmonogram”, która uruchamia proces z parametrami. */
-export type TriggerKind = "manual" | "event" | "process";
+/** Harmonogram to zwykłe zdarzenie. `object`: proces dla rekordu obiektu. */
+export type TriggerKind = "manual" | "event" | "object" | "process";
 export interface Trigger {
   kind: TriggerKind;
   /** nazwa zdarzenia (`event`) */
   event: string;
+  /** obiekt, którego rekord dostaje proces (`object`) */
+  object_id?: string;
   /** wartości parametrów wejściowych przekazywane przy uruchomieniu ze zdarzenia */
   params?: Record<string, unknown>;
 }
-export const TRIGGER_KINDS: TriggerKind[] = ["manual", "event", "process"];
+export const TRIGGER_KINDS: TriggerKind[] = ["manual", "event", "object", "process"];
 export const triggerOf = (spec: ProcessSpec): Trigger => spec.trigger ?? { kind: "manual", event: "" };
 
 export interface PoolOut {

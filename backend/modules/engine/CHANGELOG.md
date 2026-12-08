@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.38.0 — 2026-12-08
+- Parametr `record` przyjmuje pola zamiast id: rekord powstaje przy starcie (przy starcie ręcznym i z czatu wymaga `object.manage`). Podproces przekazuje rekord albo jego pola, także zbudowane przez AI.
+
 ## 0.37.0 — 2026-12-08
 - Start procesu: parametr `record` trafia do agentów jako treść rekordu, `records` dołącza rekordy do danych wejściowych.
 

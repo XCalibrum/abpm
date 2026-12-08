@@ -5,7 +5,7 @@
 **wersja kontraktu:** 0.7.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
 
 ## (a) Cel
-Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kafka, RabbitMQ) albo usługa „Harmonogram” (cron, wskazany proces i wartości jego parametrów).
+Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kafka, RabbitMQ) albo z harmonogramu (cron).
 
 ## (b) Kontrakt
 **provides:** zob. `manifest.json`. **requires:** A03, A14 (procesy), A15 (silnik).
@@ -17,11 +17,11 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
    `Idempotency-Key`/`X-Event-Id` albo `temat:partycja:offset` z Kafki), potem przetwarzane; pętla ponawia czekające
    (backoff, najwyżej 5 prób) i nie startuje drugi raz procesu, który już wystartował (`TriggerEvent.runs`).
    Offset Kafki jest potwierdzany dopiero po zapisie zdarzenia.
-3. **Harmonogram** (`kind = schedule`, bez `event_name`): `config = {cron, process_id, params}`. `ScheduleState(service_id, next_at)` w bazie,
-   termin przejmuje się atomowo (`UPDATE … WHERE next_at = poprzedni`), więc dwa węzły nie uruchomią go podwójnie, zaległość po przestoju
-   wykonuje się raz. Uruchomienie = `TriggerEvent` (ładunek to parametry, źródło `schedule:<termin>` albo `now:<id>` z „Uruchom teraz”),
-   które `dispatch` kieruje do wskazanego procesu (opublikowana wersja). Strefa: `ABPM_SCHEDULE_TIMEZONE`. Start procesu nie ma już
-   rodzaju „Harmonogram” (dawny zapis czyta się jako ręczny, migracja `0054` przeniosła terminy do usług).
+3. **Harmonogram** (`kind = schedule`): zwykła usługa z `event_name`, `config = {cron}`. Procesy czekają na jej zdarzenie
+   bloczkiem „Zdarzenie” jak na każde inne. `ScheduleState(service_id, next_at)` w bazie, termin przejmuje się atomowo
+   (`UPDATE … WHERE next_at = poprzedni`), więc dwa węzły nie uruchomią go podwójnie, zaległość po przestoju wykonuje się
+   raz. Uruchomienie = `TriggerEvent` (ładunek `{harmonogram, uruchomiono}`, źródło `schedule:<termin>` albo `now:<id>`
+   z „Uruchom teraz”). Strefa: `ABPM_SCHEDULE_TIMEZONE`. Migracje `0054`, `0060`, `0063`, `0064`.
 4. Webhook: token w adresie, w bazie tylko skrót; token widać raz (utworzenie/rotacja); nieznany/wyłączony token → 404.
 5. Autoryzacja webhooka (`config.auth.mode`): `token` (domyślny) albo `oauth_external` albo `oauth_internal` — dodatkowo wymagany `Authorization: Bearer <JWT>`
    z IdP (`oauth.py`: tylko algorytmy asymetryczne, klucz z JWKS po `kid`, odświeżanie przy nieznanym `kid`, pobieranie przez politykę SSRF).

@@ -1,7 +1,7 @@
 {
   "id": "F08",
   "name": "forms",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/editor/formbuilder (paleta, płótno z sekcjami, panel pola, podgląd; natywne przeciąganie) — bez zmiennych API i typów KMD: użytkownik wpisuje tylko etykiety",
   "provides": [

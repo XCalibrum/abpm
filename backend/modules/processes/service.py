@@ -126,7 +126,28 @@ async def issues(s: AsyncSession, spec: ProcessSpec, process_id: str | None = No
         + await _error_process_issues(s, spec, process_id)
         + await _subprocess_param_issues(s, spec)
         + await _match_field_issues(s, spec)
+        + await _record_input_issues(s, spec)
     )
+
+
+async def _record_input_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:
+    """Parametry „Rekord obiektu” (w tym start „Z obiektu”) wskazują obiekt, który istnieje i jest opublikowany."""
+    found: list[Issue] = []
+    for f in spec.inputs.input_fields():
+        if f.type != "record" or not f.object_id:
+            continue
+        try:
+            await objects.get_live(s, f.object_id)
+        except DomainError:
+            found.append(
+                Issue(
+                    "processes.record_object_missing",
+                    f"Obiekt parametru „{f.label}” nie istnieje albo nie jest opublikowany.",
+                    "inputs",
+                    {"field": f.key},
+                )
+            )
+    return found
 
 
 async def _match_field_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:
@@ -170,7 +191,13 @@ async def _subprocess_param_issues(s: AsyncSession, spec: ProcessSpec) -> list[I
         child = await published_spec(s, target)
         fields = {f.key: f for f in child.inputs.input_fields()}
         path, params = f"steps.{i}.param_map", {"step": st.id}
-        stale = sorted(k for k in st.param_map if k not in fields)
+        mapped = {k for k, v in st.param_map.items() if v.strip()}
+        stale = sorted(
+            k
+            for k in st.param_map
+            if k not in fields
+            and not (k.split(".")[0] in fields and fields[k.split(".")[0]].type == "record")
+        )
         if stale:
             found.append(
                 Issue(
@@ -183,9 +210,18 @@ async def _subprocess_param_issues(s: AsyncSession, spec: ProcessSpec) -> list[I
             )
         if st.param_prompt.strip():
             continue
-        missing = [
-            f.label for k, f in fields.items() if f.required and not st.param_map.get(k, "").strip()
-        ]
+        missing: list[str] = []
+        for key, field in fields.items():
+            if key in mapped:
+                continue
+            given = {k.split(".", 1)[1] for k in mapped if k.startswith(f"{key}.")}
+            if field.type == "record" and given:
+                # rekord podany polami: potrzebne są wszystkie wymagane pola obiektu
+                missing += [
+                    f"{field.label}: {x}" for x in await _required_fields(s, field.object_id, given)
+                ]
+            elif field.required:
+                missing.append(field.label)
         if missing:
             found.append(
                 Issue(
@@ -197,6 +233,19 @@ async def _subprocess_param_issues(s: AsyncSession, spec: ProcessSpec) -> list[I
                 )
             )
     return found
+
+
+async def _required_fields(s: AsyncSession, object_id: str, given: set[str]) -> list[str]:
+    """Etykiety wymaganych pól obiektu, których nie ma wśród ``given``."""
+    try:
+        obj = await objects.get_live(s, object_id)
+    except DomainError:
+        return []  # brak obiektu zgłasza ``_record_input_issues`` w podprocesie
+    return [
+        f["label"]
+        for f in obj.fields
+        if f.get("required") and not f.get("hidden") and f["key"] not in given
+    ]
 
 
 async def _error_process_issues(
@@ -429,6 +478,37 @@ async def published_specs(s: AsyncSession) -> list[tuple[Process, dict[str, Any]
     return [(p, dict(spec or {})) for p, spec in rows.all()]
 
 
+async def accepting_record(
+    s: AsyncSession, actor: Principal, object_id: str
+) -> list[dict[str, Any]]:
+    """Procesy do uruchomienia na rekordzie obiektu: widoczne, opublikowane, bez uwag, startowane przez człowieka
+    albo zdarzenie, z parametrem wejściowym „rekord” tego obiektu. ``direct``: poza rekordem nic nie trzeba podać."""
+    visible = {p.id for p in await list_processes(s, actor)}
+    out: list[dict[str, Any]] = []
+    for process, raw in await published_specs(s):
+        if process.id not in visible:
+            continue
+        spec = ProcessSpec.model_validate(raw)
+        if spec.trigger.kind not in ("manual", "event", "object"):
+            continue
+        fields = spec.inputs.input_fields()
+        target = next((f for f in fields if f.type == "record" and f.object_id == object_id), None)
+        if target is None or await issues(s, spec, process.id):
+            continue
+        out.append(
+            {
+                "id": process.id,
+                "name": spec.name,
+                "description": spec.description,
+                "input_key": target.key,
+                "direct": not any(
+                    f.required and f.key != target.key and f.type != "boolean" for f in fields
+                ),
+            }
+        )
+    return out
+
+
 async def has_unpublished_changes(s: AsyncSession, process: Process) -> bool:
     row = await _published_row(s, process)
     return row is None or row.spec != process.spec
@@ -450,37 +530,6 @@ async def publish(s: AsyncSession, actor: Principal, process_id: str, note: str 
         raise Conflict(
             "processes.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji."
         )
-async def accepting_record(
-    s: AsyncSession, actor: Principal, object_id: str
-) -> list[dict[str, Any]]:
-    """Procesy do uruchomienia na rekordzie obiektu: widoczne, opublikowane, bez uwag, startowane przez człowieka
-    albo zdarzenie, z parametrem wejściowym „rekord” tego obiektu. ``direct``: poza rekordem nic nie trzeba podać."""
-    visible = {p.id for p in await list_processes(s, actor)}
-    out: list[dict[str, Any]] = []
-    for process, raw in await published_specs(s):
-        if process.id not in visible:
-            continue
-        spec = ProcessSpec.model_validate(raw)
-        if spec.trigger.kind not in ("manual", "event"):
-            continue
-        fields = spec.inputs.input_fields()
-        target = next((f for f in fields if f.type == "record" and f.object_id == object_id), None)
-        if target is None or await issues(s, spec, process.id):
-            continue
-        out.append(
-            {
-                "id": process.id,
-                "name": spec.name,
-                "description": spec.description,
-                "input_key": target.key,
-                "direct": not any(
-                    f.required and f.key != target.key and f.type != "boolean" for f in fields
-                ),
-            }
-        )
-    return out
-
-
     process.version += 1
     process.published_version = process.version
     s.add(

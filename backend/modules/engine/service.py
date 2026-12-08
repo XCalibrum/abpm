@@ -37,7 +37,7 @@ from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
-from modules.identity import Principal
+from modules.identity import Permission, Principal
 from modules.processes import ASK_PREFIX, ProcessSpec, Step
 from modules.runtime import AgentRun, RunEvent, RunManager, metrics
 
@@ -267,6 +267,54 @@ def _object_elements(step: Step) -> list[FormField]:
     return [f for f in step.form.all_fields() if f.type == "object" and f.object_id]
 
 
+def _new_records(
+    inputs: Form, values: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, tuple[FormField, dict[str, Any]]]]:
+    """Parametry „rekord” z polami zamiast id: ``(wartości z zaślepką, klucz → (pole, dane nowego rekordu))``."""
+    given = dict(values)
+    fresh: dict[str, tuple[FormField, dict[str, Any]]] = {}
+    for f in inputs.input_fields():
+        if f.type != "record":
+            continue
+        raw = given.get(f.key)
+        if isinstance(raw, str) and raw.lstrip().startswith("{"):
+            with contextlib.suppress(ValueError):
+                raw = json.loads(raw)
+        if not isinstance(raw, dict):
+            continue
+        data = {k: v for k, v in raw.items() if v not in (None, "", [])}
+        if data:
+            fresh[f.key] = (f, data)
+            given[f.key] = "new"
+        else:
+            given.pop(f.key)
+    return given, fresh
+
+
+def _coerce_record(fields: list[dict[str, Any]], data: dict[str, Any]) -> dict[str, Any]:
+    """Źródła z procesu dają teksty: pola tak/nie i wielokrotnego wyboru dostają właściwy typ."""
+    types = {f["key"]: f["type"] for f in fields}
+    out = dict(data)
+    for key, value in data.items():
+        if not isinstance(value, str):
+            continue
+        if types.get(key) == "boolean":
+            word = value.strip().lower()
+            if word in ("true", "tak", "1", "false", "nie", "0"):
+                out[key] = word in ("true", "tak", "1")
+        elif types.get(key) == "multi":
+            out[key] = [x.strip() for x in value.split(",") if x.strip()]
+    return out
+
+
+def _describe_column(column: dict[str, Any]) -> str:
+    options = ", ".join(str(o.get("key")) for o in column.get("options") or [])
+    return (
+        f"{column['key']} ({column['label']}, typ {column['type']}"
+        f"{', wymagane' if column.get('required') else ''}{', jedna z: ' + options if options else ''})"
+    )
+
+
 class Engine:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession], runs: RunManager) -> None:
         self.sessionmaker = sessionmaker
@@ -348,9 +396,16 @@ class Engine:
             )
         params: dict[str, Any] = {}
         if not spec.inputs.empty:
-            params, bad = validate_values(spec.inputs, values or {})
+            # rekord podany polami: najpierw sprawdź pozostałe parametry, dopiero potem załóż rekord
+            given, fresh = _new_records(spec.inputs, values or {})
+            params, bad = validate_values(spec.inputs, given)
             if bad:
                 raise DomainError("engine.bad_inputs", bad[0].message, issues=bad, status_code=422)
+            if fresh:
+                if (source or {}).get("kind", "manual") in ("manual", "chat"):
+                    actor.require(Permission.OBJECT_MANAGE)
+                for key, (field, data) in fresh.items():
+                    params[key] = await self._create_input_record(s, actor, field, data)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)
             block = "Parametry procesu:\n" + await self._params_text(s, spec.inputs, params)
             input_text = f"{block}\n\n{input_text}".strip()
@@ -387,22 +442,29 @@ class Engine:
         )
         return run
 
-    async def _spawn_digest(
-        self,
-        result_id: str,
-        process_name: str,
-        step: Step,
-        values: dict[str, Any],
-        status: str,
-        subject: dict[str, str] | None,
-    ) -> None:
-        """Wynik zadania dostaje od AI tytuł, opis i najważniejsze informacje (w tle, po zapisie wyniku)."""
-        async with self.sessionmaker() as s:
-            if not await settings.get_value(s, settings.RESULTS_AI_DIGEST):
-                return
-        data = summarize(step.form, values)[:8000]
-        if not data.strip():
-            return
+    @staticmethod
+    async def _create_input_record(
+        s: AsyncSession, actor: Principal, field: FormField, data: dict[str, Any]
+    ) -> str:
+        """Nowy rekord z pól podanych zamiast istniejącego rekordu. Błędy pól wracają pod parametrem."""
+        try:
+            obj = await objects.get_live(s, field.object_id)
+            record = await objects.records.create_record(
+                s, obj, _coerce_record(obj.fields, data), created_by=actor.user_id
+            )
+        except DomainError as exc:
+            issues = [
+                Issue(
+                    i.code, i.message, f"values.{field.key}.{(i.path or '').removeprefix('data.')}"
+                )
+                for i in exc.issues
+            ]
+            detail = "; ".join(i.message for i in exc.issues) or exc.message
+            raise DomainError(
+                "engine.bad_inputs", f"{field.label}: {detail}", issues=issues, status_code=422
+            ) from None
+        return record.id
+
     @staticmethod
     async def _params_text(s: AsyncSession, inputs: Form, params: dict[str, Any]) -> str:
         """Parametry dla agentów: parametr „rekord” to treść rekordu zamiast samego identyfikatora."""
@@ -422,6 +484,22 @@ class Engine:
                 ) from None
         return summarize(inputs, shown)
 
+    async def _spawn_digest(
+        self,
+        result_id: str,
+        process_name: str,
+        step: Step,
+        values: dict[str, Any],
+        status: str,
+        subject: dict[str, str] | None,
+    ) -> None:
+        """Wynik zadania dostaje od AI tytuł, opis i najważniejsze informacje (w tle, po zapisie wyniku)."""
+        async with self.sessionmaker() as s:
+            if not await settings.get_value(s, settings.RESULTS_AI_DIGEST):
+                return
+        data = summarize(step.form, values)[:8000]
+        if not data.strip():
+            return
         about = f"Proces: {process_name}\nKrok: {step.title}\n"
         if status:
             about += f"Status: {status}\n"
@@ -1863,7 +1941,16 @@ class Engine:
         fields = {f.key: f for f in child.inputs.input_fields()}
         values: dict[str, Any] = {}
         asks: dict[str, str] = {}
+        #: pola rekordu podawane osobno (``parametr.pole_obiektu``): parametr → {pole: wartość}
+        records: dict[str, dict[str, Any]] = {}
         for key, expr in step.param_map.items():
+            base, _, column = key.partition(".")
+            if column and base in fields and fields[base].type == "record" and expr.strip():
+                if expr.startswith(ASK_PREFIX):
+                    asks[key] = expr[len(ASK_PREFIX) :].strip()
+                else:
+                    records.setdefault(base, {})[column] = self._resolve(expr, st)
+                continue
             if key not in fields or not expr.strip():
                 continue
             if expr.startswith(ASK_PREFIX):
@@ -1871,17 +1958,38 @@ class Engine:
             else:
                 values[key] = self._resolve(expr, st)
         if step.param_prompt.strip():
-            asks.update({k: "" for k in fields if k not in values and k not in asks})
+            mapped = {*values, *records, *(k.split(".")[0] for k in asks)}
+            asks.update({k: "" for k in fields if k not in mapped})
         if not asks:
-            return values
-        schema = "\n".join(
-            f"- {k}: {fields[k].label} (typ {fields[k].type}"
-            f"{', wymagane' if fields[k].required else ''}"
-            f"{', jedna z: ' + ', '.join(o.key for o in fields[k].options) if fields[k].options else ''})"
-            f"{': ' + fields[k].help if fields[k].help else ''}"
-            f"{'. Wskazówka: ' + asks[k] if asks[k] else ''}"
-            for k in asks
-        )
+            return {**values, **records}
+        lines = []
+        for k, hint in asks.items():
+            base, _, column = k.partition(".")
+            f = fields[base]
+            if f.type == "record":
+                obj = await objects.get_live(s, f.object_id)
+                columns = ", ".join(
+                    _describe_column(c)
+                    for c in obj.fields
+                    if not c.get("hidden")
+                    and c["type"] != "file"
+                    and (not column or c["key"] == column)
+                )
+                about = (
+                    f"- {k}: pole obiektu {columns}"
+                    if column
+                    else f"- {k}: {f.label} (id istniejącego rekordu obiektu „{obj.name}” albo obiekt JSON "
+                    f"nowego rekordu z polami: {columns})"
+                )
+            else:
+                about = (
+                    f"- {k}: {f.label} (typ {f.type}"
+                    f"{', wymagane' if f.required else ''}"
+                    f"{', jedna z: ' + ', '.join(o.key for o in f.options) if f.options else ''})"
+                    f"{': ' + f.help if f.help else ''}"
+                )
+            lines.append(about + (f". Wskazówka: {hint}" if hint else ""))
+        schema = "\n".join(lines)
         # wykonawca: agent toru poprzedniego kroku (jego rola jako kontekst), bez niego domyślny model
         role = ""
         prev = next(
@@ -1910,8 +2018,15 @@ class Engine:
                 "engine.subprocess_params",
                 "AI nie zbudowała parametrów podprocesu. Popraw polecenie albo podaj źródła parametrów.",
             )
-        values.update({k: v for k, v in built.items() if k in asks})
-        return values
+        for k, v in built.items():
+            if k not in asks:
+                continue
+            base, _, column = k.partition(".")
+            if column:
+                records.setdefault(base, {})[column] = v
+            else:
+                values[k] = v
+        return {**values, **records}
 
     async def _at_subprocess(self, run_id: str, step: Step) -> bool:
         async with self.sessionmaker() as s:

@@ -18,7 +18,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.filter_expr import FilterGroup
-from modules.forms import Form
+from modules.forms import Form, FormField
 
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
 
@@ -35,9 +35,9 @@ StepKind = Literal[
     "end",
 ]
 EdgeKind = Literal["next", "rework", "error"]
-#: ``process``: proces pomocniczy, uruchamia go tylko inny proces (krok „Uruchom proces”)
-#: harmonogram nie jest już startem procesu, tylko usługą wyzwalającą „Harmonogram” (A19)
-TriggerKind = Literal["manual", "event", "process"]
+#: ``process``: proces pomocniczy, uruchamia go tylko inny proces (krok „Uruchom proces”),
+#: ``object``: proces dla rekordu obiektu (parametr „Rekord obiektu”). Harmonogram to zwykłe zdarzenie.
+TriggerKind = Literal["manual", "event", "object", "process"]
 #: przedrostek wartości parametru podprocesu, którą buduje AI według opisu (``ask:opis``)
 ASK_PREFIX = "ask:"
 #: obsługa błędu przebiegu: ustawienie systemowe, własny proces albo nic
@@ -274,25 +274,27 @@ class Edge(_Strict):
 
 
 class Trigger(_Strict):
-    """Bloczek startowy: co uruchamia proces. ``manual`` — człowiek z czatu (po rozmowie) albo usługa
-    „Harmonogram”, ``event`` — zdarzenie o nazwie ``event``, ``process`` — tylko inny proces.
-    Kompletność (nazwa zdarzenia) sprawdza ``validation.py``."""
+    """Bloczek startowy: co uruchamia proces. ``manual`` człowiek z czatu (po rozmowie), ``event`` zdarzenie
+    o nazwie ``event`` (też z harmonogramu), ``object`` rekord obiektu ``object_id``, ``process`` tylko inny
+    proces. Kompletność (nazwa zdarzenia, obiekt) sprawdza ``validation.py``."""
 
     kind: TriggerKind = "manual"
     event: str = Field(default="", max_length=120)
+    #: rodzaj ``object``: obiekt, którego rekord dostaje proces
+    object_id: str = Field(default="", max_length=36)
     #: wartości parametrów wejściowych procesu (``inputs``) przekazywane przy uruchomieniu ze zdarzenia
     params: dict[str, Any] = Field(default_factory=dict, max_length=50)
 
     @model_validator(mode="before")
     @classmethod
     def _drop_schedule(cls, data: Any) -> Any:
-        """Dawny start „Harmonogram” (``kind=schedule``, pole ``schedule``) czyta się jako start ręczny. Termin
-        i parametry przeniosła migracja 0054 do usługi wyzwalającej „Harmonogram”."""
-        if isinstance(data, dict) and ("schedule" in data or data.get("kind") == "schedule"):
-            data = {k: v for k, v in data.items() if k != "schedule"}
-            if data.get("kind") == "schedule":
-                data = {**data, "kind": "manual", "params": {}}
-        return data
+        """Dawny start „Harmonogram” czyta się jako start ręczny (przeniosły go migracje 0054 i 0064), a klucze
+        ``schedule`` i ``service_id`` z zapisanych definicji i przebiegów są pomijane."""
+        if not isinstance(data, dict):
+            return data
+        if data.get("kind") == "schedule":
+            data = {**data, "kind": "manual", "params": {}}
+        return {k: v for k, v in data.items() if k not in ("schedule", "service_id")}
 
 
 class ProcessSpec(_Strict):
@@ -319,6 +321,19 @@ class ProcessSpec(_Strict):
         if isinstance(data, dict) and "public" in data:
             return {k: v for k, v in data.items() if k != "public"}
         return data
+
+    @model_validator(mode="after")
+    def _object_input(self) -> Self:
+        """Start „Z obiektu” zawsze ma parametr z rekordem tego obiektu (dodawany na początek, gdy go brak)."""
+        oid = self.trigger.object_id
+        if self.trigger.kind != "object" or not oid:
+            return self
+        if any(f.type == "record" and f.object_id == oid for f in self.inputs.all_fields()):
+            return self
+        record = FormField(label="Rekord", type="record", object_id=oid)
+        rest = [s.model_dump() for s in self.inputs.sections if s.fields]
+        self.inputs = Form.model_validate({"sections": [{"fields": [record.model_dump()]}, *rest]})
+        return self
 
     @model_validator(mode="after")
     def _unique_ids(self) -> Self:

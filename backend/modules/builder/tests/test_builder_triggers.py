@@ -61,24 +61,29 @@ async def test_agent_creates_soap_receiver(client, container):
 
 async def test_agent_creates_schedule_for_process(client, container):
     h = await _headers(container, client)
-    pid = (await client.post("/api/processes", json={"name": "Raport"})).json()["id"]
     err, text = await _call(
         client,
         h,
         "builder_create_trigger",
         name="Raport co rano",
         kind="schedule",
-        config={"cron": "0 8 * * 1-5", "processes": [{"process_id": pid}]},
+        event_name="raport_rano",
+        config={"cron": "0 8 * * 1-5"},
     )
     assert not err, text
     out = json.loads(text)
-    assert (out["kind"], out["cron"], out["processes"], out["event_name"]) == (
+    assert (out["kind"], out["cron"], out["event_name"]) == (
         "schedule",
         "0 8 * * 1-5",
-        [{"process_id": pid, "params": {}}],
-        "",
+        "raport_rano",
     )
     err, text = await _call(
-        client, h, "builder_create_trigger", name="Zły", kind="schedule", config={"cron": "x"}
+        client,
+        h,
+        "builder_create_trigger",
+        name="Zły",
+        kind="schedule",
+        event_name="z",
+        config={"cron": "x"},
     )
     assert err and "cron" in text

@@ -238,19 +238,24 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obsluga_bledow": "error_handling: default (proces z Ustawień, domyślnie), process (wtedy error_process_id: id "
         "innego, opublikowanego procesu) albo none (po błędzie nic się nie uruchamia). Proces obsługi dostaje parametry "
         "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
-        "harmonogram": "Start procesu to trigger.kind manual, event albo process. Uruchamianie według harmonogramu "
-        "(cron) nie jest startem procesu: zostaw manual i utwórz usługę builder_create_trigger z kind schedule, "
-        "process_id tego procesu i params z wartościami jego parametrów wejściowych.",
+        "harmonogram": "Start procesu to trigger.kind manual, event, object albo process. Harmonogram to zwykłe "
+        "zdarzenie: utwórz usługę builder_create_trigger z kind schedule (event_name i config {cron}), a w procesie "
+        "ustaw trigger.kind = event i trigger.event = event_name tej usługi. Stałe wartości parametrów leżą w "
+        "trigger.params.",
+        "start_z_obiektu": "Proces dla rekordu obiektu: trigger {kind: object, object_id}. Parametr z rekordem (inputs, "
+        "type record) dodaje się sam. Przy starcie i w kroku subprocess parametr record przyjmuje id rekordu albo "
+        "pola nowego rekordu (obiekt {klucz_pola: wartość}, co najmniej wymagane), wtedy rekord powstaje przy starcie. "
+        "W param_map pola podaje się osobno: {klucz_parametru.klucz_pola: źródło}.",
         "podprocesy": "Proces pomocniczy ma trigger.kind = process (nie startuje ręcznie ani z czatu, tylko z kroku "
         "subprocess innego procesu). Jego parametry to inputs, a pole help każdego parametru mówi AI, co ma tam trafić. "
         "Krok subprocess przekazuje wartości na dwa sposoby: param_prompt (tryb prosty, AI buduje wszystkie brakujące "
         "parametry według schematu inputs i opisów) albo param_map {klucz_parametru: źródło} (źródła jak w record_map: "
         "input:, step:, field:, data:, const:, a ask:<opis> oddaje ten parametr AI). Wymagane parametry muszą mieć "
         "źródło albo musi być param_prompt.",
-        "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
         "rekord_na_wejsciu": "Proces uruchamiany dla rekordu: w inputs pole {label, type: record, object_id}. "
         "Wartość przy starcie to id rekordu, agenci dostają jego treść (poufne jako [POUFNE]), a przy rekordzie "
         "obiektu pojawia się wtedy ten proces pod przyciskiem „Uruchom proces”.",
+        "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
         "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
         "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "
         "w układzie obiektu i poprawia je, poprawki zapisują się w rekordach (gdy save) z audytem "

@@ -2,7 +2,7 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, ChoiceField, InputField, Segmented, TextArea } from "@/modules/design_system";
-import { allFields, type FormField } from "@/modules/forms";
+import { allFields, useObjectFields, type FormField } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -50,6 +50,39 @@ function ParamRow({ field, value, onChange }: { field: FormField; value: string;
   );
 }
 
+/** Parametr „Rekord obiektu”: cały rekord z jednego źródła albo osobno pola nowego rekordu (`klucz.pole`). */
+function RecordParam({ field, map, onChange }: { field: FormField; map: Record<string, string>; onChange: (map: Record<string, string>) => void }) {
+  const t = useT();
+  const prefix = `${field.key}.`;
+  const byFields = Object.keys(map).some((k) => k.startsWith(prefix));
+  const [mode, setMode] = useState<"whole" | "fields">(byFields ? "fields" : "whole");
+  const columns = useObjectFields(mode === "fields" ? (field.object_id ?? "") : "");
+  const pick = (next: "whole" | "fields") => {
+    setMode(next);
+    onChange(Object.fromEntries(Object.entries(map).filter(([k]) => (next === "whole" ? !k.startsWith(prefix) : k !== field.key))));
+  };
+  return (
+    <div className="space-y-2">
+      <Segmented<"whole" | "fields">
+        label={`${t("record.mode")}: ${field.label}`}
+        value={mode}
+        onChange={pick}
+        options={[
+          { value: "whole", label: t("process.sub.record_whole") },
+          { value: "fields", label: t("process.sub.record_fields") },
+        ]}
+      />
+      <ul aria-label={field.label} className="space-y-2">
+        {mode === "whole" ? (
+          <ParamRow field={field} value={map[field.key] ?? ""} onChange={(v) => onChange({ ...map, [field.key]: v })} />
+        ) : (
+          columns.map((c) => <ParamRow key={c.key} field={{ ...field, key: `${prefix}${c.key}`, label: c.label, required: !!c.required, help: "" }} value={map[`${prefix}${c.key}`] ?? ""} onChange={(v) => onChange({ ...map, [`${prefix}${c.key}`]: v })} />)
+        )}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Podproces: wybór procesu (pomocnicze na górze), parametry i najdłuższy czas czekania.
  * Tryb prosty: polecenie, według którego AI buduje parametry. Zaawansowany: źródło albo opis przy każdym parametrze.
@@ -81,7 +114,10 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
   }, [items, t]);
   const params = child?.spec.inputs ? allFields(child.spec.inputs).filter((f) => f.type !== "info") : [];
   const keys = new Set(params.map((f) => f.key));
-  const stale = Object.keys(draft.map).filter((k) => !keys.has(k));
+  const records = params.filter((f) => f.type === "record");
+  const plain = params.filter((f) => f.type !== "record");
+  const known = (k: string) => keys.has(k) || records.some((f) => k.startsWith(`${f.key}.`));
+  const stale = Object.keys(draft.map).filter((k) => !known(k));
   const set = (patch: Partial<SubprocessDraft>) => setDraft({ ...draft, ...patch });
   return (
     <>
@@ -91,9 +127,12 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
         <fieldset className="space-y-3">
           <legend className="mb-1 text-sm text-muted">{t("process.sub.params")}</legend>
           <TextArea label={t("process.sub.param_prompt")} value={draft.prompt} onChange={(prompt) => set({ prompt })} rows={2} placeholder={t("process.sub.param_prompt_placeholder")} />
+          {records.map((f) => (
+            <RecordParam key={`${draft.processId}.${f.key}`} field={f} map={draft.map} onChange={(map) => set({ map })} />
+          ))}
           <AdvancedOnly>
             <ul aria-label={t("process.sub.params")} className="space-y-2">
-              {params.map((f) => (
+              {plain.map((f) => (
                 <ParamRow key={f.key} field={f} value={draft.map[f.key] ?? ""} onChange={(v) => set({ map: { ...draft.map, [f.key]: v } })} />
               ))}
             </ul>
@@ -104,7 +143,7 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
         <Alert>
           <span className="flex flex-wrap items-center gap-2">
             {t("process.sub.params_changed", { names: stale.join(", ") })}
-            <Button variant="ghost" onClick={() => set({ map: Object.fromEntries(Object.entries(draft.map).filter(([k]) => keys.has(k))) })}>
+            <Button variant="ghost" onClick={() => set({ map: Object.fromEntries(Object.entries(draft.map).filter(([k]) => known(k))) })}>
               <Trash2 size={14} aria-hidden />
               {t("process.sub.params_drop")}
             </Button>

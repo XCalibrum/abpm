@@ -68,6 +68,8 @@ export interface FormField {
   /** element „Obiekt”: typ obiektu, rekordy z kroku odczytu albo według warunków, czy poprawki zapisują się w obiekcie */
   object_id?: string;
   records_from?: string;
+  /** pole „record” wewnątrz nowego rekordu (odwołanie): tylko istniejący rekord */
+  existing_only?: boolean;
   filters?: FilterGroup;
   save?: boolean;
   /** `part = field`: klucz pola z wcześniejszego zadania manualnego/podglądu */

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
-import { InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
+import { InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { useObjectForm } from "./objectFormModel";
 import { RecordChoice } from "./RecordPicker";
 import { ResultValue } from "./ResultValue";
 import { TableView } from "./TableView";
@@ -34,23 +36,49 @@ function TableInput({ field, value, onChange, error, readOnly }: { field: FormFi
   );
 }
 
+/** Parametr „Rekord obiektu”: istniejący rekord (id) albo pola nowego rekordu (obiekt), które serwer zapisze przy starcie. */
+function RecordInput({ field, value, onChange, error }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string }) {
+  const t = useT();
+  const isNew = !!value && typeof value === "object";
+  const objectId = field.object_id ?? "";
+  const { form, error: loadError } = useObjectForm(isNew ? objectId : "");
+  return (
+    <fieldset aria-invalid={error ? true : undefined} className="space-y-2">
+      <legend className="mb-1 text-sm text-muted">
+        {field.label}
+        {field.required && <span aria-hidden> *</span>}
+      </legend>
+      {!field.existing_only && (
+        <Segmented<"existing" | "new">
+          label={`${t("record.mode")}: ${field.label}`}
+          value={isNew ? "new" : "existing"}
+          onChange={(m) => onChange(m === "new" ? {} : "")}
+          options={[
+            { value: "existing", label: t("record.existing") },
+            { value: "new", label: t("record.new") },
+          ]}
+        />
+      )}
+      {!isNew && <RecordChoice objectId={objectId} value={String(value ?? "")} onChange={onChange} label={field.label} />}
+      {loadError && <p className="text-xs text-danger">{loadError}</p>}
+      {isNew && form && (
+        <div className="rounded-lg border border-border p-3">
+          <FormFill form={form} values={value as Values} onChange={onChange} label={field.label} />
+        </div>
+      )}
+      {field.help && <p className="text-xs text-muted">{field.help}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+    </fieldset>
+  );
+}
+
 /** Jedno pole do wypełnienia: wartości trzymane jako teksty (liczby i daty waliduje serwer). */
 function FieldInput({ field, value, onChange, error, rich }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string; rich?: boolean }) {
   const label = field.label;
   const help = field.help ? <p className="text-xs text-muted">{field.help}</p> : null;
   switch (field.type) {
     case "record":
-      return (
-        <fieldset aria-invalid={error ? true : undefined}>
-          <legend className="mb-1 text-sm text-muted">
-            {label}
-            {field.required && <span aria-hidden> *</span>}
-          </legend>
-          <RecordChoice objectId={field.object_id ?? ""} value={String(value ?? "")} onChange={onChange} label={label} />
-          {help}
-          {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-        </fieldset>
-      );
+      return <RecordInput field={field} value={value} onChange={onChange} error={error} />;
     case "table":
       return <TableInput field={field} value={value} onChange={onChange} error={error} readOnly={false} />;
     case "textarea":

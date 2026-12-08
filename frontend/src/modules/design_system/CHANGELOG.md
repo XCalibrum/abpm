@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.29.0 — 2026-12-08
+- `RelatedList`: z `empty` pokazuje kartę także dla pustej listy.
+
 ## Stan publikacji na kafelku (2026-12-08)
 - `Tile version={…}`: nieopublikowany element ma kreskowany cały kafelek i bursztynową ramkę, opublikowany ze zmianami w szkicu kreskowany górny pas, oba z plakietką. Używają go listy procesów, obiektów i stron.
 

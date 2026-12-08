@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.25.0 — 2026-12-08
+- Parametr „Rekord obiektu”: istniejący albo nowy rekord z formularzem obiektu (`ObjectForm.tsx`, `objectFormModel.ts`).
+
 ## 0.24.0 — 2026-12-08
 - Parametr „Rekord obiektu” i wybór rekordu (`RecordPicker.tsx`), „Dodaj rekord”.
 

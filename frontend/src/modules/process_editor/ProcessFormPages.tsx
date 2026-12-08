@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { PenLine, Workflow, Zap } from "lucide-react";
 import {
   Alert,
@@ -18,6 +18,8 @@ import {
   cleanForm,
   FormBuilder,
   formOf,
+  ObjectChoice,
+  ObjectFormPreview,
   type Form,
   type FormField,
 } from "@/modules/forms";
@@ -228,6 +230,13 @@ export function ProcessPropertiesPage() {
   );
 }
 
+type KnownService = {
+  id: string;
+  name: string;
+  event_name: string;
+  config?: { cron?: string };
+};
+
 /** Wybór usługi wyzwalającej w oknie z szukaniem: wstawia nazwę zdarzenia, które usługa publikuje. */
 function KnownEvents({
   current,
@@ -237,14 +246,9 @@ function KnownEvents({
   onPick: (name: string) => void;
 }) {
   const t = useT();
-  const [services, setServices] = useState<
-    { id: string; name: string; event_name: string }[]
-  >([]);
+  const [services, setServices] = useState<KnownService[]>([]);
   useEffect(() => {
-    api<{ items: { id: string; name: string; event_name: string }[] }>(
-      "/trigger-services",
-    ).then(
-      // harmonogram nie publikuje zdarzenia, więc nie ma czego wybrać
+    api<{ items: KnownService[] }>("/trigger-services").then(
       (r) => setServices(r.items.filter((s) => s.event_name)),
       () => setServices([]),
     );
@@ -259,7 +263,7 @@ function KnownEvents({
       choices={services.map((s) => ({
         value: s.id,
         label: s.name,
-        detail: s.event_name,
+        detail: s.config?.cron ? `${s.event_name} · ${s.config.cron}` : s.event_name,
       }))}
       onChange={(id) => onPick(services.find((s) => s.id === id)!.event_name)}
     />
@@ -290,6 +294,39 @@ function TriggerFields({
     const next = { ...trigger, ...patch };
     setTrigger(next);
     onChange(next);
+  };
+  /** Start „Z obiektu” ma jeden parametr z rekordem wybranego obiektu, zmiana startu albo obiektu go podmienia. */
+  const withRecord = (objectId: string, label: string) => {
+    const old = trigger.object_id;
+    const rest = form.sections
+      .map((s) => ({
+        ...s,
+        fields: s.fields.filter(
+          (f) => !(f.type === "record" && old && f.object_id === old),
+        ),
+      }))
+      .filter((s) => s.fields.length > 0);
+    const record: FormField = {
+      key: "",
+      label,
+      type: "record",
+      required: true,
+      help: "",
+      options: [],
+      object_id: objectId,
+    };
+    onForm({
+      ...form,
+      sections: objectId
+        ? [{ title: "", columns: 1, fields: [record] }, ...rest]
+        : rest,
+    });
+  };
+  const setKind = (kind: TriggerKind) => {
+    if (trigger.kind === "object" && kind !== "object") {
+      withRecord("", "");
+      set({ kind, object_id: "" });
+    } else set({ kind });
   };
   const fields = allFields(form);
   const pickField = pickFor ? fields.find((f) => f.key === pickFor) : undefined;
@@ -407,7 +444,7 @@ function TriggerFields({
         <Segmented<TriggerKind>
           label={t("process.trigger.kind")}
           value={trigger.kind}
-          onChange={(kind) => set({ kind })}
+          onChange={setKind}
           options={TRIGGER_KINDS.map((k) => ({
             value: k,
             label: t(`process.trigger.${k}`),
@@ -416,15 +453,22 @@ function TriggerFields({
         />
       </div>
       {trigger.kind === "manual" && (
-        <p className="text-sm text-muted">
-          {t("process.trigger.manual_hint")}{" "}
-          <Link
-            to={`/config/triggers/new?kind=schedule&process=${process.id}`}
-            className="link"
-          >
-            {t("process.trigger.add_schedule")}
-          </Link>
-        </p>
+        <p className="text-sm text-muted">{t("process.trigger.manual_hint")}</p>
+      )}
+      {trigger.kind === "object" && (
+        <div className="space-y-3">
+          <ObjectChoice
+            value={trigger.object_id ?? ""}
+            onChange={(object_id, name) => {
+              if (object_id === trigger.object_id) return;
+              withRecord(object_id, name);
+              set({ object_id });
+            }}
+          />
+          {trigger.object_id && (
+            <ObjectFormPreview objectId={trigger.object_id} />
+          )}
+        </div>
       )}
       {trigger.kind === "process" && (
         <p className="text-sm text-muted">
@@ -451,6 +495,7 @@ function TriggerFields({
           {t("process.inputs.title")}
         </span>
         <InputsEditor
+          key={trigger.object_id ?? ""}
           initial={form}
           onChange={onForm}
           extra={trigger.kind === "event" ? valueSource : undefined}

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import httpx
 import jwt
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto
@@ -221,7 +221,9 @@ async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[IdentityProvid
         changed.append("client_secret")
     # zmiana sposobu sprawdzania tożsamości kończy sesje kont domenowych (rola dotyczy tylko nowych)
     if set(changed) - {"default_role"}:
-        domain_users = select(User.id).where(User.auth_source == SOURCE_DOMAIN)
+        domain_users = select(User.id).where(
+            or_(User.auth_source == SOURCE_DOMAIN, User.external_id.is_not(None))
+        )
         await s.execute(delete(AuthSession).where(AuthSession.user_id.in_(domain_users)))
     return row, changed
 
@@ -464,14 +466,41 @@ async def _free_username(s: AsyncSession, login: str, domain: str) -> str:
     raise _misconfigured("Nie udało się nadać nazwy nowemu kontu.", login)
 
 
+async def _awaiting_link(
+    s: AsyncSession, cfg: ProviderConfig, found: DomainIdentity
+) -> User | None:
+    """Konto, któremu administrator wymusił logowanie w tej domenie, a które nie było jeszcze połączone."""
+    names = {found.login}
+    if "@" not in found.login:
+        names.add(f"{found.login}@{cfg.domain.lower()}")
+    rows = list(
+        await s.scalars(
+            select(User).where(
+                User.auth_source == SOURCE_DOMAIN,
+                User.external_id.is_(None),
+                User.auth_domain == cfg.domain,
+                or_(User.username.in_(names), User.email.in_(names)),
+            )
+        )
+    )
+    if len(rows) > 1:
+        raise _misconfigured("Do tego loginu pasuje kilka kont. Zgłoś to administratorowi.")
+    return rows[0] if rows else None
+
+
 async def provision(
     s: AsyncSession, cfg: ProviderConfig, found: DomainIdentity
-) -> tuple[User, bool]:
-    """Konto dla tożsamości z IdP: istniejące albo nowe (JIT) z rolą domyślną. Zwraca (konto, czy nowe)."""
+) -> tuple[User, str | None]:
+    """Konto dla tożsamości z IdP: istniejące, właśnie połączone (``link``) albo nowe JIT (``provision``)."""
     user = await s.scalar(select(User).where(User.external_id == found.external_id))
     if user is not None:
         user.auth_domain = cfg.domain
-        return user, False
+        return user, None
+    user = await _awaiting_link(s, cfg, found)
+    if user is not None:
+        user.external_id = found.external_id
+        await s.flush()
+        return user, "link"
     user = User(
         username=await _free_username(s, found.login, cfg.domain),
         display_name=found.display_name.strip()[:160] or found.login[:160],
@@ -482,7 +511,7 @@ async def provision(
     s.add(user)
     await s.flush()
     await service.set_roles(s, user.id, [cfg.default_role])
-    return user, True
+    return user, "provision"
 
 
 class Throttle:

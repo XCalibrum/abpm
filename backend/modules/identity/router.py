@@ -3,17 +3,21 @@
 
 from __future__ import annotations
 
+import logging
+from dataclasses import replace
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
+from app.core.ratelimit import RateLimiter
 from app.deps import client_ip, db_session, get_container
-from modules import audit
-from modules.identity import folders, idp, service, sessions
+from app.wiring import Container
+from modules import audit, mail
+from modules.identity import folders, idp, passwords, service, sessions
 from modules.identity.deps import COOKIE, current_user, require, session_token
 from modules.identity.library import audited_route
 from modules.identity.models import Folder, User
@@ -21,6 +25,9 @@ from modules.identity.service import Permission, Principal, Role
 
 router = APIRouter(tags=["identity"], route_class=audited_route(Folder))
 manage_users = require(Permission.USER_MANAGE)
+log = logging.getLogger("abpm.identity")
+#: publiczne trasy linku do hasła: (limit, okno w sekundach) na adres IP
+_LIMITS = {"link": (30, 60.0), "forgot": (5, 600.0)}
 
 
 def _me(p: Principal, auth_enabled: bool) -> dict[str, Any]:
@@ -48,7 +55,8 @@ async def my_permissions(p: Principal = Depends(current_user)) -> dict[str, Any]
 
 
 class LoginIn(BaseModel):
-    username: str = Field(min_length=1, max_length=80)
+    #: nazwa użytkownika albo adres e-mail
+    username: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=200)
     #: true = hasło sprawdza dostawca tożsamości (logowanie domenowe)
     domain: bool = False
@@ -61,10 +69,18 @@ class PasswordIn(BaseModel):
 
 @router.get("/auth/status")
 async def auth_status(request: Request, s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
-    """Publiczne: czy UI ma pokazać logowanie i czy jest logowanie domenowe (tylko nazwa domeny)."""
+    """Publiczne: czy UI ma pokazać logowanie, logowanie domenowe (tylko nazwa) i reset hasła."""
     enabled = get_container(request).settings.auth_enabled
     domain = await idp.enabled_domain(s) if enabled else None
-    return {"auth_enabled": enabled, **({"domain": domain} if domain else {})}
+    reset = False
+    if enabled:
+        cfg = await mail.load(s)
+        reset = cfg.self_reset and cfg.can_send_links
+    return {
+        "auth_enabled": enabled,
+        **({"domain": domain} if domain else {}),
+        **({"password_reset": True} if reset else {}),
+    }
 
 
 def _throttle(request: Request) -> idp.Throttle:
@@ -102,13 +118,13 @@ async def _domain_login(request: Request, s: AsyncSession, body: LoginIn) -> tup
         throttle.undo(key)  # awaria IdP to nie błędne hasło
         raise
     throttle.clear(key)
-    user, created = await idp.provision(s, cfg, found)
+    user, event = await idp.provision(s, cfg, found)
     if not user.is_active:
         raise sessions.AuthRequired("Konto jest nieaktywne.")
-    if created:
+    if event:
         audit.record(
             s,
-            action="user.provision",
+            action=f"user.{event}",
             actor_type=audit.ActorType.USER,
             actor_id=user.id,
             target_type="user",
@@ -241,23 +257,232 @@ async def put_provider(
 
 @router.post("/auth/provider/test", status_code=204)
 async def test_provider(
-    request: Request, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    request: Request,
+    kind: Literal["ldap", "oidc"] | None = None,
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
 ) -> None:
+    """``kind`` sprawdza ustawienia drugiego rodzaju, zanim się na niego przełączymy."""
     row = await idp.get_row(s)
     if row is None:
         raise DomainError(
             "identity.bad_provider", "Najpierw uzupełnij konfigurację.", status_code=422
         )
     cfg = idp.snapshot(row)
+    if kind:
+        cfg = replace(cfg, kind=kind)
     await s.commit()
     await idp.check(cfg, get_container(request).http)
 
 
+# --- poczta i link do ustawienia hasła ----------------------------------------------------------
+
+
+class MailIn(BaseModel):
+    """Zapis częściowy: tylko przysłane pola. ``password`` pusty usuwa hasło."""
+
+    host: str | None = Field(default=None, max_length=200)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    security: Literal["starttls", "ssl", "none"] | None = None
+    username: str | None = Field(default=None, max_length=254)
+    password: str | None = Field(default=None, max_length=500)
+    from_address: str | None = Field(default=None, max_length=254)
+    from_name: str | None = Field(default=None, max_length=120)
+    app_url: str | None = Field(default=None, max_length=300)
+    ca_cert: str | None = Field(default=None, max_length=20000)
+    self_reset: bool | None = None
+
+
+class MailTestIn(BaseModel):
+    to: str = Field(min_length=3, max_length=254)
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class NewPasswordIn(TokenIn):
+    new_password: str = Field(min_length=1, max_length=200)
+
+
+class ForgotIn(BaseModel):
+    login: str = Field(min_length=1, max_length=254)
+
+
+def _limit(request: Request, name: str) -> None:
+    limiters: dict[str, RateLimiter] = getattr(request.app.state, "password_limits", None) or {}
+    request.app.state.password_limits = limiters
+    limiter = limiters.setdefault(name, RateLimiter(*_LIMITS[name]))
+    if not limiter.allow(client_ip(request) or "?"):
+        raise DomainError(
+            "auth.too_many", "Za dużo prób. Spróbuj ponownie za kilka minut.", status_code=429
+        )
+
+
+@router.get("/auth/mail")
+async def get_mail(
+    _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return mail.to_dict(await mail.get_row(s))
+
+
+@router.put("/auth/mail")
+async def put_mail(
+    body: MailIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    row, changed = await mail.save(s, body.model_dump(exclude_none=True))
+    audit.record(
+        s,
+        action="mail_settings.update",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="mail_settings",
+        target_id=row.id,
+        data={"fields": changed},
+    )
+    out = mail.to_dict(row)
+    await s.commit()
+    return out
+
+
+@router.post("/auth/mail/test", status_code=204)
+async def test_mail(
+    body: MailTestIn,
+    request: Request,
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    cfg = await mail.load(s)
+    await s.commit()  # nie trzymamy transakcji, gdy czekamy na serwer poczty
+    await mail.send(
+        cfg,
+        get_container(request).http.policy,
+        body.to,
+        "XBPM: wiadomość testowa",
+        "Konfiguracja poczty w XBPM działa.\n",
+    )
+
+
+async def _links_config(s: AsyncSession) -> mail.MailConfig:
+    cfg = await mail.load(s)
+    if not cfg.can_send_links:
+        raise DomainError(
+            "identity.mail_missing",
+            "Uzupełnij serwer SMTP, adres nadawcy i adres aplikacji w Ustawieniach, w zakładce Poczta.",
+            status_code=400,
+        )
+    return cfg
+
+
+async def _send_link(
+    container: Container, s: AsyncSession, cfg: mail.MailConfig, user: User, hours: int
+) -> None:
+    """Zapisuje link i wysyła go poza transakcją. Nieudana wysyłka unieważnia link."""
+    address = passwords.ensure_can_receive(user)
+    token = await passwords.issue(s, container.settings, user, hours)
+    await s.commit()
+    subject, text = passwords.message(cfg.app_url, user, token, hours)
+    try:
+        await mail.send(cfg, container.http.policy, address, subject, text)
+    except DomainError:
+        await passwords.revoke(s, container.settings, token)
+        await s.commit()
+        raise
+
+
+@router.post("/users/{user_id}/password-link", status_code=204)
+async def send_password_link(
+    user_id: str,
+    request: Request,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    cfg = await _links_config(s)
+    user = await _get_user(s, user_id)
+    await _send_link(get_container(request), s, cfg, user, passwords.ADMIN_HOURS)
+    _audit(s, p, "user.password_link", user)
+    await s.commit()
+
+
+async def _forgot(container: Container, login_name: str, ip: str | None) -> None:
+    """Działa po wysłaniu odpowiedzi, więc czas żądania nie zdradza, czy konto istnieje."""
+    async with container.db.sessionmaker() as s:
+        cfg = await mail.load(s)
+        if not (cfg.self_reset and cfg.can_send_links):
+            return
+        user = await sessions.find_by_login(s, login_name)
+        if user is None or not user.is_active or user.auth_source != "local" or not user.email:
+            return
+        if await passwords.recently_issued(s, user.id):
+            return
+        try:
+            await _send_link(container, s, cfg, user, passwords.SELF_HOURS)
+        except DomainError as exc:
+            log.warning("Nie wysłano linku do hasła: %s %s", exc.code, exc.technical)
+            return
+        audit.record(
+            s,
+            action="user.password_forgot",
+            actor_type=audit.ActorType.USER,
+            actor_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            ip=ip,
+        )
+        await s.commit()
+
+
+@router.post("/auth/forgot", status_code=204)
+async def forgot_password(body: ForgotIn, request: Request, tasks: BackgroundTasks) -> None:
+    """Publiczne. Zawsze ta sama odpowiedź, żeby nie dało się sprawdzać, kto ma konto."""
+    _limit(request, "forgot")
+    tasks.add_task(_forgot, get_container(request), body.login, client_ip(request))
+
+
+@router.post("/auth/password-link/check")
+async def check_password_link(
+    body: TokenIn, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Publiczne: czy link jest ważny i dla jakiego loginu (pokazuje go strona ustawiania hasła)."""
+    _limit(request, "link")
+    user, row = await passwords.find(s, get_container(request).settings, body.token)
+    return {"login": user.email or user.username, "expires_at": row.expires_at}
+
+
+@router.post("/auth/password-link/use", status_code=204)
+async def use_password_link(
+    body: NewPasswordIn, request: Request, s: AsyncSession = Depends(db_session)
+) -> None:
+    """Publiczne: ustawia hasło z linku. Nie loguje, użytkownik robi to sam nowym hasłem."""
+    _limit(request, "link")
+    user = await passwords.consume(
+        s, get_container(request).settings, body.token, body.new_password
+    )
+    audit.record(
+        s,
+        action="user.password_set_by_link",
+        actor_type=audit.ActorType.USER,
+        actor_id=user.id,
+        target_type="user",
+        target_id=user.id,
+        ip=client_ip(request),
+    )
+    await s.commit()
+
+
+# --- użytkownicy --------------------------------------------------------------------------------
+
+
 class UserIn(BaseModel):
-    username: str = Field(min_length=2, max_length=80, pattern=r"^[a-zA-Z0-9._-]+$")
+    #: można pominąć, gdy jest e-mail (nazwa powstaje z adresu)
+    username: str = Field(default="", max_length=80, pattern=r"^([a-zA-Z0-9._-]{2,})?$")
+    email: str = Field(default="", max_length=254)
     display_name: str = Field(default="", max_length=160)
     roles: list[Role] = Field(default_factory=lambda: [Role.EXECUTOR])
     password: str | None = Field(default=None, max_length=200)
+    domain_only: bool = False
+    #: zamiast hasła tymczasowego wyślij e-mail z linkiem do ustawienia hasła
+    send_link: bool = False
 
 
 class RolesIn(BaseModel):
@@ -266,6 +491,9 @@ class RolesIn(BaseModel):
 
 class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, max_length=160)
+    #: pusty usuwa adres
+    email: str | None = Field(default=None, max_length=254)
+    domain_only: bool | None = None
     is_active: bool | None = None
     #: nowy szablon ról (nadpisuje uprawnienia ustawione ręcznie)
     roles: list[Role] | None = None
@@ -279,6 +507,9 @@ async def _user(s: AsyncSession, u: User) -> dict[str, Any]:
         "id": u.id,
         "username": u.username,
         "display_name": u.display_name,
+        "email": u.email,
+        #: konto połączone z osobą w domenie (logowanie domenowe zadziała także po wyłączeniu wymuszenia)
+        "linked": bool(u.external_id),
         "is_active": u.is_active,
         "locked": bool(u.locked_until and u.locked_until > utcnow()),
         "has_password": bool(u.password_hash),
@@ -336,8 +567,21 @@ async def list_users(
     users = [u for u, _roles in await service.list_users(s)]
     needle = q.strip().lower()
     if needle:
-        users = [u for u in users if needle in u.username or needle in u.display_name.lower()]
+        users = [
+            u
+            for u in users
+            if needle in u.username or needle in u.display_name.lower() or needle in (u.email or "")
+        ]
     return {"items": [await _user(s, u) for u in users]}
+
+
+@router.get("/user-options")
+async def user_options(
+    _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Co formularz konta może zaproponować: wysyłkę linku i wymuszenie logowania domenowego."""
+    cfg = await mail.load(s)
+    return {"mail_ready": cfg.can_send_links, "domain": await idp.enabled_domain(s)}
 
 
 @router.get("/users/{user_id}")
@@ -349,21 +593,46 @@ async def get_user(
 
 @router.post("/users", status_code=201)
 async def create_user(
-    body: UserIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    body: UserIn,
+    request: Request,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Bez hasła w ciele konto dostaje hasło tymczasowe (wraca raz w odpowiedzi)."""
+    """Bez hasła w ciele konto dostaje hasło tymczasowe (wraca raz w odpowiedzi), chyba że ma dostać link
+    e-mailem albo loguje się tylko przez domenę. Nieudana wysyłka nie cofa konta (``mail_error``)."""
+    email = mail.normalize_address(body.email) if body.email.strip() else None
+    if not body.username and not email:
+        raise DomainError("identity.no_login", "Podaj adres e-mail albo login.", status_code=422)
+    cfg: mail.MailConfig | None = None
+    if body.send_link and not body.domain_only:
+        cfg = await _links_config(s)
+        if not email:
+            raise DomainError(
+                "identity.no_email", "Najpierw uzupełnij adres e-mail konta.", status_code=400
+            )
     user = await service.create_user(
-        s, body.username, body.display_name, [r.value for r in body.roles]
+        s, body.username, body.display_name, [r.value for r in body.roles], email
     )
     temp: str | None = None
-    if body.password:
+    if body.domain_only:
+        await passwords.set_domain_only(s, user, True, p.user_id)
+    elif body.password:
         await sessions.set_password(s, user, body.password)
-    else:
+    elif cfg is None:
         temp = await sessions.reset_password(s, user)
     _audit(s, p, "user.create", user, roles=[r.value for r in body.roles])
     await s.commit()
-    out = await _user(s, user)
-    return {**out, "temporary_password": temp} if temp else out
+    extra: dict[str, Any] = {"temporary_password": temp} if temp else {}
+    if cfg is not None:
+        try:
+            await _send_link(get_container(request), s, cfg, user, passwords.ADMIN_HOURS)
+        except DomainError as exc:
+            extra["mail_error"] = exc.message
+        else:
+            _audit(s, p, "user.password_link", user)
+            await s.commit()
+            extra["link_sent"] = True
+    return {**await _user(s, user), **extra}
 
 
 @router.put("/users/{user_id}/roles")
@@ -393,6 +662,17 @@ async def update_user(
     if body.display_name is not None:
         user.display_name = body.display_name.strip() or user.username
         changed.append("display_name")
+    if body.email is not None:
+        email = mail.normalize_address(body.email) if body.email.strip() else None
+        if email != user.email:
+            if email:
+                await service.ensure_email_free(s, email, user.id)
+            user.email = email
+            await sessions.forget_links(s, user.id)  # link ze starego adresu przestaje działać
+            changed.append("email")
+    if body.domain_only is not None and body.domain_only != (user.auth_source == "domain"):
+        await passwords.set_domain_only(s, user, body.domain_only, p.user_id)
+        changed.append("domain_only")
     if body.is_active is not None and body.is_active != user.is_active:
         if not body.is_active:
             if user_id == p.user_id:
@@ -401,6 +681,7 @@ async def update_user(
                 )
             await service.ensure_not_last_admin(s, user_id)
             await sessions.end_sessions(s, user_id)
+            await sessions.forget_links(s, user_id)
         user.is_active = body.is_active
         changed.append("is_active")
     if body.roles is not None:

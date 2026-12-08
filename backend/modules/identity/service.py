@@ -7,10 +7,11 @@ routery i encje (``owner_id``) zostają bez zmian.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, DomainError, Forbidden, NotFound
@@ -195,13 +196,39 @@ async def list_users(session: AsyncSession) -> list[tuple[User, frozenset[str]]]
     return [(u, await roles_of(session, u.id)) for u in users]
 
 
+async def ensure_email_free(session: AsyncSession, email: str, user_id: str | None = None) -> None:
+    """E-mail jest loginem, więc nie może należeć do innego konta (także jako jego nazwa)."""
+    taken = await session.scalars(
+        select(User.id).where(or_(User.email == email, User.username == email))
+    )
+    if any(found != user_id for found in taken):
+        raise Conflict("identity.email_taken", "Ten adres e-mail ma już inne konto.")
+
+
+async def username_from_email(session: AsyncSession, email: str) -> str:
+    """Wolna nazwa użytkownika z części adresu przed ``@``."""
+    base = re.sub(r"[^a-z0-9._-]+", "", email.split("@", 1)[0].lower())[:70]
+    if len(base) < 2:
+        base = f"user.{base}".rstrip(".")
+    for candidate in [base, *(f"{base}.{i}" for i in range(2, 1000))]:
+        if await session.scalar(select(User.id).where(User.username == candidate)) is None:
+            return candidate
+    raise Conflict("identity.exists", "Podaj nazwę użytkownika.")
+
+
 async def create_user(
-    session: AsyncSession, username: str, display_name: str, roles: list[str]
+    session: AsyncSession,
+    username: str,
+    display_name: str,
+    roles: list[str],
+    email: str | None = None,
 ) -> User:
-    username = username.strip().lower()
+    if email:
+        await ensure_email_free(session, email)
+    username = username.strip().lower() or await username_from_email(session, email or "")
     if await session.scalar(select(User).where(User.username == username)):
         raise Conflict("identity.exists", "Użytkownik o tej nazwie już istnieje.")
-    user = User(username=username, display_name=display_name.strip() or username)
+    user = User(username=username, display_name=display_name.strip() or username, email=email)
     session.add(user)
     await session.flush()
     await set_roles(session, user.id, roles)
@@ -227,6 +254,25 @@ async def ensure_not_last_admin(session: AsyncSession, user_id: str) -> None:
     ):
         raise Conflict(
             "identity.last_admin", "To ostatni aktywny administrator. Najpierw wskaż innego."
+        )
+
+
+async def ensure_local_admin_remains(session: AsyncSession, user_id: str) -> None:
+    """Przy awarii domeny ktoś musi móc wejść hasłem: zostaje co najmniej jeden taki administrator."""
+    admins = await _active_admin_ids(session)
+    if user_id not in admins:
+        return
+    others = await session.scalars(
+        select(User.id).where(
+            User.id.in_(admins - {user_id}),
+            User.auth_source == "local",
+            User.password_hash.is_not(None),
+        )
+    )
+    if not list(others):
+        raise Conflict(
+            "identity.last_local_admin",
+            "Zostaw przynajmniej jednego administratora z hasłem w XBPM na wypadek awarii domeny.",
         )
 
 

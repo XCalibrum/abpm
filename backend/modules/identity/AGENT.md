@@ -30,7 +30,7 @@ ale tak, by włączenie logowania nie wymagało przebudowy (ADR-001 D9).
 4. Encje biznesowe dziedziczą `Owned` i zapisują `owner_id = principal.user_id`.
 
 ## (d) Granice — czego moduł NIE robi
-- Brak SSO/OIDC. Logowanie jest wersją nieprodukcyjną (bez resetu przez e-mail, bez MFA).
+- Brak SSO/OIDC. Logowanie jest wersją nieprodukcyjną (bez MFA).
 
 ## (e) Kryteria akceptacji i testy
 - [x] stub zwraca „admin” ze wszystkimi uprawnieniami; użytkownik tworzony raz

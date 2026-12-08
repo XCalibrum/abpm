@@ -35,6 +35,7 @@ import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { AppShell, AuthGate } from "@/modules/shell";
+import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
 import { UsersPage } from "@/modules/users/UsersPage";
 
@@ -52,6 +53,7 @@ export function App() {
     <AuthGate>
       <ErrorBoundary>
       <Routes>
+        <Route path="public/password" element={<SetPasswordPage />} />
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="/processes" replace />} />
           <Route path="processes" element={<ProcessesPage />} />

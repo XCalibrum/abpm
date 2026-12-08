@@ -1,0 +1,15 @@
+{
+  "id": "A28",
+  "name": "mail",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`load`, `save`, `get_row`, `to_dict`, `MailConfig` (konfiguracja SMTP, hasło zaszyfrowane)",
+    "`send(cfg, policy, to, subject, body)`, `normalize_address`",
+    "encja: `MailSettings`"
+  ],
+  "requires": ["core (db, errors, crypto, outbound)"],
+  "api_requires": [],
+  "tests": "pytest modules/mail"
+}

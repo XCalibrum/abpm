@@ -92,7 +92,7 @@ describe("Ustawienia", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "Claude CLI", "GitHub Copilot CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "System"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "Claude CLI", "GitHub Copilot CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
     expect(screen.getByRole("tab", { name: "GitHub Copilot CLI" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Ogólne" }));
     expect(await screen.findByRole("region", { name: "Nowi agenci" })).toBeInTheDocument();

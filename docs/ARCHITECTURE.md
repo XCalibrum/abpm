@@ -66,7 +66,8 @@ core (config, db, errors, redaction)       — A01
  ├─ A17 artifacts ─── wyniki kroków
  ├─ A18 connectors ── Jira, Confluence, Git, pliki
  ├─ A19 templates ─── szablony startowe
- └─ A27 sources ───── wiedza z linków: konektory, indeks sekcji, wyszukiwanie dla agentów
+ ├─ A27 sources ───── wiedza z linków: konektory, indeks sekcji, wyszukiwanie dla agentów
+ └─ A28 mail ──────── poczta wychodząca przez istniejące konto SMTP
 ```
 
 Moduły komunikują się przez publiczne API (`__init__.py`), porty (`Protocol`)

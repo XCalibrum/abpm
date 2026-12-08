@@ -3,6 +3,9 @@ export interface UserItem {
   id: string;
   username: string;
   display_name: string;
+  email?: string | null;
+  /** połączone z osobą w domenie */
+  linked?: boolean;
   is_active: boolean;
   locked: boolean;
   has_password: boolean;
@@ -11,6 +14,12 @@ export interface UserItem {
   roles: string[];
   permissions: string[];
   custom_permissions: boolean;
+}
+
+/** Co formularz konta może zaproponować (`GET /user-options`). */
+export interface UserOptions {
+  mail_ready: boolean;
+  domain: string | null;
 }
 
 export interface RoleTemplate {

@@ -43,7 +43,7 @@ export function UsersPage() {
               to={`${BASE}/${u.id}`}
               mark={<TileIcon icon={UserRound} of={{ kind: "user", id: u.id }} />}
               title={u.display_name}
-              subtitle={u.username}
+              subtitle={u.email ?? u.username}
               meta={[
                 u.roles.map((r) => t(`role.${r}`)).join(", ") || t("user.no_role"),
                 u.locked ? (

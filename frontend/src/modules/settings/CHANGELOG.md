@@ -1,5 +1,9 @@
 # CHANGELOG — F02 settings
 
+## 0.13.0 (2026-12-08)
+- Zakładka „Poczta” (`user.manage`): konto SMTP, wiadomość testowa, adres aplikacji w linkach i reset hasła z ekranu logowania.
+- Logowanie: przy włączonej domenie można przejść na drugi rodzaj, uzupełnić pola i dopiero wtedy przełączyć (wcześniej przełącznik odmawiał, a pól nie było widać).
+
 ## 0.12.0 — 2026-12-08
 - Modele AI: wysiłek także dla API zgodnego z OpenAI a w zakładce API zgodnego z OpenAI pole rozmiaru kontekstu.
 

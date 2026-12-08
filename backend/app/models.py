@@ -18,6 +18,7 @@ import modules.forms
 import modules.human
 import modules.identity
 import modules.knowledge
+import modules.mail
 import modules.mcp_gateway
 import modules.objects
 import modules.pages
@@ -51,4 +52,5 @@ REGISTERED = (
     modules.builder,
     modules.repair,
     modules.sources,
+    modules.mail,
 )

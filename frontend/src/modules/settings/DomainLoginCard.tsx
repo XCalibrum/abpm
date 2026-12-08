@@ -2,7 +2,7 @@
 import { LogIn, PlugZap, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Segmented, Switch, TextField } from "@/modules/design_system";
-import { api, humanMessage } from "@/shared/api";
+import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
 interface Provider {
@@ -31,6 +31,8 @@ export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
   const [testing, setTesting] = useState(false);
   // nowy klucz czyści pole sekretu po zapisie
   const [secretSaves, setSecretSaves] = useState(0);
+  // rodzaj wybrany, ale jeszcze niezapisany: włączone logowanie przełączy się dopiero na komplet danych
+  const [pending, setPending] = useState<Provider["kind"] | null>(null);
 
   useEffect(() => {
     api<Provider>("/auth/provider").then(setProvider, (e: unknown) => setError(humanMessage(e)));
@@ -46,12 +48,30 @@ export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
     }
   };
 
+  const chooseKind = async (kind: Provider["kind"], confirmed = false) => {
+    setError(null);
+    setTested(false);
+    if (kind === provider?.kind) {
+      setPending(null);
+      return;
+    }
+    try {
+      setProvider(await api<Provider>("/auth/provider", { method: "PUT", body: { kind } }));
+      setPending(null);
+    } catch (e) {
+      const incomplete = e instanceof ApiError && e.code === "identity.bad_provider";
+      if (incomplete) setPending(kind);
+      // przy samym wyborze braki są oczywiste (pola są puste), po „Przełącz” mówimy, czego brakuje
+      if (!incomplete || confirmed) setError(humanMessage(e));
+    }
+  };
+
   const test = async () => {
     setError(null);
     setTested(false);
     setTesting(true);
     try {
-      await api("/auth/provider/test", { method: "POST" });
+      await api(`/auth/provider/test${pending ? `?kind=${pending}` : ""}`, { method: "POST" });
       setTested(true);
     } catch (e) {
       setError(humanMessage(e));
@@ -61,6 +81,7 @@ export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
   };
 
   if (!provider) return error ? <Alert>{error}</Alert> : null;
+  const shown = pending ?? provider.kind;
   const field = (key: "domain" | "url" | "user_template" | "base_dn" | "issuer" | "client_id", label: string, placeholder?: string) => (
     <TextField label={label} value={provider[key]} placeholder={placeholder} onCommit={(v) => void save({ [key]: v.trim() })} />
   );
@@ -72,12 +93,22 @@ export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
       {error && <Alert>{error}</Alert>}
       <Segmented<Provider["kind"]>
         label={t("sso.kind")}
-        value={provider.kind}
-        onChange={(kind) => void save({ kind })}
+        value={shown}
+        onChange={(kind) => void chooseKind(kind)}
         options={(["ldap", "oidc"] as const).map((k) => ({ value: k, label: t(`sso.kind.${k}`) }))}
       />
+      {pending && (
+        <div className="space-y-2">
+          <p role="status" className="text-xs text-warning">
+            {t("sso.pending", { current: t(`sso.kind.${provider.kind}`) })}
+          </p>
+          <Button variant="primary" onClick={() => void chooseKind(pending, true)}>
+            {t("sso.switch", { kind: t(`sso.kind.${pending}`) })}
+          </Button>
+        </div>
+      )}
       {field("domain", t("sso.domain"), "firma.pl")}
-      {provider.kind === "ldap" ? (
+      {shown === "ldap" ? (
         <>
           {field("url", t("sso.url"), "ldaps://dc1.firma.pl")}
           {field("user_template", t("sso.user_template"), "{login}@{domain}")}

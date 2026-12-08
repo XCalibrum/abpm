@@ -1,5 +1,12 @@
 # CHANGELOG — A03 identity
 
+## 0.9.0 (2026-12-08)
+- E-mail konta jako drugi login (`users.email`, unikalny). Konto można założyć z samym adresem. Migracja `0067`.
+- Link do ustawienia hasła: jednorazowy, w bazie tylko HMAC, 24 godz. (od administratora) albo 1 godz. (z ekranu logowania), unieważniany po zmianie hasła, adresu i po wyłączeniu konta. Publiczne trasy z limitem na IP, `POST /api/auth/forgot` nie zdradza, czy konto istnieje (domyślnie wyłączone).
+- „Tylko logowanie domenowe” na koncie (`domain_only`): usuwa hasło, kończy sesje, a przy pierwszym logowaniu domenowym łączy konto po loginie lub adresie. Nie da się na własnym koncie ani na ostatnim administratorze z hasłem.
+- Konfiguracja poczty `GET/PUT /api/auth/mail` (moduł `mail`, tylko `user.manage`). Test dostawcy tożsamości przyjmuje `?kind=`.
+- Bez narzędzi Budowniczego, tak jak całe zarządzanie kontami.
+
 ## 0.8.0 (2026-12-08)
 - Logowanie domenowe: LDAP / Active Directory (własny klient, tylko po TLS) albo OpenID Connect (grant hasłowy). Konfiguracja `GET/PUT /api/auth/provider`, `POST /api/auth/provider/test` (`user.manage`). Migracja `0062`.
 - Konto JIT przy pierwszym udanym logowaniu (`POST /api/auth/login` z `domain: true`), z rolą domyślną inną niż administrator. Wiązane po identyfikatorze z IdP, konto lokalne o tym samym loginie zostaje osobne. Konto domenowe nie ma hasła w XBPM.

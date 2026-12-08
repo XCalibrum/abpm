@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.15.0 (2026-12-08)
+- Ekran logowania: login lub e-mail, odnośnik „Nie pamiętasz hasła?”, gdy administrator na to pozwolił.
+
 ## Płynny przejazd i wspólne ryby (2026-12-08)
 - Przejazd między kontem lokalnym a domenowym się nie tnie: na ten czas animacje obu stron stoją.
 - Ryby są jedne dla obu stron i płyną przez ich granicę, zamiast znikać na krawędzi.

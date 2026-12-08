@@ -1,29 +1,61 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { KeyRound, LockOpen, UserRound } from "lucide-react";
+import { KeyRound, LockOpen, Mail, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, FormPage, InputField, Page, Segmented, Switch, TextField, ToggleList, IconField, TileIcon } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Page, Segmented, Switch, TextField, ToggleList, IconField, TileIcon } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { BASE, ROLES, type PermissionGroup, type RoleName, type UserItem } from "./usersApi";
+import { BASE, ROLES, type PermissionGroup, type RoleName, type UserItem, type UserOptions } from "./usersApi";
 
-/** Nowe konto: login, nazwa i szablon roli. Hasło tymczasowe pokazuje strona konta zaraz po utworzeniu. */
+const NO_OPTIONS: UserOptions = { mail_ready: false, domain: null };
+
+function useUserOptions() {
+  const [options, setOptions] = useState(NO_OPTIONS);
+  useEffect(() => {
+    api<UserOptions>("/user-options").then(setOptions, () => setOptions(NO_OPTIONS));
+  }, []);
+  return options;
+}
+
+/** Co strona konta pokazuje zaraz po jego utworzeniu. */
+interface Created {
+  temp?: string;
+  linkSent?: boolean;
+  mailError?: string;
+}
+
+/** Nowe konto: e-mail albo login, nazwa i szablon roli. Hasło: link e-mailem, tymczasowe albo tylko domena. */
 export function UserCreatePage() {
   const t = useT();
   const navigate = useNavigate();
+  const options = useUserOptions();
+  const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
+  const [domainOnly, setDomainOnly] = useState(false);
+  const [sendLink, setSendLink] = useState(true);
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<RoleName>("executor");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const canSend = options.mail_ready && !domainOnly && !!email.trim();
+
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const created = await api<UserItem & { temporary_password?: string }>("/users", { method: "POST", body: { username: username.trim(), display_name: displayName.trim(), roles: [role] } });
-      navigate(`${BASE}/${created.id}`, { replace: true, state: { temp: created.temporary_password } });
+      const body = {
+        username: username.trim(),
+        display_name: displayName.trim(),
+        roles: [role],
+        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(domainOnly ? { domain_only: true } : {}),
+        ...(canSend && sendLink ? { send_link: true } : {}),
+      };
+      const created = await api<UserItem & { temporary_password?: string; link_sent?: boolean; mail_error?: string }>("/users", { method: "POST", body });
+      const state: Created = { temp: created.temporary_password, linkSent: created.link_sent, mailError: created.mail_error };
+      navigate(`${BASE}/${created.id}`, { replace: true, state });
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -33,9 +65,12 @@ export function UserCreatePage() {
 
   return (
     <FormPage title={t("user.new")} crumbs={[{ label: t("nav.users"), to: BASE }]} cancelTo={BASE} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
-      <InputField label={t("auth.username")} value={username} onChange={setUsername} required />
+      <InputField label={t("user.email")} value={email} onChange={setEmail} />
+      <InputField label={t(email.trim() ? "user.username_optional" : "auth.username")} value={username} onChange={setUsername} required={!email.trim()} />
       <InputField label={t("user.display_name")} value={displayName} onChange={setDisplayName} />
       <Segmented label={t("user.role_template")} value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))} />
+      {options.domain && <Switch label={t("user.domain_only")} checked={domainOnly} onChange={setDomainOnly} />}
+      {canSend && <Switch label={t("user.send_link_on_create")} checked={sendLink} onChange={setSendLink} />}
     </FormPage>
   );
 }
@@ -48,8 +83,13 @@ export function UserPage() {
   const { user: me } = useCurrentUser();
   const [user, setUser] = useState<UserItem | null>(null);
   const [groups, setGroups] = useState<PermissionGroup[]>([]);
-  const [temp, setTemp] = useState<string | null>((location.state as { temp?: string } | null)?.temp ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const created = (location.state as Created | null) ?? {};
+  const options = useUserOptions();
+  const [temp, setTemp] = useState<string | null>(created.temp ?? null);
+  const [linkSent, setLinkSent] = useState(!!created.linkSent);
+  const [sending, setSending] = useState(false);
+  const [confirmDomain, setConfirmDomain] = useState(false);
+  const [error, setError] = useState<string | null>(created.mailError ?? null);
 
   useEffect(() => {
     api<UserItem>(`/users/${userId}`).then(setUser, (e: unknown) => setError(humanMessage(e)));
@@ -77,6 +117,20 @@ export function UserPage() {
     }
   };
 
+  const sendLink = async () => {
+    setError(null);
+    setLinkSent(false);
+    setSending(true);
+    try {
+      await api(`/users/${userId}/password-link`, { method: "POST" });
+      setLinkSent(true);
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const unlock = async () => {
     await api(`/users/${userId}/unlock`, { method: "POST" }).catch((e: unknown) => setError(humanMessage(e)));
     setUser((u) => (u ? { ...u, locked: false } : u));
@@ -98,6 +152,12 @@ export function UserPage() {
               {t("user.unlock")}
             </Button>
           )}
+          {options.mail_ready && user.email && user.is_active && user.source !== "domain" && (
+            <Button onClick={() => void sendLink()} busy={sending}>
+              <Mail size={14} aria-hidden />
+              {t("user.send_link")}
+            </Button>
+          )}
           {!self && user.source !== "domain" && (
             <Button onClick={() => void reset()}>
               <KeyRound size={14} aria-hidden />
@@ -108,6 +168,11 @@ export function UserPage() {
       }
     >
       {error && <Alert>{error}</Alert>}
+      {linkSent && (
+        <p role="status" className="text-sm text-success">
+          {t("user.link_sent", { email: user.email ?? "" })}
+        </p>
+      )}
       {temp && (
         <Alert>
           {t("user.temp_password")} <code className="select-all font-mono" data-testid="temp-password">{temp}</code>
@@ -115,9 +180,18 @@ export function UserPage() {
       )}
       <Card title={t("user.account")}>
         {user.source === "domain" && <p className="text-xs text-muted">{t("user.domain_account", { domain: user.domain ?? "" })}</p>}
+        {user.source !== "domain" && user.linked && <p className="text-xs text-muted">{t("user.domain_linked", { domain: user.domain ?? "" })}</p>}
+        <p className="text-xs text-muted">{t("user.username_is", { username: user.username })}</p>
+        <TextField label={t("user.email")} value={user.email ?? ""} onCommit={(v) => void patch({ email: v.trim() })} />
         <TextField label={t("user.display_name")} value={user.display_name} onCommit={(v) => void patch({ display_name: v })} />
         <IconField owner={{ kind: "user", id: user.id }} fallback={<TileIcon icon={UserRound} />} />
         <Switch label={t("user.active")} checked={user.is_active} disabled={self} onChange={(on) => void patch({ is_active: on })} />
+        {(options.domain || user.source === "domain") && (
+          <>
+            <Switch label={t("user.domain_only")} checked={user.source === "domain"} disabled={self} onChange={(on) => (on ? setConfirmDomain(true) : void patch({ domain_only: false }))} />
+            {user.source === "domain" && !user.linked && <p className="text-xs text-muted">{t("user.domain_pending")}</p>}
+          </>
+        )}
       </Card>
       <Card title={t("user.role_template")}>
         <p className="text-xs text-muted">{t("user.role_hint")}</p>
@@ -136,6 +210,17 @@ export function UserPage() {
           </section>
         ))}
       </Card>
+      <ConfirmDialog
+        open={confirmDomain}
+        onOpenChange={setConfirmDomain}
+        title={t("user.domain_only")}
+        message={t("user.domain_only_confirm")}
+        confirmLabel={t("user.domain_only_enable")}
+        onConfirm={async () => {
+          setConfirmDomain(false);
+          await patch({ domain_only: true });
+        }}
+      />
     </Page>
   );
 }

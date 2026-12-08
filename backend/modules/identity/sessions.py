@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from modules.identity import security, service
-from modules.identity.models import AuthSession, User
+from modules.identity.models import AuthSession, PasswordToken, User
 
 BAD_LOGIN = "Nieprawidłowy login lub hasło."
 
@@ -28,11 +28,21 @@ class AuthRequired(DomainError):
         super().__init__("auth.required", message)
 
 
+async def find_by_login(s: AsyncSession, login: str) -> User | None:
+    """Login to adres e-mail albo nazwa użytkownika."""
+    value = login.strip().lower()
+    if "@" in value:
+        by_email = await s.scalar(select(User).where(User.email == value))
+        if by_email is not None:
+            return by_email
+    return await s.scalar(select(User).where(User.username == value))
+
+
 async def login(
     s: AsyncSession, settings: Settings, username: str, password: str
 ) -> tuple[str, User]:
     """Zwraca token sesji i użytkownika. Błędne dane nie zdradzają, czy konto istnieje."""
-    user = await s.scalar(select(User).where(User.username == username.strip().lower()))
+    user = await find_by_login(s, username)
     now = utcnow()
     if user is not None and user.locked_until is not None and user.locked_until > now:
         raise DomainError(
@@ -105,7 +115,13 @@ async def set_password(s: AsyncSession, user: User, password: str) -> None:
     user.password_hash = security.hash_password(password)
     user.failed_logins = 0
     user.locked_until = None
+    await forget_links(s, user.id)
     await s.flush()
+
+
+async def forget_links(s: AsyncSession, user_id: str) -> None:
+    """Unieważnia wysłane linki do ustawienia hasła."""
+    await s.execute(delete(PasswordToken).where(PasswordToken.user_id == user_id))
 
 
 async def change_password(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, LogIn, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, LogIn, Mail, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -15,6 +15,7 @@ import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
+import { MailCard } from "./MailCard";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -61,8 +62,8 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "login" | "system";
-const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "login", "system"];
+type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "login" | "mail" | "system";
+const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "login", "mail", "system"];
 
 export function SettingsPage() {
   const t = useT();
@@ -80,17 +81,22 @@ export function SettingsPage() {
   }, []);
 
   const { can, user } = useCurrentUser();
-  // konfiguracja logowania decyduje, kto dostaje konto: tylko dla zarządzających użytkownikami
+  // logowanie i poczta (linki do haseł) decydują, kto dostaje konto: tylko dla zarządzających użytkownikami
   const manageUsers = can("user.manage");
   const requested = params.get("tab");
-  const tab: Tab = TABS.includes(requested as Tab) && (requested !== "login" || manageUsers) ? (requested as Tab) : "general";
+  const tab: Tab = TABS.includes(requested as Tab) && ((requested !== "login" && requested !== "mail") || manageUsers) ? (requested as Tab) : "general";
   const tabs: TabItem<Tab>[] = [
     { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
     { value: "claude", label: t("settings.cli"), icon: Terminal },
     { value: "copilot", label: t("settings.copilot"), icon: Cpu },
     { value: "openai", label: t("settings.openai"), icon: Cloud },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
-    ...(manageUsers ? [{ value: "login" as const, label: t("settings.tab.login"), icon: LogIn }] : []),
+    ...(manageUsers
+      ? [
+          { value: "login" as const, label: t("settings.tab.login"), icon: LogIn },
+          { value: "mail" as const, label: t("settings.tab.mail"), icon: Mail },
+        ]
+      : []),
     { value: "system", label: t("settings.system"), icon: Server },
   ];
 
@@ -130,6 +136,8 @@ export function SettingsPage() {
       )}
 
       {tab === "login" && <DomainLoginCard authEnabled={user?.auth_enabled ?? false} />}
+
+      {tab === "mail" && <MailCard />}
 
       {tab === "claude" && <ClaudePane {...pane} />}
       {tab === "copilot" && <CopilotPane {...pane} />}

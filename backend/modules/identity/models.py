@@ -19,11 +19,16 @@ def new_id() -> str:
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (Index("ix_users_external_id", "external_id", unique=True),)
+    __table_args__ = (
+        Index("ix_users_external_id", "external_id", unique=True),
+        Index("ix_users_email", "email", unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    #: małymi literami; drugi sposób logowania obok ``username`` i adres na link do ustawienia hasła
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # konto techniczne widzi szczegóły techniczne błędów (``technical``)
     is_technical: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -38,7 +43,8 @@ class User(Base):
         Boolean, default=False, server_default=sa_false(), nullable=False
     )
 
-    #: ``local`` = hasło w XBPM; ``domain`` = hasło sprawdza IdP, konto powstało przy logowaniu (JIT)
+    #: ``local`` = hasło w XBPM; ``domain`` = tylko logowanie domenowe (konto JIT albo wymuszone przez administratora).
+    #: Konto lokalne z ``external_id`` może logować się obiema drogami.
     auth_source: Mapped[str] = mapped_column(
         String(8), default="local", server_default="local", nullable=False
     )
@@ -77,6 +83,19 @@ class AuthSession(Base):
     """Sesja logowania: w bazie tylko HMAC tokenu, nigdy sam token."""
 
     __tablename__ = "auth_sessions"
+
+    token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class PasswordToken(Base):
+    """Jednorazowy link do ustawienia hasła: w bazie tylko HMAC, sam token jest wyłącznie w wiadomości."""
+
+    __tablename__ = "password_tokens"
 
     token_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(

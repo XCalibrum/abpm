@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Alert, InputField } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -210,7 +211,7 @@ function WheelIcon({ spinning }: { spinning: boolean }) {
 
 /** Jedna strona logowania: wrak statku na dnie morza. Pola loginu i hasła to flagi na maszcie, ster loguje, a na rei siedzi ośmiornica.
  * Z `domain` hasło idzie do dostawcy tożsamości, a statek ma inne barwy i deskę z nazwą domeny. */
-function LoginScene({ domain, expired }: { domain?: string; expired: boolean }) {
+function LoginScene({ domain, expired, canReset }: { domain?: string; expired: boolean; canReset?: boolean }) {
   const t = useT();
   const titleId = useId();
   const { login } = useCurrentUser();
@@ -279,11 +280,18 @@ function LoginScene({ domain, expired }: { domain?: string; expired: boolean }) 
         <LoginOctopus mood={mood} className="absolute left-0 top-0 z-20 w-48" />
         <div className={cn("relative z-10 space-y-3 pl-[104px] pt-[112px]", oops && "login-shake")}>
           <div className="login-paper login-flag">
-            <InputField label={t("auth.username")} value={username} onChange={setUsername} autoComplete="username" required />
+            <InputField label={t(domain ? "auth.username" : "auth.username_or_email")} value={username} onChange={setUsername} autoComplete="username" required />
           </div>
           <div className="login-paper login-flag login-flag-2">
             <InputField label={t("auth.password")} value={password} onChange={setPassword} type="password" autoComplete="current-password" required />
           </div>
+          {canReset && (
+            <p className="text-right">
+              <Link to="/public/password" className="login-paper login-note inline-block text-xs text-text underline">
+                {t("auth.forgot")}
+              </Link>
+            </p>
+          )}
           {(expired || error) && (
             <div className="login-paper login-note space-y-2">
               {expired && <Alert>{t("auth.session_expired")}</Alert>}
@@ -328,6 +336,7 @@ export function LoginPage() {
   // undefined: jeszcze nie wiadomo, czy jest logowanie domenowe
   const [domain, setDomain] = useState<string | null | undefined>(undefined);
   const [page, setPage] = useState(readPage);
+  const [canReset, setCanReset] = useState(false);
   // W trakcie przejazdu animacje obu stron stoją (płyną tylko wspólne ryby), inaczej przejazd się tnie.
   const [sliding, setSliding] = useState(false);
 
@@ -338,8 +347,11 @@ export function LoginPage() {
   }, [sliding, page]);
 
   useEffect(() => {
-    api<{ domain?: string }>("/auth/status").then(
-      (r) => setDomain(r.domain ?? null),
+    api<{ domain?: string; password_reset?: boolean }>("/auth/status").then(
+      (r) => {
+        setDomain(r.domain ?? null);
+        setCanReset(!!r.password_reset);
+      },
       () => setDomain(null),
     );
   }, []);
@@ -365,7 +377,7 @@ export function LoginPage() {
       <FishSchool />
       <div className={cn("login-slider pointer-events-none flex min-h-screen", onDomain && "login-slider-domain")}>
         <div className="login-slide w-full shrink-0" data-active={!onDomain || undefined} data-testid="login-local">
-          <LoginScene expired={expired && !onDomain} />
+          <LoginScene expired={expired && !onDomain} canReset={canReset} />
         </div>
         {domain && (
           <div className="login-slide w-full shrink-0" data-active={onDomain || undefined} data-testid="login-domain">

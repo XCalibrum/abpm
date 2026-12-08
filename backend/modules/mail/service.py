@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Wysyłka poczty przez istniejące konto SMTP (XBPM nie jest serwerem poczty).
+
+Hasło do skrzynki idzie tylko po zweryfikowanym TLS; bez szyfrowania wolno łączyć się wyłącznie z serwerem na tej
+samej maszynie. Adres serwera przechodzi tę samą kontrolę co inne połączenia wychodzące (metadane chmury i
+link-local zablokowane), a połączenie idzie pod sprawdzony adres IP.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import re
+import smtplib
+import socket
+import ssl
+from dataclasses import dataclass, replace
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
+from typing import Any
+from urllib.parse import urlsplit
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import crypto
+from app.core.db import utcnow
+from app.core.errors import DomainError
+from app.core.outbound import OutboundDenied, OutboundPolicy
+from modules.mail.models import MailSettings
+
+ROW_ID = "default"
+TIMEOUT = 20.0
+SECURITY = ("starttls", "ssl", "none")
+TEXT_KEYS = ("host", "username", "from_address", "from_name", "app_url", "ca_cert")
+_SECRET_CONTEXT = "mail_settings"  # noqa: S105
+_ADDRESS = re.compile(
+    r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+"
+)
+_HOST = re.compile(r"[A-Za-z0-9._:-]+")
+
+
+def _invalid(reason: str) -> DomainError:
+    return DomainError("mail.bad_config", reason, status_code=422)
+
+
+def normalize_address(value: str) -> str:
+    """Adres e-mail małymi literami; ``mail.bad_address``, gdy to nie jest pojedynczy adres."""
+    address = value.strip().lower()
+    if len(address) > 254 or not _ADDRESS.fullmatch(address):
+        raise DomainError("mail.bad_address", "Podaj poprawny adres e-mail.", status_code=422)
+    return address
+
+
+@dataclass(frozen=True)
+class MailConfig:
+    host: str = ""
+    port: int = 587
+    security: str = "starttls"
+    username: str = ""
+    password: str = ""
+    from_address: str = ""
+    from_name: str = ""
+    app_url: str = ""
+    ca_cert: str = ""
+    self_reset: bool = False
+
+    @property
+    def can_send(self) -> bool:
+        return bool(self.host and self.from_address)
+
+    @property
+    def can_send_links(self) -> bool:
+        """Link w wiadomości buduje się z adresu aplikacji z konfiguracji, nigdy z nagłówka żądania."""
+        return self.can_send and bool(self.app_url)
+
+
+async def get_row(s: AsyncSession) -> MailSettings | None:
+    return await s.get(MailSettings, ROW_ID)
+
+
+def _config(row: MailSettings | None) -> MailConfig:
+    if row is None:
+        return MailConfig()
+    data = row.config
+    password = crypto.unseal(row.secret, _SECRET_CONTEXT) if row.secret else ""
+    return MailConfig(
+        **{k: str(data.get(k, "")) for k in TEXT_KEYS},
+        port=int(data.get("port", 587)),
+        security=str(data.get("security", "starttls")),
+        self_reset=bool(data.get("self_reset", False)),
+        password=str(password or ""),
+    )
+
+
+async def load(s: AsyncSession) -> MailConfig:
+    return _config(await get_row(s))
+
+
+def to_dict(row: MailSettings | None) -> dict[str, Any]:
+    """Bez hasła: API mówi tylko, czy jest ustawione."""
+    cfg = _config(row)
+    return {
+        **{k: getattr(cfg, k) for k in TEXT_KEYS},
+        "port": cfg.port,
+        "security": cfg.security,
+        "self_reset": cfg.self_reset,
+        "has_password": bool(row and row.secret),
+        "can_send": cfg.can_send,
+        "can_send_links": cfg.can_send_links,
+    }
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _tls(ca_cert: str) -> ssl.SSLContext:
+    try:
+        return ssl.create_default_context(cadata=ca_cert or None)
+    except (ssl.SSLError, ValueError) as exc:
+        raise _invalid("Certyfikat CA musi być w formacie PEM.") from exc
+
+
+def _validate(cfg: MailConfig) -> None:
+    """Sprawdza to, co wpisano. Pola mogą być jeszcze puste (formularz zapisuje po jednym)."""
+    # jeden dwukropek to dopisany port, kilka to adres IPv6
+    if cfg.host and (not _HOST.fullmatch(cfg.host) or cfg.host.count(":") == 1):
+        raise _invalid("Podaj sam adres serwera, np. smtp.firma.pl (port jest w osobnym polu).")
+    if cfg.security not in SECURITY:
+        raise _invalid("Nieznany rodzaj szyfrowania.")
+    if cfg.security == "none" and cfg.host and not _is_loopback(cfg.host):
+        raise _invalid("Bez szyfrowania można łączyć się tylko z serwerem na tej samej maszynie.")
+    if not 1 <= cfg.port <= 65535:
+        raise _invalid("Port musi być liczbą od 1 do 65535.")
+    if cfg.from_address:
+        normalize_address(cfg.from_address)
+    if any(c in cfg.from_name for c in "\r\n"):
+        raise _invalid("Nazwa nadawcy musi być w jednej linii.")
+    if cfg.app_url:
+        url = urlsplit(cfg.app_url)
+        if url.scheme not in ("http", "https") or not url.hostname or url.username:
+            raise _invalid("Podaj adres aplikacji, np. https://xbpm.firma.pl.")
+        if url.query or url.fragment:
+            raise _invalid("Adres aplikacji nie może zawierać znaków ? ani #.")
+        if url.scheme == "http" and not _is_loopback(url.hostname):
+            raise _invalid("Adres aplikacji musi zaczynać się od https://.")
+    _tls(cfg.ca_cert)
+
+
+async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[MailSettings, list[str]]:
+    """Zapis częściowy. ``password`` pusty usuwa hasło."""
+    row = await get_row(s)
+    if row is None:
+        row = MailSettings(id=ROW_ID, config={})
+        s.add(row)
+    before = to_dict(row)
+    config = dict(row.config)
+    for key in TEXT_KEYS:
+        if key in changes:
+            config[key] = str(changes[key]).strip()
+    if "app_url" in changes:
+        config["app_url"] = str(config["app_url"]).rstrip("/")
+    for key in ("port", "security", "self_reset"):
+        if key in changes:
+            config[key] = changes[key]
+    # hasło należy do konkretnej skrzynki na konkretnym serwerze: po ich zmianie nie wolno go wysłać gdzie indziej
+    moved = any(config.get(k, "") != before[k] for k in ("host", "username"))
+    moved = moved or any(config.get(k, before[k]) != before[k] for k in ("port", "security"))
+    if "ca_cert" in changes and config.get("ca_cert", "") != before["ca_cert"]:
+        moved = True
+    if row.secret and moved:
+        row.secret = None
+    row.config = config
+    if "password" in changes:
+        password = str(changes["password"])
+        row.secret = crypto.seal(password, _SECRET_CONTEXT) if password else None
+    _validate(_config(row))
+    row.updated_at = utcnow()
+    await s.flush()
+    after = to_dict(row)
+    changed = [k for k in after if after[k] != before[k]]
+    if "password" in changes:
+        changed.append("password")
+    return row, changed
+
+
+class _Plain(smtplib.SMTP):
+    """Łączy się ze sprawdzonym adresem IP, a nazwa serwera zostaje dla TLS."""
+
+    def __init__(self, host: str, address: str) -> None:
+        super().__init__(timeout=TIMEOUT)
+        self._host = host
+        self.address = address
+
+    def _get_socket(self, host: str, port: int, timeout: float) -> socket.socket:
+        return socket.create_connection((self.address, port), timeout)
+
+
+class _Implicit(_Plain):
+    def __init__(self, host: str, address: str, context: ssl.SSLContext) -> None:
+        super().__init__(host, address)
+        self.context = context
+
+    def _get_socket(self, host: str, port: int, timeout: float) -> socket.socket:
+        raw = super()._get_socket(host, port, timeout)
+        return self.context.wrap_socket(raw, server_hostname=self._host)
+
+
+def _deliver(cfg: MailConfig, address: str, message: EmailMessage) -> None:
+    context = _tls(cfg.ca_cert)
+    client = (
+        _Implicit(cfg.host, address, context)
+        if cfg.security == "ssl"
+        else _Plain(cfg.host, address)
+    )
+    try:
+        code, reply = client.connect(cfg.host, cfg.port)
+        if code != 220:
+            raise smtplib.SMTPConnectError(code, reply)
+        if cfg.security == "starttls":
+            client.starttls(
+                context=context
+            )  # bez STARTTLS po stronie serwera: błąd, nie jawny tekst
+        if cfg.username:
+            client.login(cfg.username, cfg.password)
+        client.send_message(message)
+    finally:
+        client.close()
+
+
+def _failed(reason: str, exc: Exception) -> DomainError:
+    return DomainError(
+        "mail.send_failed",
+        f"Nie udało się wysłać wiadomości. {reason}",
+        technical=f"{type(exc).__name__}: {exc}"[:300],
+        status_code=502,
+    )
+
+
+async def send(cfg: MailConfig, policy: OutboundPolicy, to: str, subject: str, body: str) -> None:
+    """Wysyła wiadomość tekstową. Błędy serwera pocztowego → ``mail.send_failed`` (502)."""
+    if not cfg.can_send:
+        raise _invalid("Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.")
+    _validate(cfg)
+    message = EmailMessage()
+    message["From"] = formataddr((cfg.from_name, cfg.from_address))
+    message["To"] = normalize_address(to)
+    message["Subject"] = subject
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid(domain=cfg.from_address.rsplit("@", 1)[-1])
+    message["Auto-Submitted"] = "auto-generated"
+    message.set_content(body)
+    try:
+        allowed = replace(policy, allow_private=True, allow_loopback=True)
+        netloc = f"[{cfg.host}]" if ":" in cfg.host else cfg.host
+        addresses = await allowed.aresolve(f"https://{netloc}:{cfg.port}")
+        async with asyncio.timeout(TIMEOUT * 2):
+            await asyncio.to_thread(_deliver, cfg, addresses[0] if addresses else cfg.host, message)
+    except OutboundDenied as exc:
+        raise _failed(exc.message, exc) from exc
+    except smtplib.SMTPAuthenticationError as exc:
+        raise _failed("Serwer odrzucił login lub hasło do skrzynki.", exc) from exc
+    except ssl.SSLCertVerificationError as exc:
+        raise _failed("Certyfikat serwera pocztowego nie jest zaufany.", exc) from exc
+    except smtplib.SMTPNotSupportedError as exc:
+        raise _failed(
+            "Serwer nie obsługuje wybranego szyfrowania albo logowania. Sprawdź port i szyfrowanie.",
+            exc,
+        ) from exc
+    except (smtplib.SMTPSenderRefused, smtplib.SMTPRecipientsRefused) as exc:
+        raise _failed("Serwer odrzucił adres nadawcy albo odbiorcy.", exc) from exc
+    except (smtplib.SMTPException, OSError, TimeoutError, ValueError) as exc:
+        raise _failed("Sprawdź adres serwera, port i szyfrowanie.", exc) from exc

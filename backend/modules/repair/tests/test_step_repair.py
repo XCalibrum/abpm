@@ -187,15 +187,15 @@ async def test_executor_sees_resume_task_but_not_other_users_secrets(
     assert (await _task(client))["kind"] == "repair"
 
 
-async def test_runs_list_can_filter_runs_waiting_for_repair_decision(client, container, agent_reply):
+async def test_runs_list_can_filter_runs_waiting_for_repair_decision(
+    client, container, agent_reply
+):
     _oid, hook = await _setup(client)
     agent_reply(lambda p: "{}")
     run_id = await _failed_run(client, container, hook, {"o": {"id": "5"}})
     waiting = (await client.get("/api/process-runs?repair=true")).json()
     assert [r["id"] for r in waiting["items"]] == [run_id] and waiting["total"] == 1
     task = await _task(client)
-    await client.post(
-        f"/api/tasks/{task['id']}/complete", json={"decision": "reject", "text": "x"}
-    )
+    await client.post(f"/api/tasks/{task['id']}/complete", json={"decision": "reject", "text": "x"})
     await asyncio.sleep(0.2)
     assert (await client.get("/api/process-runs?repair=true")).json()["items"] == []

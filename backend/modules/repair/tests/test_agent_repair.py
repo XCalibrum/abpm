@@ -45,7 +45,9 @@ async def test_agent_changes_draft_and_user_approves_the_difference_separately(
 ):
     oid, hook = await _step_setup(client, "input:o.idd")
     agent_reply(lambda p: ESCALATE)
-    agent = (await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})).json()
+    agent = (
+        await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})
+    ).json()
     await _agent_setting(client, agent["id"])
     prompts: list[str] = []
 
@@ -62,7 +64,8 @@ async def test_agent_changes_draft_and_user_approves_the_difference_separately(
     assert "Zlec" in first["body"] or "zlec" in first["body"]
 
     ok = await client.post(
-        f"/api/tasks/{first['id']}/complete", json={"decision": "approve", "values": {"mode": "agent"}}
+        f"/api/tasks/{first['id']}/complete",
+        json={"decision": "approve", "values": {"mode": "agent"}},
     )
     assert ok.status_code == 200, ok.text
     await asyncio.sleep(0.4)
@@ -93,7 +96,9 @@ async def test_agent_changes_draft_and_user_approves_the_difference_separately(
 async def test_agent_that_changes_nothing_leaves_no_second_task(client, container, agent_reply):
     _oid, hook = await _step_setup(client, "input:o.idd")
     agent_reply(lambda p: ESCALATE)
-    agent = (await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})).json()
+    agent = (
+        await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})
+    ).json()
     await _agent_setting(client, agent["id"])
 
     async def lazy(agent_id: str, prompt: str, owner_id: str, key: str) -> tuple[bool, str]:
@@ -103,7 +108,8 @@ async def test_agent_that_changes_nothing_leaves_no_second_task(client, containe
     await _fail_step(client, container, hook)
     [first] = await _tasks(client, "repair_process")
     await client.post(
-        f"/api/tasks/{first['id']}/complete", json={"decision": "approve", "values": {"mode": "agent"}}
+        f"/api/tasks/{first['id']}/complete",
+        json={"decision": "approve", "values": {"mode": "agent"}},
     )
     await asyncio.sleep(0.4)
     await container.repair.wait()
@@ -116,7 +122,9 @@ async def test_known_patch_and_agent_are_not_mixed_up(client, container, agent_r
     """Gdy asystent umie poprawić sam (``process_patch``), zadanie ma zwykłe tryby, a nie zlecenie agentowi."""
     _oid, hook = await _step_setup(client, "input:o.idd")
     agent_reply(lambda p: FIX)
-    agent = (await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})).json()
+    agent = (
+        await client.post("/api/agents", json={"name": "Architekt", "role": "Architekt"})
+    ).json()
     await _agent_setting(client, agent["id"])
     await _fail_step(client, container, hook)
     [task] = await _tasks(client, "repair_process")

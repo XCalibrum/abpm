@@ -40,6 +40,7 @@ async def db(tmp_path: Path) -> AsyncIterator[Database]:
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
+        _env_file=None,  # lokalny .env programisty nie może zmieniać wyniku testów
         env="test",
         database_url=PG_URL or f"sqlite+aiosqlite:///{(tmp_path / 'app.db').as_posix()}",
         data_dir=str(tmp_path / "var"),

@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
-from sqlalchemy import column, delete, event, func, literal_column, or_, select, table
+from sqlalchemy import Select, column, delete, event, func, literal_column, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import filter_expr
@@ -812,6 +812,18 @@ class Engine:
         return rec
 
     @staticmethod
+    async def _still_open(s: AsyncSession, run: ProcessRun, rec: StepRun) -> bool:
+        """Czy przebieg nadal trwa po pytaniu do AI (w tym czasie ktoś mógł go anulować)."""
+        await s.refresh(run)
+        if run.status in OPEN_STATUSES:
+            return True
+        await s.refresh(rec)
+        if rec.status == "running":
+            Engine._end_rec(rec, "failed", note=run.error or MESSAGES["cancelled"])
+        await s.commit()
+        return False
+
+    @staticmethod
     def _end_rec(
         rec: StepRun, status: str, output: str | None = None, note: str | None = None
     ) -> None:
@@ -1381,6 +1393,8 @@ class Engine:
             except DomainError as exc:
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, exc.message)
+            if not await self._still_open(s, run, rec):
+                return False
             task = await human.create(
                 s,
                 owner_id=run.owner_id,
@@ -1534,6 +1548,7 @@ class Engine:
             if (
                 f.type == "info"
             ):  # tekst informacyjny „wygenerowany przez AI”: prompt to wymaganie dla AI
+                await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
                 answer = await self.runs.complete(
                     "Na podstawie wyników poprzednich kroków napisz krótką treść informacyjną dla człowieka "
                     "(Markdown, bez wstępu). Gdy nie masz podstaw, odpowiedz dokładnie: BRAK."
@@ -1591,6 +1606,7 @@ class Engine:
                     if f.options
                     else ""
                 )
+                await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
                 answer = await self.runs.complete(
                     "Na podstawie wyników poprzednich kroków podaj wartość pola formularza. Odpowiedz samą "
                     f"wartością; gdy nie masz pewności, odpowiedz dokładnie: BRAK.\nPole: {f.label}{hint}{options}"
@@ -1622,8 +1638,11 @@ class Engine:
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             rec = await self._record(s, run, step)
+            first_rec = rec.id
             try:
                 values, _undecided = await self._populate(s, run.id, st, step)
+                if not await self._still_open(s, run, rec):
+                    return False
                 subject, status, search = await self._publish_meta(s, st, step)
                 if not status:
                     status = _status_from_form(step, values)
@@ -1657,7 +1676,7 @@ class Engine:
                 return True
         async with self.sessionmaker() as s:
             run, _spec, _st = await self._load(s, run_id)
-            rec = await self._record(s, run, step)
+            rec = await s.get(StepRun, first_rec) or await self._record(s, run, step)
             await s.commit()
             rec_id = rec.id
         return await self._fail_step(run_id, rec_id, step, failure)
@@ -1759,6 +1778,8 @@ class Engine:
             except _TableError as exc:
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, str(exc))
+            if not await self._still_open(s, run, rec):
+                return False
             task = await human.create(
                 s,
                 owner_id=run.owner_id,
@@ -1854,6 +1875,7 @@ class Engine:
             f"Polecenie: {step.param_prompt.strip() or 'uzupełnij parametry według wskazówek'}\n\n"
             "Dane z przebiegu:\n" + "\n\n".join(context)[:12000]
         )
+        await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
         answer = await self.runs.complete(
             prompt, timeout=90.0, purpose="process", context_ref=run.id
         )
@@ -1939,6 +1961,8 @@ class Engine:
                 lines.append("Dane zdarzenia:\n\n" + body[: structured_limits.EVENT_TEXT])
             try:
                 values = await self._subprocess_values(s, run, spec, st, step, lines)
+                if not await self._still_open(s, run, rec):
+                    return False
                 child = await self._create(
                     s,
                     system_actor(run.owner_id),
@@ -2267,7 +2291,7 @@ async def list_runs(
     if statuses:
         where.append(ProcessRun.status.in_(statuses))
     if repair:  # czekają na decyzję asystenta napraw (tabela modułu A26, bez importu modułu)
-        waiting = (
+        waiting: Select[Any] = (
             select(literal_column("run_id"))
             .select_from(table("repair_cases"))
             .where(column("status").in_(("analysing", "awaiting")), column("kind") == "step")

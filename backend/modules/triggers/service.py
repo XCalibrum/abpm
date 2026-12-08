@@ -17,7 +17,7 @@ import secrets
 import ssl
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import delete, func, select, type_coerce, update
 from sqlalchemy.exc import IntegrityError
@@ -910,7 +910,7 @@ def event_params(spec: ProcessSpec, payload: dict[str, Any]) -> dict[str, Any]:
                     if isinstance(cols, dict)
                     else {}
                 )
-                found = _map_rows(found, fields[key], explicit)
+                found = _map_rows(cast("list[dict[str, Any]]", found), fields[key], explicit)
                 if not found:
                     continue
             if found is not _MISSING:

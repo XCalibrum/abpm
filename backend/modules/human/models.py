@@ -79,7 +79,9 @@ class TaskResult(Owned, Base):
     #: małe litery: numer zamówienia, numer firmy, CreditRequestNo itd. do wyszukiwania
     search_text: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     #: opis od AI: tytuł rozpoznawczy, krótki opis i najważniejsze informacje (``[{label, value}]``), do listy wyników
-    headline: Mapped[str] = mapped_column(String(200), default="", server_default="", nullable=False)
+    headline: Mapped[str] = mapped_column(
+        String(200), default="", server_default="", nullable=False
+    )
     summary: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     highlights: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False

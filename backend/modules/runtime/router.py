@@ -273,7 +273,10 @@ async def activity(
     for agent_id in {r.agent_id for r in runs}:
         try:
             agent = await agents.get_for(s, me, agent_id)
-            names[agent_id] = (agent.name, str((agent.spec.get("avatar") or {}).get("color", "blue")))
+            names[agent_id] = (
+                agent.name,
+                str((agent.spec.get("avatar") or {}).get("color", "blue")),
+            )
         except DomainError:
             names[agent_id] = (None, "blue")
 

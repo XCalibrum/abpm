@@ -1943,3 +1943,30 @@ async def test_review_const_table_shows_rows_from_definition(client, container, 
     await _start(client, container, pid)
     task = await _open_task(client, "review")
     assert task["prefill"]["slownik"] == table["rows"]
+
+
+async def test_cancel_during_ai_fill_keeps_run_cancelled(client, container, agent_reply):
+    """AI wypełnia pole bez otwartej transakcji, więc anulowanie przechodzi i nie zostaje nadpisane."""
+    fake = agent_reply(lambda p: "Dane")
+    agent = await _agent(client, "Analityk")
+    field = {"label": "Kategoria", "type": "text", "ai": True, "source": "step", "step": "zbierz"}
+    pid = await _review_process(client, agent, [field])
+    asked, release = asyncio.Event(), asyncio.Event()
+    run_inner = fake.run
+
+    async def slow(spec, on_event, cancel):
+        if "Pole: Kategoria" in spec.prompt:
+            asked.set()
+            await release.wait()
+        return await run_inner(spec, on_event, cancel)
+
+    fake.run = slow
+    r = await client.post("/api/process-runs", json={"process_id": pid, "input": ""})
+    run_id = r.json()["id"]
+    await asyncio.wait_for(asked.wait(), 20)
+    cancelled = await asyncio.wait_for(client.post(f"/api/process-runs/{run_id}/cancel"), 10)
+    assert cancelled.status_code == 200, cancelled.text
+    release.set()
+    await container.engine.wait(run_id)
+    assert (await _run(client, run_id))["status"] == "cancelled"
+    assert (await client.get("/api/tasks")).json()["items"] == []

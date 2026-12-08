@@ -47,7 +47,9 @@ class AgentRun(Owned, Base):
     resumed: Mapped[bool] = mapped_column(default=False, nullable=False)
     runtime: Mapped[str] = mapped_column(String(32), default="claude-cli", nullable=False)
     #: po co powstał: agent (ręcznie) | process | chat | repair | delegation
-    kind: Mapped[str] = mapped_column(String(16), default="agent", server_default="agent", nullable=False)
+    kind: Mapped[str] = mapped_column(
+        String(16), default="agent", server_default="agent", nullable=False
+    )
     #: przebieg procesu (dla ``process``), do którego należy praca agenta
     context_ref: Mapped[str | None] = mapped_column(String(36))
     runtime_version: Mapped[str | None] = mapped_column(String(40))

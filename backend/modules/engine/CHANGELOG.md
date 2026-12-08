@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.36.1 — 2026-12-08
+- Pytania do AI (pola formularza, treści informacyjne, parametry podprocesu) idą bez otwartej transakcji. Wcześniej SQLite stał zablokowany do zapisu, każde pytanie czekało 30 s na wpis w dzienniku i go gubiło, a anulowanie przebiegu nie przechodziło. Przebieg anulowany w trakcie pytania zostaje anulowany.
+
 ## 0.36.0 — 2026-12-07
 - Rekordy elementów „Obiekt” dla instancji (warunki albo krok odczytu), poprawki i audyt osobno dla każdego elementu. Pusta wartość warunku zatrzymuje krok.
 

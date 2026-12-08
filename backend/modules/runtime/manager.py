@@ -315,7 +315,9 @@ class RunManager:
         text = ""
         if outcome.status == "succeeded" and outcome.result:
             text = str(outcome.result.get("result") or "").strip()
-        status = "succeeded" if text else ("cancelled" if outcome.status == "cancelled" else "failed")
+        status = (
+            "succeeded" if text else ("cancelled" if outcome.status == "cancelled" else "failed")
+        )
         await self._record_call(kind, owner_id, context_ref, status, runtime, model, started)
         return text
 

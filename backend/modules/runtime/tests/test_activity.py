@@ -123,13 +123,23 @@ async def test_activity_of_unknown_agent_is_404(client):
 async def test_activity_feed_merges_runs_and_short_calls_with_filters(client, container):
     from modules.runtime import AiCall
 
-    agent = (await client.post("/api/agents", json={"name": "Dziennik", "role": "Analityk"})).json()["id"]
+    agent = (
+        await client.post("/api/agents", json={"name": "Dziennik", "role": "Analityk"})
+    ).json()["id"]
     async with container.db.sessionmaker() as s:
         owner = (await identity.resolve_principal(s)).user_id
     await _run(container, agent, owner, "succeeded", age=timedelta(minutes=5), took=4)
     await _run(container, agent, owner, "failed", age=timedelta(minutes=3), took=2)
     async with container.db.sessionmaker() as s:
-        s.add(AiCall(kind="text_assist", owner_id=owner, status="succeeded", runtime="claude-cli", duration_ms=900))
+        s.add(
+            AiCall(
+                kind="text_assist",
+                owner_id=owner,
+                status="succeeded",
+                runtime="claude-cli",
+                duration_ms=900,
+            )
+        )
         await s.commit()
     out = (await client.get("/api/runs/activity")).json()
     assert out["total"] == 3
@@ -152,13 +162,19 @@ async def test_complete_leaves_a_trace_in_the_activity_feed(client, container):
     await runs.complete("Powiedz cześć", kind="text_assist", owner_id=None)
     async with container.db.sessionmaker() as s:
         rows = list(await s.scalars(select(AiCall)))
-    assert len(rows) == 1 and rows[0].kind == "text_assist" and rows[0].status in ("succeeded", "failed")
+    assert (
+        len(rows) == 1
+        and rows[0].kind == "text_assist"
+        and rows[0].status in ("succeeded", "failed")
+    )
 
 
 async def test_activity_feed_names_the_process_of_a_step(client, container):
     from sqlalchemy import text
 
-    agent = (await client.post("/api/agents", json={"name": "Krok", "role": "Analityk"})).json()["id"]
+    agent = (await client.post("/api/agents", json={"name": "Krok", "role": "Analityk"})).json()[
+        "id"
+    ]
     async with container.db.sessionmaker() as s:
         owner = (await identity.resolve_principal(s)).user_id
         s.add(

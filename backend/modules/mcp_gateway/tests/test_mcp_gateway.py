@@ -447,7 +447,9 @@ async def test_grant_carries_initiator_user_id(container):
 def test_auth_error_names_status_headers_and_challenge() -> None:
     from modules.mcp_gateway import external
 
-    resp = httpx.Response(401, headers={"WWW-Authenticate": 'Bearer realm="X"'}, text="brak dostępu")
+    resp = httpx.Response(
+        401, headers={"WWW-Authenticate": 'Bearer realm="X"'}, text="brak dostępu"
+    )
     msg = external._auth_message(resp, {"X-Prefix": "tajne"}, "initialize")
     assert "kod 401" in msg and "initialize" in msg and "X-Prefix" in msg
     assert "tajne" not in msg and 'Bearer realm="X"' in msg and "brak dostępu" in msg

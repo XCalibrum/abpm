@@ -26,7 +26,12 @@ async def list_cases(
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
-    return {"items": [service.to_dict(x) for x in await c.repair.list(s, open_only=not all, run_id=run_id, no_run=no_run)]}
+    return {
+        "items": [
+            service.to_dict(x)
+            for x in await c.repair.list(s, open_only=not all, run_id=run_id, no_run=no_run)
+        ]
+    }
 
 
 @router.get("/cases/{case_id}")

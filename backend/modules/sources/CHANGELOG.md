@@ -18,7 +18,7 @@
 - Odbiorcy treści z rolami użytkownika, `GET /api/knowledge-options`.
 
 ## 0.3.0 (2026-12-07)
-- Dostęp przez serwer MCP: przepis na pobieranie układa agent systemowy (model proponuje wywołania, ABPM je wykonuje na wskazanych narzędziach odczytu), na co dzień przepis działa bez modelu. `POST /api/knowledge/{id}/recipe`.
+- Dostęp przez serwer MCP: przepis na pobieranie układa agent systemowy (model proponuje wywołania, XBPM je wykonuje na wskazanych narzędziach odczytu), na co dzień przepis działa bez modelu. `POST /api/knowledge/{id}/recipe`.
 
 ## 0.2.0 (2026-12-07)
 - Konektor `confluence` (REST): Cloud i Data Center, linki do stron z podstronami, wersje, pomijanie stron z ograniczeniami (także odziedziczonymi), odnośniki do sekcji.

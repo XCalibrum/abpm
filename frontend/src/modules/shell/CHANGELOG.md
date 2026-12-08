@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.14.0 (2026-12-08)
+- Znak Calibrum zamiast głowy robota (menu i ikona karty), nazwa produktu w aplikacji: XBPM.
+
 ## 0.13.0 — 2026-12-07
 - Ekran logowania: każde błędne hasło topi statek. Sylwetka żaglowca pojawia się nad ekranem, przechyla się i powoli tonie za dnem (animacja `login-sink`, pozycja i tempo deterministyczne dla każdej próby). Jednocześnie tonie co najwyżej kilka statków, najstarsy rozpuszcza się w ciemności po skonczeniu animacji.
 

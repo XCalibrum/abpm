@@ -1,9 +1,9 @@
 # Komponenty firm trzecich / Third-party notices
 
-ABPM korzysta z poniższych bibliotek na ich własnych licencjach. Pełne teksty licencji są częścią
+XBPM korzysta z poniższych bibliotek na ich własnych licencjach. Pełne teksty licencji są częścią
 każdej paczki. Plik generuje `scripts/licenses.py`.
 
-Claude CLI i OpenHands SDK nie są dołączane do ABPM, instaluje się je osobno.
+Claude CLI i OpenHands SDK nie są dołączane do XBPM, instaluje się je osobno.
 
 ## Backend (Python)
 

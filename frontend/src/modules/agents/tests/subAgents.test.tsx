@@ -166,8 +166,8 @@ describe("Sub-agenci", () => {
   });
 });
 
-describe("Dane z ABPM", () => {
-  it("skill: przełącznik włącza dane z ABPM, wybrane obiekty zapisują się w skillu", async () => {
+describe("Dane z XBPM", () => {
+  it("skill: przełącznik włącza dane z XBPM, wybrane obiekty zapisują się w skillu", async () => {
     const calls = mockApi(
       base({
         "GET /objects?limit=6": () => ({ json: { items: [{ id: "o1", name: "Klient" }, { id: "o2", name: "Zamówienie" }], total: 2 } }),
@@ -179,7 +179,7 @@ describe("Dane z ABPM", () => {
     );
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/skills/new" });
-    const card = await screen.findByRole("region", { name: "Dane z ABPM" });
+    const card = await screen.findByRole("region", { name: "Dane z XBPM" });
     await user.click(within(card).getByRole("switch", { name: "Agent szuka w danych obiektów" }));
     await user.click(within(card).getByRole("radio", { name: "Wybrane obiekty" }));
     await user.click(await within(card).findByRole("switch", { name: /Klient/ }));
@@ -188,10 +188,10 @@ describe("Dane z ABPM", () => {
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { abpm_data: unknown })?.abpm_data).toEqual({ enabled: true, objects: ["o1"] }));
   });
 
-  it("agent nie ma karty Dane z ABPM", async () => {
+  it("agent nie ma karty Dane z XBPM", async () => {
     mockApi(base({ "GET /agents/a1": () => ({ json: detail("a1", "Szef") }), "GET /agents/a1/activity": () => activity(0), "GET /agents?limit=200": () => ({ json: { items: [] } }) }));
     renderApp(<App />, { route: "/agents/a1" });
     await screen.findByRole("region", { name: "Sub-agenci" });
-    expect(screen.queryByRole("region", { name: "Dane z ABPM" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Dane z XBPM" })).not.toBeInTheDocument();
   });
 });

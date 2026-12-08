@@ -1,4 +1,4 @@
-# Regulamin portalu zgłoszeń ABPM
+# Regulamin portalu zgłoszeń XBPM
 
 Wersja 1.0 z dnia [DATA]
 
@@ -13,9 +13,9 @@ e-mail office@calibrum.pl (Usługodawca).
 ## § 2. Usługi
 
 1. Portal udostępnia nieodpłatnie:
-   1. informacje o ABPM i zasadach licencjonowania,
-   2. formularz zgłoszenia korzystania komercyjnego z ABPM (Formularz).
-2. Wysłanie Formularza jest ofertą zawarcia umowy na warunkach [Licencji Komercyjnej ABPM](LICENCJA-KOMERCYJNA.md).
+   1. informacje o XBPM i zasadach licencjonowania,
+   2. formularz zgłoszenia korzystania komercyjnego z XBPM (Formularz).
+2. Wysłanie Formularza jest ofertą zawarcia umowy na warunkach [Licencji Komercyjnej XBPM](LICENCJA-KOMERCYJNA.md).
    Umowa licencyjna zostaje zawarta zgodnie z jej § 4.
 3. Portal nie wymaga zakładania konta.
 

@@ -14,7 +14,7 @@ interface IndexStatus {
 }
 
 /**
- * „Dane z ABPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach) i stan indeksu
+ * „Dane z XBPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach) i stan indeksu
  * rekordów obiektów (liczba rekordów, wpisów z wektorem, ostatnia zmiana, przebudowa).
  */
 export function AbpmDataCard({ model, error, onModel }: { model: string; error?: string | null; onModel: (v: string) => void }) {

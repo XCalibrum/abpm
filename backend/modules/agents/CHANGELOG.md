@@ -11,10 +11,10 @@
 - Źródło wiedzy: nowy rodzaj `confluence` i `config` (częstotliwość sprawdzania, odbiorcy, serwer MCP), migracja `0059`. `ResolvedAgentSpec.knowledge_ids`. Katalog o zawężonych odbiorcach nie trafia do agenta jako pliki.
 
 ## 0.12.0 — 2026-12-02
-- „Dane z ABPM” (`abpm_data`) należą do skilla (`SkillIn.abpm_data`, kolumna `library_skills.abpm_data`, migracja 0056). Agent dostaje je z sumy swoich skilli (`resolve`: skill bez wskazanych obiektów daje wszystkie). Pole na agencie jest odrzucane, gdy włączone, a migracja tworzy skill „<agent>: dane z ABPM” i dopina go agentowi.
+- „Dane z XBPM” (`abpm_data`) należą do skilla (`SkillIn.abpm_data`, kolumna `library_skills.abpm_data`, migracja 0056). Agent dostaje je z sumy swoich skilli (`resolve`: skill bez wskazanych obiektów daje wszystkie). Pole na agencie jest odrzucane, gdy włączone, a migracja tworzy skill „<agent>: dane z XBPM” i dopina go agentowi.
 
 ## 0.11.0 — 2026-12-01
-- Narzędzia wbudowane (`builtin_tools`) i Budowanie w ABPM (`builder`) należą do skilla (`SkillIn`, kolumny `library_skills.builtin_tools` i `builder`, migracja 0052). Agent ma tylko skille: niepuste pola na agencie są odrzucane czytelnym komunikatem, puste ze starych zapisów są pomijane. Migracja tworzy skill „<agent>: narzędzia wbudowane i budowanie” i dopina go agentowi (child dziedziczy jak w 0037).
+- Narzędzia wbudowane (`builtin_tools`) i Budowanie w XBPM (`builder`) należą do skilla (`SkillIn`, kolumny `library_skills.builtin_tools` i `builder`, migracja 0052). Agent ma tylko skille: niepuste pola na agencie są odrzucane czytelnym komunikatem, puste ze starych zapisów są pomijane. Migracja tworzy skill „<agent>: narzędzia wbudowane i budowanie” i dopina go agentowi (child dziedziczy jak w 0037).
 - `resolve(s, spec) -> ResolvedAgentSpec`: konfiguracja z sumą grup i zakresów ze skilli (przebieg, Budowniczy), nigdy nie zapisywana. `allowed_builtin_tools()` jest na `ResolvedAgentSpec`.
 - Uprawnienia: zakres budowania w skillu wymaga uprawnienia twórcy (nowe zakresy, `agents.builder_forbidden`). Dodanie agentowi skilla z zakresem, do którego nie masz uprawnień, też jest odrzucane (ścieżka `skills.N`).
 - Szczegóły agenta: `effective_builtin` i `effective_builder` (`{key, via}`), `tool_count` liczy grupy wbudowane ze skilli. `builtin_tools` nie jest już nadpisywalne w childach.

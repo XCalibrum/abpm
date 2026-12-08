@@ -5,7 +5,7 @@ Uruchamiany Pythonem z ``backend/.venv-openhands`` (nie importuje nic z ``app`` 
 
     python worker.py <plik-zadania.json>   # prompt na stdin
 
-Plik zadania (``<data_dir>/run-secrets/``, poza katalogiem roboczym, usuwany przez ABPM po przebiegu)::
+Plik zadania (``<data_dir>/run-secrets/``, poza katalogiem roboczym, usuwany przez XBPM po przebiegu)::
 
     {"model": "qwen3", "base_url": "http://localhost:11434/v1", "api_key": "...",
      "system_prompt": "...", "workdir": "...", "add_dirs": ["..."],
@@ -15,11 +15,11 @@ Plik zadania (``<data_dir>/run-secrets/``, poza katalogiem roboczym, usuwany prz
      "allowed_tools": ["mcp__abpm__x", ...], "session_id": "<uuid>", "resume": false,
      "sessions_dir": "...", "max_iterations": 50, "stream": true}
 
-Wyjście: jedna linia JSON na zdarzenie ``{"kind": ..., "data": {...}}`` w kształcie zdarzeń ABPM
+Wyjście: jedna linia JSON na zdarzenie ``{"kind": ..., "data": {...}}`` w kształcie zdarzeń XBPM
 (``session``, ``text_delta``, ``text``, ``thinking``, ``tool_use``, ``tool_result``, ``result``).
 Logi SDK idą na stderr. Błąd = ``result`` z ``is_error`` i komunikatem po polsku, bez sekretów
 i bez śladu stosu. Przerwanie: SIGTERM/SIGBREAK prosi rozmowę o pauzę, twarde zabicie drzewa
-procesów (polecenie powłoki w toku) zostaje po stronie ABPM.
+procesów (polecenie powłoki w toku) zostaje po stronie XBPM.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def _clip(text: str) -> str:
 
 
 def sdk_mcp_config(servers: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Serwery z konfiguracji ABPM (``type`` http/stdio) → mapa serwerów SDK (bez ``mcpServers``)."""
+    """Serwery z konfiguracji XBPM (``type`` http/stdio) → mapa serwerów SDK (bez ``mcpServers``)."""
     out: dict[str, dict[str, Any]] = {}
     for name, cfg in servers.items():
         if not isinstance(cfg, dict):
@@ -86,7 +86,7 @@ def sdk_mcp_config(servers: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def abpm_tool_name(name: str, servers: list[str], builtin: set[str]) -> str:
-    """Nazwa narzędzia SDK → nazwa ABPM (``mcp__<serwer>__<narzędzie>`` jak w Claude CLI).
+    """Nazwa narzędzia SDK → nazwa XBPM (``mcp__<serwer>__<narzędzie>`` jak w Claude CLI).
 
     SDK przy jednym serwerze MCP daje nazwę narzędzia bez zmian, przy kilku ``<serwer>_<narzędzie>``.
     """
@@ -118,7 +118,7 @@ def _args(raw: str) -> dict[str, Any]:
 
 
 class EventMapper:
-    """Zdarzenia SDK (po nazwie klasy, bez importu SDK) → zdarzenia ABPM."""
+    """Zdarzenia SDK (po nazwie klasy, bez importu SDK) → zdarzenia XBPM."""
 
     def __init__(self, emit: Callable[[str, dict[str, Any]], None], servers: list[str]) -> None:
         self.emit = emit
@@ -296,7 +296,7 @@ def build_tools(names: list[str], job: dict[str, Any]) -> list[Any]:
 
 
 def tool_filter(allowed: list[str], servers: list[str], builtin: list[str]) -> str | None:
-    """Dozwolone narzędzia ABPM (``mcp__<serwer>[__<narzędzie>]``) → ``filter_tools_regex`` SDK.
+    """Dozwolone narzędzia XBPM (``mcp__<serwer>[__<narzędzie>]``) → ``filter_tools_regex`` SDK.
 
     Narzędzia spoza listy w ogóle nie trafiają do modelu (jak ``--allowedTools`` w Claude CLI).
     """
@@ -350,7 +350,7 @@ def run(job: dict[str, Any], prompt: str, emit: Callable[[str, dict[str, Any]], 
             extra_headers=job.get("extra_headers") or None,
             stream=bool(job.get("stream", True)),
             usage_id="agent",
-            # domyślnie SDK ponawia 5 razy z czekaniem do kilku minut, limit przebiegu pilnuje ABPM
+            # domyślnie SDK ponawia 5 razy z czekaniem do kilku minut, limit przebiegu pilnuje XBPM
             num_retries=int(job.get("num_retries", DEFAULT_RETRIES)),
             retry_min_wait=2,
             retry_max_wait=15,
@@ -394,7 +394,7 @@ def run(job: dict[str, Any], prompt: str, emit: Callable[[str, dict[str, Any]], 
     cost: float | None = None
     usage: dict[str, Any] = {}
     if conversation is not None:
-        # metryki SDK sumują całą rozmowę, przebieg ABPM liczy tylko swoją część
+        # metryki SDK sumują całą rozmowę, przebieg XBPM liczy tylko swoją część
         after = _snapshot(conversation)
         cost = (after[0] - before[0]) or None
         usage = {k: max(v - before[1].get(k, 0), 0) for k, v in after[1].items()}

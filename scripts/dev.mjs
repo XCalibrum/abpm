@@ -15,7 +15,7 @@ const python = process.platform === "win32"
   ? join(backend, ".venv", "Scripts", "python.exe")
   : join(backend, ".venv", "bin", "python");
 const vite = join(frontend, "node_modules", "vite", "bin", "vite.js");
-// własne porty, by ABPM działał obok xbpm (8000/5173)
+// własne porty, by XBPM działał obok xbpm (8000/5173)
 const apiPort = process.env.ABPM_API_PORT ?? "8100";
 const webPort = process.env.ABPM_WEB_PORT ?? "5180";
 

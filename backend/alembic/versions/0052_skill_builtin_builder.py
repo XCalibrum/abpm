@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""narzędzia wbudowane i Budowanie w ABPM przechodzą z agenta do skilla
+"""narzędzia wbudowane i Budowanie w XBPM przechodzą z agenta do skilla
 
 Revision ID: 0052
 Revises: 0051
@@ -31,7 +31,7 @@ def _json(value: Any) -> Any:
 def _label(legacy: dict[str, Any]) -> str:
     if legacy.get("builtin_tools") and legacy.get("builder"):
         return "narzędzia wbudowane i budowanie"
-    return "narzędzia wbudowane" if legacy.get("builtin_tools") else "budowanie w ABPM"
+    return "narzędzia wbudowane" if legacy.get("builtin_tools") else "budowanie w XBPM"
 
 
 def _migrate_data(bind: sa.engine.Connection) -> None:

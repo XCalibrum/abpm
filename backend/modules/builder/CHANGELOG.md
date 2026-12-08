@@ -2,7 +2,7 @@
 
 ## 0.35.0
 
-- `builder_get_about` (każdy zakres): wersja ABPM, właściciel praw i licencja.
+- `builder_get_about` (każdy zakres): wersja XBPM, właściciel praw i licencja.
 
 ## 0.34.0
 
@@ -28,7 +28,7 @@
 - `builder_list_ai_activity` (zakres processes, tylko odczyt): ostatnie zadania AI z dziennika (przebiegi i krótkie wywołania).
 
 ## 0.27.1 — 2026-12-02
-- `builder_create_skill` i `builder_update_skill` przyjmują `abpm_data` (Dane z ABPM należą do skilla), schemat agenta mówi, że na agencie pole jest odrzucane.
+- `builder_create_skill` i `builder_update_skill` przyjmują `abpm_data` (Dane z XBPM należą do skilla), schemat agenta mówi, że na agencie pole jest odrzucane.
 
 ## 0.27.0 — 2026-12-02
 - Zakres `processes`: `builder_list_repair_cases`, `builder_get_repair_case`, `builder_resolve_repair_case` (decyzja człowieka w rozmowie z tymi samymi uprawnieniami i walidacją co zadania), `builder_get_schema(repair)`.

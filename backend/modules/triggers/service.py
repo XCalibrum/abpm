@@ -1352,7 +1352,7 @@ class Triggers:
         except TimeoutError:
             raise DomainError(
                 "triggers.rabbit_unreachable",
-                "Kolejka nie odpowiada w 10 s. Sprawdź adres i dostęp z serwera ABPM.",
+                "Kolejka nie odpowiada w 10 s. Sprawdź adres i dostęp z serwera XBPM.",
                 status_code=422,
             ) from None
         except DomainError:

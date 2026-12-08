@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Osadzenia „Dane z ABPM” (D5): ``/embeddings`` serwera API zgodnego z OpenAI, model z Ustawień."""
+"""Osadzenia „Dane z XBPM” (D5): ``/embeddings`` serwera API zgodnego z OpenAI, model z Ustawień."""
 
 from __future__ import annotations
 

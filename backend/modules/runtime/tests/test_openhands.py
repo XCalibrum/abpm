@@ -118,7 +118,7 @@ async def test_worker_failure_is_reported(client, container, openhands):
 
 async def test_not_ready_gives_install_hint(client, container, openhands, monkeypatch):
     async def missing(configured: str = "") -> CliStatus:
-        return CliStatus(installed=False, problem="Zainstaluj OpenHands na serwerze ABPM.")
+        return CliStatus(installed=False, problem="Zainstaluj OpenHands na serwerze XBPM.")
 
     monkeypatch.setattr(settings, "detect_openhands", missing)
     agent = await _agent(client)

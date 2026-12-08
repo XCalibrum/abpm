@@ -302,15 +302,15 @@ async def test_phase_exit_agent_builds_service_skill_agent_process(client, conta
 
 
 async def test_architect_gets_scopes_from_skill(client):
-    """Architekt ABPM: zakresy budowania daje mu skill, agent ma tylko skille."""
+    """Architekt XBPM: zakresy budowania daje mu skill, agent ma tylko skille."""
     skill = await client.post(
         "/api/skills",
-        json={"name": "Budowanie w ABPM", "builder": ["services", "skills", "agents", "processes"]},
+        json={"name": "Budowanie w XBPM", "builder": ["services", "skills", "agents", "processes"]},
     )
     assert skill.status_code == 201, skill.text
     spec = {
-        "name": "Architekt ABPM",
-        "role": "Architekt rozwiązań w ABPM",
+        "name": "Architekt XBPM",
+        "role": "Architekt rozwiązań w XBPM",
         "description": "Na podstawie opisu tworzy usługi zewnętrzne (REST i serwery MCP), skille, agentów i procesy.",
         "goal": "Zaprojektuj i utwórz zasoby. Najpierw zaproponuj plan.",
         "avatar": {"color": "teal", "variant": 1},

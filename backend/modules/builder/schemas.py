@@ -28,7 +28,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
             {"agent_id": "<id innego agenta>", "hint": "Kiedy zlecać temu agentowi zadania"}
         ],
         "uwaga": "Agent ma tylko skille. Narzędzia usług, serwery MCP i wiedzę dodajesz do skilla (builder_create_skill), "
-        "a skill do agenta przez pole skills. Narzędzia wbudowane (builtin_tools) i Dane z ABPM (abpm_data) też należą do skilla. "
+        "a skill do agenta przez pole skills. Narzędzia wbudowane (builtin_tools) i Dane z XBPM (abpm_data) też należą do skilla. "
         "Pola tools, mcp_servers, knowledge, builtin_tools, builder i abpm_data na agencie są odrzucane. "
         "Pole sub_agents (do 10) pozwala agentowi zlecać zadania innym agentom z katalogu. Agent nie może być swoim sub-agentem ani tworzyć cyklu.",
     },

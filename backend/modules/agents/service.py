@@ -510,7 +510,7 @@ def _granted(spec: AgentSpec, skills: dict[str, LibrarySkill], field: str) -> li
 
 
 def _merged_abpm_data(spec: AgentSpec, skills: dict[str, LibrarySkill]) -> dict[str, Any]:
-    """„Dane z ABPM” z wybranych skilli: włączone, gdy któryś skill je włącza. Skill bez wskazanych obiektów
+    """„Dane z XBPM” z wybranych skilli: włączone, gdy któryś skill je włącza. Skill bez wskazanych obiektów
     daje wszystkie, w przeciwnym razie suma wskazanych obiektów."""
     enabled, everything, objects = False, False, []
     for sid in spec.skills:
@@ -526,7 +526,7 @@ def _merged_abpm_data(spec: AgentSpec, skills: dict[str, LibrarySkill]) -> dict[
 
 
 async def resolve(s: AsyncSession, spec: AgentSpec) -> ResolvedAgentSpec:
-    """Konfiguracja agenta z narzędziami wbudowanymi i zakresami Budowania w ABPM z jego skilli (do przebiegu)."""
+    """Konfiguracja agenta z narzędziami wbudowanymi i zakresami Budowania w XBPM z jego skilli (do przebiegu)."""
     skills = await library.skills_by_id(s, spec.skills)
     indexed = [k.id for k in await effective_knowledge(s, spec) if k.kind in INDEXED_KINDS]
     return ResolvedAgentSpec.model_validate(

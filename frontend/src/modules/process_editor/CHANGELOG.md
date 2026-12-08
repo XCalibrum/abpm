@@ -86,7 +86,7 @@
 ## 0.20.0 — 2026-11-26
 - Wygaszanie ścieżek: oko na przewodzie (na gałęziach bramki i przewodach błędu widoczne od razu, na pozostałych po kliknięciu w przewód) przygasza ścieżkę od niego do końca albo do scalenia z widoczną ścieżką. Pętla leżąca w całości na wygaszonej ścieżce gaśnie razem z nią (`muting.ts`, największy punkt stały wśród kroków osiągalnych od klikniętych przewodów). „Pokaż” na przewodzie wygaszonym pośrednio zdejmuje korzenie przed nim.
 - Przy `+ − []`: „Przygaś ścieżki błędów” (przewody błędu i zwroty), a gdy coś jest wygaszone, pionowy suwak przygaszenia (0,05 do 0,6) i „Pokaż wszystko”. Osobnych przycisków `−`/`+` dla suwaka nie ma, suwak obsługuje strzałki.
-- Stan wyłącznie widokowy, w pamięci przeglądarki (`abpm.muted.<processId>`, `abpm.canvas.dim`), nie trafia do definicji i nie tworzy wersji. Działa też w podglądzie wersji. Bez narzędzi Budowniczego ABPM (to widok, nie konfiguracja, jak Zatoka).
+- Stan wyłącznie widokowy, w pamięci przeglądarki (`abpm.muted.<processId>`, `abpm.canvas.dim`), nie trafia do definicji i nie tworzy wersji. Działa też w podglądzie wersji. Bez narzędzi Budowniczego XBPM (to widok, nie konfiguracja, jak Zatoka).
 - Odstępy przewodów (`layout.ts`): porty rozstawione do 36 px, równoległe odcinki w szczelinie co 14 px (`laneStep`), wysokość szczeliny rośnie z liczbą odcinków (górne oszacowanie z grafu, `gapHeight`), kanały powrotów co 12 px, etykieta pętli na wysokości rzędu kroków zamiast w szczelinie. Proces liniowy zachowuje dotychczasowe odstępy.
 
 ## 0.19.0 — 2026-11-25

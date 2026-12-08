@@ -3,7 +3,7 @@
 
 Uruchomienie: ``claude -p`` z promptem na stdin, strumień ``stream-json``. Izolacja:
 ``--restricted`` (narzędzia plikowe tylko w katalogu roboczym, bez ustawień użytkownika),
-``--tools`` = wyłącznie narzędzia wbudowane agenta, ``--strict-mcp-config`` (tylko serwery od ABPM),
+``--tools`` = wyłącznie narzędzia wbudowane agenta, ``--strict-mcp-config`` (tylko serwery od XBPM),
 ``--permission-prompts none`` (wszystko poza ``--allowedTools`` jest odrzucane). Bez
 ``--dangerously-skip-permissions``.
 
@@ -121,7 +121,7 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
 
 
 def _spawn(argv: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen[str]:
-    return subprocess.Popen(  # noqa: S603 — argv z konfiguracji ABPM, bez powłoki
+    return subprocess.Popen(  # noqa: S603 — argv z konfiguracji XBPM, bez powłoki
         argv,
         cwd=cwd,
         stdin=subprocess.PIPE,

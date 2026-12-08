@@ -7,8 +7,8 @@
 Nowe: przepustki uruchomień, transport stdio, narzędzia generowane z usług.
 
 ## (a) Cel
-ABPM jako serwer MCP dla agentów (ADR-001 D6): każda usługa automatycznie publikuje narzędzia;
-rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi ABPM.
+XBPM jako serwer MCP dla agentów (ADR-001 D6): każda usługa automatycznie publikuje narzędzia;
+rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi XBPM.
 
 ## (b) Kontrakt
 **provides:** zob. `manifest.json` — przepustki (`issue/verify/revoke_run`), katalog (`list_tools`,
@@ -20,10 +20,10 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi A
    do `--mcp-config` (`Authorization: Bearer`); w bazie tylko SHA-256 tokenu; wygasa (4 h) i jest
    unieważniana po uruchomieniu (`revoke_run`).
 2. `tools/list` = narzędzia z przepustki (usługi + wbudowane); `tools/call` → `ServiceGateway.call`
-   z aktorem `agent` i `run_id` (audyt), sekret dokłada ABPM — agent go nie zna.
+   z aktorem `agent` i `run_id` (audyt), sekret dokłada XBPM — agent go nie zna.
 3. Błąd usługi wraca do agenta jako `isError: true` z komunikatem ludzkim (agent może poprawić argumenty).
 4. Nazwa narzędzia: `slug(usługa)__operacja` (ASCII, ≤ 64), unikalny przedrostek przy kolizji.
-5. Zewnętrzne serwery: stdio (polecenie na serwerze ABPM, env szyfrowane per klucz) albo HTTP
+5. Zewnętrzne serwery: stdio (polecenie na serwerze XBPM, env szyfrowane per klucz) albo HTTP
    (poświadczenie → nagłówek); wykrycie narzędzi przy zapisie i na żądanie, błąd zapisany w `last_error`.
 6. Import i eksport (`interchange.py`, `importer.py`): plik `mcpServers` (także `servers` z VS Code i pojedynczy
    serwer). Podgląd niczego nie zapisuje ani nie uruchamia. Import stdio wymaga `confirm_commands`, jawny token
@@ -34,7 +34,7 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi A
 ## (d) Granice — czego moduł NIE robi
 - Nie uruchamia agentów (A09) i nie decyduje o narzędziach agenta (A10).
 - Bez strumienia SSE od serwera (`GET /api/mcp` → 405); bez wywoływania narzędzi zewnętrznych
-  serwerów przez ABPM — Claude CLI łączy się z nimi bezpośrednio.
+  serwerów przez XBPM — Claude CLI łączy się z nimi bezpośrednio.
 
 ## (e) Kryteria akceptacji i testy
 - [x] przepustka: brak/zła/wygasła/unieważniona → 401; negocjacja wersji; powiadomienia → 202

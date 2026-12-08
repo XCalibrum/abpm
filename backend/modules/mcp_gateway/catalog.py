@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Katalog narzędzi ABPM: każda włączona operacja usługi = narzędzie MCP (zasada 6, ADR-001 D6).
+"""Katalog narzędzi XBPM: każda włączona operacja usługi = narzędzie MCP (zasada 6, ADR-001 D6).
 
 Agent odwołuje się do pary (usługa, operacja) — nazwa narzędzia jest wyliczana przy każdym
 uruchomieniu, więc zmiana nazwy usługi nie psuje konfiguracji agenta.

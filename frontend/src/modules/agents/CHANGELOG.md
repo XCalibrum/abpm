@@ -16,15 +16,15 @@
 - Wygląd ośmiornicy zależy od wykonawcy (CLI): dodatek (okulary, czapka, słuchawki, muszka) i oczy (śpiące, gwiazdki). `Octopus` przyjmuje `accessory` i `eyes`, `octopusLook.ts` czyta wygląd z ustawień (`useOctopusLooks`). Lista agentów zwraca `runtime`.
 
 ## 0.18.0 — 2026-12-02
-- „Dane z ABPM” ustawia się w skillu (karta w formularzu skilla), agent jej nie ma. Karty „Wiedza” i „Narzędzia” agenta pokazują tylko to, co agent ma ze skilli, bez podpowiedzi „dodaj skill” (puste sekcje i karty znikają).
+- „Dane z XBPM” ustawia się w skillu (karta w formularzu skilla), agent jej nie ma. Karty „Wiedza” i „Narzędzia” agenta pokazują tylko to, co agent ma ze skilli, bez podpowiedzi „dodaj skill” (puste sekcje i karty znikają).
 - Sub-agenci: zawsze przycisk „Dodaj…” z podwidokiem wyboru, plus w nagłówku karty tworzy nowego agenta.
 - Dziedzice: sekcja „Dziedzice” na dole strony agenta z plusem (utwórz dziedzica) i odpinaniem bezpośrednich dzieci. Przycisku „Utwórz dziedzica” na górze już nie ma. `RelatedList` przyjmuje `actions` i `empty`.
 
 ## 0.17.0 — 2026-12-01
-- Narzędzia wbudowane i Budowanie w ABPM wybiera się w skillu (karty „Wbudowane” i „Budowanie w ABPM” w formularzu skilla, zakres bez uprawnienia zablokowany). Karta „Narzędzia” agenta pokazuje je tylko do odczytu z dopiskiem „ze skilla: …” albo podpowiedzią, gdy ich brak.
+- Narzędzia wbudowane i Budowanie w XBPM wybiera się w skillu (karty „Wbudowane” i „Budowanie w XBPM” w formularzu skilla, zakres bez uprawnienia zablokowany). Karta „Narzędzia” agenta pokazuje je tylko do odczytu z dopiskiem „ze skilla: …” albo podpowiedzią, gdy ich brak.
 
 ## 0.16.0 — 2026-11-28
-- Karta „Dane z ABPM”: przełącznik i wybór obiektów (wszystkie albo wybrane).
+- Karta „Dane z XBPM”: przełącznik i wybór obiektów (wszystkie albo wybrane).
 
 ## 0.15.0 — 2026-11-28
 - Karta „Sub-agenci” (D3): do 8 dostępnych agentów przełączniki w bloku, więcej: przycisk „Wybierz agentów” otwiera podwidok z breadcrumbem, szukaniem po nazwie, roli i modelu i zaznaczaniem. Licznik „Wybrano n z 10”, po osiągnięciu limitu pozostali agenci są wyłączeni. Agent nie widzi siebie na liście. Wybrani zostają w bloku ze wskazówkami.
@@ -39,7 +39,7 @@
 - Skill: sekcja „Jak ma działać” (wcześniej „Jak to robić”) zwijana, rozwinięta dla nowego skilla, zwinięta przy edycji z pierwszą linią jako podglądem.
 
 ## 0.14.0 - 2026-11-25
-- Karta „Budowanie w ABPM”: przy wszystkich zakresach podpowiedź o trybie przewodnika (bez osobnego przycisku, tryb włącza się pełnym zestawem zakresów).
+- Karta „Budowanie w XBPM”: przy wszystkich zakresach podpowiedź o trybie przewodnika (bez osobnego przycisku, tryb włącza się pełnym zestawem zakresów).
 
 ## 0.13.0 - 2026-11-25
 - Karta „Sub-agenci” (wybór agentów z katalogu i wskazówka „kiedy zlecać”), ikonka „Sub-agent: …” na kafelku agenta używanego przez innych, małe ośmiorniczki sub-agentów obok dużej (`SubAgentFleet`: spokojna albo pracująca, dziedzice mniejsi, najwyżej 3 poziomy i licznik „+N”).
@@ -51,7 +51,7 @@
 - Ośmiornica pod obciążeniem (`load`): szybszy ruch i więcej aktywnych macek, wariant statków, podsumowanie „W toku N, w kolejce M, dziś K”, odpytywanie co 5 s tylko na widocznej karcie. Wariant w Ustawieniach.
 
 ## 0.10.0 — 2026-11-24
-- Karta „Narzędzia”: sekcja „Budowanie w ABPM” (zakresy usługi/skille/agenci/procesy, ostrzeżenie, zablokowane bez uprawnienia człowieka). Przycisk „Utwórz Architekta” został usunięty (Architekta składa się ręcznie z zakresów).
+- Karta „Narzędzia”: sekcja „Budowanie w XBPM” (zakresy usługi/skille/agenci/procesy, ostrzeżenie, zablokowane bez uprawnienia człowieka). Przycisk „Utwórz Architekta” został usunięty (Architekta składa się ręcznie z zakresów).
 
 ## 0.7.0 — 2026-11-24
 - Agenci jak katalogi: widok jednego folderu (podfoldery i agenci jako kafelki, breadcrumb, kafelek „Wyżej”), bez drzewa i panelu obok. Dodawanie folderu/agenta to osobne podwidoki; przenoszenie przez przeciąganie kafelka na folder. Szukanie przeszukuje wszystkie foldery. Akcje kafelka nie nachodzą na nazwę.

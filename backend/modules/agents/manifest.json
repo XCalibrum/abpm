@@ -5,7 +5,7 @@
   "status": "DONE",
   "source": "nowy",
   "provides": [
-    "`AgentSpec` (bloczki: tożsamość/awatar, model, skille (id z biblioteki), zasady, pamięć, szablon wyniku), `ResolvedAgentSpec` + `resolve(s, spec)` (narzędzia wbudowane i zakresy budowania ze skilli, `allowed_builtin_tools()`), `SkillIn` (narzędzia usług, serwery MCP, wiedza, narzędzia wbudowane i zakresy Budowania w ABPM), `KnowledgeIn` (opcjonalne poświadczenie URL/repo), `ToolRefIn`, `McpServerRef`, `BUILTIN_TOOLS`",
+    "`AgentSpec` (bloczki: tożsamość/awatar, model, skille (id z biblioteki), zasady, pamięć, szablon wyniku), `ResolvedAgentSpec` + `resolve(s, spec)` (narzędzia wbudowane i zakresy budowania ze skilli, `allowed_builtin_tools()`), `SkillIn` (narzędzia usług, serwery MCP, wiedza, narzędzia wbudowane i zakresy Budowania w XBPM), `KnowledgeIn` (opcjonalne poświadczenie URL/repo), `ToolRefIn`, `McpServerRef`, `BUILTIN_TOOLS`",
     "`compose(spec)` / `system_prompt(session, spec)` — prompt systemowy z bloczków; `get`, `get_version`, `list_agents`, `summary`, `detail`, `effective_tools`, `effective_mcp_servers`, `knowledge_dirs`, `credential_usage` (port A06), `mcp_server_usage` (agenci: id i nazwa, bezpośrednio i przez skill)",
     "encje `Agent` (Owned), `AgentVersion`, `LibrarySkill`, `LibraryKnowledge`",
     "API: GET/POST /api/agents, GET/PUT/DELETE /api/agents/{id}, POST /api/agents/{id}/duplicate, GET /api/agents/{id}/versions, GET /api/agents/{id}/prompt, GET /api/agents/mcp-servers/{id}/usage, CRUD /api/skills i /api/knowledge (agent.manage dla zapisu)"

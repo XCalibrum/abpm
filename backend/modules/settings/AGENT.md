@@ -3,7 +3,7 @@
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
 **wersja kontraktu:** 0.1.0 · **Źródło:** adaptacja — xbpm `modules/settings` (`registry.py`,
-`service.py`, `router.py`, model `SystemSetting`); zmiany: nowe klucze ABPM, rodzaj `path`,
+`service.py`, `router.py`, model `SystemSetting`); zmiany: nowe klucze XBPM, rodzaj `path`,
 flaga `advanced` zamiast `public`, bez limitu zapytań; nowy plik `claude_cli.py`.
 
 ## (a) Cel

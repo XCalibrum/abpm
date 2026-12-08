@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     session_hours: int = 12
     login_max_failures: int = 5
     login_lock_minutes: int = 15
-    # adres API widziany z serwera ABPM — pod nim Claude CLI łączy się z serwerem MCP ABPM
+    # adres API widziany z serwera XBPM — pod nim Claude CLI łączy się z serwerem MCP XBPM
     internal_api_url: str = "http://127.0.0.1:8000"
     # klucz szyfrowania sekretów (AES-GCM); brak = plik ``<data_dir>/secret.key`` tworzony
     # automatycznie przy pierwszym użyciu (w Dockerze leży na wolumenie danych)

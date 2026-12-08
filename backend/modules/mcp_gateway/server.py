@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Serwer MCP ABPM (JSON-RPC 2.0 przez HTTP): narzędzia usług i wbudowane narzędzia ABPM.
+"""Serwer MCP XBPM (JSON-RPC 2.0 przez HTTP): narzędzia usług i wbudowane narzędzia XBPM.
 
 Źródło: xbpm ``modules/mcp/server.py`` (``handle``, ``_error``, kody błędów, limity, maskowanie
 wyniku). Zmiany: uwierzytelnienie przepustką uruchomienia (nie sesją użytkownika), narzędzia
 z katalogu usług (A07), rejestr narzędzi wbudowanych wstrzykiwany z ``app/wiring.py``.
 
 Bezpieczeństwo: agent widzi i woła WYŁĄCZNIE narzędzia z przepustki; sekret usługi dokłada
-``ServiceGateway`` po stronie ABPM (agent go nie zna); każde wywołanie jest audytowane.
+``ServiceGateway`` po stronie XBPM (agent go nie zna); każde wywołanie jest audytowane.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ BuiltinHandler = Callable[[Grant, dict[str, Any]], Awaitable[Any]]
 
 @dataclass(frozen=True)
 class BuiltinTool:
-    """Narzędzie wbudowane ABPM (np. ``memory_search`` z A12) — rejestrowane w ``app/wiring.py``."""
+    """Narzędzie wbudowane XBPM (np. ``memory_search`` z A12) — rejestrowane w ``app/wiring.py``."""
 
     name: str
     description: str

@@ -90,7 +90,7 @@ describe("Przebiegi", () => {
 
   it("przerwany przebieg można wznowić od bieżącego kroku", async () => {
     const user = userEvent.setup();
-    let detail: RunDetail = { ...BASE, status: "failed", error: "Przerwane — serwer ABPM został ponownie uruchomiony." };
+    let detail: RunDetail = { ...BASE, status: "failed", error: "Przerwane — serwer XBPM został ponownie uruchomiony." };
     const calls = api({
       "GET /process-runs/r1": () => ({ json: detail }),
       "POST /process-runs/r1/resume": () => ((detail = { ...BASE, status: "running" }), { json: detail }),

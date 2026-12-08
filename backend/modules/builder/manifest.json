@@ -5,7 +5,7 @@
   "status": "IN PROGRESS",
   "source": "nowy (wzór wiązania z MCP: A12 knowledge `builtins`/`tools_for`; plan: todo/narzedziaabpm.md)",
   "provides": [
-    "`builtins(sessionmaker, gateway) -> dict[str, BuiltinTool]` — narzędzia MCP „Budowniczy ABPM” (`builder_*`), rejestrowane w `app/wiring.py`",
+    "`builtins(sessionmaker, gateway) -> dict[str, BuiltinTool]` — narzędzia MCP „Budowniczy XBPM” (`builder_*`), rejestrowane w `app/wiring.py`",
     "`tools_for(spec) -> list[str]` — nazwy narzędzi dla agenta wg `ResolvedAgentSpec.builder`, czyli zakresów ze skilli agenta (pusto = brak narzędzi)",
     "`SCHEMA_KINDS`",
     "narzędzia odczytu `builder_list_*` / `builder_get_*` (credentials, services, skills, agents, processes) — bez sekretów, strony ≤ 50; id poświadczenia w odpowiedzi usług jako `auth_id`",

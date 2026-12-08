@@ -60,7 +60,7 @@ function Use({ id, children, icon: Icon, title, hint, runtime, model }: { id: st
 /**
  * Modele AI: kto i jakim modelem pracuje w trzech miejscach. Nowi agenci (wykonawca i jego model domyślny),
  * Asystent AI (pola tekstowe, podpowiedzi) i AI poola systemowego (praca AI w przebiegu procesu).
- * Przy każdym miejscu widać wykonawcę i model, których ABPM faktycznie użyje.
+ * Przy każdym miejscu widać wykonawcę i model, których XBPM faktycznie użyje.
  */
 export function AiModelsCard({ items, errors, save }: PaneProps) {
   const t = useT();

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""ABPM jako serwer OAuth dla webhooków (client credentials).
+"""XBPM jako serwer OAuth dla webhooków (client credentials).
 
 Klient ma ``client_id`` i sekret (w bazie tylko skrót SHA-256, bo sekret to 256 bitów losowości, więc wolne haszowanie
-nic nie dodaje). Za sekret dostaje token JWT podpisany kluczem ES256 ABPM, przypisany do jednej usługi (``aud`` = id usługi)
+nic nie dodaje). Za sekret dostaje token JWT podpisany kluczem ES256 XBPM, przypisany do jednej usługi (``aud`` = id usługi)
 i ważny ``TOKEN_TTL`` sekund. Klucze po rotacji zostają (kilka bajtów), więc nic wydanego nie przestaje działać przed czasem. Usunięcie klienta od razu odcina jego tokeny, bo odbiornik sprawdza, czy ``sub`` nadal istnieje.
 """
 
@@ -156,7 +156,7 @@ async def issue_token(s: AsyncSession, client_id: str, secret: str) -> dict[str,
 
 
 async def verify_token(s: AsyncSession, service_id: str, token: str) -> dict[str, Any]:
-    """Token wydany przez ABPM dla tej usługi, od klienta, który nadal istnieje."""
+    """Token wydany przez XBPM dla tej usługi, od klienta, który nadal istnieje."""
     try:
         header = jwt.get_unverified_header(token)
     except jwt.PyJWTError as exc:

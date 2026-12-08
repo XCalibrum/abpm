@@ -73,7 +73,7 @@ function SeaBackdrop({ sunk }: { sunk: SunkShip[] }) {
   );
 }
 
-/** Herb (znak ABPM) wyrżnięty w desce: obrys i głowa robota jako bruzdy, oczy zostają w kolorze deski. */
+/** Herb (znak XBPM) wyrżnięty w desce: obrys i głowa robota jako bruzdy, oczy zostają w kolorze deski. */
 function CarvedCrest({ fill, eye }: { fill: string; eye: string }) {
   return (
     <g fill={fill} stroke={fill}>
@@ -126,7 +126,7 @@ function NameBoard({ name }: { name: string }) {
   );
 }
 
-/** Kadłub wraku: pokład z relingiem, deski, bulaje, pęknięcie, piasek i wodorosty. Nazwa statku (logotyp ABPM) na przybitej tablicy. */
+/** Kadłub wraku: pokład z relingiem, deski, bulaje, pęknięcie, piasek i wodorosty. Nazwa statku (logotyp XBPM) na przybitej tablicy. */
 function Hull({ name }: { name: string }) {
   return (
     <svg aria-hidden viewBox="0 0 352 200" preserveAspectRatio="xMidYMax meet" className="absolute inset-0 h-full w-full overflow-visible">

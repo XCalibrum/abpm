@@ -1,9 +1,9 @@
-# ABPM — architektura
+# XBPM — architektura
 
 ## ADR-001: stos, runtime agentów i granice (Bramka 0)
 
 - **Status:** zaakceptowany (2026-11-22)
-- **Kontekst:** ABPM tworzy agentów AI z bloczków i układa ich w procesy
+- **Kontekst:** XBPM tworzy agentów AI z bloczków i układa ich w procesy
   (`PLAN-REALIZACJI.md`). Działający kod referencyjny
   to `../xbpm`; chcemy przenosić z niego moduły 1:1 albo z adaptacją, więc stos
   ma być ten sam. Nowością jest wykonawca agentów (Claude CLI) i pamięć agentów.
@@ -14,10 +14,10 @@
 |---|---------|
 | D1 | **Stos jak xbpm.** Backend: FastAPI (Python ≥ 3.12) + SQLAlchemy 2 (async) + Alembic + Pydantic 2. Frontend: React 18 + TypeScript + Vite + Tailwind. Baza: SQLite (`aiosqlite`) lokalnie, PostgreSQL 15 (`asyncpg`) w Dockerze. Zmienne środowiskowe z prefiksem `ABPM_`. |
 | D2 | **Port `AgentRuntime`** (moduł A09) z implementacjami: `claude-cli` (domyślna i na start jedyna) oraz `openai-compatible` (później, na bazie xbpm `ai/transport.py`). Reszta systemu zna tylko port. |
-| D3 | **Claude CLI w trybie nieinteraktywnym:** `claude -p --output-format stream-json --verbose` z `--model`, `--append-system-prompt`, `--mcp-config`, `--allowedTools`, `--resume <session>`. CLI jest zalogowane kontem użytkownika na serwerze, na którym działa ABPM. Przeznaczenie: użytek własny/wewnętrzny, nie usługa dla klientów zewnętrznych (warunki Anthropic). Wersja CLI zapisywana przy każdym uruchomieniu. |
+| D3 | **Claude CLI w trybie nieinteraktywnym:** `claude -p --output-format stream-json --verbose` z `--model`, `--append-system-prompt`, `--mcp-config`, `--allowedTools`, `--resume <session>`. CLI jest zalogowane kontem użytkownika na serwerze, na którym działa XBPM. Przeznaczenie: użytek własny/wewnętrzny, nie usługa dla klientów zewnętrznych (warunki Anthropic). Wersja CLI zapisywana przy każdym uruchomieniu. |
 | D4 | **Izolacja uruchomień:** każde uruchomienie agenta ma własny katalog roboczy (`var/runs/<run_id>/`); dozwolone narzędzia wynikają z konfiguracji agenta (`--allowedTools`); `--dangerously-skip-permissions` tylko w jawnie oznaczonym trybie, z wpisem do audytu. Każde wywołanie narzędzia trafia do audytu. |
 | D5 | **Pamięć:** start — wyszukiwanie pełnotekstowe (SQLite FTS5 / PostgreSQL `tsvector`); druga faza modułu A12 — wektory `sqlite-vec` / `pgvector` z lokalnymi embeddingami (`fastembed`, bge-small, ONNX, CPU), bo Claude CLI ich nie udostępnia. |
-| D6 | **ABPM jest serwerem MCP** (wzór: xbpm `mcp`): narzędzia `memory.search`, `memory.save`, `process.context` oraz narzędzia generowane z usług zewnętrznych. CLI dostaje je przez `--mcp-config` z tokenem przypisanym do uruchomienia (zakres: agent + uruchomienie). |
+| D6 | **XBPM jest serwerem MCP** (wzór: xbpm `mcp`): narzędzia `memory.search`, `memory.save`, `process.context` oraz narzędzia generowane z usług zewnętrznych. CLI dostaje je przez `--mcp-config` z tokenem przypisanym do uruchomienia (zakres: agent + uruchomienie). |
 | D7 | **Repozytorium:** osobne repo git, niezależne od xbpm. |
 | D8 | **Bez Redis/arq na start.** Kolejka i szyna zdarzeń w procesie API (jak tryb `dev` w xbpm), z limitem równoległości uruchomień agentów (A15). Redis + osobny worker dochodzą, gdy pojawi się potrzeba skalowania — interfejsy kolejki projektujemy tak, by to nie wymagało przebudowy. |
 | D9 | **Logowanie później, zaprojektowane teraz:** każde API zależy od `current_user` (A03; stub zwraca użytkownika „admin”), encje biznesowe mają `owner_id`. Włączenie auth = podmiana implementacji zależności. |
@@ -35,7 +35,7 @@
 - Moduły xbpm (`core`, `audit`, `credentials`, `mcp`, `engine`, `human`…) da się
   przenosić bez zmiany stosu; zmienia się prefiks konfiguracji (`XPBM_` → `ABPM_`)
   i nazewnictwo.
-- Serwer ABPM musi mieć zainstalowane i zalogowane Claude CLI; brak CLI to stan
+- Serwer XBPM musi mieć zainstalowane i zalogowane Claude CLI; brak CLI to stan
   raportowany w Ustawieniach (A05), a nie błąd startu aplikacji.
 - Równoległe agenty dzielą limit subskrypcji — limit równoległości jest
   konfiguracją systemu (A05), egzekwuje go A15.
@@ -53,7 +53,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A05 settings ──── ustawienia systemowe, status Claude CLI
  ├─ A06 credentials ─ sejf poświadczeń
  ├─ A07 services ──── usługi zewnętrzne (OpenAPI/WSDL), SSRF
- ├─ A08 mcp_gateway ─ serwer MCP ABPM + narzędzia z usług
+ ├─ A08 mcp_gateway ─ serwer MCP XBPM + narzędzia z usług
  ├─ A09 runtime ───── port AgentRuntime, claude-cli
  ├─ A10 agents ────── agenci z bloczków
  ├─ A11 chat ──────── rozmowa z agentem

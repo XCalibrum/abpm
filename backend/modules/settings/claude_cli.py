@@ -99,7 +99,7 @@ async def detect(configured: str = "", *, runner: Runner = run) -> CliStatus:
         problem = (
             "Nie znaleziono pliku wskazanego w ustawieniu „Ścieżka do Claude CLI”. Popraw ścieżkę albo zostaw ją pustą."
             if configured
-            else "Zainstaluj Claude CLI na serwerze ABPM (https://claude.ai/install), a potem zaloguj się poleceniem: claude login."
+            else "Zainstaluj Claude CLI na serwerze XBPM (https://claude.ai/install), a potem zaloguj się poleceniem: claude login."
         )
         return CliStatus(installed=False, problem=problem)
     code, out = await runner([path, "--version"], TIMEOUT_SECONDS)
@@ -130,5 +130,5 @@ async def detect(configured: str = "", *, runner: Runner = run) -> CliStatus:
         subscription=info.get("subscriptionType") if logged_in else None,
         problem=None
         if logged_in
-        else "Zaloguj Claude CLI na serwerze ABPM poleceniem: claude login (kontem, z którego mają korzystać agenci).",
+        else "Zaloguj Claude CLI na serwerze XBPM poleceniem: claude login (kontem, z którego mają korzystać agenci).",
     )

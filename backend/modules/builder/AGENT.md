@@ -1,11 +1,11 @@
-# A21 — builder („Budowniczy ABPM”)
+# A21 — builder („Budowniczy XBPM”)
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · plan: todo/narzedziaabpm.md
 
 **wersja kontraktu:** 0.18.0 · **Źródło:** nowy (wzór: A12 knowledge).
 
 ## (a) Cel
-Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów i procesy — narzędziami MCP ABPM, z uprawnieniami człowieka, który uruchomił przebieg.
+Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów i procesy — narzędziami MCP XBPM, z uprawnieniami człowieka, który uruchomił przebieg.
 
 ## (b) Kontrakt
 **provides / requires:** zob. `manifest.json`.

@@ -100,7 +100,7 @@ class ObjectRecordIndex(Base):
 
 
 class ObjectRecordVector(Base):
-    """„Dane z ABPM”: tekst rekordu (etykiety i wartości bez pól poufnych) i jego wektor osadzenia (JSON)."""
+    """„Dane z XBPM”: tekst rekordu (etykiety i wartości bez pól poufnych) i jego wektor osadzenia (JSON)."""
 
     __tablename__ = "object_record_vectors"
     __table_args__ = (Index("ix_object_record_vectors_object", "object_id"),)

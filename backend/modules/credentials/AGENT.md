@@ -25,7 +25,7 @@ Bezpieczne przechowywanie poświadczeń do usług zewnętrznych — sekret tylko
 3. API zwraca tylko metadane (`has_secret`); każde użycie → audyt `credential.use` z `run_id`.
 4. Usunięcie blokują sprawdzenia `container.credential_usage` (usługi — A07, serwery MCP — A08,
    źródła wiedzy — A10); lista i szczegóły pokazują `used_by`.
-5. Agent nigdy nie dostaje sekretu: używa go wywołanie narzędzia MCP po stronie ABPM (A08).
+5. Agent nigdy nie dostaje sekretu: używa go wywołanie narzędzia MCP po stronie XBPM (A08).
 
 ## (d) Granice — czego moduł NIE robi
 - Nie uwierzytelnia w usługach (A07 nakłada poświadczenie na żądanie).

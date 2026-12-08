@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "abpm-backend"
 version = "0.1.0"
-description = "ABPM — agenci AI układani w procesy (backend)"
+description = "XBPM — agenci AI układani w procesy (backend)"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",

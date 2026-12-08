@@ -174,7 +174,7 @@ async def apply_auth(
 async def credential_headers(
     cred: ResolvedCredential, client: httpx.AsyncClient, tokens: TokenCache
 ) -> dict[str, str]:
-    """Nagłówki uwierzytelnienia dla klienta spoza ABPM (np. serwer MCP w ``--mcp-config``)."""
+    """Nagłówki uwierzytelnienia dla klienta spoza XBPM (np. serwer MCP w ``--mcp-config``)."""
     headers: dict[str, str] = {}
     params: dict[str, Any] = {}
     await apply_auth(cred, headers, params, client, tokens)

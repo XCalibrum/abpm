@@ -331,7 +331,7 @@ class BrokerPublisher:
                         await client.stop()
                     raise DomainError(
                         "services.broker_unreachable",
-                        "Broker nie odpowiada. Sprawdź adres i dostęp z serwera ABPM.",
+                        "Broker nie odpowiada. Sprawdź adres i dostęp z serwera XBPM.",
                         status_code=502,
                     ) from None
                 self._clients[sig] = client
@@ -408,7 +408,7 @@ class BrokerPublisher:
         except TimeoutError:
             raise DomainError(
                 "services.broker_unreachable",
-                "Broker nie odpowiada w 10 s. Sprawdź adres i dostęp z serwera ABPM.",
+                "Broker nie odpowiada w 10 s. Sprawdź adres i dostęp z serwera XBPM.",
                 status_code=502,
             ) from None
         finally:

@@ -2,7 +2,7 @@
 """Wykrycie OpenHands SDK: Python z osobnego venv (``backend/.venv-openhands``) i wersje paczek.
 
 Agent ``openai-compatible`` działa przez proces roboczy ``backend/openhands_worker/worker.py``
-uruchamiany tym Pythonem. Brak venv nie blokuje startu ABPM, tylko przebiegi takich agentów
+uruchamiany tym Pythonem. Brak venv nie blokuje startu XBPM, tylko przebiegi takich agentów
 (komunikat z poleceniem instalacji w Ustawieniach i w błędzie przebiegu).
 """
 
@@ -17,7 +17,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 WORKER = BACKEND_DIR / "openhands_worker" / "worker.py"
 VENV = BACKEND_DIR / ".venv-openhands"
 INSTALL_HINT = (
-    "Zainstaluj OpenHands na serwerze ABPM: w katalogu backend uruchom "
+    "Zainstaluj OpenHands na serwerze XBPM: w katalogu backend uruchom "
     "python -m venv .venv-openhands, a potem .venv-openhands/Scripts/python -m pip install "
     "-r openhands_worker/requirements.txt (na Linuksie .venv-openhands/bin/python)."
 )

@@ -1,4 +1,4 @@
-# Polityka prywatności portalu ABPM
+# Polityka prywatności portalu XBPM
 
 Wersja 1.0 z dnia [DATA]
 
@@ -13,7 +13,7 @@ e-mail office@calibrum.pl.
 
 Z Formularza zgłoszenia: nazwa firmy, NIP lub numer VAT-UE, adres, kraj, imię i nazwisko oraz e-mail
 i opcjonalnie telefon osoby kontaktowej, e-mail do faktur, wskazane podmioty powiązane, zgoda na wymienienie firmy
-jako użytkownika ABPM.
+jako użytkownika XBPM.
 
 Przy zgłoszeniu zapisujemy też skrót adresu IP, aby chronić Formularz przed nadużyciami i móc wykazać
 zawarcie umowy.
@@ -29,7 +29,7 @@ Serwer Portalu nie prowadzi dziennika adresów IP.
    kontakcie z kontrahentem).
 2. Wystawianie faktur i prowadzenie rozliczeń wymaganych przepisami podatkowymi (art. 6 ust. 1 lit. c RODO).
 3. Dochodzenie lub obrona roszczeń (art. 6 ust. 1 lit. f RODO).
-4. Wymienienie firmy jako użytkownika ABPM, wyłącznie za zgodą (art. 6 ust. 1 lit. a RODO).
+4. Wymienienie firmy jako użytkownika XBPM, wyłącznie za zgodą (art. 6 ust. 1 lit. a RODO).
 
 ## Okres przechowywania
 

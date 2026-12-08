@@ -3,7 +3,7 @@
 
 Serwer modelu (OpenAI, Ollama, vLLM, LM Studio…) daje tylko adres API z Ustawień. Pętlę agenta,
 narzędzia wbudowane (pliki, powłoka), wiedzę i serwery MCP (HTTP i stdio) prowadzi OpenHands
-w osobnym procesie z własnym venv, rozmawiającym z ABPM linią JSON na stdout (jak Claude CLI).
+w osobnym procesie z własnym venv, rozmawiającym z XBPM linią JSON na stdout (jak Claude CLI).
 Plik zadania z kluczem API i przepustką MCP leży w ``<data_dir>/run-secrets`` (poza katalogiem
 roboczym) i znika po przebiegu. Przerwanie i limit czasu = zamknięcie drzewa procesów (``cli.py``).
 
@@ -57,7 +57,7 @@ def api_key_and_headers(headers: dict[str, str]) -> tuple[str, dict[str, str]]:
 
 
 class OpenHandsParser(LineParser):
-    """Linie procesu roboczego ``{"kind", "data"}`` są już w kształcie zdarzeń ABPM."""
+    """Linie procesu roboczego ``{"kind", "data"}`` są już w kształcie zdarzeń XBPM."""
 
     def feed(self, line: str) -> list[RuntimeEvent]:
         line = line.strip()

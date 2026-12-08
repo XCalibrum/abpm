@@ -21,7 +21,7 @@ describe("AppShell", () => {
     api();
     renderApp(<App />);
     const nav = await screen.findByRole("navigation", { name: "Menu główne" });
-    expect(within(nav).getByText("ABPM")).toBeInTheDocument();
+    expect(within(nav).getByText("XBPM")).toBeInTheDocument();
     const links = within(nav).getAllByRole("link").map((a) => a.textContent);
     expect(links).toEqual(["Procesy", "Agenci", "Zadania", "Strony", "Przebiegi", "Dziennik na żywo", "Skille", "Wiedza", "Usługi zewnętrzne", "Poświadczenia", "MCP", "Usługi wyzwalające", "Edycja stron", "Obiekty", "Ustawienia", "Użytkownicy"]);
     expect(within(nav).getByRole("heading", { name: "Konfiguracja" })).toBeInTheDocument();

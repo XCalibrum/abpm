@@ -441,7 +441,7 @@ interface OAuthClient {
   last_used_at: string | null;
 }
 
-/** Klienci OAuth usługi (ABPM jako serwer): lista, dodanie z sekretem widocznym raz, usunięcie. */
+/** Klienci OAuth usługi (XBPM jako serwer): lista, dodanie z sekretem widocznym raz, usunięcie. */
 function OAuthClients({ serviceId }: { serviceId: string }) {
   const t = useT();
   const [items, setItems] = useState<OAuthClient[]>([]);

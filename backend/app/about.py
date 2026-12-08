@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""„O programie”: wersja i licencja. Jedno źródło dla API, ekranu Ustawień i Narzędzi ABPM."""
+"""„O programie”: wersja i licencja. Jedno źródło dla API, ekranu Ustawień i Narzędzi XBPM."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ PORTAL_URL = "https://xbpm.pl"
 
 def about() -> dict[str, Any]:
     return {
-        "name": "ABPM",
+        "name": "XBPM",
         "version": VERSION,
         "licensor": LICENSOR,
         "license": "LicenseRef-ABPM",

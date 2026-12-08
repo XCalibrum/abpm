@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""„Dane z ABPM” dla agentów: narzędzia MCP ``objects_search`` i ``objects_get`` oraz opis obiektów w prompcie.
+"""„Dane z XBPM” dla agentów: narzędzia MCP ``objects_search`` i ``objects_get`` oraz opis obiektów w prompcie.
 
 Agent dostaje je, gdy któryś jego skill ma włączone ``abpm_data`` (wybrane obiekty albo wszystkie). Pola poufne są maskowane.
 """
@@ -46,7 +46,7 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: s
         for o in objs
     ]
     return (
-        "\n\n# Dane z ABPM\nMasz dostęp do rekordów obiektów firmy. Szukaj ich znaczeniowo przez `objects_search` "
+        "\n\n# Dane z XBPM\nMasz dostęp do rekordów obiektów firmy. Szukaj ich znaczeniowo przez `objects_search` "
         "(pytanie słowami, opcjonalnie nazwa obiektu), a cały rekord pobieraj przez `objects_get`. Pola poufne są "
         "ukryte jako [POUFNE]. Dostępne obiekty i ich pola:\n" + "\n".join(lines)
     )
@@ -75,7 +75,7 @@ def builtins(
         async with sessionmaker() as s:
             spec = await _spec(s, grant)
             if spec is None:
-                return "Ten agent nie ma włączonych danych z ABPM."
+                return "Ten agent nie ma włączonych danych z XBPM."
             objs = await _allowed(s, spec)
             if args.get("object"):
                 objs = _pick(objs, str(args["object"]))
@@ -95,7 +95,7 @@ def builtins(
         async with sessionmaker() as s:
             spec = await _spec(s, grant)
             if spec is None:
-                return "Ten agent nie ma włączonych danych z ABPM."
+                return "Ten agent nie ma włączonych danych z XBPM."
             allowed = {o.id: o for o in await _allowed(s, spec)}
             rec = await s.get(ObjectRecord, record_id) if record_id else None
             if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
@@ -107,7 +107,7 @@ def builtins(
         "objects_search": mcp_gateway.BuiltinTool(
             name="objects_search",
             description=(
-                "Wyszukiwanie znaczeniowe w rekordach obiektów ABPM (np. klienci, zamówienia). Zwraca najbliższe "
+                "Wyszukiwanie znaczeniowe w rekordach obiektów XBPM (np. klienci, zamówienia). Zwraca najbliższe "
                 "rekordy z etykietami pól. Pola poufne są ukryte jako [POUFNE]."
             ),
             input_schema={
@@ -124,7 +124,7 @@ def builtins(
         ),
         "objects_get": mcp_gateway.BuiltinTool(
             name="objects_get",
-            description="Cały rekord obiektu ABPM po id (z objects_search), z etykietami pól.",
+            description="Cały rekord obiektu XBPM po id (z objects_search), z etykietami pól.",
             input_schema={
                 "type": "object",
                 "properties": {"record_id": {"type": "string"}},

@@ -460,7 +460,7 @@ async def delete_client(
 async def rotate_signing_key(
     _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Nowy klucz podpisujący tokeny ABPM. Wydane wcześniej tokeny działają do wygaśnięcia."""
+    """Nowy klucz podpisujący tokeny XBPM. Wydane wcześniej tokeny działają do wygaśnięcia."""
     key = await oauth_server.rotate_key(s)
     await s.commit()
     return {"kid": key.kid}
@@ -475,7 +475,7 @@ def _form_error(error: str, status: int) -> JSONResponse:
 
 @public.post("/oauth/token")
 async def oauth_token(request: Request, s: AsyncSession = Depends(db_session)) -> JSONResponse:
-    """Serwer OAuth ABPM, przepływ client credentials (RFC 6749 §4.4). Dane klienta w formularzu albo w Basic."""
+    """Serwer OAuth XBPM, przepływ client credentials (RFC 6749 §4.4). Dane klienta w formularzu albo w Basic."""
     form = await request.form()
     client_id, secret = str(form.get("client_id") or ""), str(form.get("client_secret") or "")
     basic = request.headers.get("authorization", "")

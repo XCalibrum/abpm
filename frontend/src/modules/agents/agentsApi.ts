@@ -10,7 +10,7 @@ export type Effort = (typeof EFFORTS)[number];
 export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS.includes(m as ModelAlias);
 export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
-/** Zakresy „Budowniczego ABPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
+/** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
 export const BUILDER_SCOPES = { services: "service.manage", skills: "skill.manage", agents: "agent.manage", processes: "process.manage", objects: "object.manage", pages: "object.manage" } as const;
 export type BuilderScope = keyof typeof BUILDER_SCOPES;
 export type RuleKind = "focus" | "principle" | "on_error";
@@ -38,9 +38,9 @@ export interface SkillInput {
   knowledge: string[];
   /** narzędzia wbudowane wykonawcy, agent z tym skillem dostaje je automatycznie */
   builtin_tools?: BuiltinGroup[];
-  /** zakresy Budowniczego ABPM, agent z tym skillem tworzy wskazane zasoby */
+  /** zakresy Budowniczego XBPM, agent z tym skillem tworzy wskazane zasoby */
   builder?: BuilderScope[];
-  /** „Dane z ABPM”: narzędzia objects_search i objects_get; objects puste = wszystkie obiekty */
+  /** „Dane z XBPM”: narzędzia objects_search i objects_get; objects puste = wszystkie obiekty */
   abpm_data?: { enabled: boolean; objects: string[] };
   output_template: string;
 }
@@ -176,7 +176,7 @@ export interface AgentDetail extends AgentSummary {
   effective_mcp?: { server_id: string; name: string | null; tools: string[] | null; missing: boolean; via: string[] }[];
   /** narzędzia wbudowane ze skilli agenta (`via` = nazwy skilli) */
   effective_builtin?: Granted<BuiltinGroup>[];
-  /** zakresy Budowania w ABPM ze skilli agenta */
+  /** zakresy Budowania w XBPM ze skilli agenta */
   effective_builder?: Granted<BuilderScope>[];
   resolved_sub_agents?: { agent_id: string; name: string | null; role: string; hint: string; missing: boolean }[];
   resolved_skills: { id: string; name: string | null; missing: boolean }[];

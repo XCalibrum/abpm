@@ -82,7 +82,7 @@ describe("Usługi wyzwalające", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/trigger-services"))?.body).toMatchObject({ config: { auth: { mode: "oauth_external", issuer: "https://idp.pl", audience: "abpm", scopes: ["a:b", "c:d"] } } }));
   });
 
-  it("webhook z serwerem OAuth ABPM: dodanie klienta pokazuje sekret raz", async () => {
+  it("webhook z serwerem OAuth XBPM: dodanie klienta pokazuje sekret raz", async () => {
     const user = userEvent.setup();
     let items: unknown[] = [];
     const calls = mockApi({

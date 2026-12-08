@@ -70,7 +70,7 @@ describe("Czat z agentem", () => {
 
   it("błąd uruchomienia pokazuje komunikat; widok zaawansowany pokazuje model, tury i koszt", async () => {
     localStorage.setItem("abpm.advanced", "1");
-    const failed = { ...DONE, id: "r1", status: "failed" as const, result_text: null, error: "Zaloguj Claude CLI na serwerze ABPM poleceniem: claude login." };
+    const failed = { ...DONE, id: "r1", status: "failed" as const, result_text: null, error: "Zaloguj Claude CLI na serwerze XBPM poleceniem: claude login." };
     api({ "GET /conversations/c1": () => ({ json: conv([failed, { ...DONE, id: "r2", prompt: "Druga" }]) }), "GET /runs/r2": () => ({ json: { ...DONE, events: [] } }), "GET /runs/r2/artifacts": () => ({ json: { items: [] } }) });
     renderApp(<App />, { route: "/agents/a1/chat/c1" });
     expect(await screen.findByRole("alert")).toHaveTextContent("claude login");
@@ -125,7 +125,7 @@ describe("Markdown", () => {
     expect(screen.getByText("x < y").tagName).toBe("PRE");
   });
 
-  it("odnośnik do ekranu ABPM prowadzi wewnątrz aplikacji, adres z dwoma ukośnikami nie jest linkiem", () => {
+  it("odnośnik do ekranu XBPM prowadzi wewnątrz aplikacji, adres z dwoma ukośnikami nie jest linkiem", () => {
     render(<Markdown text={"Gotowe: [Kursy NBP](/config/services/s1) oraz [obcy](//zly.example.com/x)"} />);
     const link = screen.getByRole("link", { name: "Kursy NBP" });
     expect(link).toHaveAttribute("href", "/config/services/s1");

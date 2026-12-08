@@ -1,9 +1,9 @@
-# Umowa licencyjna współtwórcy ABPM (CLA)
+# Umowa licencyjna współtwórcy XBPM (CLA)
 
-> Wymagana od każdego, kto przesyła zmiany do repozytorium ABPM (pull request). Bez niej Licencjodawca nie może
-> wydawać kodu współtwórców na Licencji Komercyjnej ABPM. Projekt do weryfikacji przez prawnika.
+> Wymagana od każdego, kto przesyła zmiany do repozytorium XBPM (pull request). Bez niej Licencjodawca nie może
+> wydawać kodu współtwórców na Licencji Komercyjnej XBPM. Projekt do weryfikacji przez prawnika.
 
-Przesyłając wkład (kod, dokumentację, grafikę lub inną treść) do repozytorium ABPM, oświadczasz i zgadzasz się, że:
+Przesyłając wkład (kod, dokumentację, grafikę lub inną treść) do repozytorium XBPM, oświadczasz i zgadzasz się, że:
 
 1. Jesteś twórcą wkładu albo masz prawo go przekazać. Jeżeli wkład powstał w ramach stosunku pracy lub zlecenia,
    pracodawca lub zleceniodawca zgodził się na jego przekazanie.
@@ -19,4 +19,4 @@ Przesyłając wkład (kod, dokumentację, grafikę lub inną treść) do repozyt
 6. Zachowujesz wszystkie prawa do swojego wkładu i możesz z niego korzystać w dowolny sposób.
 
 Akceptacja: komentarz w pull requeście o treści
-`Akceptuję CLA ABPM w wersji 1.0` (automatyzowane przez CLA Assistant).
+`Akceptuję CLA XBPM w wersji 1.0` (automatyzowane przez CLA Assistant).

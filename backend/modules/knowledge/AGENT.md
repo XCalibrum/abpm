@@ -13,7 +13,7 @@ Agent uczy się na poprzednich zadaniach: po zadaniu zapisuje, co robił i jak r
 ## (c) Jak działa
 1. Tryb agenta (`memory_mode`): `remember` — po udanym uruchomieniu hak `collector` zapisuje wpis `run` („Zadanie: …
    Wynik: …”, jedno uruchomienie = jeden wpis); `forget` („zapominalski”) — nic nie zapisuje i nie dostaje narzędzi pamięci.
-2. Narzędzia MCP ABPM `memory_search(query, limit)` i `memory_save(text, title)`: runtime (A09) dodaje je do przepustki,
+2. Narzędzia MCP XBPM `memory_search(query, limit)` i `memory_save(text, title)`: runtime (A09) dodaje je do przepustki,
    `--allowedTools` i promptu systemowego dla agentów pamiętających (`RunManager.builtin_providers` ← `tools_for`).
 3. Każdy zapis przechodzi przez `redact_text` (sekrety), a przy opcji agenta `anonymize` — przez anonimizator (A13).
 4. Wyszukiwanie: indeks SQLite FTS5 (`store.py`, `MemoryStore` — wektory podmienią implementację bez zmiany API),

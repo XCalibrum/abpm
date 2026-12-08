@@ -2,7 +2,7 @@
 """Import i eksport serwerów MCP (plik ``mcpServers``): podgląd bez zapisu, zapis wybranych, eksport bez sekretów.
 
 Podgląd niczego nie zapisuje ani nie uruchamia. Import serwerów stdio wymaga jawnego zatwierdzenia poleceń
-(``confirm_commands``), bo polecenie działa potem na serwerze ABPM. Jawny token z nagłówka trafia do nowego
+(``confirm_commands``), bo polecenie działa potem na serwerze XBPM. Jawny token z nagłówka trafia do nowego
 poświadczenia ``bearer``, nigdy do serwera.
 """
 
@@ -160,7 +160,7 @@ async def apply(
             [
                 Issue(
                     "mcp.confirm",
-                    "Import uruchomi polecenia na serwerze ABPM. Zatwierdź je.",
+                    "Import uruchomi polecenia na serwerze XBPM. Zatwierdź je.",
                     "confirm_commands",
                 )
             ],

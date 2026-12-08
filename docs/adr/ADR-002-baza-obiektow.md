@@ -19,4 +19,4 @@ Status: zaakceptowany przez właściciela (2026-11-24, przyjęte rekomendacje z 
 ## Konsekwencje
 
 - Definicje obiektów mają wersje (`object_def_versions`), rekord zapamiętuje wersję definicji, z którą powstał.
-- Nowe zakresy Budowniczego ABPM: `objects` (faza A) i `pages` (faza C).
+- Nowe zakresy Budowniczego XBPM: `objects` (faza A) i `pages` (faza C).

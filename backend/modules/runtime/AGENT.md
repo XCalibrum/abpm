@@ -40,7 +40,7 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI albo
    agenta prowadzi OpenHands SDK w osobnym procesie `backend/openhands_worker/worker.py` (Python z `backend/.venv-openhands`,
    wersje w `openhands_worker/requirements.txt`, gotowość w `GET /api/settings/openhands`). Plik zadania (model, adres,
    klucz z poświadczenia, prompt, katalogi, narzędzia, serwery MCP, dozwolone narzędzia) w `run-secrets`, usuwany po
-   przebiegu. Proces zwraca linie `{"kind", "data"}` w kształcie zdarzeń ABPM. Grupy narzędzi: odczyt plików → `file_editor`
+   przebiegu. Proces zwraca linie `{"kind", "data"}` w kształcie zdarzeń XBPM. Grupy narzędzi: odczyt plików → `file_editor`
    (podgląd), `glob`, `grep`, zapis plików → `file_editor`, polecenia systemowe → `terminal` (PowerShell na Windows).
    Narzędzia MCP spoza listy agenta nie trafiają do modelu (`filter_tools_regex`). Rozmowy: `<data_dir>/sessions/openhands`
    (`conversation_id` z `session_id`). Limit kroków `runtime.openhands_max_iterations`. Testy procesu roboczego:
@@ -48,7 +48,7 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI albo
 
 ## (d) Granice — czego moduł NIE robi
 - Rozmowy i załączniki (A11), artefakty (A17), procesy (A15).
-- `copilot-cli` (`copilot_cli.py`): GitHub Copilot CLI w trybie `-p --output-format json`; sesja = `--session-id`, prompt systemowy dopisany na początku wiadomości. Izolacja SŁABSZA niż w Claude CLI: `--allow-all-tools` (wymóg trybu `-p`) + `--deny-tool=shell|write|url|read` dla grup spoza wyboru agenta, `--disable-builtin-mcps`, serwery MCP z pliku ABPM (z `tools`); serwery z `~/.copilot/mcp-config.json` użytkownika serwera mogą się załadować. Parser JSONL pisany wg dokumentacji CLI 1.0.x i testowany na przykładach — nie weryfikowany na zalogowanym CLI.
+- `copilot-cli` (`copilot_cli.py`): GitHub Copilot CLI w trybie `-p --output-format json`; sesja = `--session-id`, prompt systemowy dopisany na początku wiadomości. Izolacja SŁABSZA niż w Claude CLI: `--allow-all-tools` (wymóg trybu `-p`) + `--deny-tool=shell|write|url|read` dla grup spoza wyboru agenta, `--disable-builtin-mcps`, serwery MCP z pliku XBPM (z `tools`); serwery z `~/.copilot/mcp-config.json` użytkownika serwera mogą się załadować. Parser JSONL pisany wg dokumentacji CLI 1.0.x i testowany na przykładach — nie weryfikowany na zalogowanym CLI.
 - Katalog modeli (`catalog.py`, `GET /api/models`): lista do wyboru modelu agenta i domyślnego (Claude, Copilot, OpenAI).
 - `openai-compatible` przez OpenHands ma izolację SŁABSZĄ niż Claude CLI. Narzędzia plikowe pilnuje straż ścieżek
   (`openhands_worker/guard.py`: zapis tylko w katalogu roboczym i tylko z grupą zapisu, odczyt także w katalogach wiedzy),

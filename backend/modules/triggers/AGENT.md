@@ -26,7 +26,7 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
 5. Autoryzacja webhooka (`config.auth.mode`): `token` (domyślny) albo `oauth_external` albo `oauth_internal` — dodatkowo wymagany `Authorization: Bearer <JWT>`
    z IdP (`oauth.py`: tylko algorytmy asymetryczne, klucz z JWKS po `kid`, odświeżanie przy nieznanym `kid`, pobieranie przez politykę SSRF).
    Odrzucenie = 401 bez powodu w odpowiedzi (powód w logu).
-   Tryb `oauth_internal`: ABPM sam wydaje tokeny (`oauth_server.py`): klient (`OAuthClient`, sekret jako SHA-256) pobiera JWT ES256
+   Tryb `oauth_internal`: XBPM sam wydaje tokeny (`oauth_server.py`): klient (`OAuthClient`, sekret jako SHA-256) pobiera JWT ES256
    z `POST /api/oauth/token` (client credentials), `aud` = id usługi, ważny 1 h; klucze podpisujące `OAuthKey` (prywatny zaszyfrowany)
    i `GET /api/oauth/jwks`. Rotacja klucza nie unieważnia wydanych tokenów, usunięcie klienta unieważnia jego tokeny od razu.
    Adres webhooka zostaje stały, a sekretem jest token dostępu.

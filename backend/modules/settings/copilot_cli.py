@@ -86,7 +86,7 @@ async def detect(configured: str = "", *, runner: Runner = run) -> CliStatus:
         problem = (
             "Nie znaleziono pliku wskazanego w ustawieniu „Ścieżka do Copilot CLI”. Popraw ścieżkę albo zostaw ją pustą."
             if configured
-            else "Zainstaluj GitHub Copilot CLI na serwerze ABPM (npm install -g @github/copilot albo winget install GitHub.Copilot), a potem zaloguj się poleceniem: copilot login."
+            else "Zainstaluj GitHub Copilot CLI na serwerze XBPM (npm install -g @github/copilot albo winget install GitHub.Copilot), a potem zaloguj się poleceniem: copilot login."
         )
         return CliStatus(installed=False, problem=problem)
     code, out = await runner([path, "--version"], TIMEOUT_SECONDS)
@@ -106,7 +106,7 @@ async def detect(configured: str = "", *, runner: Runner = run) -> CliStatus:
         auth_method="github" if logged_in else None,
         problem=None
         if logged_in
-        else "Zaloguj Copilot CLI na serwerze ABPM poleceniem: copilot login (albo ustaw zmienną COPILOT_GITHUB_TOKEN dla procesu ABPM).",
+        else "Zaloguj Copilot CLI na serwerze XBPM poleceniem: copilot login (albo ustaw zmienną COPILOT_GITHUB_TOKEN dla procesu XBPM).",
     )
 
 

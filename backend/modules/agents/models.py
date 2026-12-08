@@ -77,11 +77,11 @@ class LibrarySkill(Audited, Owned, Classified, Base):
     builtin_tools: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
-    #: zakresy Budowania w ABPM (``BUILDER_PERMISSIONS``), które agent dostaje razem ze skillem
+    #: zakresy Budowania w XBPM (``BUILDER_PERMISSIONS``), które agent dostaje razem ze skillem
     builder: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
-    #: „Dane z ABPM” (``AbpmData``): ``{enabled, objects}``, agent dostaje je razem ze skillem
+    #: „Dane z XBPM” (``AbpmData``): ``{enabled, objects}``, agent dostaje je razem ze skillem
     abpm_data: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, server_default="{}", nullable=False
     )

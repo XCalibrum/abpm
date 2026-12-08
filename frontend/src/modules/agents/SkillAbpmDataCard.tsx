@@ -9,7 +9,7 @@ const OBJECT_SOURCE: PickerSource<{ id: string; name: string; folder_id?: string
 
 type AbpmData = NonNullable<SkillInput["abpm_data"]>;
 
-/** „Dane z ABPM” skilla: agent z tym skillem szuka znaczeniowo w rekordach obiektów (wszystkich albo wybranych). */
+/** „Dane z XBPM” skilla: agent z tym skillem szuka znaczeniowo w rekordach obiektów (wszystkich albo wybranych). */
 export function SkillAbpmDataCard({ value, onChange }: { value: AbpmData | undefined; onChange: (next: AbpmData) => void }) {
   const t = useT();
   const data = value ?? { enabled: false, objects: [] };

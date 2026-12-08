@@ -1,4 +1,4 @@
-# ABPM — zadania developerskie (Linux/macOS/Git Bash). Windows bez make: npm run setup|dev|test|lint.
+# XBPM — zadania developerskie (Linux/macOS/Git Bash). Windows bez make: npm run setup|dev|test|lint.
 PY := backend/.venv/bin/python
 ifeq ($(OS),Windows_NT)
 PY := backend/.venv/Scripts/python

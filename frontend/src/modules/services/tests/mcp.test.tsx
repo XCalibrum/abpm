@@ -44,7 +44,7 @@ describe("MCP", () => {
     renderApp(<App />, { route: "/config/mcp" });
     const builder = await screen.findByTestId("mcp-builder-tools");
     expect(within(builder).queryByText("Tworzy agenta")).not.toBeInTheDocument();
-    await userEvent.setup().click(within(builder).getByRole("button", { name: /Budowniczy ABPM/ }));
+    await userEvent.setup().click(within(builder).getByRole("button", { name: /Budowniczy XBPM/ }));
     expect(within(builder).getByText("Tworzy agenta")).toBeInTheDocument();
     expect(within(builder).getByText("zapis")).toBeInTheDocument();
     expect(within(builder).queryByText("Szukaj w pamięci")).not.toBeInTheDocument();
@@ -63,12 +63,12 @@ describe("MCP", () => {
     expect(within(hint).getByRole("link", { name: "Dodaj operację REST" })).toHaveAttribute("href", "/config/services/s9/operations/new");
   });
 
-  it("pokazuje najpierw zewnętrzne serwery jako kafelki, a narzędzia ABPM pod spodem", async () => {
+  it("pokazuje najpierw zewnętrzne serwery jako kafelki, a narzędzia XBPM pod spodem", async () => {
     api({ "GET /mcp/servers": () => ({ json: { items: [SERVER] } }) });
     renderApp(<App />, { route: "/config/mcp" });
     const external = await screen.findByRole("list", { name: "MCP" });
     expect(within(external).getByText("Przeglądarka")).toBeInTheDocument();
-    const abpm = screen.getByRole("region", { name: "Narzędzia ABPM" });
+    const abpm = screen.getByRole("region", { name: "Narzędzia XBPM" });
     expect(external.compareDocumentPosition(abpm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const toggle = await within(abpm).findByRole("button", { name: /CRM/ });

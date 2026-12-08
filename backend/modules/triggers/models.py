@@ -84,7 +84,7 @@ class ScheduleState(Base):
 
 
 class OAuthKey(Base):
-    """Klucz podpisujący tokeny wydawane przez ABPM (ES256). Prywatny zaszyfrowany, stare klucze zostają do wygaśnięcia
+    """Klucz podpisujący tokeny wydawane przez XBPM (ES256). Prywatny zaszyfrowany, stare klucze zostają do wygaśnięcia
     wydanych nimi tokenów, dzięki czemu rotacja nie zrywa działających integracji."""
 
     __tablename__ = "oauth_keys"

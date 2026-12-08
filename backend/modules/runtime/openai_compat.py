@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Wykonawca ``openai-compatible``: API ``/chat/completions`` (OpenAI, Azure, Ollama, vLLM, LM Studio…).
 
-Pętla agenta po stronie ABPM: model dostaje narzędzia z serwerów MCP agenta (przepustka ABPM i
+Pętla agenta po stronie XBPM: model dostaje narzędzia z serwerów MCP agenta (przepustka XBPM i
 zewnętrzne serwery HTTP z pliku konfiguracji uruchomienia), wywołania idą przez JSON-RPC do tych
 serwerów. Nie ma narzędzi wbudowanych CLI (pliki, powłoka, web) ani serwerów MCP typu stdio.
 Historia rozmowy (``--resume`` odpowiednik) leży w ``RunSpec.state_dir/<session>.json``.

@@ -36,7 +36,7 @@ BUILTIN_DESCRIPTION = (
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web)."
 )
 BUILDER_DESCRIPTION = (
-    "Zakresy Budowania w ABPM: services, skills, agents, processes, objects, pages. Agent z tym skillem tworzy "
+    "Zakresy Budowania w XBPM: services, skills, agents, processes, objects, pages. Agent z tym skillem tworzy "
     "i zmienia wskazane zasoby z uprawnieniami człowieka, który go uruchomił. Komplet zakresów włącza tryb przewodnika."
 )
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,99}$")
@@ -71,7 +71,7 @@ class McpServerRef(_Strict):
 
 
 class AbpmData(_Strict):
-    """„Dane z ABPM”: agent szuka w rekordach obiektów (narzędzia ``objects_search`` i ``objects_get``)."""
+    """„Dane z XBPM”: agent szuka w rekordach obiektów (narzędzia ``objects_search`` i ``objects_get``)."""
 
     enabled: bool = False
     #: id obiektów, do których agent ma dostęp; puste = wszystkie opublikowane
@@ -95,15 +95,15 @@ class SkillIn(_Strict):
     builtin_tools: list[BuiltinGroup] = Field(
         default_factory=list, max_length=4, description=BUILTIN_DESCRIPTION
     )
-    #: zakresy „Budowania w ABPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
+    #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(
         default_factory=list, max_length=6, description=BUILDER_DESCRIPTION
     )
-    #: „Dane z ABPM”: agent z tym skillem szuka w rekordach obiektów (``objects_search``, ``objects_get``)
+    #: „Dane z XBPM”: agent z tym skillem szuka w rekordach obiektów (``objects_search``, ``objects_get``)
     abpm_data: AbpmData = Field(
         default_factory=AbpmData,
         description=(
-            "Dane z ABPM: enabled=true daje agentowi z tym skillem narzędzia objects_search (wyszukiwanie znaczeniowe "
+            "Dane z XBPM: enabled=true daje agentowi z tym skillem narzędzia objects_search (wyszukiwanie znaczeniowe "
             "w rekordach obiektów) i objects_get, a do promptu opis dostępnych obiektów. objects: id obiektów "
             "(puste = wszystkie). Pola poufne agent widzi jako [POUFNE]."
         ),
@@ -230,8 +230,8 @@ LEGACY_FIELDS: dict[str, str] = {
     "mcp_servers": "Narzędzia, serwery MCP i wiedzę dodaj do skilla, a skill do agenta (agent ma tylko skille).",
     "knowledge": "Narzędzia, serwery MCP i wiedzę dodaj do skilla, a skill do agenta (agent ma tylko skille).",
     "builtin_tools": "Narzędzia wbudowane ustaw w skillu, a skill dodaj do agenta (agent ma tylko skille).",
-    "builder": "Budowanie w ABPM ustaw w skillu, a skill dodaj do agenta (agent ma tylko skille).",
-    "abpm_data": "Dane z ABPM ustaw w skillu, a skill dodaj do agenta (agent ma tylko skille).",
+    "builder": "Budowanie w XBPM ustaw w skillu, a skill dodaj do agenta (agent ma tylko skille).",
+    "abpm_data": "Dane z XBPM ustaw w skillu, a skill dodaj do agenta (agent ma tylko skille).",
 }
 
 
@@ -292,7 +292,7 @@ class AgentSpec(_Strict):
     @model_validator(mode="before")
     @classmethod
     def _skills_only(cls, data: Any) -> Any:
-        """Narzędzia, serwery MCP, wiedza, narzędzia wbudowane i Budowanie w ABPM należą do skilli.
+        """Narzędzia, serwery MCP, wiedza, narzędzia wbudowane i Budowanie w XBPM należą do skilli.
         Puste pola ze starych zapisów są pomijane, niepuste to błąd."""
         if not isinstance(data, dict):
             return data
@@ -324,7 +324,7 @@ class ResolvedAgentSpec(AgentSpec):
     """Konfiguracja agenta z uprawnieniami zebranymi z jego skilli (``agents.resolve``).
 
     Tylko do przebiegu i narzędzi, nigdy nie jest zapisywana: agent wybiera skille, a narzędzia wbudowane
-    i zakresy Budowania w ABPM daje mu suma wybranych skilli."""
+    i zakresy Budowania w XBPM daje mu suma wybranych skilli."""
 
     legacy_fields: ClassVar[tuple[str, ...]] = ("tools", "mcp_servers", "knowledge")
 

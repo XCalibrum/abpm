@@ -4,7 +4,7 @@
 Przepis jest niezależny od systemu po drugiej stronie. Mówi, którym narzędziem pobrać element i gdzie w odpowiedzi
 jest treść (``fetch``, ``map``) oraz jak listować: korzeń (``roots``), zawartość kontenera (``top``) i elementy
 podrzędne (``children``).
-Układa go agent systemowy: model proponuje kolejne wywołanie, a **ABPM je wykonuje**, tylko na narzędziach odczytu
+Układa go agent systemowy: model proponuje kolejne wywołanie, a **XBPM je wykonuje**, tylko na narzędziach odczytu
 wskazanych w źródle i z limitem kroków. Treść do indeksu bierze się wprost z odpowiedzi serwera, nigdy od modelu.
 Na co dzień przepis działa bez modelu. Gdy zawiedzie, agent układa go ponownie.
 """
@@ -43,7 +43,7 @@ EXCERPT = 4000
 LONG_AGO = "2000-01-01T00:00:00Z"
 #: od tylu zmian na raz lista mogła zostać ucięta przez serwer, więc pobieramy wszystko
 FULL_AFTER = 20
-#: zakładka na różnicę zegarów między ABPM a systemem źródłowym
+#: zakładka na różnicę zegarów między XBPM a systemem źródłowym
 OVERLAP = timedelta(minutes=5)
 #: przedrostek ref kontenera (np. projektu albo przestrzeni): rozwija go ``top``
 CONTAINER = "container:"
@@ -53,12 +53,12 @@ _HTML = re.compile(r"<(p|h[1-6]|div|table|ul|ol|br)[\s>/]", re.IGNORECASE)
 Completer = Callable[[str, str], Awaitable[str]]
 SaveRecipe = Callable[[str, dict[str, Any]], Awaitable[None]]
 
-_RULES = """Jesteś agentem systemowym ABPM. Pracujesz z serwerem MCP dowolnego systemu źródłowego (wiki,
+_RULES = """Jesteś agentem systemowym XBPM. Pracujesz z serwerem MCP dowolnego systemu źródłowego (wiki,
 repozytorium, baza dokumentów). Nie masz żadnych narzędzi poza tymi, które opisano w wiadomości, i sam ich nie
 wywołujesz: w każdej odpowiedzi podajesz JEDEN obiekt JSON, bez tekstu przed i po.
 
 Możliwe odpowiedzi:
-{"call": {"tool": "nazwa", "args": {...}}}  - ABPM wywoła narzędzie i pokaże Ci wynik
+{"call": {"tool": "nazwa", "args": {...}}}  - XBPM wywoła narzędzie i pokaże Ci wynik
 {"recipe": {...}}  - gotowy przepis
 {"fail": "powód"}  - nie da się
 
@@ -253,7 +253,7 @@ async def _agent(
     required: str,
     accept: Accept,
 ) -> tuple[dict[str, Any], Any]:
-    """Pętla agenta systemowego: model proponuje, ABPM wywołuje dozwolone narzędzia i sprawdza przepis."""
+    """Pętla agenta systemowego: model proponuje, XBPM wywołuje dozwolone narzędzia i sprawdza przepis."""
     assert env.mcp_call is not None
     tools = await allowed_tools(env, source)
     names = [t["name"] for t in tools]
@@ -593,7 +593,7 @@ class McpConnector:
 def gateway_ports(
     sessionmaker: async_sessionmaker[AsyncSession], gateway: ServiceGateway
 ) -> tuple[McpTools, McpCall]:
-    """Porty ``Env`` nad bramą MCP ABPM (serwery zdefiniowane w aplikacji)."""
+    """Porty ``Env`` nad bramą MCP XBPM (serwery zdefiniowane w aplikacji)."""
 
     async def tools(server_id: str) -> list[dict[str, Any]]:
         async with sessionmaker() as s:

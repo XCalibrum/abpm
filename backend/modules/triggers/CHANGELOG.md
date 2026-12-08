@@ -54,7 +54,7 @@
 - `POST /api/trigger-services/{id}/test-event`: testowe zdarzenie z ręcznie wpisanym JSON tą samą drogą co webhook (limity, idempotencja, start procesów), tylko webhook i uprawnienie do usług wyzwalających. Do procesu dociera pełny JSON zdarzenia (`source.payload`).
 
 ## 0.5.0 — 2026-11-25
-- ABPM jako serwer OAuth dla webhooków (tryb `oauth_internal`, migracja `0041`): klienci per usługa (`/trigger-services/{id}/clients`, sekret widoczny raz, w bazie skrót), `POST /api/oauth/token` (client credentials, formularz albo Basic, limit 30 prób/min na klienta), tokeny JWT ES256 na godzinę z `aud` = id usługi, `GET /api/oauth/jwks`, rotacja klucza `POST /trigger-services/oauth/rotate-key` (stare tokeny działają dalej), usunięcie klienta od razu odcina jego tokeny.
+- XBPM jako serwer OAuth dla webhooków (tryb `oauth_internal`, migracja `0041`): klienci per usługa (`/trigger-services/{id}/clients`, sekret widoczny raz, w bazie skrót), `POST /api/oauth/token` (client credentials, formularz albo Basic, limit 30 prób/min na klienta), tokeny JWT ES256 na godzinę z `aud` = id usługi, `GET /api/oauth/jwks`, rotacja klucza `POST /trigger-services/oauth/rotate-key` (stare tokeny działają dalej), usunięcie klienta od razu odcina jego tokeny.
 - Kafka: `security_protocol` (PLAINTEXT, SSL, SASL_PLAINTEXT, SASL_SSL), `sasl_mechanism` (PLAIN, SCRAM-SHA-256/512), `credential_id` (poświadczenie `basic`, hasło tylko w pamięci konsumenta), `ca_pem`; zmiana hasła w poświadczeniu restartuje konsumenta, poświadczenie w użyciu nie da się usunąć.
 - `address_available` w odpowiedzi: webhook sprzed zapamiętywania tokena jest oznaczony na liście.
 

@@ -49,7 +49,7 @@ TICK_SECONDS = 15
 #: ile razy z rzędu (bez ukończonego kroku) przebieg wznawia się sam po restarcie serwera
 MAX_AUTO_RESUMES = 10
 RESUME_PROMPT = (
-    "Poprzednie uruchomienie tego kroku zostało przerwane (restart serwera ABPM). Sprawdź w katalogu roboczym, "
+    "Poprzednie uruchomienie tego kroku zostało przerwane (restart serwera XBPM). Sprawdź w katalogu roboczym, "
     "co już zrobiono, i dokończ krok od miejsca, w którym przerwano — nie zaczynaj od nowa."
 )
 #: ile razy asystent napraw może wznowić ten sam przebieg
@@ -57,7 +57,7 @@ MAX_REPAIR_RESUMES = 5
 MESSAGES = {
     "discarded": "Odrzucony po błędzie.",
     "cancelled": "Przerwano na prośbę użytkownika.",
-    "restart": "Przerwane — serwer ABPM został ponownie uruchomiony.",
+    "restart": "Przerwane — serwer XBPM został ponownie uruchomiony.",
     "internal": "Proces zatrzymał się nieoczekiwanie. Spróbuj uruchomić go ponownie.",
     "stopped": "Proces zatrzymany: wynik odrzucony po wyczerpaniu poprawek.",
     "no_step": "Proces odwołuje się do kroku, którego nie ma.",

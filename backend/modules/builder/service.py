@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Narzędzia MCP „Budowniczy ABPM” — rejestracja (``app/wiring.py``) i dobór narzędzi dla agenta."""
+"""Narzędzia MCP „Budowniczy XBPM” — rejestracja (``app/wiring.py``) i dobór narzędzi dla agenta."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def builtins(
         ABOUT_TOOL: mcp_gateway.BuiltinTool(
             name=ABOUT_TOOL,
             description=(
-                "O programie ABPM: wersja, właściciel praw, licencja (bezpłatna niekomercyjna i komercyjna) "
+                "O programie XBPM: wersja, właściciel praw, licencja (bezpłatna niekomercyjna i komercyjna) "
                 "oraz adres portalu zgłoszeń."
             ),
             input_schema={"type": "object", "properties": {}},
@@ -118,7 +118,7 @@ def builtins(
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(
-                "Zwraca schemat JSON formatu zasobu ABPM (agent, process, form, service_operation, object, page, mcp) "
+                "Zwraca schemat JSON formatu zasobu XBPM (agent, process, form, service_operation, object, page, mcp) "
                 "z przykładem. Wywołaj przed tworzeniem zasobu i nie zgaduj struktury."
             ),
             input_schema={

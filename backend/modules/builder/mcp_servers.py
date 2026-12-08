@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Narzędzia Budowniczego dla serwerów MCP: podgląd i import pliku ``mcpServers``, eksport bez sekretów.
 
-Agent importuje sam tylko serwery HTTP bez jawnych sekretów. Polecenia stdio (uruchamiane na serwerze ABPM)
+Agent importuje sam tylko serwery HTTP bez jawnych sekretów. Polecenia stdio (uruchamiane na serwerze XBPM)
 i tokeny z pliku wymagają człowieka: narzędzie zwraca wtedy podgląd i link do importu w UI.
 """
 
@@ -34,7 +34,7 @@ def _needs_human(items: list[dict[str, Any]], chosen: set[int]) -> list[str]:
         if item["index"] not in chosen:
             continue
         if item["transport"] == "stdio":
-            out.append(f"{item['name']}: polecenie {item['command']} uruchamiane na serwerze ABPM")
+            out.append(f"{item['name']}: polecenie {item['command']} uruchamiane na serwerze XBPM")
         cred = item.get("credential") or {}
         if cred.get("status") == "new":
             out.append(f"{item['name']}: token z pliku (nowe poświadczenie)")
@@ -125,7 +125,7 @@ def mcp_tools(
         if args.get("transport", "http") != "http":
             raise DomainError(
                 "builder.needs_human",
-                "Serwery stdio (polecenie na serwerze ABPM) dodaje człowiek w UI: /config/mcp. "
+                "Serwery stdio (polecenie na serwerze XBPM) dodaje człowiek w UI: /config/mcp. "
                 "Agent tworzy tylko serwery HTTP.",
             )
         if args.get("env"):

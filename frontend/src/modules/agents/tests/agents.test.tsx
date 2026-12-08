@@ -67,7 +67,7 @@ function api(extra: Record<string, Handler> = {}) {
     "GET /mcp/tools/services": () => ({ json: { items: [{ id: "s1", name: "Zgłoszenia", folder_id: null, tool_count: 1 }], total: 1 } }),
     "GET /mcp/servers": () => ({ json: { items: [] } }),
     "GET /skills": () => ({ json: { items: [SKILL] } }),
-    "GET /knowledge": () => ({ json: { items: [{ id: "w1", kind: "dir", title: "Repozytorium ABPM", value: "C:/abpm", used_by: [], used_by_agents: [], updated_at: "" }] } }),
+    "GET /knowledge": () => ({ json: { items: [{ id: "w1", kind: "dir", title: "Repozytorium XBPM", value: "C:/abpm", used_by: [], used_by_agents: [], updated_at: "" }] } }),
     "GET /settings": () => ({ json: SETTINGS }),
     ...extra,
   });
@@ -82,7 +82,7 @@ describe("Agenci", () => {
     await screen.findByRole("region", { name: "Szczegóły" });
     for (const name of ["Skille", "Sub-agenci", "Zasady", "Forma wyniku"]) expect(screen.getByRole("region", { name })).toBeInTheDocument();
     // wiedzy i narzędzi ze skilli agent nie ma, więc ich kart nie ma
-    for (const name of ["Wiedza", "Narzędzia", "Dane z ABPM"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+    for (const name of ["Wiedza", "Narzędzia", "Dane z XBPM"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Analityk" })).toBeInTheDocument();
     expect(screen.getAllByText("Analityk")).toHaveLength(1);
     expect(screen.getByLabelText("Nazwa")).toHaveValue("Analityk");
@@ -117,7 +117,7 @@ describe("Agenci", () => {
     const builtin = within(tools).getByRole("list", { name: "Wbudowane" });
     expect(within(builtin).getByText("Odczyt plików")).toBeInTheDocument();
     expect(within(builtin).getByText("ze skilla: Pliki")).toBeInTheDocument();
-    const builder = within(tools).getByRole("list", { name: "Budowanie w ABPM" });
+    const builder = within(tools).getByRole("list", { name: "Budowanie w XBPM" });
     expect(within(builder).getByText("Usługi zewnętrzne")).toBeInTheDocument();
     expect(within(builder).getByText("ze skilla: Architekt, Pliki")).toBeInTheDocument();
     expect(within(tools).queryByRole("switch")).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("Agenci", () => {
     const tools = await screen.findByRole("region", { name: "Narzędzia" });
     expect(within(tools).getByRole("list", { name: "Usługi zewnętrzne" })).toBeInTheDocument();
     expect(within(tools).queryByText("Wbudowane")).not.toBeInTheDocument();
-    expect(within(tools).queryByText("Budowanie w ABPM")).not.toBeInTheDocument();
+    expect(within(tools).queryByText("Budowanie w XBPM")).not.toBeInTheDocument();
     expect(screen.queryByText(/Dodaj agentowi skill/)).not.toBeInTheDocument();
   });
 
@@ -261,7 +261,7 @@ describe("Biblioteka", () => {
     await user.type(await screen.findByLabelText(/Nazwa skilla/), "Pliki");
     const builtin = screen.getByRole("region", { name: "Wbudowane" });
     await user.click(within(builtin).getByRole("switch", { name: "Odczyt plików" }));
-    const builder = screen.getByRole("region", { name: "Budowanie w ABPM" });
+    const builder = screen.getByRole("region", { name: "Budowanie w XBPM" });
     await waitFor(() => expect(within(builder).getByRole("switch", { name: "Usługi zewnętrzne" })).toBeDisabled());
     await user.click(within(builder).getByRole("switch", { name: "Agenci" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -360,7 +360,7 @@ describe("Biblioteka", () => {
         json: {
           id: "w1",
           kind: "dir",
-          title: "Repozytorium ABPM",
+          title: "Repozytorium XBPM",
           value: "C:/abpm",
           credential_id: null,
           used_by: ["Analityk"],
@@ -402,7 +402,7 @@ describe("Biblioteka", () => {
         json: {
           id: "w1",
           kind: "dir",
-          title: "Repozytorium ABPM",
+          title: "Repozytorium XBPM",
           value: "C:/abpm",
           credential_id: null,
           used_by: ["Analityk"],
@@ -529,12 +529,12 @@ describe("Biblioteka", () => {
   it("formularz skilla zapisuje wybrane źródła wiedzy", async () => {
     const user = userEvent.setup();
     const calls = api({
-      "GET /knowledge": () => ({ json: { items: [{ id: "w1", kind: "dir", title: "Repozytorium ABPM", value: "C:/abpm", used_by: [], used_by_agents: [], updated_at: "" }] } }),
+      "GET /knowledge": () => ({ json: { items: [{ id: "w1", kind: "dir", title: "Repozytorium XBPM", value: "C:/abpm", used_by: [], used_by_agents: [], updated_at: "" }] } }),
       "POST /skills": () => ({ status: 201, json: { ...SKILL, knowledge: ["w1"] } }),
     });
     renderApp(<App />, { route: "/config/skills/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Nowy skill");
-    await user.click(await screen.findByRole("switch", { name: "Repozytorium ABPM" }));
+    await user.click(await screen.findByRole("switch", { name: "Repozytorium XBPM" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect((calls.find((c) => c.method === "POST" && c.path === "/skills")?.body as { knowledge: string[] }).knowledge).toEqual(["w1"]));
   });

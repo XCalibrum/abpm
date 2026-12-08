@@ -9,7 +9,7 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   server: {
-    // własne porty, by ABPM działał obok xbpm (8000/5173); scripts/dev.mjs przekazuje zmienne
+    // własne porty, by XBPM działał obok xbpm (8000/5173); scripts/dev.mjs przekazuje zmienne
     port: Number(process.env.ABPM_WEB_PORT ?? 5180),
     strictPort: true,
     proxy: {

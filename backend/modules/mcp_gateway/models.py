@@ -26,7 +26,7 @@ class McpGrant(Base):
     user_id: Mapped[str | None] = mapped_column(String(36))
     #: lista ``{"service_id": …, "operation": …}`` — narzędzia usług dozwolone w tym uruchomieniu
     tools: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
-    #: nazwy wbudowanych narzędzi ABPM (np. ``memory_search`` — A12)
+    #: nazwy wbudowanych narzędzi XBPM (np. ``memory_search`` — A12)
     builtins: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)

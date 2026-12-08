@@ -61,7 +61,7 @@ STATUS_MESSAGES = {
     "cancelled": "Przerwano na prośbę użytkownika.",
     "timeout": "Przekroczono limit czasu uruchomienia ({minutes} min). Zwiększ limit w Ustawieniach albo podziel zadanie.",
     "failed": "Agent nie zakończył pracy. Sprawdź stan wykonawcy (Claude CLI albo API OpenAI) w Ustawieniach i spróbuj ponownie.",
-    "restart": "Przerwane — serwer ABPM został ponownie uruchomiony.",
+    "restart": "Przerwane — serwer XBPM został ponownie uruchomiony.",
 }
 
 
@@ -95,7 +95,7 @@ class RunContext:
 
 
 PostRunHook = Callable[[RunContext], Awaitable[None]]
-#: wbudowane narzędzia MCP ABPM dla agenta (np. pamięć — A12), wpinane w ``app/wiring.py``
+#: wbudowane narzędzia MCP XBPM dla agenta (np. pamięć — A12), wpinane w ``app/wiring.py``
 BuiltinProvider = Callable[[agents.ResolvedAgentSpec], list[str]]
 #: dodatkowy fragment promptu systemowego przebiegu (spec, id przebiegu); pusty tekst = brak
 PromptProvider = Callable[[AsyncSession, agents.ResolvedAgentSpec, str], Awaitable[str]]

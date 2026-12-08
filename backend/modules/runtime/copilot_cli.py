@@ -4,7 +4,7 @@
 Izolacja (słabsza niż w ``claude-cli`` — Copilot CLI nie ma odpowiednika ``--restricted``):
 - ``--allow-all-tools`` (wymagane w ``-p``), ale grupy narzędzi spoza wyboru agenta są odrzucane
   przez ``--deny-tool`` (``shell``, ``write``, ``url``, ``read``), a ``--deny-tool`` ma pierwszeństwo;
-- serwery MCP wyłącznie z pliku od ABPM (``--additional-mcp-config``) + ``--disable-builtin-mcps``;
+- serwery MCP wyłącznie z pliku od XBPM (``--additional-mcp-config``) + ``--disable-builtin-mcps``;
   serwery z ``~/.copilot/mcp-config.json`` użytkownika serwera mogą się jednak załadować;
 - katalog roboczy uruchomienia, bez ``--allow-all-paths``; bez własnych instrukcji (AGENTS.md).
 Rozmowa = ``--session-id`` (to samo polecenie zakłada i wznawia sesję). Prompt systemowy agenta
@@ -37,7 +37,7 @@ def _message(spec: RunSpec) -> str:
 
 
 class CopilotParser(LineParser):
-    """JSONL Copilot CLI (``assistant.message``, ``tool.execution_*``, ``result``) → zdarzenia ABPM."""
+    """JSONL Copilot CLI (``assistant.message``, ``tool.execution_*``, ``result``) → zdarzenia XBPM."""
 
     def __init__(self, spec: RunSpec) -> None:
         self.spec = spec

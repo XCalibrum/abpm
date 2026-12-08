@@ -261,5 +261,5 @@ class HttpFactory:
             transport=transport,
             timeout=httpx.Timeout(timeout),
             follow_redirects=False,
-            headers={"User-Agent": "ABPM/0.1"},
+            headers={"User-Agent": "XBPM/0.1"},
         )

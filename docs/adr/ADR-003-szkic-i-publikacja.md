@@ -25,5 +25,5 @@ Status: zaakceptowany przez właściciela (2026-11-24, `todo/wersjonowanie.md`).
 ## Konsekwencje
 
 - Migracje `0038`, `0039`, `0040`: istniejące elementy są opublikowane w aktualnej wersji.
-- Budowniczy ABPM zapisuje szkice i ma `builder_publish_process`, `builder_publish_object`, `builder_publish_page`.
+- Budowniczy XBPM zapisuje szkice i ma `builder_publish_process`, `builder_publish_object`, `builder_publish_page`.
 - Testy: `tests/fixtures.py` publikuje obiekty i strony po zapisie, nagłówek `x-test-draft` to wyłącza.

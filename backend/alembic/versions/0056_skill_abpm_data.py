@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""„Dane z ABPM” przechodzą z agenta do skilla
+"""„Dane z XBPM” przechodzą z agenta do skilla
 
 Revision ID: 0056
 Revises: 0055
@@ -57,7 +57,7 @@ def _migrate_data(bind: sa.engine.Connection) -> None:
         parent_id = row.parent_id if row.parent_id in rows else None
         if parent_id:
             process(parent_id)
-        # child nie nadpisywał danych z ABPM: skill wygenerowany dla rodzica dziedziczy razem z jego skillami
+        # child nie nadpisywał danych z XBPM: skill wygenerowany dla rodzica dziedziczy razem z jego skillami
         data = spec.get("abpm_data") or {}
         gen_id = None
         if not parent_id and data.get("enabled"):
@@ -65,7 +65,7 @@ def _migrate_data(bind: sa.engine.Connection) -> None:
             bind.execute(
                 sa.insert(skills).values(
                     id=gen_id,
-                    name=unique(f"{row.name}: dane z ABPM"),
+                    name=unique(f"{row.name}: dane z XBPM"),
                     instructions="",
                     tools=[],
                     mcp_servers=[],

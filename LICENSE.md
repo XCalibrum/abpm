@@ -1,22 +1,22 @@
-# Licencja ABPM / ABPM License
+# Licencja XBPM / XBPM License
 
 Required Notice: Copyright (c) 2026 Calibrum Sp. z o.o. (https://xbpm.pl)
 
-ABPM jest udostępniany na dwóch licencjach (dual licensing):
+XBPM jest udostępniany na dwóch licencjach (dual licensing):
 
 1. **Użytek niekomercyjny: bezpłatnie** na licencji PolyForm Noncommercial 1.0.0 (pełny tekst poniżej).
    Obejmuje osoby prywatne (nauka, hobby, projekty własne bez zastosowania komercyjnego) oraz organizacje
    niekomercyjne: fundacje, stowarzyszenia, szkoły i uczelnie, publiczne jednostki badawcze i administrację.
    Wolno pobierać, uruchamiać, zmieniać kod i rozpowszechniać zmienione wersje na tych samych warunkach.
-2. **Użytek komercyjny: odpłatnie** na Licencji Komercyjnej ABPM, zob. [`docs/wydanie/LICENCJA-KOMERCYJNA.md`](docs/wydanie/LICENCJA-KOMERCYJNA.md).
+2. **Użytek komercyjny: odpłatnie** na Licencji Komercyjnej XBPM, zob. [`docs/wydanie/LICENCJA-KOMERCYJNA.md`](docs/wydanie/LICENCJA-KOMERCYJNA.md).
    Firma zgłasza korzystanie na portalu https://xbpm.pl i otrzymuje fakturę.
-   Firma może przez 30 dni bezpłatnie ocenić ABPM przed zgłoszeniem.
-   **Wyjątek bezpłatny:** freelancer lub jednoosobowa firma używająca ABPM wyłącznie dla siebie korzysta bezpłatnie,
-   zob. § 3 Licencji Komercyjnej. Jeżeli sprzedaje efekty pracy wykonanej z ABPM, świadczy usługi oparte na ABPM
-   albo udostępnia ABPM klientom, obowiązuje opłata 1 000 EUR rocznie.
+   Firma może przez 30 dni bezpłatnie ocenić XBPM przed zgłoszeniem.
+   **Wyjątek bezpłatny:** freelancer lub jednoosobowa firma używająca XBPM wyłącznie dla siebie korzysta bezpłatnie,
+   zob. § 3 Licencji Komercyjnej. Jeżeli sprzedaje efekty pracy wykonanej z XBPM, świadczy usługi oparte na XBPM
+   albo udostępnia XBPM klientom, obowiązuje opłata 1 000 EUR rocznie.
 
-ABPM is dual licensed: free for noncommercial use under PolyForm Noncommercial 1.0.0 (below),
-commercial use requires the ABPM Commercial License (register at https://xbpm.pl).
+XBPM is dual licensed: free for noncommercial use under PolyForm Noncommercial 1.0.0 (below),
+commercial use requires the XBPM Commercial License (register at https://xbpm.pl).
 
 Nie jest to licencja open source w rozumieniu definicji OSI (ogranicza zastosowania komercyjne).
 Kod jest jawny (source-available). Komponenty firm trzecich mają własne licencje, zob. `THIRD-PARTY-NOTICES.md`.

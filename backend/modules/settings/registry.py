@@ -109,7 +109,7 @@ ASSIST_MODEL = "runtime.assist_model"
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
 PROCESS_MODEL = "processes.system_model"
-#: „Dane z ABPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
+#: „Dane z XBPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
 EMBEDDING_MODEL = "objects.embedding_model"
 
 #: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, API zgodne z OpenAI

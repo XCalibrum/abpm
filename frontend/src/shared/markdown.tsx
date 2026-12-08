@@ -5,7 +5,7 @@ import { Link, useInRouterContext } from "react-router-dom";
 /**
  * Bezpieczny, mały renderer Markdown dla odpowiedzi agentów (bez `innerHTML`):
  * nagłówki, akapity, listy, bloki kodu, **pogrubienie**, `kod`, [link](adres) i gołe adresy.
- * Linki http(s) otwierają się w nowej karcie bez dostępu do okna ABPM, a odnośniki do ekranów ABPM
+ * Linki http(s) otwierają się w nowej karcie bez dostępu do okna XBPM, a odnośniki do ekranów XBPM
  * (`[nazwa](/agents/id)`, adres od jednego ukośnika) prowadzą wewnątrz aplikacji.
  */
 

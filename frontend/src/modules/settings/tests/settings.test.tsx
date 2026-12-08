@@ -49,7 +49,7 @@ describe("Ustawienia", () => {
     });
     renderApp(<App />, { route: "/settings?tab=system" });
     const card = await screen.findByRole("region", { name: "O programie" });
-    expect(card).toHaveTextContent("ABPM 0.1.0, właściciel praw: Calibrum Sp. z o.o.");
+    expect(card).toHaveTextContent("XBPM 0.1.0, właściciel praw: Calibrum Sp. z o.o.");
     expect(card).toHaveTextContent("1000 EUR netto rocznie");
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
   });
@@ -197,7 +197,7 @@ describe("Ustawienia", () => {
 
   it("API OpenAI: brak listy modeli = powód i wpisanie nazwy ręcznie; stan OpenHands i uwaga o izolacji", async () => {
     const calls = api({
-      "GET /settings/openhands": () => ({ json: { installed: false, ready: false, path: null, version: null, logged_in: false, auth_method: null, subscription: null, problem: "Zainstaluj OpenHands na serwerze ABPM." } }),
+      "GET /settings/openhands": () => ({ json: { installed: false, ready: false, path: null, version: null, logged_in: false, auth_method: null, subscription: null, problem: "Zainstaluj OpenHands na serwerze XBPM." } }),
       "GET /models?runtime=openai-compatible&limit=5": () => ({ json: { items: [], total: 0, problem: "Dostawca nie udostępnia listy modeli (błąd 404). Wpisz nazwę modelu ręcznie." } }),
       "GET /models?runtime=openai-compatible&limit=50": () => ({ json: { items: [], total: 0, problem: "Dostawca nie udostępnia listy modeli (błąd 404). Wpisz nazwę modelu ręcznie." } }),
       "GET /models?runtime=openai-compatible&limit=50&q=gpt-x": () => ({ json: { items: [], total: 0, problem: null } }),
@@ -206,7 +206,7 @@ describe("Ustawienia", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=openai" });
     await screen.findByDisplayValue("https://api.test/v1"); // ustawienia wczytane (zmiana adresu odświeża listę modeli)
-    expect(await screen.findByText(/wykonuje OpenHands na serwerze ABPM/)).toBeInTheDocument();
+    expect(await screen.findByText(/wykonuje OpenHands na serwerze XBPM/)).toBeInTheDocument();
     expect(await screen.findByTestId("openhands-status")).toHaveTextContent("Zainstaluj OpenHands");
     await user.click(await screen.findByRole("button", { name: "Wybierz: Domyślny model" }));
     const dialog = await screen.findByRole("dialog");
@@ -264,7 +264,7 @@ describe("Ustawienia", () => {
       ...models("claude-cli", CLAUDE_MODELS),
       "GET /settings/claude-cli": () => {
         n += 1;
-        return { json: n === 1 ? { ...READY, ready: false, logged_in: false, problem: "Zaloguj Claude CLI na serwerze ABPM poleceniem: claude login." } : READY };
+        return { json: n === 1 ? { ...READY, ready: false, logged_in: false, problem: "Zaloguj Claude CLI na serwerze XBPM poleceniem: claude login." } : READY };
       },
     });
     const user = userEvent.setup();
@@ -276,7 +276,7 @@ describe("Ustawienia", () => {
   });
 });
 
-describe("Dane z ABPM w Ustawieniach", () => {
+describe("Dane z XBPM w Ustawieniach", () => {
   it("model osadzeń zapisuje się, stan indeksu widać, przebudowa odświeża liczby", async () => {
     const saved: unknown[] = [];
     let rebuilt = false;
@@ -288,7 +288,7 @@ describe("Dane z ABPM w Ustawieniach", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=system" });
-    const card = await screen.findByRole("region", { name: "Dane z ABPM" });
+    const card = await screen.findByRole("region", { name: "Dane z XBPM" });
     expect(await within(card).findByText("jeszcze nie")).toBeInTheDocument();
     expect(within(card).getByText("Bez modelu osadzeń agenci szukają w rekordach po słowach.")).toBeInTheDocument();
     const field = within(card).getByLabelText(/Model osadzeń/);

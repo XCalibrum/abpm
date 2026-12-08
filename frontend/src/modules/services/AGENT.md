@@ -22,7 +22,7 @@ w kreatorze usługi). **requires:** design_system, shell, A06, A07, A08, A10
    operacjami. Operacja REST definiuje parametry oraz schematy i przykłady odpowiedzi sukcesu/błędu.
 2. MCP: zewnętrzne serwery (polecenie lub adres; poświadczenie wyłącznie wybierane z istniejących;
    zapis od razu wczytuje narzędzia; błąd widać przy serwerze; szczegóły pokazują agentów używających
-   serwera bezpośrednio lub przez skill w osobnej karcie pod formularzem) są na górze widoku; narzędzia ABPM,
+   serwera bezpośrednio lub przez skill w osobnej karcie pod formularzem) są na górze widoku; narzędzia XBPM,
    pogrupowane według usług (adres serwera MCP — zaawansowane), są pod nimi. Sekcje zajmują jedną kolumnę.
 3. Poświadczenia: lista (nazwa, rodzaj, miejsca użycia) → podwidok dodania/zmiany, usunięcie
    z potwierdzeniem i powodem, jeśli poświadczenie jest używane.
@@ -40,8 +40,8 @@ w kreatorze usługi). **requires:** design_system, shell, A06, A07, A08, A10
 - [x] ekran usługi: przełączanie operacji; lista → szczegóły
 - [x] usługa ręczna REST, operacje z opisem odpowiedzi oraz środowiska test/produkcja
 - [x] MCP wybiera istniejące poświadczenie; lista i szczegóły poświadczeń pokazują użycie
-- [x] widok MCP: zewnętrzne serwery na górze, narzędzia ABPM poniżej, układ jednokolumnowy
+- [x] widok MCP: zewnętrzne serwery na górze, narzędzia XBPM poniżej, układ jednokolumnowy
 - [x] szczegóły serwera MCP pokazują agentów w linkowanej karcie pod formularzem
-- [x] MCP: narzędzia ABPM według usług, dodanie serwera stdio (argumenty, env), błąd wykrycia i odświeżenie
+- [x] MCP: narzędzia XBPM według usług, dodanie serwera stdio (argumenty, env), błąd wykrycia i odświeżenie
 - [x] MCP: import `mcpServers` z podglądem (podwidok), eksport całości i pojedynczego serwera (`tests/mcpImport.test.tsx`, Chromium)
 - Komenda: `cd frontend && npx vitest run src/modules/services`

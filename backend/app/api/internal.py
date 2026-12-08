@@ -37,7 +37,7 @@ async def start_background(app_state: Any) -> None:
     app_state.ticker = asyncio.create_task(c.engine.loop())
     # wyzwalacze (harmonogram, zdarzenia, Kafka) pracują tylko na węźle prowadzącym pracę w tle
     app_state.trigger_ticker = asyncio.create_task(c.triggers.loop())
-    # indeks „Dane z ABPM” (osadzenia rekordów) też tylko tu
+    # indeks „Dane z XBPM” (osadzenia rekordów) też tylko tu
     app_state.vector_ticker = asyncio.create_task(c.vectors.loop())
     # sprawdzanie zmian w źródłach wiedzy (A27)
     app_state.source_ticker = asyncio.create_task(c.sources.loop())

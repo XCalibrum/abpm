@@ -4,7 +4,7 @@
 - Karta „O programie” w zakładce System: wersja, właściciel praw, warunki licencji i link do portalu, gdy jest ustawiony (`GET /api/about`).
 
 ## 0.9.0 — 2026-12-01
-- Nowy układ zakładek: Ogólne (Modele AI), wykonawcy, „Procesy / Przebiegi” (Agenci, domyślny proces obsługi błędów) i „System” (Wygląd, Dane z ABPM, w widoku zaawansowanym wersja i baza). Zakładka System widoczna zawsze.
+- Nowy układ zakładek: Ogólne (Modele AI), wykonawcy, „Procesy / Przebiegi” (Agenci, domyślny proces obsługi błędów) i „System” (Wygląd, Dane z XBPM, w widoku zaawansowanym wersja i baza). Zakładka System widoczna zawsze.
 - API zgodne z OpenAI: poświadczenie wybiera się w oknie z szukaniem (`CredentialPicker`) zamiast listy w miejscu.
 
 ## 0.8.0 — 2026-12-01
@@ -17,7 +17,7 @@
 - Karta „Asystent AI” w Ogólnych: wybór agenta dla asystenta pól tekstowych i podpowiedzi AI.
 
 ## 0.5.0 — 2026-11-28
-- Karta „Dane z ABPM”: model osadzeń, stan indeksu (rekordy, w indeksie, z wektorem, ostatnia zmiana, błąd serwera) i „Przebuduj indeks”.
+- Karta „Dane z XBPM”: model osadzeń, stan indeksu (rekordy, w indeksie, z wektorem, ostatnia zmiana, błąd serwera) i „Przebuduj indeks”.
 
 ## 0.4.0 — 2026-11-26
 - Zakładka „API zgodne z OpenAI”: karta „OpenHands (wykonawca działań)” ze stanem OpenHands (wersja albo polecenie instalacji, „Sprawdź”), w widoku zaawansowanym ścieżka do Pythona z OpenHands i limit kroków agenta. Nowa uwaga: serwer modelu podaje adres, działania wykonuje OpenHands.

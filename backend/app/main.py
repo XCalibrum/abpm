@@ -89,7 +89,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             await c.close()
 
     app = FastAPI(
-        title="ABPM API",
+        title="XBPM API",
         version=VERSION,
         lifespan=lifespan,
         docs_url=f"{API_PREFIX}/docs" if docs_public else None,

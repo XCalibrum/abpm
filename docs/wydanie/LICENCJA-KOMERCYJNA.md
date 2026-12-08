@@ -1,4 +1,4 @@
-# Licencja Komercyjna ABPM (regulamin)
+# Licencja Komercyjna XBPM (regulamin)
 
 Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
@@ -7,25 +7,25 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 ## § 1. Strony i definicje
 
 1. **Licencjodawca**: Calibrum Sp. z o.o., [adres], NIP [NIP], e-mail office@calibrum.pl, twórca
-   i jedyny podmiot uprawniony z autorskich praw majątkowych do ABPM.
+   i jedyny podmiot uprawniony z autorskich praw majątkowych do XBPM.
 2. **Licencjobiorca**: przedsiębiorca (osoba fizyczna prowadząca działalność gospodarczą, osoba prawna lub
-   jednostka organizacyjna), który zgłosił korzystanie z ABPM na Portalu i zaakceptował niniejszy regulamin.
-3. **ABPM** lub **Oprogramowanie**: aplikacja ABPM w postaci kodu źródłowego i wykonywalnego, udostępniana w
+   jednostka organizacyjna), który zgłosił korzystanie z XBPM na Portalu i zaakceptował niniejszy regulamin.
+3. **XBPM** lub **Oprogramowanie**: aplikacja XBPM w postaci kodu źródłowego i wykonywalnego, udostępniana w
    repozytorium [ADRES REPOZYTORIUM], wraz z dokumentacją, aktualizacjami i poprawkami wydanymi w Okresie Licencji.
 4. **Portal**: serwis https://xbpm.pl służący do zgłaszania korzystania komercyjnego.
-5. **Użytek komercyjny**: każde korzystanie z ABPM, które nie jest użytkiem niekomercyjnym w rozumieniu licencji
+5. **Użytek komercyjny**: każde korzystanie z XBPM, które nie jest użytkiem niekomercyjnym w rozumieniu licencji
    PolyForm Noncommercial 1.0.0, w szczególności korzystanie przez przedsiębiorcę lub na jego rzecz, w tym przez
-   pracowników, współpracowników i podwykonawców, a także wykorzystanie ABPM do świadczenia usług odpłatnych.
+   pracowników, współpracowników i podwykonawców, a także wykorzystanie XBPM do świadczenia usług odpłatnych.
 6. **Okres Licencji**: 12 miesięcy liczone od dnia aktywacji licencji, z przedłużeniem zgodnie z § 6.
 7. **Podmiot Powiązany**: podmiot kontrolowany przez Licencjobiorcę, kontrolujący go lub pozostający z nim pod
    wspólną kontrolą (ponad 50% głosów lub udziałów).
 
 ## § 2. Przedmiot licencji
 
-1. Licencjodawca udziela Licencjobiorcy niewyłącznej, niezbywalnej licencji na korzystanie z ABPM w celach
+1. Licencjodawca udziela Licencjobiorcy niewyłącznej, niezbywalnej licencji na korzystanie z XBPM w celach
    komercyjnych, na terytorium całego świata, przez Okres Licencji.
 2. Licencja obejmuje następujące pola eksploatacji:
-   1. instalowanie, uruchamianie i przechowywanie ABPM na dowolnej liczbie serwerów, maszyn wirtualnych,
+   1. instalowanie, uruchamianie i przechowywanie XBPM na dowolnej liczbie serwerów, maszyn wirtualnych,
       kontenerów i stanowisk, zarówno u Licencjobiorcy, jak i w chmurze obliczeniowej, z której korzysta,
    2. korzystanie bez limitu liczby użytkowników, agentów, procesów i wykonań,
    3. zmienianie kodu źródłowego, tłumaczenie, przystosowywanie i łączenie z innym oprogramowaniem (utwory
@@ -34,32 +34,32 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 3. Licencja obejmuje Licencjobiorcę i jego Podmioty Powiązane, o ile zostały wskazane w zgłoszeniu.
    Każdy inny podmiot wymaga osobnej licencji.
 4. Licencja nie obejmuje (bez osobnej pisemnej umowy z Licencjodawcą):
-   1. udostępniania ABPM lub utworu zależnego osobom trzecim jako usługi (SaaS, hosting, usługa zarządzana),
-      w której osoby trzecie samodzielnie korzystają z funkcji ABPM,
-   2. odsprzedaży, sublicencjonowania, wynajmu lub dystrybucji ABPM albo utworu zależnego,
+   1. udostępniania XBPM lub utworu zależnego osobom trzecim jako usługi (SaaS, hosting, usługa zarządzana),
+      w której osoby trzecie samodzielnie korzystają z funkcji XBPM,
+   2. odsprzedaży, sublicencjonowania, wynajmu lub dystrybucji XBPM albo utworu zależnego,
    3. usuwania lub ukrywania informacji o autorstwie i licencji.
-   Wolno natomiast używać ABPM do świadczenia własnych usług dla klientów (np. wdrożeń, analiz, automatyzacji),
-   jeżeli klienci nie otrzymują dostępu do samego ABPM.
+   Wolno natomiast używać XBPM do świadczenia własnych usług dla klientów (np. wdrożeń, analiz, automatyzacji),
+   jeżeli klienci nie otrzymują dostępu do samego XBPM.
 5. Prawa do utworów zależnych stworzonych przez Licencjobiorcę przysługują Licencjobiorcy w zakresie jego
-   wkładu twórczego, z zastrzeżeniem praw Licencjodawcy do ABPM.
+   wkładu twórczego, z zastrzeżeniem praw Licencjodawcy do XBPM.
 
 ## § 3. Okres próbny i licencja indywidualna (bezpłatna)
 
-1. Przedsiębiorca może korzystać z ABPM bezpłatnie w celu oceny przez 30 dni od pierwszej instalacji.
+1. Przedsiębiorca może korzystać z XBPM bezpłatnie w celu oceny przez 30 dni od pierwszej instalacji.
 2. **Licencja indywidualna** jest bezpłatna. Przysługuje osobie fizycznej prowadzącej jednoosobową działalność
    gospodarczą (w tym freelancerowi), która spełnia łącznie warunki:
-   1. korzysta z ABPM osobiście i wyłącznie na własne potrzeby swojej działalności,
-   2. nie udostępnia ABPM osobom trzecim, w szczególności klientom, współpracownikom i pracownikom (dotyczy to
+   1. korzysta z XBPM osobiście i wyłącznie na własne potrzeby swojej działalności,
+   2. nie udostępnia XBPM osobom trzecim, w szczególności klientom, współpracownikom i pracownikom (dotyczy to
       dostępu do interfejsu, API, agentów i procesów),
-   3. nie instaluje ABPM u klientów ani na ich infrastrukturze i nie uruchamia agentów lub procesów w ich imieniu,
-   4. nie sprzedaje ani nie przekazuje odpłatnie osobom trzecim efektów pracy wykonanej z użyciem ABPM
-      (np. dokumentów, raportów, kodu, analiz) i nie świadczy usług opartych na ABPM,
-   5. nie oferuje ABPM ani utworu zależnego jako produktu lub usługi.
-   Licencja indywidualna obejmuje więc korzystanie z ABPM do własnej organizacji pracy i własnych potrzeb,
+   3. nie instaluje XBPM u klientów ani na ich infrastrukturze i nie uruchamia agentów lub procesów w ich imieniu,
+   4. nie sprzedaje ani nie przekazuje odpłatnie osobom trzecim efektów pracy wykonanej z użyciem XBPM
+      (np. dokumentów, raportów, kodu, analiz) i nie świadczy usług opartych na XBPM,
+   5. nie oferuje XBPM ani utworu zależnego jako produktu lub usługi.
+   Licencja indywidualna obejmuje więc korzystanie z XBPM do własnej organizacji pracy i własnych potrzeb,
    a nie do osiągania przychodu ze sprzedaży pracy wykonanej z jego pomocą.
 3. Licencja indywidualna obejmuje pola eksploatacji z § 2 ust. 2 pkt 1 i 3, bez ograniczenia czasowego.
    Zgłoszenie na Portalu jest dobrowolne i niezbędne tylko do otrzymywania informacji o zmianach licencji.
-4. Gdy użytkownik licencji indywidualnej zaczyna udostępniać ABPM dalej lub korzysta z niego dla klientów
+4. Gdy użytkownik licencji indywidualnej zaczyna udostępniać XBPM dalej lub korzysta z niego dla klientów
    w sposób wskazany w ust. 2 pkt 2 do 4, od tego dnia obowiązuje go opłata z § 5 i powinien dokonać zgłoszenia
    na Portalu w ciągu 14 dni.
 5. Każde inne korzystanie komercyjne wymaga zgłoszenia na Portalu i uiszczenia opłaty.
@@ -91,14 +91,14 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 2. Licencjodawca może wypowiedzieć licencję ze skutkiem natychmiastowym, jeżeli Licencjobiorca:
    1. pozostaje w zwłoce z zapłatą ponad 30 dni mimo wezwania do zapłaty,
    2. narusza § 2 ust. 4 i nie usunie naruszenia w terminie 14 dni od wezwania.
-3. Po wygaśnięciu licencji Licencjobiorca zaprzestaje użytku komercyjnego. Wersje ABPM pobrane w Okresie
+3. Po wygaśnięciu licencji Licencjobiorca zaprzestaje użytku komercyjnego. Wersje XBPM pobrane w Okresie
    Licencji, za który zapłacono, może przechowywać w celu archiwalnym i dostępu do własnych danych przez 90 dni.
 
 ## § 7. Dane i odpowiedzialność za korzystanie
 
-1. ABPM działa w infrastrukturze Licencjobiorcy. Licencjodawca nie ma dostępu do danych przetwarzanych w ABPM
+1. XBPM działa w infrastrukturze Licencjobiorcy. Licencjodawca nie ma dostępu do danych przetwarzanych w XBPM
    i nie jest ich administratorem ani podmiotem przetwarzającym.
-2. ABPM może łączyć się z usługami i modelami AI osób trzecich (np. Claude, modele zgodne z API OpenAI,
+2. XBPM może łączyć się z usługami i modelami AI osób trzecich (np. Claude, modele zgodne z API OpenAI,
    serwery MCP). Korzystanie z nich wymaga odrębnych umów z ich dostawcami i odbywa się na zasadach tych dostawców.
    Licencjodawca nie odpowiada za ich działanie, koszty ani wyniki.
 3. Licencjobiorca odpowiada za konfigurację agentów i procesów, nadzór nad ich działaniem, weryfikację wyników
@@ -106,20 +106,20 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 8. Gwarancja i odpowiedzialność
 
-1. ABPM jest dostarczany w stanie, w jakim się znajduje („as is”). Licencjodawca nie udziela gwarancji, że ABPM
+1. XBPM jest dostarczany w stanie, w jakim się znajduje („as is”). Licencjodawca nie udziela gwarancji, że XBPM
    będzie wolny od błędów lub nadawał się do określonego celu. Rękojmia jest wyłączona w najszerszym
    zakresie dopuszczalnym przez prawo.
 2. Odpowiedzialność Licencjodawcy z tytułu umowy jest ograniczona do szkody rzeczywistej i do wysokości opłaty
    uiszczonej za Okres Licencji, w którym nastąpiło zdarzenie powodujące szkodę. Wyłączona jest odpowiedzialność
    za utracone korzyści, utratę danych i szkody pośrednie.
 3. Ograniczenia nie dotyczą szkody wyrządzonej umyślnie.
-4. Licencjodawca oświadcza, że przysługują mu prawa do ABPM w zakresie potrzebnym do udzielenia licencji.
+4. Licencjodawca oświadcza, że przysługują mu prawa do XBPM w zakresie potrzebnym do udzielenia licencji.
    W razie roszczenia osoby trzeciej z tego tytułu Licencjodawca podejmie obronę Licencjobiorcy, jeżeli zostanie
    niezwłocznie powiadomiony.
 
 ## § 9. Wsparcie i aktualizacje
 
-1. W Okresie Licencji Licencjobiorca ma prawo do korzystania ze wszystkich wydanych wersji ABPM.
+1. W Okresie Licencji Licencjobiorca ma prawo do korzystania ze wszystkich wydanych wersji XBPM.
 2. Opłata nie obejmuje wsparcia technicznego, wdrożeń ani zmian na zamówienie. Mogą być one przedmiotem
    osobnej umowy.
 3. Zgłoszenia błędów można przesyłać przez [ADRES ZGŁOSZEŃ, np. Issues w repozytorium]. Licencjodawca nie
@@ -127,9 +127,9 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 10. Weryfikacja
 
-1. Licencjobiorca na prośbę Licencjodawcy, nie częściej niż raz w roku, potwierdzi e-mailem, że korzysta z ABPM
+1. Licencjobiorca na prośbę Licencjodawcy, nie częściej niż raz w roku, potwierdzi e-mailem, że korzysta z XBPM
    w zakresie objętym licencją.
-2. Licencjodawca może wymienić Licencjobiorcę jako użytkownika ABPM (nazwa i logo) wyłącznie za jego zgodą,
+2. Licencjodawca może wymienić Licencjobiorcę jako użytkownika XBPM (nazwa i logo) wyłącznie za jego zgodą,
    wyrażoną w zgłoszeniu lub odrębnie.
 
 ## § 11. Poufność i dane osobowe
@@ -139,7 +139,7 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 12. Zmiany regulaminu
 
-1. Licencjodawca może zmienić regulamin z ważnych przyczyn (zmiana przepisów, zmiana zakresu ABPM, zmiana
+1. Licencjodawca może zmienić regulamin z ważnych przyczyn (zmiana przepisów, zmiana zakresu XBPM, zmiana
    sposobu rozliczeń), informując Licencjobiorcę e-mailem co najmniej 30 dni przed wejściem zmian w życie.
 2. Zmiany stosuje się od kolejnego Okresu Licencji, chyba że są korzystne dla Licencjobiorcy.
 3. Licencjobiorca, który nie akceptuje zmian, może zrezygnować z przedłużenia zgodnie z § 6 ust. 1.
@@ -151,5 +151,5 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 2. Spory rozstrzyga sąd powszechny właściwy dla siedziby Licencjodawcy.
 3. Regulamin dostępny jest w języku polskim i angielskim. W razie rozbieżności rozstrzyga wersja polska.
 4. Regulamin jest przeznaczony wyłącznie dla przedsiębiorców. Nie stosuje się go do konsumentów, którzy mogą
-   korzystać z ABPM bezpłatnie na licencji niekomercyjnej.
+   korzystać z XBPM bezpłatnie na licencji niekomercyjnej.
 5. Nieważność jednego postanowienia nie wpływa na ważność pozostałych.

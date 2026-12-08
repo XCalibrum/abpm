@@ -20,7 +20,7 @@
 - Polityka ruchu wychodzącego (`app/core/outbound.py`): dozwolony loopback działa też po IPv6 (`::1` ma w Pythonie flagę `is_reserved` i był odrzucany, a Windows rozwiązuje `localhost` najpierw na `::1`). Test `tests/test_outbound.py`.
 
 ## 0.14.0 — 2026-11-28
-- `RunManager.embedding_model`: bieżący model osadzeń (pusty bez modelu albo adresu), dla indeksu „Dane z ABPM”.
+- `RunManager.embedding_model`: bieżący model osadzeń (pusty bez modelu albo adresu), dla indeksu „Dane z XBPM”.
 - `RunManager.embed`: `/embeddings` serwera API zgodnego z OpenAI (adres i poświadczenie jak dla agentów, model z Ustawień), kolejność wg `index`.
 
 ## 0.13.0 — 2026-11-28
@@ -55,7 +55,7 @@
 - `GET /api/agents/{id}/activity`: uruchomienia w toku i w kolejce, z ostatniej godziny i doby, średni czas, limit współbieżności (dostęp jak do agenta).
 
 ## 0.6.0 — 2026-11-24
-- Wykonawca `copilot-cli` (`copilot_cli.py`): `copilot -p` + strumień JSONL, rozmowa przez `--session-id`, grupy narzędzi spoza wyboru agenta odrzucane `--deny-tool`, MCP z pliku ABPM (`--additional-mcp-config`). `ClaudeCliRuntime` ma punkty rozszerzenia (`argv`, `parser`, `stdin_text`, `LineParser.final`).
+- Wykonawca `copilot-cli` (`copilot_cli.py`): `copilot -p` + strumień JSONL, rozmowa przez `--session-id`, grupy narzędzi spoza wyboru agenta odrzucane `--deny-tool`, MCP z pliku XBPM (`--additional-mcp-config`). `ClaudeCliRuntime` ma punkty rozszerzenia (`argv`, `parser`, `stdin_text`, `LineParser.final`).
 - Katalog modeli (`catalog.py`): `GET /api/models?runtime=&q=&limit=&offset=&refresh=` — Claude (aliasy), Copilot (z CLI), API OpenAI (`GET {adres}/models` z poświadczeniem); pamięć podręczna 5 min, brak listy = `problem` zamiast błędu.
 
 ## 0.5.0 — 2026-11-24
@@ -65,7 +65,7 @@
 - Zdarzenie `thinking` (myślenie agenta) w strumieniu; `RunManager.complete` — jednorazowe krótkie zapytanie do AI.
 
 ## 0.1.1 — 2026-11-23
-- `RunManager.builtin_providers`: wbudowane narzędzia MCP ABPM dla agenta (np. pamięć A12) trafiają do przepustki, `--allowedTools` i promptu; serwer MCP ABPM startuje także bez narzędzi usług.
+- `RunManager.builtin_providers`: wbudowane narzędzia MCP XBPM dla agenta (np. pamięć A12) trafiają do przepustki, `--allowedTools` i promptu; serwer MCP XBPM startuje także bez narzędzi usług.
 
 ## 0.2.0 — 2026-11-23
 - Uruchomienie dostaje także serwery MCP przypięte do wybranych skilli agenta.

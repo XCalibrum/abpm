@@ -28,7 +28,7 @@
 - Kreator usługi: krok jest w adresie (`?step=`), więc „Wstecz” przeglądarki cofa o krok kreatora.
 
 ## 0.4.1 — 2026-11-24
-- MCP: narzędzia wbudowane w grupach „Budowniczy ABPM” i „Pamięć” (odczyt/zapis).
+- MCP: narzędzia wbudowane w grupach „Budowniczy XBPM” i „Pamięć” (odczyt/zapis).
 
 ## 0.4.0 — 2026-11-24
 - Ekran usługi w jednej kolumnie (połączenie, potem operacje). Parametr operacji edytuje się polami (typ, dozwolone wartości, zakres, domyślna, styl listy, wartość stała); schemat JSON tylko w widoku zaawansowanym. Kreator: „Gotowa usługa”.
@@ -40,7 +40,7 @@
 - Szczegóły serwera MCP pokazują agentów, którzy używają go bezpośrednio lub przez skill.
 
 ## 0.3.1 — 2026-11-23
-- Widok MCP pokazuje zewnętrzne serwery na górze, narzędzia ABPM poniżej i układa sekcje w jednej kolumnie.
+- Widok MCP pokazuje zewnętrzne serwery na górze, narzędzia XBPM poniżej i układa sekcje w jednej kolumnie.
 
 ## 0.3.0 — 2026-11-24
 - Ręczne usługi REST i formularz operacji ze schematami/przykładami odpowiedzi.

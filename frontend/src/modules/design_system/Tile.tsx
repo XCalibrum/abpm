@@ -67,7 +67,7 @@ export function Tile({ to, mark, title, subtitle, meta, action, actionCount = 1,
       const item = JSON.parse(e.dataTransfer.getData(DRAG_TYPE)) as DragItem;
       if (item.id !== dnd.item?.id) dnd.onDropItem(item);
     } catch {
-      /* upuszczono coś, co nie jest elementem ABPM */
+      /* upuszczono coś, co nie jest elementem XBPM */
     }
   };
   return (

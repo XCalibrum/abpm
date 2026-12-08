@@ -1,8 +1,8 @@
-# Jak współtworzyć ABPM
+# Jak współtworzyć XBPM
 
 ## Zanim zaczniesz
 
-- ABPM nie jest open source w rozumieniu OSI. Zasady korzystania opisuje [LICENSE.md](LICENSE.md).
+- XBPM nie jest open source w rozumieniu OSI. Zasady korzystania opisuje [LICENSE.md](LICENSE.md).
 - Każdy autor zmiany akceptuje umowę [CLA](docs/wydanie/CLA.md). Bez tego nie możemy przyjąć zmiany.
 - Większą zmianę najpierw opisz w zgłoszeniu (issue), żeby uzgodnić kierunek.
 - Podatności zgłaszaj prywatnie, zobacz [SECURITY.md](SECURITY.md).
@@ -23,7 +23,7 @@ Pełne konwencje są w [docs/AGENT-COMMON.md](docs/AGENT-COMMON.md), architektur
 
 - Każdy moduł ma kartę `AGENT.md`, `manifest.json` i `CHANGELOG.md`. Z innego modułu korzystaj tylko przez to,
   co deklaruje jako udostępniane.
-- Nowa funkcjonalność rozszerza też „Narzędzia ABPM” (moduł `builder`).
+- Nowa funkcjonalność rozszerza też „Narzędzia XBPM” (moduł `builder`).
 - Teksty w interfejsie, komunikatach i opisach narzędzi: bez długiego myślnika i bez średnika między zdaniami.
 
 ## Przed wysłaniem zmiany

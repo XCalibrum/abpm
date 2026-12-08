@@ -6,7 +6,7 @@ Nie zakładaj publicznego zgłoszenia (issue) z opisem podatności. Napisz na ad
 
 W zgłoszeniu podaj:
 
-- wersję albo numer commita ABPM,
+- wersję albo numer commita XBPM,
 - sposób instalacji i system operacyjny,
 - kroki do odtworzenia problemu,
 - możliwy skutek (na przykład odczyt cudzych danych, wykonanie kodu, obejście uprawnień).

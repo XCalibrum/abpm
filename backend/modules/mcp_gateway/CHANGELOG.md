@@ -1,7 +1,7 @@
 # CHANGELOG — A08 mcp_gateway
 
 ## 0.5.0 (2026-12-07)
-- `call_tool(server, name, arguments, gateway)`: ABPM sam wywołuje narzędzie zewnętrznego serwera (HTTP i stdio). `McpClientError` w publicznym API.
+- `call_tool(server, name, arguments, gateway)`: XBPM sam wywołuje narzędzie zewnętrznego serwera (HTTP i stdio). `McpClientError` w publicznym API.
 
 ## 0.4.0 — 2026-11-26
 - Import i eksport serwerów w formacie `mcpServers` (Claude Desktop, Claude Code, Cursor, VS Code `servers`, pojedynczy serwer). `interchange.parse/render`, `importer.preview/apply/export`.
@@ -15,7 +15,7 @@
 - `PUT /api/mcp/servers/{id}` — zmiana serwera (nazwa, polecenie/adres, poświadczenie; `env` pominięte = bez zmian) i od razu ponowne wczytanie narzędzi.
 
 ## 0.1.0 — 2026-11-22
-- Serwer MCP ABPM (`POST /api/mcp`) z przepustkami uruchomień: agent widzi i woła tylko narzędzia z przepustki.
+- Serwer MCP XBPM (`POST /api/mcp`) z przepustkami uruchomień: agent widzi i woła tylko narzędzia z przepustki.
 - Narzędzia = włączone operacje usług (A07); nazwy ASCII `usluga__operacja`, odwołania po (usługa, operacja).
 - Rejestr zewnętrznych serwerów MCP (stdio/HTTP) z wykrywaniem narzędzi; zmienne środowiskowe szyfrowane.
 - `client_config` — wpis do `claude --mcp-config`; rejestr narzędzi wbudowanych (`BuiltinTool`).

@@ -71,7 +71,7 @@ settings_perm = require(Permission.SETTINGS_MANAGE)
 async def vector_index_status(
     request: Request, _: Principal = Depends(settings_perm), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Stan indeksu „Dane z ABPM”: rekordy, wpisy, wpisy z wektorem, ostatnia zmiana, ostatni błąd osadzeń."""
+    """Stan indeksu „Dane z XBPM”: rekordy, wpisy, wpisy z wektorem, ostatnia zmiana, ostatni błąd osadzeń."""
     return await get_container(request).vectors.status(s)
 
 

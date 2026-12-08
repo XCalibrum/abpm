@@ -30,7 +30,7 @@ def _bearer(request: Request) -> str | None:
 
 @router.post("/mcp")
 async def mcp_endpoint(request: Request, s: AsyncSession = Depends(db_session)) -> Response:
-    """Serwer MCP ABPM (JSON-RPC przez HTTP). Dostęp wyłącznie z przepustką uruchomienia."""
+    """Serwer MCP XBPM (JSON-RPC przez HTTP). Dostęp wyłącznie z przepustką uruchomienia."""
     token = _bearer(request)
     grant = await grants.verify(s, token) if token else None
     if grant is None:
@@ -100,7 +100,7 @@ async def tools_catalog(
     _: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Narzędzia ABPM do wyboru przy budowie agenta (z usług) + adres serwera MCP.
+    """Narzędzia XBPM do wyboru przy budowie agenta (z usług) + adres serwera MCP.
 
     ``service_id`` zawęża do jednej usługi (wybieranie w oknie przy dużej liczbie usług).
     """

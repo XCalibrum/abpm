@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Dane z ABPM: tekst i wektor osadzenia rekordu obiektu
+"""Dane z XBPM: tekst i wektor osadzenia rekordu obiektu
 
 Revision ID: 0048
 Revises: 0047

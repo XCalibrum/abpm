@@ -1,4 +1,4 @@
-# ABPM
+# XBPM
 
 Aplikacja do tworzenia agentów AI z bloczków (rola, model, skille, narzędzia, wiedza, zasady)
 i układania ich w procesy z udziałem ludzi.
@@ -9,9 +9,9 @@ i układania ich w procesy z udziałem ludzi.
 
 - **Bezpłatnie** do użytku niekomercyjnego (PolyForm Noncommercial 1.0.0): osoby prywatne, szkoły, uczelnie,
   fundacje i administracja.
-- **Bezpłatnie** dla freelancera lub jednoosobowej firmy, która używa ABPM wyłącznie dla siebie.
+- **Bezpłatnie** dla freelancera lub jednoosobowej firmy, która używa XBPM wyłącznie dla siebie.
 - **1 000 EUR netto rocznie** za użytek komercyjny, bez limitu instalacji i użytkowników. Firma może przez
-  30 dni oceniać ABPM bezpłatnie.
+  30 dni oceniać XBPM bezpłatnie.
 
 Wiążące warunki: [`LICENSE.md`](LICENSE.md) i [Licencja Komercyjna](docs/wydanie/LICENCJA-KOMERCYJNA.md).
 Właściciel praw: Calibrum Sp. z o.o. Portal zgłoszeń komercyjnych jest w przygotowaniu.
@@ -29,7 +29,7 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
 
 - Python 3.12 lub nowszy, Node.js 22, npm
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) zalogowane na Twoje konto (`claude auth status`),
-  potrzebne do uruchamiania agentów. Nie jest dołączane do ABPM. Alternatywą jest API zgodne z OpenAI (niżej).
+  potrzebne do uruchamiania agentów. Nie jest dołączane do XBPM. Alternatywą jest API zgodne z OpenAI (niżej).
 
 ## Start (bez Dockera)
 
@@ -72,14 +72,14 @@ Podatności zgłaszaj prywatnie: [`SECURITY.md`](SECURITY.md). Zmiany: [`CHANGEL
 
 ## English
 
-ABPM lets you build AI agents from blocks (role, model, skills, tools, knowledge, rules) and arrange them
+XBPM lets you build AI agents from blocks (role, model, skills, tools, knowledge, rules) and arrange them
 into processes with humans in the loop: approvals, forms, gateways, subprocesses and triggers. It also has
 custom objects, dashboard pages, a chat that can build solutions for you, and an activity log.
 
 **License**
 
 - Free for noncommercial use (PolyForm Noncommercial 1.0.0).
-- Free for a freelancer or a one-person company using ABPM only for itself.
+- Free for a freelancer or a one-person company using XBPM only for itself.
 - EUR 1,000 net per year for commercial use, unlimited installations and users, 30-day free evaluation.
 
 See [`LICENSE.md`](LICENSE.md). The Polish [Commercial License](docs/wydanie/LICENCJA-KOMERCYJNA.md) is binding.

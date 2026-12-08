@@ -2,10 +2,10 @@
 """Zewnętrzne serwery MCP: rejestr, wykrywanie narzędzi (HTTP i stdio), konfiguracja dla Claude CLI.
 
 Źródło: xbpm ``modules/mcp/client.py`` (``rpc``, ``discover_tools``, ``parse_tools``, limity).
-Nowe: transport stdio (polecenie na serwerze ABPM), zaszyfrowane zmienne środowiskowe,
+Nowe: transport stdio (polecenie na serwerze XBPM), zaszyfrowane zmienne środowiskowe,
 ``client_config`` — wpis ``mcpServers`` do ``claude --mcp-config`` (A09).
 
-Uwaga: serwer stdio to program uruchamiany na serwerze ABPM — dodaje go tylko administrator
+Uwaga: serwer stdio to program uruchamiany na serwerze XBPM — dodaje go tylko administrator
 (uprawnienie ``mcp.manage``), a każda zmiana i wykrycie są audytowane.
 """
 
@@ -241,7 +241,7 @@ def _tool_text(result: Any) -> str:
 async def call_tool(
     server: McpServer, name: str, arguments: dict[str, Any], *, gateway: ServiceGateway
 ) -> str:
-    """Wywołanie narzędzia zewnętrznego serwera przez ABPM (bez udziału CLI). Zwraca tekst wyniku."""
+    """Wywołanie narzędzia zewnętrznego serwera przez XBPM (bez udziału CLI). Zwraca tekst wyniku."""
     params = {"name": name, "arguments": arguments}
     if server.transport == "http":
         result = await _http_exchange(
@@ -282,7 +282,7 @@ def _stdio_exchange(
         )
     except OSError as exc:
         raise McpClientError(
-            "Nie udało się uruchomić serwera MCP. Sprawdź polecenie (np. czy jest zainstalowane na serwerze ABPM).",
+            "Nie udało się uruchomić serwera MCP. Sprawdź polecenie (np. czy jest zainstalowane na serwerze XBPM).",
             "mcp.spawn_failed",
             technical=type(exc).__name__,
         ) from exc

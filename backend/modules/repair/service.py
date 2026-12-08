@@ -38,7 +38,11 @@ MAX_EVENTS = 100
 WAIVE = frozenset({"processes.trigger_param_event", "processes.trigger_param"})
 START_ERRORS = ("engine.not_ready", "engine.bad_inputs")
 #: błędy techniczne serwera, których dane nie naprawią
-SKIP_RUN_ERRORS = ("Przerwane — serwer ABPM", "Proces zatrzymał się nieoczekiwanie")
+SKIP_RUN_ERRORS = (
+    "Przerwane — serwer XBPM",
+    "Przerwane — serwer ABPM",  # przebiegi zapisane przed zmianą nazwy
+    "Proces zatrzymał się nieoczekiwanie",
+)
 
 
 def _text(value: Any, limit: int) -> str:
@@ -713,7 +717,7 @@ class Repair:
     @staticmethod
     def _agent_prompt(case: RepairCase) -> str:
         return (
-            f"Popraw proces „{case.process_name}” (id {case.process_id}) w aplikacji ABPM.\n\n"
+            f"Popraw proces „{case.process_name}” (id {case.process_id}) w aplikacji XBPM.\n\n"
             f"Błąd: {case.error[:800]}\n\nCo trzeba zmienić: {case.proposal.get('escalate', '')}\n\n"
             "Zasady: najpierw pobierz proces narzędziem builder_get_process i schemat przez builder_get_schema. "
             "Zmiany zapisz tylko w szkicu narzędziem builder_update_process. NIE publikuj procesu i nie zmieniaj "

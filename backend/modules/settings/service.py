@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Odczyt i zapis ustawień systemowych: wartości domyślne z rejestru, walidacja, audyt.
 
-Źródło: xbpm ``modules/settings/service.py`` (bez zmian logiki; model i audyt z modułów ABPM).
+Źródło: xbpm ``modules/settings/service.py`` (bez zmian logiki; model i audyt z modułów XBPM).
 """
 
 from __future__ import annotations

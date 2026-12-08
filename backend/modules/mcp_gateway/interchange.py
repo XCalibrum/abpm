@@ -102,7 +102,7 @@ def _draft(name: str, raw: Any) -> ServerDraft:
                     draft.bearer_secret = token.strip()
             else:
                 draft.warnings.append(
-                    f"Nagłówek {key} pominięty (ABPM dodaje tylko Authorization z poświadczenia)."
+                    f"Nagłówek {key} pominięty (XBPM dodaje tylko Authorization z poświadczenia)."
                 )
     elif raw.get("command") and kind in (None, "stdio"):
         command, args, env = raw["command"], raw.get("args") or [], raw.get("env") or {}

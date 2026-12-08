@@ -18,10 +18,10 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 5. Ukończenie = dowody: testy modułu i modułów zależnych zielone, `npm run lint` czysty.
 6. Zmiana kontraktu (`provides`) = bump `version` w `manifest.json` + wpis w `CHANGELOG.md`.
 7. Po DONE: aktualizacja `PROGRESS.md` (status, testy, oceny).
-8. **Nowa funkcjonalność = Narzędzia ABPM.** Każda funkcja, którą człowiek robi w UI (nowy rodzaj zasobu, nowe pole
+8. **Nowa funkcjonalność = Narzędzia XBPM.** Każda funkcja, którą człowiek robi w UI (nowy rodzaj zasobu, nowe pole
    specyfikacji, nowy krok procesu, nowy typ pola formularza), ma trafić też do Budowniczego (moduł `builder`, A21):
    rozszerz albo popraw narzędzia `builder_*` i `builder_get_schema`, dopisz test oraz wpis w `CHANGELOG.md` modułu `builder`.
-   Bez tego agent „Architekt ABPM” nie potrafi tej funkcji użyć. Nowe narzędzie zapisu rejestruje element w rozmowie
+   Bez tego agent „Architekt XBPM” nie potrafi tej funkcji użyć. Nowe narzędzie zapisu rejestruje element w rozmowie
    przewodnika (`builder/guard.py`: `CREATING` dla tworzenia, `GUARDED` dla zmiany i publikacji), a nowy rodzaj
    zasobu dostaje też narzędzie usuwania (`builder/delete.py`) i sprawdzanie zależności (`builder/dependents.py`).
 
@@ -69,7 +69,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 - Wszystko, co trafia do logów, audytu, pamięci agentów i promptów, przechodzi przez
   `app.core.redaction.redact` (a od A13 także przez anonimizator).
 - Sekrety tylko jako `secret_ref` (A06). API nigdy nie zwraca wartości sekretów.
-- Agent dostaje poświadczenia wyłącznie pośrednio — przez narzędzia MCP ABPM (A08), nigdy w promptcie.
+- Agent dostaje poświadczenia wyłącznie pośrednio — przez narzędzia MCP XBPM (A08), nigdy w promptcie.
 
 ## 6. Testy
 

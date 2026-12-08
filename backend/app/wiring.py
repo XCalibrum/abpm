@@ -38,7 +38,7 @@ class Container:
     engine: Engine
     triggers: Triggers
     repair: Repair
-    #: „Dane z ABPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
+    #: „Dane z XBPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
     vectors: objects.VectorIndex
     #: indeks źródeł wiedzy (A27) i narzędzia agenta
     sources: SourceIndex
@@ -47,7 +47,7 @@ class Container:
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
     task_listeners: list[TaskListener] = field(default_factory=list)
-    #: wbudowane narzędzia MCP ABPM (np. pamięć — A12), nazwa → narzędzie
+    #: wbudowane narzędzia MCP XBPM (np. pamięć — A12), nazwa → narzędzie
     mcp_builtins: dict[str, mcp_gateway.BuiltinTool] = field(default_factory=dict)
 
     async def close(self) -> None:
@@ -112,10 +112,10 @@ def build_container(settings: Settings) -> Container:
     )  # A27: knowledge_search / knowledge_read
     runs.prompt_providers.append(sources_module.prompt_for)
     runs.builtin_providers.append(knowledge.tools_for)  # A12: memory_search / memory_save
-    runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy ABPM (opt-in agenta)
+    runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
-    runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z ABPM
+    runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z XBPM
     runs.prompt_providers.append(objects.abpm_data.prompt_for)
     vectors = objects.VectorIndex(db.sessionmaker, runs.embed, runs.embedding_model)
     runs.builtin_providers.append(

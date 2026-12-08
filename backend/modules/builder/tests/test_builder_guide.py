@@ -362,7 +362,7 @@ async def _chat_prompt(client, container, builder_scopes):
 
 async def test_cli_prompt_contains_guide_only_for_full_scope(client, container):
     prompt, argv = await _chat_prompt(client, container, ALL)
-    assert "Tryb przewodnika po rozwiązaniach w ABPM" in prompt
+    assert "Tryb przewodnika po rozwiązaniach w XBPM" in prompt
     assert any("builder_session_list" in a for a in argv)
     prompt, _ = await _chat_prompt(client, container, ["agents"])
     assert "Tryb przewodnika" not in prompt

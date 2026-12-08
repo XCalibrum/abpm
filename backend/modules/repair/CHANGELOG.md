@@ -7,7 +7,7 @@
 - Poprawki trudniejsze niż operacje asystenta: `escalate`, ustawienie `repair.agent_id`, tryb `agent` (agent budujący zmienia tylko szkic), osobne zadanie z różnicą i publikacją po zatwierdzeniu.
 
 ## 0.3.0 — 2026-12-02
-- Narzędzia ABPM (A21 0.27.0) i UI zadań (F07 0.15.0).
+- Narzędzia XBPM (A21 0.27.0) i UI zadań (F07 0.15.0).
 
 ## 0.2.0 — 2026-12-02
 - Zadanie `repair_process` (zmiana procesu, tylko dla uprawnienia edycji i publikacji): operacje `trigger_param`, `record_map`, `step_text` sprawdzane przez serwer, zastosowanie do szkicu i publikacja, tryby `run` (wykonaj od nowa), `continue` (kontynuuj przebieg na nowej definicji) i `apply`. Szkic z cudzymi zmianami blokuje zastosowanie.

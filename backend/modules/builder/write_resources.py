@@ -286,7 +286,7 @@ def write_resource_tools(
         "builder": {
             "type": "array",
             "items": text,
-            "description": "zakresy Budowania w ABPM, nadaje je tylko człowiek w UI (zostaw bez zmian)",
+            "description": "zakresy Budowania w XBPM, nadaje je tylko człowiek w UI (zostaw bez zmian)",
         },
         "abpm_data": {
             "type": "object",

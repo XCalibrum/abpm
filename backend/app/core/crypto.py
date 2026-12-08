@@ -11,7 +11,7 @@ i nigdy nie zawiera jawnego tekstu. Formaty szyfrogramu:
 Rotacja klucza bez utraty danych (ADR-010): nowy klucz w ``ABPM_SECRET_KEY``, poprzedni
 (poprzednie) w ``ABPM_SECRET_KEY_PREVIOUS``; zapis zawsze kluczem bieżącym, odczyt każdym
 z kluczy. Przeszyfrowanie danych na nowy klucz (``rotate``) — narzędzie CLI dojdzie razem z obsługą
-rotacji w ABPM.
+rotacji w XBPM.
 """
 
 from __future__ import annotations

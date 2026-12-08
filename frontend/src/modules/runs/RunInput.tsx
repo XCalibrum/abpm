@@ -38,13 +38,13 @@ function RowsTable({ body }: { body: string }) {
     const parsed: unknown = JSON.parse(body);
     if (Array.isArray(parsed)) rows = parsed.filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null);
   } catch {
-    return <pre className="overflow-x-auto rounded bg-raised p-2 font-mono text-xs">{body}</pre>;
+    return <pre className="whitespace-pre-wrap break-words rounded bg-raised p-2 font-mono text-xs">{body}</pre>;
   }
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
   if (!cols.length) return <p className="text-xs text-muted">brak</p>;
   return (
-    <div className="my-2 overflow-x-auto rounded border border-border">
-      <table className="w-full text-sm">
+    <div className="my-2 overflow-hidden rounded border border-border">
+      <table className="w-full table-fixed break-words text-sm">
         <thead className="bg-raised text-left text-xs text-muted">
           <tr>{cols.map((c) => <th key={c} className="px-2 py-1 font-medium">{c}</th>)}</tr>
         </thead>
@@ -67,7 +67,7 @@ export function RunInput({ text }: { text: string }) {
         p.kind === "table" ? (
           <RowsTable key={i} body={p.body} />
         ) : p.kind === "json" ? (
-          <pre key={i} className="mt-2 overflow-x-auto rounded bg-raised p-2 font-mono text-xs">{p.body}</pre>
+          <pre key={i} className="mt-2 whitespace-pre-wrap break-words rounded bg-raised p-2 font-mono text-xs">{p.body}</pre>
         ) : (
           <Markdown key={i} text={p.body} />
         ),

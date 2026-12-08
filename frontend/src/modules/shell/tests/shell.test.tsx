@@ -43,6 +43,7 @@ describe("AppShell", () => {
     await user.click(await screen.findByRole("link", { name: "Agenci" }));
     expect(await screen.findByText("Nie masz jeszcze agentów.")).toBeInTheDocument();
     await user.click(await screen.findByRole("link", { name: "Ustawienia" }));
+    await user.click(await screen.findByRole("tab", { name: "System" }));
     expect(await screen.findByRole("region", { name: "Wygląd" })).toBeInTheDocument();
   });
 

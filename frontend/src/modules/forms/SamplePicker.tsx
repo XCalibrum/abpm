@@ -218,7 +218,7 @@ export function PathTree({ sample, picked, onPick, label, fill = false, allow }:
           ))}
         </p>
       )}
-      <ul aria-label={label} className={`${fill ? "" : "max-h-64 overflow-y-auto"} overflow-x-hidden p-1`}>
+      <ul aria-label={label} className={`${fill ? "" : "max-h-64 overflow-y-auto overflow-x-hidden"} overflow-x-hidden p-1`}>
         {entries.slice(0, MAX_CHILDREN).map(([k, v]) => (
           <Node key={k} name={k} value={v} path={k} depth={0} ctx={ctx} />
         ))}

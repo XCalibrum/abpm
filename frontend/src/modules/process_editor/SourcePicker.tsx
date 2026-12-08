@@ -359,7 +359,7 @@ export function SourcePicker({
           />
         )}
         {sel && (
-          <div ref={offer} className={wide ? "min-h-0 min-w-0 flex-1 overflow-y-auto p-1 pl-2" : undefined}>
+          <div ref={offer} className={wide ? "min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-1 pl-2" : undefined}>
             {sel === START && (
               <section aria-label={t("src.start_data")}>
                 <h3 className="mb-2 text-sm font-semibold">{t("src.start_data")}</h3>

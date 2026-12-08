@@ -7,7 +7,7 @@ Wersja 1.0 z dnia [DATA]
 
 ## § 1. Usługodawca
 
-Portal https://[ADRES-PORTALU] prowadzi Calibrum Sp. z o.o., [adres], NIP [NIP],
+Portal https://xbpm.pl prowadzi Calibrum Sp. z o.o., [adres], NIP [NIP],
 e-mail office@calibrum.pl (Usługodawca).
 
 ## § 2. Usługi

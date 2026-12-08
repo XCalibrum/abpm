@@ -9,7 +9,7 @@ from app.version import VERSION
 
 LICENSOR = "Calibrum Sp. z o.o."
 #: adres portalu zgłoszeń licencyjnych, pusty do czasu uruchomienia portalu
-PORTAL_URL = ""
+PORTAL_URL = "https://xbpm.pl"
 
 
 def about() -> dict[str, Any]:

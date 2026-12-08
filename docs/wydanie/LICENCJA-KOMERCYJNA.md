@@ -12,7 +12,7 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
    jednostka organizacyjna), który zgłosił korzystanie z ABPM na Portalu i zaakceptował niniejszy regulamin.
 3. **ABPM** lub **Oprogramowanie**: aplikacja ABPM w postaci kodu źródłowego i wykonywalnego, udostępniana w
    repozytorium [ADRES REPOZYTORIUM], wraz z dokumentacją, aktualizacjami i poprawkami wydanymi w Okresie Licencji.
-4. **Portal**: serwis https://[ADRES-PORTALU] służący do zgłaszania korzystania komercyjnego.
+4. **Portal**: serwis https://xbpm.pl służący do zgłaszania korzystania komercyjnego.
 5. **Użytek komercyjny**: każde korzystanie z ABPM, które nie jest użytkiem niekomercyjnym w rozumieniu licencji
    PolyForm Noncommercial 1.0.0, w szczególności korzystanie przez przedsiębiorcę lub na jego rzecz, w tym przez
    pracowników, współpracowników i podwykonawców, a także wykorzystanie ABPM do świadczenia usług odpłatnych.

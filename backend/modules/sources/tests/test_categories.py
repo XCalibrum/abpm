@@ -122,4 +122,10 @@ async def test_audience_by_role_and_unknown_role_rejected(client, container):
         assert await container.sources.search(s, [kid], ["payment"], viewer=viewer)
         assert await container.sources.search(s, [kid], ["payment"], viewer=other) == []
     options = (await client.get("/api/knowledge-options")).json()
-    assert "auditor" in options["roles"] and options["templates"][0]["dimensions"]
+    assert "auditor" in options["roles"] and set(options) == {"roles"}
+    found = (await client.get("/api/knowledge-options/users", params={"q": "AL"})).json()
+    assert [u["name"] for u in found["items"]] == ["Ala"] and found["total"] == 1
+    named = await client.get("/api/knowledge-options/users", params={"ids": user.id})
+    assert named.json()["items"] == [{"id": user.id, "name": "Ala"}]
+    none = await client.get("/api/knowledge-options/users", params={"q": "%"})
+    assert none.json()["total"] == 0

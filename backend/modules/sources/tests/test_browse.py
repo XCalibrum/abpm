@@ -53,10 +53,12 @@ async def test_directory_selection_replaces_whole_directory(client, tmp_path):
     outside = await client.post(f"/api/knowledge/{kid}/items", json={"refs": ["../secret.md"]})
     assert outside.status_code == 422
 
-    assert (
-        await client.post(f"/api/knowledge/{kid}/items", json={"refs": ["docs"]})
-    ).status_code == 201
+    added = await client.post(
+        f"/api/knowledge/{kid}/items", json={"refs": ["docs"], "trails": {"docs": ["top"]}}
+    )
+    assert added.status_code == 201
     overview = await _check(client, kid)
+    assert overview["items"][0]["trail"] == ["top"]
     assert [(i["ref"], i["title"], i["implicit"]) for i in overview["items"]] == [
         ("docs", "docs", False)
     ]

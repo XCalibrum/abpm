@@ -61,9 +61,7 @@ export const DEFAULT_CONFIG: KnowledgeConfig = {
 };
 
 export interface KnowledgeOptions {
-  users: { id: string; name: string }[];
   roles: string[];
-  templates: { key: string; label: string; dimensions: CategoryDimension[] }[];
 }
 
 export interface McpServerInfo {
@@ -79,6 +77,8 @@ export interface SourceItem {
   ref: string;
   include_children: boolean;
   implicit: boolean;
+  /** refy elementów nadrzędnych, gdy pozycję wybrano z drzewa */
+  trail?: string[];
   title: string;
   status: ItemStatus;
   error: string;

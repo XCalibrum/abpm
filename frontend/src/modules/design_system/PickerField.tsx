@@ -202,6 +202,7 @@ export function PickerField<T>({
   locked = {},
   empty,
   addLabel,
+  modalOnly,
 }: {
   label: string;
   source: PickerSource<T>;
@@ -210,6 +211,8 @@ export function PickerField<T>({
   locked?: PickerLocked;
   empty: ReactNode;
   addLabel: string;
+  /** zawsze okno wyboru, także przy kilku elementach (np. użytkownicy: będzie ich przybywać) */
+  modalOnly?: boolean;
 }) {
   const t = useT();
   const names = useRef(new Map<string, string>());
@@ -227,7 +230,7 @@ export function PickerField<T>({
     [source],
   );
   const probe = useProbe(source, remember);
-  const many = probe.many;
+  const many = modalOnly || probe.many;
   const missing = value.filter((id) => !names.current.has(id)).join(",");
   usePage(source, { ids: missing, limit: 200 }, !many || !missing, remember);
   const [open, setOpen] = useState(false);

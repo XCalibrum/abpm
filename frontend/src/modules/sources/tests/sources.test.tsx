@@ -36,17 +36,15 @@ const ITEM = {
 
 const OVERVIEW = { supported: true, accepts_links: true, hierarchical: true, items: [ITEM], documents: 2, chunks: 5, vectors: 0, embedding_error: null };
 
-const OPTIONS = {
-  users: [{ id: "u2", name: "Ala" }],
-  roles: ["auditor"],
-  templates: [{ key: "it", label: "Dokumentacja IT", dimensions: [{ key: "type", label: "Typ", level: "section", values: [{ value: "API" }] }] }],
-};
+const OPTIONS = { roles: ["auditor"] };
 
 const api = (routes: Record<string, Handler> = {}) =>
   mockApi({
     "GET /me": () => ({ json: ADMIN }),
     "GET /credentials": () => ({ json: { items: [], total: 0 } }),
     "GET /knowledge-options": () => ({ json: OPTIONS }),
+    "GET /knowledge-options/users": () => ({ json: { items: [{ id: "u2", name: "Ala" }], total: 1 } }),
+    "GET /folders": () => ({ json: { items: [] } }),
     "GET /knowledge/w1": () => ({ json: SOURCE }),
     "GET /knowledge/w1/index": () => ({ json: OVERVIEW }),
     "GET /knowledge/w1/documents": () => ({ json: { items: [{ id: "d1", title: "Timeout", url: "", updated_at: null, categories: {} }], total: 1 } }),
@@ -68,21 +66,26 @@ describe("wiedza z linków", () => {
     await user.type(screen.getByLabelText(/Nazwa źródła/), "Dokumentacja");
     await user.type(screen.getByLabelText(/Adres strony/), "https://acme.atlassian.net/wiki");
     await user.click(screen.getByRole("button", { name: /Rozwiń: Kto widzi treść/ }));
-    await user.click(await screen.findByRole("switch", { name: "auditor" }));
+    await user.click(await screen.findByRole("switch", { name: "Audytor" }));
+    // użytkownicy tylko z okna wyboru, także gdy jest ich kilku
+    expect(screen.queryByRole("switch", { name: "Ala" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Dodaj…" }));
+    const picker = await screen.findByRole("dialog");
+    await user.click(await within(picker).findByRole("switch", { name: "Ala" }));
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Rozwiń: Kategorie" }));
     await user.type(screen.getByLabelText("Nazwa kategorii"), "Finanse{Enter}");
     await user.type(screen.getByLabelText("Nazwa kategorii"), "Umowy");
     await user.type(screen.getByLabelText(/Opis dla AI/), "kontrakty");
     await user.click(screen.getByRole("button", { name: "Dodaj kategorię" }));
-    await user.click(screen.getByRole("button", { name: "Rozwiń: Kategorie zaawansowane" }));
-    await user.click(await screen.findByRole("radio", { name: "Dokumentacja IT" }));
+    expect(screen.queryByText("Kategorie zaawansowane")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/knowledge")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as { kind: string; config: typeof DEFAULT_CONFIG };
     expect(body.kind).toBe("url");
     expect(body.config.flavor).toBe("cloud");
-    expect(body.config.audience).toEqual({ users: [], roles: ["auditor"] });
-    expect(body.config.categories.map((d) => d.key)).toEqual(["category", "type"]);
+    expect(body.config.audience).toEqual({ users: ["u2"], roles: ["auditor"] });
+    expect(body.config.categories.map((d) => d.key)).toEqual(["category"]);
     expect(body.config.categories[0]).toMatchObject({ multi: true, values: [{ value: "Finanse" }, { value: "Umowy", description: "kontrakty" }] });
     // Enter w polu kategorii nie zapisuje formularza
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
@@ -155,9 +158,38 @@ describe("wiedza z linków", () => {
     expect(within(tree).queryByRole("switch", { name: "Wybierz: Płatności (PAY)" })).not.toBeInTheDocument();
     expect(await within(tree).findByRole("switch", { name: "Wybierz: Limity" })).toBeDisabled();
     await user.click(within(tree).getByRole("switch", { name: "Wybierz: Zwroty" }));
+    // zwinięty rodzic mówi, że niżej coś jest wybrane
+    await user.click(within(tree).getByRole("button", { name: "Zwiń: Płatności (PAY)" }));
+    expect(within(tree).getByRole("listitem", { name: "Płatności (PAY)" })).toHaveTextContent("wybrane niżej: 2");
     await user.click(within(tree).getByRole("button", { name: "Dodaj zaznaczone: 1" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/knowledge/w1/items/i2/check")).toBe(true));
-    expect(calls.find((c) => c.method === "POST" && c.path === "/knowledge/w1/items")!.body).toEqual({ refs: ["https://c.test/p?pageId=1"], include_children: true });
+    expect(calls.find((c) => c.method === "POST" && c.path === "/knowledge/w1/items")!.body).toEqual({ refs: ["https://c.test/p?pageId=1"], include_children: true, trails: { "https://c.test/p?pageId=1": ["space:1"] } });
+  });
+
+  it("katalog: cały bez wyboru, po wyborze oznaczone foldery nadrzędne także bez rozwijania", async () => {
+    const dir = { ...SOURCE, kind: "dir", value: "C:\\docs", config: DEFAULT_CONFIG };
+    const overview = (items: unknown[]) => ({ ...OVERVIEW, accepts_links: false, hierarchical: false, browsable: true, items });
+    const folder = { ref: "a", title: "a", kind: "folder", selectable: true, expandable: true, added: false };
+    const routes = (items: unknown[]) => ({
+      "GET /knowledge/w1": () => ({ json: dir }),
+      "GET /knowledge/w1/index": () => ({ json: overview(items) }),
+      "GET /knowledge/w1/browse?ref=": () => ({ json: { items: [folder] } }),
+    });
+    api(routes([{ ...ITEM, ref: "C:\\docs", title: "", implicit: true }]));
+    const user = userEvent.setup();
+    const first = renderApp(<App />, { route: "/config/knowledge/w1" });
+    const card = await screen.findByRole("region", { name: "Wybór ze źródła" });
+    expect(card).toHaveTextContent("Cały katalog");
+    await user.click(within(card).getByRole("button", { name: "Rozwiń: Wybór ze źródła" }));
+    expect(card).toHaveTextContent("Teraz indeksowany jest cały katalog");
+    first.unmount();
+
+    api(routes([{ ...ITEM, ref: "a/b/c.md", implicit: false }]));
+    renderApp(<App />, { route: "/config/knowledge/w1" });
+    const again = await screen.findByRole("region", { name: "Wybór ze źródła" });
+    expect(again).toHaveTextContent("Wybrane: 1");
+    await user.click(within(again).getByRole("button", { name: "Rozwiń: Wybór ze źródła" }));
+    expect(await within(again).findByRole("listitem", { name: "a" })).toHaveTextContent("wybrane niżej: 1");
   });
 
   it("odświeżanie ręczne: informacja i zaznaczone pozycje zbiorczo", async () => {

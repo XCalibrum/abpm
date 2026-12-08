@@ -53,8 +53,8 @@ export function SourceIndexPanel({ knowledgeId, kind, mcp, hasRecipe, dirtyAcces
     <>
       {error && <Alert>{error}</Alert>}
       {mcp && <RecipeCard base={base} hasRecipe={hasRecipe} blocked={dirtyAccess} onRecipe={onRecipe} />}
-      <ItemsCard base={base} overview={overview} onChanged={changed} reload={load} onError={setError} />
-      {overview.browsable && <BrowseCard base={base} kind={kind} hierarchical={!!overview.hierarchical} mcp={mcp} itemsKey={overview.items.map((i) => i.id).join()} onChanged={changed} reload={load} />}
+      <ItemsCard base={base} kind={kind} overview={overview} onChanged={changed} reload={load} onError={setError} />
+      {overview.browsable && <BrowseCard base={base} kind={kind} hierarchical={!!overview.hierarchical} mcp={mcp} items={overview.items} onChanged={changed} reload={load} />}
       <DocumentsCard base={base} knowledgeId={knowledgeId} revision={revision} unclassified={overview.unclassified ?? 0} />
       <SearchCard base={base} knowledgeId={knowledgeId} />
     </>
@@ -112,8 +112,9 @@ const STATUS_TONE: Record<SourceItem["status"], string> = {
   gone: "text-danger",
 };
 
-function ItemsCard({ base, overview, onChanged, reload, onError }: {
+function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
   base: string;
+  kind: string;
   overview: IndexOverview;
   onChanged: (next?: IndexOverview) => void;
   reload: () => Promise<void>;
@@ -216,6 +217,7 @@ function ItemsCard({ base, overview, onChanged, reload, onError }: {
                     </p>
                     <p className="break-words text-xs text-muted">
                       {[
+                        kind === "dir" && item.implicit ? t("src.browse.whole") : "",
                         item.include_children ? t("src.links.children") : "",
                         t("src.item.documents", { count: item.documents }),
                         item.remote_updated_at

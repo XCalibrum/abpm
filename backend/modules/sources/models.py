@@ -40,6 +40,10 @@ class SourceItem(Base):
     include_children: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     #: pozycja wynikająca z samej definicji źródła (tekst, katalog, adres), nie dodana ręcznie
     implicit: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: refy elementów nadrzędnych w drzewie źródła (od góry), gdy pozycję wybrano z drzewa
+    trail: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
     title: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     #: pending (czeka), ok, error, restricted (ograniczona u źródła), gone (usunięta lub brak dostępu)
     status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)

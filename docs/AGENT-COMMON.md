@@ -96,6 +96,9 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   — bez osobnych podwidoków dla pojedynczych ustawień.
 - **Definiuj raz, wybieraj wiele razy:** elementy wspólne (skille, wiedza, usługi, poświadczenia) mają własną
   zakładkę; ekrany, które z nich korzystają, tylko je wybierają (`ToggleList`).
+- **Wybór z danych, które mogą urosnąć** (użytkownicy, zasoby, rekordy): zawsze okno z szukaniem i stronami
+  (`PickerField` / `PickerDialog`, dla użytkowników `modalOnly`), a API oddaje strony (`q`, `ids`, `limit`, `offset`).
+  Nigdy lista wszystkiego w formularzu: danych mogą być tysiące.
 - **Prosto domyślnie:** ekran pokazuje minimum potrzebne do pracy; reszta w `<AdvancedOnly>`.
   Każdy ekran przechodzi przegląd „czy da się to zrobić bez widoku zaawansowanego”.
 - **Bez ręcznego typowania danych:** użytkownik nie wpisuje nazw parametrów API ani typów —
@@ -105,7 +108,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 - Ekran **nie powtarza nazwy z menu** (`PageHeader` = tytuł tylko dla czytników ekranu, widoczne są akcje).
 - **Bez zbędnych okien:** dodawanie, edycja, kreatory i bloczki to podwidoki w treści (własna trasa,
   `FormPage`) z breadcrumbem powrotu (`PageHeader crumbs`); okno (`ConfirmDialog`) tylko do
-  potwierdzenia operacji nieodwracalnej. Wyjątek (D2, 2026-11-28): asystent AI pola tekstowego (`AiAssist`,
+  potwierdzenia operacji nieodwracalnej i do wyboru z dużych zbiorów (punkt wyżej). Wyjątek (D2, 2026-11-28): asystent AI pola tekstowego (`AiAssist`,
   prop `assist` w `TextField`, `TextArea`, `RichTextField`) otwiera małe okno z jednym polem polecenia, Enter wysyła.
 - **Bez górnego paska:** logo w menu, konto i wylogowanie schowane na dole menu; przełączniki
   (motyw, widok zaawansowany) wyłącznie w Ustawieniach.

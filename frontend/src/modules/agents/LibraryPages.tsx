@@ -324,7 +324,6 @@ export function KnowledgeFormPage() {
   const [saved, setSaved] = useState<LibraryKnowledge | null>(null);
   /** ustawienia wysyłamy tylko po zmianie, żeby nie nadpisać przepisu ułożonego przez serwer */
   const [configDirty, setConfigDirty] = useState(false);
-  const [configError, setConfigError] = useState("");
   const [usedBySkills, setUsedBySkills] = useState<{ id: string; name: string }[]>([]);
   const detach = (agent: { id: string; name: string }) =>
     api(`/agents/${agent.id}/links/knowledge/${itemId}`, { method: "DELETE" }).then(
@@ -378,10 +377,6 @@ export function KnowledgeFormPage() {
   );
 
   const submit = async () => {
-    if (configError) {
-      setErrors([configError]);
-      return;
-    }
     setBusy(true);
     try {
       const body: KnowledgeInput = { ...draft, config: configDirty ? draft.config : undefined };
@@ -479,7 +474,7 @@ export function KnowledgeFormPage() {
       {draft.kind === "url" && (
         <AddressAccessFields config={config} onChange={setConfig} credential={credentialPicker} onUseMcp={() => setDraft((d) => ({ ...d, credential_id: null }))} />
       )}
-      {indexed && <IndexSettingsFields config={config} onChange={setConfig} onInvalid={setConfigError} />}
+      {indexed && <IndexSettingsFields config={config} onChange={setConfig} />}
     </FormPage>
   );
 }

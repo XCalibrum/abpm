@@ -1,14 +1,14 @@
 {
   "id": "A27",
   "name": "sources",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "status": "DONE",
-  "source": "nowy (todo/wiedza-indeks.md)",
+  "source": "nowy",
   "provides": [
     "`SourceIndex(sessionmaker, http, credential_headers, embed, model_name)`: pozycje, `sync_item`, `loop`, `search`, `documents`, `document`; konektory w `factories` wg rodzaju źródła",
     "`KnowledgeTools(...).builtins()` → `knowledge_search`, `knowledge_read`; `tools_for`, `prompt_for` (haki `RunManager`)",
     "encje `SourceItem`, `SourceDocument`, `SourceSection`, `SourceChunk` i FTS5 `source_fts`",
-    "API: /api/knowledge/{id}/index, items (dodanie, usunięcie, check), check, documents, search"
+    "API: /api/knowledge/{id}/index, items (dodanie, usunięcie, check), check, documents, search; knowledge-options (role) i knowledge-options/users"
   ],
   "requires": ["A03", "A04", "A07", "A08", "A10", "core (db, errors, outbound)"],
   "api_requires": ["A03 (deps: current_user, require)"],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceField, InputField, Segmented, Switch, TextArea, ToggleList } from "@/modules/design_system";
+import { Button, Card, ChoiceField, InputField, PickerField, Segmented, Switch, ToggleList, type PickerSource } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
@@ -143,38 +143,40 @@ function OwnCategories({ values, onChange }: { values: CategoryValue[]; onChange
   );
 }
 
+const USERS: PickerSource<{ id: string; name: string }> = {
+  path: "/knowledge-options/users",
+  toItem: (u) => ({ id: u.id, label: u.name }),
+};
+
+/** Nazwy wybranych odbiorców do podsumowania zwiniętej karty. */
+function useUserNames(ids: string[]) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  const missing = ids.filter((id) => !(id in names)).join(",");
+  useEffect(() => {
+    if (!missing) return;
+    api<{ items: { id: string; name: string }[] }>(`${USERS.path}?ids=${encodeURIComponent(missing)}&limit=200`).then(
+      (page) => setNames((all) => ({ ...all, ...Object.fromEntries(page.items.map((u) => [u.id, u.name])) })),
+      () => undefined,
+    );
+  }, [missing]);
+  return ids.map((id) => names[id] ?? id);
+}
+
 /** Ustawienia indeksu: częstość sprawdzania, odbiorcy treści i kategorie. */
-export function IndexSettingsFields({ config, onChange, onInvalid }: { config: KnowledgeConfig; onChange: Change; onInvalid: (message: string) => void }) {
+export function IndexSettingsFields({ config, onChange }: { config: KnowledgeConfig; onChange: Change }) {
   const t = useT();
   const [options, setOptions] = useState<KnowledgeOptions | null>(null);
   const [error, setError] = useState("");
-  const [json, setJson] = useState<string | null>(null);
   useEffect(() => {
     api<KnowledgeOptions>("/knowledge-options").then(setOptions, (e: unknown) => setError(humanMessage(e)));
   }, []);
   const { users, roles } = config.audience;
-  const same = (a: CategoryDimension[], b: CategoryDimension[]) => a.map((d) => d.key).join() === b.map((d) => d.key).join();
+  const userNames = useUserNames(users);
   const own = config.categories.find((d) => d.key === OWN_CATEGORIES);
-  const rest = config.categories.filter((d) => d.key !== OWN_CATEGORIES);
-  const template = !rest.length ? "none" : (options?.templates.find((x) => same(x.dimensions, rest))?.key ?? "custom");
-  const withOwn = (others: CategoryDimension[], mine: CategoryDimension | undefined) => (mine ? [mine, ...others] : others);
-  const replace = (categories: CategoryDimension[]) => {
-    setJson(null);
-    onInvalid("");
-    onChange({ categories });
-  };
-  const setOwn = (values: CategoryValue[]) =>
-    replace(withOwn(rest, values.length ? { key: OWN_CATEGORIES, label: t("src.categories"), level: "section", multi: true, values } : undefined));
-  const editJson = (text: string) => {
-    setJson(text);
-    try {
-      const parsed: unknown = text.trim() ? JSON.parse(text) : [];
-      if (!Array.isArray(parsed)) throw new Error("not a list");
-      onChange({ categories: parsed as CategoryDimension[] });
-      onInvalid("");
-    } catch {
-      onInvalid(t("src.categories.invalid"));
-    }
+  const setOwn = (values: CategoryValue[]) => {
+    const rest = config.categories.filter((d) => d.key !== OWN_CATEGORIES);
+    const mine: CategoryDimension = { key: OWN_CATEGORIES, label: t("src.categories"), level: "section", multi: true, values };
+    onChange({ categories: values.length ? [mine, ...rest] : rest });
   };
   return (
     <>
@@ -190,45 +192,30 @@ export function IndexSettingsFields({ config, onChange, onInvalid }: { config: K
       <Card
         title={t("src.audience")}
         initialCollapsed
-        summary={users.length + roles.length ? [...roles, ...users.map((id) => options?.users.find((u) => u.id === id)?.name ?? id)].join(", ") : t("src.audience.all")}
+        summary={users.length + roles.length ? [...roles.map((r) => t(`role.${r}`)), ...userNames].join(", ") : t("src.audience.all")}
       >
-        {options && (
-          <div className="space-y-3">
-            <ToggleList
-              label={t("src.audience.roles")}
-              items={options.roles.map((role) => ({ key: role, label: role, checked: roles.includes(role) }))}
-              onToggle={(role, on) => onChange({ audience: { users, roles: toggled(roles, role, on) } })}
-            />
-            <ToggleList
-              label={t("src.audience.users")}
-              items={options.users.map((u) => ({ key: u.id, label: u.name, checked: users.includes(u.id) }))}
-              onToggle={(id, on) => onChange({ audience: { roles, users: toggled(users, id, on) } })}
-            />
-          </div>
-        )}
-      </Card>
-      <Card title={t("src.categories")} info={t("src.categories.info")} initialCollapsed summary={[...(own?.values.map((v) => v.value) ?? []), ...rest.map((d) => d.label)].join(", ") || t("src.categories.none")}>
-        <OwnCategories values={own?.values ?? []} onChange={setOwn} />
-      </Card>
-      <Card title={t("src.categories.advanced")} initialCollapsed summary={rest.map((d) => d.label).join(", ") || t("src.categories.none")}>
         <div className="space-y-3">
           {options && (
-            <ChoiceField
-              label={t("src.categories.template")}
-              value={template}
-              choices={[
-                { value: "none", label: t("src.categories.none") },
-                ...options.templates.map((x) => ({ value: x.key, label: x.label })),
-                ...(template === "custom" ? [{ value: "custom", label: t("src.categories.custom") }] : []),
-              ]}
-              onChange={(key) => {
-                if (key === "custom") return;
-                replace(withOwn(options.templates.find((x) => x.key === key)?.dimensions ?? [], own));
-              }}
+            <ToggleList
+              label={t("src.audience.roles")}
+              items={options.roles.map((role) => ({ key: role, label: t(`role.${role}`), checked: roles.includes(role) }))}
+              onToggle={(role, on) => onChange({ audience: { users, roles: toggled(roles, role, on) } })}
             />
           )}
-          <TextArea label={t("src.categories.json")} mono rows={8} value={json ?? (config.categories.length ? JSON.stringify(config.categories, null, 2) : "")} onChange={editJson} />
+          <p className="text-sm font-medium">{t("src.audience.users")}</p>
+          <PickerField
+            modalOnly
+            label={t("src.audience.users")}
+            source={USERS}
+            value={users}
+            onChange={(next) => onChange({ audience: { roles, users: next } })}
+            empty={null}
+            addLabel={t("picker.add")}
+          />
         </div>
+      </Card>
+      <Card title={t("src.categories")} info={t("src.categories.info")} initialCollapsed summary={own?.values.map((v) => v.value).join(", ") || t("src.categories.none")}>
+        <OwnCategories values={own?.values ?? []} onChange={setOwn} />
       </Card>
     </>
   );

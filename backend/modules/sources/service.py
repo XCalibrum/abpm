@@ -86,6 +86,7 @@ def item_out(item: SourceItem, documents: int = 0) -> dict[str, Any]:
         "ref": "" if item.implicit and item.ref == "text" else item.ref,
         "include_children": item.include_children,
         "implicit": item.implicit,
+        "trail": item.trail or [],
         "title": item.title,
         "status": item.status,
         "error": item.error,
@@ -222,6 +223,7 @@ class SourceIndex:
         knowledge: agents.LibraryKnowledge,
         refs: list[str],
         include_children: bool,
+        trails: dict[str, list[str]] | None = None,
     ) -> list[SourceItem]:
         """Dodaje linki. Duplikaty są pomijane, niepoprawne odrzucają całość z podaniem przyczyny."""
         if knowledge.kind not in LINK_KINDS or not self.supports(knowledge.kind):
@@ -263,6 +265,7 @@ class SourceIndex:
                 knowledge_id=knowledge.id,
                 ref=r,
                 include_children=include_children,
+                trail=[x[:2000] for x in (trails or {}).get(r, [])[:20]],
                 title=r[:500] if knowledge.kind == "dir" else "",
             )
             for r in new

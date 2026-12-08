@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, get_container, page_params
@@ -33,6 +33,8 @@ manage = require(Permission.SKILL_MANAGE)
 class ItemsIn(BaseModel):
     refs: list[str] = Field(min_length=1, max_length=100)
     include_children: bool = False
+    #: ref → refy nadrzędnych w drzewie (wybór z drzewa źródła)
+    trails: dict[str, list[str]] = Field(default_factory=dict, max_length=100)
 
 
 class CheckIn(BaseModel):
@@ -126,7 +128,9 @@ async def add_items(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     knowledge = await agents.knowledge_for(s, p, knowledge_id, edit=True)
-    rows = await _sources(request).add_items(s, p, knowledge, body.refs, body.include_children)
+    rows = await _sources(request).add_items(
+        s, p, knowledge, body.refs, body.include_children, body.trails
+    )
     await s.commit()
     return {"items": [item_out(r) for r in rows]}
 
@@ -292,10 +296,34 @@ async def set_categories(
 async def options(
     _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Do formularza źródła: odbiorcy i gotowe szablony kategorii."""
-    users = await s.scalars(select(identity.User).order_by(identity.User.username))
+    """Do formularza źródła: role, którym można zawęzić treść."""
+    return {"roles": [r.value for r in identity.Role]}
+
+
+@router.get("/knowledge-options/users")
+async def option_users(
+    q: str = "",
+    ids: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Strona użytkowników do okna wyboru odbiorców. ``ids=a,b`` rozwiązuje nazwy wybranych."""
+    limit, offset = page_params(limit, offset)
+    stmt = select(identity.User)
+    if needle := q.strip().lower()[:100]:
+        stmt = stmt.where(
+            or_(
+                func.lower(identity.User.username).contains(needle, autoescape=True),
+                func.lower(identity.User.display_name).contains(needle, autoescape=True),
+            )
+        )
+    if wanted := [i for i in ids.split(",") if i]:
+        stmt = stmt.where(identity.User.id.in_(wanted[:200]))
+    total = await s.scalar(select(func.count()).select_from(stmt.subquery()))
+    users = await s.scalars(stmt.order_by(identity.User.username).limit(limit).offset(offset))
     return {
-        "users": [{"id": u.id, "name": u.display_name or u.username} for u in users],
-        "roles": [r.value for r in identity.Role],
-        "templates": classify.TEMPLATES,
+        "items": [{"id": u.id, "name": u.display_name or u.username} for u in users],
+        "total": int(total or 0),
     }

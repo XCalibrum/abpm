@@ -1,5 +1,9 @@
 # CHANGELOG: A27 sources
 
+## 0.9.0
+
+- Ścieżka w drzewie przy pozycji (`trails`, migracja 0066), `GET /api/knowledge-options/users` stronami z szukaniem. Usunięte gotowe szablony kategorii.
+
 ## 0.8.0
 
 - Własne kategorie z opisem i wieloma wartościami, liczniki i filtr dokumentów, kategoryzacja w tle po zmianie kategorii, pełne położenie dokumentu.

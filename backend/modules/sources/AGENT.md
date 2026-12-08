@@ -1,6 +1,6 @@
 # A27: sources (indeks źródeł wiedzy)
 
-> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · plan: todo/wiedza-indeks.md
+> Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md)
 
 **Źródło:** nowy.
 

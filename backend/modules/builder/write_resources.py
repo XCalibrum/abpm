@@ -301,7 +301,7 @@ def write_resource_tools(
         "credential_id": text,
         "config": {
             "type": "object",
-            "description": "{check_minutes, flavor: cloud|datacenter (tylko gdy adres to Confluence czytany przez REST), categories: [{key, label, level: document|section, multi, values: [{value, description, heading, title, labels, text, hidden}]}]}. Własne kategorie użytkownika to jeden wymiar {key: category, label: Kategorie, level: section, multi: true}, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
+            "description": "{check_minutes, flavor: cloud|datacenter (tylko gdy adres to Confluence czytany przez REST), categories: [{key: category, label: Kategorie, level: section, multi: true, values: [{value, description}]}]}. To jeden wymiar z kategoriami użytkownika, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
         },
     }
     spec_arg = {"type": "object", "description": "pełna specyfikacja, zob. builder_get_schema"}

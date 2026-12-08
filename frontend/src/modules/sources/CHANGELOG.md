@@ -1,5 +1,9 @@
 # sources (frontend)
 
+## 0.6.0
+
+- Odbiorcy z okna wyboru, bez karty „Kategorie zaawansowane”, w drzewie „wybrane niżej” i informacja o indeksowaniu całego katalogu.
+
 ## 0.5.0
 
 - Zwijane karty zapamiętane między wizytami, pełne położenie dokumentu, własne kategorie (wiele na treść) z filtrem dokumentów.

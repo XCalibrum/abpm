@@ -167,6 +167,8 @@ export function RecordFormPage() {
   const editing = recordId !== "new";
   const { object, error: loadError } = useObject(objectId);
   const [values, setValues] = useState<Values>({});
+  // pola pokazujemy po wczytaniu rekordu: edytor tekstu wybiera tryb po treści, z którą startuje
+  const [loaded, setLoaded] = useState(!editing);
   const [errors, setErrors] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -174,7 +176,10 @@ export function RecordFormPage() {
   useEffect(() => {
     if (!editing || !object) return;
     api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(
-      (r) => setValues(r.data),
+      (r) => {
+        setValues(r.data);
+        setLoaded(true);
+      },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
   }, [editing, object, objectId, recordId]);
@@ -222,7 +227,7 @@ export function RecordFormPage() {
           ) : undefined
         }
       >
-        <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />
+        {loaded && <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

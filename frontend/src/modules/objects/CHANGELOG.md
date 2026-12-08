@@ -2,6 +2,7 @@
 
 ## 0.11.0 — 2026-12-08
 - Pola i sekcje obiektu układa się w kreatorze formularza znanym z procesów (paleta, płótno, ustawienia pola, podgląd formularza rekordu). `builder.ts` tłumaczy definicję obiektu na model kreatora.
+- Długi tekst w formularzu rekordu to edytor WYSIWYG (`FormFill rich`, wartość jako Markdown).
 
 ## 0.10.0 — 2026-12-07
 - `RecordFields`: tryb tylko do odczytu.

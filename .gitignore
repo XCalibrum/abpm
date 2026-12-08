@@ -41,3 +41,12 @@ Thumbs.db
 
 # Dane lokalne wersji nieprodukcyjnej
 .secret/
+
+# Pliki robocze: zostają na dysku, nie trafiają do repozytorium
+todo/
+/PROGRESS.md
+/PLAN-REALIZACJI.md
+/CLAUDE.md
+/docs/wydanie/PLAN-*.md
+.claude/
+*.bundle

@@ -13,7 +13,7 @@ from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
 from app.deps import client_ip, db_session, get_container
 from modules import audit
-from modules.identity import folders, service, sessions
+from modules.identity import folders, idp, service, sessions
 from modules.identity.deps import COOKIE, current_user, require, session_token
 from modules.identity.library import audited_route
 from modules.identity.models import Folder, User
@@ -32,6 +32,7 @@ def _me(p: Principal, auth_enabled: bool) -> dict[str, Any]:
         "permissions": sorted(p.permissions),
         "roles": sorted(p.roles),
         "auth_enabled": auth_enabled,
+        "source": p.source,
     }
 
 
@@ -49,6 +50,8 @@ async def my_permissions(p: Principal = Depends(current_user)) -> dict[str, Any]
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=200)
+    #: true = hasło sprawdza dostawca tożsamości (logowanie domenowe)
+    domain: bool = False
 
 
 class PasswordIn(BaseModel):
@@ -57,9 +60,63 @@ class PasswordIn(BaseModel):
 
 
 @router.get("/auth/status")
-async def auth_status(request: Request) -> dict[str, Any]:
-    """Publiczne: czy UI ma pokazać logowanie."""
-    return {"auth_enabled": get_container(request).settings.auth_enabled}
+async def auth_status(request: Request, s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
+    """Publiczne: czy UI ma pokazać logowanie i czy jest logowanie domenowe (tylko nazwa domeny)."""
+    enabled = get_container(request).settings.auth_enabled
+    domain = await idp.enabled_domain(s) if enabled else None
+    return {"auth_enabled": enabled, **({"domain": domain} if domain else {})}
+
+
+def _throttle(request: Request) -> idp.Throttle:
+    throttle: idp.Throttle | None = getattr(request.app.state, "idp_throttle", None)
+    if throttle is None:
+        throttle = request.app.state.idp_throttle = idp.Throttle()
+    return throttle
+
+
+async def _domain_login(request: Request, s: AsyncSession, body: LoginIn) -> tuple[str, User]:
+    container = get_container(request)
+    settings = container.settings
+    row = await idp.get_row(s)
+    if row is None or not row.enabled:
+        raise DomainError("auth.no_domain", "Logowanie domenowe jest wyłączone.", status_code=400)
+    cfg = idp.snapshot(row)
+    await s.commit()  # nie trzymamy transakcji, gdy czekamy na IdP
+
+    # limit liczony po znormalizowanym loginie: „jan”, „jan@domena” i „DOMENA\jan” to jedna osoba
+    throttle, key = _throttle(request), idp.throttle_key(body.username, cfg.domain)
+    window = settings.login_lock_minutes * 60
+    if throttle.blocked(key, settings.login_max_failures, window):
+        raise DomainError(
+            "auth.locked",
+            f"Za dużo błędnych prób. Spróbuj za {settings.login_lock_minutes} minut.",
+            status_code=429,
+        )
+    # próbę liczymy przed pytaniem do IdP, żeby równoległe żądania nie omijały limitu
+    throttle.failure(key, window)
+    try:
+        found = await idp.authenticate(cfg, body.username, body.password, container.http)
+    except idp.BadCredentials:
+        raise sessions.AuthRequired(sessions.BAD_LOGIN) from None
+    except DomainError:
+        throttle.undo(key)  # awaria IdP to nie błędne hasło
+        raise
+    throttle.clear(key)
+    user, created = await idp.provision(s, cfg, found)
+    if not user.is_active:
+        raise sessions.AuthRequired("Konto jest nieaktywne.")
+    if created:
+        audit.record(
+            s,
+            action="user.provision",
+            actor_type=audit.ActorType.USER,
+            actor_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            data={"username": user.username, "domain": cfg.domain, "role": cfg.default_role},
+            ip=client_ip(request),
+        )
+    return await sessions.start_session(s, settings, user), user
 
 
 @router.post("/auth/login")
@@ -68,7 +125,10 @@ async def login(
 ) -> dict[str, Any]:
     settings = get_container(request).settings
     try:
-        token, user = await sessions.login(s, settings, body.username, body.password)
+        if body.domain:
+            token, user = await _domain_login(request, s, body)
+        else:
+            token, user = await sessions.login(s, settings, body.username, body.password)
     except DomainError as exc:
         audit.record(
             s,
@@ -76,7 +136,7 @@ async def login(
             actor_type=audit.ActorType.USER,
             outcome="failure",
             target_type="user",
-            data={"username": body.username[:80], "code": exc.code},
+            data={"username": body.username[:80], "code": exc.code, "domain": body.domain},
             ip=client_ip(request),
         )
         await s.commit()
@@ -88,6 +148,7 @@ async def login(
         actor_id=user.id,
         target_type="user",
         target_id=user.id,
+        data={"domain": body.domain},
         ip=client_ip(request),
     )
     await s.commit()
@@ -136,6 +197,62 @@ async def change_password(
     await s.commit()
 
 
+class ProviderIn(BaseModel):
+    """Zapis częściowy: tylko przysłane pola. ``client_secret`` pusty usuwa sekret."""
+
+    enabled: bool | None = None
+    kind: Literal["ldap", "oidc"] | None = None
+    domain: str | None = Field(default=None, max_length=120, pattern=r"^[\w. -]*$")
+    default_role: Role | None = None
+    url: str | None = Field(default=None, max_length=300)
+    user_template: str | None = Field(default=None, max_length=300)
+    base_dn: str | None = Field(default=None, max_length=300)
+    issuer: str | None = Field(default=None, max_length=300)
+    client_id: str | None = Field(default=None, max_length=200)
+    client_secret: str | None = Field(default=None, max_length=1000)
+    ca_cert: str | None = Field(default=None, max_length=20000)
+
+
+@router.get("/auth/provider")
+async def get_provider(
+    _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return idp.to_dict(await idp.get_row(s))
+
+
+@router.put("/auth/provider")
+async def put_provider(
+    body: ProviderIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    row, changed = await idp.save(s, body.model_dump(mode="json", exclude_none=True))
+    audit.record(
+        s,
+        action="identity_provider.update",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="identity_provider",
+        target_id=row.id,
+        data={"fields": changed, "enabled": row.enabled, "domain": row.domain},
+    )
+    out = idp.to_dict(row)
+    await s.commit()
+    return out
+
+
+@router.post("/auth/provider/test", status_code=204)
+async def test_provider(
+    request: Request, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> None:
+    row = await idp.get_row(s)
+    if row is None:
+        raise DomainError(
+            "identity.bad_provider", "Najpierw uzupełnij konfigurację.", status_code=422
+        )
+    cfg = idp.snapshot(row)
+    await s.commit()
+    await idp.check(cfg, get_container(request).http)
+
+
 class UserIn(BaseModel):
     username: str = Field(min_length=2, max_length=80, pattern=r"^[a-zA-Z0-9._-]+$")
     display_name: str = Field(default="", max_length=160)
@@ -165,6 +282,8 @@ async def _user(s: AsyncSession, u: User) -> dict[str, Any]:
         "is_active": u.is_active,
         "locked": bool(u.locked_until and u.locked_until > utcnow()),
         "has_password": bool(u.password_hash),
+        "source": u.auth_source,
+        "domain": u.auth_domain,
         "roles": sorted(principal.roles),
         "permissions": sorted(principal.permissions),
         "custom_permissions": u.custom_permissions,

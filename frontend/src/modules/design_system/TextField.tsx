@@ -21,7 +21,7 @@ function TextFieldBase({
   label: string;
   value: string;
   onCommit: (next: string) => void;
-  type?: "text" | "number";
+  type?: "text" | "number" | "password";
   rows?: number;
   mono?: boolean;
   error?: string | null;
@@ -64,6 +64,7 @@ function TextFieldBase({
         <input
           {...common}
           type={type}
+          autoComplete={type === "password" ? "new-password" : undefined}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();

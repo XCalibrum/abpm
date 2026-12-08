@@ -6,6 +6,9 @@
 ## Faktura ośmiornicy (2026-12-08)
 - Ekran logowania: ośmiornica nie jest już przezroczysta, ma plamki na skórze i przyssawki na mackach. Kliknięta macka chowa się i wraca wolniej.
 
+## Logowanie domenowe (2026-12-08)
+- Przy włączonej domenie ekran logowania przewija się na drugą stronę: statek w innych barwach, deska z nazwą domeny pod XBPM. Konta domenowe bez „Zmień hasło”.
+
 ## 0.14.0 (2026-12-08)
 - Znak Calibrum zamiast głowy robota (menu i ikona karty), nazwa produktu w aplikacji: XBPM.
 

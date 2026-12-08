@@ -20,6 +20,7 @@ ale tak, by włączenie logowania nie wymagało przebudowy (ADR-001 D9).
 **requires:** core (db, errors)
 
 ## (c) Jak działa
+- Logowanie domenowe (`idp.py`, `ldap.py`): hasło sprawdza IdP, XBPM go nie przechowuje. Tylko TLS. Konto JIT wiązane po `external_id`, nigdy po loginie. Rola domyślna nie może być administratorem. Hamulec prób jest w pamięci węzła.
 0. Logowanie włącza `ABPM_AUTH_ENABLED=true`: `current_user` czyta token z `Authorization: Bearer` albo ciasteczka `abpm_session` (401 `auth.required`). Uprawnienia: administrator `*`, reszta z konta (`custom_permissions`) albo z szablonów ról. Szczegóły w CHANGELOG 0.4.0.
 1. `resolve_principal` (stub, gdy auth wyłączone) zwraca użytkownika „admin” (tworzonego przy pierwszym użyciu)
    z uprawnieniem `*`.

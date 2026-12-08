@@ -20,6 +20,7 @@ import asyncio
 import ipaddress
 import logging
 import socket
+import ssl
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field, replace
@@ -252,11 +253,17 @@ class HttpFactory:
         self.policy = policy or OutboundPolicy()
         self._transport = transport  # testy: MockTransport bez sprawdzania DNS
 
-    def client(self, *, timeout: float, allow_local: bool = False) -> httpx.AsyncClient:
+    def client(
+        self, *, timeout: float, allow_local: bool = False, verify: ssl.SSLContext | None = None
+    ) -> httpx.AsyncClient:
         """``allow_local``: endpoint skonfigurowany przez integratora (np. lokalny model AI)
         może leżeć na tym samym hoście; metadane chmury i link-local pozostają zablokowane."""
         policy = replace(self.policy, allow_loopback=True) if allow_local else self.policy
-        transport = self._transport or GuardedTransport(policy, max_seconds=max(timeout, 1) * 2)
+        # własny certyfikat CA (np. firmowy IdP) zamiast domyślnego magazynu
+        inner = httpx.AsyncHTTPTransport(retries=0, verify=verify) if verify else None
+        transport = self._transport or GuardedTransport(
+            policy, inner, max_seconds=max(timeout, 1) * 2
+        )
         return httpx.AsyncClient(
             transport=transport,
             timeout=httpx.Timeout(timeout),

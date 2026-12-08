@@ -121,6 +121,7 @@ class Principal:
     is_technical: bool = False
     permissions: frozenset[str] = field(default_factory=frozenset)
     roles: frozenset[str] = field(default_factory=frozenset)
+    source: str = "local"
 
     def can(self, permission: Permission | str) -> bool:
         return "*" in self.permissions or str(permission) in self.permissions
@@ -140,6 +141,7 @@ class Principal:
             display_name=user.display_name,
             is_technical=user.is_technical,
             permissions=permissions,
+            source=user.auth_source or "local",
         )
 
 

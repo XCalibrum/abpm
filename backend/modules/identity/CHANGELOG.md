@@ -1,5 +1,11 @@
 # CHANGELOG — A03 identity
 
+## 0.8.0 (2026-12-08)
+- Logowanie domenowe: LDAP / Active Directory (własny klient, tylko po TLS) albo OpenID Connect (grant hasłowy). Konfiguracja `GET/PUT /api/auth/provider`, `POST /api/auth/provider/test` (`user.manage`). Migracja `0062`.
+- Konto JIT przy pierwszym udanym logowaniu (`POST /api/auth/login` z `domain: true`), z rolą domyślną inną niż administrator. Wiązane po identyfikatorze z IdP, konto lokalne o tym samym loginie zostaje osobne. Konto domenowe nie ma hasła w XBPM.
+- `GET /api/auth/status` podaje nazwę domeny, `GET /api/me` i API użytkowników pole `source`. Audyt `user.provision`, `identity_provider.update`.
+- Bez narzędzi Budowniczego, tak jak całe zarządzanie kontami: agent nie może zmieniać miejsca, do którego trafiają hasła.
+
 ## 0.7.0 (2026-12-08)
 - Usługi zewnętrzne, poświadczenia, serwery MCP i usługi wyzwalające mają widoczność (domieszka `Shared`): nowe są prywatne, publiczne widzą i używają wszyscy, zmienia właściciel albo administrator. Migracja `0061` zostawia istniejące wpisy publiczne.
 - `resource_guard` (strażnik tras routera), `access.ensure_usable` (przy zapisie wolno wskazać tylko widoczny zasób), `ResourceMeta`.

@@ -11,12 +11,14 @@ export interface Me {
   permissions: string[];
   roles?: string[];
   auth_enabled: boolean;
+  /** `domain` = hasło sprawdza dostawca tożsamości, nie XBPM */
+  source?: "local" | "domain";
 }
 
 interface CurrentUserValue {
   user: Me | null;
   can: (permission: string) => boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string, domain?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   /** sesja wygasła w trakcie pracy (pokazuje komunikat nad formularzem logowania) */
   expired: boolean;
@@ -69,8 +71,8 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const me = await api<Me>("/auth/login", { method: "POST", body: { username, password } });
+  const login = useCallback(async (username: string, password: string, domain = false) => {
+    const me = await api<Me>("/auth/login", { method: "POST", body: { username, password, ...(domain ? { domain: true } : {}) } });
     setUser(me);
     setExpired(false);
     setNeedsLogin(false);

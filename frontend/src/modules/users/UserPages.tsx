@@ -98,7 +98,7 @@ export function UserPage() {
               {t("user.unlock")}
             </Button>
           )}
-          {!self && (
+          {!self && user.source !== "domain" && (
             <Button onClick={() => void reset()}>
               <KeyRound size={14} aria-hidden />
               {t("user.reset_password")}
@@ -114,6 +114,7 @@ export function UserPage() {
         </Alert>
       )}
       <Card title={t("user.account")}>
+        {user.source === "domain" && <p className="text-xs text-muted">{t("user.domain_account", { domain: user.domain ?? "" })}</p>}
         <TextField label={t("user.display_name")} value={user.display_name} onCommit={(v) => void patch({ display_name: v })} />
         <IconField owner={{ kind: "user", id: user.id }} fallback={<TileIcon icon={UserRound} />} />
         <Switch label={t("user.active")} checked={user.is_active} disabled={self} onChange={(on) => void patch({ is_active: on })} />

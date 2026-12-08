@@ -1,7 +1,7 @@
 {
   "id": "A03",
   "name": "identity",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/auth (deps.py, security.py, Principal, model User)",
   "provides": [
@@ -9,6 +9,7 @@
     "encje: `User`, domieszka `Owned` (kolumna `owner_id` → users.id), `new_id`",
     "deps: `current_user`, `require(Permission)`",
     "API: GET /api/me, GET /api/auth/status, POST /api/auth/login|logout|password",
+    "API (user.manage): GET/PUT /api/auth/provider, POST /api/auth/provider/test (logowanie domenowe LDAP/OIDC, konta JIT)",
     "API (user.manage): GET/POST /api/users, GET/PATCH /api/users/{id}, PUT /api/users/{id}/roles, POST /api/users/{id}/unlock|reset-password, GET /api/roles, GET /api/permissions",
     "`Role` (executor, skill_author, process_author, agent_author, configurator, auditor, administrator), `PERMISSION_GROUPS`, `set_permissions`, `ensure_not_last_admin`"
   ],

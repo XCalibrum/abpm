@@ -19,6 +19,7 @@ def new_id() -> str:
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_external_id", "external_id", unique=True),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
@@ -36,6 +37,29 @@ class User(Base):
     custom_permissions: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=sa_false(), nullable=False
     )
+
+    #: ``local`` = hasło w XBPM; ``domain`` = hasło sprawdza IdP, konto powstało przy logowaniu (JIT)
+    auth_source: Mapped[str] = mapped_column(
+        String(8), default="local", server_default="local", nullable=False
+    )
+    auth_domain: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    #: trwały identyfikator z IdP (objectGUID, entryUUID albo ``sub``)
+    external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class IdentityProvider(Base):
+    """Konfiguracja logowania domenowego (jeden wiersz). Sekret klienta zaszyfrowany."""
+
+    __tablename__ = "identity_providers"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    domain: Mapped[str] = mapped_column(String(120), nullable=False)
+    default_role: Mapped[str] = mapped_column(String(24), nullable=False)
+    config: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
+    secret: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
 class UserPermission(Base):

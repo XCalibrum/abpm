@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.11.0 (2026-12-08)
+- Zakładka „Logowanie” (`user.manage`): konfiguracja logowania domenowego i test połączenia.
+
 ## 0.10.0 — 2026-12-08
 - Karta „O programie” w zakładce System: wersja, właściciel praw, warunki licencji i link do portalu, gdy jest ustawiony (`GET /api/about`).
 

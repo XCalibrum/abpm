@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## Pole hasła (2026-12-08)
+- `TextField` przyjmuje `type="password"`.
+
 ## 0.29.0 — 2026-12-01
 - Asystent AI domyślnie w każdym `RichTextField` i `TextArea` (główne zadanie, zasady, forma wyniku, polecenia kroków, opisy, uwagi). `assist={false}` wyłącza. Pola `mono` (JSON, klucze, certyfikaty) są bez asystenta, żeby ich treść nie szła do AI. Klasa układu pola (`className`) trafia na opakowanie asystenta, więc pole w wierszu flex dalej się rozciąga.
 

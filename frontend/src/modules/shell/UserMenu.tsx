@@ -56,10 +56,12 @@ export function UserMenu({ compact }: { compact: boolean }) {
           <p className="truncate px-2 text-xs text-muted">{user.username}</p>
           {user.auth_enabled && (
             <>
-              <Link to="/account/password" onClick={() => setOpen(false)} className="mt-2 flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
-                <KeyRound size={14} aria-hidden />
-                {t("user.change_password")}
-              </Link>
+              {user.source !== "domain" && (
+                <Link to="/account/password" onClick={() => setOpen(false)} className="mt-2 flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
+                  <KeyRound size={14} aria-hidden />
+                  {t("user.change_password")}
+                </Link>
+              )}
               <button type="button" onClick={() => void logout()} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
                 <LogOut size={14} aria-hidden />
                 {t("shell.logout")}

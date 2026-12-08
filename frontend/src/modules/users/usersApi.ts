@@ -6,6 +6,8 @@ export interface UserItem {
   is_active: boolean;
   locked: boolean;
   has_password: boolean;
+  source?: "local" | "domain";
+  domain?: string | null;
   roles: string[];
   permissions: string[];
   custom_permissions: boolean;

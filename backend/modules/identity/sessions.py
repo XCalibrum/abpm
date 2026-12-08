@@ -42,7 +42,8 @@ async def login(
         )
     ok = security.verify_password(user.password_hash if user else None, password)
     if user is None or not ok or not user.is_active:
-        if user is not None and user.is_active:
+        # kont domenowych formularz lokalny nie blokuje (nie mają tu hasła)
+        if user is not None and user.is_active and user.auth_source == "local":
             user.failed_logins += 1
             if user.failed_logins >= settings.login_max_failures:
                 user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
@@ -51,16 +52,20 @@ async def login(
         raise AuthRequired(BAD_LOGIN)
     user.failed_logins = 0
     user.locked_until = None
+    return await start_session(s, settings, user), user
+
+
+async def start_session(s: AsyncSession, settings: Settings, user: User) -> str:
     token = security.new_session_token()
     s.add(
         AuthSession(
             token_digest=_digest(settings, token),
             user_id=user.id,
-            expires_at=now + timedelta(hours=settings.session_hours),
+            expires_at=utcnow() + timedelta(hours=settings.session_hours),
         )
     )
     await s.flush()
-    return token, user
+    return token
 
 
 async def authenticate(s: AsyncSession, settings: Settings, token: str | None) -> service.Principal:
@@ -88,6 +93,12 @@ async def end_sessions(s: AsyncSession, user_id: str) -> None:
 
 
 async def set_password(s: AsyncSession, user: User, password: str) -> None:
+    if user.auth_source == "domain":
+        raise DomainError(
+            "auth.domain_account",
+            "To konto domenowe. Hasło zmienia się w domenie.",
+            status_code=400,
+        )
     problems = security.password_problems(password, user.username)
     if problems:
         raise DomainError("auth.weak_password", " ".join(problems), status_code=422)
@@ -100,7 +111,7 @@ async def set_password(s: AsyncSession, user: User, password: str) -> None:
 async def change_password(
     s: AsyncSession, user: User, current: str, new: str, keep_token: str | None, settings: Settings
 ) -> None:
-    if not security.verify_password(user.password_hash, current):
+    if user.auth_source == "local" and not security.verify_password(user.password_hash, current):
         raise DomainError("auth.bad_password", "Obecne hasło jest nieprawidłowe.", status_code=400)
     await set_password(s, user, new)
     # inne sesje kończymy, bieżąca zostaje

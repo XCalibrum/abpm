@@ -43,6 +43,8 @@ class Container:
     #: indeks źródeł wiedzy (A27) i narzędzia agenta
     sources: SourceIndex
     knowledge_tools: KnowledgeTools
+    #: klient wychodzący z polityką SSRF (m.in. logowanie domenowe)
+    http: HttpFactory
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -143,6 +145,7 @@ def build_container(settings: Settings) -> Container:
         vectors=vectors,
         sources=sources,
         knowledge_tools=knowledge_tools,
+        http=http,
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,

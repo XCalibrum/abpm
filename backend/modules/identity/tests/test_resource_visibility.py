@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Usługi, poświadczenia, serwery MCP, wiedza i wyzwalacze: prywatne właściciela, publiczne dla wszystkich."""
 
 from __future__ import annotations

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, LogIn, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
-import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { AdvancedOnly, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
@@ -14,6 +14,7 @@ import { ClaudePane, CopilotPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
 import { AiModelsCard } from "./AiModelsCard";
+import { DomainLoginCard } from "./DomainLoginCard";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -60,8 +61,8 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "system";
-const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "system"];
+type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "login" | "system";
+const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "login", "system"];
 
 export function SettingsPage() {
   const t = useT();
@@ -77,14 +78,18 @@ export function SettingsPage() {
     api<Health>("/health").then(setHealth, () => setHealth(null));
   }, []);
 
+  const { can, user } = useCurrentUser();
+  // konfiguracja logowania decyduje, kto dostaje konto: tylko dla zarządzających użytkownikami
+  const manageUsers = can("user.manage");
   const requested = params.get("tab");
-  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "general";
+  const tab: Tab = TABS.includes(requested as Tab) && (requested !== "login" || manageUsers) ? (requested as Tab) : "general";
   const tabs: TabItem<Tab>[] = [
     { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
     { value: "claude", label: t("settings.cli"), icon: Terminal },
     { value: "copilot", label: t("settings.copilot"), icon: Cpu },
     { value: "openai", label: t("settings.openai"), icon: Cloud },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
+    ...(manageUsers ? [{ value: "login" as const, label: t("settings.tab.login"), icon: LogIn }] : []),
     { value: "system", label: t("settings.system"), icon: Server },
   ];
 
@@ -122,6 +127,8 @@ export function SettingsPage() {
           <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
         </>
       )}
+
+      {tab === "login" && <DomainLoginCard authEnabled={user?.auth_enabled ?? false} />}
 
       {tab === "claude" && <ClaudePane {...pane} />}
       {tab === "copilot" && <CopilotPane {...pane} />}

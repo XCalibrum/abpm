@@ -48,8 +48,6 @@ function ProcessTile({ p, onDuplicate, duplicating, onVisibility, onDeleted, onE
       </>
     ),
   );
-  if (p.published_version === null) meta.push(<>{t("process.tile.unpublished")}</>);
-  else meta.push(<>{`v${p.published_version}${p.has_unpublished_changes ? ` · ${t("process.tile.draft")}` : ""}`}</>);
   const subtitle = p.description || p.pools.map((x) => x.name).join(" · ");
   const navigate = useNavigate();
   const label = `${t("agent.duplicate")}: ${p.name}`;
@@ -64,6 +62,7 @@ function ProcessTile({ p, onDuplicate, duplicating, onVisibility, onDeleted, onE
       title={p.name}
       subtitle={subtitle}
       meta={meta}
+      version={p}
       action={
         <TileActions
           editTo={`/processes/${p.id}`}

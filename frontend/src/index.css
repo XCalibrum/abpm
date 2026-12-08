@@ -76,6 +76,10 @@
   }
 }
 
+/* Kafelek niedokończony (Tile `version`): ukośne kreskowanie na całości (nieopublikowany) albo w górnym pasie (szkic ze zmianami). */
+.tile-unpublished, .tile-draft { background-image: repeating-linear-gradient(135deg, rgb(var(--warning) / 0.1) 0 10px, transparent 10px 20px); }
+.tile-draft { background-size: 100% 2.75rem; background-repeat: no-repeat; }
+
 /* Edytor tekstów dla AI (RichTextField): sekcje i poziomy list w kolorach — struktura widoczna od razu. */
 .rich > * + * { margin-top: 0.5rem; }
 .rich h1, .rich h2, .rich h3 { font-weight: 650; line-height: 1.35; }

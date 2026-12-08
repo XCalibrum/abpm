@@ -1820,8 +1820,6 @@ export const EN: Record<string, string> = {
   "process.state.unpublished": "Draft. The process is not published, so it cannot be run.",
   "process.state.draft": "The draft has unpublished changes. Running will use the published version v{version}.",
   "process.state.clean": "No changes, published version v{version}.",
-  "process.tile.unpublished": "Unpublished draft",
-  "process.tile.draft": "draft with changes",
   "process.run_blocked": "The process has notes to fix. Fix them in the editor.",
   "run.metrics.title": "Run data",
   "run.metrics.duration": "Duration",

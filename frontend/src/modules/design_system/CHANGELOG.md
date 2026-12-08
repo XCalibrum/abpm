@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## Stan publikacji na kafelku (2026-12-08)
+- `Tile version={…}`: nieopublikowany element ma kreskowany cały kafelek i bursztynową ramkę, opublikowany ze zmianami w szkicu kreskowany górny pas, oba z plakietką. Używają go listy procesów, obiektów i stron.
+
 ## Pole hasła (2026-12-08)
 - `TextField` przyjmuje `type="password"`.
 

@@ -1860,8 +1860,6 @@ const PL: Record<string, string> = {
   "process.state.unpublished": "Szkic. Proces nie jest opublikowany, więc nie można go uruchomić.",
   "process.state.draft": "Szkic ma niepublikowane zmiany. Uruchomienie użyje opublikowanej wersji v{version}.",
   "process.state.clean": "Brak zmian, opublikowana wersja v{version}.",
-  "process.tile.unpublished": "Szkic niepublikowany",
-  "process.tile.draft": "szkic ze zmianami",
   "process.run_blocked": "Proces ma uwagi do poprawy. Popraw je w edytorze.",
   "run.metrics.title": "Dane wykonania",
   "run.metrics.duration": "Czas",

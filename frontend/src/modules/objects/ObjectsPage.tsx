@@ -113,6 +113,7 @@ export function ObjectsPage() {
           subtitle={advanced ? o.key : undefined}
           dnd={dnd}
           audit={o}
+          version={o}
           action={
             <TileActions
               editTo={`${BASE}/${o.id}`}
@@ -134,7 +135,6 @@ export function ObjectsPage() {
               <ListChecks size={12} aria-hidden />
               {t("obj.field_count", { count: o.field_count })}
             </>,
-            o.published_version === null ? t("version.tile.unpublished") : `v${o.published_version}${o.has_unpublished_changes ? ` · ${t("version.tile.draft")}` : ""}`,
           ]}
         />
       )}

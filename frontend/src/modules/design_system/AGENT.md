@@ -13,7 +13,7 @@ Jedno źródło kontrolek; moduły nie tworzą lokalnych kopii.
 ## (b) Kontrakt
 **provides:** układ ekranu — `Page` (ta sama szerokość, nagłówek z akcjami w prawym górnym rogu),
 `Card` (sekcja jako karta: ikona, tytuł, akcje sekcji), `CardGrid` (karty w dwóch kolumnach),
-`TileGrid`/`Tile`/`TileIcon`/`TileActions` (lista jako kafelki o identycznych wymiarach, akcja kafelka = ołówek i kosz z potwierdzeniem, metadane do dwóch wierszy, `variant="folder"` odróżnia folder od elementu, `TileIcon of={{ kind, id }}` pokazuje własną ikonę elementu), `IconField` + `ImageCropper` (ikona elementu z obrazu: kadr, powiększenie, obrót, tło, zapis od razu do `/api/icons`), `Alert`, `ToggleList`
+`TileGrid`/`Tile`/`TileIcon`/`TileActions` (lista jako kafelki o identycznych wymiarach, akcja kafelka = ołówek i kosz z potwierdzeniem, metadane do dwóch wierszy, `variant="folder"` odróżnia folder od elementu, `TileIcon of={{ kind, id }}` pokazuje własną ikonę elementu, `version={…}` wyróżnia nieopublikowany element i szkic ze zmianami), `IconField` + `ImageCropper` (ikona elementu z obrazu: kadr, powiększenie, obrót, tło, zapis od razu do `/api/icons`), `Alert`, `ToggleList`
 (wybór wielu elementów przełącznikami, możliwość zablokowania pozycji); `Button`, `LinkButton`, `ConfirmDialog` (jedyne okno — potwierdzenie
 usunięcia), `FormPage` (formularz jako podwidok: Anuluj/Zapisz w nagłówku, pola w karcie), `EmptyState`, `ErrorBoundary`, `PageHeader` (ekran z menu: tytuł
 tylko dla czytników; podwidok: `crumbs` + widoczny tytuł), `ProgressIndicator`, `InputField`, `TextArea`, `ChoiceList`,

@@ -22,7 +22,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       (e: unknown) => setError(humanMessage(e)),
     );
   }, [config]);
-  const tileMeta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count }), p.published_version === null ? t("version.tile.unpublished") : `v${p.published_version}${p.has_unpublished_changes ? ` · ${t("version.tile.draft")}` : ""}`];
+  const tileMeta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count })];
   if (config) {
     return (
       <FolderView<PageSummary>
@@ -54,7 +54,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
             </FileImportButton>
           ) : undefined
         }
-        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
+        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
       />
     );
   }
@@ -67,7 +67,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       {items && visible.length > 0 && (
         <TileGrid label={t("nav.pages")}>
           {visible.map((p) => (
-            <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} audit={p} meta={tileMeta(p)} />
+            <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} audit={p} version={p} meta={tileMeta(p)} />
           ))}
         </TileGrid>
       )}

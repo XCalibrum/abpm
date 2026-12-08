@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import type { LucideIcon } from "lucide-react";
+import { PencilLine, type LucideIcon } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
 import { AuthorLine, type AuditInfo } from "./AuthorLine";
 import { useElementIcon, type IconOwner } from "./elementIcons";
+import type { VersionState } from "./VersionKit";
 
 /** Lista elementów jako siatka kafelków (każda zakładka tak samo): w wierszu kafelki mają równą wysokość. */
 export function TileGrid({ label, children }: { label: string; children: ReactNode }) {
@@ -46,9 +48,15 @@ export interface TileDnd {
  * Wielokropek dostaje jedynie bardzo długi podtytuł (ponad 6 linii, pełna treść w `title`).
  * `variant="folder"` — kafelek folderu: kreskowana ramka i tło płycej szare, żeby na pierwszy rzut oka
  * odróżniał się od elementów (AGENT-COMMON §7: katalog bez wyjaśnień).
+ * `version` (element z publikacją): nieopublikowany ma kreskowany cały kafelek, opublikowany ze zmianami w szkicu
+ * tylko górny pas, w obu przypadkach z plakietką. Opublikowany bez zmian dostaje numer wersji w metadanych.
  */
-export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, variant = "item", markTop = false }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean }) {
+export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, variant = "item", markTop = false, version }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState }) {
+  const t = useT();
   const [over, setOver] = useState(false);
+  const publication = !version ? null : version.published_version === null ? "unpublished" : version.has_unpublished_changes ? "draft" : "clean";
+  const marked = publication === "unpublished" || publication === "draft";
+  const items = publication === "clean" ? [...(meta ?? []), `v${version?.published_version}`] : (meta ?? []);
   const onDragStart = (e: DragEvent) => {
     if (!dnd?.item) return;
     e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dnd.item));
@@ -72,7 +80,7 @@ export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, vari
   };
   return (
     <li className="relative flex flex-col" draggable={!!dnd?.item} onDragStart={onDragStart} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-      <Link to={to} draggable={false} className={cn("flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", action && "pt-12", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>
+      <Link to={to} draggable={false} className={cn("relative flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", (action || marked) && "pt-12", publication === "unpublished" && "tile-unpublished border-dashed !border-warning/70", publication === "draft" && "tile-draft", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>
         <span className={cn("flex min-w-0 gap-[1.125rem]", markTop ? "flex-col" : "items-start")}>
           {mark}
           <span className={cn("min-w-0", markTop ? "w-full" : "flex-1")}>
@@ -80,9 +88,9 @@ export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, vari
             <span className="line-clamp-6 break-words text-sm text-muted" title={subtitle}>{subtitle || " "}</span>
           </span>
         </span>
-        {meta && meta.length > 0 && (
+        {items.length > 0 && (
           <span className="mt-auto flex min-h-[3rem] flex-wrap content-center items-center gap-x-4 gap-y-1 py-2 text-sm text-muted">
-            {meta.map((m, i) => (
+            {items.map((m, i) => (
               <span key={i} className="flex min-w-0 max-w-full items-center gap-1.5 break-words">
                 {m}
               </span>
@@ -91,9 +99,15 @@ export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, vari
         )}
         {audit?.created_at && (
           <>
-            {!(meta && meta.length > 0) && <span className="flex-1" />}
+            {items.length === 0 && <span className="flex-1" />}
             <AuthorLine audit={audit} />
           </>
+        )}
+        {marked && (
+          <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-warning/60 bg-surface px-2.5 py-0.5 text-xs font-medium text-warning">
+            <PencilLine size={12} aria-hidden />
+            {publication === "unpublished" ? t("version.tile.unpublished") : `v${version?.published_version} · ${t("version.tile.draft")}`}
+          </span>
         )}
       </Link>
       {action && <span className="absolute right-2.5 top-2.5">{action}</span>}

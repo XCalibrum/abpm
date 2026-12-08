@@ -23,6 +23,7 @@ DELETE_TOOLS = (
     "builder_delete_process",
     "builder_delete_object",
     "builder_delete_record",
+    "builder_delete_view",
     "builder_delete_page",
     "builder_delete_trigger",
 )
@@ -165,6 +166,23 @@ def delete_tools(
 
         return await remove(grant, P.OBJECT_MANAGE, "record", record_id, work)
 
+    async def delete_view(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id, view_id = _str(args, "id"), _str(args, "view_id")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            await objects.views.delete_view(s, actor, object_id, view_id)
+
+        return await remove(
+            grant,
+            P.OBJECT_MANAGE,
+            "object",
+            object_id,
+            work,
+            action="view_delete",
+            mark=False,
+            out_type="view",
+        )
+
     async def delete_page(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         item_id = _str(args, "id")
 
@@ -223,6 +241,12 @@ def delete_tools(
                 "Usuwa rekord obiektu (id obiektu i record_id). Tylko rekord utworzony w tej rozmowie.",
                 {"id": text, "record_id": text},
                 delete_record,
+            ),
+            tool(
+                "builder_delete_view",
+                "Usuwa widok listy (id obiektu i view_id) obiektu utworzonego w tej rozmowie.",
+                {"id": text, "view_id": text},
+                delete_view,
             ),
             tool("builder_delete_page", "Usuwa stronę." + rule, {"id": text}, delete_page),
             tool(

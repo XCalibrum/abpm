@@ -1,7 +1,7 @@
 {
   "id": "A21",
   "name": "builder",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór wiązania z MCP: A12 knowledge `builtins`/`tools_for`; plan: todo/narzedziaabpm.md)",
   "provides": [

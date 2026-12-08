@@ -21,6 +21,8 @@ OBJECT_TOOLS = (
     "builder_publish_object",
     "builder_query_records",
     "builder_save_record",
+    "builder_list_views",
+    "builder_save_view",
 )
 PERMISSION = identity.Permission.OBJECT_MANAGE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -180,6 +182,36 @@ def object_tools(
             await s.commit()
             return {"id": rec.id, "data": rec.data, "link": link_for("object", obj.id) + "/data"}
 
+    async def list_views(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            await objects.get(s, object_id)
+            rows = await objects.views.list_views(s, object_id)
+            return {"items": [objects.views.to_dict(v) for v in rows]}
+
+    async def save_view(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        spec = parse(objects.ListViewSpec, args.get("spec"), "widok listy")
+        view_id = args.get("view_id")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            obj = await objects.get_live(s, object_id)
+            try:
+                view = await objects.views.save_view(
+                    s, actor, obj, spec, str(view_id) if view_id else None
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.view_save", "object", obj.id)
+            await s.commit()
+            return {
+                **objects.views.to_dict(view),
+                "link": f"{link_for('object', obj.id)}/data?view={view.id}",
+            }
+
     page = {
         "type": "object",
         "properties": {
@@ -256,6 +288,32 @@ def object_tools(
                     "required": ["id", "data"],
                 },
                 handler=save_record,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_list_views",
+                description="Widoki list rekordów obiektu (nazwa, kolumny, filtr, akcja „Uruchom proces”).",
+                input_schema=_ID,
+                handler=list_views,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_save_view",
+                description=(
+                    "Dodaje widok listy rekordów opublikowanego obiektu albo zmienia istniejący (podaj view_id, "
+                    "spec zawsze w całości). spec: name, columns (klucze pól w kolejności kolumn), filters (drzewo "
+                    "jak w builder_query_records, puste = wszystkie rekordy), run_action (przycisk „Uruchom "
+                    "proces” przy rekordzie, domyślnie true). Widok działa od razu, bez publikacji."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "view_id": {"type": "string"},
+                        "spec": {"type": "object"},
+                    },
+                    "required": ["id", "spec"],
+                },
+                handler=save_view,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_create_object",

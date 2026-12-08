@@ -16,7 +16,7 @@ from app.core.filter_expr import FilterGroup
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import require
-from modules.objects import portable, records, service
+from modules.objects import portable, records, service, views
 from modules.objects.models import ObjectDef
 from modules.objects.spec import ObjectSpec
 
@@ -213,9 +213,54 @@ def _filters(raw: str) -> FilterGroup | None:
         ) from None
 
 
+@router.get("/{object_id}/views")
+async def list_list_views(
+    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get(s, object_id)
+    return {"items": [views.to_dict(v) for v in await views.list_views(s, object_id)]}
+
+
+@router.post("/{object_id}/views", status_code=201)
+async def create_list_view(
+    object_id: str,
+    body: views.ListViewSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    view = await views.save_view(s, p, await service.get_live(s, object_id), body)
+    await s.commit()
+    return views.to_dict(view)
+
+
+@router.put("/{object_id}/views/{view_id}")
+async def update_list_view(
+    object_id: str,
+    view_id: str,
+    body: views.ListViewSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    view = await views.save_view(s, p, await service.get_live(s, object_id), body, view_id)
+    await s.commit()
+    return views.to_dict(view)
+
+
+@router.delete("/{object_id}/views/{view_id}", status_code=204)
+async def delete_list_view(
+    object_id: str,
+    view_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    await views.delete_view(s, p, object_id, view_id)
+    await s.commit()
+
+
 @router.get("/{object_id}/records")
 async def list_records(
     object_id: str,
+    view: str = "",
     filters: str = "",
     sort: str = "",
     desc: bool = False,
@@ -226,8 +271,11 @@ async def list_records(
 ) -> dict[str, Any]:
     obj = await service.get_live(s, object_id)
     limit, offset = page_params(limit, offset, 200)
+    tree = _filters(filters)
+    if view:
+        tree = views.combine(await views.get_view(s, object_id, view), tree)
     rows, total = await records.query_records(
-        s, obj, filters=_filters(filters), sort=sort or None, desc=desc, limit=limit, offset=offset
+        s, obj, filters=tree, sort=sort or None, desc=desc, limit=limit, offset=offset
     )
     return {
         "items": [records.record_dict(r) for r in rows],
@@ -239,12 +287,18 @@ async def list_records(
 @router.get("/{object_id}/records.csv")
 async def export_records(
     object_id: str,
+    view: str = "",
     filters: str = "",
     _: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
+    """Z ``view``: filtr widoku i tylko jego kolumny w jego kolejności."""
     obj = await service.get_live(s, object_id)
-    text, truncated = await records.export_csv(s, obj, _filters(filters))
+    tree, columns = _filters(filters), None
+    if view:
+        found = await views.get_view(s, object_id, view)
+        tree, columns = views.combine(found, tree), found.columns
+    text, truncated = await records.export_csv(s, obj, tree, columns)
     headers = {"Content-Disposition": f'attachment; filename="{obj.key}.csv"'}
     if truncated:
         headers["X-Export-Truncated"] = "1"

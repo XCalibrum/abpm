@@ -665,11 +665,17 @@ def _cell(value: Any) -> str:
 
 
 async def export_csv(
-    s: AsyncSession, obj: ObjectDef, filters: list[Filter] | FilterGroup | None = None
+    s: AsyncSession,
+    obj: ObjectDef,
+    filters: list[Filter] | FilterGroup | None = None,
+    columns: list[str] | None = None,
 ) -> tuple[str, bool]:
     """CSV (z BOM dla Excela). Drugi element: ``True``, gdy wynik obcięto do ``MAX_EXPORT`` wierszy."""
     rows, total = await query_records(s, obj, filters=filters, limit=MAX_EXPORT)
     fields = _visible(obj)
+    if columns is not None:
+        by_key = {f["key"]: f for f in fields}
+        fields = [by_key[k] for k in columns if k in by_key]
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
     w.writerow([f["label"] for f in fields])

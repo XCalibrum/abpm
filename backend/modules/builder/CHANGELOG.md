@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.37.0 — 2026-12-08
+- Widoki list rekordów: `builder_list_views`, `builder_save_view`, `builder_delete_view`, opis w `builder_get_schema(object)`.
+
 ## 0.36.0 — 2026-12-08
 - `builder_create_trigger` i `builder_list_triggers`: harmonogram z listą `processes`.
 

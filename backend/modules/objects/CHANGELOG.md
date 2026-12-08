@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.19.0 — 2026-12-08
+- Widoki list rekordów (`ObjectListView`, migracja `0065`): nazwa, kolumny w kolejności, stały filtr i akcja „Uruchom proces”. `?view=` w liście rekordów i CSV (filtr widoku razem z filtrem użytkownika, CSV z kolumnami widoku).
+
 ## 0.18.0 — 2026-12-08
 - `records.context_text`: rekord jako tekst dla agenta.
 

@@ -99,6 +99,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'opis pliku z wyniku usługi {"$file": {"id": …}} albo samo id pliku, w kroku zapisu wskaż pole body wyniku usługi). '
         'Usługa zwracająca obraz, PDF lub inny plik daje w wyniku body = {"$file": {id, name, content_type, size}}. Klucz pola powstaje z etykiety '
         "i jest stały. Opcje wyboru podajesz jako etykiety, a klucz opcji (zapisywana wartość) powstaje z etykiety. Przy aktualizacji zachowaj klucze istniejących pól.",
+        "widoki_list": "Widoki listy rekordów zapisuje builder_save_view po publikacji obiektu, np. spec "
+        '{name: "Duzi klienci", columns: ["nazwa_firmy", "obrot"], filters: {op: "and", items: [{field: "obrot", '
+        'op: "gte", value: 1000}]}, run_action: true}. Użytkownik wybiera widok na ekranie danych obiektu.',
     },
     "page": {
         "name": "Raport klientów",

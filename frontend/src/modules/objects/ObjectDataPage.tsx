@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Plus, Table2, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, type FilterGroup } from "@/modules/design_system";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { FileValue } from "./FileField";
+import { useFilterValues } from "./filterValues";
+import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
 import { RunForRecord } from "./RunForRecord";
 import type { ObjectSection } from "./layout";
@@ -21,7 +23,6 @@ function Cell({ field, value, refs }: { field: ObjectField; value: unknown; refs
 }
 
 const BASE = "/config/objects";
-const PAGE = 50;
 
 interface ObjectDetail {
   id: string;
@@ -45,52 +46,145 @@ function useObject(objectId: string) {
   return { object, error };
 }
 
-/** Dane obiektu (`/config/objects/:id/data`): tabela rekordów, filtr po filtrowalnych polach, eksport CSV. */
+/** Wybór widoku listy: kilka widoków obok siebie, więcej w oknie z szukaniem. */
+function ViewPicker({ objectId, views, current, onPick }: { objectId: string; views: ListView[]; current: ListView | undefined; onPick: (id: string) => void }) {
+  const t = useT();
+  const choices = [{ value: "all", label: t("obj.view.all") }, ...views.map((v) => ({ value: v.id, label: v.name }))];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {views.length > 0 &&
+        (views.length <= 5 ? (
+          <Segmented<string> label={t("obj.view.label")} value={current?.id ?? "all"} onChange={onPick} options={choices} />
+        ) : (
+          <ChoiceField modal label={t("obj.view.label")} value={current?.id ?? "all"} onChange={onPick} choices={choices} />
+        ))}
+      {current && (
+        <LinkButton to={`${BASE}/${objectId}/views/${current.id}`} variant="ghost" aria-label={`${t("obj.view.edit")}: ${current.name}`} title={`${t("obj.view.edit")}: ${current.name}`}>
+          <Pencil size={14} aria-hidden />
+        </LinkButton>
+      )}
+      <LinkButton to={`${BASE}/${objectId}/views/new`} variant="ghost">
+        <Plus size={14} aria-hidden />
+        {t("obj.view.new")}
+      </LinkButton>
+    </div>
+  );
+}
+
+function Pager({ page, size, total, onPage, onSize }: { page: number; size: number; total: number; onPage: (p: number) => void; onSize: (s: string) => void }) {
+  const t = useT();
+  return (
+    <nav aria-label={t("obj.page.label")} className="flex flex-wrap items-center justify-end gap-2 text-sm">
+      <Segmented<string> label={t("obj.page.size")} value={String(size)} onChange={onSize} options={PAGE_SIZES.map((s) => ({ value: s, label: s }))} />
+      <span className="text-muted">{t("obj.page.range", { from: (page - 1) * size + 1, to: Math.min(page * size, total), total })}</span>
+      <Button aria-label={t("obj.page.prev")} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <ChevronLeft size={14} aria-hidden />
+      </Button>
+      <Button aria-label={t("obj.page.next")} disabled={page * size >= total} onClick={() => onPage(page + 1)}>
+        <ChevronRight size={14} aria-hidden />
+      </Button>
+    </nav>
+  );
+}
+
+/** Dane obiektu (`/config/objects/:id/data`): tabela rekordów w wybranym widoku listy, filtry, strony, eksport CSV. */
 export function ObjectDataPage() {
   const t = useT();
   const { objectId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
   const { object, error: loadError } = useObject(objectId);
-  const [items, setItems] = useState<RecordItem[]>([]);
-  const [refs, setRefs] = useState<Record<string, Record<string, string>>>({});
-  const [total, setTotal] = useState(0);
+  const [views, setViews] = useState<ListView[] | null>(null);
+  const [data, setData] = useState<{ items: RecordItem[]; total: number; refs: Record<string, Record<string, string>> } | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterGroup>(emptyFilter);
+  const [size, setSize] = useState(() => Number(pageSize()));
   const [error, setError] = useState<string | null>(null);
-  const filterFields = useMemo(() => (object?.fields ?? []).filter((f) => f.type !== "file").map((f) => ({ key: f.key, label: f.label })), [object]);
-  const query = useCallback(() => {
-    const tree = pruneFilter(filter);
-    const searchKey = object?.fields[0]?.key ?? "";
-    const items = [...(tree.items.length ? [tree] : []), ...(search && searchKey ? [{ field: searchKey, op: "contains", value: search }] : [])];
-    return items.length ? `&filters=${encodeURIComponent(JSON.stringify({ op: "and", items }))}` : "";
-  }, [filter, search, object]);
 
-  const load = useCallback(
-    (offset: number) =>
-      api<{ items: RecordItem[]; total: number; refs?: Record<string, Record<string, string>> }>(`/objects/${objectId}/records?limit=${PAGE}&offset=${offset}${query()}`).then(
-        (r) => {
-          setRefs((prev) => (offset ? Object.fromEntries([...new Set([...Object.keys(prev), ...Object.keys(r.refs ?? {})])].map((k) => [k, { ...prev[k], ...r.refs?.[k] }])) : (r.refs ?? {})));
-          setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
-          setTotal(r.total);
-          setError(null);
-        },
-        (e: unknown) => setError(humanMessage(e)),
-      ),
-    [objectId, query],
-  );
   useEffect(() => {
-    if (object) void load(0);
-  }, [object, load]);
+    api<{ items?: ListView[] }>(`/objects/${objectId}/views`).then(
+      (r) => setViews(r.items ?? []),
+      (e: unknown) => {
+        setViews([]);
+        setError(humanMessage(e));
+      },
+    );
+  }, [objectId]);
 
-  const fields = object?.fields ?? [];
-  const summary = describeFilter(pruneFilter(filter), (k) => fields.find((f) => f.key === k)?.label ?? k, (v) => String(v ?? ""), { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "" });
-  const active = summary ? [summary] : [];
+  // widok z adresu, a po powrocie bez parametru ten wybrany ostatnio
+  const wanted = params.get("view") ?? lastView(objectId);
+  const view = views?.find((v) => v.id === wanted);
+  const viewId = view?.id ?? "";
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const setPage = useCallback(
+    (next: number) =>
+      setParams(
+        (prev) => {
+          const out = new URLSearchParams(prev);
+          if (next > 1) out.set("page", String(next));
+          else out.delete("page");
+          return out;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const pickView = (id: string) => {
+    const next = id === "all" ? "" : id;
+    rememberView(objectId, next);
+    setParams(next ? { view: next } : {}, { replace: true });
+  };
+
+  const all = useMemo(() => object?.fields ?? [], [object]);
+  // kolumny widoku w jego kolejności, usunięte pola odpadają
+  const fields = view ? view.columns.map((k) => all.find((f) => f.key === k)).filter((f): f is ObjectField => !!f) : all;
+  const runnable = view ? view.run_action : true;
+  const linkAt = fields.findIndex((f) => f.type !== "file");
+  const filterFields = useMemo(() => all.filter((f) => f.type !== "file").map((f) => ({ key: f.key, label: f.label, type: f.type })), [all]);
+  const { renderValue, valueText } = useFilterValues(all);
+  const query = useMemo(() => {
+    const tree = pruneFilter(filter);
+    const searchKey = all[0]?.key ?? "";
+    const items = [...(tree.items.length ? [tree] : []), ...(search && searchKey ? [{ field: searchKey, op: "contains", value: search }] : [])];
+    const out = new URLSearchParams();
+    if (viewId) out.set("view", viewId);
+    if (items.length) out.set("filters", JSON.stringify({ op: "and", items }));
+    return out.toString();
+  }, [filter, search, all, viewId]);
+
+  const ready = !!object && views !== null;
+  useEffect(() => {
+    if (!ready) return;
+    let stop = false;
+    api<{ items: RecordItem[]; total: number; refs?: Record<string, Record<string, string>> }>(`/objects/${objectId}/records?limit=${size}&offset=${(page - 1) * size}${query ? `&${query}` : ""}`).then(
+      (r) => {
+        if (stop) return;
+        // strona za końcem (np. po usunięciu rekordów): przejście na ostatnią
+        if (!r.items.length && r.total && page > 1) return setPage(Math.ceil(r.total / size));
+        setData({ items: r.items, total: r.total, refs: r.refs ?? {} });
+        setError(null);
+      },
+      (e: unknown) => {
+        if (stop) return;
+        setData(null);
+        setError(humanMessage(e));
+      },
+    );
+    return () => void (stop = true);
+  }, [ready, objectId, size, page, query, setPage]);
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const refs = data?.refs ?? {};
+  const summary = describeFilter(pruneFilter(filter), (k) => all.find((f) => f.key === k)?.label ?? k, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "" });
+  const record = (id: string) => `${BASE}/${objectId}/data/${id}`;
+  const name = (r: RecordItem) => (linkAt >= 0 ? displayValue(fields[linkAt], r.data[fields[linkAt]!.key], refs[fields[linkAt]!.key]) : "") || "…";
   return (
     <Page
       title={object?.name ?? t("nav.objects")}
       crumbs={[{ label: t("nav.objects"), to: BASE }, { label: object?.name ?? "…", to: `${BASE}/${objectId}` }]}
       actions={
         <>
-          <a href={`/api/objects/${objectId}/records.csv?${query().slice(1)}`} download className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium hover:border-accent/60">
+          <a href={`/api/objects/${objectId}/records.csv?${query}`} download className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium hover:border-accent/60">
             <Download size={14} aria-hidden />
             {t("obj.export")}
           </a>
@@ -102,16 +196,37 @@ export function ObjectDataPage() {
       }
     >
       {(loadError || error) && <Alert>{loadError ?? error}</Alert>}
-      <FilterBar search={search} onSearch={setSearch} searchLabel={t("obj.record.search")} label={t("obj.filters")} active={active}>
-        <FilterBuilder label={t("obj.filters")} fields={filterFields} value={filter} onChange={setFilter} recentKey={objectId} />
+      {ready && <ViewPicker objectId={objectId} views={views} current={view} onPick={pickView} />}
+      <FilterBar
+        search={search}
+        onSearch={(v) => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchLabel={t("obj.record.search")}
+        label={t("obj.filters")}
+        active={summary ? [summary] : []}
+      >
+        <FilterBuilder
+          label={t("obj.filters")}
+          fields={filterFields}
+          value={filter}
+          onChange={(v) => {
+            setFilter(v);
+            setPage(1);
+          }}
+          renderValue={renderValue}
+          valueText={valueText}
+          recentKey={objectId}
+        />
       </FilterBar>
-      {object && items.length === 0 && !error && <EmptyState icon={Table2} text={t("empty.records")} />}
+      {data && total === 0 && <EmptyState icon={Table2} text={t("empty.records")} />}
       {items.length > 0 && (
         <div className="overflow-hidden rounded-lg border border-border">
           <ul className="divide-y divide-border sm:hidden">
             {items.map((r) => (
-              <li key={r.id}>
-                <Link to={`${BASE}/${objectId}/data/${r.id}`} className="block space-y-0.5 px-3 py-2 text-sm hover:bg-raised">
+              <li key={r.id} className="flex items-center gap-2 pr-2">
+                <Link to={record(r.id)} className="block min-w-0 flex-1 space-y-0.5 px-3 py-2 text-sm hover:bg-raised">
                   {fields.slice(0, 4).map((f) => (
                     <span key={f.key} className="block truncate">
                       <span className="text-muted">{f.label}: </span>
@@ -120,6 +235,7 @@ export function ObjectDataPage() {
                     </span>
                   ))}
                 </Link>
+                {runnable && <RunForRecord compact objectId={objectId} recordId={r.id} name={name(r)} />}
               </li>
             ))}
           </ul>
@@ -131,6 +247,11 @@ export function ObjectDataPage() {
                     {f.label}
                   </th>
                 ))}
+                {runnable && (
+                  <th scope="col" className="w-14 px-3 py-2">
+                    <span className="sr-only">{t("record.run")}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -138,23 +259,38 @@ export function ObjectDataPage() {
                 <tr key={r.id} className="hover:bg-raised">
                   {fields.map((f, i) => (
                     <td key={f.key} className="truncate px-3 py-2">
-                      {i === 0 && f.type !== "file" ? (
-                        <Link to={`${BASE}/${objectId}/data/${r.id}`} className="link">
-                          {displayValue(f, r.data[f.key], refs[f.key]) || "…"}
+                      {i === linkAt ? (
+                        <Link to={record(r.id)} className="link">
+                          {name(r)}
                         </Link>
                       ) : (
                         <Cell field={f} value={r.data[f.key]} refs={refs[f.key]} />
                       )}
                     </td>
                   ))}
+                  {runnable && (
+                    <td className="px-2 py-1 text-right">
+                      <RunForRecord compact objectId={objectId} recordId={r.id} name={name(r)} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {items.length < total && (
-        <Button onClick={() => void load(items.length)}>{t("obj.record.more", { shown: items.length, total })}</Button>
+      {total > Number(PAGE_SIZES[0]) && (
+        <Pager
+          page={page}
+          size={size}
+          total={total}
+          onPage={setPage}
+          onSize={(s) => {
+            rememberPageSize(s);
+            setSize(Number(s));
+            setPage(1);
+          }}
+        />
       )}
     </Page>
   );

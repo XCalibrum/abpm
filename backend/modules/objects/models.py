@@ -6,7 +6,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -78,6 +88,28 @@ class ObjectRecord(Base):
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ObjectListView(Base):
+    """Widok listy rekordów: wybrane kolumny, stały filtr i to, czy przy wierszu jest „Uruchom proces”."""
+
+    __tablename__ = "object_list_views"
+    __table_args__ = (UniqueConstraint("object_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    object_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("object_defs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: klucze pól w kolejności kolumn
+    columns: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    #: drzewo ``FilterGroup``
+    filters: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    run_action: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )
 
 
 class ObjectRecordIndex(Base):

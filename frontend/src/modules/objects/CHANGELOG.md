@@ -1,5 +1,11 @@
 # Changelog: objects (F11)
 
+## 0.13.0 — 2026-12-08
+- Widoki list rekordów: wybór nad tabelą (`?view=`, ostatni zapamiętany), podwidok z kolumnami (przeciąganie), filtrami i przełącznikiem „Uruchom proces”.
+- Ikona „Uruchom proces” w każdym wierszu listy.
+- Strony po 25, 50 albo 100 rekordów (`?page=`) zamiast „Pokaż więcej”.
+- Wartość filtra dobrana do typu pola (lista opcji i rekordów, tak/nie, data, liczba).
+
 ## 0.12.0 — 2026-12-08
 - Przy rekordzie przycisk „Uruchom proces” z listą procesów przyjmujących ten obiekt.
 

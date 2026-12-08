@@ -28,6 +28,8 @@ TOOLS = [
     "builder_publish_object",
     "builder_query_records",
     "builder_save_record",
+    "builder_list_views",
+    "builder_save_view",
     "builder_list_pages",
     "builder_get_page",
     "builder_create_page",

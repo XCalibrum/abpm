@@ -64,14 +64,21 @@ function Picker({ objectId, recordId, onClose }: { objectId: string; recordId: s
   );
 }
 
-export function RunForRecord({ objectId, recordId }: { objectId: string; recordId: string }) {
+/** `compact`: sama ikona w wierszu listy, `name` rozróżnia przyciski dla czytników ekranu. */
+export function RunForRecord({ objectId, recordId, compact = false, name = "" }: { objectId: string; recordId: string; compact?: boolean; name?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button
+        variant={compact ? "ghost" : undefined}
+        className={compact ? "h-7 w-7 shrink-0 p-0" : undefined}
+        aria-label={compact ? `${t("record.run")}: ${name}` : undefined}
+        title={compact ? t("record.run") : undefined}
+        onClick={() => setOpen(true)}
+      >
         <Play size={14} aria-hidden />
-        {t("record.run")}
+        {!compact && t("record.run")}
       </Button>
       {open && <Picker objectId={objectId} recordId={recordId} onClose={() => setOpen(false)} />}
     </>

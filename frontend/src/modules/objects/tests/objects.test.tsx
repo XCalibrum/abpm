@@ -330,3 +330,47 @@ describe("Rekord jako wejście procesu", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ process_id: "p1", values: { klient: "r1" } }));
   });
 });
+
+describe("Widoki listy rekordów", () => {
+  const VIEW = { id: "v1", name: "Segment A", columns: ["segment"], filters: { op: "and", items: [{ field: "segment", op: "eq", value: "a" }] }, run_action: false };
+  const base = {
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /objects/o1": () => ({ json: DETAIL }),
+    "GET /objects/o1/records": () => ({ json: { items: [{ ...REC, data: { nazwa: "Acme", segment: "a" } }], total: 60 } }),
+  };
+
+  it("wybór widoku zmienia kolumny i akcję, a strony proszą serwer o kolejne rekordy", async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    const calls = mockApi({ ...base, "GET /objects/o1/views": () => ({ json: { items: [VIEW] } }) });
+    renderApp(<App />, { route: "/config/objects/o1/data" });
+    // układ mobilny i tabela są w jsdom naraz
+    expect(await screen.findAllByRole("button", { name: "Uruchom proces: Acme" })).toHaveLength(2);
+    expect(screen.getByText("1-25 z 60")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Następna strona" }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("limit=25&offset=25"))).toBe(true));
+    await user.click(screen.getByRole("radio", { name: "Segment A" }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("limit=25&offset=0&view=v1"))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Nazwa" })).not.toBeInTheDocument());
+    expect(screen.getByRole("columnheader", { name: "Segment" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Uruchom proces:/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Eksport CSV/ })).toHaveAttribute("href", "/api/objects/o1/records.csv?view=v1");
+    localStorage.clear();
+  });
+
+  it("nowy widok: kolejność i wybór kolumn oraz akcja trafiają do zapisu", async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    const calls = mockApi({ ...base, "GET /objects/o1/views": () => ({ json: { items: [] } }), "POST /objects/o1/views": () => ({ status: 201, json: VIEW }) });
+    renderApp(<App />, { route: "/config/objects/o1/views/new" });
+    await user.type(await screen.findByLabelText(/Nazwa widoku/), "Segment A");
+    (await screen.findByRole("button", { name: /Przesuń kolumnę Segment/ })).focus();
+    await user.keyboard("{ArrowUp}");
+    await user.click(screen.getByRole("switch", { name: "Nazwa" }));
+    await user.click(screen.getByRole("switch", { name: "Nazwa" }));
+    await user.click(screen.getByRole("switch", { name: /Uruchom proces/ }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Segment A", columns: ["segment", "nazwa"], filters: { op: "and", items: [] }, run_action: false }));
+    localStorage.clear();
+  });
+});

@@ -173,3 +173,20 @@ async def test_builder_schemas_describe_process_service_and_page_features(client
     ):
         err, text = await _call(client, h, "builder_get_schema", kind=kind)
         assert not err and needle in text, (kind, needle)
+
+
+async def test_agent_saves_list_view_and_gets_errors_for_unknown_columns(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    oid = json.loads(text)["id"]
+    await _call(client, h, "builder_publish_object", id=oid)
+    view = {"name": "Nazwy", "columns": ["nazwa_firmy"], "run_action": False}
+    err, text = await _call(client, h, "builder_save_view", id=oid, spec=view)
+    assert not err, text
+    saved = json.loads(text)
+    assert saved["link"] == f"/config/objects/{oid}/data?view={saved['id']}"
+    err, text = await _call(client, h, "builder_list_views", id=oid)
+    assert not err and [v["name"] for v in json.loads(text)["items"]] == ["Nazwy"]
+    bad = {**view, "name": "Inne", "columns": ["brak"]}
+    err, text = await _call(client, h, "builder_save_view", id=oid, spec=bad)
+    assert err and "brak" in text

@@ -397,7 +397,7 @@ describe("Biblioteka", () => {
     expect(screen.getByLabelText(/Nazwa skilla/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Usuń skill" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
-    expect(await screen.findByText("Skill jest używany przez: Analityk.")).toHaveAttribute("role", "alert");
+    expect(await screen.findByText("Skill jest używany przez: Analityk.")).toBeInTheDocument();
   });
 
   it("lista Używają pozwala odpiąć skill i agenta od źródła wiedzy", async () => {

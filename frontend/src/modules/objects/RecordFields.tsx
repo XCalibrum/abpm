@@ -77,7 +77,7 @@ export function RecordFields({ fields, sections, values, onChange, errors = {}, 
   const form = useMemo(() => formFor(fields, refOptions, sections), [fields, refOptions, sections]);
   return (
     <>
-      <FormFill rich form={form} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} />
+      <FormFill form={form} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} />
       {fields
         .filter((f) => f.type === "file")
         .map((f) =>

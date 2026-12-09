@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.14.0 — 2026-12-08
+- Formularz rekordu korzysta z domyślnego edytora pól wielowierszowych.
+
 ## 0.13.0 — 2026-12-08
 - Widoki list rekordów: wybór nad tabelą (`?view=`, ostatni zapamiętany), podwidok z kolumnami (przeciąganie), filtrami i przełącznikiem „Uruchom proces”.
 - Ikona „Uruchom proces” w każdym wierszu listy.

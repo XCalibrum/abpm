@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Copy, Globe, Lock, Play, User, Workflow } 
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
-import { Button, FolderView, FormPage, InputField, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
+import { Button, FolderView, FormPage, InputField, RichTextField, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { PoolOut, ProcessDetail, ProcessSummary } from "./processApi";
@@ -173,10 +173,8 @@ export function ProcessCreatePage() {
 
   return (
     <FormPage title={t("process.new")} crumbs={[{ label: t("nav.processes"), to: "/processes" }]} cancelTo="/processes" onSubmit={create} submitLabel={t("agent.create")} busy={busy} errors={errors}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField label={t("process.name")} value={name} onChange={setName} required error={issues.find((i) => i.path === "name")?.message} />
-        <InputField label={t("process.description")} value={description} onChange={setDescription} />
-      </div>
+      <InputField label={t("process.name")} value={name} onChange={setName} required error={issues.find((i) => i.path === "name")?.message} />
+      <RichTextField label={t("process.description")} value={description} onChange={setDescription} minRows={6} />
     </FormPage>
   );
 }

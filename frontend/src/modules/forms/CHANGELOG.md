@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.26.0 — 2026-12-08
+- Pola wielowierszowe w edytorze WYSIWYG także przy wypełnianiu formularza (`FormFill` bez właściwości `rich`).
+
 ## 0.25.0 — 2026-12-08
 - Parametr „Rekord obiektu”: istniejący albo nowy rekord z formularzem obiektu (`ObjectForm.tsx`, `objectFormModel.ts`).
 

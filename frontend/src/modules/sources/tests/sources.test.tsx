@@ -131,7 +131,7 @@ describe("wiedza z linków", () => {
     expect(row).toHaveTextContent("Aktualne");
     expect(row).toHaveTextContent("Dokumenty: 2");
     expect(row).toHaveTextContent("Ala");
-    await user.type(within(links).getByLabelText(/Nowe linki/), "https://a.test/1{enter}https://a.test/2");
+    await user.type(within(links).getByRole("textbox", { name: /Nowe linki/ }), "https://a.test/1{enter}https://a.test/2");
     await user.click(within(links).getByRole("switch", { name: "Z podstronami" }));
     await user.click(within(links).getByRole("button", { name: "Dodaj linki" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/knowledge/w1/items/i2/check")).toBe(true));

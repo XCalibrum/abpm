@@ -1,5 +1,15 @@
 # CHANGELOG — design_system
 
+## 0.32.0 — 2026-12-08
+- `TextArea` bez `mono` to edytor WYSIWYG (`RichTextField`). Edytor nie koduje już `&`, `<`, `>` ani podkreśleń w środku słów poza kodem (`plainChars`).
+
+## 0.31.0
+
+- `PickerField modalOnly`: wybór zawsze w oknie.
+
+## 0.30.0 — 2026-12-08
+- `AuditCard` przyjmuje `extra` (dodatkowe wiersze dt/dd w karcie „Informacje”); karta pokaże się także bez `created_at`, jeśli jest samo `extra`.
+
 ## 0.29.0 — 2026-12-08
 - `RelatedList`: z `empty` pokazuje kartę także dla pustej listy.
 

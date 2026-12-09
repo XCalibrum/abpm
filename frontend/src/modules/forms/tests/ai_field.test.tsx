@@ -17,7 +17,8 @@ describe("Asystent AI pola formularza", () => {
     render(<AiFieldAssistant field={FIELD} onApply={(p) => applied.push(p)} />);
     const suggest = screen.getByRole("button", { name: /Zaproponuj z AI/ });
     expect(suggest).toBeDisabled();
-    await user.type(screen.getByLabelText("Opisz, jak ma wyglądać ten element"), "tabela z kursami walut");
+    await user.click(screen.getByLabelText("Opisz, jak ma wyglądać ten element"));
+    await user.paste("tabela z kursami walut");
     await user.click(suggest);
     const box = await screen.findByRole("group", { name: "Propozycja AI" });
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ type: "table", description: "tabela z kursami walut", label: "Kursy" });
@@ -36,7 +37,8 @@ describe("Asystent AI pola formularza", () => {
     const applied: Partial<FormField>[] = [];
     mockApi({ "POST /forms/suggest-field": () => ({ status: 422, json: { error: { code: "engine.suggest_invalid", message: "AI zaproponowała pole, którego nie da się użyć. Zmień opis i spróbuj ponownie.", issues: [] } } }) });
     render(<AiFieldAssistant field={FIELD} onApply={(p) => applied.push(p)} />);
-    await user.type(screen.getByLabelText("Opisz, jak ma wyglądać ten element"), "tabela");
+    await user.click(screen.getByLabelText("Opisz, jak ma wyglądać ten element"));
+    await user.paste("tabela");
     await user.click(screen.getByRole("button", { name: /Zaproponuj z AI/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("AI zaproponowała pole, którego nie da się użyć");
     expect(applied).toHaveLength(0);
@@ -47,7 +49,8 @@ describe("Asystent AI pola formularza", () => {
     const applied: Partial<FormField>[] = [];
     mockApi({ "POST /forms/suggest-field": () => ({ json: { field: PROPOSAL } }) });
     render(<AiFieldAssistant field={FIELD} onApply={(p) => applied.push(p)} />);
-    await user.type(screen.getByLabelText("Opisz, jak ma wyglądać ten element"), "tabela");
+    await user.click(screen.getByLabelText("Opisz, jak ma wyglądać ten element"));
+    await user.paste("tabela");
     await user.click(screen.getByRole("button", { name: /Zaproponuj z AI/ }));
     await user.click(await screen.findByRole("button", { name: "Odrzuć" }));
     expect(applied).toHaveLength(0);

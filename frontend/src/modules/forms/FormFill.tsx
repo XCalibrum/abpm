@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
-import { InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -73,7 +73,7 @@ function RecordInput({ field, value, onChange, error }: { field: FormField; valu
 }
 
 /** Jedno pole do wypełnienia: wartości trzymane jako teksty (liczby i daty waliduje serwer). */
-function FieldInput({ field, value, onChange, error, rich }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string; rich?: boolean }) {
+function FieldInput({ field, value, onChange, error }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string }) {
   const label = field.label;
   const help = field.help ? <p className="text-xs text-muted">{field.help}</p> : null;
   switch (field.type) {
@@ -82,12 +82,7 @@ function FieldInput({ field, value, onChange, error, rich }: { field: FormField;
     case "table":
       return <TableInput field={field} value={value} onChange={onChange} error={error} readOnly={false} />;
     case "textarea":
-      return rich ? (
-        <div>
-          <RichTextField label={field.required ? `${label} *` : label} value={String(value ?? "")} onChange={onChange} error={error} />
-          {help}
-        </div>
-      ) : (
+      return (
         <div>
           <TextArea label={field.required ? `${label} *` : label} value={String(value ?? "")} onChange={onChange} rows={4} error={error} />
           {help}
@@ -198,7 +193,7 @@ function ReadOnlyField({ field, value, needsDecision, decisionLabel }: { field: 
  * Formularz do wypełnienia przez człowieka (zadanie manualne, podgląd w kreatorze). `readOnly` — wszystkie pola jako
  * tekst; `lockedKeys` — tylko te pola; `undecided` — pola bez pewnej wartości („wymaga decyzji”).
  */
-export function FormFill({ form, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, rich }: { form: Form; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** tekst wielolinijkowy w edytorze WYSIWYG (rekordy obiektów) */ rich?: boolean }) {
+export function FormFill({ form, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject }: { form: Form; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode }) {
   if (allFields(form).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="space-y-5">
@@ -229,7 +224,7 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
                       <ReadOnlyField field={f} value={values[f.key]} needsDecision={false} decisionLabel={decisionLabel} />
                     ) : (
                       <>
-                        <FieldInput field={f} value={values[f.key]} onChange={(v) => onChange({ ...values, [f.key]: v })} error={errors[f.key]} rich={rich} />
+                        <FieldInput field={f} value={values[f.key]} onChange={(v) => onChange({ ...values, [f.key]: v })} error={errors[f.key]} />
                         {needs && <p className="text-xs text-warning">{decisionLabel}</p>}
                       </>
                     )}

@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.7.0 — 2026-12-08
+- Pole „Nowe linki” to zwykłe pole tekstowe, bo edytor WYSIWYG zmieniałby adresy.
+
 ## 0.6.0
 
 - Odbiorcy z okna wyboru, bez karty „Kategorie zaawansowane”, w drzewie „wybrane niżej” i informacja o indeksowaniu całego katalogu.

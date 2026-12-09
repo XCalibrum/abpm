@@ -1,11 +1,11 @@
 {
   "id": "DS",
   "name": "design_system",
-  "version": "0.29.0",
+  "version": "0.32.0",
   "status": "DONE",
   "source": "kopia: xbpm frontend/src/modules/design_system (Button, ErrorBoundary, ProgressIndicator)",
   "provides": [
-    "Button, LinkButton, ConfirmDialog, FormPage (osobna treść pod kartą formularza), RelatedList (powiązane elementy jako linki w karcie), Card, ChoiceList, EmptyState, ErrorBoundary, FormErrorSummary, InputField, PageHeader (crumbs), ProgressIndicator, Segmented, Switch, TextArea, TextField, Tile (akcja opcjonalna; metadane mieszczące się do dwóch wierszy; variant=folder dla kafelka folderu), TileActions (ołówek i kosz na kafelku każdej listy), RichTextField (sekcje, listy, formatowanie tekstu i bloki kodu; Markdown)",
+    "Button, LinkButton, ConfirmDialog, FormPage (osobna treść pod kartą formularza), RelatedList (powiązane elementy jako linki w karcie), Card, AuditCard (karta „Informacje”; `extra` dopina własne wiersze dt/dd), ChoiceList, EmptyState, ErrorBoundary, FormErrorSummary, InputField, PageHeader (crumbs), ProgressIndicator, Segmented, Switch, TextArea, TextField, Tile (akcja opcjonalna; metadane mieszczące się do dwóch wierszy; variant=folder dla kafelka folderu), TileActions (ołówek i kosz na kafelku każdej listy), RichTextField (sekcje, listy, formatowanie tekstu i bloki kodu; Markdown)",
     "ikony elementów: `IconField`, `ImageCropper`, `renderIcon`, `loadImage`, `useElementIcon`, `setIconVersion`, `loadIcons`, `TileIcon of={{ kind, id }}` (API `/api/icons`, moduł files)"
   ],
   "requires": [],

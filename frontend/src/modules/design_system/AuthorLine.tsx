@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Info } from "lucide-react";
+import type { ReactNode } from "react";
 import { useT } from "@/shared/i18n";
 import { Card } from "./Card";
 
@@ -33,17 +34,24 @@ export function AuthorLine({ audit }: { audit: AuditInfo }) {
   );
 }
 
-/** Karta „Informacje” w szczegółach elementu: kto i kiedy utworzył oraz zmienił (z godziną). */
-export function AuditCard({ audit }: { audit: AuditInfo }) {
+/** Karta „Informacje” w szczegółach elementu: kto i kiedy utworzył oraz zmienił (z godziną).
+ *  ``extra`` dopina dodatkowe wiersze (para dt/dd) do tej samej siatki; karta pokaże się,
+ *  gdy jest samo ``extra`` (np. agent nie ma jeszcze pola ``created_at``). */
+export function AuditCard({ audit, extra }: { audit: AuditInfo; extra?: ReactNode }) {
   const t = useT();
-  if (!audit.created_at) return null;
+  if (!audit.created_at && !extra) return null;
   return (
     <Card title={t("audit.info")} icon={Info} collapseKey="audit-info">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">{t("audit.created")}</dt>
-        <dd>{[audit.created_by?.name, full(audit.created_at)].filter(Boolean).join(", ")}</dd>
-        <dt className="text-muted">{t("audit.updated")}</dt>
-        <dd>{[audit.updated_by?.name, full(audit.updated_at)].filter(Boolean).join(", ")}</dd>
+        {audit.created_at && (
+          <>
+            <dt className="text-muted">{t("audit.created")}</dt>
+            <dd>{[audit.created_by?.name, full(audit.created_at)].filter(Boolean).join(", ")}</dd>
+            <dt className="text-muted">{t("audit.updated")}</dt>
+            <dd>{[audit.updated_by?.name, full(audit.updated_at)].filter(Boolean).join(", ")}</dd>
+          </>
+        )}
+        {extra}
       </dl>
     </Card>
   );

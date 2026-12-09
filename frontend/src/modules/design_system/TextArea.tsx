@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
+import { RichTextField } from "./RichTextField";
 import { useId } from "react";
 import { cn } from "@/shared/cn";
 
@@ -55,14 +56,30 @@ function TextAreaBase({
 }
 
 /**
- * TextArea: asystent AI w prawym górnym rogu pola. Domyślnie włączony dla tekstu, wyłączony dla pól `mono`
- * (JSON, klucze, certyfikaty: nie wysyłamy ich do AI). `assist` nadpisuje domyślne.
+ * TextArea: pole wielowierszowe. Pola tekstowe są edytorami WYSIWYG (RichTextField: Markdown z sekcjami,
+ * podpunktami i wyróżnieniami), a `mono` (JSON, klucze, certyfikaty) zostają natywnym `<textarea>`.
+ * Asystent AI: domyślnie włączony w polach tekstowych, wyłączony w `mono` (nie wysyłamy ich do AI);
+ * `assist` nadpisuje domyślne.
  */
 export function TextArea({ assist, className, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean }) {
-  if (!(assist ?? !props.mono)) return <TextAreaBase {...props} className={className} />;
+  if (props.mono) {
+    if (!(assist ?? false)) return <TextAreaBase {...props} className={className} />;
+    return (
+      <AiAssist className={className} label={props.label} value={props.value} format="plain" onApply={(text) => props.onChange(text)}>
+        {() => <TextAreaBase {...props} />}
+      </AiAssist>
+    );
+  }
   return (
-    <AiAssist className={className} label={props.label} value={props.value} format="plain" onApply={(text) => props.onChange(text)}>
-      {() => <TextAreaBase {...props} />}
-    </AiAssist>
+    <RichTextField
+      assist={assist}
+      className={className}
+      label={props.label}
+      value={props.value}
+      onChange={props.onChange}
+      placeholder={props.placeholder}
+      error={props.error}
+      minRows={props.rows ?? 6}
+    />
   );
 }

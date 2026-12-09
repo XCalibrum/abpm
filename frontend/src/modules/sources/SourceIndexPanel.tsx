@@ -245,7 +245,7 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
         )}
         {overview.accepts_links && (
           <div className="space-y-2">
-            <TextArea label={t("src.links.add_label")} rows={3} assist={false} value={links} onChange={setLinks} />
+            <TextArea label={t("src.links.add_label")} rows={3} mono value={links} onChange={setLinks} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               {overview.hierarchical ? <Switch label={t("src.links.children")} checked={children} onChange={setChildren} /> : <span />}
               <Button busy={busy === "add"} disabled={!!busy || !links.trim()} onClick={() => void add()}>

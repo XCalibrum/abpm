@@ -62,7 +62,30 @@ const ACTIONS: {
   },
 ];
 
-const markdownOf = (e: Editor) => e.getMarkdown().replace(/\s+$/, "");
+/** bloki i fragmenty kodu (nieparzyste elementy po `split`) zostają bez zmian */
+const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/;
+
+/**
+ * Serializer koduje `&`, `<`, `>` i podkreślenia w środku słów (`x_y` → `x\_y`). Wartość pola czytają też
+ * miejsca bez Markdown (listy, dane procesu, adresy), więc poza kodem cofamy to tam, gdzie ponowny odczyt
+ * tekstu da to samo (nie robimy z niego znacznika HTML, cytatu ani encji).
+ */
+export function plainChars(md: string): string {
+  return md
+    .split(CODE)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/(?<=[\p{L}\p{N}])\\_(?=[\p{L}\p{N}])/gu, "_")
+            .replace(/&lt;(?![a-z/!?])/gi, "<")
+            .replace(/(?<!^[ \t]*)&gt;/gm, ">")
+            .replace(/&amp;(?!#|[a-z][a-z0-9]*;)/gi, "&"),
+    )
+    .join("");
+}
+
+const markdownOf = (e: Editor) => plainChars(e.getMarkdown()).replace(/\s+$/, "");
 
 /** konstrukcje Markdown spoza edytora: tabele, HTML, obrazy, linki, nagłówki 4 do 6, blok kodu z językiem */
 const UNSUPPORTED = [/^\s*\|.*\|\s*$/m, /<\/?[a-z][a-z0-9-]*(\s[^>]*)?\/?>/i, /!\[[^\]]*\]\(/, /\[[^\]]+\]\([^)]+\)/, /^#{4,6}\s/m, /^```[^\s`]+/m];
@@ -267,7 +290,7 @@ export function RichTextView({ value, label, className }: { value: string; label
     editorProps: { attributes: { class: "rich min-w-0 text-sm text-text outline-none", ...(label ? { "aria-label": label } : {}) } },
   });
   useEffect(() => {
-    if (editor && editor.getMarkdown().trim() !== value.trim()) editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
+    if (editor && markdownOf(editor).trim() !== value.trim()) editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
   }, [editor, value]);
   return <EditorContent editor={editor} className={className} />;
 }

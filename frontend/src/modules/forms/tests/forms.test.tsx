@@ -325,7 +325,7 @@ describe("Kreator formularza — sekcje, kolumny, podgląd", () => {
     await user.click(screen.getByRole("button", { name: /Kwota/ }));
     await user.click(screen.getByRole("radio", { name: "AI wybierze" }));
     const hint = screen.getByRole("textbox", { name: /Wskazówka dla AI/ });
-    expect(hint.tagName).toBe("TEXTAREA");
+    expect(hint).toHaveAttribute("contenteditable");
     await user.type(hint, "Weź kwotę z faktury");
     expect(current().sections[0]?.fields[0]).toMatchObject({ ai: true, prompt: "Weź kwotę z faktury" });
     await user.click(screen.getByRole("radio", { name: "Wpisze człowiek" }));

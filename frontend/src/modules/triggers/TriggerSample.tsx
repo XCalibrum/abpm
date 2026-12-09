@@ -77,7 +77,8 @@ export function TriggerSample({ serviceId, webhook, initial, onSaved }: { servic
       <div className="space-y-3">
         <Segmented label={t("trigger.sample.kind")} value={kind} onChange={setKind} options={(["json", "file", "files"] as const).map((k) => ({ value: k, label: t(`trigger.sample.kind.${k}`) }))} />
         {kind === "json" ? (
-          <TextArea label={t("trigger.sample.json")} value={text} onChange={setText} rows={8} error={jsonError || undefined} />
+          // treść JSON — natywne pole `mono` (zawija, bez WYSIWYG)
+          <TextArea mono label={t("trigger.sample.json")} value={text} onChange={setText} rows={8} error={jsonError || undefined} />
         ) : (
           <div className="space-y-2">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-field px-3 py-1.5 text-sm hover:border-accent hover:text-accent">

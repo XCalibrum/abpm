@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.41.0 — 2026-12-08
+- Opis procesu w edytorze WYSIWYG, także przy tworzeniu.
+
 ## 0.40.0 — 2026-12-08
 - Bloczek startowy: „Z obiektu” z podglądem formularza obiektu, bez osobnej zakładki harmonogramu. Podproces: cały rekord albo pola obiektu.
 

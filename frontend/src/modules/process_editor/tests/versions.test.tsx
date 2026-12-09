@@ -49,7 +49,9 @@ describe("wersje procesu", () => {
     api({ has_unpublished_changes: true }, { "POST /processes/w1/publish": (body) => ((sent = body), { json: BASE }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/publish" });
-    await user.type(await screen.findByLabelText("Notatka do wersji"), "Nowy krok");
+    // wklejenie zamiast pisania: w jsdom edytor gubi pojedyncze znaki z `user.type`
+    await user.click(await screen.findByLabelText("Notatka do wersji"));
+    await user.paste("Nowy krok");
     await user.click(screen.getByRole("button", { name: "Opublikuj" }));
     await waitFor(() => expect(sent).toEqual({ note: "Nowy krok" }));
   });

@@ -70,10 +70,11 @@ export function octopusPalette(hue: number) {
  * Interakcje: kliknięcie w głowę = machanie którąś macką na powitanie (po kolei, wszystkie sześć);
  * kliknięcie w mackę = chowa ją za siebie i się uśmiecha, a po chwili wstydliwie wypuszcza z powrotem.
  */
-export function LoginOctopus({ mood, className }: { mood: OctoMood; className?: string }) {
+export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMood; className?: string; hue?: number }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ x: 0, y: 0 });
-  const [hue] = useState(() => Math.floor(Math.random() * 360));
+  const [randomHue] = useState(() => Math.floor(Math.random() * 360));
+  const hue = fixedHue ?? randomHue;
   const [armPhases, setArmPhases] = useState<ArmPhase[]>(() => ARMS.map(() => "idle"));
   const [waving, setWaving] = useState<number | null>(null);
   const waveSeq = useRef(0);

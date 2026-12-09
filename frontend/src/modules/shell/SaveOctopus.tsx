@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -13,18 +13,28 @@ import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 /** Czas odpłynięcia, zgodny z `save-octo-out` w index.css. */
 const SWIM_OUT_MS = 600;
 
+/** Kolejny odcień o kąt złoty od poprzedniego: każde wypłynięcie ma wyraźnie inny kolor. */
+let lastHue = Math.floor(Math.random() * 360);
+const nextHue = () => (lastHue = (lastHue + 137 + Math.floor(Math.random() * 20)) % 360);
+
 export function SaveOctopus({ lifted }: { lifted: boolean }) {
   const t = useT();
   const live = useSaveStatus();
   // ostatni widoczny stan zostaje na czas odpływania, potem ośmiornica znika z drzewa
   const [shown, setShown] = useState(live);
   const [leaving, setLeaving] = useState(false);
+  const [hue, setHue] = useState(nextHue);
+  const present = useRef(false); // ośmiornica jest na ekranie i nie odpływa
   useEffect(() => {
     if (live.phase !== "idle") {
+      // nowy kolor tylko przy ponownym wypłynięciu, nie w trakcie jednego pokazu
+      if (!present.current) setHue(nextHue());
+      present.current = true;
       setShown(live);
       setLeaving(false);
       return;
     }
+    present.current = false;
     setLeaving(true);
     const id = window.setTimeout(() => setShown(live), SWIM_OUT_MS);
     return () => window.clearTimeout(id);
@@ -39,7 +49,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
       aria-live="polite"
       className={cn("fixed left-2 z-50 flex items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
-      <LoginOctopus mood={mood} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
+      <LoginOctopus mood={mood} hue={hue} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
       <div
         key={status.phase}
         className={cn(

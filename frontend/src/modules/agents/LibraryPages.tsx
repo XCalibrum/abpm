@@ -118,6 +118,8 @@ export function SkillFormPage() {
   const { can } = useCurrentUser();
   const builtin = draft.builtin_tools ?? [];
   const scopes = draft.builder ?? [];
+  /** komunikaty błędów walidacji dla ścieżek zaczynających się od jednego z przedrostków */
+  const invalidAt = (...prefixes: string[]) => issues.filter((i) => prefixes.some((p) => i.path === p || i.path.startsWith(`${p}.`))).map((i) => i.message);
   const detach = (agent: { id: string; name: string }) =>
     api(`/agents/${agent.id}/links/skills/${skillId}`, { method: "DELETE" }).then(
       () => setUsedBy((list) => list.filter((a) => a.id !== agent.id)),
@@ -163,7 +165,7 @@ export function SkillFormPage() {
       errors={errors}
       below={
         <>
-      <Card title={t("skill.tools")} icon={Wrench} collapseKey="skill.tools">
+      <Card title={t("skill.tools")} icon={Wrench} collapseKey="skill.tools" invalid={invalidAt("tools")}>
         <ServiceToolsPicker
           label={t("skill.tools")}
           addLabel={t("picker.add")}
@@ -199,7 +201,7 @@ export function SkillFormPage() {
           }}
         />
       </Card>
-      <Card title={t("skill.mcp_servers")} icon={Server} collapseKey="skill.mcp">
+      <Card title={t("skill.mcp_servers")} icon={Server} collapseKey="skill.mcp" invalid={invalidAt("mcp_servers", "mcp_tool_filter")}>
         <McpServersPicker
           servers={draft.mcp_servers.map((id) => ({ server_id: id, tools: draft.mcp_tool_filter?.[id] ?? null }))}
           required={new Map()}
@@ -216,7 +218,7 @@ export function SkillFormPage() {
           }}
         />
       </Card>
-      <Card title={t("skill.knowledge")} icon={BookOpen} collapseKey="skill.knowledge">
+      <Card title={t("skill.knowledge")} icon={BookOpen} collapseKey="skill.knowledge" invalid={invalidAt("knowledge")}>
         <PickerField
           label={t("skill.knowledge")}
           source={KNOWLEDGE_SOURCE}
@@ -268,10 +270,10 @@ export function SkillFormPage() {
     >
       <InputField label={t("skill.name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} required error={issues.find((i) => i.path === "name")?.message} />
       {editing && <IconField owner={{ kind: "skill", id: skillId }} fallback={<TileIcon icon={Sparkles} />} />}
-      <Card title={t("skill.instructions")} icon={ScrollText} initialCollapsed={editing} summary={firstLine(draft.instructions)}>
+      <Card title={t("skill.instructions")} icon={ScrollText} initialCollapsed={editing} summary={firstLine(draft.instructions)} invalid={invalidAt("instructions")}>
         <RichTextField label={t("skill.instructions")} value={draft.instructions} onChange={(instructions) => setDraft({ ...draft, instructions })} minRows={6} labelHidden />
       </Card>
-      <Card title={t("skill.output")} icon={FileText} initialCollapsed={editing} summary={firstLine(draft.output_template)}>
+      <Card title={t("skill.output")} icon={FileText} initialCollapsed={editing} summary={firstLine(draft.output_template)} invalid={invalidAt("output_template")}>
         <RichTextField label={t("skill.output")} value={draft.output_template} onChange={(output_template) => setDraft({ ...draft, output_template })} minRows={3} labelHidden />
       </Card>
     </FormPage>

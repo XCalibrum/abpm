@@ -21,6 +21,7 @@ export function Card({
   initialCollapsed,
   summary,
   info,
+  invalid,
 }: {
   title?: string;
   icon?: LucideIcon;
@@ -37,16 +38,19 @@ export function Card({
   summary?: string;
   /** podpowiedź przy tytule (ikona informacji zamiast przypisu pod polami) */
   info?: string;
+  /** błędy walidacji tej sekcji: karta rozwija się sama, dostaje czerwoną ramkę i listę błędów nad treścią */
+  invalid?: string[];
 }) {
   const t = useT();
   const [remembered, toggleRemembered] = useCardCollapsed(collapseKey);
   const [local, setLocal] = useState(initialCollapsed ?? false);
   const own = initialCollapsed !== undefined;
-  const collapsed = own ? local : remembered;
+  /** karta z błędem walidacji zawsze jest rozwinięta, żeby błąd było widać */
+  const collapsed = invalid?.length ? false : own ? local : remembered;
   const toggle = own ? () => setLocal((c) => !c) : toggleRemembered;
   const collapsible = own || !!collapseKey;
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-lg border border-border bg-surface", className)}>
+    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-lg border bg-surface", invalid?.length ? "border-danger" : "border-border", className)}>
       {title && (
         <header className={cn("flex min-h-11 items-center justify-between gap-2 px-4 py-1.5", !collapsed && "border-b border-border")}>
           <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -64,6 +68,11 @@ export function Card({
         </header>
       )}
       <div hidden={collapsed} className={cn("flex-1", !flush && "space-y-4 p-4")}>
+        {invalid?.map((m, i) => (
+          <p key={i} className="text-sm text-danger">
+            {m}
+          </p>
+        ))}
         {children}
       </div>
     </section>

@@ -477,6 +477,7 @@ async def detail(s: AsyncSession, agent: Agent) -> dict[str, Any]:
         **summary(
             agent, await counts(s), await capability_counts(s, [agent]), await sub_agent_usage(s)
         ),
+        **await shared.audit_of(s, agent),
         **await _inheritance(s, agent),
         "spec": spec.model_dump(),
         "effective_tools": [

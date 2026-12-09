@@ -12,6 +12,14 @@ export interface AgentActivity {
   limit: number;
 }
 
+/** Ścieżki katalogów agenta (backend oddaje je tylko administratorowi). */
+export interface AgentDirs {
+  /** stały katalog agenta: `<data_dir>/agents/<agent_id>/` — przeżywa uruchomienia */
+  home_dir: string;
+  /** katalog roboczy ostatniego przebiegu: `<data_dir>/runs/…`; null, gdy nie było uruchomień */
+  last_workdir: string | null;
+}
+
 const POLL_MS = 5000;
 /** Statystyki dobowe nie płyną strumieniem, więc przy działającym strumieniu odświeżamy je rzadziej. */
 const LIVE_POLL_MS = 30000;
@@ -58,6 +66,21 @@ export function useAgentActivity(agentId: string, enabled = true): AgentActivity
   }, [agentId, enabled, live]);
   if (activity && live && counts >= 0) return { ...activity, running: Math.floor(counts / 10000), queued: counts % 10000 };
   return activity;
+}
+
+/** Ścieżki katalogów agenta — tylko dla administratora (backend zwraca 403 dla innych);
+ *  błąd (np. starszy backend bez trasy) jest po cichu pomijany, wiersze po prostu się nie pojawiają. */
+export function useAgentDirs(agentId: string | undefined, enabled: boolean): AgentDirs | null {
+  const [dirs, setDirs] = useState<AgentDirs | null>(null);
+  useEffect(() => {
+    if (!enabled || !agentId) return;
+    let alive = true;
+    api<AgentDirs>(`/agents/${agentId}/dirs`).then((d) => alive && setDirs(d), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [agentId, enabled]);
+  return dirs;
 }
 
 /** Wariant animacji ośmiornicy (preferencja przeglądarki, przełącznik w Ustawieniach): macki albo statki. */

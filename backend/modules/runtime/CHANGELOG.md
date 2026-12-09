@@ -3,6 +3,9 @@
 ## 0.20.0 — 2026-12-08
 - Agenci i modele systemowe `openai-compatible` dostają wysiłek (`reasoning_effort`) i rozmiar kontekstu. Poziom wysiłku idzie bez zmian (Ollama zna nazwy z `/api/show`). Z rozmiarem kontekstu zapytania idą natywnym API Ollama (`/api/chat`, `num_ctx`), w OpenHands przez `ollama_chat`.
 
+## 0.19.0 — 2026-12-08
+- Ścieżki katalogów agenta, tylko dla administratora: `GET /api/agents/{id}/dirs` zwraca stały katalog agenta (`<data_dir>/agents/<id>`) i katalog roboczy jego ostatniego przebiegu (`<data_dir>/runs/…`, null gdy nie było uruchomień). Cudzy/nieznany agent = 404, brak uprawnień = 403. Testy w `test_agent_dirs.py`.
+
 ## 0.18.0 — 2026-12-02
 - Dziennik zadań AI: przebieg ma `kind` (agent, process, chat, repair, delegation) i `context_ref` (przebieg procesu). Krótkie wywołania AI (`complete`) zostawiają wiersz w `ai_calls` (rodzaj, wykonawca, model, wynik, czas). `GET /runs/activity` łączy oba źródła z filtrami `kind`, `status`, `runtime` i stronicowaniem. `GET /runs/queue` zwraca też `kind`, `runtime`, `context_ref`. Migracja 0058.
 

@@ -7,6 +7,7 @@ import base64
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -16,12 +17,12 @@ from sqlalchemy import and_, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError
+from app.core.errors import Conflict, DomainError, Forbidden
 from app.deps import db_session, get_container, page_params
 from modules import agents, settings
 from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
-from modules.runtime import metrics
+from modules.runtime import agent_home, metrics
 from modules.runtime.catalog import page as catalog_page
 from modules.runtime.manager import to_dict
 from modules.runtime.models import ACTIVE, AgentRun, AiCall
@@ -497,6 +498,31 @@ async def agent_activity(
         "last_day": len(rows),
         "avg_ms": int(sum(durations) / len(durations)) if durations else None,
         "limit": max(1, limit),
+    }
+
+
+@activity_router.get("/{agent_id}/dirs")
+async def agent_dirs(
+    request: Request,
+    agent_id: str,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Ścieżki katalogów agenta, tylko dla administratora: stały katalog agenta
+    (`<data_dir>/agents/<id>`) i katalog roboczy jego ostatniego przebiegu (`<data_dir>/runs/…`)."""
+    if not access.is_admin(me):
+        raise Forbidden()
+    await agents.get_for(s, me, agent_id)  # cudzy/nieznany agent = 404
+    data_dir = Path(get_container(request).settings.data_dir)
+    last = await s.scalar(
+        select(AgentRun)
+        .where(AgentRun.agent_id == agent_id)
+        .order_by(AgentRun.created_at.desc(), AgentRun.id.desc())
+        .limit(1)
+    )
+    return {
+        "home_dir": str(agent_home.home_path(data_dir, agent_id)),
+        "last_workdir": str(data_dir / "runs" / last.workdir) if last else None,
     }
 
 

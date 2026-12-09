@@ -90,6 +90,32 @@ describe("Agenci", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument(); // ośmiornica to ozdoba ukryta przed czytnikami
   });
 
+  it("administrator widzi ścieżki katalogów agenta w sekcji Informacje", async () => {
+    api({
+      "GET /agents/a1/dirs": () => ({
+        json: { home_dir: "C:/abpm/var/agents/a1", last_workdir: "C:/abpm/var/runs/r1" },
+      }),
+    });
+    renderApp(<App />, { route: "/agents/a1" });
+    const info = await screen.findByRole("region", { name: "Informacje" });
+    expect(within(info).getByText("Katalog agenta")).toBeInTheDocument();
+    expect(within(info).getByText("C:/abpm/var/agents/a1")).toBeInTheDocument();
+    expect(within(info).getByText("Katalog ostatniego przebiegu")).toBeInTheDocument();
+    expect(within(info).getByText("C:/abpm/var/runs/r1")).toBeInTheDocument();
+  });
+
+  it("nie-administrator nie widzi ścieżek katalogów agenta", async () => {
+    api({
+      "GET /me": () => ({ json: { ...ADMIN, permissions: ["agent.manage"] } }),
+      "GET /agents/a1/dirs": () => ({
+        json: { home_dir: "C:/abpm/var/agents/a1", last_workdir: null },
+      }),
+    });
+    renderApp(<App />, { route: "/agents/a1" });
+    await screen.findByRole("region", { name: "Szczegóły" });
+    expect(screen.queryByRole("region", { name: "Informacje" })).not.toBeInTheDocument();
+  });
+
   it("skill z biblioteki wybiera się przełącznikiem; jego narzędzia są oznaczone", async () => {
     const calls = api();
     const user = userEvent.setup();

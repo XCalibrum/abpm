@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.39.0
+
+- Opis kategorii źródła wiedzy bez szablonów i reguł (jak w UI).
+
 ## 0.38.0 — 2026-12-08
 - Opis startu: harmonogram jako zdarzenie (`builder_create_trigger` wymaga `event_name` także dla `schedule`), start z obiektu i pola rekordu w podprocesie.
 

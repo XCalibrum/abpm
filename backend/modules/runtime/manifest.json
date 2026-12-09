@@ -10,7 +10,8 @@
     "encje `AgentRun` (Owned), `RunEvent`",
     "`LiveHub` (`container.runs.live`), `LiveEvent`: strumień metadanych uruchomień dla Zatoki (bez treści)",
     "API: GET /api/live/stream (SSE: snapshot, run.*, ping, bye), GET /api/live/snapshot",
-    "API: POST /api/runs (agent.run), GET /api/runs, GET /api/runs/{id}, GET /api/runs/{id}/stream (SSE), POST /api/runs/{id}/cancel"
+    "API: POST /api/runs (agent.run), GET /api/runs, GET /api/runs/{id}, GET /api/runs/{id}/stream (SSE), POST /api/runs/{id}/cancel",
+    "API: GET /api/agents/{id}/dirs (tylko administrator: stały katalog agenta i katalog roboczy ostatniego przebiegu)"
   ],
   "requires": ["A03", "A04", "A05", "A07", "A08", "A10", "core (config, redaction, errors)"],
   "api_requires": ["A03 (deps: current_user, require)"],

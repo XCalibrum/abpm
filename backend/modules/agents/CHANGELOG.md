@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.15.0 — 2026-12-08
+- Szczegóły agenta (`GET/PUT /api/agents/{id}`) mają też pola audytu (`created_by`/`updated_by` jako `{id, name}`, `created_at`/`updated_at`) — karta „Informacje” działa na stronie agenta jak na innych szczegółach.
+
 ## 0.14.0
 
 - Kategorie: opis i wiele wartości. Rodzaju zapisanego źródła nie da się zmienić.

@@ -74,7 +74,7 @@ function AgentView({ agent }: { agent: AgentDetail }) {
   return (
     <div className="space-y-5">
       <Header agent={agent} />
-      {s.description && <p className="whitespace-pre-wrap break-words text-sm">{s.description}</p>}
+      {s.description && <RichTextView value={s.description} label={t("agent.description")} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-lg border border-border p-3">
           <Section icon={Target} title={t("agent.block.goal")}>
@@ -140,7 +140,7 @@ export function AgentSummary({ agentId }: { agentId: string }) {
           <Maximize2 size={15} aria-hidden />
         </button>
       </div>
-      {s.description && <p className="whitespace-pre-wrap break-words text-sm">{s.description}</p>}
+      {s.description && <RichTextView value={s.description} label={t("agent.description")} />}
       {s.goal && (
         <Section icon={Target} title={t("agent.block.goal")}>
           <div className="max-h-48 overflow-hidden [mask-image:linear-gradient(to_bottom,black_75%,transparent)]">

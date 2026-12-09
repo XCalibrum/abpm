@@ -1,7 +1,13 @@
 # CHANGELOG — F04 agents
 
+## 0.23.0 — 2026-12-08
+- Opis agenta w edytorze WYSIWYG i z formatowaniem w podsumowaniu.
+
 ## 0.22.0 — 2026-12-08
 - Dostawca modelu, model i wysiłek w jednej kolumnie, opis na całą szerokość. Wysiłek także dla API zgodnego z OpenAI.
+
+## 0.21.0 — 2026-12-08
+- Szczegóły agenta: karta „Informacje” (pola audytu z A10 0.15.0), a administrator widzi w niej także ścieżki katalogów agenta (`GET /api/agents/{id}/dirs` z A09 0.19.0): stały katalog agenta i katalog roboczy ostatniego przebiegu.
 
 ## 0.20.0
 

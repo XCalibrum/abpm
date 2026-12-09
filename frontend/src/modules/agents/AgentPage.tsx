@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, LinkButton, ModelField, Page, RelatedList, RichTextField, Segmented, Switch, TextField, PickerDialog, PickerField, ToggleList, useProbe, type PickerSource, type RelatedItem, IconField } from "@/modules/design_system";
 import type { McpServerItem } from "@/modules/services/McpPage";
-import { AdvancedOnly } from "@/modules/shell";
+import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { SubAgentPicker } from "./SubAgentPicker";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -16,7 +16,7 @@ import { MemoryCard } from "@/modules/memory/MemoryCard";
 import { Octopus } from "./Octopus";
 import { lookOf, useOctopusLooks } from "./octopusLook";
 import { SubAgentFleet } from "./SubAgentFleet";
-import { readOctopusVariant, useAgentActivity } from "./useAgentActivity";
+import { readOctopusVariant, useAgentActivity, useAgentDirs } from "./useAgentActivity";
 
 const RULE_KINDS: RuleKind[] = ["focus", "principle", "on_error"];
 
@@ -126,7 +126,7 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
           <TextField label={t("agent.name")} value={s.name} onCommit={(name) => set({ name: name.trim() })} />
           <TextField label={t("agent.role")} value={s.role} placeholder={t("agent.role_placeholder")} onCommit={(role) => set({ role })} />
           <div className="sm:col-span-2">
-            <TextField assist label={t("agent.description")} value={s.description} rows={2} onCommit={(description) => set({ description })} />
+            <RichTextField label={t("agent.description")} value={s.description} minRows={2} onCommit={(description) => set({ description })} />
           </div>
           {/* wykonawca, model i wysiłek zawsze razem w jednej kolumnie */}
           <div className="flex min-w-0 flex-col gap-4">
@@ -687,6 +687,9 @@ export function AgentPage() {
   const { agentId = "" } = useParams();
   const navigate = useNavigate();
   const { agent, defaults, error, saveErrors, save, replace } = useAgent(agentId);
+  // ścieżki katalogów agenta widzi tylko administrator (backend zwraca 403 dla innych)
+  const { can } = useCurrentUser();
+  const dirs = useAgentDirs(agent?.id, can("user.manage"));
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -754,7 +757,21 @@ export function AgentPage() {
         </AdvancedOnly>
       </CardGrid>
       <InheritorsList agentId={agent.id} version={agent.version} />
-      <AuditCard audit={agent} />
+      <AuditCard
+        audit={agent}
+        extra={
+          dirs && (
+            <>
+              <dt className="text-muted">{t("agent.dirs.home")}</dt>
+              <dd className="break-words font-mono text-xs">{dirs.home_dir}</dd>
+              <dt className="text-muted">{t("agent.dirs.run")}</dt>
+              <dd className="break-words font-mono text-xs">
+                {dirs.last_workdir ?? t("agent.dirs.none")}
+              </dd>
+            </>
+          )
+        }
+      />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("agent.delete_title")} message={t("agent.delete_confirm", { name: agent.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>
   );

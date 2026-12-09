@@ -349,6 +349,21 @@ describe("Przebiegi", () => {
     await waitFor(() => expect((body as { values: unknown }).values).toEqual({ klient: "Beta" }));
   });
 
+  it("parametr wyzwalacza będący obiektem daje puste pole zamiast „[object Object]”", async () => {
+    const proc = { id: "p1", name: "Z parametrami", description: "", ready: true, pools: [], step_count: 1, issue_count: 0, version: 1, updated_at: "" };
+    const detail = {
+      ...proc,
+      spec: { inputs: { sections: [{ title: "", fields: [{ key: "klient", label: "Klient", type: "text", required: false, help: "", options: [] }] }] }, trigger: { kind: "event", event: "", schedule: "", params: { klient: { event: "x" } } } },
+    };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /processes": () => ({ json: { items: [proc] } }),
+      "GET /processes/p1": () => ({ json: detail }),
+    });
+    renderApp(<App />, { route: "/runs/new?process=p1" });
+    expect(await screen.findByLabelText(/Klient/)).toHaveValue("");
+  });
+
   it("uruchomienie konkretnego procesu pokazuje tylko ten proces, bez listy pozostałych", async () => {
     const mk = (id: string, name: string) => ({ id, name, description: `Opis ${name}`, ready: true, pools: [], step_count: 1, issue_count: 0, version: 1, updated_at: "" });
     const [a, b, c] = [mk("pa", "Proces A"), mk("pb", "Proces B"), mk("pc", "Proces C")];

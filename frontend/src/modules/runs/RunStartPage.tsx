@@ -10,6 +10,16 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { RunDetail } from "./runsApi";
 
+/** Parametry wyzwalacza jako wartości formularza: obiekty (np. powiązanie ze zdarzeniem `{event}`) dają pole puste, nie „[object Object]”. */
+function scalarParams(params: Record<string, unknown> | undefined): Values {
+  const out: Values = {};
+  for (const [k, v] of Object.entries(params ?? {})) {
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 /** Rozmowa jako dane wejściowe procesu: pytania człowieka i odpowiedzi agenta po kolei. */
 export function transcript(conv: ConversationDetail, you: string, agent: string): string {
   return conv.messages
@@ -74,7 +84,7 @@ export function RunStartPage() {
         const form = p.spec.inputs;
         const has = !!form && form.sections.some((s) => s.fields.length > 0);
         setInputsForm(has ? form : undefined);
-        setValues(has && form ? { ...initialValues(form), ...(p.spec.trigger?.params ?? {}), ...(inputKey && record ? { [inputKey]: record } : {}) } : {});
+        setValues(has && form ? { ...initialValues(form), ...scalarParams(p.spec.trigger?.params), ...(inputKey && record ? { [inputKey]: record } : {}) } : {});
       },
       (e: unknown) => fixed && setErrors([humanMessage(e)]),
     );

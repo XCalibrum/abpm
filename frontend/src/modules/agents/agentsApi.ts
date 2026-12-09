@@ -11,7 +11,7 @@ export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS
 export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
 /** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
-export const BUILDER_SCOPES = { services: "service.manage", mcp: "mcp.manage", skills: "skill.manage", knowledge: "skill.manage", agents: "agent.manage", processes: "process.manage", triggers: "service.manage", objects: "object.manage", pages: "object.manage" } as const;
+export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "service.manage", pages: "object.manage", objects: "object.manage" } as const;
 export type BuilderScope = keyof typeof BUILDER_SCOPES;
 export type RuleKind = "focus" | "principle" | "on_error";
 export type KnowledgeKind = "dir" | "url" | "repo" | "text";

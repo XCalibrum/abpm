@@ -251,7 +251,7 @@ describe("Agenci", () => {
     const name = await screen.findByLabelText("Nazwa");
     await user.clear(name);
     await user.type(name, "Tester{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Agent o tej nazwie już istnieje.");
+    expect(await screen.findByText("Agent o tej nazwie już istnieje.")).toHaveAttribute("role", "alert");
   });
 
   it("prompt systemowy tylko w widoku zaawansowanym", async () => {
@@ -324,7 +324,7 @@ describe("Biblioteka", () => {
     const file = await screen.findByTestId("import-file");
     const upload = () => user.upload(file, new File([JSON.stringify({ format: "abpm.skill/1", refs: [], name: "Z pliku" })], "s.json", { type: "application/json" }));
     await upload();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nie da się zaimportować elementu.");
+    expect(await screen.findByText("Nie da się zaimportować elementu.")).toHaveAttribute("role", "alert");
     await upload();
     await waitFor(() => expect(calls.filter((c) => c.path === "/transfer/skill/import")).toHaveLength(2));
     expect((calls.find((c) => c.path === "/transfer/skill/import")?.body as { name: string }).name).toBe("Z pliku");
@@ -397,7 +397,7 @@ describe("Biblioteka", () => {
     expect(screen.getByLabelText(/Nazwa skilla/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Usuń skill" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Skill jest używany przez: Analityk.");
+    expect(await screen.findByText("Skill jest używany przez: Analityk.")).toHaveAttribute("role", "alert");
   });
 
   it("lista Używają pozwala odpiąć skill i agenta od źródła wiedzy", async () => {

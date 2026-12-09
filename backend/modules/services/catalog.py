@@ -266,15 +266,46 @@ async def _normalize_settings(
             if not isinstance(base, str):
                 raise ValidationFailed(
                     "Popraw adres usługi.",
-                    [Issue("services.base_url", "Podaj pełny adres usługi HTTP(S).", "settings")],
+                    [
+                        Issue(
+                            "services.base_url",
+                            "Podaj pełny adres usługi HTTP(S).",
+                            f"settings.environments.{name}.base_url",
+                        )
+                    ],
                 )
-            base = _clean_address(base, fmt)
+            try:
+                base = _clean_address(base, fmt)
+            except ValidationFailed as exc:
+                # błąd wskazuje pole adresu właśnie tego środowiska
+                raise ValidationFailed(
+                    exc.message,
+                    [
+                        Issue(i.code, i.message, f"settings.environments.{name}.base_url")
+                        for i in exc.issues
+                    ],
+                ) from None
         if credential is not None and not isinstance(credential, str):
             raise ValidationFailed(
                 "Wybierz poświadczenie z listy.",
-                [Issue("services.credential", "Wybierz poświadczenie z listy.", "settings")],
+                [
+                    Issue(
+                        "services.credential",
+                        "Wybierz poświadczenie z listy.",
+                        f"settings.environments.{name}.credential_id",
+                    )
+                ],
             )
-        await _check_credential(s, credential)
+        try:
+            await _check_credential(s, credential)
+        except ValidationFailed as exc:
+            raise ValidationFailed(
+                exc.message,
+                [
+                    Issue(i.code, i.message, f"settings.environments.{name}.credential_id")
+                    for i in exc.issues
+                ],
+            ) from None
         normalized[name] = {"base_url": base, "credential_id": credential}
 
     active_config = normalized[active]

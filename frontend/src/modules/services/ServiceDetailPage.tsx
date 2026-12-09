@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon } from "@/modules/design_system";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
-import { api, humanMessage, type Page } from "@/shared/api";
+import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { BrokerDestinationField, BrokerSettingsCard, isBroker } from "./BrokerPages";
 import { CredentialPicker } from "./CredentialPicker";
@@ -22,6 +22,8 @@ export function ServiceDetailPage() {
   const [svc, setSvc] = useState<ServiceItem | null>(null);
   const [creds, setCreds] = useState<Credential[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // błędy walidacji z serwera przy konkretnych polach (ścieżka pola → komunikat)
+  const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [test, setTest] = useState<TestResult | null>(null);
   const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -43,10 +45,14 @@ export function ServiceDetailPage() {
     try {
       setSvc(await api<ServiceItem>(`/services/${serviceId}`, { method: "PATCH", body }));
       setError(null);
+      setIssues([]);
     } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
       setError(humanMessage(e));
     }
   };
+
+  const issueAt = (path: string) => issues.find((i) => i.path === path)?.message ?? null;
 
   const updateEnvironment = (environment: "test" | "production", changes: { base_url?: string | null; credential_id?: string | null }) => {
     if (!svc) return;
@@ -125,7 +131,7 @@ export function ServiceDetailPage() {
 
       <div className="space-y-4">
         <Card title={t("svc.connection")} icon={Plug}>
-          <TextField label={t("svc.name")} value={svc.name} onCommit={(name) => void patch({ name })} />
+          <TextField label={t("svc.name")} value={svc.name} error={issueAt("name")} onCommit={(name) => void patch({ name })} />
           {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
           <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
           <Segmented<Mode>
@@ -155,19 +161,21 @@ export function ServiceDetailPage() {
                 <TextField
                   label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
                   value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
+                  error={issueAt(`settings.environments.${environmentName}.base_url`)}
                   onCommit={(value) => updateEnvironment(environmentName, { base_url: value.trim() || null })}
                 />
                 <CredentialPicker
                   label={t("svc.environment.credential", { environment: label })}
                   value={config.credential_id ?? null}
                   creds={creds}
+                  error={issueAt(`settings.environments.${environmentName}.credential_id`)}
                   onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
                 />
               </div>
             );
           })}
           <AdvancedOnly>
-            <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
+            <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} error={issueAt("timeout_seconds")} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
           </AdvancedOnly>
         </Card>
         {isBroker(svc) && <BrokerSettingsCard svc={svc} onSave={(broker) => void patch({ settings: { ...svc.settings, broker } })} />}

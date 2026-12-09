@@ -226,6 +226,23 @@ describe("Usługa — szczegóły", () => {
     expect(await screen.findByRole("button", { name: "Sprawdź połączenie · Produkcyjne" })).toBeInTheDocument();
   });
 
+  it("błędny adres środowiska podświetla pole adresu z komunikatem", async () => {
+    api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "PATCH /services/s1": () => ({
+        status: 422,
+        json: { error: { code: "validation_failed", message: "Popraw adres usługi.", issues: [{ code: "services.base_url", message: "Podaj pełny adres usługi (http:// lub https://).", path: "settings.environments.production.base_url" }] } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/services/s1" });
+    const field = await screen.findByLabelText("Adres (Produkcyjne)");
+    await user.clear(field);
+    await user.type(field, "zly{Enter}");
+    await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.getByLabelText("Adres (Testowe)")).not.toHaveAttribute("aria-invalid");
+  });
+
   it("poświadczenie środowiska wybiera się w oknie", async () => {
     const calls = api({
       "GET /services/s1": () => ({ json: SERVICE }),

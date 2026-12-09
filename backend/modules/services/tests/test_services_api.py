@@ -179,6 +179,26 @@ async def test_connection_test_reports_missing_and_rejected_credentials(client, 
     assert r["ok"] and r["message"] == "Połączenie działa."
 
 
+async def test_bad_environment_address_points_at_that_environment_field(client, remote):
+    svc = await _create(client)
+    r = await client.patch(
+        f"/api/services/{svc['id']}",
+        json={
+            "settings": {
+                "active_environment": "test",
+                "environments": {
+                    "test": {"base_url": "https://tasks.example.com/api", "credential_id": None},
+                    "production": {"base_url": "zly adres", "credential_id": None},
+                },
+            }
+        },
+    )
+    assert r.status_code == 422
+    assert [i["path"] for i in r.json()["error"]["issues"]] == [
+        "settings.environments.production.base_url"
+    ]
+
+
 async def test_environment_switch_uses_its_url_and_credential(client, remote):
     test_credential = await _credential(client)
     production_credential = (

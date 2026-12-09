@@ -84,6 +84,8 @@ export function ServiceWizardPage() {
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // nieudany podgląd definicji z adresu: błąd przy polu adresu do czasu zmiany adresu
+  const [urlFail, setUrlFail] = useState<string | null>(null);
   const [service, setService] = useState<ServiceItem | null>(null);
   const [test, setTest] = useState<TestResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -98,6 +100,7 @@ export function ServiceWizardPage() {
   const loadPreview = async () => {
     setBusy(true);
     setError(null);
+    setUrlFail(null);
     try {
       const p =
         mode === "manual"
@@ -121,7 +124,8 @@ export function ServiceWizardPage() {
       setDraft(emptyDraft("api_key", p.title || hostOf(p.base_url)));
       setStep(1);
     } catch (e) {
-      fail(e);
+      if (mode === "url") setUrlFail(humanMessage(e));
+      else fail(e);
     } finally {
       setBusy(false);
     }
@@ -224,7 +228,7 @@ export function ServiceWizardPage() {
             { value: "broker", label: t("svc.source.broker"), icon: Radio },
           ]}
         />
-        {mode === "url" && <InputField label={t("svc.definition_url")} type="url" value={url} onChange={setUrl} placeholder="https://…/openapi.json" error={urlError} />}
+        {mode === "url" && <InputField label={t("svc.definition_url")} type="url" value={url} onChange={(v) => { setUrl(v); setUrlFail(null); }} placeholder="https://…/openapi.json" error={urlError ?? urlFail} />}
         {mode === "manual" && (
           <>
             <InputField label={t("svc.name")} value={name} onChange={setName} required />

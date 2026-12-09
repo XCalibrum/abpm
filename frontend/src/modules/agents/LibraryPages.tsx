@@ -120,6 +120,23 @@ export function SkillFormPage() {
   const scopes = draft.builder ?? [];
   /** komunikaty błędów walidacji dla ścieżek zaczynających się od jednego z przedrostków */
   const invalidAt = (...prefixes: string[]) => issues.filter((i) => prefixes.some((p) => i.path === p || i.path.startsWith(`${p}.`))).map((i) => i.message);
+  /** usuwa ze skilla pozycje, które serwer uznał za nieistniejące (ścieżki błędów: tools.N, mcp_servers.N, knowledge.N, mcp_tool_filter.<serwer>.<narzędzie>) */
+  const prune = (...prefixes: string[]) => {
+    const hits = issues.filter((i) => prefixes.some((p) => i.path.startsWith(`${p}.`)));
+    const at = (p: string) => new Set(hits.filter((i) => i.path.startsWith(`${p}.`)).map((i) => Number(i.path.split(".")[1])));
+    const [badTools, badServers, badKnowledge] = [at("tools"), at("mcp_servers"), at("knowledge")];
+    const filter = { ...(draft.mcp_tool_filter ?? {}) };
+    for (const i of hits.filter((h) => h.path.startsWith("mcp_tool_filter."))) {
+      const [, serverId = "", ...rest] = i.path.split(".");
+      filter[serverId] = (filter[serverId] ?? []).filter((n) => n !== rest.join("."));
+    }
+    const servers = draft.mcp_servers.filter((_, n) => !badServers.has(n));
+    for (const id of Object.keys(filter)) if (!servers.includes(id)) delete filter[id];
+    setDraft({ ...draft, tools: draft.tools.filter((_, n) => !badTools.has(n)), mcp_servers: servers, mcp_tool_filter: filter, knowledge: draft.knowledge.filter((_, n) => !badKnowledge.has(n)) });
+    setIssues((list) => list.filter((i) => !hits.includes(i)));
+    setErrors([]);
+  };
+  const pruneAction = (...prefixes: string[]) => (invalidAt(...prefixes).length ? <Button onClick={() => prune(...prefixes)}>{t("skill.prune")}</Button> : undefined);
   const detach = (agent: { id: string; name: string }) =>
     api(`/agents/${agent.id}/links/skills/${skillId}`, { method: "DELETE" }).then(
       () => setUsedBy((list) => list.filter((a) => a.id !== agent.id)),
@@ -165,7 +182,7 @@ export function SkillFormPage() {
       errors={errors}
       below={
         <>
-      <Card title={t("skill.tools")} icon={Wrench} collapseKey="skill.tools" invalid={invalidAt("tools")}>
+      <Card title={t("skill.tools")} icon={Wrench} collapseKey="skill.tools" invalid={invalidAt("tools")} actions={pruneAction("tools")}>
         <ServiceToolsPicker
           label={t("skill.tools")}
           addLabel={t("picker.add")}
@@ -201,7 +218,7 @@ export function SkillFormPage() {
           }}
         />
       </Card>
-      <Card title={t("skill.mcp_servers")} icon={Server} collapseKey="skill.mcp" invalid={invalidAt("mcp_servers", "mcp_tool_filter")}>
+      <Card title={t("skill.mcp_servers")} icon={Server} collapseKey="skill.mcp" invalid={invalidAt("mcp_servers", "mcp_tool_filter")} actions={pruneAction("mcp_servers", "mcp_tool_filter")}>
         <McpServersPicker
           servers={draft.mcp_servers.map((id) => ({ server_id: id, tools: draft.mcp_tool_filter?.[id] ?? null }))}
           required={new Map()}
@@ -218,7 +235,7 @@ export function SkillFormPage() {
           }}
         />
       </Card>
-      <Card title={t("skill.knowledge")} icon={BookOpen} collapseKey="skill.knowledge" invalid={invalidAt("knowledge")}>
+      <Card title={t("skill.knowledge")} icon={BookOpen} collapseKey="skill.knowledge" invalid={invalidAt("knowledge")} actions={pruneAction("knowledge")}>
         <PickerField
           label={t("skill.knowledge")}
           source={KNOWLEDGE_SOURCE}

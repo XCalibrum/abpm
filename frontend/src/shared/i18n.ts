@@ -1116,6 +1116,7 @@ const PL: Record<string, string> = {
   "meta.add_tag": "Dodaj tag",
   "meta.remove_tag": "Usuń tag: {tag}",
   "skill.knowledge": "Wiedza wymagana przez skill",
+  "skill.prune": "Usuń nieistniejące",
   "agent.knowledge.skill_required": "Wymagane przez skill: {name}",
   "agent.tree.filter": "Filtr agentów",
   "agent.tree.filter.all": "Wszystkie",

@@ -109,7 +109,9 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
     index = await tool_index(s)
     issues = [
         Issue(
-            "skills.tool_missing", "To narzędzie nie istnieje — wybierz je ponownie.", f"tools.{i}"
+            "skills.tool_missing",
+            f"Narzędzie „{t.operation}” już nie istnieje. Usuń je ze skilla.",
+            f"tools.{i}",
         )
         for i, t in enumerate(body.tools)
         if (t.service_id, t.operation) not in index
@@ -118,7 +120,7 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
     issues.extend(
         Issue(
             "skills.mcp_missing",
-            "Ten serwer MCP nie istnieje — wybierz go ponownie.",
+            "Ten serwer MCP już nie istnieje. Usuń go ze skilla.",
             f"mcp_servers.{i}",
         )
         for i, server_id in enumerate(body.mcp_servers)
@@ -127,19 +129,21 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
     for server_id, names in body.mcp_tool_filter.items():
         server = servers.get(server_id)
         known_names = {t.get("name") for t in server.tools} if server else set()
-        if server and (missing := [n for n in names if n not in known_names]):
-            issues.append(
+        if server:
+            issues.extend(
                 Issue(
                     "skills.mcp_tool_missing",
-                    f"Serwer nie ma narzędzia „{missing[0]}”.",
-                    f"mcp_tool_filter.{server_id}",
+                    f"Serwer nie ma już narzędzia „{name}”. Usuń je ze skilla.",
+                    f"mcp_tool_filter.{server_id}.{name}",
                 )
+                for name in names
+                if name not in known_names
             )
     known = await knowledge_by_id(s, body.knowledge)
     issues.extend(
         Issue(
             "skills.knowledge_missing",
-            "To źródło wiedzy nie istnieje — wybierz je ponownie.",
+            "To źródło wiedzy już nie istnieje. Usuń je ze skilla.",
             f"knowledge.{i}",
         )
         for i, kid in enumerate(body.knowledge)

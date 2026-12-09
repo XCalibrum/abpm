@@ -330,6 +330,26 @@ describe("Biblioteka", () => {
     expect((calls.find((c) => c.path === "/transfer/skill/import")?.body as { name: string }).name).toBe("Z pliku");
   });
 
+  it("skille: błąd nieistniejącego narzędzia rozwija kartę, a „Usuń nieistniejące” czyści listę", async () => {
+    let attempt = 0;
+    const calls = api({
+      "GET /skills/k1": () => ({ json: { ...SKILL, tools: [{ service_id: "s1", operation: "get_issue" }, { service_id: "s9", operation: "stare" }] } }),
+      "PUT /skills/k1": () =>
+        attempt++ === 0
+          ? { status: 422, json: { error: { code: "validation_failed", message: "Popraw narzędzia, serwery MCP i wiedzę skilla.", issues: [{ code: "skills.tool_missing", message: "Narzędzie „stare” już nie istnieje. Usuń je ze skilla.", path: "tools.1" }] } } }
+          : { json: SKILL },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/skills/k1" });
+    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Narzędzie „stare” już nie istnieje. Usuń je ze skilla.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Usuń nieistniejące" }));
+    expect(screen.queryByText("Narzędzie „stare” już nie istnieje. Usuń je ze skilla.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
+    expect((calls.filter((c) => c.method === "PUT")[1]?.body as { tools: unknown[] }).tools).toEqual([{ service_id: "s1", operation: "get_issue" }]);
+  });
+
   it("skille: przypina serwer MCP i zapisuje go razem z konfiguracją", async () => {
     const server = { id: "m2", name: "MCP do testu", transport: "stdio", command: "node", args: [], env_names: [], url: null, credential_id: null, tools: [{ name: "search", description: "", read_only: true }], discovered_at: null, last_error: null };
     const calls = api({

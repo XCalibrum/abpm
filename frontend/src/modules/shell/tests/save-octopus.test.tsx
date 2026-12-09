@@ -16,6 +16,7 @@ describe("SaveOctopus", () => {
     act(() => saveFinished());
     expect(screen.getByRole("status").textContent).toContain("Zapisane");
     act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(1000));
     expect(screen.queryByRole("status")).toBeNull();
   });
 

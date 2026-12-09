@@ -213,6 +213,11 @@
 .login-octo[data-mood="busy"] .login-octo-bounce { animation: login-hop 380ms ease-in-out infinite; }
 .login-octo[data-mood="busy"] .login-octo-arm { animation-duration: 0.7s; }
 @keyframes save-bubble-in { from { transform: translateY(6px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.save-octo-in { animation: save-octo-in 700ms cubic-bezier(0.22, 1.25, 0.4, 1) both; }
+.save-octo-out { animation: save-octo-out 600ms cubic-bezier(0.55, 0, 0.9, 0.4) both; pointer-events: none; }
+@keyframes save-octo-in { from { transform: translate(-130%, 14px) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes save-octo-out { from { transform: none; opacity: 1; } to { transform: translate(-130%, 14px) rotate(-14deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .save-octo-in, .save-octo-out { animation-duration: 1ms; } }
 .save-bubble { animation: save-bubble-in 220ms cubic-bezier(0.3, 1.4, 0.5, 1); }
 .login-octo[data-mood="happy"] .login-octo-bounce { animation: login-hop 520ms ease-in-out infinite; }
 @keyframes login-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }

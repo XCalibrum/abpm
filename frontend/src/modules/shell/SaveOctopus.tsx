@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useEffect, useState } from "react";
 import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -9,9 +10,26 @@ import { LoginOctopus, type OctoMood } from "./LoginOctopus";
  * Mała ośmiornica w lewym dolnym rogu: skacze, gdy leci zapis w tle, a dymek mówi, czy się udał.
  * Znika, gdy nic się nie dzieje. Błąd zostaje dłużej i da się go zamknąć kliknięciem.
  */
+/** Czas odpłynięcia, zgodny z `save-octo-out` w index.css. */
+const SWIM_OUT_MS = 600;
+
 export function SaveOctopus({ lifted }: { lifted: boolean }) {
   const t = useT();
-  const status = useSaveStatus();
+  const live = useSaveStatus();
+  // ostatni widoczny stan zostaje na czas odpływania, potem ośmiornica znika z drzewa
+  const [shown, setShown] = useState(live);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (live.phase !== "idle") {
+      setShown(live);
+      setLeaving(false);
+      return;
+    }
+    setLeaving(true);
+    const id = window.setTimeout(() => setShown(live), SWIM_OUT_MS);
+    return () => window.clearTimeout(id);
+  }, [live]);
+  const status = live.phase === "idle" ? shown : live;
   if (status.phase === "idle") return null;
   const mood: OctoMood = status.phase === "saving" ? "busy" : status.phase === "saved" ? "happy" : "oops";
   const failed = status.phase === "failed";
@@ -19,7 +37,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
     <div
       role={failed ? "alert" : "status"}
       aria-live="polite"
-      className={cn("fixed left-2 z-50 flex items-end gap-1", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
+      className={cn("fixed left-2 z-50 flex items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
       <LoginOctopus mood={mood} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
       <div

@@ -10,9 +10,20 @@ from modules.agents import ResolvedAgentSpec
 from modules.builder.tests.test_builder_resources import _call, _headers
 
 
-def test_processes_scope_has_trigger_tools():
-    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["processes"])))
+def test_triggers_scope_has_trigger_tools():
+    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["triggers"])))
     assert {"builder_list_triggers", "builder_create_trigger", "builder_set_trigger_sample"} <= got
+
+
+def test_scopes_mcp_knowledge_triggers_are_separate():
+    def tools(*scopes):
+        return set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=list(scopes))))
+
+    assert "builder_create_trigger" not in tools("processes", "services")
+    assert "builder_create_mcp_server" not in tools("services")
+    assert "builder_create_mcp_server" in tools("mcp")
+    assert "builder_create_knowledge" not in tools("skills")
+    assert "builder_create_knowledge" in tools("knowledge")
 
 
 async def test_agent_creates_trigger_with_sample_and_changes_it(client, container):

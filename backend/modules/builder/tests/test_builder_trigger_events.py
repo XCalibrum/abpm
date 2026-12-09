@@ -25,8 +25,8 @@ async def _headers(container, client):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_processes_scope_has_trigger_event_tools():
-    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["processes"])))
+def test_triggers_scope_has_trigger_event_tools():
+    got = set(builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["triggers"])))
     assert {"builder_list_trigger_events", "builder_replay_trigger_events"} <= got
 
 

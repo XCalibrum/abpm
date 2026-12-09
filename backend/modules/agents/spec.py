@@ -23,13 +23,18 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "mail": (),
 }
 BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail"]
-BuilderScope = Literal["services", "skills", "agents", "processes", "objects", "pages"]
+BuilderScope = Literal[
+    "services", "mcp", "skills", "knowledge", "agents", "processes", "triggers", "objects", "pages"
+]
 #: uprawnienie człowieka potrzebne do nadania zakresu (agent nie dostaje więcej, niż ma jego twórca)
 BUILDER_PERMISSIONS: dict[str, str] = {
     "services": "service.manage",
+    "mcp": "mcp.manage",
     "skills": "skill.manage",
+    "knowledge": "skill.manage",
     "agents": "agent.manage",
     "processes": "process.manage",
+    "triggers": "service.manage",
     "objects": "object.manage",
     "pages": "object.manage",
 }
@@ -38,7 +43,7 @@ BUILTIN_DESCRIPTION = (
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść)."
 )
 BUILDER_DESCRIPTION = (
-    "Zakresy Budowania w XBPM: services, skills, agents, processes, objects, pages. Agent z tym skillem tworzy "
+    "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages. Agent z tym skillem tworzy "
     "i zmienia wskazane zasoby z uprawnieniami człowieka, który go uruchomił. Komplet zakresów włącza tryb przewodnika."
 )
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,99}$")
@@ -99,7 +104,7 @@ class SkillIn(_Strict):
     )
     #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(
-        default_factory=list, max_length=6, description=BUILDER_DESCRIPTION
+        default_factory=list, max_length=9, description=BUILDER_DESCRIPTION
     )
     #: „Dane z XBPM”: agent z tym skillem szuka w rekordach obiektów (``objects_search``, ``objects_get``)
     abpm_data: AbpmData = Field(

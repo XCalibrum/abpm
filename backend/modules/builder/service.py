@@ -26,8 +26,9 @@ from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
 from modules.builder.visibility import VISIBILITY_TOOL, visibility_tool
 from modules.builder.write_resources import (
     AGENT_TOOLS,
+    KNOWLEDGE_TOOLS,
     PROCESS_TOOLS,
-    SKILL_TOOLS,
+    SKILL_ONLY_TOOLS,
     write_resource_tools,
 )
 from modules.builder.write_services import WRITE_TOOLS as SERVICE_WRITE_TOOLS
@@ -41,26 +42,39 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     "services": (
         *READ_TOOLS["services"],
         *SERVICE_WRITE_TOOLS,
-        *MCP_TOOLS,
         VISIBILITY_TOOL,
     ),
-    "skills": (*READ_TOOLS["skills"], *SKILL_TOOLS, VISIBILITY_TOOL),
+    "mcp": MCP_TOOLS,
+    "skills": (*READ_TOOLS["skills"], *SKILL_ONLY_TOOLS, VISIBILITY_TOOL),
+    "knowledge": KNOWLEDGE_TOOLS,
     "agents": (*READ_TOOLS["agents"], *AGENT_TOOLS),
     "processes": (
         *READ_TOOLS["processes"],
         *PROCESS_TOOLS,
-        *TRIGGER_TOOLS,
         *REPAIR_TOOLS,
         *ACTIVITY_TOOLS,
         VISIBILITY_TOOL,
     ),
+    "triggers": TRIGGER_TOOLS,
     "objects": OBJECT_TOOLS,
     "pages": PAGE_TOOLS,
 }
 
 
 #: zakresy, których komplet włącza tryb przewodnika (agent prowadzi użytkownika po rozwiązaniu)
-GUIDE_SCOPES = frozenset(("services", "skills", "agents", "processes", "objects", "pages"))
+GUIDE_SCOPES = frozenset(
+    (
+        "services",
+        "mcp",
+        "skills",
+        "knowledge",
+        "agents",
+        "processes",
+        "triggers",
+        "objects",
+        "pages",
+    )
+)
 
 
 def is_guide(spec: ResolvedAgentSpec) -> bool:

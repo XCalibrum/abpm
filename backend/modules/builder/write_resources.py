@@ -13,15 +13,15 @@ from modules import agents, identity, mcp_gateway, processes
 from modules import sources as sources_module
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
 
-SKILL_TOOLS = (
-    "builder_create_skill",
-    "builder_update_skill",
+SKILL_ONLY_TOOLS = ("builder_create_skill", "builder_update_skill")
+KNOWLEDGE_TOOLS = (
     "builder_create_knowledge",
     "builder_update_knowledge",
     "builder_add_knowledge_links",
     "builder_browse_knowledge",
     "builder_refresh_knowledge",
 )
+SKILL_TOOLS = (*SKILL_ONLY_TOOLS, *KNOWLEDGE_TOOLS)
 AGENT_TOOLS = ("builder_create_agent", "builder_update_agent")
 ESCALATION_SKILL = "Agent nie nadaje zakresu budowania (builder) skillom. Włącza go człowiek w UI."
 ESCALATION_AGENT = (

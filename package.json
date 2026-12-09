@@ -8,6 +8,7 @@
     "dev:api": "node scripts/dev.mjs api",
     "dev:web": "node scripts/dev.mjs web",
     "migrate": "node scripts/backend-command.mjs -m alembic upgrade head",
+    "version": "node scripts/version.mjs",
     "test": "node scripts/check.mjs test",
     "lint": "node scripts/check.mjs lint",
     "docker:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --build",

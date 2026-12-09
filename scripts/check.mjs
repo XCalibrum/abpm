@@ -24,6 +24,7 @@ const steps = mode === "lint"
       [python, ["-m", "ruff", "format", "--check", "."], backend],
       [python, ["-m", "mypy", "app", "modules"], backend],
       [process.execPath, ["scripts/check-headers.mjs"], root],
+      [process.execPath, ["scripts/version.mjs", "check"], root],
       [python, ["scripts/licenses.py", "--check"], root],
       ["npm", ["run", "lint"], frontend],
       ["npm", ["run", "typecheck"], frontend],

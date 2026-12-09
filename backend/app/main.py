@@ -17,6 +17,7 @@ from app import seed_dev
 from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
+from app.api.update import router as update_router
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.nulguard import NulGuardMiddleware
@@ -119,6 +120,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     for r in (
         health_router,
+        update_router,
         internal_router,
         identity_router,
         audit_router,

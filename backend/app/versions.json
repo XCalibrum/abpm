@@ -1,0 +1,34 @@
+{
+  "history": [
+    {
+      "commits": 0,
+      "date": "2026-12-08",
+      "pl": "Początek numeracji: agenci AI z bloczków, procesy, obiekty, strony, czat i Narzędzia XBPM.",
+      "en": "Start of numbering: AI agents built from blocks, processes, objects, pages, chat and XBPM Tools."
+    },
+    {
+      "commits": 10,
+      "date": "2026-12-08",
+      "pl": "Nazwa XBPM i logo Calibrum, polityka prywatności, ekran logowania z ośmiornicą i rybami.",
+      "en": "XBPM name and Calibrum logo, privacy policy, login screen with the octopus and fish."
+    },
+    {
+      "commits": 20,
+      "date": "2026-12-08",
+      "pl": "Logowanie domenowe (LDAP/AD, OpenID Connect), prywatne i publiczne zasoby, proces dla rekordu obiektu.",
+      "en": "Domain sign-in (LDAP/AD, OpenID Connect), private and public resources, a process started for an object record."
+    },
+    {
+      "commits": 30,
+      "date": "2026-12-08",
+      "pl": "Widoki list rekordów, harmonogram jako zdarzenie, czat z agentem z modelem i wysiłkiem, poczta SMTP z linkiem do hasła.",
+      "en": "Record list views, schedule as an event, agent chat with model and effort, SMTP mail with a password link."
+    },
+    {
+      "commits": 40,
+      "date": "2026-12-09",
+      "pl": "Narzędzie send_email dla agentów, ośmiornica zapisu, zakresy Budowania w XBPM, uproszczony formularz skilla.",
+      "en": "The send_email tool for agents, the save octopus, XBPM build scopes, a simpler skill form."
+    }
+  ]
+}

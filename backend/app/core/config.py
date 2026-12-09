@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     secret_key: SecretStr | None = None
     # poprzednie klucze (tylko odczyt) na czas rotacji: ABPM_SECRET_KEY_PREVIOUS="klucz1,klucz2"
     secret_key_previous: Annotated[list[SecretStr], NoDecode] = []
+    # aktualizacja z GitHuba (przycisk w Ustawieniach): repozytorium, gałąź i token (tylko dla repozytorium prywatnego)
+    update_repo: str = "XCalibrum/abpm"
+    update_branch: str = "main"
+    update_token: SecretStr | None = None
     # połączenia wychodzące do usług (SSRF): sieć prywatna dozwolona (systemy firmowe),
     # loopback i metadane chmury zablokowane
     outbound_allow_private: bool = True

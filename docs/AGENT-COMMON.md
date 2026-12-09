@@ -25,6 +25,13 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
    przewodnika (`builder/guard.py`: `CREATING` dla tworzenia, `GUARDED` dla zmiany i publikacji), a nowy rodzaj
    zasobu dostaje też narzędzie usuwania (`builder/delete.py`) i sprawdzanie zależności (`builder/dependents.py`).
 
+9. **Wersja z liczby commitów.** Numer wersji liczy się z liczby commitów (`backend/app/versions.json`, `scripts/version.mjs`):
+   start 0.0.1, co 10 commitów rośnie trzecia liczba, co 100 druga, co 1000 pierwsza. Gdy commit, który robisz,
+   ma numer podzielny przez 10 (`npm run version` pokazuje, czy brakuje wpisu), dopisz przed nim wpis:
+   `node scripts/version.mjs stamp --pl "co się zmieniło" --en "what changed"` (opis dla użytkownika, po polsku i po
+   angielsku, z całego progu 10 commitów). `npm run lint` pilnuje wpisów. Klienci aktualizują się z GitHuba
+   przyciskiem w Ustawieniach (System → O programie), który porównuje ten plik z repozytorium.
+
 ## 2. Granice modułów
 
 - Moduł importuje inne moduły **tylko przez ich `__init__.py`** (publiczne API).

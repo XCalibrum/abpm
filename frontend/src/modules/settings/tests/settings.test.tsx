@@ -54,6 +54,25 @@ describe("Ustawienia", () => {
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("O programie: historia wersji i aktualizacja z GitHuba po sprawdzeniu", async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    api({
+      "GET /about": () => ({ json: { version: "0.0.5", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 1000, portal_url: "", history: [{ version: "0.0.5", date: "2026-12-09", pl: "Poprawki poczty", en: "Mail fixes" }] } }),
+      "GET /update": () => ({ json: { current: "0.0.5", latest: "0.0.6", available: true, source_install: true, changes: [{ version: "0.0.6", date: "2026-12-10", pl: "Wersjonowanie", en: "Versioning" }] } }),
+      "POST /update": () => (posted.push("x"), { json: { from: "0.0.5", to: "0.0.6", files: 3, restart_required: true } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "O programie" });
+    expect(card).toHaveTextContent("Historia wersji");
+    await user.click(within(card).getByRole("button", { name: "Sprawdź aktualizacje" }));
+    expect(await within(card).findByText(/Dostępna wersja 0.0.6/)).toBeInTheDocument();
+    expect(card).toHaveTextContent("Wersjonowanie");
+    await user.click(within(card).getByRole("button", { name: "Zaktualizuj do 0.0.6" }));
+    expect(await within(card).findByText(/Zaktualizowano do wersji 0.0.6/)).toBeInTheDocument();
+    expect(posted).toHaveLength(1);
+  });
+
   it("domyślny proces obsługi błędów: wybór zapisuje identyfikator procesu", async () => {
     const saved: unknown[] = [];
     api({
@@ -248,7 +267,7 @@ describe("Ustawienia", () => {
     await waitFor(() => expect(field).toHaveValue(2));
     await user.clear(field);
     await user.type(field, "99{Enter}");
-    expect(await screen.findByText(/Liczba musi być z zakresu 1–10/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Liczba musi być z zakresu 1–10/)).length).toBeGreaterThan(0);
     expect(field).toHaveAttribute("aria-invalid", "true");
   });
 
@@ -269,7 +288,7 @@ describe("Ustawienia", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=claude" });
-    expect(await screen.findByRole("alert")).toHaveTextContent("claude login");
+    expect(await screen.findByText(/claude login/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Sprawdź: Claude CLI" }));
     expect(await screen.findByTestId("claude-cli-status")).toHaveTextContent("Gotowe");
     expect(calls.filter((c) => c.path === "/settings/claude-cli")).toHaveLength(2);

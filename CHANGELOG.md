@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Wersjonowanie z liczby commitów (start 0.0.1, co 10 commitów kolejna wersja) z historią po polsku i angielsku
+  w `backend/app/versions.json`. Zastępuje numerację 0.1.0. Przycisk aktualizacji z GitHuba w Ustawieniach.
+
 - Nazwa produktu XBPM (dotąd ABPM) i logo Calibrum. Nazwy katalogów, zmiennych `ABPM_*` i identyfikatora
   licencji bez zmian.
 

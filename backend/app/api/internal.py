@@ -15,6 +15,7 @@ from fastapi import APIRouter, Header, Request
 
 from app.core.errors import DomainError
 from app.deps import get_container
+from modules import chat
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
 
@@ -41,13 +42,15 @@ async def start_background(app_state: Any) -> None:
     app_state.vector_ticker = asyncio.create_task(c.vectors.loop())
     # sprawdzanie zmian w źródłach wiedzy (A27)
     app_state.source_ticker = asyncio.create_task(c.sources.loop())
+    # czyszczenie rozmów starszych niż miesiąc (poza ulubionymi)
+    app_state.chat_ticker = asyncio.create_task(chat.purge_loop(c.db.sessionmaker, c.runs))
 
 
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
     """Zatrzymuje pętle pracy w tle. Zwraca przerwane zadania, żeby zamknięcie aplikacji mogło na nie poczekać
     (pętla przerwana w połowie zapytania do bazy po zamknięciu puli połączeń czekałaby w nieskończoność)."""
     stopped: list[asyncio.Task[Any]] = []
-    for attr in ("ticker", "vector_ticker", "trigger_ticker", "source_ticker"):
+    for attr in ("ticker", "vector_ticker", "trigger_ticker", "source_ticker", "chat_ticker"):
         task = getattr(app_state, attr, None)
         if task is not None:
             task.cancel()

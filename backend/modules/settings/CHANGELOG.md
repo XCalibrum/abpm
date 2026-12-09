@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.13.0 (2026-12-09)
+- Rodzaj ustawienia `longtext` (do 4000 znaków) i ustawienie `agents.graphics_style` ze stylem grafik i wykresów.
+
 ## 0.12.0 — 2026-12-08
 - Ustawienie `runtime.openai_context_size` (0 to domyślny serwera, tylko Ollama).
 

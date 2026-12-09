@@ -21,8 +21,10 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "web": ("WebFetch", "WebSearch"),
     #: bez narzędzi CLI, daje wbudowane narzędzie XBPM ``send_email`` (konfiguracja SMTP systemu)
     "mail": (),
+    #: rysowanie obrazków i wykresów: agent zapisuje plik SVG w katalogu rozmowy (styl z ustawień systemu)
+    "graphics": ("Write",),
 }
-BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail"]
+BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics"]
 BuilderScope = Literal[
     "services", "mcp", "skills", "knowledge", "agents", "processes", "triggers", "objects", "pages"
 ]
@@ -39,8 +41,8 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "pages": "object.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail. Agent z tym skillem dostaje je automatycznie. "
-    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść)."
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics. Agent z tym skillem dostaje je automatycznie. "
+    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy."
 )
 BUILDER_DESCRIPTION = (
     "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages. Agent z tym skillem tworzy "
@@ -100,7 +102,7 @@ class SkillIn(_Strict):
     knowledge: list[str] = Field(default_factory=list, max_length=50)
     #: narzędzia wbudowane wykonawcy (pliki, polecenia, Internet), agent z tym skillem dostaje je automatycznie
     builtin_tools: list[BuiltinGroup] = Field(
-        default_factory=list, max_length=5, description=BUILTIN_DESCRIPTION
+        default_factory=list, max_length=6, description=BUILTIN_DESCRIPTION
     )
     #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(

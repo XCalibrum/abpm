@@ -7,21 +7,27 @@ o ile CLI rzeczywiście ją utworzyło (zdarzenie ``session`` w którymś urucho
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
 import shutil
 import unicodedata
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import exists, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import update as sa_update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from modules import agents, audit, objects
+from modules import agents, audit, objects, settings
 from modules.chat.models import Attachment, Conversation
 from modules.identity import Principal
-from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, to_dict
+from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, metrics, to_dict
+
+log = logging.getLogger(__name__)
 
 DEFAULT_TITLE = "Nowa rozmowa"
 TITLE_FROM_MESSAGE = 60
@@ -62,13 +68,96 @@ async def get(s: AsyncSession, conv_id: str) -> Conversation:
     return conv
 
 
-async def list_for_agent(s: AsyncSession, agent_id: str) -> list[Conversation]:
-    rows = await s.scalars(
-        select(Conversation)
-        .where(Conversation.agent_id == agent_id)
-        .order_by(Conversation.updated_at.desc())
-    )
-    return list(rows)
+async def list_for_agent(
+    s: AsyncSession,
+    agent_id: str,
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+    favorite: bool | None = None,
+    query: str = "",
+) -> tuple[list[Conversation], int]:
+    """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących."""
+    where = [Conversation.agent_id == agent_id]
+    if favorite is not None:
+        where.append(Conversation.favorite.is_(favorite))
+    if query.strip():
+        like = "%" + query.strip().replace("%", "").replace("_", "") + "%"
+        where.append(Conversation.title.ilike(like))
+    total = await s.scalar(select(func.count()).select_from(Conversation).where(*where))
+    stmt = select(Conversation).where(*where).order_by(Conversation.updated_at.desc())
+    if limit is not None:
+        stmt = stmt.limit(limit).offset(offset)
+    return list(await s.scalars(stmt)), int(total or 0)
+
+
+async def update(
+    s: AsyncSession, conv: Conversation, title: str | None, favorite: bool | None
+) -> Conversation:
+    """Zmiana tytułu albo ulubionej. Nie dotyka ``updated_at``, żeby rozmowa nie skakała na początek listy."""
+    values: dict[str, Any] = {}
+    if title is not None:
+        clean = " ".join(title.split())[:200]
+        if not clean:
+            raise DomainError("chat.title_empty", "Podaj tytuł rozmowy.", status_code=422)
+        values["title"] = clean
+    if favorite is not None:
+        values["favorite"] = favorite
+    if values:
+        # jawna data: zmiana tytułu czy gwiazdki nie przesuwa rozmowy na początek listy
+        await s.execute(
+            sa_update(Conversation)
+            .where(Conversation.id == conv.id)
+            .values(**values, updated_at=conv.updated_at)
+        )
+        await s.refresh(conv)
+    return conv
+
+
+RETENTION_DAYS = 30
+
+
+async def purge_old(
+    sessionmaker: async_sessionmaker[AsyncSession], runs: RunManager, days: int = RETENTION_DAYS
+) -> int:
+    """Usuwa rozmowy bez ruchu od ``days`` dni, poza ulubionymi i tymi z trwającą odpowiedzią."""
+    cutoff = utcnow() - timedelta(days=days)
+    async with sessionmaker() as s:
+        busy = select(AgentRun.conversation_id).where(
+            AgentRun.conversation_id.is_not(None), AgentRun.status.in_(ACTIVE)
+        )
+        old = list(
+            await s.scalars(
+                select(Conversation).where(
+                    Conversation.favorite.is_(False),
+                    Conversation.updated_at < cutoff,
+                    Conversation.id.not_in(busy),
+                )
+            )
+        )
+        for conv in old:
+            shutil.rmtree(workdir(runs, conv), ignore_errors=True)
+            await s.delete(conv)
+        if old:
+            audit.record(
+                s,
+                action="chat.purge",
+                actor_type=audit.ActorType.SYSTEM,
+                target_type="conversation",
+                data={"count": len(old), "days": days},
+            )
+        await s.commit()
+        return len(old)
+
+
+async def purge_loop(sessionmaker: async_sessionmaker[AsyncSession], runs: RunManager) -> None:
+    """Co godzinę czyści starą historię rozmów (ulubione zostają)."""
+    while True:
+        try:
+            await purge_old(sessionmaker, runs)
+        except Exception:
+            log.exception("Czyszczenie starej historii rozmów zawiodło")
+        await asyncio.sleep(3600)
 
 
 async def messages(s: AsyncSession, conv_id: str) -> list[AgentRun]:
@@ -102,6 +191,7 @@ def to_dict_conv(conv: Conversation) -> dict[str, Any]:
         "id": conv.id,
         "agent_id": conv.agent_id,
         "title": conv.title,
+        "favorite": conv.favorite,
         "created_at": conv.created_at.isoformat(),
         "updated_at": conv.updated_at.isoformat(),
     }
@@ -117,7 +207,39 @@ async def detail(s: AsyncSession, conv: Conversation) -> dict[str, Any]:
         **to_dict_conv(conv),
         "messages": [{**to_dict(r), "attachments": by_run.get(r.id, [])} for r in runs],
         "pending_attachments": by_run.get(None, []),
+        "can_read_files": await can_read_files(s, conv.agent_id),
+        "context": await context_info(s, runs),
     }
+
+
+FILE_READ = "files_read"
+#: okno kontekstu modeli Claude (przybliżone, ten sam rząd wielkości dla rodziny)
+CLAUDE_CONTEXT_WINDOW = 200_000
+
+
+async def can_read_files(s: AsyncSession, agent_id: str) -> bool:
+    """Czy skille agenta dają odczyt plików. Bez tego agent nie dostaje nawet załączników (zero obejść)."""
+    agent = await agents.get(s, agent_id)
+    spec = await agents.resolve(s, agents.AgentSpec.model_validate(agent.spec))
+    return FILE_READ in spec.builtin_tools
+
+
+async def context_info(s: AsyncSession, runs: list[AgentRun]) -> dict[str, Any] | None:
+    """Model i zajętość kontekstu po ostatniej odpowiedzi (z danych dostawcy, przybliżenie)."""
+    done = [r for r in runs if r.model or r.usage]
+    if not done:
+        return None
+    last = done[-1]
+    usage = metrics.normalize_usage(last.usage)
+    used = sum(
+        int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_tokens", "cache_write_tokens")
+    )
+    window: int | None = None
+    if last.runtime == "claude-cli":
+        window = CLAUDE_CONTEXT_WINDOW
+    elif last.runtime == "openai-compatible":
+        window = int(await settings.get_value(s, settings.OPENAI_CONTEXT_SIZE)) or None
+    return {"model": last.model, "runtime": last.runtime, "used": used or None, "window": window}
 
 
 async def add_attachment(
@@ -133,6 +255,12 @@ async def add_attachment(
             "chat.attachment_too_large",
             f"Plik jest za duży (maksymalnie {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB).",
             status_code=413,
+        )
+    if not await can_read_files(s, conv.agent_id):
+        raise DomainError(
+            "chat.no_file_access",
+            "Ten agent nie ma umiejętności odczytu plików. Dodaj mu skill z grupą „Odczyt plików”.",
+            status_code=409,
         )
     count = await s.scalar(
         select(func.count()).select_from(Attachment).where(Attachment.conversation_id == conv.id)
@@ -216,6 +344,12 @@ async def send(
     pending = [
         a for a in await attachments(s, conv.id) if a.run_id is None and a.id in set(attachment_ids)
     ]
+    if pending and not await can_read_files(s, conv.agent_id):
+        raise DomainError(
+            "chat.no_file_access",
+            "Ten agent nie ma umiejętności odczytu plików. Usuń załączniki albo dodaj mu skill z grupą „Odczyt plików”.",
+            status_code=409,
+        )
     attached = [await objects.records.context_text(s, o, r) for o, r in record_refs or []]
     resume = await _session_started(s, conv.id)
     if conv.title == DEFAULT_TITLE and text.strip():
@@ -236,7 +370,6 @@ async def send(
         workdir_key=conv.id,
         session_id=conv.session_id,
         resume=resume,
-        extra_builtin_tools=["Read"] if pending else None,
     )
     for a in pending:
         a.run_id = run.id

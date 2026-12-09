@@ -29,6 +29,12 @@
       "date": "2026-12-09",
       "pl": "Narzędzie send_email dla agentów, ośmiornica zapisu, zakresy Budowania w XBPM, uproszczony formularz skilla.",
       "en": "The send_email tool for agents, the save octopus, XBPM build scopes, a simpler skill form."
+    },
+    {
+      "commits": 50,
+      "date": "2026-12-09",
+      "pl": "Wersjonowanie z historią zmian i aktualizacją z GitHuba, rozmowy z agentem: ulubione, zmiana tytułów, historia po prawej, kontekst modelu, grafiki i wykresy w jednym stylu, załączniki tylko dla agentów z odczytem plików.",
+      "en": "Versioning with a change history and updates from GitHub, agent chat: favorites, renaming, history on the right, model context, graphics and charts in one style, attachments only for agents that can read files."
     }
   ]
 }

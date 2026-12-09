@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.16.0 (2026-12-09)
+- Grupa narzędzi wbudowanych `graphics` (rysowanie obrazków i wykresów jako plików SVG, narzędzie `Write`). Prompt agenta dostaje wspólny styl grafik z ustawienia `agents.graphics_style` (`app/graphics.py`).
+
 ## 0.15.0 — 2026-12-08
 - Szczegóły agenta (`GET/PUT /api/agents/{id}`) mają też pola audytu (`created_by`/`updated_by` jako `{id, name}`, `created_at`/`updated_at`) — karta „Informacje” działa na stronie agenta jak na innych szczegółach.
 

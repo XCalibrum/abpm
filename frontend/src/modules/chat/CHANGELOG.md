@@ -1,5 +1,9 @@
 # CHANGELOG — F05 chat
 
+## 0.3.0 (2026-12-09)
+- Panel historii po prawej z ostatnimi rozmowami (8), gwiazdką i zmianą tytułu, przycisk ukrywania zawsze skrajnie po prawej w nagłówku. Strona `/agents/:id/chats` z szukaniem, stronami i usuwaniem. Okno ulubionych rozmów agenta.
+- Pod polem wpisywania model i zajętość kontekstu. Przycisk załącznika wyłączony, gdy agent nie ma skilla z odczytem plików. Obrazy z wyników (SVG, PNG, JPG, GIF, WebP) pokazane pod odpowiedzią.
+
 ## 0.5.0 — 2026-12-08
 - Przycisk włączania i wyłączania sceny pracy agenta w nagłówku rozmowy.
 

@@ -282,7 +282,7 @@ def write_resource_tools(
             "type": "array",
             "items": {
                 "type": "string",
-                "enum": ["files_read", "files_write", "shell", "web", "mail"],
+                "enum": ["files_read", "files_write", "shell", "web", "mail", "graphics"],
             },
             "description": "narzędzia wbudowane, agent z tym skillem dostaje je automatycznie",
         },

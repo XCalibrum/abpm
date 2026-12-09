@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Any, Literal
 
-Kind = Literal["choice", "bool", "int", "path", "url", "text"]
+Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext"]
 
 #: nazwy pliku wykonywalnego Claude CLI, które wolno wskazać ścieżką (ochrona przed uruchomieniem
 #: dowolnego programu przez ustawienie)
@@ -19,6 +19,7 @@ CLI_NAMES = ("claude", "claude.exe", "claude.cmd")
 COPILOT_NAMES = ("copilot", "copilot.exe", "copilot.cmd")
 PYTHON_NAMES = ("python", "python.exe", "python3")
 MAX_PATH = 400
+MAX_LONGTEXT = 4000
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,10 @@ class SettingDef:
                 return None  # puste = wykrywanie automatyczne
             if PurePath(value.replace("\\", "/")).name.lower() not in self.exe_names:
                 return f"Wskaż plik {self.exe_names[0]} ({self.exe_names[1]} na Windows)."
+            return None
+        if self.kind == "longtext":
+            if not isinstance(value, str) or len(value) > MAX_LONGTEXT:
+                return f"Podaj tekst (do {MAX_LONGTEXT} znaków)."
             return None
         if self.kind in ("url", "text"):
             if not isinstance(value, str) or len(value) > MAX_PATH:
@@ -94,6 +99,14 @@ OPENHANDS_MAX_ITERATIONS = "runtime.openhands_max_iterations"
 DEFAULT_RUNTIME = "agents.default_runtime"
 #: domyślny wysiłek modelu: agentów bez własnego, Asystenta AI i AI poola systemowego (pusty = domyślny CLI)
 DEFAULT_EFFORT = "agents.default_effort"
+#: opis stylu wykresów i grafik, który dostają agenci z grupą narzędzi ``graphics`` (jeden styl w całej firmie)
+GRAPHICS_STYLE = "agents.graphics_style"
+DEFAULT_GRAPHICS_STYLE = (
+    "Paleta: granat #1f3a5f, turkus #2a9d8f, bursztyn #e9a23b, koral #e76f51, szarość #6b7280 na tle białym. "
+    "Czcionka bezszeryfowa (Arial). Proste, płaskie kształty bez cieni i gradientów, cienkie linie siatki "
+    "#e5e7eb, tytuł wykresu po lewej nad wykresem, podpisy osi i legenda czytelne, wartości opisane liczbami "
+    "tam, gdzie to ma sens."
+)
 ASSIST_EFFORT = "runtime.assist_effort"
 PROCESS_EFFORT = "processes.system_effort"
 EFFORTS = ("", "low", "medium", "high", "xhigh", "max")
@@ -159,6 +172,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(OPENHANDS_MAX_ITERATIONS, "int", 50, minimum=1, maximum=500, advanced=True),
         SettingDef(DEFAULT_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),
         SettingDef(DEFAULT_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(GRAPHICS_STYLE, "longtext", DEFAULT_GRAPHICS_STYLE),
         SettingDef(ASSIST_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(PROCESS_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(DEFAULT_ERROR_PROCESS, "text", ""),

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -22,6 +22,8 @@ class Conversation(Owned, Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     #: sesja Claude CLI całej rozmowy (``--session-id``, potem ``--resume``)
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, default=new_id)
+    #: ulubiona rozmowa: widać ją w oknie ulubionych agenta i nie znika przy czyszczeniu starej historii
+    favorite: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

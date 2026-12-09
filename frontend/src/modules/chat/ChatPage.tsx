@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Paperclip, Play, Send, Square, TriangleAlert, Waves, Wrench, X } from "lucide-react";
+import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, PanelRightClose, PanelRightOpen, Paperclip, Play, Send, Square, Star, TriangleAlert, Waves, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
@@ -13,7 +13,8 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useLiveReload } from "@/shared/live";
 import { Markdown } from "@/shared/markdown";
-import { ACTIVE, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationDetail, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+import { ACTIVE, isImage, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationContext, type ConversationDetail, type ConversationPage, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+import { FavoritesDialog, HISTORY_LIMIT, HistoryPanel } from "./ChatHistory";
 import { RecordAttachDialog, RecordChips, type RecordRef } from "@/modules/forms";
 
 interface ToolUse {
@@ -63,7 +64,15 @@ function Artifacts({ items }: { items: ArtifactItem[] }) {
   return (
     <ul aria-label={t("chat.results")} className="flex flex-wrap gap-2">
       {items.map((a) =>
-        a.kind === "file" ? (
+        a.kind === "file" && isImage(a.name) ? (
+          <li key={a.id} className="w-full max-w-2xl space-y-1">
+            <img src={`/api/artifacts/${a.id}/preview`} alt={a.name} className="max-h-96 rounded-md border border-border bg-white object-contain" />
+            <a href={`/api/artifacts/${a.id}/download`} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-text">
+              <Download size={12} aria-hidden />
+              {a.name}
+            </a>
+          </li>
+        ) : a.kind === "file" ? (
           <li key={a.id}>
             <a href={`/api/artifacts/${a.id}/download`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs hover:border-accent/60">
               <FileText size={12} aria-hidden />
@@ -220,6 +229,26 @@ function AgentInfo({ agent }: { agent: AgentDetail }) {
   );
 }
 
+const compact = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
+
+/** Mała informacja pod polem wpisywania: model i zajętość kontekstu, bez zabierania miejsca rozmowie. */
+function ContextLine({ agent, context }: { agent: AgentDetail | null; context: ConversationContext | null | undefined }) {
+  const t = useT();
+  const model = context?.model || agent?.model;
+  if (!model) return null;
+  const used = context?.used;
+  const window = context?.window;
+  const parts = [`${t("chat.agent_info.model")}: ${model}`];
+  if (used && window) parts.push(t("chat.context.of", { used: compact(used), window: compact(window), percent: Math.min(100, Math.round((used / window) * 100)) }));
+  else if (used) parts.push(t("chat.context.used", { used: compact(used) }));
+  else if (window) parts.push(t("chat.context.window", { window: compact(window) }));
+  return (
+    <p className="px-1 text-[11px] text-muted" data-testid="chat-context">
+      {parts.join(" · ")}
+    </p>
+  );
+}
+
 const HISTORY_KEY = "abpm.chat.history";
 
 function readHistoryOpen(): boolean {
@@ -261,7 +290,10 @@ export function ChatPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [records, setRecords] = useState<RecordRef[]>([]);
   const [attaching, setAttaching] = useState(false);
+  const [favorites, setFavorites] = useState(false);
   const endRef = useRef<HTMLLIElement>(null);
+  // załączniki tylko dla agenta, którego skille dają odczyt plików (serwer też tego pilnuje)
+  const canRead = conv?.can_read_files ?? agent?.effective_builtin?.some((g) => g.key === "files_read") ?? false;
 
   useEffect(() => {
     api<AgentDetail>(`/agents/${agentId}`).then(setAgent, (e: unknown) => setError(humanMessage(e)));
@@ -272,7 +304,7 @@ export function ChatPage() {
   }, [agentId]);
 
   const loadList = useCallback(() => {
-    api<{ items: ConversationSummary[] }>(`/agents/${agentId}/conversations`).then((r) => setConversations(r.items), () => undefined);
+    api<ConversationPage>(`/agents/${agentId}/conversations?limit=${HISTORY_LIMIT}`).then((r) => setConversations(r.items), () => undefined);
   }, [agentId]);
   useEffect(loadList, [loadList]);
   // lista rozmów (w tym tytuł nowej) odświeża się sama, gdy agent zaczyna i kończy pracę
@@ -396,8 +428,8 @@ export function ChatPage() {
             <Button variant="ghost" aria-label={t("chat.sea")} aria-pressed={seaOn} title={seaOn ? t("chat.sea.hide") : t("chat.sea.show")} onClick={toggleSea}>
               <Waves size={16} aria-hidden className={seaOn ? "text-accent" : "text-muted"} />
             </Button>
-            <Button variant="ghost" aria-label={historyOpen ? t("chat.history.hide") : t("chat.history.show")} aria-expanded={historyOpen} title={historyOpen ? t("chat.history.hide") : t("chat.history.show")} onClick={toggleHistory}>
-              {historyOpen ? <PanelLeftClose size={16} aria-hidden /> : <PanelLeftOpen size={16} aria-hidden />}
+            <Button variant="ghost" aria-label={t("chat.favorites")} title={t("chat.favorites")} onClick={() => setFavorites(true)}>
+              <Star size={16} aria-hidden />
             </Button>
             {conv && conv.messages.length > 0 && (
               <LinkButton to={`/runs/new?conversation=${conv.id}`}>
@@ -405,29 +437,14 @@ export function ChatPage() {
                 {t("run.start")}
               </LinkButton>
             )}
+            {/* zawsze skrajnie po prawej, nad panelem historii: przycisk nie zmienia miejsca po ukryciu panelu */}
+            <Button variant="ghost" aria-label={historyOpen ? t("chat.history.hide") : t("chat.history.show")} aria-expanded={historyOpen} title={historyOpen ? t("chat.history.hide") : t("chat.history.show")} onClick={toggleHistory}>
+              {historyOpen ? <PanelRightClose size={16} aria-hidden /> : <PanelRightOpen size={16} aria-hidden />}
+            </Button>
           </>
         }
       />
-      <div className={cn("grid min-h-0 flex-1 gap-4", historyOpen && "md:grid-cols-[15rem_minmax(0,1fr)]")}>
-        {historyOpen && (
-        <nav aria-label={t("chat.conversations")} className="flex max-h-48 min-h-0 flex-col gap-2 md:max-h-none">
-          <LinkButton to={`/agents/${agentId}/chat`} variant="secondary">
-            <MessageSquarePlus size={14} aria-hidden />
-            {t("chat.new")}
-          </LinkButton>
-          <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden">
-            {conversations.length === 0 && <li className="px-2.5 py-1.5 text-sm text-muted">{t("chat.history.empty")}</li>}
-            {conversations.map((c) => (
-              <li key={c.id}>
-                <Link to={`/agents/${agentId}/chat/${c.id}`} aria-current={c.id === conversationId ? "page" : undefined} className={cn("block truncate rounded-md px-2.5 py-1.5 text-sm", c.id === conversationId ? "bg-accent/10 font-medium text-accent" : "text-muted hover:bg-raised hover:text-text")}>
-                  {c.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        )}
-
+      <div className={cn("grid min-h-0 flex-1 gap-4", historyOpen && "md:grid-cols-[minmax(0,1fr)_15rem]")}>
         <div className="flex min-h-0 flex-col gap-3">
         <RelatedList label={t("chat.created")} items={relatedItems} collapseKey="chat.created" />
         <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-border bg-surface">
@@ -465,8 +482,8 @@ export function ChatPage() {
             <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
             {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
             <div className="flex items-end gap-2">
-              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} />
-              <Button variant="ghost" aria-label={t("chat.attach")} onClick={() => fileRef.current?.click()} disabled={active !== null}>
+              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} disabled={!canRead} />
+              <Button variant="ghost" aria-label={t("chat.attach")} title={canRead ? t("chat.attach") : t("chat.attach.no_skill")} onClick={() => fileRef.current?.click()} disabled={active !== null || !canRead}>
                 <Paperclip size={16} aria-hidden />
               </Button>
               <Button variant="ghost" aria-label={t("record.attach")} title={t("record.attach")} onClick={() => setAttaching(true)} disabled={active !== null}>
@@ -495,10 +512,13 @@ export function ChatPage() {
                 </Button>
               )}
             </div>
+            <ContextLine agent={agent} context={conv?.context} />
           </div>
         </div>
         </div>
+        {historyOpen && <HistoryPanel agentId={agentId} items={conversations} currentId={conversationId} onChanged={() => (loadList(), void loadConv())} />}
       </div>
+      <FavoritesDialog agentId={agentId} open={favorites} onOpenChange={setFavorites} />
     </section>
   );
 }

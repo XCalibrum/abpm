@@ -22,7 +22,7 @@ const SSE = [
   .join("");
 
 function conv(messages: RunItem[], pending: ConversationDetail["pending_attachments"] = []): ConversationDetail {
-  return { id: "c1", agent_id: "a1", title: "Sprawdź zgłoszenie ABC-1", created_at: "", updated_at: "", messages, pending_attachments: pending };
+  return { id: "c1", agent_id: "a1", title: "Sprawdź zgłoszenie ABC-1", favorite: false, created_at: "", updated_at: "", messages, pending_attachments: pending };
 }
 
 function api(extra: Record<string, Handler> = {}) {
@@ -82,6 +82,7 @@ describe("Czat z agentem", () => {
     let detail = conv([]);
     const att = { id: "f9", name: "wymagania.pdf", size: 3, content_type: "application/pdf", run_id: null };
     const calls = api({
+      "GET /agents/a1": () => ({ json: { ...AGENT, effective_builtin: [{ key: "files_read", via: [] }] } }),
       "GET /conversations/c1": () => ({ json: detail }),
       "POST /conversations/c1/attachments": () => {
         detail = conv([], [att]);
@@ -137,7 +138,7 @@ describe("Markdown", () => {
     localStorage.removeItem("abpm.chat.history");
     api({
       "GET /agents/a1": () => ({ json: { ...AGENT, model: "sonnet", skill_count: 2, spec: { description: "Analizuje zgłoszenia", goal: "Szybko klasyfikować", skills: [] } } }),
-      "GET /agents/a1/conversations": () => ({ json: { items: [{ id: "c1", agent_id: "a1", title: "Pierwsza rozmowa", created_at: "", updated_at: "" }] } }),
+      "GET /agents/a1/conversations": () => ({ json: { items: [{ id: "c1", agent_id: "a1", title: "Pierwsza rozmowa", favorite: false, created_at: "", updated_at: "" }] } }),
       "GET /conversations/c1": () => ({ json: conv([]) }),
     });
     const user = userEvent.setup();
@@ -185,5 +186,96 @@ describe("Elementy utworzone w rozmowie", () => {
     renderApp(<App />, { route: "/agents/a1/chat/c1" });
     await screen.findByText(/jest gotowe/);
     expect(screen.queryByText("Utworzone w tej rozmowie")).not.toBeInTheDocument();
+  });
+});
+
+describe("Historia i ulubione rozmowy", () => {
+  const LIST = [
+    { id: "c1", agent_id: "a1", title: "Pierwsza rozmowa", favorite: false, created_at: "", updated_at: "2026-12-01T10:00:00Z" },
+    { id: "c2", agent_id: "a1", title: "Raport kwartalny", favorite: true, created_at: "", updated_at: "2026-12-02T10:00:00Z" },
+  ];
+
+  it("panel historii jest po prawej, przycisk ukrywania zostaje skrajnie po prawej w nagłówku, a rozmowa ma gwiazdkę i zmianę tytułu", async () => {
+    localStorage.removeItem("abpm.chat.history");
+    const calls = api({
+      "GET /agents/a1/conversations": () => ({ json: { items: LIST, total: 2 } }),
+      "GET /conversations/c1": () => ({ json: conv([]) }),
+      "PATCH /conversations/c1": (b) => ({ json: { ...LIST[0], ...(b as object) } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1/chat/c1" });
+    const panel = await screen.findByRole("navigation", { name: "Rozmowy" });
+    const main = screen.getByRole("list", { name: "Wiadomości" });
+    expect(main.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // panel po treści = po prawej
+    expect(calls.find((c) => c.path.startsWith("/agents/a1/conversations"))?.path).toContain("limit=8");
+    const toggle = () => screen.getByRole("button", { name: /historię rozmów/ });
+    const actions = toggle().parentElement!;
+    expect(actions.lastElementChild).toBe(toggle());
+    await user.click(toggle());
+    expect(screen.queryByRole("navigation", { name: "Rozmowy" })).not.toBeInTheDocument();
+    expect(toggle().parentElement!.lastElementChild).toBe(toggle());
+    await user.click(toggle());
+
+    await user.click(await screen.findByRole("button", { name: "Dodaj do ulubionych: Pierwsza rozmowa" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/conversations/c1")?.body).toEqual({ favorite: true }));
+    await user.click(screen.getByRole("button", { name: "Zmień tytuł: Pierwsza rozmowa" }));
+    const field = screen.getByLabelText("Tytuł rozmowy");
+    await user.clear(field);
+    await user.type(field, "Nowy tytuł{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ title: "Nowy tytuł" }));
+  });
+
+  it("ikona ulubionych otwiera okno z oznaczonymi rozmowami agenta", async () => {
+    api({
+      "GET /agents/a1/conversations": () => ({ json: { items: LIST, total: 2 } }),
+      "GET /agents/a1/conversations?favorite=true": () => ({ json: { items: [LIST[1]], total: 1 } }),
+      "GET /conversations/c1": () => ({ json: conv([]) }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1/chat/c1" });
+    await user.click(await screen.findByRole("button", { name: "Ulubione rozmowy" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("link", { name: /Raport kwartalny/ })).toHaveAttribute("href", "/agents/a1/chat/c2");
+    expect(within(dialog).queryByText("Pierwsza rozmowa")).not.toBeInTheDocument();
+  });
+
+  it("pełna lista rozmów: szukanie, usuwanie po potwierdzeniu", async () => {
+    let list = [...LIST];
+    const calls = api({
+      "GET /agents/a1/conversations": () => ({ json: { items: list, total: list.length } }),
+      "DELETE /conversations/c1": () => ((list = list.filter((c) => c.id !== "c1")), { status: 204 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1/chats" });
+    expect(await screen.findByRole("link", { name: "Raport kwartalny" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Szukaj w tytułach"), "Pierw");
+    await waitFor(() => expect(calls.some((c) => c.path.includes("q=Pierw"))).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Usuń rozmowę: Pierwsza rozmowa" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Pierwsza rozmowa" })).not.toBeInTheDocument());
+  });
+
+  it("agent bez skilla z odczytem plików nie dostaje przycisku załącznika, model i kontekst są pod polem", async () => {
+    api({
+      "GET /agents/a1/conversations": () => ({ json: { items: [], total: 0 } }),
+      "GET /conversations/c1": () => ({ json: { ...conv([DONE]), can_read_files: false, context: { model: "sonnet", runtime: "claude-cli", used: 20000, window: 200000 } } }),
+      "GET /runs/r1": () => ({ json: { ...DONE, events: [] } }),
+    });
+    renderApp(<App />, { route: "/agents/a1/chat/c1" });
+    const attach = await screen.findByRole("button", { name: "Dołącz plik" });
+    expect(attach).toBeDisabled();
+    expect(attach).toHaveAttribute("title", expect.stringContaining("nie ma skilla z odczytem plików"));
+    expect(await screen.findByTestId("chat-context")).toHaveTextContent("Model: sonnet · kontekst 20k z 200k (10%)");
+  });
+
+  it("obraz z wyniku agenta jest pokazany pod odpowiedzią przez bezpieczny podgląd", async () => {
+    api({
+      "GET /agents/a1/conversations": () => ({ json: { items: [], total: 0 } }),
+      "GET /conversations/c1": () => ({ json: conv([DONE]) }),
+      "GET /runs/r1": () => ({ json: { ...DONE, events: [] } }),
+      "GET /runs/r1/artifacts": () => ({ json: { items: [{ id: "g1", run_id: "r1", kind: "file", name: "wykres.svg", location: "wykres.svg", size: 10 }] } }),
+    });
+    renderApp(<App />, { route: "/agents/a1/chat/c1" });
+    expect(await screen.findByRole("img", { name: "wykres.svg" })).toHaveAttribute("src", "/api/artifacts/g1/preview");
   });
 });

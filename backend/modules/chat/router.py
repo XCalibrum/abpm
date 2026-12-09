@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, UploadFile
+from fastapi import APIRouter, Depends, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,11 @@ class ConversationIn(BaseModel):
     title: str | None = Field(default=None, max_length=200)
 
 
+class ConversationPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    favorite: bool | None = None
+
+
 class RecordRef(BaseModel):
     object_id: str = Field(min_length=1, max_length=36)
     record_id: str = Field(min_length=1, max_length=36)
@@ -38,9 +43,19 @@ class MessageIn(BaseModel):
 
 @router.get("/agents/{agent_id}/conversations")
 async def list_conversations(
-    agent_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    agent_id: str,
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    favorite: bool | None = None,
+    q: str = Query(default="", max_length=100),
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    return {"items": [service.to_dict_conv(c) for c in await service.list_for_agent(s, agent_id)]}
+    """Bez ``limit`` wszystkie rozmowy. Z ``limit`` strona, ``favorite`` i ``q`` (po tytule) zawężają."""
+    rows, total = await service.list_for_agent(
+        s, agent_id, limit=limit, offset=offset, favorite=favorite, query=q
+    )
+    return {"items": [service.to_dict_conv(c) for c in rows], "total": total}
 
 
 @router.post("/agents/{agent_id}/conversations", status_code=201)
@@ -60,6 +75,18 @@ async def get_conversation(
     conv_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return await service.detail(s, await service.get(s, conv_id))
+
+
+@router.patch("/conversations/{conv_id}")
+async def update_conversation(
+    conv_id: str,
+    body: ConversationPatch,
+    _: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    conv = await service.update(s, await service.get(s, conv_id), body.title, body.favorite)
+    await s.commit()
+    return service.to_dict_conv(conv)
 
 
 @router.post("/conversations/{conv_id}/messages", status_code=201)

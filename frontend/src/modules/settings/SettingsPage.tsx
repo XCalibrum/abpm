@@ -123,6 +123,8 @@ export function SettingsPage() {
             {errors[KEYS.repairEnabled] && <p className="text-xs text-danger">{errors[KEYS.repairEnabled]}</p>}
             <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
             {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}
+            <TextField rows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} />
+            <p className="text-xs text-muted">{t("settings.graphics_style.hint")}</p>
             <AdvancedOnly>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField type="number" label={t("settings.max_parallel")} value={num(KEYS.maxParallel)} onCommit={saveInt(KEYS.maxParallel)} error={errors[KEYS.maxParallel]} />

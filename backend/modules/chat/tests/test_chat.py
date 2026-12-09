@@ -20,8 +20,21 @@ def fake_cli(container):
     return container.runs
 
 
-async def _conversation(client) -> dict:
-    agent = (await client.post("/api/agents", json={"name": "Rozmówca"})).json()["id"]
+async def _agent(client, files: bool = False) -> str:
+    suffix = "z plikami" if files else "bez plików"
+    r = await client.post("/api/agents", json={"name": f"Rozmówca {suffix}"})
+    agent = r.json()["id"]
+    if files:
+        skill = await client.post(
+            "/api/skills", json={"name": "Czytelnik", "builtin_tools": ["files_read"]}
+        )
+        spec = {**r.json()["spec"], "skills": [skill.json()["id"]]}
+        assert (await client.put(f"/api/agents/{agent}", json=spec)).status_code == 200
+    return agent
+
+
+async def _conversation(client, files: bool = False) -> dict:
+    agent = await _agent(client, files)
     r = await client.post(f"/api/agents/{agent}/conversations", json={})
     assert r.status_code == 201, r.text
     return r.json()
@@ -91,7 +104,7 @@ async def test_busy_conversation_refuses_second_message(client, fake_cli):
 
 
 async def test_attachments_are_stored_safely_and_sent_with_read_tool(client, container, fake_cli):
-    conv = await _conversation(client)
+    conv = await _conversation(client, files=True)
     up = await client.post(
         f"/api/conversations/{conv['id']}/attachments",
         files={"file": ("../../wymagania.txt", b"Wymaganie: logowanie", "text/plain")},
@@ -134,7 +147,7 @@ async def test_attachment_limit_and_delete_conversation_removes_files(
     from modules.chat import service
 
     monkeypatch.setattr(service, "MAX_ATTACHMENT_BYTES", 10)
-    conv = await _conversation(client)
+    conv = await _conversation(client, files=True)
     r = await client.post(
         f"/api/conversations/{conv['id']}/attachments",
         files={"file": ("duzy.bin", b"x" * 11, "application/octet-stream")},
@@ -153,3 +166,77 @@ def test_safe_name_strips_paths_and_control_characters():
     assert safe_name("../../etc/passwd") == "passwd"
     assert safe_name("zła\x00nazwa?.txt") == "zła_nazwa_.txt"
     assert safe_name("...") == "plik"
+
+
+async def test_agent_without_file_skill_cannot_get_attachments(client, fake_cli):
+    conv = await _conversation(client)
+    r = await client.post(
+        f"/api/conversations/{conv['id']}/attachments",
+        files={"file": ("a.txt", b"x", "text/plain")},
+    )
+    assert r.status_code == 409 and r.json()["error"]["code"] == "chat.no_file_access"
+    assert (await client.get(f"/api/conversations/{conv['id']}")).json()["can_read_files"] is False
+    with_files = await _conversation(client, files=True)
+    assert (await client.get(f"/api/conversations/{with_files['id']}")).json()[
+        "can_read_files"
+    ] is True
+
+
+async def test_rename_favorite_and_paged_list_keep_order(client):
+    agent = await _agent(client)
+    ids = []
+    for title in ("Pierwsza", "Druga", "Trzecia"):
+        r = await client.post(f"/api/agents/{agent}/conversations", json={"title": title})
+        ids.append(r.json()["id"])
+    r = await client.patch(
+        f"/api/conversations/{ids[0]}", json={"title": "  Raport   kwartalny ", "favorite": True}
+    )
+    assert (
+        r.status_code == 200
+        and r.json()["title"] == "Raport kwartalny"
+        and r.json()["favorite"] is True
+    )
+    assert (
+        await client.patch(f"/api/conversations/{ids[0]}", json={"title": "  "})
+    ).status_code == 422
+    page = (await client.get(f"/api/agents/{agent}/conversations?limit=2")).json()
+    assert page["total"] == 3 and len(page["items"]) == 2
+    # zmiana tytułu i gwiazdki nie przesuwa rozmowy na początek listy
+    assert [c["id"] for c in page["items"]] == [ids[2], ids[1]]
+    fav = (await client.get(f"/api/agents/{agent}/conversations?favorite=true")).json()
+    assert [c["title"] for c in fav["items"]] == ["Raport kwartalny"]
+    found = (await client.get(f"/api/agents/{agent}/conversations?q=druga")).json()
+    assert found["total"] == 1
+
+
+async def test_purge_removes_old_conversations_except_favorites(client, container):
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+    from modules.chat import Conversation, purge_old
+
+    agent = await _agent(client)
+    made = {}
+    for name in ("stara", "ulubiona", "nowa"):
+        made[name] = (
+            await client.post(f"/api/agents/{agent}/conversations", json={"title": name})
+        ).json()["id"]
+    await client.patch(f"/api/conversations/{made['ulubiona']}", json={"favorite": True})
+    async with container.db.sessionmaker() as s:
+        for name in ("stara", "ulubiona"):
+            conv = await s.get(Conversation, made[name])
+            conv.updated_at = utcnow() - timedelta(days=45)
+        await s.commit()
+    assert await purge_old(container.db.sessionmaker, container.runs) == 1
+    left = {
+        c["title"] for c in (await client.get(f"/api/agents/{agent}/conversations")).json()["items"]
+    }
+    assert left == {"ulubiona", "nowa"}
+
+
+async def test_conversation_reports_model_and_context(client, fake_cli):
+    conv = await _conversation(client)
+    await _send(client, fake_cli, conv["id"], "Cześć")
+    detail = (await client.get(f"/api/conversations/{conv['id']}")).json()
+    assert detail["context"] is not None and detail["context"]["runtime"] == "claude-cli"
+    assert detail["context"]["window"] == 200_000

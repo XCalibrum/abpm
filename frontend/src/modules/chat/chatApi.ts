@@ -37,14 +37,33 @@ export interface ConversationSummary {
   id: string;
   agent_id: string;
   title: string;
+  favorite: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ConversationPage {
+  items: ConversationSummary[];
+  total: number;
+}
+
+/** Model i zajętość kontekstu po ostatniej odpowiedzi (przybliżenie z danych dostawcy). */
+export interface ConversationContext {
+  model: string | null;
+  runtime: string;
+  used: number | null;
+  window: number | null;
 }
 
 export interface ConversationDetail extends ConversationSummary {
   messages: RunItem[];
   pending_attachments: AttachmentItem[];
+  can_read_files?: boolean;
+  context?: ConversationContext | null;
 }
+
+const IMAGE_EXT = /\.(svg|png|jpe?g|gif|webp)$/i;
+export const isImage = (name: string): boolean => IMAGE_EXT.test(name);
 
 export interface ArtifactItem {
   id: string;

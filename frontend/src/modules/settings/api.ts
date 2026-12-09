@@ -49,6 +49,7 @@ export const KEYS = {
   processRuntime: "processes.system_runtime",
   processModel: "processes.system_model",
   defaultEffort: "agents.default_effort",
+  graphicsStyle: "agents.graphics_style",
   assistEffort: "runtime.assist_effort",
   processEffort: "processes.system_effort",
 } as const;

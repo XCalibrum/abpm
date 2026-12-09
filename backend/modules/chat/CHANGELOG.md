@@ -1,5 +1,11 @@
 # CHANGELOG — A11 chat
 
+## 0.3.0 (2026-12-09)
+- Rozmowa ma pole `favorite` (migracja `0071`). `PATCH /api/conversations/{id}` zmienia tytuł i ulubione bez przesuwania rozmowy na początek listy. Lista rozmów agenta przyjmuje `limit`, `offset`, `favorite`, `q` i zwraca `total`.
+- Rozmowy bez ruchu od 30 dni znikają same (pętla godzinna, wpis audytu `chat.purge`), ulubione zostają.
+- Załączniki tylko dla agenta, którego skille dają `files_read` (`409 chat.no_file_access`). Narzędzie `Read` nie jest już dorzucane po cichu przy załączniku.
+- Szczegóły rozmowy podają `can_read_files` i `context` (model, zajętość i okno kontekstu).
+
 ## 0.2.0 — 2026-12-08
 - Wiadomość może dołączyć rekordy obiektów (`records`) do kontekstu rozmowy.
 

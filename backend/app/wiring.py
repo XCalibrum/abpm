@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app import mail_tools
+from app import graphics, mail_tools
 from app.core import crypto
 from app.core.config import Settings
 from app.core.db import Database
@@ -123,6 +123,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
+    runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
     runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
     runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z XBPM
     runs.prompt_providers.append(objects.abpm_data.prompt_for)

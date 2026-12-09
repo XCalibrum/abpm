@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.40.0
+
+- Grupa narzędzi wbudowanych `graphics` w schemacie skilla (`builder_get_schema`, zapis skilla).
+
 ## 0.39.0
 
 - Opis kategorii źródła wiedzy bez szablonów i reguł (jak w UI).

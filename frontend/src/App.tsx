@@ -5,6 +5,7 @@ import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/age
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
 import { SourceDocumentPage } from "@/modules/sources";
 import { ChatPage } from "@/modules/chat/ChatPage";
+import { ConversationsRoute } from "@/modules/chat/ChatHistory";
 import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
 import { PoolFormPage } from "@/modules/process_editor/PoolFormPage";
 import { ProcessEditorPage } from "@/modules/process_editor/ProcessEditorPage";
@@ -94,6 +95,7 @@ export function App() {
           <Route path="agents/:agentId/child/new" element={<AgentChildCreatePage />} />
           <Route path="agents/:agentId/chat" element={<ChatPage />} />
           <Route path="agents/:agentId/chat/:conversationId" element={<ChatPage />} />
+          <Route path="agents/:agentId/chats" element={<ConversationsRoute />} />
           <Route path="config/skills" element={<SkillsPage />} />
           <Route path="config/skills/:skillId" element={<SkillFormPage />} />
           <Route path="config/knowledge" element={<KnowledgePage />} />

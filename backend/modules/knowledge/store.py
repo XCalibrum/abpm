@@ -145,8 +145,85 @@ class SqliteFtsStore:
         return [r[0] for r in rows]
 
 
-STORES: dict[str, MemoryStore] = {"sqlite-fts": SqliteFtsStore()}
-DEFAULT_STORE = "sqlite-fts"
+class PostgresFtsStore:
+    """PostgreSQL: wyszukiwanie liczone na bieżąco z ``memory_items`` (``to_tsvector('simple')``), bez osobnej tabeli."""
+
+    name = "postgres-fts"
+
+    @staticmethod
+    def supported(s: AsyncSession) -> bool:
+        return s.get_bind().dialect.name == "postgresql"
+
+    async def index(
+        self, s: AsyncSession, item_id: str, agent_id: str, title: str, body: str
+    ) -> None:
+        return None
+
+    async def remove(self, s: AsyncSession, item_id: str) -> None:
+        return None
+
+    async def remove_agent(self, s: AsyncSession, agent_id: str) -> None:
+        return None
+
+    async def match_ids(
+        self, s: AsyncSession, agent_id: str, query: str, limit: int
+    ) -> list[str] | None:
+        if not self.supported(s):
+            return None
+        words = list(
+            dict.fromkeys(
+                w.lower()[:4] if len(w) >= 5 else w.lower() for w in _TOKEN.findall(query)
+            )
+        )
+        if not words:
+            return []
+        tsquery = " & ".join(f"{w}:*" for w in words[:12])
+        rows = await s.execute(
+            text(
+                "SELECT id FROM memory_items WHERE agent_id = :a AND "
+                "(setweight(to_tsvector('simple', title), 'A') || to_tsvector('simple', text)) "
+                "@@ to_tsquery('simple', :q) "
+                "ORDER BY ts_rank((setweight(to_tsvector('simple', title), 'A') "
+                "|| to_tsvector('simple', text)), to_tsquery('simple', :q)) DESC LIMIT :n"
+            ),
+            {"a": agent_id, "q": tsquery, "n": limit},
+        )
+        return [r[0] for r in rows]
+
+
+class DialectStore:
+    """Wybiera implementację wg bazy sesji: SQLite FTS5 albo PostgreSQL."""
+
+    name = "auto"
+
+    def __init__(self) -> None:
+        self._stores: tuple[SqliteFtsStore | PostgresFtsStore, ...] = (
+            SqliteFtsStore(),
+            PostgresFtsStore(),
+        )
+
+    def _for(self, s: AsyncSession) -> SqliteFtsStore | PostgresFtsStore:
+        return next((x for x in self._stores if x.supported(s)), self._stores[0])
+
+    async def index(
+        self, s: AsyncSession, item_id: str, agent_id: str, title: str, body: str
+    ) -> None:
+        await self._for(s).index(s, item_id, agent_id, title, body)
+
+    async def remove(self, s: AsyncSession, item_id: str) -> None:
+        await self._for(s).remove(s, item_id)
+
+    async def remove_agent(self, s: AsyncSession, agent_id: str) -> None:
+        await self._for(s).remove_agent(s, agent_id)
+
+    async def match_ids(
+        self, s: AsyncSession, agent_id: str, query: str, limit: int
+    ) -> list[str] | None:
+        return await self._for(s).match_ids(s, agent_id, query, limit)
+
+
+STORES: dict[str, MemoryStore] = {"auto": DialectStore(), "sqlite-fts": SqliteFtsStore()}
+DEFAULT_STORE = "auto"
 
 
 def get_store(name: str = DEFAULT_STORE) -> MemoryStore:

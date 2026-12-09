@@ -213,7 +213,8 @@ async def _lexical(s: AsyncSession, knowledge_ids: list[str], query: str) -> lis
             {"m": match, "k": knowledge_ids, "n": CANDIDATES},
         )
         return [r[0] for r in rows]
-    words = [w for w in _WORD.findall(query.lower()) if len(w) > 2][:8]
+    # jak w FTS5: długie słowa jako przedrostek (rakiety → rakie), żeby łapać odmiany
+    words = [w[:5] if len(w) > 6 else w for w in _WORD.findall(query.lower()) if len(w) > 2][:8]
     if not words:
         return []
     stmt = select(SourceChunk.id).where(

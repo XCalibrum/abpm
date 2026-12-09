@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.objects.models import ObjectDef, ObjectRecord, ObjectRecordIndex
@@ -99,6 +99,9 @@ async def reindex_object(s: AsyncSession, obj: ObjectDef) -> int:
         await s.flush()
         done += len(batch)
         last = (batch[-1].created_at, batch[-1].id)
+    if s.get_bind().dialect.name == "postgresql":
+        # po masowym zapisie planista PostgreSQL nie ma statystyk i wybiera zły plan (sekundy zamiast milisekund)
+        await s.execute(text("ANALYZE object_record_index"))
     return done
 
 

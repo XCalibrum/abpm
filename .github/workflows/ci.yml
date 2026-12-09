@@ -28,16 +28,29 @@ jobs:
       - run: ruff format --check .
       - run: mypy app modules
       - run: pytest
-      - name: Pełny zestaw na PostgreSQL
-        env:
-          ABPM_TEST_PG_URL: postgresql+asyncpg://abpm:abpm@localhost:5432/abpm
-        run: pytest
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["15", "16"]
+    defaults: { run: { working-directory: backend } }
+    env:
+      ABPM_TEST_PG_URL: postgresql+asyncpg://abpm:abpm@localhost:5432/abpm
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env: { POSTGRES_USER: abpm, POSTGRES_PASSWORD: abpm, POSTGRES_DB: abpm }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U abpm" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e ".[dev]"
+      - name: Migracje i pełny zestaw na PostgreSQL ${{ matrix.postgres }}
+        run: pytest
 
   frontend:
     runs-on: ubuntu-latest

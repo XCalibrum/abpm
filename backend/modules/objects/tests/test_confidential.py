@@ -4,6 +4,8 @@ włączenie i wyłączenie na istniejącym polu."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -19,13 +21,11 @@ FIELDS = [
 
 async def _raw(container, record_id: str) -> str:
     async with container.db.sessionmaker() as s:
-        return str(
-            (
-                await s.execute(
-                    text("SELECT data FROM object_records WHERE id = :i"), {"i": record_id}
-                )
-            ).scalar()
-        )
+        raw = (
+            await s.execute(text("SELECT data FROM object_records WHERE id = :i"), {"i": record_id})
+        ).scalar()
+        # SQLite zwraca tekst JSON, PostgreSQL gotowy słownik
+        return raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
 
 
 async def _object(client, fields) -> str:

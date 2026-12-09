@@ -9,6 +9,7 @@ import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useCurrentUser } from "./CurrentUser";
 import { Logo, LogoMark } from "./Logo";
 import { NAV_GROUPS } from "./nav";
+import { SaveOctopus } from "./SaveOctopus";
 import { UserMenu } from "./UserMenu";
 
 /** Od tej szerokości menu stoi obok treści; poniżej jest szufladą (wtedy jedyny pasek u góry: menu + logo). */
@@ -203,6 +204,7 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+      <SaveOctopus lifted={wide} />
     </div>
   );
 }

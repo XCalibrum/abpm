@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.16.0 (2026-12-09)
+- Ośmiornica zapisu w lewym dolnym rogu: skacze podczas zapisu w tle, dymek pokazuje „Zapisuję…”, „Zapisane!” albo przyczynę błędu (każde żądanie zmieniające dane, także z przycisku Zapisz).
+
 ## 0.15.1 (2026-12-08)
 - Pierwsze wejście na ekran logowania nie pokazuje już „Sesja wygasła”.
 

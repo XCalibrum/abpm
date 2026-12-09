@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { Check, Loader2, TriangleAlert, X } from "lucide-react";
+import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
+import { dismissSaveStatus, useSaveStatus } from "@/shared/saveStatus";
+import { LoginOctopus, type OctoMood } from "./LoginOctopus";
+
+/**
+ * Mała ośmiornica w lewym dolnym rogu: skacze, gdy leci zapis w tle, a dymek mówi, czy się udał.
+ * Znika, gdy nic się nie dzieje. Błąd zostaje dłużej i da się go zamknąć kliknięciem.
+ */
+export function SaveOctopus({ lifted }: { lifted: boolean }) {
+  const t = useT();
+  const status = useSaveStatus();
+  if (status.phase === "idle") return null;
+  const mood: OctoMood = status.phase === "saving" ? "busy" : status.phase === "saved" ? "happy" : "oops";
+  const failed = status.phase === "failed";
+  return (
+    <div
+      role={failed ? "alert" : "status"}
+      aria-live="polite"
+      className={cn("fixed left-2 z-50 flex items-end gap-1", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
+    >
+      <LoginOctopus mood={mood} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
+      <div
+        key={status.phase}
+        className={cn(
+          "save-bubble relative mb-3 flex max-w-64 items-center gap-1.5 rounded-2xl border px-2.5 py-1 text-xs shadow-md",
+          failed ? "border-red-300 bg-red-50 text-red-800" : "border-border bg-surface text-text",
+        )}
+      >
+        <span className="absolute -left-1 bottom-2 h-2 w-2 rotate-45 border-b border-l border-inherit bg-inherit" aria-hidden />
+        {status.phase === "saving" && <Loader2 size={12} className="animate-spin text-accent" aria-hidden />}
+        {status.phase === "saved" && <Check size={12} className="text-green-600" aria-hidden />}
+        {failed && <TriangleAlert size={12} className="shrink-0" aria-hidden />}
+        <span>{status.phase === "saving" ? t("save.saving") : status.phase === "saved" ? t("save.saved") : t("save.failed", { message: status.message })}</span>
+        {failed && (
+          <button type="button" className="rounded p-0.5 hover:bg-red-100" aria-label={t("common.close")} onClick={dismissSaveStatus}>
+            <X size={12} aria-hidden />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/shared/cn";
 
-export type OctoMood = "idle" | "look-down" | "shy" | "oops" | "happy";
+export type OctoMood = "idle" | "look-down" | "shy" | "oops" | "happy" | "busy";
 
 const mirror = (d: string) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${240 - Number(x)} ${y}`);
 

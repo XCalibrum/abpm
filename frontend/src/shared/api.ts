@@ -2,6 +2,7 @@
 /** Klient API: jednolity format błędów (komunikat ludzki + lista problemów). Źródło: xbpm `shared/api.ts`. */
 
 import { hasKey, t } from "./i18n";
+import { isTrackedSave, saveFinished, saveStarted } from "./saveStatus";
 
 export interface ApiIssue {
   code: string;
@@ -40,7 +41,22 @@ export function humanMessage(err: unknown): string {
   return t("errors.generic");
 }
 
+/** Każde żądanie zmieniające dane jest zgłaszane do ośmiornicy zapisu (róg ekranu). */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  if (!isTrackedSave(opts.method ?? "GET", path)) return request<T>(path, opts);
+  saveStarted();
+  try {
+    const result = await request<T>(path, opts);
+    saveFinished();
+    return result;
+  } catch (err) {
+    // przerwane żądanie to nie błąd zapisu
+    saveFinished((err as Error).name === "AbortError" ? undefined : humanMessage(err));
+    throw err;
+  }
+}
+
+async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
   const headers: Record<string, string> = { Accept: "application/json" };
   let body: BodyInit | undefined;

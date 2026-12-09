@@ -22,6 +22,7 @@ from modules import triggers as triggers_module
 from modules.credentials import CredentialStore, UsageCheck
 from modules.engine import Engine
 from modules.engine import history as engine_history
+from modules.engine import links as engine_links
 from modules.human import TaskListener
 from modules.repair import Repair
 from modules.runtime import RunContext, RunManager, delegation
@@ -127,6 +128,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(
         engine_history.tools_for
     )  # A15: wyniki pracy agenta w przebiegach
+    runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
     engine = Engine(db.sessionmaker, runs)
     triggers = Triggers(
         db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
@@ -164,6 +166,7 @@ def build_container(settings: Settings) -> Container:
             builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources),
             delegation.builtins(runs),
             engine_history.builtins(db.sessionmaker),
+            engine_links.builtins(db.sessionmaker),
             objects.abpm_data.builtins(db.sessionmaker, vectors),
             knowledge_tools.builtins(),
         ),

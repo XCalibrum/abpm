@@ -32,7 +32,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
 from modules import agents, artifacts, audit, forms, human, objects, processes, settings
-from modules.engine import protocol, structured
+from modules.engine import links, protocol, structured
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
@@ -348,6 +348,8 @@ class Engine:
         run = await self._create(
             s, actor, process_id, input_text, summary, values=values, source=source, waive=waive
         )
+        for object_id, record_id in records or []:
+            await links.link(s, run.id, object_id, record_id, "attached")
         await s.commit()
         self._launch(run)
         return run
@@ -431,6 +433,9 @@ class Engine:
         s.add(run)
         await s.flush()
         run.state = {**run.state, "run_id": run.id, "process_id": process.id}
+        for f in spec.inputs.input_fields():
+            if f.type == "record" and params.get(f.key):
+                await links.link(s, run.id, f.object_id, str(params[f.key]), "input")
         audit.record(
             s,
             action="process.run",
@@ -1298,14 +1303,16 @@ class Engine:
             }
             try:
                 if step.record_mode == "upsert" and step.record_match:
-                    result, rule, hits = await self._match_save(s, run, st, step, obj, data, row)
+                    result, rule, hits, saved = await self._match_save(
+                        s, run, st, step, obj, data, row
+                    )
                     matches.append({"row": n, "rule": rule, "found": hits, "result": result})
                     if result == "skipped":
                         skipped += 1
                         continue
                     new = result == "created"
                 elif step.record_mode == "upsert":
-                    _rec, new = await objects.records.upsert_by_keys(
+                    saved, new = await objects.records.upsert_by_keys(
                         s,
                         obj,
                         [k for k in [step.record_key, *step.record_keys] if k],
@@ -1314,7 +1321,9 @@ class Engine:
                         run_id=run.id,
                     )
                 else:
-                    await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
+                    saved = await objects.records.create_record(
+                        s, obj, data, created_by=by, run_id=run.id
+                    )
                     new = True
             except DomainError as exc:
                 where = f" (wiersz {n})" if step.record_rows else ""
@@ -1322,6 +1331,8 @@ class Engine:
                 raise DomainError(
                     "engine.object", f"Zapis do „{obj.name}”{where}: {detail}"
                 ) from None
+            if saved is not None:
+                await links.link(s, run.id, obj.id, saved.id, "created" if new else "updated")
             created, updated = created + new, updated + (not new)
             last = data
         if last is not None:
@@ -1359,8 +1370,8 @@ class Engine:
         obj: Any,
         data: dict[str, Any],
         row: dict[str, Any] | None,
-    ) -> tuple[str, int | None, int]:
-        """Reguły dopasowania po kolei. ``(wynik, numer reguły albo None, liczba trafień)``, wynik:
+    ) -> tuple[str, int | None, int, Any]:
+        """Reguły dopasowania po kolei. ``(wynik, numer reguły albo None, liczba trafień, rekord)``, wynik:
         ``updated``, ``created`` albo ``skipped``. Reguła z pustą wartością warunku nie szuka (brak trafień)."""
         by = f"run:{run.id}"
         for i, rule in enumerate(step.record_match, 1):
@@ -1389,17 +1400,17 @@ class Engine:
                     f"Reguła {i} znalazła {what}, a ustawiono zatrzymanie z błędem.",
                 )
             if action == "skip":
-                return "skipped", i, total
-            await objects.records.update_record(
+                return "skipped", i, total, None
+            saved = await objects.records.update_record(
                 s, obj, found[0].id, data, actor_id=by, run_id=run.id
             )
-            return "updated", i, total
+            return "updated", i, total, saved
         if step.record_match_fallback == "fail":
             raise DomainError("engine.object", "Żadna reguła nie znalazła rekordu.")
         if step.record_match_fallback == "skip":
-            return "skipped", None, 0
-        await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
-        return "created", None, 0
+            return "skipped", None, 0, None
+        saved = await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
+        return "created", None, 0, saved
 
     async def _read_records(self, s: AsyncSession, st: dict[str, Any], step: Step, obj: Any) -> str:
         def bind(c: Condition) -> Condition:

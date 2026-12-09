@@ -10,6 +10,7 @@ import { FileValue } from "./FileField";
 import { useFilterValues } from "./filterValues";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
+import { RecordRuns } from "./RecordRuns";
 import { RunForRecord } from "./RunForRecord";
 import type { ObjectSection } from "./layout";
 import { asFileRef, displayValue, type ObjectField } from "./ObjectsPage";
@@ -368,6 +369,7 @@ export function RecordFormPage() {
         }
       >
         {loaded && <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />}
+        {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

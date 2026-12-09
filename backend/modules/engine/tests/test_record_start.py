@@ -75,3 +75,44 @@ async def test_record_can_be_attached_to_process_input(client, container, agent_
     assert r.status_code == 201, r.text
     await container.engine.wait(r.json()["id"])
     assert "Sprawdź" in fake.prompts[0] and "Rekord obiektu „Klient”: Acme" in fake.prompts[0]
+
+
+async def test_record_lists_its_runs_with_snapshot(client, container, agent_reply):
+    from modules.engine import links
+
+    agent_reply(lambda _: "ok")
+    oid, rid = await _client_record(client)
+    agent = await _agent(client, "Analityk")
+    spec = {
+        "name": "Dowolny",
+        "pools": [{"id": "a", "agent_id": agent}],
+        "steps": [_task("analiza"), _end()],
+        "edges": [_edge(1, "analiza", "end")],
+        "start": "analiza",
+    }
+    pid = await _process(client, spec)
+    body = {"process_id": pid, "records": [{"object_id": oid, "record_id": rid}]}
+    run = (await client.post("/api/process-runs", json=body)).json()
+    await container.engine.wait(run["id"])
+    # rekord zmienia się po starcie: migawka zachowuje stan z chwili startu
+    await client.put(f"/api/objects/{oid}/records/{rid}", json={"data": {"nazwa": "Acme 2"}})
+
+    items = (
+        await client.get("/api/process-runs/by-record", params={"object_id": oid, "record_id": rid})
+    ).json()["items"]
+    assert len(items) == 1
+    got = items[0]
+    assert (got["run_id"], got["process"], got["role"], got["status"]) == (
+        run["id"],
+        "Dowolny",
+        "attached",
+        "succeeded",
+    )
+    assert got["snapshot"] == {"Nazwa": "Acme", "PESEL": "[POUFNE]"}
+    text = links.format_items(items)
+    assert "Dowolny" in text and "zakończony powodzeniem" in text and "Nazwa: Acme" in text
+    assert "00000000000" not in text
+    other = await client.get(
+        "/api/process-runs/by-record", params={"object_id": oid, "record_id": "brak"}
+    )
+    assert other.json()["items"] == []

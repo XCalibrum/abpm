@@ -279,6 +279,9 @@ def _title_key(obj: ObjectDef) -> str | None:
     return None
 
 
+title_key = _title_key
+
+
 async def labels_for(
     s: AsyncSession, obj: ObjectDef, recs: list[ObjectRecord]
 ) -> dict[str, dict[str, str]]:

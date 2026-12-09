@@ -65,3 +65,26 @@ class StepRun(Base):
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class RunRecord(Base):
+    """Powiązanie przebiegu z rekordem obiektu: z jakim rekordem proces wystartował albo który zapisał.
+
+    ``snapshot`` to dane rekordu (etykiety pól, poufne zamaskowane) z chwili powiązania, więc widać, w jakim stanie
+    rekord był, gdy proces ruszył (rekord potem się zmienia). Bez kluczy obcych do obiektów: historia przeżywa usunięcie.
+    """
+
+    __tablename__ = "process_run_records"
+    __table_args__ = (Index("ix_run_records_record", "object_id", "record_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("process_runs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    object_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    record_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: input (parametr procesu) | attached (dołączony przy starcie) | created | updated (zapis przez krok)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    label: Mapped[str] = mapped_column(String(160), default="", nullable=False)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

@@ -47,7 +47,7 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: s
     ]
     return (
         "\n\n# Dane z XBPM\nMasz dostęp do rekordów obiektów firmy. Szukaj ich znaczeniowo przez `objects_search` "
-        "(pytanie słowami, opcjonalnie nazwa obiektu), a cały rekord pobieraj przez `objects_get`. Pola poufne są "
+        "(pytanie słowami, opcjonalnie nazwa obiektu), a cały rekord pobieraj przez `objects_get`, a procesy uruchomione z rekordem (i stan rekordu przy ich starcie) sprawdzisz przez `record_runs`. Pola poufne są "
         "ukryte jako [POUFNE]. Dostępne obiekty i ich pola:\n" + "\n".join(lines)
     )
 
@@ -58,6 +58,20 @@ async def _spec(s: AsyncSession, grant: mcp_gateway.Grant) -> agents.ResolvedAge
     agent = await agents.get(s, grant.agent_id)
     spec = await agents.resolve(s, agents.AgentSpec.model_validate(agent.spec))
     return spec if spec.abpm_data.enabled else None
+
+
+async def accessible_record(
+    s: AsyncSession, grant: mcp_gateway.Grant, record_id: str
+) -> tuple[ObjectDef, ObjectRecord] | str:
+    """Rekord, do którego agent z przepustki ma dostęp (dane z XBPM), albo komunikat dla agenta."""
+    spec = await _spec(s, grant)
+    if spec is None:
+        return "Ten agent nie ma włączonych danych z XBPM."
+    allowed = {o.id: o for o in await _allowed(s, spec)}
+    rec = await s.get(ObjectRecord, record_id.strip()) if record_id.strip() else None
+    if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
+        return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
+    return allowed[rec.object_id], rec
 
 
 def _pick(objs: list[ObjectDef], name: str) -> list[ObjectDef]:
@@ -93,14 +107,10 @@ def builtins(
     async def get_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         record_id = str(args.get("record_id", "")).strip()
         async with sessionmaker() as s:
-            spec = await _spec(s, grant)
-            if spec is None:
-                return "Ten agent nie ma włączonych danych z XBPM."
-            allowed = {o.id: o for o in await _allowed(s, spec)}
-            rec = await s.get(ObjectRecord, record_id) if record_id else None
-            if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
-                return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
-            obj = allowed[rec.object_id]
+            found = await accessible_record(s, grant, record_id)
+            if isinstance(found, str):
+                return found
+            obj, rec = found
             return {"object": obj.name, "record_id": rec.id, "data": public_data(obj, rec.data)}
 
     return {

@@ -14,7 +14,7 @@ from app.core.errors import DomainError, NotFound
 from app.deps import db_session, get_container
 from app.wiring import Container
 from modules import processes
-from modules.engine import protocol, samples, service
+from modules.engine import links, protocol, samples, service
 from modules.forms import FieldType, Form, FormField
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
@@ -46,6 +46,18 @@ class SuggestFormIn(BaseModel):
     #: bieżąca (także niezapisana) definicja procesu i krok podglądu, dla którego powstaje widok
     process: ProcessSpec
     step_id: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/by-record")
+async def runs_by_record(
+    object_id: str,
+    record_id: str,
+    limit: int = 50,
+    _: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Lista powiązana rekordu: procesy uruchomione z jego kontekstem (stan przebiegu i migawka rekordu z chwili startu)."""
+    return {"items": await links.for_record(s, object_id, record_id, limit=limit)}
 
 
 @router.get("/step-samples")

@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.39.0 — 2026-12-09
+- Procesy uruchomione z rekordem: tabela `process_run_records` (parametr `record`, rekord dołączony przy starcie, rekord założony albo zmieniony przez krok „Zapis do obiektu”) z migawką danych rekordu z chwili powiązania (poufne zamaskowane). `GET /api/process-runs/by-record` (lista powiązana w widoku rekordu) i narzędzie MCP `record_runs` dla agentów z danymi z XBPM.
+
 ## 0.38.0 — 2026-12-08
 - Parametr `record` przyjmuje pola zamiast id: rekord powstaje przy starcie (przy starcie ręcznym i z czatu wymaga `object.manage`). Podproces przekazuje rekord albo jego pola, także zbudowane przez AI.
 

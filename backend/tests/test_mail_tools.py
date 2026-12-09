@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Narzędzie agenta ``send_email`` na udawanym serwerze SMTP (zmyślone dane)."""
+
+from __future__ import annotations
+
+from app import mail_tools
+from modules import agents, mail
+from modules.mcp_gateway import Grant
+from tests.smtp_fake import FakeSmtp, running
+
+
+async def _agent(client, group_on: bool) -> tuple[str, dict]:
+    r = await client.post("/api/agents", json={"name": "Poczta", "role": "Sekretarz"})
+    agent_id = r.json()["id"]
+    skill = await client.post(
+        "/api/skills", json={"name": "Poczta", "builtin_tools": ["mail"] if group_on else []}
+    )
+    assert skill.status_code == 201
+    spec = {**r.json()["spec"], "skills": [skill.json()["id"]]}
+    assert (await client.put(f"/api/agents/{agent_id}", json=spec)).status_code == 200
+    return agent_id, spec
+
+
+async def test_agent_sends_mail_with_cc_and_bcc(client, container):
+    agent_id, spec = await _agent(client, True)
+    async with container.db.sessionmaker() as s:
+        resolved = await agents.resolve(s, agents.AgentSpec.model_validate(spec))
+        assert mail_tools.tools_for(resolved) == ["send_email"]
+        await mail.save(
+            s,
+            {
+                "host": "127.0.0.1",
+                "port": 1,
+                "security": "none",
+                "from_address": "xbpm@firma.test",
+            },
+        )
+        await s.commit()
+    grant = Grant(
+        id="g",
+        run_id="r1",
+        agent_id=agent_id,
+        user_id=None,
+        tools=frozenset(),
+        builtins=frozenset(),
+    )
+    async with running(FakeSmtp()) as server:
+        async with container.db.sessionmaker() as s:
+            await mail.save(s, {"port": server.port})
+            await s.commit()
+        tool = mail_tools.builtins(container.db.sessionmaker, container.http, container.mail_auth)[
+            "send_email"
+        ]
+        ok = await tool.handler(
+            grant,
+            {
+                "to": ["jan@firma.test"],
+                "cc": "ewa@firma.test; jan@firma.test",
+                "bcc": ["ola@firma.test"],
+                "subject": "Raport",
+                "body": "Treść: łódź",
+            },
+        )
+        bad = await tool.handler(grant, {"to": ["nie-adres"], "subject": "X", "body": "Y"})
+        empty = await tool.handler(grant, {"to": ["jan@firma.test"], "subject": "", "body": "Y"})
+    assert "Wysłano" in ok and "3 adresatów" in ok
+    assert bad.startswith("Nie wysłano") and "Podaj temat" in empty
+    [message] = server.messages
+    assert message["To"] == "jan@firma.test" and message["Cc"] == "ewa@firma.test"
+    assert message["Bcc"] is None and "łódź" in message.get_content()
+
+
+async def test_agent_without_mail_group_is_refused(client, container):
+    agent_id, spec = await _agent(client, False)
+    async with container.db.sessionmaker() as s:
+        resolved = await agents.resolve(s, agents.AgentSpec.model_validate(spec))
+    assert mail_tools.tools_for(resolved) == []
+    grant = Grant(
+        id="g",
+        run_id="r2",
+        agent_id=agent_id,
+        user_id=None,
+        tools=frozenset(),
+        builtins=frozenset(),
+    )
+    tool = mail_tools.builtins(container.db.sessionmaker, container.http, container.mail_auth)[
+        "send_email"
+    ]
+    out = await tool.handler(grant, {"to": ["jan@firma.test"], "subject": "A", "body": "B"})
+    assert "nie ma włączonego" in out

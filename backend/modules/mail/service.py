@@ -29,6 +29,7 @@ from modules.mail.models import MailSettings
 
 ROW_ID = "default"
 TIMEOUT = 20.0
+MAX_RECIPIENTS = 20
 SECURITY = ("starttls", "ssl", "none")
 TEXT_KEYS = (
     "host",
@@ -274,26 +275,59 @@ def _failed(reason: str, exc: Exception) -> DomainError:
     )
 
 
+def _addresses(value: str | list[str] | None) -> list[str]:
+    if not value:
+        return []
+    items = [value] if isinstance(value, str) else value
+    return list(dict.fromkeys(normalize_address(a) for a in items))
+
+
 async def send(
     cfg: MailConfig,
     policy: OutboundPolicy,
-    to: str,
+    to: str | list[str],
     subject: str,
     body: str,
     auth: MailAuth | None = None,
-) -> None:
-    """Wysyła wiadomość tekstową. Błędy serwera pocztowego → ``mail.send_failed`` (502)."""
+    *,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    reply_to: str = "",
+    html: bool = False,
+) -> int:
+    """Wysyła wiadomość (tekst albo HTML), zwraca liczbę adresatów. Błędy serwera → ``mail.send_failed`` (502)."""
     if not cfg.can_send:
         raise _invalid("Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.")
     _validate(cfg)
+    recipients = _addresses(to)
+    copies = [a for a in _addresses(cc) if a not in recipients]
+    hidden = [a for a in _addresses(bcc) if a not in recipients and a not in copies]
+    if not recipients:
+        raise DomainError(
+            "mail.bad_address", "Podaj co najmniej jednego odbiorcę.", status_code=422
+        )
+    if len(recipients) + len(copies) + len(hidden) > MAX_RECIPIENTS:
+        raise DomainError(
+            "mail.too_many",
+            f"Jedna wiadomość może mieć najwyżej {MAX_RECIPIENTS} adresatów.",
+            status_code=422,
+        )
+    if "\r" in subject or "\n" in subject:
+        raise DomainError("mail.bad_subject", "Temat musi być w jednej linii.", status_code=422)
     message = EmailMessage()
     message["From"] = formataddr((cfg.from_name, cfg.from_address))
-    message["To"] = normalize_address(to)
+    message["To"] = ", ".join(recipients)
+    if copies:
+        message["Cc"] = ", ".join(copies)
+    if hidden:
+        message["Bcc"] = ", ".join(hidden)
+    if reply_to.strip():
+        message["Reply-To"] = normalize_address(reply_to)
     message["Subject"] = subject
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid(domain=cfg.from_address.rsplit("@", 1)[-1])
     message["Auto-Submitted"] = "auto-generated"
-    message.set_content(body)
+    message.set_content(body, subtype="html" if html else "plain")
     try:
         allowed = replace(policy, allow_private=True, allow_loopback=True)
         netloc = f"[{cfg.host}]" if ":" in cfg.host else cfg.host
@@ -302,6 +336,7 @@ async def send(
             await asyncio.to_thread(
                 _deliver, cfg, addresses[0] if addresses else cfg.host, message, auth
             )
+        return len(recipients) + len(copies) + len(hidden)
     except OutboundDenied as exc:
         raise _failed(exc.message, exc) from exc
     except smtplib.SMTPAuthenticationError as exc:

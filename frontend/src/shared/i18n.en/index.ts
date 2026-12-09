@@ -1299,6 +1299,7 @@ export const EN: Record<string, string> = {
   "agent.builtin.files_write": "File write",
   "agent.builtin.shell": "System commands",
   "agent.builtin.web": "Internet",
+  "agent.builtin.mail": "Sending email",
   "agent.tools.builder": "Building in XBPM",
   "agent.builder.warning": "An agent with this skill creates and changes the indicated resources with the permissions of the person running it.",
   "agent.builder.services": "External services",

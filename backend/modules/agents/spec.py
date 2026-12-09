@@ -19,8 +19,10 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "files_write": ("Write", "Edit"),
     "shell": ("Bash",),
     "web": ("WebFetch", "WebSearch"),
+    #: bez narzędzi CLI, daje wbudowane narzędzie XBPM ``send_email`` (konfiguracja SMTP systemu)
+    "mail": (),
 }
-BuiltinGroup = Literal["files_read", "files_write", "shell", "web"]
+BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail"]
 BuilderScope = Literal["services", "skills", "agents", "processes", "objects", "pages"]
 #: uprawnienie człowieka potrzebne do nadania zakresu (agent nie dostaje więcej, niż ma jego twórca)
 BUILDER_PERMISSIONS: dict[str, str] = {
@@ -32,8 +34,8 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "pages": "object.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web. Agent z tym skillem dostaje je automatycznie. "
-    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web)."
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail. Agent z tym skillem dostaje je automatycznie. "
+    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść)."
 )
 BUILDER_DESCRIPTION = (
     "Zakresy Budowania w XBPM: services, skills, agents, processes, objects, pages. Agent z tym skillem tworzy "
@@ -93,7 +95,7 @@ class SkillIn(_Strict):
     knowledge: list[str] = Field(default_factory=list, max_length=50)
     #: narzędzia wbudowane wykonawcy (pliki, polecenia, Internet), agent z tym skillem dostaje je automatycznie
     builtin_tools: list[BuiltinGroup] = Field(
-        default_factory=list, max_length=4, description=BUILTIN_DESCRIPTION
+        default_factory=list, max_length=5, description=BUILTIN_DESCRIPTION
     )
     #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(

@@ -8,7 +8,7 @@ export type ModelAlias = (typeof MODELS)[number];
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS.includes(m as ModelAlias);
-export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web"] as const;
+export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
 /** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
 export const BUILDER_SCOPES = { services: "service.manage", skills: "skill.manage", agents: "agent.manage", processes: "process.manage", objects: "object.manage", pages: "object.manage" } as const;

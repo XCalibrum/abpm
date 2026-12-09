@@ -1308,6 +1308,7 @@ const PL: Record<string, string> = {
   "agent.builtin.files_write": "Zapis plików",
   "agent.builtin.shell": "Polecenia systemowe",
   "agent.builtin.web": "Internet",
+  "agent.builtin.mail": "Wysyłanie e-maili",
   "agent.tools.builder": "Budowanie w XBPM",
   "skill.builtin_hint": "Agent z tym skillem dostaje te narzędzia. Agent z modelem z API zgodnego z OpenAI nie ma dostępu do Internetu.",
   "agent.builder.warning": "Agent z tym skillem tworzy i zmienia wskazane zasoby z uprawnieniami osoby, która go uruchamia.",

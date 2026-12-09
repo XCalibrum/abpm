@@ -1,5 +1,9 @@
 # CHANGELOG A28 mail
 
+## 0.3.0 (2026-12-09)
+- `send` przyjmuje wielu odbiorców, DW (`cc`), UDW (`bcc`), `reply_to` i treść HTML, zwraca liczbę adresatów (limit 20, temat w jednej linii).
+- Agent wysyła pocztę narzędziem `send_email` (`app/mail_tools.py`), gdy skill ma grupę narzędzi wbudowanych `mail`. Nadawca i serwer z konfiguracji systemu, limit 10 wiadomości na uruchomienie, wpis audytu `mail.agent_send` (temat i liczby, bez adresów i treści).
+
 ## 0.2.0 (2026-12-08)
 - Logowanie do skrzynki Poświadczeniem z sejfu zamiast własnego loginu i hasła: „Login i hasło” (AUTH) albo „Token” i OAuth2 (XOAUTH2, np. Microsoft 365). Migracja `0068` usuwa kolumnę z hasłem.
 - Zmiana serwera, portu, szyfrowania albo certyfikatu odłącza poświadczenie. Poświadczenia używanego przez pocztę nie da się usunąć.

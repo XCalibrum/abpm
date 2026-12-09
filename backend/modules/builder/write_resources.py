@@ -280,7 +280,10 @@ def write_resource_tools(
         "knowledge": {"type": "array", "items": text},
         "builtin_tools": {
             "type": "array",
-            "items": {"type": "string", "enum": ["files_read", "files_write", "shell", "web"]},
+            "items": {
+                "type": "string",
+                "enum": ["files_read", "files_write", "shell", "web", "mail"],
+            },
             "description": "narzędzia wbudowane, agent z tym skillem dostaje je automatycznie",
         },
         "builder": {

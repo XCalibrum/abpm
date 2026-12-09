@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app import mail_tools
 from app.core import crypto
 from app.core.config import Settings
 from app.core.db import Database
@@ -122,6 +123,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
+    runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
     runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z XBPM
     runs.prompt_providers.append(objects.abpm_data.prompt_for)
     vectors = objects.VectorIndex(db.sessionmaker, runs.embed, runs.embedding_model)
@@ -129,6 +131,7 @@ def build_container(settings: Settings) -> Container:
         engine_history.tools_for
     )  # A15: wyniki pracy agenta w przebiegach
     runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
+    mail_auth = CredentialMailAuth(credentials, http)
     engine = Engine(db.sessionmaker, runs)
     triggers = Triggers(
         db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
@@ -152,7 +155,7 @@ def build_container(settings: Settings) -> Container:
         sources=sources,
         knowledge_tools=knowledge_tools,
         http=http,
-        mail_auth=CredentialMailAuth(credentials, http),
+        mail_auth=mail_auth,
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,
@@ -168,6 +171,7 @@ def build_container(settings: Settings) -> Container:
             engine_history.builtins(db.sessionmaker),
             engine_links.builtins(db.sessionmaker),
             objects.abpm_data.builtins(db.sessionmaker, vectors),
+            mail_tools.builtins(db.sessionmaker, http, mail_auth),
             knowledge_tools.builtins(),
         ),
     )

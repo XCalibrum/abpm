@@ -287,7 +287,7 @@ describe("Biblioteka", () => {
     await user.type(await screen.findByLabelText(/Nazwa skilla/), "Pliki");
     const builtin = screen.getByRole("region", { name: "Wbudowane" });
     await user.click(within(builtin).getByRole("switch", { name: "Odczyt plików" }));
-    const builder = screen.getByRole("region", { name: "Budowanie w XBPM" });
+    const builder = screen.getByRole("region", { name: "Rozwój" });
     await waitFor(() => expect(within(builder).getByRole("switch", { name: "Usługi zewnętrzne" })).toBeDisabled());
     await user.click(within(builder).getByRole("switch", { name: "Agenci" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

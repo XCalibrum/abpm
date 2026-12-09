@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { BookOpen, Bot, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Boxes, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
@@ -245,26 +245,26 @@ export function SkillFormPage() {
           addLabel={t("picker.add")}
         />
       </Card>
-      <Card title={t("agent.tools.builtin")} icon={Terminal} collapseKey="skill.builtin">
-        <ToggleList
-          label={t("agent.tools.builtin")}
-          items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g) }))}
-          onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinGroup] : builtin.filter((x) => x !== g) })}
-        />
-        <p className="text-xs text-muted">{t("skill.builtin_hint")}</p>
-      </Card>
-      <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />
-      <Card title={t("agent.tools.builder")} icon={Hammer} collapseKey="skill.builder">
-        <p className="text-xs text-muted">{t("agent.builder.warning")}</p>
-        {scopes.length === Object.keys(BUILDER_SCOPES).length && <p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
-        <ToggleList
-          label={t("agent.tools.builder")}
-          items={(Object.keys(BUILDER_SCOPES) as BuilderScope[]).map((scope) => {
-            const checked = scopes.includes(scope);
-            return { key: scope, label: t(`agent.builder.${scope}`), checked, disabled: !checked && !can(BUILDER_SCOPES[scope]) };
-          })}
-          onToggle={(scope, on) => setDraft({ ...draft, builder: on ? [...scopes, scope as BuilderScope] : scopes.filter((x) => x !== scope) })}
-        />
+      <Card title={t("skill.xbpm")} icon={Boxes} collapseKey="skill.xbpm">
+        <Card title={t("skill.xbpm.builtin")} icon={Terminal} collapseKey="skill.builtin" info={t("skill.builtin_hint")} className="bg-bg">
+          <ToggleList
+            label={t("skill.xbpm.builtin")}
+            items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g) }))}
+            onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinGroup] : builtin.filter((x) => x !== g) })}
+          />
+        </Card>
+        <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />
+        <Card title={t("skill.xbpm.dev")} icon={Hammer} collapseKey="skill.builder" info={t("agent.builder.warning")} className="bg-bg">
+          {scopes.length === Object.keys(BUILDER_SCOPES).length && <p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
+          <ToggleList
+            label={t("skill.xbpm.dev")}
+            items={(Object.keys(BUILDER_SCOPES) as BuilderScope[]).map((scope) => {
+              const checked = scopes.includes(scope);
+              return { key: scope, label: t(`agent.builder.${scope}`), checked, disabled: !checked && !can(BUILDER_SCOPES[scope]) };
+            })}
+            onToggle={(scope, on) => setDraft({ ...draft, builder: on ? [...scopes, scope as BuilderScope] : scopes.filter((x) => x !== scope) })}
+          />
+        </Card>
       </Card>
           <RelatedList label={t("library.used_by_names")} items={usedByAgents.map((a) => ({ ...a, kind: t("related.kind.agent"), to: `/agents/${a.id}`, onRemove: () => detach(a), removeLabel: t("library.detach", { name: a.name }) }))} />
         </>

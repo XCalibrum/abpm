@@ -179,7 +179,7 @@ describe("Dane z XBPM", () => {
     );
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/skills/new" });
-    const card = await screen.findByRole("region", { name: "Dane z XBPM" });
+    const card = await screen.findByRole("region", { name: "Dane obiektów" });
     await user.click(within(card).getByRole("switch", { name: "Agent szuka w danych obiektów" }));
     await user.click(within(card).getByRole("radio", { name: "Wybrane obiekty" }));
     await user.click(await within(card).findByRole("switch", { name: /Klient/ }));

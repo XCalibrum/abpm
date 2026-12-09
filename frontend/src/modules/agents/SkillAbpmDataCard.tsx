@@ -16,13 +16,12 @@ export function SkillAbpmDataCard({ value, onChange }: { value: AbpmData | undef
   const set = (patch: Partial<AbpmData>) => onChange({ ...data, ...patch });
   const [chosen, setChosen] = useState(data.objects.length > 0);
   return (
-    <Card title={t("agent.abpm_data")} collapseKey="skill.abpm_data" icon={Database}>
+    <Card title={t("skill.xbpm.data")} collapseKey="skill.abpm_data" icon={Database} className="bg-bg" info={t("agent.abpm_data.hint")}>
       <Switch checked={data.enabled} onChange={(enabled) => set({ enabled })} label={t("agent.abpm_data.switch")} />
-      <p className="text-xs text-muted">{t("agent.abpm_data.hint")}</p>
       {data.enabled && (
         <>
           <Segmented
-            label={t("agent.abpm_data")}
+            label={t("skill.xbpm.data")}
             value={chosen ? "chosen" : "all"}
             onChange={(v) => {
               setChosen(v === "chosen");

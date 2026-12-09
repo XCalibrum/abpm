@@ -1,5 +1,9 @@
 # CHANGELOG: A27 sources
 
+## 0.10.0
+
+- Usunięty konektor REST Confluence i ustawienia `flavor` oraz `include_restricted`. Ustawienia wiedzy są uniwersalne: adres (zwykła strona) albo serwer MCP. Stare wartości w konfiguracji są pomijane przy odczycie.
+
 ## 0.9.0
 
 - Ścieżka w drzewie przy pozycji (`trails`, migracja 0066), `GET /api/knowledge-options/users` stronami z szukaniem. Usunięte gotowe szablony kategorii.

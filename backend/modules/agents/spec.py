@@ -172,18 +172,22 @@ class KnowledgeConfig(_Strict):
     #: co ile minut sprawdzać, czy treść się zmieniła
     check_minutes: int = Field(default=60, ge=5, le=10_080)
     audience: Audience = Field(default_factory=Audience)
-    #: Confluence: wariant instalacji (pusty = z adresu)
-    flavor: Literal["", "cloud", "datacenter"] = ""
     #: dostęp przez serwer MCP zamiast poświadczenia
     mcp_server_id: str = Field(default="", max_length=36)
     #: narzędzia serwera MCP służące do odczytu (puste = oznaczone przez serwer jako tylko do odczytu)
     mcp_tools: list[str] = Field(default_factory=list, max_length=50)
     #: przepis na pobieranie przez MCP (układa go agent systemowy)
     recipe: dict[str, Any] | None = None
-    #: Confluence: indeksować też strony z ograniczeniami
-    include_restricted: bool = False
     #: wymiary kategoryzacji dokumentów i sekcji
     categories: list[CategoryDimension] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired(cls, data: Any) -> Any:
+        """Zapisane wcześniej ustawienia wariantu Confluence są pomijane."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k not in ("flavor", "include_restricted")}
+        return data
 
     @model_validator(mode="after")
     def _dimension_keys(self) -> Self:
@@ -218,7 +222,7 @@ class KnowledgeIn(_Strict):
                 raise ValueError("Wybierz poświadczenie albo serwer MCP, nie oba")
         if (
             self.config
-            and (self.config.mcp_server_id or self.config.flavor)
+            and self.config.mcp_server_id
             and not self.value.strip().startswith(("http://", "https://"))
         ):
             raise ValueError("Adres musi zaczynać się od http:// lub https://")

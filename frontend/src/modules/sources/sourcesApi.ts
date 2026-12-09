@@ -41,22 +41,18 @@ export interface CategoryFacet {
 export interface KnowledgeConfig {
   check_minutes: number;
   audience: { users: string[]; roles: string[] };
-  flavor: "" | "cloud" | "datacenter";
   mcp_server_id: string;
   mcp_tools: string[];
   recipe: Record<string, unknown> | null;
-  include_restricted: boolean;
   categories: CategoryDimension[];
 }
 
 export const DEFAULT_CONFIG: KnowledgeConfig = {
   check_minutes: 60,
   audience: { users: [], roles: [] },
-  flavor: "",
   mcp_server_id: "",
   mcp_tools: [],
   recipe: null,
-  include_restricted: false,
   categories: [],
 };
 
@@ -92,7 +88,7 @@ export interface IndexOverview {
   supported: boolean;
   accepts_links: boolean;
   browsable?: boolean;
-  /** adres całego systemu (MCP, Confluence): elementy mają podrzędne */
+  /** adres całego systemu (MCP): elementy mają podrzędne */
   hierarchical?: boolean;
   /** źródło samo wykrywa zmiany i się odświeża */
   automatic?: boolean;

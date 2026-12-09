@@ -1,12 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Przeglądanie źródła i wybór pozycji: katalog, adres, Confluence, ostrzeżenie o uciętej liście."""
+"""Przeglądanie źródła i wybór pozycji: katalog i adres."""
 
 from __future__ import annotations
 
 import httpx
-import pytest
-
-from modules.sources import confluence
 
 
 async def _source(client, kind: str, value: str, **extra) -> str:
@@ -89,69 +86,3 @@ async def test_url_lists_links_of_same_server_only(client, container):
         f"/api/knowledge/{kid}/browse", params={"ref": "https://evil.test/x"}
     )
     assert foreign.status_code == 502
-
-
-@pytest.mark.parametrize(
-    ("base", "cloud"),
-    [("https://acme.atlassian.net/wiki", True), ("https://confluence.example.test", False)],
-)
-async def test_confluence_spaces_pages_and_children(client, container, base, cloud):
-    def fake(request: httpx.Request) -> httpx.Response:
-        path = request.url.path.removeprefix("/wiki")
-        if path in ("/api/v2/spaces", "/rest/api/space"):
-            return httpx.Response(
-                200, json={"results": [{"id": "7", "key": "PAY", "name": "Płatności"}]}
-            )
-        if path in ("/api/v2/spaces/7/pages", "/rest/api/space/PAY/content/page"):
-            return httpx.Response(200, json={"results": [{"id": "100", "title": "Payments"}]})
-        if path in ("/api/v2/pages/100/children", "/rest/api/content/100/child/page"):
-            return httpx.Response(200, json={"results": [{"id": "101", "title": "Refunds"}]})
-        return httpx.Response(404)
-
-    container.sources.env.http._transport = httpx.MockTransport(fake)
-    kid = await _source(client, "url", base, config={"flavor": "cloud" if cloud else "datacenter"})
-    [space] = await _browse(client, kid)
-    assert (space["kind"], space["selectable"]) == ("space", False)
-    assert space["ref"] == ("space:7" if cloud else "space:PAY")
-    [page] = await _browse(client, kid, space["ref"])
-    assert (page["title"], page["added"]) == ("Payments", False)
-    assert [n["title"] for n in await _browse(client, kid, page["ref"])] == ["Refunds"]
-    # ta sama strona wklejona inną postacią linku jest oznaczona jako dodana
-    link = f"{base}/spaces/PAY/pages/100/Payments"
-    assert (
-        await client.post(f"/api/knowledge/{kid}/items", json={"refs": [link]})
-    ).status_code == 201
-    assert (await _browse(client, kid, space["ref"]))[0]["added"]
-
-
-async def test_cut_page_list_is_reported(client, container, monkeypatch):
-    monkeypatch.setattr(confluence, "MAX_PAGES", 2)
-
-    def fake(request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        if path.endswith("/read"):
-            return httpx.Response(200, json={"restrictions": {}})
-        if path.endswith("/child/page"):
-            kids = [{"id": "101"}, {"id": "102"}] if "/100/" in path else []
-            return httpx.Response(200, json={"results": kids})
-        page_id = path.rsplit("/", 1)[-1]
-        return httpx.Response(
-            200,
-            json={
-                "id": page_id,
-                "title": f"S{page_id}",
-                "version": {"number": 1},
-                "body": {"storage": {"value": "<p>x</p>"}},
-            },
-        )
-
-    container.sources.env.http._transport = httpx.MockTransport(fake)
-    base = "https://confluence.example.test"
-    kid = await _source(client, "url", base, config={"flavor": "datacenter"})
-    await client.post(
-        f"/api/knowledge/{kid}/items",
-        json={"refs": [f"{base}/pages/viewpage.action?pageId=100"], "include_children": True},
-    )
-    item = (await _check(client, kid))["items"][0]
-    assert item["status"] == "ok" and "pierwsze 2 stron" in item["error"]
-    assert item["documents"] == 2

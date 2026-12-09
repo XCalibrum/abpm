@@ -22,7 +22,6 @@ from app.core.outbound import HttpFactory
 from modules import agents, audit
 from modules.identity import Principal
 from modules.sources import classify, index
-from modules.sources.confluence import ConfluenceConnector
 from modules.sources.connectors import (
     FACTORIES,
     Connector,
@@ -64,9 +63,9 @@ def check_minutes(config: dict[str, Any]) -> int:
 
 
 def is_system(knowledge: agents.LibraryKnowledge) -> bool:
-    """Adres wskazuje cały system (przez MCP albo Confluence), a nie pojedynczą stronę."""
+    """Adres wskazuje cały system (przez MCP), a nie pojedynczą stronę."""
     config = knowledge.config or {}
-    return knowledge.kind == "url" and bool(config.get("mcp_server_id") or config.get("flavor"))
+    return knowledge.kind == "url" and bool(config.get("mcp_server_id"))
 
 
 def as_source(item: agents.LibraryKnowledge) -> Source:
@@ -120,11 +119,9 @@ class SourceIndex:
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _address(self, source: Source, env: Env) -> Connector:
-        """Adres: przez serwer MCP, przez REST Confluence albo jako zwykła strona."""
+        """Adres: przez serwer MCP albo jako zwykła strona."""
         if source.config.get("mcp_server_id"):
             return McpConnector(source, env, self.complete, self.save_recipe)
-        if source.config.get("flavor"):
-            return ConfluenceConnector(source, env)
         return UrlConnector(source, env)
 
     async def save_recipe(self, knowledge_id: str, recipe: dict[str, Any]) -> None:

@@ -13,7 +13,7 @@ const SOURCE = {
   title: "Dokumentacja",
   value: "https://acme.atlassian.net/wiki",
   credential_id: null,
-  config: { ...DEFAULT_CONFIG, flavor: "cloud" },
+  config: { ...DEFAULT_CONFIG },
   used_by: [],
   used_by_agents: [],
   used_by_skills: [],
@@ -56,13 +56,12 @@ describe("wiedza z linków", () => {
     expect(Object.keys(SOURCES_EN).sort()).toEqual(Object.keys(SOURCES_PL).sort());
   });
 
-  it("nowy adres z Confluence, kategoriami i odbiorcami", async () => {
+  it("nowy adres z kategoriami i odbiorcami", async () => {
     const calls = api({ "POST /knowledge": () => ({ status: 201, json: { id: "w1" } }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/new" });
     await user.click(await screen.findByRole("radio", { name: "Adres" }));
-    expect(screen.queryByRole("radio", { name: "Confluence" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Confluence Cloud" }));
+    expect(screen.queryByText(/Confluence/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/Nazwa źródła/), "Dokumentacja");
     await user.type(screen.getByLabelText(/Adres strony/), "https://acme.atlassian.net/wiki");
     await user.click(screen.getByRole("button", { name: /Rozwiń: Kto widzi treść/ }));
@@ -83,7 +82,6 @@ describe("wiedza z linków", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/knowledge")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as { kind: string; config: typeof DEFAULT_CONFIG };
     expect(body.kind).toBe("url");
-    expect(body.config.flavor).toBe("cloud");
     expect(body.config.audience).toEqual({ users: ["u2"], roles: ["auditor"] });
     expect(body.config.categories.map((d) => d.key)).toEqual(["category"]);
     expect(body.config.categories[0]).toMatchObject({ multi: true, values: [{ value: "Finanse" }, { value: "Umowy", description: "kontrakty" }] });
@@ -217,7 +215,7 @@ describe("wiedza z linków", () => {
     const documents = await screen.findByRole("region", { name: "Dokumenty" });
     expect(await within(documents).findByText("C:\\docs\\timeout.md")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Tekst" })).not.toBeInTheDocument();
-    expect(screen.getByText("Adres · Confluence Cloud")).toBeInTheDocument();
+    expect(screen.getByText("Adres")).toBeInTheDocument();
     await user.click(within(documents).getByRole("button", { name: "Finanse (1)" }));
     await waitFor(() => expect(calls.some((c) => c.path.includes("category=category%3AFinanse") || JSON.stringify(c).includes("category%3AFinanse"))).toBe(true));
     await user.click(within(documents).getByRole("button", { name: "Zwiń: Dokumenty" }));

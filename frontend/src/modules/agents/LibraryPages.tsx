@@ -402,8 +402,8 @@ export function KnowledgeFormPage() {
       const result = await api<{ id: string }>(editing ? `/knowledge/${itemId}` : "/knowledge", { method: editing ? "PUT" : "POST", body });
       const folder = params.get("folder");
       if (!editing && folder) await api(`/knowledge/${result.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
-      // źródło systemu (MCP, Confluence) jest puste, dopóki nie wybierze się treści
-      if (!editing && draft.kind === "url" && (config.mcp_server_id || config.flavor)) navigate(`${KNOWLEDGE}/${result.id}`, { replace: true });
+      // źródło systemu (MCP) jest puste, dopóki nie wybierze się treści
+      if (!editing && draft.kind === "url" && config.mcp_server_id) navigate(`${KNOWLEDGE}/${result.id}`, { replace: true });
       else navigate(folder ? `${KNOWLEDGE}?folder=${folder}` : KNOWLEDGE, { replace: true });
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -476,7 +476,7 @@ export function KnowledgeFormPage() {
           label={t("agent.knowledge.kind")}
           value={draft.kind}
           onChange={(kind) => {
-            if ((config.mcp_server_id || config.flavor) && kind !== "url") setConfig({ mcp_server_id: "", mcp_tools: [], recipe: null, flavor: "" });
+            if (config.mcp_server_id && kind !== "url") setConfig({ mcp_server_id: "", mcp_tools: [], recipe: null });
             setDraft((d) => ({ ...d, kind, credential_id: kind === "url" || kind === "repo" ? d.credential_id : null }));
           }}
           options={KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`), icon: KIND_ICONS[k] }))}

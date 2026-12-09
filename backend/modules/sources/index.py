@@ -256,19 +256,11 @@ class Scope:
 
 
 def section_url(document: SourceDocument, section: SourceSection) -> str:
-    """Adres wprost do sekcji. Confluence ma własne formaty kotwic w Cloud i Data Center."""
+    """Adres wprost do sekcji."""
     url = document.url
     if not url.startswith(("http://", "https://")) or not section.heading_path or "#" in url:
         return url
-    style = document.attributes.get("anchor_style")
-    heading = section.heading_path[-1]
-    if style == "cloud":
-        anchor = quote(heading.replace(" ", "-"))
-    elif style == "datacenter":
-        anchor = quote(f"{document.title}-{heading}".replace(" ", ""))
-    else:
-        anchor = quote(section.anchor)
-    return f"{url}#{anchor}"
+    return f"{url}#{quote(section.anchor)}"
 
 
 async def search(

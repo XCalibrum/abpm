@@ -16,12 +16,12 @@ import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from modules import mcp_gateway
 from modules.services import ServiceGateway
-from modules.sources.confluence import parse_link
 from modules.sources.connectors import (
     BROWSE_LIMIT,
     DocRef,
@@ -111,7 +111,16 @@ def dig(data: Any, path: str) -> Any:
 
 
 def page_key(ref: str) -> str:
-    return parse_link(ref)[0] or ref
+    """Identyfikator elementu: liczba z adresu (parametr id albo ostatni liczbowy segment), inaczej cały adres."""
+    if not ref.startswith(("http://", "https://")):
+        return ref
+    parts = urlsplit(ref)
+    query = {k.lower(): v[0] for k, v in parse_qs(parts.query).items() if v}
+    for name in ("id", "pageid", "page_id"):
+        if query.get(name, "").isdigit():
+            return query[name]
+    digits = [seg for seg in parts.path.split("/") if seg.isdigit()]
+    return digits[-1] if digits else ref
 
 
 def _fill(args: dict[str, Any], values: dict[str, str]) -> dict[str, Any]:

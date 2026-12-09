@@ -29,11 +29,11 @@ ESCALATION_AGENT = (
     "zakres budowania nadaje człowiek w UI."
 )
 #: ustawienia źródła, które wolno ustawić agentowi. Dostęp przez MCP, narzędzia, przepis, odbiorców
-#: i strony z ograniczeniami wybiera wyłącznie człowiek w UI.
-KNOWLEDGE_SETTINGS = ("check_minutes", "flavor", "categories")
+#: wybiera wyłącznie człowiek w UI.
+KNOWLEDGE_SETTINGS = ("check_minutes", "categories")
 ESCALATION_KNOWLEDGE = (
-    "W config ustawiasz tylko check_minutes, flavor i categories. Dostęp przez MCP, odbiorców treści "
-    "i strony z ograniczeniami ustawia człowiek w UI."
+    "W config ustawiasz tylko check_minutes i categories. Dostęp przez MCP i odbiorców treści "
+    "ustawia człowiek w UI."
 )
 PROCESS_TOOLS = (
     "builder_create_process",
@@ -304,7 +304,7 @@ def write_resource_tools(
         "credential_id": text,
         "config": {
             "type": "object",
-            "description": "{check_minutes, flavor: cloud|datacenter (tylko gdy adres to Confluence czytany przez REST), categories: [{key: category, label: Kategorie, level: section, multi: true, values: [{value, description}]}]}. To jeden wymiar z kategoriami użytkownika, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
+            "description": "{check_minutes, categories: [{key: category, label: Kategorie, level: section, multi: true, values: [{value, description}]}]}. To jeden wymiar z kategoriami użytkownika, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
         },
     }
     spec_arg = {"type": "object", "description": "pełna specyfikacja, zob. builder_get_schema"}
@@ -327,7 +327,7 @@ def write_resource_tools(
             ),
             tool(
                 "builder_create_knowledge",
-                "Dodaje źródło wiedzy (kind: dir|url|repo|text). Dla Confluence: kind url, config.flavor, a strony dodaje builder_add_knowledge_links.",
+                "Dodaje źródło wiedzy (kind: dir|url|repo|text). Strony adresu dodaje builder_add_knowledge_links.",
                 know_props,
                 ["kind", "title", "value"],
                 create_knowledge,

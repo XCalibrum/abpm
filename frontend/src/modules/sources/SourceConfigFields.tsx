@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceField, InputField, PickerField, Segmented, Switch, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceField, InputField, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
@@ -39,7 +39,6 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
           setMode(next);
           if (next === "mcp") {
             onUseMcp();
-            if (config.flavor) onChange({ flavor: "" });
           } else onChange({ mcp_server_id: "", mcp_tools: [], recipe: null });
         }}
         options={[
@@ -48,20 +47,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
         ]}
       />
       {mode === "credential" ? (
-        <>
-          {credential}
-          <Segmented<KnowledgeConfig["flavor"]>
-            label={t("src.flavor")}
-            value={config.flavor}
-            onChange={(flavor) => onChange({ flavor })}
-            options={[
-              { value: "", label: t("src.flavor.page") },
-              { value: "cloud", label: t("src.flavor.cloud") },
-              { value: "datacenter", label: t("src.flavor.datacenter") },
-            ]}
-          />
-          {config.flavor && <Switch label={t("src.include_restricted")} checked={config.include_restricted} onChange={(include_restricted) => onChange({ include_restricted })} />}
-        </>
+        credential
       ) : (
         <>
           {error && <p className="text-sm text-danger">{error}</p>}

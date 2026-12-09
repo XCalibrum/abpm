@@ -22,6 +22,6 @@ export function useSourceKind(): (kind: string, config?: Partial<KnowledgeConfig
       const server = servers.find((s) => s.id === config.mcp_server_id)?.name;
       return server ? t("src.kind.mcp_named", { kind: base, server }) : t("src.kind.mcp", { kind: base });
     }
-    return config?.flavor ? `${base} · ${t(`src.flavor.${config.flavor}`)}` : base;
+    return base;
   };
 }

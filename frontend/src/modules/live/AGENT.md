@@ -7,7 +7,8 @@
 ## (a) Cel
 Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
 który można zostawić otwarty: ośmiornica to agent, statek to uruchomienie,
-łucznicy to wypowiedzi agenta, armaty to wywołania narzędzi, macka zatapia statek po sukcesie.
+strzały to wypowiedzi agenta, kule to wywołania narzędzi, macka zatapia statek po sukcesie. Morze, niebo, statki (szkunery)
+i cienie ryb rysuje `shared/ocean.ts`, wspólny z ekranem logowania.
 Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad limity pierwszego planu
 (12 ośmiornic, 80 statków) widać jako odległe bitwy na horyzoncie z liczbami.
 
@@ -26,7 +27,7 @@ Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad
    tak samo zdarzenia `online` i `visibilitychange`. Pasek liczników pokazuje przyczynę i przycisk „Połącz ponownie”.
    Nasłuch nie woła modelu, serwer tylko czyta bazę (co 2 s, przy pustej sali co 30 s).
 2. `scene/model.ts`: czysty silnik (bez Reacta). `apply(migawka|zdarzenie)`, `step(dt)` ze stałym krokiem.
-   Reguły: `queued` = statek na kotwicowisku, `started` = rejs do ośmiornicy w osobnym torze, `thinking` = napięty łuk,
+   Reguły: `queued` = statek na kotwicowisku, `started` = rejs do ośmiornicy w osobnym torze, `thinking` = latarnia na maszcie,
    `speak` = salwa strzał (1 do 5), `tool_use` = wystrzał kuli, `tool_result` ok = trafienie z pluskiem w kolorze agenta,
    błąd = pudło i czerwony plusk, `delegated` = szalupa, `finished`: sukces = macka i zatopienie, błąd/limit = płonie i tonie,
    przerwanie = odpływa. Ośmiornica bez aktywności znika po 60 s.

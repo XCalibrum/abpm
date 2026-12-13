@@ -31,7 +31,7 @@ it("przewija na stronę domeny i wysyła hasło z flagą domeny", async () => {
   expect(screen.getByTestId("login-domain")).toHaveAttribute("data-active");
   expect(screen.getByTestId("login-local")).not.toHaveAttribute("data-active");
   expect(page.getByRole("heading", { name: "XBPM, domena firma.test" })).toBeInTheDocument();
-  expect(document.querySelectorAll(".login-creature")).toHaveLength(18); // jedna ławica dla obu stron
+  expect(screen.getAllByTestId("login-ocean")).toHaveLength(1); // jedno morze dla obu stron
   await userEvent.type(page.getByLabelText(/Login/), "jan");
   await userEvent.type(page.getByLabelText(/Hasło/), "tajne-haslo");
   await userEvent.click(page.getByRole("button", { name: "Zaloguj" }));

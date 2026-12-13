@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.9.0 — 2026-12-13
+- Zatoka i scena w czacie w tym samym realistycznym wyglądzie co ekran logowania (`shared/ocean.ts`): niebo ze słońcem i chmurami, morze z falami, odblaskiem i cieniami ryb, szkunery w kolorze agenta (pas na kadłubie, proporczyk) z kilwaterem. Myślenie agenta to latarnia na maszcie zamiast napiętych łuków.
+
 ## 0.8.0 — 2026-12-08
 - Poprawka: po przełączeniu rozmowy scena w czacie pokazuje trwającą pracę. Statek nie wystaje poza niską scenę. Wybór sceny w czacie osobno dla konta.
 

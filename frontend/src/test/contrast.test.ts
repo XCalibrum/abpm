@@ -53,7 +53,12 @@ describe("kontrast kolorów rodzajów bloczków", () => {
     for (const m of block.matchAll(/--([a-z-]+):\s*(\d+)\s+(\d+)\s+(\d+);/g)) out[m[1] as string] = [Number(m[2]), Number(m[3]), Number(m[4])];
     return out;
   };
-  const [light = "", dark = ""] = css.split(":root.dark");
+  // tylko bloki motywów, bez lokalnych nadpisań dalej w pliku (np. karta logowania ma własne jasne kolory)
+  const block = (selector: string) => {
+    const start = css.indexOf(`\n${selector} {`);
+    return css.slice(start, css.indexOf("}", start));
+  };
+  const [light, dark] = [block(":root"), block(":root.dark")];
   const KINDS = ["agent", "form", "object", "publish", "sub", "event", "gate", "wait", "end"];
   it.each([["jasny", theme(light)], ["ciemny", theme(dark)]] as const)("motyw %s", (_, tk) => {
     const r = (a: number[], b: number[]) => {

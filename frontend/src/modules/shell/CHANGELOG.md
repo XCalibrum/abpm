@@ -1,8 +1,8 @@
 # CHANGELOG — F01 shell
 
 ## 0.17.0 (2026-12-13)
-- Ekran logowania bez bajkowej sceny: realistyczne morze na canvasie (`OceanBackdrop.tsx`, rysunek w `shared/ocean.ts`), kamera tuż przy powierzchni, nad wodą niebo ze słońcem i statki na horyzoncie (kontenerowiec, kuter, jacht z kilem widocznym pod wodą), pod wodą promienie światła, zawiesina, dno i ławice ryb. Formularz to przeszklona karta (`.login-card`). Strona domenowa płynnie przechodzi w zmierzch. Przy ograniczonym ruchu jedna nieruchoma klatka, w ukrytej karcie animacja stoi.
-- Usunięte: wrak z flagami, ster, ławica SVG (`LoginFish`) i tonące statki (`SinkingShip`). Ośmiornica zapisu zostaje.
+- Ekran logowania: tło to realistyczne morze na canvasie (`OceanBackdrop.tsx`, rysunek w `shared/ocean.ts`): nad wodą niebo ze słońcem i statki na horyzoncie (kontenerowiec, kuter, jacht), pod wodą promienie światła, zawiesina, dno i ławice ryb. Strona domenowa płynnie przechodzi w zmierzch. Przy ograniczonym ruchu jedna nieruchoma klatka, w ukrytej karcie animacja stoi.
+- Zostają: wrak z ośmiornicą na maszcie, flagi na pola, ster, tablica XBPM z logo i tonące statki po błędnym haśle. Ryby są nadal klikalne: kliknięta ryba i najbliższe uciekają w drugą stronę (kursor zmienia się w rączkę). Zastąpiły one rybki, rekiny i wieloryby z SVG (`LoginFish`, usunięte).
 
 ## 0.16.0 (2026-12-09)
 - Ośmiornica zapisu w lewym dolnym rogu: skacze podczas zapisu w tle, dymek pokazuje „Zapisuję…”, „Zapisane!” albo przyczynę błędu (każde żądanie zmieniające dane, także z przycisku Zapisz).

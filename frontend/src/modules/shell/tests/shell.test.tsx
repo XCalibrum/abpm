@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
@@ -89,7 +89,7 @@ describe("AuthGate", () => {
     expect(screen.queryByRole("navigation", { name: "Menu główne" })).toBeNull();
   });
 
-  it("błędne hasło zostawia formularz z komunikatem i potrząsa kartą", async () => {
+  it("każde błędne hasło topi kolejny statek", async () => {
     mockApi({
       "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się, aby kontynuować.", issues: [] } } }),
       "POST /auth/login": () => ({ status: 401, json: { error: { code: "auth.required", message: "Nieprawidłowy login lub hasło.", issues: [] } } }),
@@ -100,7 +100,8 @@ describe("AuthGate", () => {
     await user.type(screen.getByLabelText(/Hasło/), "zle");
     await user.click(screen.getByRole("button", { name: "Zaloguj" }));
     expect(await screen.findByText("Nieprawidłowy login lub hasło.")).toBeInTheDocument();
-    expect(document.querySelector(".login-card")).toHaveClass("login-shake");
-    expect(screen.getByLabelText(/Hasło/)).toHaveValue("zle");
+    expect(document.querySelectorAll(".login-sinking")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Zaloguj" }));
+    await waitFor(() => expect(document.querySelectorAll(".login-sinking")).toHaveLength(2));
   });
 });

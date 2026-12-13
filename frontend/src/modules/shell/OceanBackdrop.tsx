@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useRef } from "react";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { DAY, DUSK, drawMarineSnow, drawSchools, drawShip, drawSky, drawUnderwater, drawWaterline, mixPalette, waterlinePath, type ShipKind } from "@/shared/ocean";
+import { DAY, DUSK, drawMarineSnow, drawSchools, drawShip, drawSky, drawUnderwater, drawWaterline, mixPalette, waterlinePath, type FishSpot, type Scare, type ShipKind } from "@/shared/ocean";
 
 /** Linia wody (ułamek wysokości): nad nią niebo i statki na horyzoncie, pod nią toń z rybami. */
-const WATERLINE = 0.44;
+const WATERLINE = 0.2;
 /** Czas przejścia dzień ↔ zmierzch, taki sam jak przejazd stron logowania. */
 const FADE_MS = 1400;
 
@@ -43,6 +43,10 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const mood = useRef({ from: dusk ? 1 : 0, to: dusk ? 1 : 0, at: 0 });
   const redraw = useRef<() => void>(() => undefined);
+  /** ryby narysowane w ostatniej klatce i te, które uciekają po kliknięciu */
+  const spots = useRef<FishSpot[]>([]);
+  const scared = useRef(new Map<string, Scare>());
+  const clock = useRef(0);
 
   useEffect(() => {
     const m = mood.current;
@@ -99,7 +103,8 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
         drawShip(ctx, s.v.kind, s.x, s.y, s.L, { dir: s.v.dir, roll: s.roll, time });
         ctx.globalAlpha = 1;
       }
-      drawSchools(ctx, w, line + 50, h - 70, time, p);
+      clock.current = time;
+      spots.current = drawSchools(ctx, w, line + 50, h - 70, time, p, scared.current);
       drawMarineSnow(ctx, w, line, h, time);
       ctx.restore();
       drawWaterline(ctx, w, line, time, p);
@@ -140,5 +145,43 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
     };
   }, [reduced]);
 
-  return <canvas ref={canvas} aria-hidden className="login-ocean pointer-events-none absolute inset-0 h-full w-full" data-testid="login-ocean" />;
+  /** Ryba pod kursorem (najbliższa w obrębie swojej długości). */
+  const fishAt = (e: { clientX: number; clientY: number }): FishSpot | undefined => {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect) return undefined;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    let best: FishSpot | undefined;
+    let bestD = Infinity;
+    for (const f of spots.current) {
+      const d = Math.hypot((x - f.x) / (f.len * 0.55), (y - f.y) / Math.max(10, f.len * 0.3));
+      if (d < 1 && d < bestD) [best, bestD] = [f, d];
+    }
+    return best;
+  };
+
+  /** Kliknięta ryba i ryby obok płoszą się: obracają się i uciekają w stronę, w którą ich ominął kursor. */
+  const scare = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const hit = fishAt(e);
+    if (!hit || reduced) return;
+    const rect = canvas.current?.getBoundingClientRect();
+    const cx = e.clientX - (rect?.left ?? 0);
+    for (const f of spots.current) {
+      if (f.id !== hit.id && Math.hypot(f.x - hit.x, f.y - hit.y) > 110) continue;
+      scared.current.set(f.id, { at: clock.current, x0: f.x, y0: f.y, dir: f.x >= cx ? 1 : -1 });
+    }
+  };
+
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden
+      className="login-ocean absolute inset-0 h-full w-full"
+      data-testid="login-ocean"
+      onClick={scare}
+      onMouseMove={(e) => {
+        e.currentTarget.style.cursor = fishAt(e) ? "pointer" : "";
+      }}
+    />
+  );
 }

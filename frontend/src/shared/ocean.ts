@@ -773,9 +773,33 @@ export const SCHOOLS: FishSchool[] = [
   { depth: 0.52, count: 2, size: 96, speed: 30, dir: -1, spread: 40, seed: 5 },
 ];
 
-/** Rysuje ławice w pasie toni ``top..bottom``. Ryby przepływają przez całą szerokość i wracają z drugiej strony. */
-export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: number, bottom: number, time: number, p: OceanPalette, schools: FishSchool[] = SCHOOLS): void {
+/** Ryba przestraszona kliknięciem: skąd i kiedy zaczęła uciekać oraz w którą stronę. */
+export interface Scare {
+  at: number;
+  x0: number;
+  y0: number;
+  dir: 1 | -1;
+}
+
+/** Ryba narysowana w ostatniej klatce (do trafiania kliknięciem). */
+export interface FishSpot {
+  id: string;
+  x: number;
+  y: number;
+  len: number;
+}
+
+/** Jak długo ryba ucieka, zanim wróci do ławicy (s). */
+export const FLEE_SECONDS = 5;
+
+/**
+ * Rysuje ławice w pasie toni ``top..bottom``. Ryby przepływają przez całą szerokość i wracają z drugiej strony.
+ * Ryba z wpisu w ``scared`` obraca się i ucieka z przyspieszeniem w nowym kierunku z szybkim ogonem, po
+ * ``FLEE_SECONDS`` wraca do ławicy. Zwraca położenia ryb, żeby można je było trafić kliknięciem.
+ */
+export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: number, bottom: number, time: number, p: OceanPalette, scared?: Map<string, Scare>, schools: FishSchool[] = SCHOOLS): FishSpot[] {
   const scale = Math.max(0.6, Math.min(1.3, w / 1400));
+  const spots: FishSpot[] = [];
   const ordered = [...schools].sort((a, b) => b.depth - a.depth);
   for (const s of ordered) {
     const span = w + s.spread * 2 + 400;
@@ -783,14 +807,32 @@ export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: numbe
     const centerY = top + (bottom - top) * s.depth;
     const alpha = 1 - s.depth * 0.55;
     for (let i = 0; i < s.count; i += 1) {
+      const id = `${s.seed}:${i}`;
       const ox = (seeded(s.seed * 100 + i) - 0.5) * s.spread * 2;
       const oy = (seeded(s.seed * 200 + i) - 0.5) * s.spread * 0.7 + Math.sin(time * 0.8 + i + s.seed) * 6;
       const along = head + ox - s.spread - 200;
-      const xx = s.dir === 1 ? along : w - along;
+      let xx = s.dir === 1 ? along : w - along;
+      let yy = centerY + oy;
+      let dir: number = s.dir;
+      let beat = 0;
       const len = s.size * scale * (0.85 + seeded(s.seed * 300 + i) * 0.3);
-      drawFish(ctx, xx, centerY + oy, len, s.dir, time, p, alpha, i * 1.7 + s.seed);
+      const fright = scared?.get(id);
+      if (fright) {
+        const dt = time - fright.at;
+        if (dt > FLEE_SECONDS) scared?.delete(id);
+        else {
+          dir = fright.dir;
+          xx = fright.x0 + dir * (dt * 260 + dt * dt * 420) * scale;
+          yy = fright.y0 + Math.sin(dt * 7) * 5;
+          beat = dt * 14;
+        }
+      }
+      if (xx < -len * 2 || xx > w + len * 2) continue;
+      drawFish(ctx, xx, yy, len, dir, time + beat, p, alpha, i * 1.7 + s.seed);
+      spots.push({ id, x: xx, y: yy, len });
     }
   }
+  return spots;
 }
 
 /** Cień ryby widziany z góry pod powierzchnią (Zatoka): wydłużona ciemna plama z ruchomym ogonem. */

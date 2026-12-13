@@ -62,17 +62,18 @@ export function octopusPalette(hue: number) {
   };
 }
 
-/** Skóra prawdziwej ośmiornicy: przygaszona ceglasta czerwień z brązem, jaśniejszy spód macek, kremowe przyssawki. */
-export function realisticPalette() {
+/** Skóra prawdziwej ośmiornicy: przygaszone, ziemiste nasycenia, jaśniejszy spód macek, kremowe przyssawki. Odcień losowany jak w kreskówkowej (domyślnie ceglasty). */
+export function realisticPalette(hue = 14) {
+  const h = Math.round(((hue % 360) + 360) % 360);
   return {
-    bodyTop: "hsl(17, 46%, 52%)",
-    bodyBottom: "hsl(10, 42%, 28%)",
-    armTop: "hsl(14, 44%, 46%)",
-    armBottom: "hsl(8, 40%, 24%)",
-    cheek: "hsl(10, 40%, 34%)",
-    hand: "hsl(14, 44%, 42%)",
-    sucker: "hsl(28, 38%, 82%)",
-    spot: "hsl(8, 44%, 18%)",
+    bodyTop: `hsl(${h}, 46%, 52%)`,
+    bodyBottom: `hsl(${h}, 42%, 28%)`,
+    armTop: `hsl(${h}, 44%, 46%)`,
+    armBottom: `hsl(${h}, 40%, 24%)`,
+    cheek: `hsl(${h}, 40%, 34%)`,
+    hand: `hsl(${h}, 44%, 42%)`,
+    sucker: `hsl(${h}, 38%, 82%)`,
+    spot: `hsl(${h}, 44%, 18%)`,
   };
 }
 
@@ -99,7 +100,7 @@ export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false
   const [waving, setWaving] = useState<number | null>(null);
   const waveSeq = useRef(0);
   const timers = useRef<number[]>([]);
-  const c = realistic ? realisticPalette() : octopusPalette(hue);
+  const c = realistic ? realisticPalette(hue) : octopusPalette(hue);
   // Osobne identyfikatory gradientów: na ekranie bywają dwie ośmiornice (konto lokalne i domenowe), każda w swoim kolorze.
   const id = useId().replace(/:/g, "");
 

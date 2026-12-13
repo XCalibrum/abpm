@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.17.0 (2026-12-13)
+- Źródło wiedzy „katalog”: nigdy katalog danych XBPM ani katalog, który go zawiera. Poza katalogami z `ABPM_KNOWLEDGE_DIRS` wskazuje go tylko administrator (`settings.manage`), ścieżka musi być pełna (`app/core/local_dirs.py`).
+
 ## 0.16.0 (2026-12-09)
 - Grupa narzędzi wbudowanych `graphics` (rysowanie obrazków i wykresów jako plików SVG, narzędzie `Write`). Prompt agenta dostaje wspólny styl grafik z ustawienia `agents.graphics_style` (`app/graphics.py`).
 

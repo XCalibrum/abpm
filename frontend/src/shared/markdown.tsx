@@ -9,7 +9,8 @@ import { Link, useInRouterContext } from "react-router-dom";
  * (`[nazwa](/agents/id)`, adres od jednego ukośnika) prowadzą wewnątrz aplikacji.
  */
 
-const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/(?!\/))[^)\s]+\)|https?:\/\/[^\s<>"'`)\]]+)/g;
+// adres wewnętrzny zaczyna się od jednego ukośnika; „//” i „/\” przeglądarka czyta jako inny serwer (otwarte przekierowanie)
+const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/(?![/\\]))[^)\s\\]+\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
 
 function link(href: string, label: string, key: number) {
   const clean = href.replace(/[.,;:!?]+$/, "");

@@ -1,5 +1,9 @@
 # CHANGELOG — A09 runtime
 
+## 0.21.0 (2026-12-13)
+- Dostęp do przebiegów agentów (OWASP API1): lista, szczegóły, zdarzenia, strumień, przerwanie i usunięcie tylko dla właściciela przebiegu, właściciela przebiegu lub procesu, do którego należy praca agenta, i administratora (audytor tylko czyta). Cudzy przebieg = 404 (`visibility.py`).
+- Katalogi wiedzy, które dotykają katalogu danych XBPM, nie trafiają do agenta jako `--add-dir` (także ze starszych źródeł).
+
 ## 0.20.0 — 2026-12-08
 - Agenci i modele systemowe `openai-compatible` dostają wysiłek (`reasoning_effort`) i rozmiar kontekstu. Poziom wysiłku idzie bez zmian (Ollama zna nazwy z `/api/show`). Z rozmiarem kontekstu zapytania idą natywnym API Ollama (`/api/chat`, `num_ctx`), w OpenHands przez `ollama_chat`.
 

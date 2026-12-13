@@ -32,7 +32,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
 from modules import agents, artifacts, audit, forms, human, objects, processes, settings
-from modules.engine import links, protocol, structured
+from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
@@ -2432,9 +2432,14 @@ async def list_runs(
     offset: int = 0,
     repair: bool = False,
     since: datetime | None = None,
+    viewer: Principal | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące."""
+    """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące.
+    ``viewer`` zawęża listę do przebiegów, które ta osoba może oglądać (``visibility``)."""
     where = []
+    scope = visibility.visible_clause(viewer) if viewer is not None else None
+    if scope is not None:
+        where.append(scope)
     if since:
         where.append(ProcessRun.created_at >= since)
     if process_id:

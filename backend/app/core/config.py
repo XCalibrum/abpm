@@ -8,9 +8,9 @@ import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MIN_KEY_LENGTH = 32
@@ -32,8 +32,11 @@ class Settings(BaseSettings):
     # katalog danych lokalnych (baza SQLite, plik klucza, katalogi robocze uruchomień agentów)
     data_dir: str = "./var"
     public_api_docs: bool = False
-    # logowanie: wyłączone = stub (jeden użytkownik „admin”, ADR-001 D9); włączone = sesje i hasła
+    # logowanie: wyłączone = stub (jeden użytkownik „admin”, ADR-001 D9); włączone = sesje i hasła.
+    # W trybie ``prod`` logowanie jest zawsze włączone (stub dałby każdemu prawa administratora).
     auth_enabled: bool = False
+    # hasło konta ``admin`` przy pierwszym uruchomieniu z logowaniem (brak = losowe w pliku, ``app.first_admin``)
+    admin_password: SecretStr | None = None
     session_hours: int = 12
     login_max_failures: int = 5
     login_lock_minutes: int = 15
@@ -54,8 +57,17 @@ class Settings(BaseSettings):
     outbound_allow_loopback: bool = False
     outbound_deny_cidrs: Annotated[list[str], NoDecode] = []
     outbound_allow_hosts: Annotated[list[str], NoDecode] = []
+    # katalogi serwera, które można podać jako źródło wiedzy „katalog” (puste = tylko administrator, zawsze bez
+    # katalogu danych); po przecinku albo jako lista JSON
+    knowledge_dirs: Annotated[list[str], NoDecode] = []
 
-    @field_validator("cors_origins", "outbound_deny_cidrs", "outbound_allow_hosts", mode="before")
+    @field_validator(
+        "cors_origins",
+        "outbound_deny_cidrs",
+        "outbound_allow_hosts",
+        "knowledge_dirs",
+        mode="before",
+    )
     @classmethod
     def _split_list(cls, v: object) -> object:
         if isinstance(v, str):
@@ -64,6 +76,17 @@ class Settings(BaseSettings):
                 return json.loads(text)
             return [o.strip() for o in text.split(",") if o.strip()]
         return v
+
+    @model_validator(mode="after")
+    def _prod_requires_login(self) -> Self:
+        if self.env == "prod" and not self.auth_enabled:
+            if "auth_enabled" in self.model_fields_set:
+                raise ValueError(
+                    "ABPM_AUTH_ENABLED=false jest niedozwolone przy ABPM_ENV=prod: bez logowania każdy "
+                    "ma prawa administratora."
+                )
+            self.auth_enabled = True
+        return self
 
     @field_validator("secret_key")
     @classmethod

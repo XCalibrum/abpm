@@ -22,7 +22,7 @@ from app.deps import db_session, get_container, page_params
 from modules import agents, settings
 from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
-from modules.runtime import agent_home, metrics
+from modules.runtime import agent_home, metrics, visibility
 from modules.runtime.catalog import page as catalog_page
 from modules.runtime.manager import to_dict
 from modules.runtime.models import ACTIVE, AgentRun, AiCall
@@ -61,12 +61,16 @@ async def list_runs(
     offset: int = 0,
     cursor: str | None = None,
     include_children: bool = False,
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Historia przebiegów (najnowsze pierwsze, klucz ``created_at + id``); ``cursor`` zamiast ``offset``."""
+    """Historia przebiegów (najnowsze pierwsze, klucz ``created_at + id``); ``cursor`` zamiast ``offset``.
+    Widać tylko przebiegi, do których użytkownik ma dostęp (``visibility``)."""
     limit, offset = page_params(limit, offset, 100)
     stmt = select(AgentRun).order_by(AgentRun.created_at.desc(), AgentRun.id.desc())
+    scope = visibility.visible_clause(me)
+    if scope is not None:
+        stmt = stmt.where(scope)
     if not include_children:
         stmt = stmt.where(AgentRun.parent_run_id.is_(None))  # delegacje widać w przebiegu rodzica
     if agent_id:
@@ -352,12 +356,12 @@ async def list_events(
     request: Request,
     after: int = 0,
     limit: int = 100,
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Zdarzenia przebiegu stronicowane po ``seq`` (surowe zdarzenia — widok zaawansowany)."""
     runs = get_container(request).runs
-    await runs.get(s, run_id)
+    await visibility.ensure(s, me, await runs.get(s, run_id))
     limit = max(1, min(limit, 200))
     rows = await runs.events(s, run_id, after=max(0, after), limit=limit + 1)
     page = rows[:limit]
@@ -384,11 +388,11 @@ async def _sub_agent_totals(s: AsyncSession, run_id: str) -> dict[str, Any]:
 async def get_run(
     run_id: str,
     request: Request,
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     runs = get_container(request).runs
-    run = await runs.get(s, run_id)
+    run = await visibility.ensure(s, me, await runs.get(s, run_id))
     events = await runs.events(s, run_id)
     return {
         **to_dict(run),
@@ -399,12 +403,12 @@ async def get_run(
 
 @router.get("/{run_id}/stream")
 async def stream_run(
-    run_id: str, request: Request, _: Principal = Depends(current_user)
+    run_id: str, request: Request, me: Principal = Depends(current_user)
 ) -> StreamingResponse:
     """Server-Sent Events: zapisane zdarzenia, potem na żywo (z deltami tekstu), na końcu `status`."""
     runs = get_container(request).runs
     async with runs.sessionmaker() as s:
-        await runs.get(s, run_id)  # 404 przed otwarciem strumienia
+        await visibility.ensure(s, me, await runs.get(s, run_id))  # 404 przed otwarciem strumienia
 
     async def body() -> AsyncIterator[bytes]:
         async for item in runs.stream(run_id):
@@ -422,9 +426,15 @@ async def stream_run(
 
 @router.post("/{run_id}/cancel", status_code=202)
 async def cancel_run(
-    run_id: str, request: Request, _: Principal = Depends(run_perm)
+    run_id: str,
+    request: Request,
+    me: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, str]:
-    await get_container(request).runs.cancel(run_id)
+    runs = get_container(request).runs
+    await visibility.ensure(s, me, await runs.get(s, run_id), edit=True)
+    await s.commit()  # nie trzymamy transakcji podczas przerywania
+    await runs.cancel(run_id)
     return {"status": "cancelling"}
 
 
@@ -432,11 +442,13 @@ async def cancel_run(
 async def delete_run(
     run_id: str,
     request: Request,
-    _: Principal = Depends(manage),
+    me: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> None:
     """Usuwa wpis historii pracy (z zdarzeniami, delegacjami i artefaktami). Trwającego nie da się usunąć."""
-    run = await get_container(request).runs.get(s, run_id)
+    run = await visibility.ensure(
+        s, me, await get_container(request).runs.get(s, run_id), edit=True
+    )
     if run.status in ACTIVE:
         raise Conflict(
             "runs.active", "Trwającego uruchomienia nie można usunąć. Najpierw je przerwij."

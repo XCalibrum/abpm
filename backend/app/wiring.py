@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from app import graphics, mail_tools
-from app.core import crypto
+from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
@@ -79,6 +79,7 @@ def merge_builtins(
 
 def build_container(settings: Settings) -> Container:
     crypto.configure(settings.resolved_secret_key(), settings.previous_secret_keys())
+    local_dirs.configure(settings.data_dir, settings.knowledge_dirs)
     db = Database(settings.database_url)
     credentials = CredentialStore(db.sessionmaker)
     policy = OutboundPolicy(

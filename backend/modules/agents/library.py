@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import local_dirs
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from modules import audit, mcp_gateway
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
@@ -22,7 +23,7 @@ from modules.agents.spec import (
     ToolRefIn,
 )
 from modules.credentials import Credential
-from modules.identity import Principal, Role, User, access
+from modules.identity import Permission, Principal, Role, User, access
 from modules.identity import library as shared
 from modules.services import Service
 
@@ -378,7 +379,12 @@ async def get_knowledge(s: AsyncSession, item_id: str) -> LibraryKnowledge:
 async def _check_knowledge_access(
     s: AsyncSession, actor: Principal, body: KnowledgeIn, before: LibraryKnowledge | None = None
 ) -> None:
-    """Źródło wiedzy korzysta tylko z poświadczenia i serwera MCP widocznych dla zapisującego."""
+    """Źródło wiedzy korzysta tylko z poświadczenia i serwera MCP widocznych dla zapisującego, a katalog na serwerze
+    tylko z katalogów dozwolonych (``app.core.local_dirs``)."""
+    if body.kind == "dir" and (before is None or before.value.strip() != body.value.strip()):
+        reason = local_dirs.problem(body.value, admin=actor.can(Permission.SETTINGS_MANAGE))
+        if reason:
+            raise ValidationFailed(reason, [Issue("knowledge.dir", reason, "value")])
     await access.ensure_usable(
         s,
         actor,

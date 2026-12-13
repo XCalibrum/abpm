@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app import graphics
 from modules import agents, settings
+from modules.artifacts import router as artifacts_router
 from modules.artifacts import service as artifacts_service
 
 
@@ -65,7 +66,13 @@ async def test_preview_serves_only_images_with_locked_down_headers(
         path = svg if artifact_id == "img" else page
         return path, path.name
 
+    async def visible(
+        s, p, artifact_id
+    ):  # dostęp do przebiegu ma osobny test (engine/test_run_visibility)
+        return None
+
     monkeypatch.setattr(artifacts_service, "file_path", fake_path)
+    monkeypatch.setattr(artifacts_router, "_visible_artifact", visible)
     ok = await client.get("/api/artifacts/img/preview")
     assert ok.status_code == 200 and ok.headers["content-type"].startswith("image/svg+xml")
     assert "sandbox" in ok.headers["content-security-policy"]

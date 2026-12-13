@@ -1,6 +1,7 @@
 # XBPM — uruchomienie w Dockerze (ADR-001): api + frontend (nginx) + postgres.
 #   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
-# Zmienne (w .env): POSTGRES_PASSWORD (wymagane), POSTGRES_USER/DB, ABPM_HTTP_PORT (8180), ABPM_BIND_ADDR (127.0.0.1)
+# Zmienne (w .env): POSTGRES_PASSWORD (wymagane), POSTGRES_USER/DB, ABPM_HTTP_PORT (8180), ABPM_BIND_ADDR (127.0.0.1),
+# ABPM_ADMIN_PASSWORD (hasło konta admin przy pierwszym starcie, bez niego losowe w /data/initial-admin-password.txt)
 # Uwaga: uruchamianie agentów (Claude CLI w kontenerze api) dochodzi w Fazie 2 (A09).
 name: abpm
 
@@ -19,6 +20,8 @@ services:
       # klienta. Dzięki temu limity prób i audyt widzą człowieka, a nie kontener frontend.
       FORWARDED_ALLOW_IPS: "*"
       ABPM_CORS_ORIGINS: http://localhost:${ABPM_HTTP_PORT:-8180}
+      # logowanie jest w produkcji zawsze włączone
+      ABPM_ADMIN_PASSWORD: ${ABPM_ADMIN_PASSWORD:-}
     volumes: [data:/data]
     depends_on:
       postgres: { condition: service_healthy }

@@ -110,15 +110,16 @@ async def test_added_categories_are_assigned_many_per_content(client, container)
 
 
 async def test_document_has_full_path_and_kind_cannot_change(client, container, tmp_path):
-    (tmp_path / "pod").mkdir()
-    (tmp_path / "pod" / "plik z opisem.md").write_text("# Opis\n\nTreść.", encoding="utf-8")
+    docs = tmp_path / "docs"  # obok katalogu danych (tmp_path/var), nie nad nim
+    (docs / "pod").mkdir(parents=True)
+    (docs / "pod" / "plik z opisem.md").write_text("# Opis\n\nTreść.", encoding="utf-8")
     created = await client.post(
-        "/api/knowledge", json={"kind": "dir", "title": "K", "value": str(tmp_path)}
+        "/api/knowledge", json={"kind": "dir", "title": "K", "value": str(docs)}
     )
     kid = created.json()["id"]
     await client.post(f"/api/knowledge/{kid}/check")
     row = (await _documents(client, kid))["items"][0]
-    assert row["location"] == str((tmp_path / "pod" / "plik z opisem.md").resolve())
+    assert row["location"] == str((docs / "pod" / "plik z opisem.md").resolve())
     detail = (await client.get(f"/api/knowledge/{kid}/documents/{row['id']}")).json()
     assert detail["location"] == row["location"]
 

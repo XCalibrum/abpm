@@ -28,6 +28,7 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import local_dirs
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
@@ -703,7 +704,10 @@ class RunManager:
                 cfg["tools"] = ["*"] if whole or not names else names
         if servers:
             config = write_mcp_config(self.data_dir / "run-secrets" / f"{run.id}.json", servers)
-        add_dirs = await agents.knowledge_dirs(s, spec)
+        # katalog danych (klucz, baza, cudze przebiegi) nie trafia do agenta nawet ze starszego źródła wiedzy
+        add_dirs = [
+            d for d in await agents.knowledge_dirs(s, spec) if not local_dirs.touches_data_dir(d)
+        ]
         home_hint = ""
         write_dirs: list[str] = []
         if agent_home.applies(builtin):

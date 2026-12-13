@@ -14,7 +14,8 @@ from app.core.errors import DomainError, NotFound
 from app.deps import db_session, get_container
 from app.wiring import Container
 from modules import processes
-from modules.engine import links, protocol, samples, service
+from modules.engine import links, protocol, samples, service, visibility
+from modules.engine.models import ProcessRun
 from modules.forms import FieldType, Form, FormField
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
@@ -199,6 +200,13 @@ async def start_run(
     return await service.detail(s, run)
 
 
+async def _run(
+    s: AsyncSession, c: Container, p: Principal, run_id: str, *, edit: bool = False
+) -> ProcessRun:
+    """Przebieg, do którego osoba ma dostęp (cudzy = 404, ``visibility``)."""
+    return await visibility.ensure(s, p, await c.engine.get(s, run_id), edit=edit)
+
+
 @router.get("")
 async def list_runs(
     process_id: str | None = None,
@@ -208,7 +216,7 @@ async def list_runs(
     limit: int = 50,
     offset: int = 0,
     since: str = "",
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Strona przebiegów; ``status`` = lista oddzielona przecinkami, ``q`` = fragment nazwy,
@@ -227,6 +235,7 @@ async def list_runs(
         offset=offset,
         repair=repair,
         since=start,
+        viewer=me,
     )
     return {"items": items, "total": total}
 
@@ -243,6 +252,8 @@ async def delete_runs(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Zbiorowe usunięcie zakończonych przebiegów (409, jeśli którykolwiek jeszcze trwa)."""
+    for run_id in dict.fromkeys(body.ids):
+        await _run(s, c, p, run_id, edit=True)
     return {"deleted": await c.engine.delete_runs(s, p, body.ids)}
 
 
@@ -253,28 +264,29 @@ async def delete_run(
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> None:
+    await _run(s, c, p, run_id, edit=True)
     await c.engine.delete_runs(s, p, [run_id])
 
 
 @router.get("/{run_id}")
 async def get_run(
     run_id: str,
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
-    return await service.detail(s, await c.engine.get(s, run_id))
+    return await service.detail(s, await _run(s, c, me, run_id))
 
 
 @router.get("/{run_id}/timeline")
 async def get_timeline(
     run_id: str,
-    _: Principal = Depends(current_user),
+    me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Zdarzenia przebiegu w kolejności wykonania (do odtwarzacza): czasy, runda, wynik i przejście."""
-    return await service.timeline(s, await c.engine.get(s, run_id))
+    return await service.timeline(s, await _run(s, c, me, run_id))
 
 
 class ResumeIn(BaseModel):
@@ -293,6 +305,7 @@ async def resume_run(
 ) -> dict[str, Any]:
     """Wznawia przerwany albo nieudany przebieg od bieżącego kroku (opcjonalnie z poprawionymi danymi)."""
     body = body or ResumeIn()
+    await _run(s, c, p, run_id, edit=True)
     run = await c.engine.resume_run(s, p, run_id, fixes=body.fixes, note=body.note)
     return await service.detail(s, run)
 
@@ -310,6 +323,7 @@ async def discard_run(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Odrzuca przebieg zakończony błędem (kończy się jako anulowany, z powodem)."""
+    await _run(s, c, p, run_id, edit=True)
     run = await c.engine.discard_run(s, p, run_id, (body or DiscardIn()).reason)
     return await service.detail(s, run)
 
@@ -322,6 +336,7 @@ async def retry_run(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Uruchamia ten sam proces jeszcze raz z tymi samymi danymi zdarzenia (np. po błędzie wysyłki)."""
+    await _run(s, c, p, run_id, edit=True)
     run = await c.engine.retry_run(s, p, run_id)
     return await service.detail(s, run)
 
@@ -333,5 +348,6 @@ async def cancel_run(
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
+    await _run(s, c, p, run_id, edit=True)
     run = await c.engine.cancel(s, p, run_id)
     return await service.detail(s, run)

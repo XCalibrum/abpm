@@ -14,6 +14,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 
 import httpx
 
+from app.core import local_dirs
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory, OutboundDenied
 from modules.sources.markdown import html_to_markdown
@@ -160,10 +161,15 @@ class DirConnector:
         self.whole = source.value.strip()[:2000]
         self.notice = ""
 
+    def _allowed(self) -> None:
+        if local_dirs.touches_data_dir(str(self.root)):
+            raise SourceError("Tego katalogu nie można udostępnić, bo zawiera dane XBPM.", "error")
+
     def _inside(self, ref: str) -> Path:
         """Ścieżka względna pozycji. Nic poza katalogiem źródła."""
         if not self.root.is_dir():
             raise SourceError("Katalog nie istnieje na serwerze.", "gone")
+        self._allowed()
         root = self.root.resolve()
         path = (root / ref).resolve()
         if not path.is_relative_to(root):
@@ -202,6 +208,7 @@ class DirConnector:
     def _files(self, ref: str) -> list[DocRef]:
         if not self.root.is_dir():
             raise SourceError("Katalog nie istnieje na serwerze.", "gone")
+        self._allowed()
         root = self.root.resolve()
         start = root if ref == self.whole else self._inside(ref)
         if not start.exists():
@@ -232,6 +239,7 @@ class DirConnector:
         return await asyncio.to_thread(self._files, ref)
 
     async def fetch(self, ref: DocRef) -> Document:
+        self._allowed()
         root = self.root.resolve()
         path = (root / ref.external_id).resolve()
         if not path.is_relative_to(root):

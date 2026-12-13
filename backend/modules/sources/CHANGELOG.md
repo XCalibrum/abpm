@@ -1,5 +1,8 @@
 # CHANGELOG: A27 sources
 
+## 0.11.0 (2026-12-13)
+- Konektor katalogu odmawia pracy na katalogu, który dotyka katalogu danych XBPM (także dla źródeł zapisanych wcześniej).
+
 ## 0.10.0
 
 - Usunięty konektor REST Confluence i ustawienia `flavor` oraz `include_restricted`. Ustawienia wiedzy są uniwersalne: adres (zwykła strona) albo serwer MCP. Stare wartości w konfiguracji są pomijane przy odczycie.

@@ -1,5 +1,8 @@
 # CHANGELOG — A17 artifacts
 
+## 0.3.0 (2026-12-13)
+- Lista, pobranie i podgląd plików wyniku sprawdzają dostęp do przebiegu agenta (cudzy = 404).
+
 ## 0.2.0 (2026-12-09)
 - `GET /api/artifacts/{id}/preview`: obraz z wyniku agenta do wstawienia jako `<img>` (SVG, PNG, JPG, GIF, WebP) z nagłówkami CSP `sandbox` i `nosniff`. Pobieranie zostaje zawsze jako załącznik.
 

@@ -28,6 +28,8 @@ manage_users = require(Permission.USER_MANAGE)
 log = logging.getLogger("abpm.identity")
 #: publiczne trasy linku do hasła: (limit, okno w sekundach) na adres IP
 _LIMITS = {"link": (30, 60.0), "forgot": (5, 600.0)}
+#: nieudane logowania z jednego adresu IP (zgadywanie haseł wielu kont naraz): (limit, okno w sekundach)
+IP_FAILURES = (50, 600.0)
 
 
 def _me(p: Principal, auth_enabled: bool) -> dict[str, Any]:
@@ -140,12 +142,21 @@ async def login(
     body: LoginIn, request: Request, response: Response, s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     settings = get_container(request).settings
+    ip_key = f"ip:{client_ip(request) or '?'}"
+    if _throttle(request).blocked(ip_key, *IP_FAILURES):
+        raise DomainError(
+            "auth.locked",
+            "Za dużo nieudanych logowań z tego adresu. Spróbuj za kilka minut.",
+            status_code=429,
+        )
     try:
         if body.domain:
             token, user = await _domain_login(request, s, body)
         else:
             token, user = await sessions.login(s, settings, body.username, body.password)
     except DomainError as exc:
+        if exc.code == "auth.required":
+            _throttle(request).failure(ip_key, IP_FAILURES[1])
         audit.record(
             s,
             action="user.login_failed",

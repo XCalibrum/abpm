@@ -13,12 +13,13 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
-from app import seed_dev
+from app import first_admin, seed_dev
 from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
 from app.api.update import router as update_router
 from app.core.config import Settings, get_settings
+from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
 from app.core.nulguard import NulGuardMiddleware
 from app.version import VERSION
@@ -35,6 +36,7 @@ from modules.files.router import icons_router
 from modules.files.router import router as files_router
 from modules.human.router import results_router as human_results_router
 from modules.human.router import router as human_router
+from modules.identity.deps import COOKIE
 from modules.identity.router import router as identity_router
 from modules.knowledge.router import router as knowledge_router
 from modules.mcp_gateway.router import router as mcp_router
@@ -58,7 +60,12 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 }
+#: tylko w produkcji (za TLS): przeglądarka przez rok nie zejdzie na HTTP
+HSTS = "max-age=31536000"
 
 
 def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
@@ -78,6 +85,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if settings.node_role == "primary":
             if settings.auth_enabled and settings.env == "dev":
                 await seed_dev.seed(c.db.sessionmaker)  # konta z .secret/logowanie.md (jeśli jest)
+            if settings.auth_enabled:
+                await first_admin.ensure(c.db.sessionmaker, settings)
             # uruchomienia sprzed restartu nie mają już procesu; zegar budzi przebiegi po czasie oczekiwania
             await start_background(app.state)
         try:
@@ -99,6 +108,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     )
     install_error_handlers(app)
     app.add_middleware(NulGuardMiddleware)
+    app.add_middleware(CsrfGuardMiddleware, cookie=COOKIE, trusted_origins=settings.cors_origins)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -116,6 +126,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if not request.url.path.startswith(f"{API_PREFIX}/docs"):
             for k, v in SECURITY_HEADERS.items():
                 response.headers.setdefault(k, v)
+        if settings.env == "prod":
+            response.headers.setdefault("Strict-Transport-Security", HSTS)
         return response
 
     for r in (

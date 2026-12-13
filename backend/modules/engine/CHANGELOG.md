@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.40.0 (2026-12-13)
+- Dostęp do przebiegów procesów (OWASP API1): lista, szczegóły, oś czasu, przerwanie, wznowienie, odrzucenie, ponowienie i usunięcie tylko dla osoby, która przebieg uruchomiła, właściciela procesu i administratora (audytor tylko czyta). Cudzy przebieg = 404 (`visibility.py`, test `test_run_visibility.py`).
+
 ## 0.39.0 — 2026-12-09
 - Procesy uruchomione z rekordem: tabela `process_run_records` (parametr `record`, rekord dołączony przy starcie, rekord założony albo zmieniony przez krok „Zapis do obiektu”) z migawką danych rekordu z chwili powiązania (poufne zamaskowane). `GET /api/process-runs/by-record` (lista powiązana w widoku rekordu) i narzędzie MCP `record_runs` dla agentów z danymi z XBPM.
 

@@ -3,6 +3,7 @@
 ## 0.17.0 (2026-12-13)
 - Ekran logowania: tło to realistyczne morze na canvasie (`OceanBackdrop.tsx`, rysunek w `shared/ocean.ts`): nad wodą niebo ze słońcem i statki na horyzoncie (kontenerowiec, kuter, jacht), pod wodą promienie światła, zawiesina, dno i ławice ryb. Strona domenowa płynnie przechodzi w zmierzch. Przy ograniczonym ruchu jedna nieruchoma klatka, w ukrytej karcie animacja stoi.
 - Zostają: wrak z ośmiornicą na maszcie, flagi na pola, ster, tablica XBPM z logo i tonące statki po błędnym haśle. Ryby są nadal klikalne: kliknięta ryba i najbliższe uciekają w drugą stronę (kursor zmienia się w rączkę). Zastąpiły one rybki, rekiny i wieloryby z SVG (`LoginFish`, usunięte).
+- Ośmiornica na logowaniu jest realistyczna (`realistic`: ceglasta skóra z łatami, złote oko z poziomą źrenicą i powieką, bez ust), a płaska wyspa pod statkiem to kawałek dna morskiego rozmyty na brzegach, z kamieniami i muszlą. Ośmiornica zapisu w rogu zostaje kreskówkowa.
 
 ## 0.16.0 (2026-12-09)
 - Ośmiornica zapisu w lewym dolnym rogu: skacze podczas zapisu w tle, dymek pokazuje „Zapisuję…”, „Zapisane!” albo przyczynę błędu (każde żądanie zmieniające dane, także z przycisku Zapisz).

@@ -257,7 +257,7 @@ export function waterlineY(x: number, y: number, time: number): number {
 }
 
 /** Toń pod powierzchnią: kolor głębi, promienie światła, refleksy tuż pod lustrem wody i ciemne dno. */
-export function drawUnderwater(ctx: CanvasRenderingContext2D, w: number, top: number, h: number, p: OceanPalette, time: number): void {
+export function drawUnderwater(ctx: CanvasRenderingContext2D, w: number, top: number, h: number, p: OceanPalette, time: number, rise = 0): void {
   const deep = ctx.createLinearGradient(0, top - 10, 0, h);
   deep.addColorStop(0, p.deepTop);
   deep.addColorStop(0.45, p.deepMid);
@@ -305,11 +305,11 @@ export function drawUnderwater(ctx: CanvasRenderingContext2D, w: number, top: nu
     ctx.stroke();
   }
   // dno: dwa plany skał i wodorostów, prawie w ciemności
-  seabed(ctx, w, h, time, mixHex(p.deepBottom, p.deepMid, 0.35), 0.9, 0);
-  seabed(ctx, w, h, time, p.deepBottom, 1, 5);
+  seabed(ctx, w, h - rise, time, mixHex(p.deepBottom, p.deepMid, 0.35), 0.9, 0, h);
+  seabed(ctx, w, h - rise * 0.55, time, p.deepBottom, 1, 5, h);
 }
 
-function seabed(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, color: string, scale: number, seed: number): void {
+function seabed(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, color: string, scale: number, seed: number, bottom = h): void {
   const base = h - (seed ? 16 : 38) * scale;
   // łagodne pagórki piasku i skał (krzywe przez środki odcinków)
   const pts: [number, number][] = [];
@@ -320,14 +320,14 @@ function seabed(ctx: CanvasRenderingContext2D, w: number, h: number, time: numbe
   }
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-60, h);
+  ctx.moveTo(-60, bottom);
   ctx.lineTo(pts[0]![0], pts[0]![1]);
   for (let i = 1; i < pts.length - 1; i += 1) {
     const [x, y] = pts[i]!;
     const [nx, ny] = pts[i + 1]!;
     ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
   }
-  ctx.lineTo(w + 120, h);
+  ctx.lineTo(w + 120, bottom);
   ctx.closePath();
   ctx.fill();
   // wodorosty: zwężające się, falujące liście w kępach

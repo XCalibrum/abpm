@@ -96,7 +96,7 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
       ctx.restore();
       ctx.save();
       ctx.clip(below);
-      drawUnderwater(ctx, w, line, h, p, time);
+      drawUnderwater(ctx, w, line, h, p, time, h * 0.09);
       for (const s of ships) {
         if (!s.v.near) continue;
         ctx.globalAlpha = 0.5;

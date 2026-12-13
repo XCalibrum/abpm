@@ -99,9 +99,19 @@ function Hull({ name, domain }: { name: string; domain?: string }) {
           <stop offset="1" style={{ stopColor: "var(--ship-wood-deep)" }} />
         </linearGradient>
         <linearGradient id={`${id}-sand`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#e9d3a2" />
-          <stop offset="1" stopColor="#c7a56b" />
+          <stop offset="0" stopColor="#8f8466" />
+          <stop offset="0.5" stopColor="#5d594b" />
+          <stop offset="1" stopColor="#2a3436" />
         </linearGradient>
+        <linearGradient id={`${id}-fadex`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#000" />
+          <stop offset="0.14" stopColor="#fff" />
+          <stop offset="0.86" stopColor="#fff" />
+          <stop offset="1" stopColor="#000" />
+        </linearGradient>
+        <mask id={`${id}-fade`} maskUnits="userSpaceOnUse" x="-150" y="150" width="652" height="80">
+          <rect x="-150" y="150" width="652" height="80" fill={`url(#${id}-fadex)`} />
+        </mask>
       </defs>
       <path className="login-weed" d="M 30 196 C 20 170, 40 150, 26 120 C 18 104, 30 92, 28 80" />
       <path className="login-weed" style={{ animationDelay: "-1.4s" }} d="M 330 196 C 342 166, 322 146, 336 116 C 344 100, 334 90, 338 76" />
@@ -126,11 +136,16 @@ function Hull({ name, domain }: { name: string; domain?: string }) {
         </g>
       ))}
       {!domain && <path d="M 116 166 L 124 150 L 118 142 L 130 132 L 126 170 Z" fill="#1d1009" />}
-      <path d="M -110 206 C -40 196, 10 172, 70 176 C 120 180, 140 172, 176 174 S 290 166, 340 176 C 390 184, 430 200, 462 206 L 462 212 L -110 212 Z" fill={`url(#${id}-sand)`} />
-      <g style={{ fill: "var(--ship-brass)" }} opacity={0.85}>
-        <circle cx={150} cy={186} r={3} />
-        <circle cx={158} cy={190} r={2.5} />
-        <circle cx={144} cy={192} r={2} />
+      <path d="M -150 214 C -70 196, -10 176, 70 178 C 120 180, 140 170, 176 172 S 290 166, 350 176 C 410 186, 470 204, 502 214 L 502 220 L -150 220 Z" fill={`url(#${id}-sand)`} mask={`url(#${id}-fade)`} />
+      <g mask={`url(#${id}-fade)`}>
+        <path d="M 40 190 C 90 180, 150 184, 190 190" fill="none" stroke="#2c2a22" strokeWidth={1.6} opacity={0.5} />
+        <path d="M 170 198 C 220 190, 280 192, 330 199" fill="none" stroke="#2c2a22" strokeWidth={1.4} opacity={0.4} />
+        <ellipse cx={86} cy={190} rx={9} ry={4.2} fill="#58656b" />
+        <ellipse cx={84} cy={188.6} rx={5} ry={2} fill="#8b979c" />
+        <ellipse cx={300} cy={188} rx={13} ry={5.5} fill="#4c5a60" />
+        <ellipse cx={297} cy={186} rx={7} ry={2.4} fill="#7a878c" />
+        <ellipse cx={320} cy={192} rx={5} ry={2.6} fill="#66757a" />
+        <path d="M 142 190 C 146 183, 156 183, 160 190 C 152 188, 148 188, 142 190 Z" fill="#d8c3a4" opacity={0.85} />
       </g>
     </svg>
   );
@@ -224,7 +239,7 @@ function LoginScene({ domain, expired, canReset }: { domain?: string; expired: b
       >
         <div aria-hidden className="login-mast" />
         <div aria-hidden className="login-yard" />
-        <LoginOctopus mood={mood} className="absolute left-0 top-0 z-20 w-48" />
+        <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 z-20 w-48" />
         <div className={cn("relative z-10 space-y-3 pl-[104px] pt-[112px]", oops && "login-shake")}>
           <div className="login-paper login-flag">
             <InputField label={t(domain ? "auth.username" : "auth.username_or_email")} value={username} onChange={setUsername} autoComplete="username" required />

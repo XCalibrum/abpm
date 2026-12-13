@@ -62,6 +62,26 @@ export function octopusPalette(hue: number) {
   };
 }
 
+/** Skóra prawdziwej ośmiornicy: przygaszona ceglasta czerwień z brązem, jaśniejszy spód macek, kremowe przyssawki. */
+export function realisticPalette() {
+  return {
+    bodyTop: "hsl(17, 46%, 52%)",
+    bodyBottom: "hsl(10, 42%, 28%)",
+    armTop: "hsl(14, 44%, 46%)",
+    armBottom: "hsl(8, 40%, 24%)",
+    cheek: "hsl(10, 40%, 34%)",
+    hand: "hsl(14, 44%, 42%)",
+    sucker: "hsl(28, 38%, 82%)",
+    spot: "hsl(8, 44%, 18%)",
+  };
+}
+
+/** Ciemne i jasne łaty na skórze (x, y, promień, jasna?). Rozrzucone nieregularnie, jak chromatofory. */
+const MOTTLES = [
+  [96, 24, 7, false], [118, 18, 5, true], [138, 26, 8, false], [152, 46, 6, true], [90, 44, 6, true], [104, 38, 4, false],
+  [128, 40, 5, false], [146, 66, 5, false], [86, 66, 4, false], [116, 30, 3, true], [160, 62, 3, true], [80, 54, 3, false],
+] as const;
+
 /**
  * Ośmiornica ekranu logowania: oczy podążają za kursorem, przy polu loginu patrzy w dół, przy haśle zasłania
  * oczy mackami, po błędzie kręci głową, w trakcie logowania podskakuje. Kolor zmienia się z każdym
@@ -70,7 +90,7 @@ export function octopusPalette(hue: number) {
  * Interakcje: kliknięcie w głowę = machanie którąś macką na powitanie (po kolei, wszystkie sześć);
  * kliknięcie w mackę = chowa ją za siebie i się uśmiecha, a po chwili wstydliwie wypuszcza z powrotem.
  */
-export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMood; className?: string; hue?: number }) {
+export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
@@ -79,7 +99,7 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
   const [waving, setWaving] = useState<number | null>(null);
   const waveSeq = useRef(0);
   const timers = useRef<number[]>([]);
-  const c = octopusPalette(hue);
+  const c = realistic ? realisticPalette() : octopusPalette(hue);
   // Osobne identyfikatory gradientów: na ekranie bywają dwie ośmiornice (konto lokalne i domenowe), każda w swoim kolorze.
   const id = useId().replace(/:/g, "");
 
@@ -120,6 +140,8 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
   const eye = mood === "look-down" ? { x: 0, y: 3.8 } : mood === "happy" ? { x: 0, y: -1 } : look;
   // Uśmiech, dopóki choć jedna maczuga chowa się za głową.
   const smiling = armPhases.some((p) => p !== "idle");
+  // realistyczna: bez ust, nastrój widać w powiece (opada przy radości i zawstydzeniu)
+  const lid = smiling || mood === "happy" ? 6 : mood === "oops" ? -2 : mood === "look-down" ? 2 : 0;
 
   const suckers = (d: string) => (
     <g fill={c.sucker} stroke={c.spot} strokeWidth={0.6}>
@@ -146,6 +168,13 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
           <stop offset="0" stopColor={c.armTop} />
           <stop offset="1" stopColor={c.armBottom} />
         </linearGradient>
+        {realistic && (
+          <radialGradient id={`${id}-iris`} cx="0.5" cy="0.45" r="0.6">
+            <stop offset="0" stopColor="#f3d27a" />
+            <stop offset="0.7" stopColor="#c98a2c" />
+            <stop offset="1" stopColor="#6e3f12" />
+          </radialGradient>
+        )}
         <radialGradient id={`${id}-shine`} cx="0.35" cy="0.25" r="0.5">
           <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
@@ -171,8 +200,15 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
         })}
         <g className="login-octo-head login-octo-clickable" onClick={waveHello}>
           <path d={HEAD} fill={`url(#${id}-body)`} stroke={c.spot} strokeOpacity={0.35} strokeWidth={1} />
+          {realistic && (
+            <g>
+              {MOTTLES.map(([x, y, r, light]) => (
+                <ellipse key={`${x}-${y}`} cx={x} cy={y} rx={r * 1.25} ry={r * 0.8} transform={`rotate(${(x * 7) % 60 - 30} ${x} ${y})`} fill={light ? "hsl(24, 50%, 70%)" : c.spot} opacity={light ? 0.28 : 0.34} />
+              ))}
+            </g>
+          )}
           <g fill={c.spot}>
-            {SPOTS.map(([x, y, r]) => (
+            {(realistic ? [] : SPOTS).map(([x, y, r]) => (
               <g key={`${x}-${y}`}>
                 <circle cx={x} cy={y} r={r} opacity={0.28} />
                 <circle cx={x - r * 0.25} cy={y - r * 0.25} r={r * 0.5} fill="#fff" opacity={0.3} />
@@ -180,9 +216,25 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
             ))}
           </g>
           <path d={HEAD} fill={`url(#${id}-shine)`} />
-          <ellipse cx={92} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />
-          <ellipse cx={148} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />
-          <g className="login-octo-eyes">
+          {!realistic && <ellipse cx={92} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
+          {!realistic && <ellipse cx={148} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
+          {realistic && (
+            <g className="login-octo-eyes">
+              {[104, 136].map((cx) => (
+                <g key={cx}>
+                  <ellipse cx={cx} cy={64} rx={13} ry={11.5} fill={c.bodyBottom} opacity={0.55} />
+                  <ellipse cx={cx} cy={64} rx={11} ry={10} fill={`url(#${id}-iris)`} />
+                  <g style={{ transform: `translate(${eye.x}px, ${eye.y * 0.6}px)`, transition: "transform 120ms ease-out" }}>
+                    <rect x={cx - 8.5} y={61.4} width={17} height={5.2} rx={2.6} fill="#120a05" />
+                    <circle cx={cx + 3} cy={60.5} r={1.8} fill="#fff" opacity={0.85} />
+                  </g>
+                  <path d={`M ${cx - 13.5} 64 C ${cx - 11} ${47.5 + lid}, ${cx + 11} ${47.5 + lid}, ${cx + 13.5} 64 L ${cx + 13.5} 50 L ${cx - 13.5} 50 Z`} fill={c.bodyTop} style={{ transition: "d 200ms" }} />
+                  <path d={`M ${cx - 12} ${64 - (11 - lid) * 0.6} C ${cx - 8} ${49 + lid}, ${cx + 8} ${49 + lid}, ${cx + 12} ${64 - (11 - lid) * 0.6}`} fill="none" stroke={c.spot} strokeOpacity={0.5} strokeWidth={1.2} />
+                </g>
+              ))}
+            </g>
+          )}
+          <g className="login-octo-eyes" display={realistic ? "none" : undefined}>
             <ellipse cx={104} cy={64} rx={11} ry={12} fill="#fff" />
             <ellipse cx={136} cy={64} rx={11} ry={12} fill="#fff" />
             <g style={{ transform: `translate(${eye.x}px, ${eye.y}px)`, transition: "transform 120ms ease-out" }}>
@@ -192,7 +244,7 @@ export function LoginOctopus({ mood, className, hue: fixedHue }: { mood: OctoMoo
               <circle cx={138.5} cy={62.5} r={2} fill="#fff" />
             </g>
           </g>
-          {smiling || mood === "happy" ? (
+          {realistic ? null : smiling || mood === "happy" ? (
             <path d="M 110 84 Q 120 96, 130 84 Z" fill="#1b1b2f" stroke="#1b1b2f" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
           ) : mood === "oops" ? (
             <ellipse cx={120} cy={88} rx={4} ry={5} fill="#1b1b2f" />

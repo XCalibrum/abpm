@@ -166,7 +166,12 @@ export function ObjectDataPage() {
   const refs = data?.refs ?? {};
   const summary = describeFilter(pruneFilter(filter), (k) => all.find((f) => f.key === k)?.label ?? k, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "" });
   const selection = useSelection(`${objectId}?${query}`);
-  const columns = fields.map((field, i) => (i === linkAt ? { field, to: (r: RecordItem) => recordPath(objectId, r.id) } : { field }));
+  // pierwsza kolumna otwiera rekord, kolumny „Odwołanie” prowadzą do wskazanego rekordu
+  const columns = fields.map((field, i) => {
+    if (i === linkAt) return { field, to: (r: RecordItem) => recordPath(objectId, r.id) };
+    const target = field.type === "reference" ? field.ref_object : "";
+    return target ? { field, to: (r: RecordItem) => (r.data[field.key] ? recordPath(target, String(r.data[field.key])) : null) } : { field };
+  });
   const name = (r: RecordItem) => (linkAt >= 0 ? displayValue(fields[linkAt], r.data[fields[linkAt]!.key], refs[fields[linkAt]!.key]) : "") || "…";
   return (
     <Page

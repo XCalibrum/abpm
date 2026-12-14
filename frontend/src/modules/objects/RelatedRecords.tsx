@@ -2,7 +2,7 @@
 /** Listy powiązane pod rekordem: rekordy podrzędne w wybranych kolumnach, z zaznaczaniem i uruchamianiem procesów. */
 import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, LinkButton, RelatedList } from "@/modules/design_system";
+import { Alert, Button, Card, LinkButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { displayValue } from "./ObjectsPage";
@@ -94,34 +94,5 @@ export function RelatedRecords({ objectId, recordId }: { objectId: string; recor
         {t("obj.related.new")}
       </LinkButton>
     </div>
-  );
-}
-
-/** Listy powiązane obiektu w edytorze: także wtedy, gdy obiekt nie ma jeszcze rekordów. */
-export function RelatedListsCard({ objectId }: { objectId: string }) {
-  const t = useT();
-  const [lists, setLists] = useState<RelatedListDef[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ items?: RelatedListDef[] }>(`/objects/${objectId}/related-lists`).then(
-      (r) => setLists(r.items ?? []),
-      (e: unknown) => setError(humanMessage(e)),
-    );
-  }, [objectId]);
-  return (
-    <>
-      {error && <Alert>{error}</Alert>}
-      <RelatedList
-        label={t("obj.related.title")}
-        items={lists.map((v) => ({ id: v.id, name: v.name, to: `/config/objects/${objectId}/related/${v.id}`, detail: v.child_name }))}
-        detailLabel={t("obj.related.source")}
-        empty={t("obj.related.empty")}
-        actions={
-          <LinkButton to={`/config/objects/${objectId}/related/new`} variant="ghost" aria-label={t("obj.related.new")} title={t("obj.related.new")}>
-            <Plus size={14} aria-hidden />
-          </LinkButton>
-        }
-      />
-    </>
   );
 }

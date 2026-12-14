@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
@@ -83,6 +83,8 @@ export interface RecordMode {
   detail?: (field: FormField) => ReactNode;
   /** pokazuj klucze opcji (tylko do odczytu) */
   showKeys?: boolean;
+  /** listy powiązane: element palety „Dane” i bloczki pod sekcjami (`disabledHint` = dlaczego jeszcze nie można dodać) */
+  related?: { onAdd: () => void; disabledHint?: string; blocks: ReactNode };
 }
 
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -90,7 +92,7 @@ const DATE_INPUT = { date: "date", datetime: "datetime-local", time: "time" } as
 const ICON_BTN = "grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-text";
 
 type Sel = { kind: "field"; pos: Pos } | { kind: "section"; s: number } | null;
-type Drag = { kind: "new"; type: FieldType } | { kind: "move"; from: Pos } | { kind: "new-section" } | { kind: "section"; from: number } | null;
+type Drag = { kind: "new"; type: FieldType } | { kind: "move"; from: Pos } | { kind: "new-section" } | { kind: "section"; from: number } | { kind: "related" } | null;
 type FieldDrag = Extract<Drag, { kind: "new" | "move" }>;
 const isFieldDrag = (d: Drag): d is FieldDrag => d?.kind === "new" || d?.kind === "move";
 const isSectionDrag = (d: Drag) => d?.kind === "new-section" || d?.kind === "section";
@@ -582,6 +584,16 @@ export function FormBuilder({
       </button>
     </li>
   );
+  const related = record?.related;
+  const relatedItem = related && (
+    <li draggable={!related.disabledHint} data-palette="related" onDragStart={() => setDrag({ kind: "related" })} onDragEnd={() => setDrag(null)} className={cn("flex items-center rounded-lg border border-border bg-raised", !related.disabledHint && "cursor-grab active:cursor-grabbing")}>
+      <button type="button" disabled={!!related.disabledHint} aria-label={t("form.add", { type: t("form.type.related") })} onClick={related.onAdd} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface disabled:opacity-50">
+        <ListTree size={15} aria-hidden className="shrink-0 text-accent" />
+        {t("form.type.related")}
+      </button>
+      {related.disabledHint && <InfoTip text={related.disabledHint} label={`${t("info.more")}: ${t("form.type.related")}`} />}
+    </li>
+  );
   const palette = (
     <Card title={t("form.palette")}>
       <nav aria-label={t("form.palette")} className="space-y-4">
@@ -605,6 +617,7 @@ export function FormBuilder({
                   </li>
                 );
               })}
+              {g.id === "data" && relatedItem}
             </ul>
           </section>
         ))}
@@ -962,6 +975,18 @@ export function FormBuilder({
             );
           })}
           {sectionDrop(form.sections.length)}
+          {related?.blocks}
+          {drag?.kind === "related" && (
+            <DropZone
+              tall
+              active
+              onDrop={() => {
+                setDrag(null);
+                related?.onAdd();
+              }}
+              label={t("form.drop_here")}
+            />
+          )}
         </div>
       )}
     </Card>

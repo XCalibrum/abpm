@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## 0.16.0 — 2026-12-14
+- Listę powiązaną dodaje się w kreatorze obiektu z palety „Dane” (element „Lista powiązana”), ustawienia w oknie, bloczki pod sekcjami. Osobnej karty pod kreatorem już nie ma.
+- Lista rekordów: kolumny „Odwołanie” są odnośnikami do wskazanego rekordu.
+
 ## 0.15.0 — 2026-12-14
 - Listy powiązane pod rekordem i w edytorze obiektu, z podwidokiem konfiguracji (`/config/objects/:id/related/:listId`).
 - Zaznaczanie wielu rekordów (lista obiektu i listy powiązane) i „Uruchom proces” dla zaznaczonych.

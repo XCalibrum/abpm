@@ -75,4 +75,52 @@ describe("Listy powiązane", () => {
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Zamówienie", child_object_id: "o2", field: "klient", columns: [{ field: "numer", link: true }], run_action: true }),
     );
   });
+
+  it("kreator obiektu: „Lista powiązana” z palety Dane dodaje listę w oknie, a bloczek pozwala ją usunąć", async () => {
+    let lists: unknown[] = [];
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o1": () => ({ json: PARENT }),
+      "GET /objects/o1/related-candidates": () => ({ json: { items: [{ object_id: "o2", object_name: "Zamówienie", field: "klient", field_label: "Klient", fields: CHILD_FIELDS }] } }),
+      "GET /objects/o1/related-lists": () => ({ json: { items: lists } }),
+      "POST /objects/o1/related-lists": () => {
+        lists = [LIST];
+        return { status: 201, json: LIST };
+      },
+      "DELETE /objects/o1/related-lists/l1": () => {
+        lists = [];
+        return { status: 204 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/objects/o1" });
+    const palette = await screen.findByRole("region", { name: "Dane" });
+    await user.click(within(palette).getByRole("button", { name: "Dodaj pole: Lista powiązana" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Obiekt podrzędny" }));
+    await user.click(await screen.findByRole("radio", { name: "Zamówienie (pole Klient)" }));
+    await user.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+
+    const block = await screen.findByRole("region", { name: "Listy powiązane" });
+    expect(block).toHaveTextContent("Zamówienia");
+    // okno nie zapisuje samego obiektu
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(within(block).getByRole("button", { name: "Usuń listę: Zamówienia" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Listy powiązane" })).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+
+  it("lista wszystkich rekordów: kolumna „Odwołanie” prowadzi do wskazanego rekordu", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects/o2": () => ({ json: { id: "o2", name: "Zamówienie", fields: CHILD_FIELDS } }),
+      "GET /objects/o2/views": () => ({ json: { items: [] } }),
+      "GET /objects/o2/records": () => ({ json: RECORDS }),
+    });
+    renderApp(<App />, { route: "/config/objects/o2/data" });
+    const table = await screen.findByRole("table", { name: "Zamówienie" });
+    expect(within(table).getByRole("link", { name: "Z/1" })).toHaveAttribute("href", "/config/objects/o2/data/z1");
+    expect(within(table).getAllByRole("link", { name: "Acme" })[0]).toHaveAttribute("href", "/config/objects/o1/data/r1");
+  });
 });

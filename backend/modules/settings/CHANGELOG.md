@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.13.0 — 2026-12-14
+- `triggers.bridge_enabled` i `triggers.bridge_url`: most dla wyzwalaczy z internetu (karta w zakładce Procesy).
+
 ## 0.13.0 (2026-12-09)
 - Rodzaj ustawienia `longtext` (do 4000 znaków) i ustawienie `agents.graphics_style` ze stylem grafik i wykresów.
 

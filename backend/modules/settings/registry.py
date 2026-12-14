@@ -127,6 +127,11 @@ PROCESS_MODEL = "processes.system_model"
 #: „Dane z XBPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
 EMBEDDING_MODEL = "objects.embedding_model"
 
+#: most (aplikacja ``bridge``) dla wyzwalaczy z internetu: czy jest uruchomiony i pod jakim adresem publicznym
+#: (pusty = ``ABPM_BRIDGE_PUBLIC_URL``)
+BRIDGE_ENABLED = "triggers.bridge_enabled"
+BRIDGE_URL = "triggers.bridge_url"
+
 #: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, API zgodne z OpenAI
 RUNTIMES = ("claude-cli", "copilot-cli", "openai-compatible")
 
@@ -184,6 +189,8 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
         SettingDef(EMBEDDING_MODEL, "text", ""),
+        SettingDef(BRIDGE_ENABLED, "bool", False),
+        SettingDef(BRIDGE_URL, "url", ""),
     )
 }
 

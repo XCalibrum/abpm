@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import identity, mcp_gateway, triggers
+from modules import identity, mcp_gateway, settings, triggers
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
 from modules.credentials import Credential
 
@@ -55,6 +55,14 @@ async def _owned(s: AsyncSession, actor: identity.Principal, service_id: str) ->
     identity.access.ensure_edit(actor, svc, "usługa wyzwalająca")
 
 
+async def _need_bridge(s: AsyncSession) -> None:
+    if not await settings.get_value(s, settings.BRIDGE_ENABLED):
+        raise DomainError(
+            "builder.bridge_off",
+            "Most (bridge) jest wyłączony. Poproś człowieka o włączenie go w Ustawieniach, zakładka Procesy.",
+        )
+
+
 def trigger_tools(
     sessionmaker: async_sessionmaker[AsyncSession],
 ) -> dict[str, mcp_gateway.BuiltinTool]:
@@ -83,6 +91,8 @@ def trigger_tools(
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
             try:
+                if config.get("external"):
+                    await _need_bridge(s)
                 await identity.access.ensure_usable(
                     s, actor, Credential, triggers.credential_ids(config), "config.credential_id"
                 )
@@ -141,6 +151,8 @@ def trigger_tools(
             await ensure_quota(s, grant)
             try:
                 await _owned(s, actor, service_id)
+                if external:
+                    await _need_bridge(s)
                 svc = await triggers.set_external(s, service_id, external)
             except DomainError as exc:
                 await s.rollback()

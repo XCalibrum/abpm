@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.19.0 — 2026-12-14
+- Most włącza się w Ustawieniach. Wyłączony: `/api/bridge/…` odpowiada 404, UI nie pokazuje opcji „z zewnątrz” (`GET /trigger-services/bridge`). Adres z Ustawień ma pierwszeństwo przed `ABPM_BRIDGE_PUBLIC_URL`.
+
 ## 0.18.0 — 2026-12-14
 - Dostępność z zewnątrz przez most (`bridge/`): `config.external` dla webhooka i SOAP, `set_external`. Ścieżki `/api/bridge/…` (hooks, soap, oauth/token, oauth/jwks) wpuszczają tylko takie usługi. Adres mostu z `ABPM_BRIDGE_PUBLIC_URL` (`public_base` w odpowiedziach z adresem).
 

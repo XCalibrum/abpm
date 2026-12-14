@@ -1,7 +1,7 @@
 {
   "id": "A19",
   "name": "triggers",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "status": "DONE",
   "source": "nowy (webhook jak w xbpm „web-to-process”, Kafka przez aiokafka; harmonogram w bazie)",
   "provides": [
@@ -9,7 +9,7 @@
     "encje `TriggerService` (Owned), `TriggerEvent`, `ScheduleState`, `OAuthKey`, `OAuthClient`; `credential_usage` (port A06); `modules.triggers.cron.next_run`",
     "API: GET/POST /api/trigger-services, GET/PUT/DELETE /api/trigger-services/{id}, POST …/token, POST …/check-auth, GET/POST/DELETE …/clients, POST /oauth/rotate-key, GET …/events (filtr status), POST …/events/{eid}/replay, POST …/events/replay, POST …/run-now (harmonogram), GET /trigger-services/cron-preview (service.manage); publiczne GET (potwierdzenie adresu) i POST /api/hooks/{token}, POST /api/soap/{token} (koperta SOAP 1.1/1.2), POST /api/oauth/token, GET /api/oauth/jwks. Te same pod /api/bridge/… dla mostu (tylko usługi z `config.external`)"
   ],
-  "requires": ["A03", "A04", "A06", "A07", "A14", "A15", "A25", "core (db, errors)"],
+  "requires": ["A03", "A04", "A05", "A06", "A07", "A14", "A15", "A25", "core (db, errors)"],
   "api_requires": ["A03 (deps: require)"],
   "tests": "pytest modules/triggers"
 }

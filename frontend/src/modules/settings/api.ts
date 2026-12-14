@@ -44,6 +44,8 @@ export const KEYS = {
   resultsAiDigest: "results.ai_digest",
   repairAgent: "repair.agent_id",
   embeddingModel: "objects.embedding_model",
+  bridgeEnabled: "triggers.bridge_enabled",
+  bridgeUrl: "triggers.bridge_url",
   assistRuntime: "runtime.assist_runtime",
   assistModel: "runtime.assist_model",
   processRuntime: "processes.system_runtime",

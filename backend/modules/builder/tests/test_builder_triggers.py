@@ -108,6 +108,10 @@ async def test_agent_opens_and_closes_trigger_for_outside(client, container):
     assert not err and "external" not in json.loads(text)
     svc_id = json.loads(text)["id"]
     err, text = await _call(client, h, "builder_set_trigger_external", id=svc_id, external=True)
+    assert err and "bridge" in text
+    r = await client.put("/api/settings/triggers.bridge_enabled", json={"value": True})
+    assert r.status_code == 200, r.text
+    err, text = await _call(client, h, "builder_set_trigger_external", id=svc_id, external=True)
     assert not err and json.loads(text)["external"] is True, text
     err, text = await _call(client, h, "builder_set_trigger_external", id=svc_id, external=False)
     assert not err and "external" not in json.loads(text)

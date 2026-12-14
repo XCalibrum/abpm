@@ -3,6 +3,19 @@
 
 from __future__ import annotations
 
+import pytest
+
+
+async def _set_bridge(client, enabled: bool, url: str = "") -> None:
+    for key, value in (("triggers.bridge_enabled", enabled), ("triggers.bridge_url", url)):
+        r = await client.put(f"/api/settings/{key}", json={"value": value})
+        assert r.status_code == 200, r.text
+
+
+@pytest.fixture(autouse=True)
+async def bridge_on(client) -> None:
+    await _set_bridge(client, True)
+
 
 async def _create(client, name: str, config: dict, kind: str = "webhook") -> dict:
     r = await client.post(
@@ -80,6 +93,26 @@ async def test_token_is_issued_outside_only_for_external_service(client):
 
 async def test_bridge_prefix_has_no_management_api(client):
     assert (await client.get("/api/bridge/trigger-services")).status_code == 404
+
+
+async def test_disabled_bridge_lets_nothing_in_and_shows_no_address(client, container):
+    outer = await _create(client, "B", {"external": True})
+    container.settings.bridge_public_url = "https://hooks.firma.pl"
+    await _set_bridge(client, False)
+    assert (await client.post(_outside(outer["hook_path"]), json={})).status_code == 404
+    assert (await client.get("/api/bridge/oauth/jwks")).status_code == 404
+    assert (await client.post(outer["hook_path"], json={})).status_code == 202
+    status = (await client.get("/api/trigger-services/bridge")).json()
+    assert status == {"enabled": False, "public_url": None}
+    shown = (await client.get(f"/api/trigger-services/{outer['id']}/token")).json()
+    assert shown["public_base"] is None and shown["external"] is True
+
+
+async def test_address_from_settings_wins_over_environment(client, container):
+    container.settings.bridge_public_url = "https://env.firma.pl"
+    await _set_bridge(client, True, "https://hooks.firma.pl/")
+    status = (await client.get("/api/trigger-services/bridge")).json()
+    assert status == {"enabled": True, "public_url": "https://hooks.firma.pl"}
 
 
 async def test_public_address_of_the_bridge_is_shown(client, container):

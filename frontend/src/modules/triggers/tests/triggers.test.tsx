@@ -47,6 +47,7 @@ describe("Usługi wyzwalające", () => {
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /trigger-services": () => ({ json: { items: [] } }),
+      "GET /trigger-services/bridge": () => ({ json: { enabled: true, public_url: "https://hooks.firma.pl" } }),
       "POST /trigger-services": () => ({ status: 201, json: { ...HOOK, hook_path: "/api/hooks/X", public_base: "https://hooks.firma.pl" } }),
     });
     renderApp(<App />, { route: "/config/triggers/new" });
@@ -58,6 +59,16 @@ describe("Usługi wyzwalające", () => {
     expect(await screen.findByLabelText("Adres z zewnątrz")).toHaveValue("https://hooks.firma.pl/api/hooks/X");
     expect(screen.getByLabelText("Adres webhooka")).toHaveValue(`${window.location.origin}/api/hooks/X`);
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { external: true } });
+  });
+
+  it("bez włączonego bridge opcji „z zewnątrz” nie ma", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/bridge": () => ({ json: { enabled: false, public_url: null } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new" });
+    expect(await screen.findByRole("switch", { name: "Włączona" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Dostępna z zewnątrz (przez most)" })).not.toBeInTheDocument();
   });
 
   it("widok prosty ukrywa ustawienia dostawcy, a zapis ich nie gubi", async () => {

@@ -30,8 +30,9 @@ docker run -d --restart unless-stopped -p 8190:8080 -e ABPM_BRIDGE_TARGET=https:
 
 Lokalnie `npm run dev` uruchamia most na http://localhost:8190 i restartuje go po zmianie kodu.
 
-Po stronie XBPM ustaw `ABPM_BRIDGE_PUBLIC_URL` (np. `https://hooks.firma.pl`), żeby ekran usługi pokazywał adres
-publiczny. Przed mostem postaw serwer z TLS, bo sam most mówi po HTTP.
+Po stronie XBPM włącz most w Ustawieniach (zakładka Procesy, „Wyzwalacze z internetu”) i wpisz tam jego adres
+publiczny (np. `https://hooks.firma.pl`) albo ustaw `ABPM_BRIDGE_PUBLIC_URL`. Bez włączenia XBPM nie przyjmuje nic od
+mostu, a przy usługach nie ma opcji „Dostępna z zewnątrz”. Przed mostem postaw serwer z TLS, bo sam most mówi po HTTP.
 
 ## Konfiguracja
 

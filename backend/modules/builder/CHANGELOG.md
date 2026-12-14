@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.47.0 — 2026-12-14
+- Włączenie dostępności z zewnątrz wymaga włączonego mostu w Ustawieniach (`builder.bridge_off`).
+
 ## 0.46.0 — 2026-12-14
 - `builder_set_trigger_external`: włącza albo wyłącza dostępność webhooka lub SOAP z zewnątrz (przez most). `builder_list_triggers` pokazuje `external`.
 

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
-from modules import files
+from modules import files, settings
 from modules.credentials import Credential
 from modules.identity import (
     Permission,
@@ -87,9 +87,17 @@ def _hook_path(token: str, kind: str = "webhook") -> str:
     return f"/api/soap/{token}" if kind == "soap" else f"/api/hooks/{token}"
 
 
-def _public_base(request: Request) -> str | None:
-    """Publiczny adres mostu (``ABPM_BRIDGE_PUBLIC_URL``), pod nim widać usługi dostępne z zewnątrz."""
-    return get_container(request).settings.bridge_public_url or None
+async def _bridge_enabled(s: AsyncSession) -> bool:
+    return bool(await settings.get_value(s, settings.BRIDGE_ENABLED))
+
+
+async def _public_base(request: Request, s: AsyncSession) -> str | None:
+    """Publiczny adres mostu (z Ustawień, a gdy pusty z ``ABPM_BRIDGE_PUBLIC_URL``), pod nim widać usługi dostępne
+    z zewnątrz. ``None`` także wtedy, gdy most jest wyłączony."""
+    if not await _bridge_enabled(s):
+        return None
+    configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
+    return configured or get_container(request).settings.bridge_public_url or None
 
 
 def _closed_for_bridge(request: Request, svc: TriggerService | None) -> bool:
@@ -147,7 +155,7 @@ async def create_service(
         **service.to_dict(svc),
         "token": token,
         "hook_path": _hook_path(token, svc.kind) if token else None,
-        "public_base": _public_base(request),
+        "public_base": await _public_base(request, s),
     }
 
 
@@ -239,6 +247,14 @@ async def cron_preview(
     """Najbliższe trzy terminy wyrażenia cron (podgląd w formularzu harmonogramu). Zły cron = pusta lista."""
     tz = get_container(request).triggers.timezone
     return {"timezone": tz, "runs": service.upcoming_runs(" ".join(expr.split()), tz)}
+
+
+@router.get("/bridge")
+async def bridge_status(
+    request: Request, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Czy jest most (włączany w Ustawieniach) i jego publiczny adres: bez tego UI nie pokazuje opcji „z zewnątrz”."""
+    return {"enabled": await _bridge_enabled(s), "public_url": await _public_base(request, s)}
 
 
 @router.get("/{service_id}")
@@ -375,7 +391,7 @@ async def show_token(
     token = service.stored_token(svc)
     return {
         "hook_path": _hook_path(token, svc.kind) if token else None,
-        "public_base": _public_base(request),
+        "public_base": await _public_base(request, s),
         "external": svc.config.get("external") is True,
     }
 
@@ -394,7 +410,7 @@ async def rotate_token(
     return {
         "token": token,
         "hook_path": _hook_path(token, kind),
-        "public_base": _public_base(request),
+        "public_base": await _public_base(request, s),
     }
 
 
@@ -752,7 +768,9 @@ async def receive_soap(
     return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)
 
 
-def _mark_bridge(request: Request) -> None:
+async def _mark_bridge(request: Request, s: AsyncSession = Depends(db_session)) -> None:
+    if not await _bridge_enabled(s):
+        raise NotFound("odbiornik", "-")
     request.state.via_bridge = True
 
 

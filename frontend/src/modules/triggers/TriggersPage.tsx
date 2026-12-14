@@ -130,6 +130,18 @@ function ListenerPanel({ serviceId, onChange }: { serviceId: string; onChange: (
 }
 
 
+/** Most dla wyzwalaczy z internetu (włączany w Ustawieniach). Bez niego opcji „z zewnątrz” w ogóle nie widać. */
+function useBridge() {
+  const [bridge, setBridge] = useState<{ enabled: boolean; public_url: string | null }>({ enabled: false, public_url: null });
+  useEffect(() => {
+    api<{ enabled: boolean; public_url: string | null }>("/trigger-services/bridge").then(
+      (r) => setBridge({ enabled: r.enabled === true, public_url: r.public_url ?? null }),
+      () => undefined,
+    );
+  }, []);
+  return bridge;
+}
+
 /** Usługi wyzwalające: źródła zdarzeń (webhook, SOAP, temat, kolejka), które uruchamiają procesy z bloczkiem startowym „Zdarzenie”. Ułożone w foldery. */
 /** Co ile ms lista usług prosi niepołączonych słuchaczy o kolejną próbę i co ile odświeża ich stan. */
 export const RECONNECT_MS = 30000;
@@ -137,6 +149,7 @@ export const REFRESH_MS = 5000;
 
 export function TriggersPage() {
   const t = useT();
+  const bridge = useBridge();
   useEffect(() => {
     const reconnect = () => void api("/trigger-services/reconnect", { method: "POST", note: "save.reconnect" }).catch(() => undefined);
     reconnect();
@@ -181,7 +194,7 @@ export function TriggersPage() {
             ) : (
               t(s.enabled ? "trigger.enabled" : "trigger.disabled")
             ),
-            ...(s.config.external ? [<span key="external">{t("trigger.external.tile")}</span>] : []),
+            ...(bridge.enabled && s.config.external ? [<span key="external">{t("trigger.external.tile")}</span>] : []),
             ...(s.address_available === false ? [<span key="legacy" className="text-warning">{t("trigger.legacy_tile")}</span>] : []),
             ...(s.events ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),
           ]}
@@ -222,9 +235,10 @@ export function TriggerFormPage() {
   });
   const [authMode, setAuthMode] = useState<AuthMode>("token");
   const [webhook, setWebhook] = useState(() => webhookState());
+  /** Zapisany wybór zostaje także przy wyłączonym moście, wtedy tylko go nie widać. */
   const [external, setExternal] = useState(false);
-  /** Publiczny adres mostu z serwera (`ABPM_BRIDGE_PUBLIC_URL`). */
-  const [publicBase, setPublicBase] = useState<string | null>(null);
+  const bridge = useBridge();
+  const outside = bridge.enabled && external;
   const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
@@ -286,7 +300,7 @@ export function TriggerFormPage() {
         const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
-        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external } });
+        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external: outside } });
       }
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -436,14 +450,14 @@ export function TriggerFormPage() {
             )}
           </>
         )}
-        {hasAddress(kind) && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
-        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(external && publicBase) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+        {hasAddress(kind) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
         {kind === "webhook" && (
           <AdvancedOnly>
             <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
           </AdvancedOnly>
         )}
-        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} external={external} onPublicBase={setPublicBase} />}
+        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} external={outside} />}
         {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
@@ -581,7 +595,7 @@ function Addresses({ path, soap, external, publicBase }: { path: string; soap: b
 }
 
 /** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
-function WebhookToken({ serviceId, oauth, soap, external, onPublicBase }: { serviceId: string; oauth: boolean; soap: boolean; external: boolean; onPublicBase: (base: string | null) => void }) {
+function WebhookToken({ serviceId, oauth, soap, external }: { serviceId: string; oauth: boolean; soap: boolean; external: boolean }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [path, setPath] = useState<string | null | undefined>(undefined);
@@ -591,11 +605,10 @@ function WebhookToken({ serviceId, oauth, soap, external, onPublicBase }: { serv
       (r) => {
         setPath(r.hook_path);
         setPublicBase(r.public_base ?? null);
-        onPublicBase(r.public_base ?? null);
       },
       (e: unknown) => setError(humanMessage(e)),
     );
-  }, [serviceId, onPublicBase]);
+  }, [serviceId]);
   const rotate = async () => {
     try {
       const r = await api<{ hook_path: string }>(`/trigger-services/${serviceId}/token`, { method: "POST" });
@@ -636,7 +649,8 @@ export function TriggerHookPage() {
   }, [serviceId, state?.hookPath]);
   const path = state?.hookPath ?? stored?.hook_path;
   const soap = Boolean(path?.startsWith("/api/soap/"));
-  const external = Boolean(state?.hookPath ? state.external : stored?.external);
+  const bridge = useBridge();
+  const external = Boolean(state?.hookPath ? state.external : stored?.external && bridge.enabled);
   const publicBase = (state?.hookPath ? state.publicBase : stored?.public_base) ?? null;
   return (
     <Page title={t(soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>

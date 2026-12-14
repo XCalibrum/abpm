@@ -46,7 +46,7 @@ function Editor({ template }: { template: Template | null }) {
     if (!STORABLE.includes(field.type)) return null;
     const label = t("form.source.const");
     const only: FormField = { ...field, label, required: false, help: "", options: field.options.filter((o) => o.label.trim()) };
-    return <FormFill form={{ sections: [{ title: "", fields: [only] }] }} values={values} onChange={setValues} label={label} />;
+    return <FormFill form={{ sections: [{ title: "", columns: 1, fields: [only] }] }} values={values} onChange={setValues} label={label} />;
   };
 
   const run = async (action: () => Promise<unknown>, to: string) => {

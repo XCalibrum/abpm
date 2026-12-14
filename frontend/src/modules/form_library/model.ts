@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Szablon to formularz z danymi: typy z API i przenoszenie danych do formularza zadania. */
 
-import { allFields, type FieldType, type Form, type FormField, type Values } from "@/modules/forms";
+import { allFields, resolveOptions, type FieldType, type Form, type FormField, type Values } from "@/modules/forms";
 
 /** Rodzaje pól, których wartość szablon przechowuje (jak `form_library.STORABLE` na serwerze). */
 export const STORABLE: FieldType[] = ["text", "textarea", "number", "date", "boolean", "choice", "multi"];
@@ -42,9 +42,29 @@ export const fillable = (form: Form) => allFields(form).filter((f) => storable(f
 /** Zapytanie o szablony pasujące do formularza: `klucz:rodzaj,…`. */
 export const fitsOf = (form: Form) => fillable(form).map((f) => `${f.key}:${f.type}`).join(",");
 
+/** Wartość wyboru bez opcji, których pole nie ma (np. po zmianie etykiety opcji). Inne rodzaje bez zmian. */
+function known(f: FormField, value: unknown): unknown {
+  if (f.type !== "choice" && f.type !== "multi") return value;
+  const keys = new Set(resolveOptions(f.options).map((o) => o.key));
+  if (f.type === "choice") return keys.has(String(value)) ? value : "";
+  return (Array.isArray(value) ? value : []).filter((v) => keys.has(String(v)));
+}
+
 /** Wpisane wartości pól, które szablon potrafi przechować. */
 export function templateValues(form: Form, values: Values): Values {
-  return Object.fromEntries(fillable(form).filter((f) => present(values[f.key])).map((f) => [f.key, values[f.key]]));
+  return Object.fromEntries(
+    fillable(form).flatMap((f) => {
+      const value = present(values[f.key]) ? known(f, values[f.key]) : undefined;
+      return present(value) ? [[f.key, value]] : [];
+    }),
+  );
+}
+
+/** Wartości po zmianie pól: zostają tylko te, których pole nadal istnieje i ma ten sam rodzaj. */
+export function keptValues(before: Form, after: Form, values: Values): Values {
+  const types = new Map(allFields(after).map((f) => [f.key, f.type]));
+  const gone = new Set(allFields(before).filter((f) => types.get(f.key) !== f.type).map((f) => f.key));
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !gone.has(key)));
 }
 
 /** Nowe wartości formularza po wyborze szablonu: pole o tym samym kluczu i rodzaju. Reszta zostaje bez zmian. */

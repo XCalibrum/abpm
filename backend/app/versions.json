@@ -41,6 +41,12 @@
       "date": "2026-12-14",
       "pl": "Listy powiązane z rekordami podrzędnymi na widoku rekordu (wybór kolumn i hiperłączy), zaznaczanie wielu rekordów i uruchamianie procesu dla nich naraz. Do tego czat z agentem (ulubione, historia, grafiki), realistyczne morze na ekranie startowym i logowania, mocniejsze zabezpieczenia dostępu i SSRF, lepsza obsługa PostgreSQL i nowa cena licencji.",
       "en": "Related lists of child records on the record view (choice of columns and hyperlinks), multi-selection of records and running a process for all of them at once. Also agent chat improvements (favourites, history, graphics), a realistic sea on the start and sign-in screens, tighter access control and SSRF protection, better PostgreSQL support and a new licence price."
+    },
+    {
+      "commits": 70,
+      "date": "2026-12-14",
+      "pl": "Stała wartość pola w oknie pola nowego formularza, zwijane sekcje usługi zewnętrznej, pełne opisy narzędzi w MCP, proste pola bez opisu dla AI.",
+      "en": "Constant field value in the new form field dialog, collapsible external service sections, full tool descriptions in MCP, no AI description box for simple fields."
     }
   ]
 }

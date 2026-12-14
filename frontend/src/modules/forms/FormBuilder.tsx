@@ -650,17 +650,19 @@ export function FormBuilder({
           <AiFieldAssistant field={field} onApply={(patch) => onChange(updateField(form, pos, patch))} onDescribe={(on) => setDescribing(on ? field.key : null)} />
         </div>
       )}
-      {advanced && field.type === "info" && (
+      {(advanced || !review) && field.type === "info" && (
         <div className="space-y-2 md:col-span-2">
-          <Segmented
-            label={t("form.field.info_mode")}
-            value={field.ai ? "ai" : "static"}
-            onChange={(mode) => onChange(updateField(form, pos, mode === "ai" ? { ai: true } : { ai: false }))}
-            options={[
-              { value: "static", label: t("form.field.info_static") },
-              ...(review ? [{ value: "ai" as const, label: t("form.field.info_ai") }] : []),
-            ]}
-          />
+          {review && (
+            <Segmented
+              label={t("form.field.info_mode")}
+              value={field.ai ? "ai" : "static"}
+              onChange={(mode) => onChange(updateField(form, pos, mode === "ai" ? { ai: true } : { ai: false }))}
+              options={[
+                { value: "static", label: t("form.field.info_static") },
+                { value: "ai", label: t("form.field.info_ai") },
+              ]}
+            />
+          )}
           {field.ai ? (
             <TextArea label={t("form.field.info_ai_prompt")} value={field.prompt ?? ""} onChange={(prompt) => onChange(updateField(form, pos, { prompt }))} rows={4} />
           ) : (

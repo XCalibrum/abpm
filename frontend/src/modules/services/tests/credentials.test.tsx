@@ -121,7 +121,7 @@ describe("Poświadczenia", () => {
     await user.click(await screen.findByRole("button", { name: "Usuń: Jira produkcja" }));
     const confirm = await screen.findByRole("dialog", { name: "Usunąć poświadczenie?" });
     await user.click(within(confirm).getByRole("button", { name: "Usuń" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("To poświadczenie jest używane: Jira.");
+    await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" ")).toContain("To poświadczenie jest używane: Jira."));
   });
 
   describe("foldery", () => {

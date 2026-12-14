@@ -1,5 +1,9 @@
 # CHANGELOG — services
 
+## 0.10.0 — 2026-12-14
+- Ekran usługi: zwijane sekcje (połączenie, każde środowisko, bezpieczeństwo, operacje), stan pamiętany.
+- „Narzędzia XBPM” w MCP: opisy i nazwy narzędzi zawijają się zamiast urywać.
+
 ## 0.9.0 — 2026-12-01
 - Usługa tematu albo kolejki: przycisk „Dodaj publikację” zamiast „Dodaj operację REST” (ekran usługi, lista usług bez narzędzi).
 - Ekran usługi tematu albo kolejki: pole „Nazwa tematu” albo „Nazwa kolejki” zmienia operację publikacji (bez operacji zakłada `publikuj`). Formularz publikacji do kolejki: „Nazwa kolejki”, exchange w widoku zaawansowanym.

@@ -99,7 +99,7 @@ export function BrokerSettingsCard({ svc, onSave }: { svc: ServiceItem; onSave: 
   const broker = svc.settings.broker ?? { kind: svc.format as BrokerKind, tls: false, sasl_mechanism: "PLAIN" };
   const kind = broker.kind;
   return (
-    <Card title={t("svc.broker.security")} icon={ShieldCheck}>
+    <Card title={t("svc.broker.security")} icon={ShieldCheck} collapseKey="service.broker">
       <Switch label={t("trigger.kafka.tls")} checked={broker.tls} onChange={(tls) => onSave({ ...broker, tls })} />
       {kind === "kafka" && broker.tls && <TextField label={t("trigger.kafka.ca")} value={broker.ca_pem ?? ""} onCommit={(ca_pem) => onSave({ ...broker, ca_pem: ca_pem.trim() || null })} />}
       {kind === "kafka" && svc.credential_id && <Segmented<Sasl> label={t("trigger.kafka.mechanism")} value={(broker.sasl_mechanism as Sasl) ?? "PLAIN"} onChange={(sasl_mechanism) => onSave({ ...broker, sasl_mechanism })} options={SASL.map((m) => ({ value: m, label: m }))} />}

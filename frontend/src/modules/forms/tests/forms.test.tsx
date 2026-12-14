@@ -159,7 +159,7 @@ describe("Kreator formularza", () => {
   it("opis dla AI „jak ma wyglądać” i stała wartość wykluczają się", async () => {
     const user = userEvent.setup();
     render(<Harness initial={FORM} review={{ steps: [] }} />);
-    await user.click(screen.getByRole("button", { name: /Kwota/ }));
+    await user.click(screen.getByRole("button", { name: /^Typ/ }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("radio", { name: "Stała wartość" })).toBeInTheDocument();
     await user.type(dialog.getByLabelText("Opisz, jak ma wyglądać ten element"), "kwota brutto");
@@ -167,6 +167,13 @@ describe("Kreator formularza", () => {
     await user.clear(dialog.getByLabelText("Opisz, jak ma wyglądać ten element"));
     await user.click(dialog.getByRole("radio", { name: "Stała wartość" }));
     expect(dialog.queryByLabelText("Opisz, jak ma wyglądać ten element")).toBeNull();
+  });
+
+  it("proste pole nie ma opisu dla AI", async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={FORM} />);
+    await user.click(screen.getByRole("button", { name: /^Kwota/ }));
+    expect(within(screen.getByRole("dialog")).queryByLabelText("Opisz, jak ma wyglądać ten element")).toBeNull();
   });
 
   it("przeciągnięcie z palety na linię upuszczenia wstawia pole w to miejsce", () => {

@@ -130,7 +130,7 @@ export function ServiceDetailPage() {
       )}
 
       <div className="space-y-4">
-        <Card title={t("svc.connection")} icon={Plug}>
+        <Card title={t("svc.connection")} icon={Plug} collapseKey="service.connection">
           <TextField label={t("svc.name")} value={svc.name} error={issueAt("name")} onCommit={(name) => void patch({ name })} />
           {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
           <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
@@ -153,11 +153,14 @@ export function ServiceDetailPage() {
             const config = svc.settings.environments[environmentName];
             const label = t(`svc.environment.${environmentName}`);
             return (
-              <div key={environmentName} className="space-y-3 rounded-md border border-border p-3">
-                <h3 className="text-sm font-medium">
-                  {label}
-                  {environmentName === mode && <span className="ml-2 text-xs text-accent">{t("svc.environment.active_tag")}</span>}
-                </h3>
+              <Card
+                key={environmentName}
+                title={label}
+                collapseKey={`service.environment.${environmentName}`}
+                summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
+                actions={environmentName === mode && <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span>}
+                className="bg-bg"
+              >
                 <TextField
                   label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
                   value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
@@ -171,7 +174,7 @@ export function ServiceDetailPage() {
                   error={issueAt(`settings.environments.${environmentName}.credential_id`)}
                   onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
                 />
-              </div>
+              </Card>
             );
           })}
           <AdvancedOnly>
@@ -183,6 +186,7 @@ export function ServiceDetailPage() {
         <Card
           title={t("svc.operations")}
           icon={ListChecks}
+          collapseKey="service.operations"
           flush
           actions={
             <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>

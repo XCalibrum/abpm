@@ -3,10 +3,10 @@ import { Copy, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, Switch } from "@/modules/design_system";
-import { cleanForm, emptyForm, FormBuilder, FormFill, formOf, problems, withPrefill, type Form, type Values } from "@/modules/forms";
+import { cleanForm, emptyForm, FormBuilder, FormFill, formOf, problems, withPrefill, type Form, type FormField, type Values } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { fillable, PALETTE, rekey, templateValues, type Template } from "./model";
+import { fillable, keptValues, PALETTE, rekey, STORABLE, templateValues, type Template } from "./model";
 
 type Tab = "data" | "fields";
 
@@ -33,6 +33,20 @@ function Editor({ template }: { template: Template | null }) {
   const body = (templateName: string, visibility: "private" | "public") => {
     const clean = cleanForm(form, savedKeys);
     return { name: templateName, description, visibility, form: clean, values: rekey(form, clean, templateValues(form, values)) };
+  };
+
+  /** Zmiana pól: wartość usuniętego pola nie może przejść na nowe pole o tym samym kluczu. */
+  const changeForm = (next: Form) => {
+    setValues((v) => keptValues(form, next, v));
+    setForm(next);
+  };
+
+  /** Stała wartość w oknie pola: ta sama, którą pokazuje zakładka z danymi. */
+  const constValue = (field: FormField) => {
+    if (!STORABLE.includes(field.type)) return null;
+    const label = t("form.source.const");
+    const only: FormField = { ...field, label, required: false, help: "", options: field.options.filter((o) => o.label.trim()) };
+    return <FormFill form={{ sections: [{ title: "", fields: [only] }] }} values={values} onChange={setValues} label={label} />;
   };
 
   const run = async (action: () => Promise<unknown>, to: string) => {
@@ -111,7 +125,7 @@ function Editor({ template }: { template: Template | null }) {
         </>
       )}
       {!readOnly && tab === "fields" ? (
-        <FormBuilder form={form} onChange={setForm} allowed={PALETTE} />
+        <FormBuilder form={form} onChange={changeForm} allowed={PALETTE} extra={constValue} />
       ) : (
         <Card>
           {fillable(form).length === 0 ? (

@@ -396,12 +396,12 @@ export function McpPage() {
           builtinGroups.map((g) => (
             <ToolGroup key={g.key} testId={g.testId} title={g.title}>
               {g.items.map((b) => (
-                <li key={b.name} className="flex items-center gap-2 py-1.5 text-sm">
-                  <span className="min-w-0 flex-1 truncate">{b.description}</span>
+                <li key={b.name} className="flex items-start gap-2 py-1.5 text-sm">
+                  <span className="min-w-0 flex-1 break-words">{b.description}</span>
                   <AdvancedOnly inline>
-                    <span className="hidden truncate font-mono text-xs text-muted sm:inline">{b.name}</span>
+                    <span className="hidden shrink-0 font-mono text-xs text-muted sm:inline">{b.name}</span>
                   </AdvancedOnly>
-                  <span className="text-xs text-muted">{b.read_only ? t("mcp.read_only") : t("mcp.write")}</span>
+                  <span className="shrink-0 text-xs text-muted">{b.read_only ? t("mcp.read_only") : t("mcp.write")}</span>
                 </li>
               ))}
             </ToolGroup>
@@ -409,12 +409,12 @@ export function McpPage() {
         {pagedGroups.map(([service, tools]) => (
           <ToolGroup key={service} title={service} count={tools.length} to={`/config/services/${tools[0]!.service_id}`}>
             {tools.map((tool) => (
-              <li key={tool.name} className="flex items-center gap-2 py-1.5 text-sm">
-                <Link to={`/config/services/${tool.service_id}/operations/${tool.operation}`} className="min-w-0 flex-1 truncate link">
+              <li key={tool.name} className="flex items-start gap-2 py-1.5 text-sm">
+                <Link to={`/config/services/${tool.service_id}/operations/${tool.operation}`} className="min-w-0 flex-1 break-words link">
                   {tool.title}
                 </Link>
                 <AdvancedOnly inline>
-                  <span className="hidden truncate font-mono text-xs text-muted sm:inline">{tool.name}</span>
+                  <span className="hidden shrink-0 font-mono text-xs text-muted sm:inline">{tool.name}</span>
                 </AdvancedOnly>
                 {tool.read_only && <ReadOnly />}
               </li>

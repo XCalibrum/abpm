@@ -200,7 +200,7 @@ describe("Usługi zewnętrzne — kreator", () => {
     await user.click(screen.getByRole("radio", { name: "Wklej definicję" }));
     await user.type(screen.getByLabelText(/Definicja/), "coś");
     await user.click(screen.getByRole("button", { name: "Dalej" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nie rozpoznano definicji");
+    await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" ")).toContain("Nie rozpoznano definicji"));
     expect(screen.getByRole("button", { name: "Dalej" })).toBeInTheDocument();
   });
 });

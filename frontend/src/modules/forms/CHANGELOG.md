@@ -1,5 +1,9 @@
 # CHANGELOG — F08 forms
 
+## 0.28.0 — 2026-12-14
+- Opis dla AI „jak ma wyglądać” tylko przy wyborze, tabeli i tekście informacyjnym. Proste pola bez niego.
+- Kreator bez bloku podglądu: treść tekstu informacyjnego wpisuje się wprost, bez widoku „Zaawansowany”.
+
 ## 0.27.0 — 2026-12-14
 - `FormBuilder` z `allowed`: paleta tylko ze wskazanymi rodzajami pól.
 

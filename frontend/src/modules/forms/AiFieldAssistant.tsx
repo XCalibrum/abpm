@@ -6,8 +6,8 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { FormField } from "./formModel";
 
-/** Rodzaje pól, które AI potrafi przygotować z opisu (bez pustej linii). */
-export const AI_FIELD_TYPES: FormField["type"][] = ["text", "textarea", "number", "date", "boolean", "choice", "multi", "info", "table"];
+/** Rodzaje pól z opisem dla AI: tylko te z zawartością do ułożenia. Proste pola (tekst, liczba, data, tak/nie) ustawia się wprost. */
+export const AI_FIELD_TYPES: FormField["type"][] = ["choice", "multi", "info", "table"];
 
 /** Zmiany, które „Zastosuj” nakłada na pole: wszystko poza kluczem (klucz jest stały po dodaniu pola). */
 export function patchFromProposal(proposal: FormField, current: FormField): Partial<FormField> {

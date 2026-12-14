@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormFill, initialValues, type Form, type Values } from "@/modules/forms";
-import { applyTemplate, fitsOf, rekey, templateValues } from "../model";
+import { applyTemplate, fitsOf, keptValues, rekey, templateValues } from "../model";
 import { TemplateBar } from "../TemplateBar";
+import { TemplatePage } from "../TemplatePage";
 
 const field = (key: string, label: string, type: "text" | "number" | "choice", extra: object = {}) => ({ key, label, type, required: false, help: "", options: [], ...extra });
 const FORM: Form = {
@@ -32,6 +34,31 @@ describe("przenoszenie danych szablonu", () => {
     expect(fitsOf(FORM)).toBe("klient:text,kwota:number,rodzaj:choice");
     const renamed: Form = { sections: [{ title: "", fields: [field("nabywca", "Nabywca", "text")] }] };
     expect(rekey({ sections: [{ title: "", fields: [field("klient", "Nabywca", "text")] }] }, renamed, { klient: "A" })).toEqual({ nabywca: "A" });
+  });
+});
+
+describe("wartości a zmiany pól", () => {
+  it("usunięte pole zabiera swoją wartość, a nieznana opcja nie idzie do zapisu", () => {
+    const after: Form = { sections: [{ title: "", fields: [field("klient", "Klient", "text")] }] };
+    expect(keptValues(FORM, after, { klient: "A", kwota: 5 })).toEqual({ klient: "A" });
+    expect(templateValues(FORM, { rodzaj: "Zwrot" })).toEqual({});
+  });
+});
+
+describe("nowy formularz", () => {
+  it("stałą wartość pola wpisuje się w oknie pola i widać ją w danych", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <TemplatePage />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: "Dodaj pole: Liczba" }));
+    await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
+    await user.type(within(screen.getByRole("dialog")).getByLabelText("Stała wartość", { selector: "input" }), "12");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("radio", { name: "Dane" }));
+    expect(screen.getByDisplayValue("12")).toBeInTheDocument();
   });
 });
 

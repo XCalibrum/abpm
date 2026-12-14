@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw, Square, Swords } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/modules/design_system";
 import { isAlias, type AgentSummary } from "@/modules/agents/agentsApi";
 import { lookOf, useOctopusLooks } from "@/modules/agents/octopusLook";
@@ -13,6 +13,9 @@ import { readEffects } from "./liveSettings";
 import { SeaScene, type AgentTraits, type SeaStats } from "./SeaScene";
 
 const LOG_MAX = 100;
+
+/** Sztuczna bitwa z przycisku: więcej agentów niż miejsc na pierwszym planie (bitwy w oddali) i więcej statków niż miejsc w puli (kolejka). */
+const BATTLE = { demo: "1", agents: "18", ships: "44", slots: "30" };
 
 interface LogLine {
   id: number;
@@ -54,6 +57,10 @@ function useJournal(client: LiveClient): { lines: LogLine[]; polite: string } {
   const pending = useRef<LogLine[]>([]);
   const counter = useRef(0);
   useEffect(() => {
+    // zmiana źródła (prawdziwe dane albo sztuczna bitwa) zaczyna dziennik od zera
+    pending.current = [];
+    setLines([]);
+    setPolite("");
     const push = (text: string, important: boolean) => pending.current.push({ id: (counter.current += 1), text, important });
     const off = client.subscribe((msg: LiveMessage) => {
       if (msg.type !== "event") return;
@@ -113,7 +120,7 @@ function ConnectionBadge({ state, client, demo }: { state: LiveState; client: Li
   return (
     <span className="flex flex-wrap items-center gap-2" data-testid="live-connection">
       <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${DOT[state.status]}`} />
-      {t(`live.conn.${state.status}`)}
+      {!demo && t(`live.conn.${state.status}`)}
       {why && <span className="text-muted">{why}</span>}
       {state.status !== "live" && state.attempt > 0 && state.error !== "auth.required" && <span className="text-muted">{t("live.conn.attempt", { n: state.attempt })}</span>}
       {state.status === "offline" && (
@@ -142,6 +149,19 @@ export function LiveBoard() {
   const { lines, polite } = useJournal(client);
   const [stats, setStats] = useState<SeaStats | null>(null);
   const [effects] = useState(readEffects);
+  const [, setParams] = useSearchParams();
+  const toggleDemo = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(BATTLE)) {
+          if (demo) next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
   const runs = Object.values(state.runs);
   const running = runs.filter((r) => r.status === "running").length;
   const hour = state.lastHour;
@@ -149,10 +169,11 @@ export function LiveBoard() {
   return (
     <>
       <SeaScene
+        key={demo ? "demo" : "live"}
         client={client}
         traits={traits}
-        effects={effects}
-        onSelect={(s) => nav(`/live/${s.kind}/${s.id}`)}
+        effects={demo || effects}
+        onSelect={demo ? undefined : (s) => nav(`/live/${s.kind}/${s.id}`)}
         onStats={setStats}
         className="h-[calc(100vh-16rem)] min-h-[22rem]"
       />
@@ -169,6 +190,10 @@ export function LiveBoard() {
           {hour.cost_usd > 0 && `, ${t("live.hour_cost", { cost: hour.cost_usd.toFixed(2) })}`}
         </span>
         <span className="sr-only">{t("live.scene_label", { running, queued: state.queued })}</span>
+        <Button variant="ghost" className="ml-auto h-7 px-2 text-xs" onClick={toggleDemo}>
+          {demo ? <Square size={12} aria-hidden /> : <Swords size={12} aria-hidden />}
+          {t(demo ? "live.battle_stop" : "live.battle_start")}
+        </Button>
       </div>
       <details className="group rounded-lg border border-border bg-surface">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2 text-sm font-medium">

@@ -173,6 +173,8 @@ const PL: Record<string, string> = {
   "live.detail.open_agent": "Otwórz agenta",
   "live.detail.gone": "To uruchomienie już się zakończyło.",
   "live.demo": "Tryb demonstracyjny",
+  "live.battle_start": "Sztuczna bitwa",
+  "live.battle_stop": "Zakończ bitwę",
   "settings.live_effects": "Zatoka pokazuje pociski i dym (wyłączenie zostawia statki i macki, dla słabszych komputerów)",
   "settings.chat_sea": "Scena w czacie pokazuje pracę agenta na żywo",
   "queue.slots": "Miejsca w puli",

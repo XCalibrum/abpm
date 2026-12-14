@@ -164,6 +164,8 @@ export const EN: Record<string, string> = {
   "live.detail.open_agent": "Open agent",
   "live.detail.gone": "This run has already finished.",
   "live.demo": "Demo mode",
+  "live.battle_start": "Mock battle",
+  "live.battle_stop": "End battle",
   "settings.live_effects": "Harbour shows projectiles and smoke (turning it off keeps ships and tentacles, for slower computers)",
   "settings.chat_sea": "Chat scene shows the agent's work live",
   "queue.slots": "Pool slots",

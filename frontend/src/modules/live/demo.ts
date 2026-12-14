@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Tryb demonstracyjny Zatoki (`/live?demo=1`): generator fałszywych zdarzeń w tym samym formacie co prawdziwy strumień.
+ * Tryb demonstracyjny Zatoki (`/log?view=sea&demo=1`, przycisk „Sztuczna bitwa”): generator fałszywych zdarzeń w tym samym formacie co prawdziwy strumień.
  * Zamiast serwera podstawiamy atrapę `fetch`, więc scena, liczniki i dziennik działają tym samym kodem co produkcyjnie.
  * Służy do rozwoju, testów i zrzutów. Parametry: `agents` (liczba agentów), `ships` (docelowa liczba uruchomień), `slots`.
  */
 
 import { LiveClient, type LiveEvent, type LiveKind, type LiveRunSummary } from "@/shared/live";
+import { ASSISTANT_ID } from "./scene/model";
 
 export interface DemoOptions {
   agents: number;
@@ -51,6 +52,9 @@ export function createDemoClient(opts: DemoOptions, tickMs = 150): LiveClient {
           }
         };
         const agents = Array.from({ length: opts.agents }, (_, i) => ({ id: `demo-a${i}`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ` ${Math.floor(i / NAMES.length) + 1}` : ""}`, avatar: { color: COLORS[i % COLORS.length], variant: 1 } }));
+        // drugi agent to asystent tekstu: po sukcesie jego statek leci za horyzont zamiast tonąć
+        const second = agents[1];
+        if (second) Object.assign(second, { id: ASSISTANT_ID, name: "Asystent" });
         const runs = new Map<string, DemoRun>();
         let counter = 0;
         let hourRuns = 0;

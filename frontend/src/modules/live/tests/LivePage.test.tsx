@@ -49,6 +49,23 @@ describe("Zatoka", () => {
     }
   });
 
+  it("sztuczna bitwa włącza się przyciskiem i wraca do prawdziwych danych", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /agents": () => ({ json: { items: [] } }),
+      "GET /live/stream": () => ({ text: sse([SNAPSHOT]) }),
+    });
+    renderApp(<LiveBoard />, { route: "/log?view=sea" });
+    const bar = await screen.findByTestId("live-counters");
+    await waitFor(() => expect(within(bar).getByText("W kolejce: 1")).toBeInTheDocument());
+    await userEvent.click(within(bar).getByRole("button", { name: "Sztuczna bitwa" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Zajęte miejsca: 15 z 30"), { timeout: 3000 });
+    expect(bar).toHaveTextContent("Tryb demonstracyjny");
+    await userEvent.click(within(bar).getByRole("button", { name: "Zakończ bitwę" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Zajęte miejsca: 2 z 3"), { timeout: 3000 });
+    expect(bar).not.toHaveTextContent("Tryb demonstracyjny");
+  });
+
   it("przy odmowie serwera pokazuje przyczynę i przycisk ponownego połączenia", async () => {
     let calls = 0;
     mockApi({

@@ -134,16 +134,6 @@ export function SettingsPage() {
           </Card>
           <RepairAgentCard value={String(items[KEYS.repairAgent]?.value ?? "")} error={errors[KEYS.repairAgent]} onChange={(id) => void save(KEYS.repairAgent, id)} />
           <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
-          <Card title={t("settings.bridge")} icon={Globe}>
-            <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />
-            {errors[KEYS.bridgeEnabled] && <p className="text-xs text-danger">{errors[KEYS.bridgeEnabled]}</p>}
-            {items[KEYS.bridgeEnabled]?.value === true && (
-              <>
-                <TextField label={t("settings.bridge.url")} placeholder="https://hooks.firma.pl" value={String(items[KEYS.bridgeUrl]?.value ?? "")} onCommit={(v) => void save(KEYS.bridgeUrl, v.trim())} error={errors[KEYS.bridgeUrl]} />
-                <p className="text-xs text-muted">{t("settings.bridge.url.hint")}</p>
-              </>
-            )}
-          </Card>
         </>
       )}
 
@@ -171,6 +161,16 @@ export function SettingsPage() {
               />
             </Row>
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} />
+          </Card>
+          <Card title={t("settings.bridge")} icon={Globe}>
+            <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />
+            {errors[KEYS.bridgeEnabled] && <p className="text-xs text-danger">{errors[KEYS.bridgeEnabled]}</p>}
+            {items[KEYS.bridgeEnabled]?.value === true && (
+              <>
+                <TextField label={t("settings.bridge.url")} placeholder="https://hooks.firma.pl" value={String(items[KEYS.bridgeUrl]?.value ?? "")} onCommit={(v) => void save(KEYS.bridgeUrl, v.trim())} error={errors[KEYS.bridgeUrl]} />
+                <p className="text-xs text-muted">{t("settings.bridge.url.hint")}</p>
+              </>
+            )}
           </Card>
           <AboutCard />
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />

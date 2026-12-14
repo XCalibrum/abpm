@@ -59,7 +59,7 @@ async def _need_bridge(s: AsyncSession) -> None:
     if not await settings.get_value(s, settings.BRIDGE_ENABLED):
         raise DomainError(
             "builder.bridge_off",
-            "Most (bridge) jest wyłączony. Poproś człowieka o włączenie go w Ustawieniach, zakładka Procesy.",
+            "Most (bridge) jest wyłączony. Poproś człowieka o włączenie go w Ustawieniach, zakładka System.",
         )
 
 

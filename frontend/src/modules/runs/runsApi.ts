@@ -142,6 +142,8 @@ export interface HumanTask {
   proposals?: TaskProposal[];
   status: "open" | "done" | "cancelled";
   created_at: string;
+  /** nazwa procesu (tylko lista zadań), pusta dla zadania bez przebiegu */
+  process_name?: string;
 }
 
 export interface RunDetail extends RunSummary {

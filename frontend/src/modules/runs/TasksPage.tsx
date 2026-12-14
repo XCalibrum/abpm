@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Alert, Card, EmptyState, Page } from "@/modules/design_system";
+import { Link, useSearchParams } from "react-router-dom";
+import { Alert, Card, EmptyState, FilterBar, Page, Segmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { TasksTabs } from "./ResultsPages";
+import type { Kept } from "./keep";
 import { repairMeta } from "./RepairTask";
+import { formatTime } from "./runsFormat";
 import { TaskForm } from "./TaskForm";
+import { TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
 
 /** Zadanie naprawy startu albo zmiany procesu prowadzi do procesu, reszta do przebiegu. */
@@ -29,21 +32,39 @@ function TaskLink({ task }: { task: HumanTask }) {
   );
 }
 
-/** Skrzynka zadań człowieka: pytania agentów, wyniki do akceptacji i zadania manualne ze wszystkich przebiegów. */
+const ORDER_KEY = "tasks.order";
+type Order = "oldest" | "newest";
+
+function countByProcess(items: HumanTask[]) {
+  const counts = new Map<string, number>();
+  for (const i of items) counts.set(i.process_name ?? "", (counts.get(i.process_name ?? "") ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pl"));
+}
+
+/**
+ * Skrzynka zadań człowieka: pytania agentów, wyniki do akceptacji i zadania manualne ze wszystkich przebiegów.
+ * Otwarte jest zawsze jedno zadanie (adres `?task=`), reszta czeka w kolejce nad nim.
+ */
 export function TasksPage() {
   const t = useT();
   const [items, setItems] = useState<HumanTask[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
+  const [order, setOrder] = useState<Order>(() => (localStorage.getItem(ORDER_KEY) === "newest" ? "newest" : "oldest"));
+  const [query, setQuery] = useState("");
+  const [process, setProcess] = useState<string | null>(null);
+  const [kept] = useState<Kept>(() => new Map());
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("task");
   const load = useCallback(
     () => {
       void api<{ unread: number }>("/results?limit=1").then((r) => setUnread(r.unread), () => undefined);
-      return api<{ items: HumanTask[] }>("/tasks").then(
+      return api<{ items: HumanTask[] }>(`/tasks?order=${order}`).then(
         (r) => setItems(r.items),
         (e: unknown) => setError(humanMessage(e)),
       );
     },
-    [],
+    [order],
   );
   useEffect(() => {
     void load();
@@ -51,20 +72,85 @@ export function TasksPage() {
     return () => clearInterval(timer);
   }, [load]);
 
+  const select = useCallback(
+    (id: string) =>
+      setParams(
+        (p) => {
+          p.set("task", id);
+          return p;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+
+  const needle = query.trim().toLocaleLowerCase("pl");
+  const filtered = (items ?? []).filter(
+    (i) => (process === null || (i.process_name ?? "") === process) && (!needle || `${i.title} ${i.process_name ?? ""}`.toLocaleLowerCase("pl").includes(needle)),
+  );
+  // po wysłaniu odpowiedzi zadanie znika, a na jego miejsce wchodzi następne z tej samej pozycji
+  const [lastAt, setLastAt] = useState(0);
+  const at = filtered.findIndex((i) => i.id === selected);
+  if (at >= 0 && at !== lastAt) setLastAt(at);
+  const current = filtered[at >= 0 ? at : Math.min(lastAt, filtered.length - 1)];
+  // wybrane zadanie trafia do adresu, żeby nowe w kolejce nie podmieniło formularza pod ręką
+  useEffect(() => {
+    if (current && current.id !== selected) select(current.id);
+  }, [current, selected, select]);
+
+  const sameRun = current ? (items ?? []).filter((i) => i.run_id === current.run_id && i.id !== current.id) : [];
+  const filter = (change: () => void) => {
+    change();
+    setLastAt(0);
+  };
+
   return (
     <Page title={t("nav.tasks")}>
       <TasksTabs current="open" unread={unread} />
       {error && <Alert>{error}</Alert>}
       {items && items.length === 0 && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
-      {items?.map((task) => (
-        <Card
-          key={task.id}
-          title={task.title}
-          actions={<TaskLink task={task} />}
+      {items && items.length > 1 && (
+        <FilterBar
+          search={query}
+          onSearch={(v) => filter(() => setQuery(v))}
+          searchLabel={t("tasks.queue.search")}
+          label={t("filters.title")}
+          active={[t(`tasks.queue.order.${order}`)]}
         >
-          <TaskForm task={task} onDone={() => void load()} />
+          <Segmented
+            label={t("tasks.queue.order")}
+            value={order}
+            onChange={(v) => {
+              localStorage.setItem(ORDER_KEY, v);
+              filter(() => setOrder(v));
+            }}
+            options={(["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) }))}
+          />
+        </FilterBar>
+      )}
+      {items && items.length > 1 && current && (
+        <TasksQueue items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+      )}
+      {items && items.length > 0 && !current && <EmptyState icon={ClipboardCheck} text={t("tasks.queue.no_match")} />}
+      {current && (
+        <Card key={current.id} title={current.title} actions={<TaskLink task={current} />}>
+          <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
+          {sameRun.length > 0 && (
+            <button
+              type="button"
+              className="self-start text-xs link"
+              onClick={() => {
+                setQuery("");
+                setProcess(null);
+                select(sameRun[0]!.id);
+              }}
+            >
+              {t("tasks.queue.same_run", { count: sameRun.length })}
+            </button>
+          )}
+          <TaskForm task={current} onDone={() => void load()} kept={kept} />
         </Card>
-      ))}
+      )}
     </Page>
   );
 }

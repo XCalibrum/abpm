@@ -1,7 +1,7 @@
 {
   "id": "F07",
   "name": "runs",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "status": "DONE",
   "source": "nowy (wzór: xbpm instances/tasks, radykalnie uproszczony)",
   "provides": [

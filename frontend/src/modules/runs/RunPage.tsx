@@ -224,7 +224,7 @@ export function RunPage() {
           <ul aria-label={t("run.status.waiting_human")} className="space-y-1 text-sm">
             {run.tasks.map((task) => (
               <li key={task.id}>
-                <Link to="/tasks" className="link">
+                <Link to={`/tasks?task=${task.id}`} className="link">
                   {task.title}
                 </Link>
               </li>

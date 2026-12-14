@@ -146,6 +146,7 @@ def build_container(settings: Settings) -> Container:
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
     repair.event_done = triggers.repair_done
     human.VALIDATORS["repair_process"] = repair.validate_process_task
+    human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     return Container(
         settings=settings,

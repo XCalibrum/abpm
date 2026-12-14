@@ -3,6 +3,9 @@
 ## 0.27.0 — 2026-12-14
 - Zadanie manualne: mały pasek „Szablon” (wypełnij z szablonu z cofnięciem, zapisz dane jako szablon).
 
+## 0.28.0 — 2026-12-14
+- Zadania do zrobienia: otwarte jest jedno zadanie, reszta czeka w kolejce nad nim (poprzednie i następne, liczniki po procesach, rozwijana lista, szukanie, od najstarszych albo najnowszych). Wpisany tekst nie ginie przy przeskakiwaniu. Link z przebiegu otwiera właściwe zadanie.
+
 ## 0.26.1 — 2026-12-14
 - Ośmiornica zapisu wie, co zrobiła: „Przeczytano" przy oznaczaniu wyniku i „Zapisano szkic" przy szkicu zadania zamiast ogólnego „Zapisane!".
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.43.1 — 2026-12-14
+- `Engine.run_names`: nazwy procesów dla listy zadań.
+
 ## 0.43.0 — 2026-12-14
 - Zadanie manualne w torze agenta dostaje asystenta i kontekst z wcześniejszych kroków.
 

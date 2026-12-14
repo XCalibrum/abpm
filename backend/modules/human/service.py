@@ -27,6 +27,9 @@ TaskListener = Callable[[HumanTask], Awaitable[None]]
 #: sprawdzenia przed zapisem odpowiedzi (np. asystent napraw: czy wybrany tryb jest możliwy), rodzaj → funkcja
 Validator = Callable[[AsyncSession, HumanTask, Principal, dict[str, Any]], Awaitable[None]]
 VALIDATORS: dict[str, Validator] = {}
+#: nazwy procesów dla listy zadań (identyfikatory przebiegów → nazwa), dostarcza je silnik (A15)
+RunNames = Callable[[AsyncSession, list[str]], Awaitable[dict[str, str]]]
+RUN_NAMES: list[RunNames] = []
 MAX_TEXT = 20_000
 
 
@@ -103,13 +106,22 @@ async def list_tasks(
     open_only: bool = True,
     run_id: str | None = None,
     viewer: Principal | None = None,
+    oldest_first: bool = False,
 ) -> list[HumanTask]:
-    stmt = select(HumanTask).order_by(HumanTask.created_at.desc())
+    created = HumanTask.created_at
+    stmt = select(HumanTask).order_by(created.asc() if oldest_first else created.desc())
     if open_only:
         stmt = stmt.where(HumanTask.status == "open")
     if run_id:
         stmt = stmt.where(HumanTask.run_id == run_id)
     return [t for t in await s.scalars(stmt.limit(200)) if visible_to(t, viewer)]
+
+
+async def run_names(s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for provider in RUN_NAMES:
+        names.update(await provider(s, run_ids))
+    return names
 
 
 def _invalid(message: str, path: str = "") -> DomainError:

@@ -4,6 +4,7 @@
 from modules.human import draft
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
 from modules.human.service import (
+    RUN_NAMES,
     VALIDATORS,
     Decision,
     TaskListener,
@@ -26,6 +27,7 @@ from modules.human.service import (
 __all__ = [
     "KINDS",
     "REPAIR_KINDS",
+    "RUN_NAMES",
     "VALIDATORS",
     "Decision",
     "HumanTask",

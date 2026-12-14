@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.12.0 — 2026-12-14
+- GET /api/tasks: parametr `order` (`newest`, `oldest`) i nazwa procesu `process_name` (dostawca `RUN_NAMES`).
+
 ## 0.11.0 — 2026-12-14
 - Zadanie manualne z asystentem: szkic odpowiedzi, propozycje zmian i zgoda człowieka, migracja `0073`.
 

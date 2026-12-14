@@ -131,7 +131,7 @@ describe("Przebiegi", () => {
     api({ "GET /process-runs/r1": () => ({ json: { ...BASE, status: "waiting_human", tasks: [MANUAL] } }) });
     renderApp(<App />, { route: "/runs/r1" });
     const link = await screen.findByRole("link", { name: MANUAL.title });
-    expect(link).toHaveAttribute("href", "/tasks");
+    expect(link).toHaveAttribute("href", `/tasks?task=${MANUAL.id}`);
     expect(screen.queryByRole("region", { name: "Do zrobienia" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Wyślij" })).toBeNull();
   });
@@ -177,6 +177,7 @@ describe("Przebiegi", () => {
     await user.click(screen.getByRole("button", { name: "Odrzucam" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ decision: "reject", text: "Źle" });
+    await user.click(screen.getByRole("button", { name: "Następne zadanie" }));
     await user.click(screen.getByRole("button", { name: "Dalej" }));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toMatchObject({ decision: "approve" });

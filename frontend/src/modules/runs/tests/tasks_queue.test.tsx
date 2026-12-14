@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import type { HumanTask } from "../runsApi";
+
+const question = (id: string, title: string, process: string, run = `run-${id}`): HumanTask => ({
+  id,
+  run_id: run,
+  step_id: "s1",
+  kind: "question",
+  title,
+  body: `Pytanie ${id}`,
+  form: null,
+  final: false,
+  status: "open",
+  created_at: "2026-12-01T10:00:00+00:00",
+  process_name: process,
+});
+
+const TASKS = [question("t1", "Pierwsze", "Faktury", "r1"), question("t2", "Drugie", "Wnioski"), question("t3", "Trzecie", "Faktury", "r1")];
+
+/** Zadanie manualne ze zwykłym polem (edytor Markdown w jsdom potrafi gubić litery). */
+const MANUAL: HumanTask = {
+  ...question("t1", "Pierwsze", "Faktury", "r1"),
+  kind: "manual",
+  form: { sections: [{ title: "", columns: 1, fields: [{ key: "kwota", label: "Kwota", type: "text", required: true, help: "", options: [] }] }] },
+};
+
+function start(route = "/tasks", tasks = TASKS) {
+  let open = tasks;
+  const calls = mockApi({
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /tasks": () => ({ json: { items: open } }),
+    "POST /tasks/t1/complete": () => ((open = open.filter((t) => t.id !== "t1")), { json: {} }),
+  });
+  renderApp(<App />, { route });
+  return calls;
+}
+
+const queue = () => screen.getByRole("navigation", { name: "Kolejka zadań" });
+
+afterEach(() => localStorage.removeItem("tasks.order"));
+
+describe("kolejka zadań", () => {
+  it("pokazuje jedno zadanie, od najstarszych, i przechodzi do następnych bez gubienia wpisanego tekstu", async () => {
+    const user = userEvent.setup();
+    const calls = start("/tasks", [MANUAL, ...TASKS.slice(1)]);
+    expect(await screen.findByText("Pytanie t1")).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/tasks?order=oldest")).toBe(true);
+    expect(screen.queryByText("Pytanie t2")).not.toBeInTheDocument();
+    expect(within(queue()).getByText("Zadanie 1 z 3")).toBeInTheDocument();
+
+    await user.type(screen.getByRole("textbox", { name: /Kwota/ }), "szkic");
+    await user.click(screen.getByRole("button", { name: "Następne zadanie" }));
+    expect(await screen.findByText("Pytanie t2")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Kwota/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Poprzednie zadanie" }));
+    expect(screen.getByRole("textbox", { name: /Kwota/ })).toHaveValue("szkic");
+  });
+
+  it("po odpowiedzi wchodzi następne zadanie", async () => {
+    const user = userEvent.setup();
+    start();
+    await user.type(await screen.findByLabelText("Odpowiedź"), "tak");
+    await user.click(screen.getByRole("button", { name: "Odpowiedz" }));
+    expect(await screen.findByText("Pytanie t2")).toBeInTheDocument();
+    expect(within(queue()).getByText("Zadanie 1 z 2")).toBeInTheDocument();
+  });
+
+  it("podsumowanie po procesach filtruje, a z listy można skoczyć do wybranego zadania", async () => {
+    const user = userEvent.setup();
+    start();
+    await screen.findByText("Pytanie t1");
+    await user.click(screen.getByRole("radio", { name: "Faktury (2)" }));
+    expect(within(queue()).getByText("Zadanie 1 z 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pokaż kolejkę" }));
+    await user.click(within(screen.getByRole("list", { name: "Zadania w kolejce" })).getByRole("button", { name: /Trzecie/ }));
+    expect(await screen.findByText("Pytanie t3")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Zadania w kolejce" })).not.toBeInTheDocument();
+  });
+
+  it("adres wskazuje zadanie, a kolejne z tego samego przebiegu są pod ręką", async () => {
+    const user = userEvent.setup();
+    start("/tasks?task=t3");
+    expect(await screen.findByText("Pytanie t3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "W tym przebiegu czeka jeszcze: 1" }));
+    expect(await screen.findByText("Pytanie t1")).toBeInTheDocument();
+  });
+
+  it("kolejność od najnowszych jest zapamiętana", async () => {
+    const user = userEvent.setup();
+    const calls = start();
+    await screen.findByText("Pytanie t1");
+    await user.click(screen.getByRole("button", { name: /Filtry/ }));
+    await user.click(screen.getByRole("radio", { name: "Od najnowszych" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/tasks?order=newest")).toBe(true));
+    expect(localStorage.getItem("tasks.order")).toBe("newest");
+  });
+});

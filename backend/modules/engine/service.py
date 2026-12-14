@@ -664,6 +664,12 @@ class Engine:
             raise DomainError("not_found", "Nie znaleziono: przebieg procesu.", status_code=404)
         return run
 
+    async def run_names(self, s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
+        rows = await s.execute(
+            select(ProcessRun.id, ProcessRun.name).where(ProcessRun.id.in_(run_ids))
+        )
+        return {run_id: name for run_id, name in rows}
+
     async def wait(self, run_id: str) -> None:
         """Testy: poczekaj, aż przebieg przestanie pracować (skończy się albo zaczeka na człowieka/zegar)."""
         while (task := self._tasks.get(run_id)) is not None and not task.done():

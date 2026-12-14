@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -31,11 +31,17 @@ class CompleteIn(BaseModel):
 async def list_tasks(
     all: bool = False,
     run_id: str | None = None,
+    order: Literal["newest", "oldest"] = "newest",
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    tasks = await service.list_tasks(s, open_only=not all, run_id=run_id, viewer=p)
-    return {"items": [service.to_dict(t) for t in tasks]}
+    tasks = await service.list_tasks(
+        s, open_only=not all, run_id=run_id, viewer=p, oldest_first=order == "oldest"
+    )
+    names = await service.run_names(s, [t.run_id for t in tasks])
+    return {
+        "items": [{**service.to_dict(t), "process_name": names.get(t.run_id, "")} for t in tasks]
+    }
 
 
 results_router = APIRouter(prefix="/results", tags=["human"])

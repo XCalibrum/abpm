@@ -8,6 +8,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { changedOnly, initialEdits, ObjectFormTask, type ObjectEdits, type ObjectFormPayload } from "./ObjectFormTask";
+import { useKept, type Kept } from "./keep";
 import { isRepair, RepairTask } from "./RepairTask";
 import { TaskAssistant, useTaskDraft } from "./TaskAssistant";
 import type { CompleteBody, HumanTask } from "./runsApi";
@@ -16,17 +17,17 @@ import type { CompleteBody, HumanTask } from "./runsApi";
  * Odpowiedź człowieka na zadanie procesu: pytanie agenta (tekst), akceptacja wyniku (zaakceptuj / odrzuć z uwagami)
  * albo zadanie manualne (formularz). Po sukcesie woła `onDone` — widok odświeża się i pokazuje dalszy ciąg.
  */
-export function TaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }) {
-  return isRepair(task) ? <RepairTask task={task} onDone={onDone} /> : <PlainTaskForm task={task} onDone={onDone} />;
+export function TaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
+  return isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />;
 }
 
-function PlainTaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }) {
+function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
   const t = useT();
-  const [text, setText] = useState("");
+  const [text, setText] = useKept(kept, `${task.id}:text`, () => "");
   const elements = (task.form?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.type === "object");
   const payloadOf = (key: string) => task.prefill?.[key] as ObjectFormPayload | undefined;
-  const [values, setValues] = useState<Values>(() => (task.form ? { ...withPrefill(task.form, task.prefill), ...(task.draft?.values as Values | undefined) } : {}));
-  const [edits, setEdits] = useState<Record<string, ObjectEdits>>(() =>
+  const [values, setValues] = useKept<Values>(kept, `${task.id}:values`, () => (task.form ? { ...withPrefill(task.form, task.prefill), ...(task.draft?.values as Values | undefined) } : {}));
+  const [edits, setEdits] = useKept<Record<string, ObjectEdits>>(kept, `${task.id}:edits`, () =>
     Object.fromEntries(
       elements.flatMap((f) => {
         const payload = payloadOf(f.key);

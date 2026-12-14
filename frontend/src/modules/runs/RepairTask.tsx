@@ -6,6 +6,7 @@ import { FormFill, toPayload, withPrefill, type Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { useKept, type Kept } from "./keep";
 import type { CompleteBody, HumanTask } from "./runsApi";
 
 /** Poniżej tej pewności wartość jest oznaczona do sprawdzenia (zgodnie z asystentem napraw). */
@@ -56,12 +57,12 @@ function Confidence({ value }: { value: number }) {
 }
 
 /** Zadanie asystenta napraw: wznowienie z zaproponowanymi danymi albo zmiana procesu. */
-export function RepairTask({ task, onDone }: { task: HumanTask; onDone: () => void }) {
+export function RepairTask({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
   const t = useT();
   const meta = repairMeta(task);
   const form = task.form;
-  const [values, setValues] = useState<Values>(() => (form ? withPrefill(form, task.prefill) : {}));
-  const [reason, setReason] = useState("");
+  const [values, setValues] = useKept<Values>(kept, `${task.id}:values`, () => (form ? withPrefill(form, task.prefill) : {}));
+  const [reason, setReason] = useKept(kept, `${task.id}:reason`, () => "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [messages, setMessages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);

@@ -1,5 +1,12 @@
 # CHANGELOG — live
 
+## 0.11.0 — 2026-12-14
+- Ośmiornice w Zatoce i w czacie to ta sama realistyczna ośmiornica, co na ekranie logowania (w odcieniu koloru agenta, z dodatkiem i oczami wykonawcy). Bez korony, nutki i ikon na mackach.
+- Statki płyną przed i za ośmiornicami (druga warstwa canvas), maleją w stronę horyzontu i nigdy nie są rysowane po niebie (odległe bitwy, kolejka i rzut asystenta są na wodzie).
+- Stanowiska ośmiornic pomieszane zamiast równych rzędów.
+- Liczniki (agenci, statki, kolejka, w oddali, kto czeka) w prawym górnym rogu sceny zamiast napisów na morzu.
+- Gdy agent kończy ostatnie zadanie (sukces, błąd, limit czasu), walkę przegrywa ośmiornica: dostaje salwę, obrywa i tonie, a statek odpływa. Przy kolejnych trwających zadaniach po staremu przegrywa statek.
+
 ## 0.10.0 — 2026-12-14
 - Przycisk „Sztuczna bitwa” w Zatoce: zmyślone uruchomienia pokazują wszystkie efekty (salwy, armaty, trafienia i pudła, zatapianie, pożary, odpływające statki, szalupy, rzut asystenta, kolejka i bitwy w oddali). Przycisk „Zakończ bitwę” wraca do prawdziwych danych.
 

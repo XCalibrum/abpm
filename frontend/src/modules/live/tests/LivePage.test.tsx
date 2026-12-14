@@ -42,8 +42,8 @@ describe("Zatoka", () => {
     const spies = [size("clientWidth", 900), size("clientHeight", 500)];
     try {
       renderApp(<LiveBoard />, { route: "/live" });
-      await waitFor(() => expect(document.querySelectorAll("svg[data-accessory='hat'][data-eyes='star']")).toHaveLength(1), { timeout: 3000 });
-      expect(document.querySelectorAll("svg[data-accessory]")).toHaveLength(1);
+      await waitFor(() => expect(document.querySelectorAll("[data-testid='sea-octo'][data-accessory='hat'][data-eyes='star']")).toHaveLength(1), { timeout: 3000 });
+      expect(document.querySelectorAll("[data-testid='sea-octo'][data-accessory]")).toHaveLength(1);
     } finally {
       spies.forEach((s) => s.mockRestore());
     }
@@ -59,7 +59,7 @@ describe("Zatoka", () => {
     const bar = await screen.findByTestId("live-counters");
     await waitFor(() => expect(within(bar).getByText("W kolejce: 1")).toBeInTheDocument());
     await userEvent.click(within(bar).getByRole("button", { name: "Sztuczna bitwa" }));
-    await waitFor(() => expect(bar).toHaveTextContent("Zajęte miejsca: 15 z 30"), { timeout: 3000 });
+    await waitFor(() => expect(bar).toHaveTextContent("Zajęte miejsca: 13 z 26"), { timeout: 3000 });
     expect(bar).toHaveTextContent("Tryb demonstracyjny");
     await userEvent.click(within(bar).getByRole("button", { name: "Zakończ bitwę" }));
     await waitFor(() => expect(bar).toHaveTextContent("Zajęte miejsca: 2 z 3"), { timeout: 3000 });

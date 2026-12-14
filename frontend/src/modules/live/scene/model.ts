@@ -34,7 +34,7 @@ export const DEFAULT_CONFIG: SeaConfig = {
   effects: true,
 };
 
-export type ShipPhase = "queued" | "sail" | "hold" | "strike" | "sink" | "burn" | "leave" | "toss";
+export type ShipPhase = "queued" | "sail" | "hold" | "strike" | "sink" | "burn" | "leave" | "toss" | "victor";
 export type OctoState = "idle" | "aiming" | "hit";
 
 export interface Ship {
@@ -75,6 +75,8 @@ export interface Octo {
   /** wektor do statku w ułamkach sceny, `key` rośnie przy każdym uderzeniu */
   strike: { x: number; y: number; key: number } | null;
   idleFor: number;
+  /** sekundy od przegranej walki (agent skończył ostatnie zadanie), `null` gdy walczy dalej */
+  dying: number | null;
 }
 
 export interface Projectile {
@@ -171,7 +173,27 @@ const BURN_S = 2.4;
 /** asystent tekstu: ośmiornica łapie łódkę i wyrzuca ją za horyzont */
 const TOSS_S = 1.6;
 export const ASSISTANT_ID = "assistant";
+/** przegrana ośmiornicy: obrywa i tonie (tyle samo trwa animacja `sea-sink`) */
+export const OCTO_SINK_S = 2.8;
+/** zwycięski statek strzela i patrzy, potem odpływa */
+const VICTOR_S = 2.4;
+/** linia horyzontu (ułamek wysokości), nic nie pływa powyżej */
+export const HORIZON_Y = 0.215;
 const FOREGROUND_RANK_EVENTS = 0.2;
+
+/** Pomieszane stanowiska ośmiornic na szerokim ekranie (bez równych rzędów, nie nachodzą na siebie). */
+const SPOTS: readonly (readonly [number, number])[] = [
+  [0.37, 0.84], [0.58, 0.6], [0.09, 0.61], [0.88, 0.83], [0.43, 0.47], [0.63, 0.87],
+  [0.82, 0.64], [0.12, 0.86], [0.68, 0.43], [0.33, 0.67], [0.19, 0.44], [0.91, 0.47],
+];
+/** Stanowiska statków wokół ośmiornicy: za nią (wyżej) i przed nią (niżej) na przemian. */
+const RING: readonly (readonly [number, number])[] = [
+  [0, -0.15], [0.085, 0.05], [-0.085, -0.08], [-0.09, 0.06], [0.085, -0.09],
+  [0.05, 0.09], [-0.045, -0.17], [0.045, -0.18], [-0.05, 0.095], [0.005, 0.11],
+];
+
+/** Uruchomienie się skończyło: statek tylko dogrywa animację. */
+const over = (phase: ShipPhase) => phase === "sink" || phase === "burn" || phase === "leave" || phase === "toss" || phase === "strike" || phase === "victor";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -181,13 +203,13 @@ export function horizonSpot(slot: number): { x: number; y: number; scale: number
   const col = Math.floor(i / HORIZON_ROWS);
   return {
     x: 0.05 + (col + (row % 2) * 0.5) * (0.9 / HORIZON_COLS),
-    y: 0.06 + row * 0.034,
+    y: HORIZON_Y + 0.018 + row * 0.022,
     scale: 0.42 + row * 0.14,
   };
 }
 
 export function queueSpot(index: number): { x: number; y: number } {
-  return { x: 0.05 + (index % QUEUE_PER_ROW) * 0.039, y: 0.255 + Math.floor(index / QUEUE_PER_ROW) * 0.03 };
+  return { x: 0.05 + (index % QUEUE_PER_ROW) * 0.039, y: 0.325 + Math.floor(index / QUEUE_PER_ROW) * 0.03 };
 }
 
 export class SeaModel {
@@ -235,7 +257,7 @@ export class SeaModel {
       if (!ship) ship = this.addShip(r.run_id, r.agent_id, r.parent_run_id, r.conversation_id, true);
       if (r.status === "running" && ship.phase === "queued") this.startShip(ship, true);
     }
-    for (const ship of [...this.ships.values()]) if (!seen.has(ship.runId) && ship.phase !== "sink" && ship.phase !== "burn" && ship.phase !== "leave" && ship.phase !== "toss" && ship.phase !== "strike") this.forget(ship);
+    for (const ship of [...this.ships.values()]) if (!seen.has(ship.runId) && !over(ship.phase)) this.forget(ship);
     this.rebalance();
     // po połączeniu statki trwających zadań od razu stoją na stanowiskach (bez rejsu z horyzontu)
     this.refreshStations();
@@ -324,10 +346,12 @@ export class SeaModel {
   octoPos(slot: number): { x: number; y: number } {
     if (this.cfg.maxOctopi === 1) return { x: 0.5, y: 0.66 };
     const cols = this.cfg.cols;
+    const spot = cols === 4 ? SPOTS[slot] : undefined;
+    if (spot) return { x: spot[0], y: spot[1] };
     const rows = Math.ceil(this.cfg.maxOctopi / cols);
     const row = Math.floor(slot / cols);
     const col = slot % cols;
-    return { x: (col + 0.5) / cols, y: rows === 1 ? 0.8 : 0.84 - row * (0.38 / (rows - 1)) };
+    return { x: (col + 0.5) / cols + ((slot * 5) % 3 - 1) * 0.06, y: rows === 1 ? 0.8 : 0.84 - row * (0.38 / (rows - 1)) };
   }
 
   private freeSlot(): number {
@@ -340,7 +364,7 @@ export class SeaModel {
   private promote(a: Agent, slot?: number): void {
     const s = slot ?? this.freeSlot();
     const pos = this.octoPos(s);
-    this.octopi.set(a.id, { agentId: a.id, name: a.name, avatar: a.avatar, slot: s, x: pos.x, y: pos.y, alpha: this.cfg.reduced ? 1 : 0, leaving: false, state: "idle", stateUntil: 0, strike: null, idleFor: 0 });
+    this.octopi.set(a.id, { agentId: a.id, name: a.name, avatar: a.avatar, slot: s, x: pos.x, y: pos.y, alpha: this.cfg.reduced ? 1 : 0, leaving: false, state: "idle", stateUntil: 0, strike: null, idleFor: 0, dying: null });
     const spot = horizonSpot(a.horizonSlot);
     for (const ship of this.ships.values()) {
       if (ship.agentId !== a.id) continue;
@@ -370,7 +394,7 @@ export class SeaModel {
         this.promote(best);
         continue;
       }
-      const weakest = fg.map((o) => ({ o, s: this.score(this.agents.get(o.agentId)!) })).sort((p, q) => p.s - q.s || q.o.idleFor - p.o.idleFor)[0];
+      const weakest = fg.filter((o) => o.dying === null).map((o) => ({ o, s: this.score(this.agents.get(o.agentId)!) })).sort((p, q) => p.s - q.s || q.o.idleFor - p.o.idleFor)[0];
       if (weakest && this.score(best) > weakest.s) {
         this.demote(weakest.o);
         this.promote(best, weakest.o.slot);
@@ -388,7 +412,7 @@ export class SeaModel {
     const fg = this.foreground();
     if (fg.length < this.cfg.maxOctopi) this.promote(a);
     else {
-      const weakest = fg.map((o) => ({ o, s: this.score(this.agents.get(o.agentId)!) })).sort((p, q) => p.s - q.s)[0];
+      const weakest = fg.filter((o) => o.dying === null).map((o) => ({ o, s: this.score(this.agents.get(o.agentId)!) })).sort((p, q) => p.s - q.s)[0];
       if (!weakest) return;
       this.demote(weakest.o);
       this.promote(a, weakest.o.slot);
@@ -478,13 +502,23 @@ export class SeaModel {
       if (list) list.push(s);
       else byAgent.set(s.agentId, [s]);
     }
-    const width = this.cfg.maxOctopi === 1 ? 0.5 : (0.9 / this.cfg.cols) * 0.9;
+    const single = this.cfg.maxOctopi === 1;
     for (const [agentId, mates] of byAgent) {
       const o = this.octopi.get(agentId);
       if (!o) continue;
       mates.sort((p, q) => p.bornAt - q.bornAt);
-      const gap = Math.min(0.06, width / mates.length);
-      mates.forEach((s, k) => this.stations.set(s.runId, { x: clamp(o.x + (k - (mates.length - 1) / 2) * gap, 0.04, 0.96), y: o.y - (this.cfg.maxOctopi === 1 ? 0.3 : 0.17) - (k % 2) * 0.03 }));
+      if (single) {
+        // scena czatu jest niska: statki w torach nad ośmiornicą
+        const gap = Math.min(0.06, 0.5 / mates.length);
+        mates.forEach((s, k) => this.stations.set(s.runId, { x: clamp(o.x + (k - (mates.length - 1) / 2) * gap, 0.04, 0.96), y: o.y - 0.3 - (k % 2) * 0.03 }));
+        continue;
+      }
+      const spread = this.cfg.cols === 4 ? 1 : 1.6;
+      mates.forEach((s, k) => {
+        const [dx, dy] = RING[k % RING.length]!;
+        const lap = Math.floor(k / RING.length);
+        this.stations.set(s.runId, { x: clamp(o.x + dx * spread + lap * 0.015, 0.04, 0.96), y: clamp(o.y + dy - lap * 0.015, HORIZON_Y + 0.07, 0.95) });
+      });
     }
   }
 
@@ -492,6 +526,10 @@ export class SeaModel {
     const a = this.agents.get(ship.agentId);
     ship.status = status;
     if (status === "failed" || status === "timeout") if (a) a.errors += 1;
+    if (a && this.loses(ship, a, status)) {
+      this.defeat(ship, a);
+      return;
+    }
     const visible = ship.near && this.octopi.has(ship.agentId) && !this.cfg.reduced && ship.phase !== "queued";
     if (!visible) {
       if (a && !this.octopi.has(ship.agentId) && !this.cfg.reduced) {
@@ -510,6 +548,33 @@ export class SeaModel {
     else ship.phase = "burn";
     // ośmiornica nie czeka na zakończenie animacji, żeby uwolnić aktywność agenta
     a?.runs.delete(ship.runId);
+  }
+
+  /** Czy to koniec ostatniego zadania agenta: wtedy walkę przegrywa ośmiornica, a nie statek. */
+  private loses(ship: Ship, a: Agent, status: string): boolean {
+    if (this.cfg.reduced || this.cfg.conversationId || a.id === ASSISTANT_ID) return false;
+    if (status === "cancelled" || ship.phase === "queued") return false;
+    const o = this.octopi.get(a.id);
+    return !!o && o.dying === null && a.runs.size === 1 && a.runs.has(ship.runId);
+  }
+
+  /** Ostatnia salwa zwycięskiego statku i ośmiornica idzie pod wodę. */
+  private defeat(ship: Ship, a: Agent): void {
+    const o = this.octopi.get(a.id)!;
+    a.runs.delete(ship.runId);
+    ship.phase = "victor";
+    ship.t = 0;
+    ship.balls = [];
+    o.dying = 0;
+    o.strike = null;
+    o.state = "hit";
+    o.stateUntil = this.now + OCTO_SINK_S;
+    this.projectiles = this.projectiles.filter((p) => p.runId !== ship.runId);
+    for (const [i, dur] of [0.3, 0.55, 0.8].entries()) {
+      this.spawn("flash", ship.x + (i - 1) * 0.015, ship.y - 0.02, 0, 0, 0.2, 0.022, "#ffd166");
+      const ball = this.shoot({ kind: "ball", sx: ship.x, sy: ship.y - 0.01, ex: o.x + (i - 1) * 0.025, ey: o.y - 0.03, dur, arc: 0.1, runId: ship.runId, agentId: a.id });
+      if (ball) ball.fate = "ok";
+    }
   }
 
   /** Usunięcie bez animacji (migawka uzgadnia stan, brak widocznego statku, tryb ograniczonego ruchu). */
@@ -621,6 +686,14 @@ export class SeaModel {
     const order = [...this.ships.values()].sort((p, q) => p.bornAt - q.bornAt);
     for (const s of order) {
       s.t += h;
+      if (s.phase === "victor") {
+        s.tilt = Math.sin(this.now * 2) * 0.05;
+        if (s.t >= VICTOR_S) {
+          s.phase = "leave";
+          s.t = 0;
+        }
+        continue;
+      }
       if (s.alpha < 1 && s.phase !== "sink" && s.phase !== "burn") s.alpha = Math.min(1, s.alpha + h * 3);
       if (s.phase === "queued") {
         const q = queueSpot(queueIdx++);
@@ -655,12 +728,12 @@ export class SeaModel {
         if (Math.random() < h * 8) this.spawn("smoke", s.x, s.y - 0.04, 0.01, -0.04, 1, 0.018, "#555b63");
         if (s.t >= BURN_S) this.ships.delete(s.runId);
       } else if (s.phase === "toss") {
-        // rzut łukiem w górę i w prawo, obrót, znika za horyzontem
-        s.x += h * 0.32;
-        s.y += h * (-0.55 + s.t * 0.45);
+        // rzut łukiem w prawo aż na horyzont (maleje z odległością), z obrotem, nigdy po niebie
+        s.x += h * 0.3;
+        s.y = Math.max(HORIZON_Y + 0.015, s.y + h * ((HORIZON_Y + 0.015 - s.y) * 2 - Math.max(0, 0.35 - s.t * 0.7)));
         s.tilt += h * 7;
         s.alpha = Math.max(0, 1 - Math.max(0, s.t - TOSS_S * 0.6) / (TOSS_S * 0.4));
-        if (s.t >= TOSS_S || s.y < -0.15) this.ships.delete(s.runId);
+        if (s.t >= TOSS_S) this.ships.delete(s.runId);
       } else if (s.phase === "leave") {
         s.x += h * 0.22;
         s.tilt = 0.05;
@@ -701,6 +774,10 @@ export class SeaModel {
   private tickOctopi(h: number): void {
     for (const o of [...this.octopi.values()]) {
       o.alpha = this.cfg.reduced ? 1 : Math.min(1, o.alpha + h * 2);
+      if (o.dying !== null) {
+        this.tickDying(o, h);
+        continue;
+      }
       if (o.state !== "idle" && this.now >= o.stateUntil) o.state = "idle";
       const a = this.agents.get(o.agentId);
       const busy = a ? a.runs.size > 0 || [...this.ships.values()].some((s) => s.agentId === o.agentId) : false;
@@ -717,6 +794,20 @@ export class SeaModel {
     this.fading = this.fading.filter((o) => o.alpha > 0);
     // agenci bez uruchomień i bez ośmiornicy nie zajmują pamięci
     for (const a of this.agents.values()) if (a.runs.size === 0 && !this.octopi.has(a.id) && !this.fading.some((o) => o.agentId === a.id)) this.agents.delete(a.id);
+  }
+
+  private tickDying(o: Octo, h: number): void {
+    o.dying = (o.dying ?? 0) + h;
+    if (o.dying > 0.9) {
+      if (Math.random() < h * 16) this.spawn("bubble", o.x + (Math.random() - 0.5) * 0.09, o.y + 0.04, 0, -0.04, 0.8, 0.006, "#ffffff");
+      if (Math.random() < h * 6) this.spawn("splash", o.x + (Math.random() - 0.5) * 0.1, o.y + 0.05, 0, -0.05, 0.6, 0.012, "#ffffff");
+    }
+    if (o.dying < OCTO_SINK_S) return;
+    this.octopi.delete(o.agentId);
+    const a = this.agents.get(o.agentId);
+    if (a && a.runs.size === 0) this.agents.delete(a.id);
+    // agent mógł w międzyczasie dostać nowe zadanie: wynurza się ponownie
+    this.rebalance();
   }
 
   private tickProjectiles(h: number): void {
@@ -787,7 +878,7 @@ export class SeaModel {
 
   private horizonShipsOf(agentId: string): number {
     let n = 0;
-    for (const s of this.ships.values()) if (s.agentId === agentId && !s.near && s.phase !== "sink" && s.phase !== "burn" && s.phase !== "leave" && s.phase !== "toss" && s.phase !== "strike") n += 1;
+    for (const s of this.ships.values()) if (s.agentId === agentId && !s.near && !over(s.phase)) n += 1;
     return n;
   }
 
@@ -815,7 +906,7 @@ export class SeaModel {
     let queued = 0;
     let runs = 0;
     for (const s of this.ships.values()) {
-      if (s.phase === "sink" || s.phase === "burn" || s.phase === "leave" || s.phase === "toss" || s.phase === "strike") continue;
+      if (over(s.phase)) continue;
       runs += 1;
       if (s.phase === "queued") queued += 1;
       if (s.near) foregroundShips += 1;
@@ -823,6 +914,13 @@ export class SeaModel {
     }
     const horizonAgents = [...this.agents.values()].filter((a) => !this.octopi.has(a.id) && a.runs.size > 0).length;
     return { foregroundAgents: this.octopi.size, horizonAgents, foregroundShips, horizonShips, queued, runs };
+  }
+
+  /** Kto czeka w kolejce (licznik w rogu sceny): od najdłuższej kolejki. */
+  queueByAgent(): { name: string; queued: number }[] {
+    const out = new Map<string, number>();
+    for (const s of this.ships.values()) if (s.phase === "queued") out.set(s.agentId, (out.get(s.agentId) ?? 0) + 1);
+    return [...out].map(([id, queued]) => ({ name: this.agents.get(id)?.name ?? id, queued })).sort((p, q) => q.queued - p.queued || p.name.localeCompare(q.name));
   }
 
   /** Dane ośmiornicy do tooltipu i listy: bez treści. */

@@ -2,12 +2,13 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md · plan: todo/osmiornica.md
 
-**wersja kontraktu:** 0.10.0 · **Źródło:** nowy.
+**wersja kontraktu:** 0.11.0 · **Źródło:** nowy.
 
 ## (a) Cel
 Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
 który można zostawić otwarty: ośmiornica to agent, statek to uruchomienie,
-strzały to wypowiedzi agenta, kule to wywołania narzędzi, macka zatapia statek po sukcesie. Morze, niebo, statki (szkunery)
+strzały to wypowiedzi agenta, kule to wywołania narzędzi, macka zatapia statek po sukcesie (a po ostatnim zadaniu agenta
+tonie ośmiornica). Ośmiornica to `LoginOctopus` z ekranu logowania (`SeaOctopus.tsx`). Morze, niebo, statki (szkunery)
 i cienie ryb rysuje `shared/ocean.ts`, wspólny z ekranem logowania.
 Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad limity pierwszego planu
 (12 ośmiornic, 80 statków) widać jako odległe bitwy na horyzoncie z liczbami.
@@ -30,10 +31,12 @@ Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad
    Reguły: `queued` = statek na kotwicowisku, `started` = rejs do ośmiornicy w osobnym torze, `thinking` = latarnia na maszcie,
    `speak` = salwa strzał (1 do 5), `tool_use` = wystrzał kuli, `tool_result` ok = trafienie z pluskiem w kolorze agenta,
    błąd = pudło i czerwony plusk, `delegated` = szalupa, `finished`: sukces = macka i zatopienie, błąd/limit = płonie i tonie,
-   przerwanie = odpływa. Ośmiornica bez aktywności znika po 60 s.
+   przerwanie = odpływa. Koniec ostatniego zadania agenta (poza przerwaniem, asystentem tekstu, czatem i ograniczonym ruchem)
+   = ośmiornica przegrywa i tonie (`Octo.dying`), statek odpływa. Ośmiornica bez aktywności znika po 60 s.
 3. Horyzont: agenci ponad 12 to miniatury z plakietką „×N”, błyski z natężenia `tool_use`, liczniki zbiorcze po bokach.
    Awans na pierwszy plan przy wzroście aktywności albo po kliknięciu (zamiana miejscami z najmniej aktywną).
-4. `scene/draw.ts` rysuje canvas, `SeaScene.tsx` składa canvas i ośmiornice DOM. Karta ukryta = pętla stoi,
+4. `scene/draw.ts` rysuje dwie warstwy canvas (pod i nad ośmiornicami, `inFront` wybiera statki), `SeaScene.tsx` składa je
+   z ośmiornicami DOM i licznikiem w rogu. Karta ukryta = pętla stoi,
    po powrocie scena uzgadnia się z migawką. `prefers-reduced-motion`: statyczne ikony, bez pocisków.
 5. `?demo=1` (opcje `agents`, `ships`, `slots`): generator zdarzeń zamiast serwera, ten sam kod sceny i liczników. Włącza go też przycisk „Sztuczna bitwa” na pasku liczników (efekty zawsze włączone, klik w statek i ośmiornicę nie otwiera podwidoku).
 6. Układ pionowo: scena, pasek liczników (połączenie, sloty, kolejka, ostatnia godzina), zwijany dziennik i lista „W oddali”.

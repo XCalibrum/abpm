@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Octopus } from "@/modules/agents/Octopus";
-import { isAlias, type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
+import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { useT } from "@/shared/i18n";
 import { type LiveClient, type LiveMessage } from "@/shared/live";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { drawScene } from "./scene/draw";
+import { SeaOctopus } from "./SeaOctopus";
+import { drawFront, drawScene } from "./scene/draw";
 import { SeaModel, type HorizonAgent, type Octo, type SeaConfig, type SeaCounts } from "./scene/model";
 
 /** Cechy agenta dla ośmiornicy (z konfiguracji agenta). Brak danych to wygląd domyślny. */
@@ -50,6 +50,12 @@ function toSnapshot(client: LiveClient): LiveMessage {
   return { type: "snapshot", snapshot: { t: "", runs: Object.values(s.runs), slots: s.slots, queued: s.queued, last_hour: s.lastHour } };
 }
 
+/** Licznik w rogu sceny, jak w grach. */
+interface Hud {
+  counts: SeaCounts;
+  queue: { name: string; queued: number }[];
+}
+
 interface OctoView {
   o: Octo;
   gone: boolean;
@@ -61,6 +67,7 @@ interface CellProps {
   octoW: number;
   w: number;
   h: number;
+  dying: boolean;
   traits: AgentTraits;
   labelled: boolean;
   onPick: (agentId: string) => void;
@@ -68,27 +75,30 @@ interface CellProps {
 
 /** Jedna ośmiornica w DOM. Przerysowuje się tylko przy zmianie własnego stanu (przy dużym ruchu to ważne). */
 const OctoCell = memo(
-  function OctoCell({ o, gone, octoW, w, h, traits: tr, labelled, onPick }: CellProps) {
+  function OctoCell({ o, gone, dying, octoW, w, h, traits: tr, labelled, onPick }: CellProps) {
     const color = (COLORS.includes(o.avatar.color as AvatarColor) ? o.avatar.color : "blue") as AvatarColor;
-    const k = 170 / octoW;
+    const k = 240 / octoW;
     const strike = o.strike ? { x: o.strike.x * w * k, y: o.strike.y * h * k, key: o.strike.key } : undefined;
     return (
       // scena jest dekoracją `aria-hidden`, a klawiaturowym odpowiednikiem jest dziennik pod sceną
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
       <div
         className="absolute cursor-pointer"
-        style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: octoW, transform: "translate(-47%, -41%)", opacity: gone ? 0 : 1, transition: "opacity 0.5s", zIndex: Math.round(o.y * 100) }}
+        data-testid="sea-octo"
+        data-accessory={tr.accessory === "none" ? undefined : tr.accessory}
+        data-eyes={tr.eyes === "normal" ? undefined : tr.eyes}
+        style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: octoW, transform: "translate(-50%, -50%)", opacity: gone ? 0 : 1, transition: "opacity 0.5s", zIndex: Math.round(o.y * 100) }}
         onClick={(e) => {
           e.stopPropagation();
           onPick(o.agentId);
         }}
       >
-        <Octopus color={color} skills={tr.skills} tools={tr.tools} knowledge={tr.knowledge} model={isAlias(tr.model) ? tr.model : "sonnet"} memory={tr.memory} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} className="w-full" />
-        {labelled && <span className="absolute left-1/2 top-full -mt-5 max-w-[10rem] -translate-x-1/2 truncate rounded bg-black/45 px-1.5 text-[11px] font-medium text-white">{o.name}</span>}
+        <SeaOctopus color={color} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} dying={dying} />
+        {labelled && <span className="absolute left-1/2 top-full -mt-2 max-w-[10rem] -translate-x-1/2 truncate rounded bg-black/45 px-1.5 text-[11px] font-medium text-white">{o.name}</span>}
       </div>
     );
   },
-  (a, b) => a.gone === b.gone && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
+  (a, b) => a.gone === b.gone && a.dying === b.dying && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
 );
 
 /** Scena Zatoki: warstwa canvas (statki, łucznicy, pociski, fale) i ośmiornice jako elementy DOM w tym samym układzie. */
@@ -96,6 +106,8 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const front = useRef<HTMLCanvasElement>(null);
+  const [hud, setHud] = useState<Hud | null>(null);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [octos, setOctos] = useState<OctoView[]>([]);
@@ -125,14 +137,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
     return () => ro.disconnect();
   }, []);
 
-  const labels = useMemo(
-    () => ({
-      agentsAway: (n: number) => t("live.away_agents", { n }),
-      shipsAway: (n: number) => t("live.away_ships", { n }),
-      queue: (n: number) => t("live.anchorage", { n }),
-    }),
-    [t],
-  );
+  const octoW = compact ? Math.min(170, Math.max(90, size.h * 0.6)) : Math.min(150, Math.max(84, (size.w / cols) * 0.52));
 
   // pętla: zdarzenia → model, rysowanie tylko gdy karta widoczna, wolne tempo dla pustej zatoki
   useEffect(() => {
@@ -143,6 +148,14 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
     cv.width = Math.round(size.w * dpr);
     cv.height = Math.round(size.h * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const over = front.current;
+    const overCtx = over?.getContext("2d");
+    if (over) {
+      over.width = cv.width;
+      over.height = cv.height;
+    }
+    overCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let hudSignature = "";
     let raf = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let last = performance.now();
@@ -158,17 +171,25 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       if (!force && nowMs - lastView < 250) return;
       lastView = nowMs;
       const list: OctoView[] = [...m.octopi.values()].map((o) => ({ o: { ...o }, gone: false })).concat(m.fading.map((o) => ({ o: { ...o }, gone: true })));
-      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.name}`).join("|");
+      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.dying === null ? 0 : 1}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.name}`).join("|");
       if (sig !== signature) {
         signature = sig;
         setOctos(list);
       }
-      if (stats.current) stats.current({ counts: m.counts(), horizon: m.horizon() });
+      const counts = m.counts();
+      const queue = m.queueByAgent().slice(0, 3);
+      const next = JSON.stringify([counts, queue]);
+      if (next !== hudSignature) {
+        hudSignature = next;
+        setHud({ counts, queue });
+      }
+      if (stats.current) stats.current({ counts, horizon: m.horizon() });
     };
 
     const draw = () => {
       if (!ctx) return;
-      drawScene(ctx, m, size.w, size.h, labels, m.now);
+      drawScene(ctx, m, size.w, size.h, m.now, octoW);
+      if (overCtx) drawFront(overCtx, m, size.w, size.h, m.now, octoW);
       dirty = false;
     };
 
@@ -229,9 +250,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       off();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [client, model, size, reduced, labels]);
-
-  const octoW = compact ? Math.min(150, Math.max(70, size.h * 0.42)) : Math.min(150, Math.max(64, (size.w / cols) * 0.42));
+  }, [client, model, size, reduced, octoW]);
 
   const pick = useCallback(
     (clientX: number, clientY: number): { kind: "ship" | "far"; id: string } | null => {
@@ -284,10 +303,39 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} />
       {octos.map(({ o, gone }) => (
-        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} onPick={(id) => select.current?.({ kind: "agent", id })} />
+        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} dying={o.dying !== null} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} onPick={(id) => select.current?.({ kind: "agent", id })} />
       ))}
+      <canvas ref={front} className="pointer-events-none absolute inset-0 z-[200] h-full w-full" />
+      {!compact && hud && (
+        <div className="pointer-events-none absolute right-2 top-2 z-[300] min-w-[11rem] rounded bg-black/60 px-2.5 py-1.5 font-mono text-[11px] leading-5 tabular-nums text-white" data-testid="sea-hud">
+          {(
+            [
+              ["agents", hud.counts.foregroundAgents + hud.counts.horizonAgents],
+              ["ships", hud.counts.runs],
+              ["queued", hud.counts.queued],
+              ["agents_away", hud.counts.horizonAgents],
+              ["ships_away", hud.counts.horizonShips],
+            ] as const
+          ).map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-4">
+              <span>{t(`live.hud.${key}`)}</span>
+              <span className="text-[#7CFC9A]">{value}</span>
+            </div>
+          ))}
+          {hud.queue.length > 0 && (
+            <div className="mt-1 border-t border-white/25 pt-1">
+              {hud.queue.map((q) => (
+                <div key={q.name} className="flex justify-between gap-4 text-white/80">
+                  <span className="max-w-[9rem] truncate">{q.name}</span>
+                  <span>{q.queued}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {tip && (
-        <div className="pointer-events-none absolute z-50 max-w-[16rem] rounded bg-black/80 px-2 py-1 text-xs text-white" style={{ left: Math.min(tip.x + 12, Math.max(0, size.w - 260)), top: tip.y + 12 }}>
+        <div className="pointer-events-none absolute z-[400] max-w-[16rem] rounded bg-black/80 px-2 py-1 text-xs text-white" style={{ left: Math.min(tip.x + 12, Math.max(0, size.w - 260)), top: tip.y + 12 }}>
           {tip.text}
         </div>
       )}

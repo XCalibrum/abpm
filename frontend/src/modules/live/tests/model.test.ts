@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import type { LiveEvent, LiveMessage, LiveRunSummary } from "@/shared/live";
-import { SeaModel, queueSpot, type SeaConfig } from "../scene/model";
+import { HORIZON_Y, SeaModel, horizonSpot, queueSpot, type SeaConfig } from "../scene/model";
 
 const ev = (kind: LiveEvent["kind"], run: string, agent = "a1", extra: Partial<LiveEvent> = {}): LiveMessage => ({
   type: "event",
@@ -140,6 +140,7 @@ describe("silnik sceny: zakończenia", () => {
   it("sukces: macka uderza statek i statek tonie", () => {
     const m = make();
     start(m, "r1");
+    start(m, "r2");
     run(m, 10);
     m.apply(ev("run.finished", "r1", "a1", { status: "succeeded" }));
     expect(m.ships.get("r1")!.phase).toBe("strike");
@@ -177,6 +178,7 @@ describe("silnik sceny: zakończenia", () => {
   it("porażka i limit czasu: statek płonie i tonie sam", () => {
     const m = make();
     start(m, "r1");
+    start(m, "r2");
     run(m, 10);
     m.apply(ev("run.finished", "r1", "a1", { status: "failed" }));
     expect(m.ships.get("r1")!.phase).toBe("burn");
@@ -201,13 +203,66 @@ describe("silnik sceny: zakończenia", () => {
     const m = make();
     start(m, "r1");
     run(m, 10);
-    m.apply(ev("run.finished", "r1", "a1", { status: "succeeded" }));
+    m.apply(ev("run.finished", "r1", "a1", { status: "cancelled" }));
     run(m, 30);
     expect(m.octopi.has("a1")).toBe(true);
     run(m, 40);
     expect(m.octopi.has("a1")).toBe(false);
     start(m, "r2");
     expect(m.octopi.has("a1")).toBe(true);
+  });
+});
+
+describe("silnik sceny: przegrana ośmiornicy", () => {
+  it("ostatnie zadanie: ośmiornica obrywa i tonie, a statek odpływa", () => {
+    const m = make();
+    start(m, "r1");
+    run(m, 10);
+    m.apply(ev("run.finished", "r1", "a1", { status: "succeeded" }));
+    expect(m.octopi.get("a1")!.dying).toBe(0);
+    expect(m.ships.get("r1")!.phase).toBe("victor");
+    expect(m.projectiles.filter((p) => p.kind === "ball")).toHaveLength(3);
+    expect(m.counts().runs).toBe(0);
+    run(m, 2.6);
+    expect(m.ships.get("r1")!.phase).toBe("leave");
+    run(m, 1);
+    expect(m.octopi.has("a1")).toBe(false);
+  });
+
+  it("nowe zadanie w trakcie tonięcia: ośmiornica tonie i wynurza się ponownie", () => {
+    const m = make();
+    start(m, "r1");
+    run(m, 10);
+    m.apply(ev("run.finished", "r1", "a1", { status: "failed" }));
+    start(m, "r2");
+    expect(m.octopi.get("a1")!.dying).not.toBeNull();
+    run(m, 3.5);
+    expect(m.octopi.get("a1")!.dying).toBeNull();
+  });
+
+  it("nic nie pływa po niebie: horyzont, kolejka i rzut asystenta są poniżej linii horyzontu", () => {
+    for (let slot = 0; slot < 56; slot += 1) expect(horizonSpot(slot).y).toBeGreaterThan(HORIZON_Y);
+    expect(queueSpot(79).y).toBeGreaterThan(HORIZON_Y);
+    const m = make();
+    start(m, "x1", "assistant");
+    run(m, 10);
+    m.apply(ev("run.finished", "x1", "assistant", { status: "succeeded" }));
+    for (let i = 0; i < 20; i += 1) {
+      m.step(0.1);
+      for (const s of m.ships.values()) expect(s.y).toBeGreaterThan(HORIZON_Y);
+    }
+  });
+
+  it("stanowiska ośmiornic nie nachodzą na siebie, a statki stoją przed i za nimi", () => {
+    const m = make();
+    const spots = Array.from({ length: 12 }, (_, i) => m.octoPos(i));
+    for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.abs(a.x - b.x) >= 0.14 || Math.abs(a.y - b.y) >= 0.16).toBe(true);
+    for (const id of ["r1", "r2", "r3"]) start(m, id);
+    run(m, 10);
+    const o = m.octopi.get("a1")!;
+    const ys = ["r1", "r2", "r3"].map((id) => m.ships.get(id)!.y);
+    expect(ys.some((y) => y < o.y)).toBe(true);
+    expect(ys.some((y) => y > o.y)).toBe(true);
   });
 });
 
@@ -306,7 +361,7 @@ describe("silnik sceny: horyzont", () => {
     let flashed = false;
     for (let i = 0; i < 30; i += 1) {
       m.step(0.1);
-      flashed ||= m.particles.some((p) => p.kind === "flash" && p.y < 0.2);
+      flashed ||= m.particles.some((p) => p.kind === "flash" && p.y < 0.31);
     }
     expect(m.projectiles.filter((p) => p.agentId === far.agentId)).toHaveLength(0);
     expect(m.horizon().some((h) => h.agentId === far.agentId)).toBe(true);

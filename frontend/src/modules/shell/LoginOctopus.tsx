@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
 
 export type OctoMood = "idle" | "look-down" | "shy" | "oops" | "happy" | "busy";
@@ -91,7 +91,7 @@ const MOTTLES = [
  * Interakcje: kliknięcie w głowę = machanie którąś macką na powitanie (po kolei, wszystkie sześć);
  * kliknięcie w mackę = chowa ją za siebie i się uśmiecha, a po chwili wstydliwie wypuszcza z powrotem.
  */
-export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean }) {
+export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false, still = false, overlay }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean; still?: boolean; overlay?: ReactNode }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
@@ -105,6 +105,8 @@ export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false
   const id = useId().replace(/:/g, "");
 
   useEffect(() => {
+    // w Zatoce ośmiornic jest kilkanaście: bez śledzenia kursora
+    if (still) return;
     const onMove = (e: PointerEvent) => {
       const box = ref.current?.getBoundingClientRect();
       if (!box) return;
@@ -116,7 +118,7 @@ export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false
     };
     window.addEventListener("pointermove", onMove);
     return () => window.removeEventListener("pointermove", onMove);
-  }, []);
+  }, [still]);
 
   // Timingi powrotu maczug czyscimy przy odmontowaniu, żeby nie strzelały po zamknięciu ekranu logowania.
   useEffect(() => () => { timers.current.forEach((id) => window.clearTimeout(id)); }, []);
@@ -267,6 +269,7 @@ export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false
             <circle key={x} cx={x} cy={68} r={1.8} fill={c.sucker} />
           ))}
         </g>
+        {overlay}
       </g>
     </svg>
   );

@@ -15,7 +15,7 @@ import { SeaScene, type AgentTraits, type SeaStats } from "./SeaScene";
 const LOG_MAX = 100;
 
 /** Sztuczna bitwa z przycisku: więcej agentów niż miejsc na pierwszym planie (bitwy w oddali) i więcej statków niż miejsc w puli (kolejka). */
-const BATTLE = { demo: "1", agents: "18", ships: "44", slots: "30" };
+const BATTLE = { demo: "1", agents: "20", ships: "34", slots: "26" };
 
 interface LogLine {
   id: number;

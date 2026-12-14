@@ -5,15 +5,10 @@ import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
 import { DAY, drawFishShadow, drawOpenSea, drawShip as drawOceanShip, drawSky, seeded } from "@/shared/ocean";
-import { queueSpot, type Projectile, type SeaModel, type Ship } from "./model";
+import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
 
-export const HORIZON_Y = 0.215;
-
-export interface DrawLabels {
-  agentsAway: (n: number) => string;
-  shipsAway: (n: number) => string;
-  queue: (n: number) => string;
-}
+/** Odcień skóry ośmiornicy dla koloru agenta. */
+export const SEA_HUE: Record<AvatarColor, number> = { blue: 215, teal: 175, green: 125, amber: 40, orange: 20, red: 2, pink: 330, violet: 270 };
 
 export function agentColor(avatar: LiveAvatar | undefined): string {
   const c = avatar?.color as AvatarColor | undefined;
@@ -70,9 +65,27 @@ function wake(ctx: CanvasRenderingContext2D, L: number, dir: number, moving: boo
   ctx.restore();
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, scale: number, color: string, time: number, dir: 1 | -1): void {
+/** Perspektywa: przy horyzoncie statek jest mały, blisko dołu duży. */
+const depth = (y: number) => Math.min(1.25, Math.max(0.45, 0.45 + (y - HORIZON_Y) * 1.6));
+
+const shipSize = (s: Ship, w: number, h: number, compact: boolean) => Math.min(Math.max(30, w * 0.052), h * 0.36) * (compact ? 1 : depth(s.y)) * (s.small ? 0.72 : 1);
+
+/** Czy statek płynie przed ośmiornicami, które zasłania (wtedy rysuje go warstwa nad nimi). */
+export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: number): boolean {
+  if (model.cfg.conversationId || s.phase === "strike") return false;
+  const reach = octoW * 0.45 + shipSize(s, w, h, false) * 0.5;
+  let front = false;
+  for (const o of model.octopi.values()) {
+    if (Math.abs(s.x - o.x) * w > reach || Math.abs(s.y - o.y) * h > octoW * 0.62) continue;
+    if (s.y <= o.y) return false;
+    front = true;
+  }
+  return front;
+}
+
+function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
-  const size = Math.min(Math.max(30, w * 0.052), h * 0.36) * scale * (s.small ? 0.72 : 1);
+  const size = shipSize(s, w, h, compact);
   const L = size * 0.95;
   ctx.save();
   ctx.globalAlpha = s.alpha;
@@ -133,7 +146,8 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
     const fog = 0.55 + 0.45 * k;
     ctx.save();
     ctx.globalAlpha = fog;
-    ctx.fillStyle = agentColor(a.avatar);
+    const skin = `hsl(${SEA_HUE[(a.avatar.color as AvatarColor) ?? "blue"] ?? SEA_HUE.blue}, 44%, 38%)`;
+    ctx.fillStyle = skin;
     ctx.beginPath();
     ctx.ellipse(x, y, r, r * 1.15, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -159,6 +173,7 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
       ctx.fill();
     }
     ctx.restore();
+    if (Math.round(a.shown) < 1) continue;
     // plakietka z liczbą aktywnych statków (obrys dla czytelności na jasnym i ciemnym tle)
     const since = time - a.bumpAt;
     const pulse = since < 0.6 ? 1 + (0.6 - since) * 0.7 : 1;
@@ -176,38 +191,28 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
   }
 }
 
-function mapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, align: CanvasTextAlign): void {
-  ctx.save();
-  ctx.font = `italic 700 ${size}px Georgia, serif`;
-  ctx.textAlign = align;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(8,24,44,0.75)";
-  ctx.fillStyle = "#fff6d8";
-  ctx.strokeText(text, x, y);
-  ctx.fillText(text, x, y);
-  ctx.restore();
-}
-
-export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, labels: DrawLabels, time: number): void {
-  ctx.clearRect(0, 0, w, h);
-  sea(ctx, w, h, time, !!model.cfg.conversationId);
-  const counts = model.counts();
-  if (!model.cfg.conversationId) {
-    drawFar(ctx, model, w, h, time);
-    const size = Math.max(13, Math.min(24, w * 0.02));
-    if (counts.horizonAgents > 0) {
-      mapText(ctx, labels.agentsAway(Math.round(model.shown.agents)), w * 0.015, HORIZON_Y * h - 6, size, "left");
-      mapText(ctx, labels.shipsAway(Math.round(model.shown.ships)), w * 0.985, HORIZON_Y * h - 6, size, "right");
-    }
-    if (counts.queued > 0) mapText(ctx, labels.queue(Math.round(model.shown.queued)), w * 0.5, (queueSpot(0).y - 0.035) * h, Math.max(11, size * 0.7), "center");
-  }
-  const ships = [...model.ships.values()].filter((s) => s.near).sort((p, q) => p.y - q.y);
+function fleet(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, octoW: number, front: boolean): void {
+  const compact = !!model.cfg.conversationId;
+  const ships = [...model.ships.values()].filter((s) => s.near && inFront(model, s, w, h, octoW) === front).sort((p, q) => p.y - q.y);
   for (const s of ships) {
     const o = model.octopi.get(s.agentId);
-    const dir = s.phase === "leave" ? (s.x < 0.5 ? -1 : 1) : o && o.x < s.x ? -1 : 1;
-    drawShip(ctx, s, w, h, s.phase === "queued" ? 0.7 : 1, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir);
+    const dir = s.phase === "leave" ? 1 : o && o.x < s.x ? -1 : 1;
+    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir);
   }
+}
+
+/** Warstwa pod ośmiornicami (morze, odległe bitwy, statki za nimi). */
+export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
+  ctx.clearRect(0, 0, w, h);
+  sea(ctx, w, h, time, !!model.cfg.conversationId);
+  if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
+  fleet(ctx, model, w, h, octoW, false);
+}
+
+/** Warstwa nad ośmiornicami: statki przed nimi, szalupy, pociski i cząstki. */
+export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
+  ctx.clearRect(0, 0, w, h);
+  fleet(ctx, model, w, h, octoW, true);
   for (const b of model.boats) {
     const k = Math.min(1, b.t / b.dur);
     const x = (b.sx + (b.ex - b.sx) * k) * w;

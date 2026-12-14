@@ -131,7 +131,7 @@ function Mask() {
 }
 
 /** Dodatek wykonawcy (CLI): okulary na oczach, czapka z boku głowy, słuchawki, muszka pod buzią. */
-function Accessory({ kind }: { kind: OctopusAccessory }) {
+export function Accessory({ kind }: { kind: OctopusAccessory }) {
   if (kind === "glasses") {
     return (
       <g fill="none" stroke="#263238" strokeWidth={2.2} data-accessory="glasses">
@@ -171,10 +171,10 @@ function Accessory({ kind }: { kind: OctopusAccessory }) {
 }
 
 /** Wygląd oczu: śpiące mają opuszczone powieki, gwiazdki zastępują źrenice. */
-function EyeStyle({ eyes, fill }: { eyes: OctopusEyes; fill: string }) {
+export function EyeStyle({ eyes, fill, transform }: { eyes: OctopusEyes; fill: string; transform?: string }) {
   if (eyes === "sleepy") {
     return (
-      <g data-eyes="sleepy">
+      <g data-eyes="sleepy" transform={transform}>
         <path d="M 60 56 A 7 7 0 0 1 74 56 Z M 86 56 A 7 7 0 0 1 100 56 Z" fill={fill} />
         <path d="M 60 56 L 74 56 M 86 56 L 100 56" stroke="#1b1b1b" strokeWidth={1.6} strokeLinecap="round" />
       </g>
@@ -182,7 +182,7 @@ function EyeStyle({ eyes, fill }: { eyes: OctopusEyes; fill: string }) {
   }
   if (eyes === "star") {
     const star = (cx: number, cy: number) => `M ${cx} ${cy - 5.5} L ${cx + 1.6} ${cy - 1.7} L ${cx + 5.5} ${cy - 1.5} L ${cx + 2.5} ${cy + 1} L ${cx + 3.5} ${cy + 5} L ${cx} ${cy + 2.8} L ${cx - 3.5} ${cy + 5} L ${cx - 2.5} ${cy + 1} L ${cx - 5.5} ${cy - 1.5} L ${cx - 1.6} ${cy - 1.7} Z`;
-    return <path data-eyes="star" d={`${star(67, 56)} ${star(93, 56)}`} fill="#ffb300" stroke="#c77800" strokeWidth={0.8} strokeLinejoin="round" />;
+    return <path data-eyes="star" transform={transform} d={`${star(67, 56)} ${star(93, 56)}`} fill="#ffb300" stroke="#c77800" strokeWidth={0.8} strokeLinejoin="round" />;
   }
   return null;
 }

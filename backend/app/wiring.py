@@ -20,6 +20,7 @@ from modules import agents, artifacts, builder, human, knowledge, mail, mcp_gate
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
+from modules.chat import task_assistant
 from modules.credentials import CredentialStore, UsageCheck
 from modules.engine import Engine
 from modules.engine import history as engine_history
@@ -123,6 +124,8 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(knowledge.tools_for)  # A12: memory_search / memory_save
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
+    runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
+    runs.prompt_providers.append(task_assistant.prompt_for)
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
     runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
     runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
@@ -175,5 +178,6 @@ def build_container(settings: Settings) -> Container:
             objects.abpm_data.builtins(db.sessionmaker, vectors),
             mail_tools.builtins(db.sessionmaker, http, mail_auth),
             knowledge_tools.builtins(),
+            task_assistant.builtins(db.sessionmaker),
         ),
     )

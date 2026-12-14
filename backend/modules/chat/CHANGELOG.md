@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.4.0 — 2026-12-14
+- Asystent zadania manualnego: rozmowa przy zadaniu, narzędzia `task_get` i `task_propose` (zmiany tylko za zgodą człowieka).
+
 ## 0.3.0 (2026-12-09)
 - Rozmowa ma pole `favorite` (migracja `0071`). `PATCH /api/conversations/{id}` zmienia tytuł i ulubione bez przesuwania rozmowy na początek listy. Lista rozmów agenta przyjmuje `limit`, `offset`, `favorite`, `q` i zwraca `total`.
 - Rozmowy bez ruchu od 30 dni znikają same (pętla godzinna, wpis audytu `chat.purge`), ulubione zostają.

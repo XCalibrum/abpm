@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Sparkles, Trash2 } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
+import type { AgentSummary } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
-import { removeStep, updateStep, type ProcessDetail, type Step } from "./processApi";
+import { removeStep, setAssistant, updateStep, type ProcessDetail, type Step } from "./processApi";
 import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
@@ -25,6 +26,13 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const [allowReject, setAllowReject] = useState(step.allow_reject !== false);
   const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
   const [deleting, setDeleting] = useState(false);
+  const pool = process.spec.pools.find((p) => p.id === step.pool);
+  const [assistant, setAssistantId] = useState(pool && !pool.system ? (pool.agent_id ?? "") : "");
+  const [agents, setAgents] = useState<AgentSummary[]>([]);
+  const manual = step.kind === "manual";
+  useEffect(() => {
+    if (manual) api<{ items: AgentSummary[] }>("/agents").then((r) => setAgents(r.items), () => undefined);
+  }, [manual]);
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
@@ -64,7 +72,9 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
     const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
     // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
     const spec = step.kind === "review" && !canReject ? { ...process.spec, edges: process.spec.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : process.spec;
-    const saved = await save(updateStep(spec, next));
+    const updated = updateStep(spec, next);
+    const moved = manual && assistant !== (pool && !pool.system ? (pool.agent_id ?? "") : "");
+    const saved = await save(moved ? setAssistant(updated, step.id, assistant || null) : updated);
     setBusy(false);
     if (saved) navigate(back, { replace: true });
   };
@@ -102,6 +112,13 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       <Card>
         <StepKindHeader kind={step.kind} title={title} setTitle={setTitle} />
         {step.kind === "manual" && <RichTextField label={t("process.instructions.manual")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.manual_placeholder")} minRows={2} />}
+        {manual && (
+          <div className="space-y-1">
+            <p className="text-sm text-muted">{t("process.assistant")}</p>
+            <ChoiceField modal label={t("process.assistant")} value={assistant} onChange={setAssistantId} choices={[{ value: "", label: t("process.assistant.none") }, ...agents.map((a) => ({ value: a.id, label: a.name, detail: a.role }))]} />
+            <p className="text-xs text-muted">{t("process.assistant.hint")}</p>
+          </div>
+        )}
         {(step.kind === "review" || step.kind === "publish") && (
           <div className="space-y-2">
             <div>

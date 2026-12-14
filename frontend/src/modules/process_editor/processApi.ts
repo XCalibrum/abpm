@@ -184,8 +184,11 @@ export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait
 /** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
 export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "publish"];
 export const isSystemKind = (kind: StepKind) => SYSTEM_KINDS.includes(kind);
-/** rodzaje, które mogą stać też w torze agenta (np. „Uruchom proces” obok agenta, który zaczyna podproces); tylko układ */
-export const ANY_POOL_KINDS: StepKind[] = ["subprocess"];
+/**
+ * Rodzaje, które mogą stać też w torze agenta. „Uruchom proces” obok agenta, który zaczyna podproces: tylko układ.
+ * Zadanie manualne nadal wykonuje człowiek, a agent toru jest jego asystentem.
+ */
+export const ANY_POOL_KINDS: StepKind[] = ["subprocess", "manual"];
 /** Kroki z drogą `rework`: zadanie — „gdy odrzucone”, oczekiwanie — ponowienie. */
 export const REWORK_SOURCES: StepKind[] = ["task", "wait", "review"];
 export const SYSTEM_POOL = "system";
@@ -241,6 +244,8 @@ export interface Slot {
   before?: string;
   /** pool, w którym leży punkt */
   pool?: string;
+  /** pool wybrany wprost (menu „+”): zadanie manualne staje w torze agenta, który zostaje asystentem */
+  assistant?: boolean;
 }
 
 /** Koniec nie przecina przejścia i nie staje przed startem — tylko dopisuje się na końcu drogi. */
@@ -253,7 +258,10 @@ export const fits = (kind: StepKind, slot: Slot) => kind !== "end" || (!slot.edg
 export function poolFor(spec: ProcessSpec, slot: Slot, kind: StepKind): string | null {
   const edge = spec.edges.find((e) => e.id === slot.edge);
   // „Uruchom proces” zostaje w torze agenta, gdy tam go upuszczono
-  if (ANY_POOL_KINDS.includes(kind) && slot.pool && spec.pools.some((p) => p.id === slot.pool && !p.system)) return slot.pool;
+  // zadanie manualne dostaje asystenta tylko świadomie: menu „+” albo upuszczenie na pusty tor agenta. Punkty po
+  // kroku i na przejściu leżą w torze agenta przypadkiem, więc tam zostaje w poolu systemowym
+  const explicit = kind !== "manual" || slot.assistant || !(slot.edge || slot.after || slot.before);
+  if (explicit && ANY_POOL_KINDS.includes(kind) && slot.pool && spec.pools.some((p) => p.id === slot.pool && !p.system)) return slot.pool;
   if (isSystemKind(kind)) return SYSTEM_POOL;
   const near = [slot.pool, ...[edge?.source, edge?.target, slot.after, slot.before].map((id) => spec.steps.find((s) => s.id === id)?.pool)];
   const agents = spec.pools.filter((p) => !p.system);
@@ -266,7 +274,9 @@ export function poolFor(spec: ProcessSpec, slot: Slot, kind: StepKind): string |
  * Zwraca `null`, gdy żaden pool nie przyjmuje rodzaju.
  */
 export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title: string, existing?: Step): { spec: ProcessSpec; id: string } | null {
-  const pool = poolFor(spec, slot, kind);
+  // przestawione zadanie z asystentem zachowuje go, chyba że wraca do poola systemowego
+  const keeps = existing?.kind === "manual" && slot.pool !== SYSTEM_POOL && spec.pools.some((p) => p.id === existing.pool && !p.system);
+  const pool = keeps ? existing.pool : poolFor(spec, slot, kind);
   if (!pool || !fits(kind, slot)) return null;
   const id = existing?.id ?? newId("s", spec.steps.map((s) => s.id));
   let edges = [...spec.edges];
@@ -387,6 +397,15 @@ export function removePool(spec: ProcessSpec, poolId: string): ProcessSpec {
   const gone = spec.steps.filter((s) => s.pool === poolId).map((s) => s.id);
   const cleared = gone.reduce(removeStep, spec);
   return { ...cleared, pools: cleared.pools.filter((p) => p.id !== poolId) };
+}
+
+/** Asystent zadania manualnego: krok staje w torze agenta (nowym, gdy go brak) albo wraca do poola systemowego. */
+export function setAssistant(spec: ProcessSpec, stepId: string, agentId: string | null): ProcessSpec {
+  const own = spec.pools.find((p) => !p.system && !p.error && p.agent_id === agentId) ?? spec.pools.find((p) => !p.system && p.agent_id === agentId);
+  const added: Pool | null = agentId && !own ? { id: newId("p", spec.pools.map((p) => p.id)), agent_id: agentId, name: "" } : null;
+  const pool = agentId ? (own ?? added)!.id : SYSTEM_POOL;
+  const pools = added ? [...spec.pools.filter((p) => !p.system), added, ...spec.pools.filter((p) => p.system)] : spec.pools;
+  return tidySystemPool({ ...spec, pools, steps: spec.steps.map((s) => (s.id === stepId ? { ...s, pool } : s)) });
 }
 
 /** Czy z kroku `from` da się dojść do `to` przejściami „dalej”. */

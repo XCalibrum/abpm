@@ -107,6 +107,21 @@ export interface RunStep {
 }
 
 export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process";
+/** Zmiana zaproponowana przez asystenta zadania; wchodzi dopiero po zgodzie człowieka. */
+export interface TaskProposal {
+  id: string;
+  status: "pending" | "accepted" | "rejected" | "replaced";
+  changes: { field: string; before: string; after: string }[];
+}
+
+export interface TaskDraft {
+  rev?: number;
+  values?: Record<string, unknown>;
+  records?: Record<string, Record<string, Record<string, unknown>>>;
+  /** w której wersji dane pole zmieniła przyjęta propozycja asystenta */
+  agent?: { values?: Record<string, number>; records?: Record<string, Record<string, Record<string, number>>> };
+}
+
 export interface HumanTask {
   id: string;
   run_id: string;
@@ -121,6 +136,10 @@ export interface HumanTask {
   final: boolean;
   /** podgląd: czy można odrzucić (brak = tak) */
   allow_reject?: boolean;
+  /** zadanie manualne w torze agenta: agent pomaga w wykonaniu */
+  assistant?: { agent_id: string; name: string; color: AvatarColor } | null;
+  draft?: TaskDraft;
+  proposals?: TaskProposal[];
   status: "open" | "done" | "cancelled";
   created_at: string;
 }

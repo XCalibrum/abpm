@@ -20,6 +20,8 @@ class Conversation(Owned, Base):
         String(36), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: rozmowa przy zadaniu manualnym (asystent): agent może czytać i wypełniać formularz, dopóki zadanie czeka
+    task_id: Mapped[str | None] = mapped_column(String(36), index=True)
     #: sesja Claude CLI całej rozmowy (``--session-id``, potem ``--resume``)
     session_id: Mapped[str] = mapped_column(String(36), nullable=False, default=new_id)
     #: ulubiona rozmowa: widać ją w oknie ulubionych agenta i nie znika przy czyszczeniu starej historii

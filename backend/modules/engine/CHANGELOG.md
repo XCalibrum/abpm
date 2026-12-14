@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.43.0 — 2026-12-14
+- Zadanie manualne w torze agenta dostaje asystenta i kontekst z wcześniejszych kroków.
+
 ## 0.42.0 — 2026-12-14
 - Bramka z warunkami z danych rozstrzyga bez agenta: pierwsza pasująca gałąź, inaczej „w pozostałych przypadkach”, a bez niej błąd kroku. Krok zapisuje sprawdzone wartości.
 

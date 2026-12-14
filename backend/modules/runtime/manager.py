@@ -100,6 +100,7 @@ PostRunHook = Callable[[RunContext], Awaitable[None]]
 BuiltinProvider = Callable[[agents.ResolvedAgentSpec], list[str]]
 #: dodatkowy fragment promptu systemowego przebiegu (spec, id przebiegu); pusty tekst = brak
 PromptProvider = Callable[[AsyncSession, agents.ResolvedAgentSpec, str], Awaitable[str]]
+RunToolProvider = Callable[[AsyncSession, AgentRun], Awaitable[list[str]]]
 MEMORY_HINT = (
     "\n\n# Pamięć\nMasz pamięć z poprzednich zadań. Zanim zaczniesz, wywołaj `memory_search` z najważniejszymi "
     "słowami zadania; ważne wnioski i rozwiązania problemów zapisuj przez `memory_save`."
@@ -187,6 +188,8 @@ class RunManager:
         self.post_run: list[PostRunHook] = []
         self.builtin_providers: list[BuiltinProvider] = []
         self.prompt_providers: list[PromptProvider] = []
+        #: narzędzia zależne od uruchomienia, nie od agenta (np. asystent zadania manualnego)
+        self.run_tool_providers: list[RunToolProvider] = []
         self._cancel: dict[str, asyncio.Event] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._extra: dict[str, list[str]] = {}
@@ -661,6 +664,8 @@ class RunManager:
         ]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
+        for run_tools in self.run_tool_providers:
+            mcp_builtins += [n for n in await run_tools(s, run) if n not in mcp_builtins]
         token = await mcp_gateway.issue(
             s,
             tools=[t.ref for t in tools],

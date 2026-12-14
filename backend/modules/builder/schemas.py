@@ -264,6 +264,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "rekord_na_wejsciu": "Proces uruchamiany dla rekordu: w inputs pole {label, type: record, object_id}. "
         "Wartość przy starcie to id rekordu, agenci dostają jego treść (poufne jako [POUFNE]), a przy rekordzie "
         "obiektu pojawia się wtedy ten proces pod przyciskiem „Uruchom proces”.",
+        "asystent_zadania": "Krok manual stoi w poolu systemowym albo w torze agenta (pool: id toru z agent_id). "
+        "W torze agenta nadal wykonuje go człowiek, a ten agent jest jego asystentem: człowiek może z nim rozmawiać "
+        "w panelu obok zadania. Asystent czyta formularz i proponuje wartości, człowiek je przyjmuje albo odrzuca. "
+        "Nie trzeba do tego dodawać agentowi narzędzi.",
         "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
         "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
         "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "

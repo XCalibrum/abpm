@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -207,7 +207,7 @@ export const PoolNode = memo(PoolNodeImpl);
 // ---------------------------------------------------------------- krok
 
 export type StepGroupView = { expanded: boolean; items: { id: string; title: string }[] };
-export type StepNodeData = { step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null };
+export type StepNodeData = { step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null; /** zadanie manualne w torze agenta: agent pomaga człowiekowi */ assistant?: { name: string; avatar: PoolOut["avatar"] } | null };
 export type StepCanvasNode = Node<StepNodeData, "step">;
 
 /**
@@ -220,7 +220,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
   const t = useT();
   const canvas = useCanvas();
   const drag = useDragState();
-  const { step, issues, dim, startAgent, group, mark } = data;
+  const { step, issues, dim, startAgent, assistant, group, mark } = data;
   const folded = !!group && !group.expanded;
   // lista zwiniętej grupy: stan w kanwie, bo węzeł z otwartą listą musi leżeć nad kolejnymi krokami
   const listOpen = canvas.openList === step.id;
@@ -237,7 +237,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
       <button
         type="button"
         data-step-id={step.id}
-        aria-label={[t(`process.kind.${step.kind}`), folded ? t("process.group.count", { count: group.items.length }) : "", step.title, human.map((h) => t(`process.human.${h}`)).join(", "), issues.length ? t("process.step.issues", { count: issues.length }) : ""].filter(Boolean).join(" · ")}
+        aria-label={[t(`process.kind.${step.kind}`), folded ? t("process.group.count", { count: group.items.length }) : "", step.title, human.map((h) => t(`process.human.${h}`)).join(", "), assistant ? t("process.assistant.node", { name: assistant.name }) : "", issues.length ? t("process.step.issues", { count: issues.length }) : ""].filter(Boolean).join(" · ")}
         title={canvas.readOnly ? undefined : issues.join("\n") || t(step.kind === "gate" ? "process.step.hint_gate" : "process.step.hint")}
         aria-expanded={folded ? listOpen : undefined}
         onClick={() => (canvas.linking ? canvas.finishLink(step.id) : folded ? setListOpen(!listOpen) : canvas.openStep(step.id))}
@@ -268,6 +268,20 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
         {startAgent && !folded && (
           <span data-testid="sub-agent" title={t("process.sub.starts", { name: startAgent.name })} className="shrink-0">
             <AgentAvatar name={startAgent.name} color={startAgent.avatar?.color ?? "blue"} size={26} />
+          </span>
+        )}
+        {assistant && !folded && (
+          // człowiek i agent razem: krok zostaje manualny, agent tylko pomaga
+          <span data-testid="step-assistant" title={t("process.assistant.node", { name: assistant.name })} className="flex shrink-0 items-center">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-success/15 text-success">
+              <UserRound size={13} aria-hidden />
+            </span>
+            <span className="relative -ml-1.5">
+              <AgentAvatar name={assistant.name} color={assistant.avatar?.color ?? "blue"} size={24} />
+              <span aria-hidden className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-surface text-accent">
+                <MessageCircle size={10} />
+              </span>
+            </span>
           </span>
         )}
         {human.length > 0 && (

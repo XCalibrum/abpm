@@ -229,10 +229,13 @@ describe("układ kanwy", () => {
     expect(moveToPool(spec, "s2", "p1")).toBeNull();
   });
 
-  it("zadanie manualne i oczekiwanie nie mają punktów zmiany toru", () => {
+  it("zadanie manualne można przenieść do toru agenta (asystent), oczekiwania nie", () => {
     const spec: ProcessSpec = { ...SPEC, pools: [...SPEC.pools, { id: "system", name: "", agent_id: null, system: true }], steps: [step("s1", "p1", "task"), step("m", "system", "manual"), step("s9", "p2", "end")], edges: [edge("e1", "s1", "m"), edge("e2", "m", "s9")] };
-    expect(computeLayout(spec).points.some((p) => p.key.startsWith("lane:m:"))).toBe(false);
-    expect(moveToPool(spec, "m", "p1")).toBeNull();
+    expect(computeLayout(spec).points.some((p) => p.key.startsWith("lane:m:p1"))).toBe(true);
+    expect(moveToPool(spec, "m", "p1")?.steps.find((s) => s.id === "m")?.pool).toBe("p1");
+    const waiting: ProcessSpec = { ...spec, steps: spec.steps.map((s) => (s.id === "m" ? { ...s, kind: "wait" } : s)) };
+    expect(computeLayout(waiting).points.some((p) => p.key.startsWith("lane:m:"))).toBe(false);
+    expect(moveToPool(waiting, "m", "p1")).toBeNull();
   });
 });
 

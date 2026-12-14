@@ -121,8 +121,9 @@ def _trigger(v: _V) -> None:
         v.err("trigger_object", "Wybierz obiekt, dla którego działa proces.", "trigger.object_id")
 
 
-#: rodzaje, które mogą stać w poolu systemowym albo w torze agenta (tylko układ, wykonanie bez zmian)
-ANY_POOL_KINDS = frozenset({"subprocess"})
+#: rodzaje, które mogą stać w poolu systemowym albo w torze agenta. „Uruchom proces”: tylko układ. Zadanie manualne
+#: w torze agenta nadal wykonuje człowiek, a agent toru jest jego asystentem (rozmowa i wypełnianie pól)
+ANY_POOL_KINDS = frozenset({"subprocess", "manual"})
 
 
 def _pools(v: _V) -> None:
@@ -133,9 +134,9 @@ def _pools(v: _V) -> None:
         elif s.kind not in ANY_POOL_KINDS and pool.system != (s.kind in SYSTEM_KINDS):
             v.err(
                 "system_pool",
-                f"Oczekiwanie, zadanie manualne i uruchomienie procesu stoją tylko w poolu systemowym — przenieś krok {_name(s)}"
+                f"Oczekiwanie, podgląd i kroki na danych stoją tylko w poolu systemowym. Przenieś krok {_name(s)}."
                 if s.kind in SYSTEM_KINDS
-                else f"Pool systemowy mieści tylko oczekiwania, zadania manualne i uruchomienia procesów — przenieś krok {_name(s)}.",
+                else f"Pool systemowy nie ma agenta. Przenieś krok {_name(s)} do toru agenta.",
                 f"steps.{i}.pool",
                 s,
             )

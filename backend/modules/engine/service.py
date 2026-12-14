@@ -1555,8 +1555,10 @@ class Engine:
                 return await self._fail_step(run_id, rec.id, step, exc.message)
             if not await self._still_open(s, run, rec):
                 return False
+            assistant = await self._task_assistant(s, run, spec, st, step)
             task = await human.create(
                 s,
+                assistant=assistant,
                 owner_id=run.owner_id,
                 run_id=run.id,
                 step_id=step.id,
@@ -1571,6 +1573,28 @@ class Engine:
             run.state, run.status = st, "waiting_human"
             await s.commit()
         return False
+
+    @staticmethod
+    async def _task_assistant(
+        s: AsyncSession, run: ProcessRun, spec: ProcessSpec, st: dict[str, Any], step: Step
+    ) -> dict[str, Any] | None:
+        """Zadanie manualne w torze agenta: agent pomaga człowiekowi i dostaje to, co proces już wie."""
+        pool = spec.pool(step.pool)
+        if pool is None or pool.system or not pool.agent_id:
+            return None
+        try:
+            agent = await agents.get(s, pool.agent_id)
+        except DomainError:  # agent usunięty: zadanie zostaje bez asystenta
+            return None
+        done = [f"## {r['title']}\n{r['text']}" for r in st["results"]]
+        context = "\n\n".join(x for x in [run.input or "", *done] if x)
+        avatar = agent.spec.get("avatar") or {}
+        return {
+            "agent_id": agent.id,
+            "name": agent.name,
+            "color": avatar.get("color") or "blue",
+            "context": context[:12_000],
+        }
 
     async def _object_records(
         self, s: AsyncSession, st: dict[str, Any], f: FormField, obj: Any

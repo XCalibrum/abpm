@@ -125,7 +125,7 @@ export function splitPrompt(prompt: string): { text: string; records: { label: s
   return { text: text!, records };
 }
 
-function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<string, string> }) {
+export function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<string, string> }) {
   const t = useT();
   const [events, setEvents] = useState<RunEventItem[]>([]);
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>([]);
@@ -155,7 +155,7 @@ function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<string, str
 }
 
 /** Odpowiedź w toku: tekst na żywo (delty), narzędzia; na końcu wywołuje `onDone`. */
-function LiveAnswer({ run, labels, onDone }: { run: RunItem; labels: Record<string, string>; onDone: () => void }) {
+export function LiveAnswer({ run, labels, onDone, onTool }: { run: RunItem; labels: Record<string, string>; onDone: () => void; /** po każdym wyniku narzędzia */ onTool?: () => void }) {
   const t = useT();
   const [text, setText] = useState("");
   const [events, setEvents] = useState<RunEventItem[]>([]);
@@ -168,6 +168,7 @@ function LiveAnswer({ run, labels, onDone }: { run: RunItem; labels: Record<stri
         if (item.kind === "text_delta") setText((x) => x + String(item.data.text ?? ""));
         else if (item.kind === "tool_use" || item.kind === "tool_result") {
           setEvents((list) => [...list, item]);
+          if (item.kind === "tool_result") onTool?.();
           if (item.kind === "tool_use") setText((x) => (x && !x.endsWith("\n\n") ? `${x}\n\n` : x));
         } else if (item.kind === "status") {
           finished = true;
@@ -182,7 +183,7 @@ function LiveAnswer({ run, labels, onDone }: { run: RunItem; labels: Record<stri
       () => undefined,
     );
     return () => ctrl.abort();
-  }, [run.id, onDone]);
+  }, [run.id, onDone, onTool]);
   return (
     <div className="space-y-2" aria-live="polite">
       <ToolList tools={toolsFrom(events)} labels={labels} />

@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.43.0 — 2026-12-14
+- Zadanie manualne w torze agenta (asystent): przeciągnięcie, menu „+”, wybór w kroku, oznaczenie na kanwie.
+
 ## 0.42.0 — 2026-12-14
 - Bramka: „Rozstrzyga AI” albo „Warunki z danych” (wartość z wcześniejszego kroku, porównanie, oczekiwana wartość), warunek widoczny na strzałce.
 

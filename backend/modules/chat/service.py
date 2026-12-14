@@ -191,6 +191,7 @@ def to_dict_conv(conv: Conversation) -> dict[str, Any]:
         "id": conv.id,
         "agent_id": conv.agent_id,
         "title": conv.title,
+        "task_id": conv.task_id,
         "favorite": conv.favorite,
         "created_at": conv.created_at.isoformat(),
         "updated_at": conv.updated_at.isoformat(),

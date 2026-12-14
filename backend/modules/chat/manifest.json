@@ -1,14 +1,15 @@
 {
   "id": "A11",
   "name": "chat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "encje `Conversation` (Owned; sesja CLI), `Attachment`; `get`, `detail`, `list_for_agent`, `messages`, `compose_prompt`, `safe_name`",
-    "API: GET/POST /api/agents/{id}/conversations, GET/DELETE /api/conversations/{id}, POST /api/conversations/{id}/messages, POST /api/conversations/{id}/attachments, DELETE /api/conversations/{id}/attachments/{att} (agent.run)"
+    "API: GET/POST /api/agents/{id}/conversations, GET/DELETE /api/conversations/{id}, POST /api/conversations/{id}/messages, POST /api/conversations/{id}/attachments, DELETE /api/conversations/{id}/attachments/{att} (agent.run)",
+    "asystent zadania manualnego (`task_assistant`): `Conversation.task_id`, API POST /api/tasks/{id}/conversation, narzędzia MCP `task_get` i `task_propose` tylko w rozmowie przy otwartym zadaniu"
   ],
-  "requires": ["A03", "A04", "A05", "A09", "A10", "A22", "core (errors)"],
+  "requires": ["A03", "A04", "A05", "A08", "A09", "A10", "A16", "A20", "A22", "core (errors)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/chat"
 }

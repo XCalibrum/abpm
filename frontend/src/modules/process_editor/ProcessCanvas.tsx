@@ -265,7 +265,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
           <X size={13} aria-hidden />
         </button>
       </div>
-      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k)) })), { id: SYSTEM_POOL, kinds: SYSTEM_KINDS }].map((pool) => (
+      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: SYSTEM_KINDS }].map((pool) => (
         <div key={pool.id} className="border-t border-border py-1">
           <p className="truncate px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{poolName(pool.id)}</p>
           {pool.kinds
@@ -280,7 +280,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
                   type="button"
                   role="menuitem"
                   aria-label={t("process.plus.item", { kind: t(`process.kind.${kind}`), pool: poolName(pool.id) })}
-                  onClick={() => onPick({ ...point, pool: pool.id }, kind)}
+                  onClick={() => onPick({ ...point, pool: pool.id, assistant: kind === "manual" && pool.id !== SYSTEM_POOL }, kind)}
                   className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-raised hover:text-accent focus-visible:bg-raised"
                 >
                   <Icon size={14} aria-hidden className="shrink-0 text-accent" />
@@ -345,9 +345,16 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   };
 
   // ---- przeciąganie: opis miejsca, decyzja, upuszczenie (sesja czyta zawsze najnowszą definicję)
+  /** Zmiana toru zadania manualnego to wybór asystenta, więc mówi o nim wprost. */
+  const laneLabel = (p: InsertPoint) =>
+    spec.steps.find((s) => s.id === p.move)?.kind !== "manual"
+      ? t("process.drag.lane", { pool: poolName(p.pool) })
+      : p.pool === SYSTEM_POOL
+        ? t("process.drag.no_assistant")
+        : t("process.drag.assistant", { name: poolName(p.pool) });
   const where = (p: InsertPoint, pool: string | null) => {
     const base = p.move
-      ? t("process.drag.lane", { pool: poolName(p.pool) })
+      ? laneLabel(p)
       : p.edge
       ? t("process.drag.edge", { a: title(spec.edges.find((e) => e.id === p.edge)?.source), b: title(spec.edges.find((e) => e.id === p.edge)?.target) })
       : p.before
@@ -596,7 +603,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const points = layout.points.map((p) => ({
       ...p,
       aria: p.move
-        ? t("process.drag.lane", { pool: poolName(p.pool) })
+        ? laneLabel(p)
         : p.edge
         ? t("process.plus.edge", { a: title(spec.edges.find((e) => e.id === p.edge)?.source), b: title(spec.edges.find((e) => e.id === p.edge)?.target) })
         : p.before
@@ -614,6 +621,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     });
     const wireNode: WiresCanvasNode = { id: "wires", type: "wires", position: { x: 0, y: 0 }, width: layout.width, height: layout.height, data: { width: layout.width, height: layout.height, wires, points: readOnly ? [] : points }, draggable: false, selectable: false, focusable: false, zIndex: 5 };
     const foldedPools = new Set(layout.pools.filter((p) => p.folded).map((p) => p.id));
+    const assistantOf = (step: { kind: StepKind; pool: string }) => {
+      const out = step.kind === "manual" && !spec.pools.find((p) => p.id === step.pool)?.system ? pools.find((p) => p.id === step.pool) : undefined;
+      return out?.agent_name ? { name: out.agent_name, avatar: out.avatar } : null;
+    };
     const stepNodes: StepCanvasNode[] = [...layout.steps.values()].filter((place) => !foldedPools.has(place.pool)).map((place) => {
       const step = byId.get(place.id)!;
       return {
@@ -622,7 +633,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         position: { x: place.rect.x, y: place.rect.y },
         width: place.rect.w,
         height: place.rect.h,
-        data: { step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail?.current && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).includes(trail.current) ? "current" : undefined, startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
+        data: { step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail?.current && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).includes(trail.current) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
         draggable: false,
         selectable: false,
         focusable: false,

@@ -8,6 +8,7 @@ import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { changedOnly, initialEdits, ObjectFormTask, type ObjectEdits, type ObjectFormPayload } from "./ObjectFormTask";
 import { isRepair, RepairTask } from "./RepairTask";
+import { TaskAssistant, useTaskDraft } from "./TaskAssistant";
 import type { CompleteBody, HumanTask } from "./runsApi";
 
 /**
@@ -23,15 +24,19 @@ function PlainTaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }
   const [text, setText] = useState("");
   const elements = (task.form?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.type === "object");
   const payloadOf = (key: string) => task.prefill?.[key] as ObjectFormPayload | undefined;
-  const [values, setValues] = useState<Values>(() => (task.form ? withPrefill(task.form, task.prefill) : {}));
+  const [values, setValues] = useState<Values>(() => (task.form ? { ...withPrefill(task.form, task.prefill), ...(task.draft?.values as Values | undefined) } : {}));
   const [edits, setEdits] = useState<Record<string, ObjectEdits>>(() =>
     Object.fromEntries(
       elements.flatMap((f) => {
         const payload = payloadOf(f.key);
-        return payload ? [[f.key, initialEdits(payload)]] : [];
+        if (!payload) return [];
+        const drafted = task.draft?.records?.[f.key] ?? {};
+        const rows = initialEdits(payload);
+        return [[f.key, Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { ...row, ...(drafted[id] as Values | undefined) }]))]];
       }),
     ),
   );
+  const draft = useTaskDraft(task, setValues, setEdits);
   const objectChanges = () =>
     Object.fromEntries(
       elements.flatMap((f) => {
@@ -105,15 +110,22 @@ function PlainTaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }
         className="space-y-4"
       >
         {task.body && <Markdown text={task.body} />}
+        <TaskAssistant draft={draft} />
         <FormFill
           form={task.form}
           values={values}
-          onChange={setValues}
+          onChange={(v) => {
+            draft.saveValues(values, v);
+            setValues(v);
+          }}
           errors={errors}
           label={t("task.form")}
           renderObject={(f) => {
             const payload = payloadOf(f.key);
-            return payload ? <ObjectFormTask payload={payload} title={f.label} edits={edits[f.key] ?? {}} onChange={(v) => setEdits({ ...edits, [f.key]: v })} /> : null;
+            return payload ? <ObjectFormTask payload={payload} title={f.label} edits={edits[f.key] ?? {}} onChange={(v) => {
+              draft.saveRecords(f.key, edits[f.key] ?? {}, v);
+              setEdits({ ...edits, [f.key]: v });
+            }} /> : null;
           }}
         />
         <FormErrorSummary messages={messages} />

@@ -1,7 +1,7 @@
 {
   "id": "F05",
   "name": "chat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "status": "DONE",
   "source": "nowy",
   "provides": ["ChatPage (/agents/:id/chat, /agents/:id/chat/:conversationId)", "streamRun, toolLabel (chatApi)", "Markdown (shared/markdown, odnośniki wewnętrzne [nazwa](/ścieżka))"],

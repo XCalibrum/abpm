@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.43.0 — 2026-12-14
+- `builder_get_schema(process)`: zadanie manualne w torze agenta (asystent zadania).
+
 ## 0.42.0 — 2026-12-14
 - `builder_get_schema(process)`: opis bramki z warunkami z danych (`edges.when`).
 

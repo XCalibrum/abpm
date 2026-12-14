@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session, get_container
 from app.wiring import Container
-from modules.human import service
+from modules import audit
+from modules.human import draft, service
 from modules.human.service import Decision
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
@@ -95,6 +96,53 @@ async def get_task(
     task_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return service.to_dict(await service.get(s, task_id, p))
+
+
+class DraftIn(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+    records: dict[str, dict[str, dict[str, Any]]] = Field(default_factory=dict)
+
+
+@router.patch("/{task_id}/draft")
+async def save_draft(
+    task_id: str,
+    body: DraftIn,
+    p: Principal = Depends(work),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Tylko zmienione pola: szkic widzi asystent, a człowiek nie traci pracy po odświeżeniu."""
+    task = await service.get(s, task_id, p)
+    await draft.save(s, task, body.values, body.records)
+    return service.to_dict(task)
+
+
+class DecisionIn(BaseModel):
+    accept: bool
+
+
+@router.post("/{task_id}/proposals/{proposal_id}")
+async def decide_proposal(
+    task_id: str,
+    proposal_id: str,
+    body: DecisionIn,
+    p: Principal = Depends(work),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zgoda albo odmowa na zmianę zaproponowaną przez asystenta. Tylko człowiek."""
+    task = await service.get(s, task_id, p)
+    await draft.decide(s, task, proposal_id, body.accept)
+    audit.record(
+        s,
+        action="task.proposal_accept" if body.accept else "task.proposal_reject",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="task",
+        target_id=task.id,
+        run_id=None,
+        data={"proposal": proposal_id},
+    )
+    await s.commit()
+    return service.to_dict(task)
 
 
 @router.post("/{task_id}/complete")

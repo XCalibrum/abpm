@@ -27,7 +27,7 @@ from modules.objects.service import (
     update,
 )
 from modules.objects.spec import ObjectField, ObjectSpec
-from modules.objects.vectors import VectorIndex
+from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
 __all__ = [
@@ -50,6 +50,7 @@ __all__ = [
     "get_live",
     "ids_by_key",
     "live",
+    "public_data",
     "publish",
     "records",
     "related",

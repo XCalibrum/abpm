@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
 from app.deps import db_session, get_container
-from modules.chat import service
+from modules.chat import service, task_assistant
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.runtime import to_dict
@@ -66,6 +66,19 @@ async def create_conversation(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     conv = await service.create(s, p, agent_id, body.title)
+    await s.commit()
+    return await service.detail(s, conv)
+
+
+@router.post("/tasks/{task_id}/conversation")
+async def task_conversation(
+    task_id: str,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rozmowa z asystentem zadania manualnego (zakładana przy pierwszym otwarciu)."""
+    p.require(Permission.TASK_WORK)
+    conv = await task_assistant.open_conversation(s, p, task_id)
     await s.commit()
     return await service.detail(s, conv)
 

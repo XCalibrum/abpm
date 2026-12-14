@@ -42,6 +42,14 @@ class HumanTask(Owned, Base):
     allow_reject: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=sa.true(), nullable=False
     )
+    #: zadanie manualne z asystentem: ``{"agent_id", "name", "color", "context"}`` (agent toru, w którym stoi krok)
+    assistant: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    #: szkic odpowiedzi przed wysłaniem (``modules/human/draft.py``)
+    draft: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
     #: open | done | cancelled
     status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)
     #: ``{"decision": "approve"|"reject", "text": …, "values": {…}}``

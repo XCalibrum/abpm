@@ -18,6 +18,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.redaction import redact
 from modules import audit
 from modules.forms import Form, validate_values
+from modules.human.draft import proposals
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
 from modules.identity import Permission, Principal
 
@@ -44,6 +45,7 @@ async def create(
     prefill: dict[str, Any] | None = None,
     undecided: list[str] | None = None,
     allow_reject: bool = True,
+    assistant: dict[str, Any] | None = None,
 ) -> HumanTask:
     """Nowe zadanie; jeśli ten krok ma już otwarte zadanie tego rodzaju — zwraca je (idempotencja)."""
     if kind not in KINDS:
@@ -70,6 +72,7 @@ async def create(
         prefill=prefill or {},
         undecided=undecided or [],
         allow_reject=allow_reject,
+        assistant=assistant or {},
     )
     s.add(task)
     await s.flush()
@@ -308,6 +311,13 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "undecided": task.undecided if task.kind in ("manual", "review", "repair") else None,
         "final": task.final,
         "allow_reject": task.allow_reject,
+        "assistant": (
+            {k: task.assistant.get(k) for k in ("agent_id", "name", "color")}
+            if task.assistant
+            else None
+        ),
+        "draft": {k: v for k, v in (task.draft or {}).items() if k != "proposals"},
+        "proposals": proposals(task),
         "status": task.status,
         "response": task.response,
         "created_at": task.created_at.isoformat(),

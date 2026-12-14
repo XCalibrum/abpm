@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.11.0 — 2026-12-14
+- Zadanie manualne z asystentem: szkic odpowiedzi, propozycje zmian i zgoda człowieka, migracja `0073`.
+
 ## 0.10.0 — 2026-12-07
 - Odpowiedź zadania manualnego: poprawki rekordów pod kluczem elementu „Obiekt”.
 

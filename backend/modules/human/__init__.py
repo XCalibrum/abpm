@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A16 — zadania człowieka w procesie (pytanie, akceptacja, zadanie manualne). Publiczne API modułu."""
 
+from modules.human import draft
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
 from modules.human.service import (
     VALIDATORS,
@@ -33,6 +34,7 @@ __all__ = [
     "cancel_for_run",
     "complete",
     "create",
+    "draft",
     "get",
     "get_result",
     "list_results",

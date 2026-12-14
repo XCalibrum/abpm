@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { Check, MessagesSquare, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AgentAvatar } from "@/modules/agents/AgentAvatar";
+import { AssistantPanel } from "@/modules/chat/AssistantPanel";
+import { Button } from "@/modules/design_system";
+import type { Values } from "@/modules/forms";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import type { ObjectEdits } from "./ObjectFormTask";
+import type { HumanTask, TaskProposal } from "./runsApi";
+
+// jeden otwarty panel naraz, także gdy na liście jest wiele zadań
+let openTask: string | null = null;
+const listeners = new Set<() => void>();
+const setOpenTask = (id: string | null) => {
+  openTask = id;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+const SAVE_DELAY = 700;
+
+type Records = Record<string, Record<string, Values>>;
+
+/**
+ * Szkic zadania z asystentem: to, co wpisuje człowiek, idzie na serwer (agent to widzi), a zmiany przyjęte przez
+ * człowieka z propozycji agenta wracają do formularza. Przyjmowane są tylko nowsze wersje, więc pisanie nie ginie.
+ */
+export function useTaskDraft(task: HumanTask, setValues: (fn: (v: Values) => Values) => void, setEdits: (fn: (e: Record<string, ObjectEdits>) => Record<string, ObjectEdits>) => void) {
+  const enabled = task.kind === "manual" && !!task.assistant;
+  const [live, setLive] = useState(task);
+  useEffect(() => setLive(task), [task]);
+  const seen = useRef(task.draft?.rev ?? 0);
+  useEffect(() => {
+    const draft = live.draft;
+    if (!draft?.rev || draft.rev <= seen.current) return;
+    const from = seen.current;
+    seen.current = draft.rev;
+    const values = Object.entries(draft.agent?.values ?? {}).filter(([, rev]) => rev > from);
+    if (values.length) setValues((v) => ({ ...v, ...Object.fromEntries(values.map(([k]) => [k, draft.values?.[k]])) }));
+    const records = Object.entries(draft.agent?.records ?? {});
+    if (records.length)
+      setEdits((e) => {
+        const next = { ...e };
+        for (const [element, rows] of records)
+          for (const [id, fields] of Object.entries(rows))
+            for (const [key, rev] of Object.entries(fields))
+              if (rev > from) next[element] = { ...next[element], [id]: { ...next[element]?.[id], [key]: draft.records?.[element]?.[id]?.[key] } };
+        return next;
+      });
+  }, [live, setValues, setEdits]);
+
+  const pending = useRef<{ values: Values; records: Records }>({ values: {}, records: {} });
+  const timer = useRef<number | undefined>(undefined);
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const body = pending.current;
+    if (!Object.keys(body.values).length && !Object.keys(body.records).length) return;
+    pending.current = { values: {}, records: {} };
+    await api(`/tasks/${task.id}/draft`, { method: "PATCH", body }).catch(() => undefined);
+  }, [task.id]);
+  useEffect(() => () => void flush(), [flush]);
+  const schedule = () => {
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void flush(), SAVE_DELAY);
+  };
+  const changed = (before: Values, after: Values) => Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(before[k]) !== JSON.stringify(v)));
+
+  return {
+    live,
+    setLive,
+    flush,
+    saveValues(before: Values, after: Values) {
+      if (!enabled) return;
+      Object.assign(pending.current.values, changed(before, after));
+      schedule();
+    },
+    saveRecords(element: string, before: ObjectEdits, after: ObjectEdits) {
+      if (!enabled) return;
+      for (const [id, row] of Object.entries(after)) {
+        const diff = changed(before[id] ?? {}, row);
+        if (Object.keys(diff).length) {
+          const rows = (pending.current.records[element] ??= {});
+          rows[id] = { ...rows[id], ...diff };
+        }
+      }
+      schedule();
+    },
+    refresh: () => void api<HumanTask>(`/tasks/${task.id}`).then(setLive, () => undefined),
+  };
+}
+
+/** Propozycja agenta: co dokładnie się zmieni (pole, było, będzie) i decyzja człowieka. */
+function Proposal({ proposal, busy, onDecide }: { proposal: TaskProposal; busy: boolean; onDecide: (accept: boolean) => void }) {
+  const t = useT();
+  const show = (v: string) => v || t("assistant.proposal.blank");
+  return (
+    <section aria-label={t("assistant.proposal.title")} className="space-y-2 rounded-lg border border-warning/60 bg-warning/10 p-3">
+      <h3 className="text-sm font-semibold">{t("assistant.proposal.title")}</h3>
+      <ul className="space-y-1.5">
+        {proposal.changes.map((c, i) => (
+          <li key={i} className="rounded-md bg-surface px-2 py-1.5 text-sm">
+            <p className="break-words font-medium">{c.field}</p>
+            <p className="whitespace-pre-wrap break-words text-xs text-muted">
+              {t("assistant.proposal.before")}: {show(c.before)}
+            </p>
+            <p className="whitespace-pre-wrap break-words">
+              <span className="text-xs text-muted">{t("assistant.proposal.after")}: </span>
+              {show(c.after)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" busy={busy} onClick={() => onDecide(true)}>
+          <Check size={14} aria-hidden />
+          {t("assistant.proposal.accept")}
+        </Button>
+        <Button disabled={busy} onClick={() => onDecide(false)}>
+          <X size={14} aria-hidden />
+          {t("assistant.proposal.reject")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Przycisk asystenta na zadaniu i jego wysuwany czat z propozycjami do akceptacji. */
+export function TaskAssistant({ draft }: { draft: ReturnType<typeof useTaskDraft> }) {
+  const t = useT();
+  const task = draft.live;
+  const open = useSyncExternalStore(subscribe, () => openTask) === task.id;
+  const [started, setStarted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      if (openTask === task.id) setOpenTask(null);
+    },
+    [task.id],
+  );
+  const assistant = task.assistant;
+  if (!assistant) return null;
+  const waiting = (task.proposals ?? []).filter((p) => p.status === "pending");
+
+  const decide = async (id: string, accept: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await draft.flush();
+      draft.setLive(await api<HumanTask>(`/tasks/${task.id}/proposals/${id}`, { method: "POST", body: { accept } }));
+    } catch (e) {
+      setError(humanMessage(e));
+      draft.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          aria-expanded={open}
+          onClick={() => {
+            setStarted(true);
+            setOpenTask(open ? null : task.id);
+          }}
+        >
+          <AgentAvatar id={assistant.agent_id} name={assistant.name} color={assistant.color} size={20} />
+          <MessagesSquare size={14} aria-hidden />
+          {t("assistant.title", { name: assistant.name })}
+        </Button>
+        {waiting.length > 0 && <span className="rounded bg-warning/15 px-2 py-0.5 text-xs text-warning">{t("assistant.proposal.waiting", { count: waiting.length })}</span>}
+      </div>
+      {started && (
+        <AssistantPanel
+          taskId={task.id}
+          taskTitle={task.title}
+          assistant={assistant}
+          open={open}
+          onClose={() => setOpenTask(null)}
+          beforeSend={draft.flush}
+          onActivity={draft.refresh}
+          footer={
+            (waiting.length > 0 || error) && (
+              <div className="max-h-[45%] shrink-0 space-y-2 overflow-y-auto overflow-x-hidden border-t border-border p-3">
+                {error && (
+                  <p role="alert" className="text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                {waiting.map((p) => (
+                  <Proposal key={p.id} proposal={p} busy={busy} onDecide={(accept) => void decide(p.id, accept)} />
+                ))}
+              </div>
+            )
+          }
+        />
+      )}
+    </>
+  );
+}

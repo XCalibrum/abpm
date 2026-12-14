@@ -268,3 +268,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* panel asystenta zadania nie zasłania formularza na szerokich ekranach */
+main { transition: padding-right 0.3s ease-out; }
+@media (min-width: 1024px) { body[data-assistant="open"] main { padding-right: 27.5rem; } }

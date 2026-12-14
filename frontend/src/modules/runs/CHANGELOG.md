@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.26.0 — 2026-12-14
+- Asystent zadania manualnego: wysuwany czat, propozycje zmian z akceptacją, zapis szkicu formularza.
+
 ## 0.25.1 — 2026-12-14
 - Dziennik na żywo: zadania w toku i w kolejce mają w historii nazwę stanu i ikonę, zamiast klucza tłumaczenia.
 

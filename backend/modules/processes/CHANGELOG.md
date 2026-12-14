@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.31.0 — 2026-12-14
+- Zadanie manualne może stać w torze agenta (agent jest asystentem).
+
 ## 0.30.0 — 2026-12-14
 - Bramka z warunkami z danych: `Edge.when` (`Rule`: źródło, operator, wartość) zamiast warunku słownego. Uwagi `gate_mixed` i `gate_rule`, pytanie bramki wymagane tylko przy warunkach słownych.
 

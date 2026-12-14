@@ -513,9 +513,10 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
   for (const [id, place] of steps) {
     const kind = kindOf.get(id);
     if (isFolded(place.pool)) continue;
-    if (!kind || kind === "wait" || kind === "manual" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "publish") continue;
+    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "publish") continue;
     for (const pool of pools) {
-      if (pool.id === place.pool || systemPools.has(pool.id) || pool.folded) continue;
+      // zadanie manualne wraca też do poola systemowego (bez asystenta)
+      if (pool.id === place.pool || (systemPools.has(pool.id) && kind !== "manual") || pool.folded) continue;
       const busy = pool.stepIds.some((sid) => steps.get(sid)?.rank === place.rank);
       const x = busy ? pool.rect.x + LAYOUT.poolPadX / 2 : pool.rect.x + pool.rect.w / 2;
       points.push({ key: `lane:${id}:${pool.id}`, x, y: place.rect.y + place.rect.h / 2, pool: pool.id, move: id });

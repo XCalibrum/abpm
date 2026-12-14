@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { databaseUrlOf, defaults, envFor, parseEnv, validate, writeEnv } from "../lib/config.mjs";
+import { launchdPlist, systemdUnit, vbsScript } from "../lib/service.mjs";
+import { plan } from "../lib/steps.mjs";
+import { versionAtLeast } from "../lib/system.mjs";
+import { TEXTS } from "../lib/texts.mjs";
+import { createInstallerServer } from "../web.mjs";
+
+const base = () => ({ ...defaults({}), dataDir: resolve(tmpdir(), "xbpm") });
+
+test("domyślne ustawienia przechodzą walidację", () => {
+  assert.deepEqual(validate(base()), []);
+});
+
+test("walidacja łapie błędne pola", () => {
+  const bad = { ...base(), port: 0, publicUrl: "https://a.pl/xbpm", dataDir: "dane", database: "postgres", databaseUrl: "mysql://x", adminPassword: "krótkie" };
+  assert.deepEqual(validate(bad).map((e) => e.field), ["port", "publicUrl", "dataDir", "databaseUrl", "adminPassword"]);
+  assert.equal(validate({ ...base(), adminPassword: "SuperAdmin12345" })[0].code, "username");
+  assert.equal(validate({ ...base(), publicUrl: "http://a\nABPM_ENV=dev" })[0].code, "newline");
+  assert.deepEqual(validate({ ...base(), mode: "bridge" }).map((e) => e.field), ["bridgeTarget"]);
+});
+
+test("konfiguracja: HTTP w sieci wyłącza Secure, HTTPS włącza, hasło nie trafia do pliku", () => {
+  const env = envFor({ ...base(), adminPassword: "Tajne-haslo-123" });
+  assert.equal(env.XBPM_HOST, "0.0.0.0");
+  assert.equal(env.ABPM_COOKIE_SECURE, "false");
+  assert.ok(!JSON.stringify(env).includes("Tajne"));
+  const https = envFor({ ...base(), access: "local", publicUrl: "https://xbpm.firma.lan/" });
+  assert.equal(https.XBPM_HOST, "127.0.0.1");
+  assert.equal(https.ABPM_COOKIE_SECURE, "true");
+  assert.equal(https.ABPM_CORS_ORIGINS, "https://xbpm.firma.lan");
+  assert.equal(databaseUrlOf({ database: "postgres", databaseUrl: "postgresql://a:b@h/x" }), "postgresql+asyncpg://a:b@h/x");
+});
+
+test("ponowny zapis zachowuje ręczne linie i usuwa nieaktualne", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "xbpm-")), "xbpm.env");
+  writeEnv(envFor({ ...base(), bridge: true }), file);
+  writeFileSync(file, `${readFileSync(file, "utf8")}ABPM_SECRET_KEY=moj-klucz\n`);
+  writeEnv(envFor(base()), file);
+  const env = parseEnv(readFileSync(file, "utf8"));
+  assert.equal(env.ABPM_SECRET_KEY, "moj-klucz");
+  assert.equal(env.ABPM_BRIDGE_PUBLIC_URL, undefined);
+  assert.equal(defaults(env).bridge, false);
+  assert.equal(defaults(env).port, 8100);
+});
+
+test("plan instalacji zależy od wyborów", () => {
+  assert.ok(!plan({ ...base(), mode: "bridge" }).includes("database"));
+  assert.ok(plan({ ...base(), openhands: true }).includes("openhands"));
+  assert.ok(!plan({ ...base(), autostart: false }).includes("autostart"));
+});
+
+test("pliki autostartu radzą sobie ze spacjami w ścieżkach", () => {
+  const unit = { node: "/opt/node js/bin/node", serve: "/srv/x y/serve.mjs", root: "/srv/x y", path: "/usr/bin:/a&b" };
+  assert.match(systemdUnit(unit), /ExecStart="\/opt\/node js\/bin\/node" "\/srv\/x y\/serve\.mjs"/);
+  assert.match(systemdUnit({ ...unit, user: "jan" }), /User=jan[\s\S]*multi-user\.target/);
+  assert.match(launchdPlist(unit), /<string>\/usr\/bin:\/a&amp;b<\/string>/);
+  assert.match(vbsScript({ node: "C:\\n o\\node.exe", serve: "C:\\x\\serve.mjs" }), /Run """C:\\n o\\node\.exe"" ""C:\\x\\serve\.mjs""", 0/);
+});
+
+test("wersje", () => {
+  assert.ok(versionAtLeast("Python 3.13.3", 3, 12));
+  assert.ok(!versionAtLeast("Python 3.11.9", 3, 12));
+  assert.ok(versionAtLeast("22.11.0", 20));
+});
+
+test("teksty PL i EN mają te same klucze, bez myślnika i średnika", () => {
+  assert.deepEqual(Object.keys(TEXTS.pl).sort(), Object.keys(TEXTS.en).sort());
+  for (const text of [...Object.values(TEXTS.pl), ...Object.values(TEXTS.en)]) assert.doesNotMatch(text, /—|; /);
+});
+
+test("kreator w przeglądarce: token, nazwa hosta, walidacja i przebieg", async () => {
+  const seen = [];
+  const services = {
+    checks: () => [],
+    install: async (config, emit) => {
+      seen.push(config);
+      emit({ type: "step", id: "venv", state: "done" });
+      return { url: "http://x", notes: [], admin: null };
+    },
+  };
+  const server = createInstallerServer({ defaults: base(), lang: "pl", upgrade: false, token: "sekret", services });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const call = (path, body, token = "sekret") =>
+    fetch(url + path, { method: body ? "POST" : "GET", headers: { "X-Installer-Token": token }, body: body && JSON.stringify(body) });
+  try {
+    assert.equal((await fetch(`${url}/`)).status, 200);
+    assert.equal((await call("/api/state", null, "zly")).status, 401);
+    assert.equal((await call("/api/install", { port: -1 })).status, 422);
+    assert.equal(seen.length, 0);
+    assert.equal((await call("/api/install", { port: "8123", obcePole: "x" })).status, 202);
+    const progress = await (await call("/api/progress?since=0")).json();
+    assert.equal(progress.result.url, "http://x");
+    assert.equal(seen[0].port, 8123);
+    assert.equal(seen[0].obcePole, undefined);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test("obca nazwa hosta jest odrzucana", async () => {
+  const { request } = await import("node:http");
+  const server = createInstallerServer({ defaults: base(), lang: "pl", upgrade: false, token: "t" });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const status = await new Promise((done, fail) => {
+      const req = request({ host: "127.0.0.1", port: server.address().port, path: "/", headers: { Host: "evil.example" } }, (res) => {
+        res.resume();
+        done(res.statusCode);
+      });
+      req.on("error", fail);
+      req.end();
+    });
+    assert.equal(status, 403);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

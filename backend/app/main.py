@@ -23,6 +23,7 @@ from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
 from app.core.nulguard import NulGuardMiddleware
 from app.version import VERSION
+from app.web import mount_web
 from app.wiring import Container, build_container
 from modules.agents.router import router as agents_router
 from modules.artifacts.router import router as artifacts_router
@@ -128,7 +129,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if not request.url.path.startswith(f"{API_PREFIX}/docs"):
             for k, v in SECURITY_HEADERS.items():
                 response.headers.setdefault(k, v)
-        if settings.env == "prod":
+        if settings.env == "prod" and settings.secure_cookies:
             response.headers.setdefault("Strict-Transport-Security", HSTS)
         return response
 
@@ -169,4 +170,6 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         bridge_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
+    if settings.web_dir:
+        mount_web(app, Path(settings.web_dir))
     return app

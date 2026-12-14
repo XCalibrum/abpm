@@ -5,6 +5,11 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Instalator dla Windows, Linux i macOS (`install.cmd`, `install.sh`): kreator w przeglądarce albo w terminalu,
+  tryb bez pytań, autostart, aktualizacja z zachowaniem danych. Może też postawić sam most. Zainstalowaną aplikację
+  serwuje jeden proces na jednym porcie (`ABPM_WEB_DIR`), bez Dockera i nginx. `ABPM_COOKIE_SECURE=false` pozwala
+  na logowanie po HTTP w sieci wewnętrznej.
+
 - Wyzwalacze z internetu: mała aplikacja `bridge/` (samo API) przekazuje webhooki, SOAP i tokeny OAuth do XBPM
   w sieci wewnętrznej. Przez most widać tylko usługi z włączoną opcją „Dostępna z zewnątrz”.
 

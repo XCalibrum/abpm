@@ -31,7 +31,30 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) zalogowane na Twoje konto (`claude auth status`),
   potrzebne do uruchamiania agentów. Nie jest dołączane do XBPM. Alternatywą jest API zgodne z OpenAI (niżej).
 
-## Start (bez Dockera)
+## Instalacja
+
+Na serwerze albo komputerze z Windows, Linux lub macOS, w katalogu z kodem:
+
+| System | Polecenie |
+|--------|-----------|
+| Windows | `install.cmd` (albo dwuklik) |
+| Linux | `./install.sh` |
+| macOS | `./install.sh` (albo dwuklik na `install.command`) |
+
+Skrypt sprawdza Node.js 20+ i Pythona 3.12+, a potem otwiera kreator w przeglądarce. Na serwerze bez pulpitu kreator
+działa w terminalu. Ustawia adres i port, katalog danych, bazę (SQLite albo PostgreSQL), hasło administratora, most
+dla wyzwalaczy i autostart (Windows, systemd, launchd). Ponowne uruchomienie aktualizuje instalację i zachowuje dane.
+
+```bash
+XBPM_ADMIN_PASSWORD=... ./install.sh --yes --port 8100   # bez pytań, wszystkie opcje: --help
+node installer/install.mjs --status                      # także --start, --stop, --restart, --uninstall
+```
+
+Konfiguracja leży w `xbpm.env`, dziennik w `xbpm.log` w katalogu danych. Po aktualizacji z Ustawień wystarczy
+`--restart`. Instalacja po HTTP jest przeznaczona dla sieci wewnętrznej. Poza nią postaw przed XBPM serwer
+z certyfikatem i podaj w kreatorze adres `https://`.
+
+## Praca nad kodem (bez Dockera)
 
 ```bash
 npm run setup   # venv backendu, zależności, migracje
@@ -90,5 +113,6 @@ custom objects, dashboard pages, a chat that can build solutions for you, and an
 See [`LICENSE.md`](LICENSE.md). The Polish [Commercial License](docs/wydanie/LICENCJA-KOMERCYJNA.md) is binding.
 Rights owner: Calibrum Sp. z o.o. The code is source-available.
 
-**Quick start:** Python 3.12+, Node.js 22 and a logged-in Claude CLI (or an OpenAI-compatible API with
-OpenHands), then `npm run setup` and `npm run dev`. The UI runs at http://localhost:5180.
+**Install** (Windows, Linux, macOS): run `install.cmd` or `./install.sh`. A wizard opens in the browser, or in the
+terminal on a server without a desktop. It needs Node.js 20+, Python 3.12+ and a logged-in Claude CLI (or an
+OpenAI-compatible API with OpenHands). For development: `npm run setup` and `npm run dev` (http://localhost:5180).

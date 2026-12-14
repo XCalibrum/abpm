@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # katalog danych lokalnych (baza SQLite, plik klucza, katalogi robocze uruchomień agentów)
     data_dir: str = "./var"
     public_api_docs: bool = False
+    # katalog zbudowanego UI (instalacja bez Dockera i nginx): API serwuje wtedy też aplikację w przeglądarce
+    web_dir: str = ""
+    # flaga Secure ciasteczka sesji i HSTS; brak = włączone w ``prod``. ``false`` tylko dla sieci wewnętrznej po HTTP
+    cookie_secure: bool | None = None
     # logowanie: wyłączone = stub (jeden użytkownik „admin”, ADR-001 D9); włączone = sesje i hasła.
     # W trybie ``prod`` logowanie jest zawsze włączone (stub dałby każdemu prawa administratora).
     auth_enabled: bool = False
@@ -112,6 +116,10 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [k.strip() for k in v.split(",") if k.strip()]
         return v
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.env == "prod" if self.cookie_secure is None else self.cookie_secure
 
     def previous_secret_keys(self) -> list[str]:
         return [k.get_secret_value() for k in self.secret_key_previous]

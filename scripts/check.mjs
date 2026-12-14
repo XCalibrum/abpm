@@ -36,7 +36,7 @@ const steps = mode === "lint"
   : [
       [python, ["-m", "pytest"], backend],
       [python, ["-m", "pytest"], bridge],
-      [process.execPath, ["--test", "scripts/cluster.test.mjs"], root],
+      [process.execPath, ["--test", "scripts/cluster.test.mjs", "scripts/proxy.test.mjs", "installer/tests/installer.test.mjs"], root],
       ["npm", ["test"], frontend],
     ];
 

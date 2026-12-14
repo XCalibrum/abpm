@@ -186,7 +186,7 @@ async def login(
         max_age=settings.session_hours * 3600,
         httponly=True,
         samesite="lax",
-        secure=settings.env == "prod",
+        secure=settings.secure_cookies,
         path="/",
     )
     principal = await service.principal_for(s, user)

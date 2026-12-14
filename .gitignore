@@ -50,3 +50,7 @@ todo/
 /docs/wydanie/PLAN-*.md
 .claude/
 *.bundle
+
+# instalator: konfiguracja i numer procesu
+xbpm.env
+.xbpm.pid

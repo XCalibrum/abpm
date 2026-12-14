@@ -8,6 +8,7 @@ z ``ABPM_ADMIN_PASSWORD`` albo losowe hasło zapisane w pliku ``<data_dir>/initi
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ from pathlib import Path
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from modules import identity
 from modules.identity import security, sessions
 
@@ -72,3 +73,23 @@ async def ensure(sessionmaker: async_sessionmaker[AsyncSession], settings: Setti
         path.resolve(),
     )
     return str(path)
+
+
+async def _main() -> None:
+    """``python -m app.first_admin`` (instalator): hasło z ``ABPM_ADMIN_PASSWORD``, wynik w jednej linii."""
+    import app.models  # noqa: F401  — rejestruje tabele modułów
+    from app.wiring import build_container
+
+    settings = get_settings()
+    c = build_container(settings)
+    try:
+        async with c.db.sessionmaker() as s:
+            had_admin = await _admin_can_log_in(s)
+        path = await ensure(c.db.sessionmaker, settings)
+    finally:
+        await c.close()
+    print("admin:exists" if had_admin else f"admin:file:{path}" if path else "admin:set")
+
+
+if __name__ == "__main__":
+    asyncio.run(_main())

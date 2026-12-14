@@ -34,6 +34,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_update_page": ("page", "id"),
     "builder_set_trigger_sample": ("trigger", "id"),
     "builder_set_trigger_running": ("trigger", "id"),
+    "builder_set_trigger_external": ("trigger", "id"),
     "builder_publish_page": ("page", "id"),
     "builder_update_form_template": ("form_template", "id"),
 }

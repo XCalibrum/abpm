@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const backend = join(root, "backend");
 const frontend = join(root, "frontend");
+const bridge = join(root, "bridge");
 const python = process.platform === "win32"
   ? join(backend, ".venv", "Scripts", "python.exe")
   : join(backend, ".venv", "bin", "python");
@@ -23,6 +24,9 @@ const steps = mode === "lint"
       [python, ["-m", "ruff", "check", "."], backend],
       [python, ["-m", "ruff", "format", "--check", "."], backend],
       [python, ["-m", "mypy", "app", "modules"], backend],
+      [python, ["-m", "ruff", "check", "."], bridge],
+      [python, ["-m", "ruff", "format", "--check", "."], bridge],
+      [python, ["-m", "mypy", "abpm_bridge"], bridge],
       [process.execPath, ["scripts/check-headers.mjs"], root],
       [process.execPath, ["scripts/version.mjs", "check"], root],
       [python, ["scripts/licenses.py", "--check"], root],
@@ -31,12 +35,13 @@ const steps = mode === "lint"
     ]
   : [
       [python, ["-m", "pytest"], backend],
+      [python, ["-m", "pytest"], bridge],
       [process.execPath, ["--test", "scripts/cluster.test.mjs"], root],
       ["npm", ["test"], frontend],
     ];
 
 for (const [cmd, args, cwd] of steps) {
-  console.log(`\n> ${[cmd === python ? "python" : cmd, ...args].join(" ")}  (${cwd === backend ? "backend" : cwd === root ? "scripts" : "frontend"})`);
+  console.log(`\n> ${[cmd === python ? "python" : cmd, ...args].join(" ")}  (${cwd === backend ? "backend" : cwd === bridge ? "bridge" : cwd === root ? "scripts" : "frontend"})`);
   const r = spawnSync(cmd, args, { cwd, stdio: "inherit", shell: cmd === "npm" && process.platform === "win32" });
   if (r.status !== 0) {
     process.exitCode = r.status || 1;

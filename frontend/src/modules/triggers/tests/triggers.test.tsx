@@ -43,6 +43,23 @@ describe("Usługi wyzwalające", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {} });
   });
 
+  it("usługa dostępna z zewnątrz zapisuje flagę i pokazuje adres mostu obok wewnętrznego", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services": () => ({ json: { items: [] } }),
+      "POST /trigger-services": () => ({ status: 201, json: { ...HOOK, hook_path: "/api/hooks/X", public_base: "https://hooks.firma.pl" } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new" });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/Nazwa/), "Jira");
+    await user.type(screen.getByLabelText(/Zdarzenie/), "nowe_zgloszenie");
+    await user.click(screen.getByRole("switch", { name: "Dostępna z zewnątrz (przez most)" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByLabelText("Adres z zewnątrz")).toHaveValue("https://hooks.firma.pl/api/hooks/X");
+    expect(screen.getByLabelText("Adres webhooka")).toHaveValue(`${window.location.origin}/api/hooks/X`);
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { external: true } });
+  });
+
   it("widok prosty ukrywa ustawienia dostawcy, a zapis ich nie gubi", async () => {
     const user = userEvent.setup();
     const config = { split: "entry.changes", response_status: 200 };

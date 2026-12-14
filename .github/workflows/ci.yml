@@ -29,6 +29,21 @@ jobs:
       - run: mypy app modules
       - run: pytest
 
+  bridge:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: bridge } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy abpm_bridge
+      - run: pytest
+      # obraz mostu buduje się przy każdej zmianie
+      - run: docker build -t xbpm-bridge .
+
   backend-postgres:
     runs-on: ubuntu-latest
     strategy:

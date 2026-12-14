@@ -130,6 +130,21 @@ async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> Trigge
     return svc
 
 
+async def set_external(s: AsyncSession, service_id: str, external: bool) -> TriggerService:
+    """Dostępność z zewnątrz przez most (aplikacja ``bridge``). Tylko rodzaje z adresem HTTP."""
+    svc = await get(s, service_id)
+    if svc.kind not in TOKEN_KINDS:
+        raise DomainError(
+            "triggers.kind",
+            "Z zewnątrz mogą być dostępne tylko webhook i odbiornik SOAP.",
+            status_code=422,
+        )
+    rest = {k: v for k, v in svc.config.items() if k != "external"}
+    svc.config = {**rest, "external": True} if external else rest
+    await s.flush()
+    return svc
+
+
 async def request_reconnect(s: AsyncSession) -> int:
     """Budzi konsumentów czekających na kolejną próbę połączenia (znacznik ``retry`` w bazie, bo konsument
     może działać na innym węźle). Stan i błąd zostają, dopóki próba się nie rozstrzygnie."""
@@ -193,6 +208,8 @@ def _clean_config(kind: str, config: dict[str, Any]) -> dict[str, Any]:
     if kind == "schedule":
         return _schedule_config(config)
     extra = inbound.clean(config) if kind == "webhook" else {}
+    if config.get("external") is True:
+        extra["external"] = True
     return {"auth": clean_auth(config.get("auth")), **extra}
 
 

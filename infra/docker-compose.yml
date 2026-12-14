@@ -1,7 +1,9 @@
-# XBPM — uruchomienie w Dockerze (ADR-001): api + frontend (nginx) + postgres.
+# XBPM — uruchomienie w Dockerze (ADR-001): api + frontend (nginx) + postgres + bridge (wyzwalacze z zewnątrz).
 #   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 # Zmienne (w .env): POSTGRES_PASSWORD (wymagane), POSTGRES_USER/DB, ABPM_HTTP_PORT (8180), ABPM_BIND_ADDR (127.0.0.1),
 # ABPM_ADMIN_PASSWORD (hasło konta admin przy pierwszym starcie, bez niego losowe w /data/initial-admin-password.txt)
+# ABPM_BRIDGE_PUBLIC_URL (publiczny adres mostu), ABPM_BRIDGE_BIND_ADDR (127.0.0.1), ABPM_BRIDGE_PORT (8190),
+# szczegóły mostu: bridge/README.md
 # Uwaga: uruchamianie agentów (Claude CLI w kontenerze api) dochodzi w Fazie 2 (A09).
 name: abpm
 
@@ -22,7 +24,9 @@ services:
       ABPM_CORS_ORIGINS: http://localhost:${ABPM_HTTP_PORT:-8180}
       # logowanie jest w produkcji zawsze włączone
       ABPM_ADMIN_PASSWORD: ${ABPM_ADMIN_PASSWORD:-}
+      ABPM_BRIDGE_PUBLIC_URL: ${ABPM_BRIDGE_PUBLIC_URL:-}
     volumes: [data:/data]
+    networks: [default, bridge]
     depends_on:
       postgres: { condition: service_healthy }
     logging: *logging
@@ -31,6 +35,20 @@ services:
   frontend:
     build: ../frontend
     ports: ["${ABPM_BIND_ADDR:-127.0.0.1}:${ABPM_HTTP_PORT:-8180}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
+    restart: unless-stopped
+
+  # jedyna część przeznaczona na świat: przekazuje wyłącznie wyzwalacze usług „dostępnych z zewnątrz”.
+  # W osobnej sieci, więc nie widzi bazy. Przed nim postaw serwer z TLS.
+  bridge:
+    build: ../bridge
+    environment:
+      ABPM_BRIDGE_TARGET: http://api:8000
+      ABPM_BRIDGE_FORWARDED_ALLOW_IPS: ${ABPM_BRIDGE_FORWARDED_ALLOW_IPS:-127.0.0.1}
+    ports: ["${ABPM_BRIDGE_BIND_ADDR:-127.0.0.1}:${ABPM_BRIDGE_PORT:-8190}:8080"]
+    networks: [bridge]
     depends_on:
       api: { condition: service_healthy }
     logging: *logging
@@ -49,6 +67,9 @@ services:
       retries: 20
     logging: *logging
     restart: unless-stopped
+
+networks:
+  bridge:
 
 volumes:
   pgdata:

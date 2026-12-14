@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.46.0 — 2026-12-14
+- `builder_set_trigger_external`: włącza albo wyłącza dostępność webhooka lub SOAP z zewnątrz (przez most). `builder_list_triggers` pokazuje `external`.
+
 ## 0.45.0 (2026-12-14)
 - Narzędzia szablonów formularzy wymagają `form.use`.
 

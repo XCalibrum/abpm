@@ -87,6 +87,17 @@ def _hook_path(token: str, kind: str = "webhook") -> str:
     return f"/api/soap/{token}" if kind == "soap" else f"/api/hooks/{token}"
 
 
+def _public_base(request: Request) -> str | None:
+    """Publiczny adres mostu (``ABPM_BRIDGE_PUBLIC_URL``), pod nim widać usługi dostępne z zewnątrz."""
+    return get_container(request).settings.bridge_public_url or None
+
+
+def _closed_for_bridge(request: Request, svc: TriggerService | None) -> bool:
+    """Żądanie przyszło przez most, a usługa nie jest dostępna z zewnątrz."""
+    via_bridge = getattr(request.state, "via_bridge", False)
+    return via_bridge and (svc is None or svc.config.get("external") is not True)
+
+
 @router.get("")
 async def list_services(
     request: Request,
@@ -113,7 +124,10 @@ async def list_services(
 
 @router.post("", status_code=201)
 async def create_service(
-    body: TriggerIn, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    body: TriggerIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await access.ensure_usable(
         s, p, Credential, service.credential_ids(body.config), "config.credential_id"
@@ -133,6 +147,7 @@ async def create_service(
         **service.to_dict(svc),
         "token": token,
         "hook_path": _hook_path(token, svc.kind) if token else None,
+        "public_base": _public_base(request),
     }
 
 
@@ -346,7 +361,10 @@ async def run_now(
 
 @router.get("/{service_id}/token")
 async def show_token(
-    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    service_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Adres webhooka wygenerowany wcześniej. Starsze usługi (tylko skrót tokena) zwracają ``null``."""
     svc = await service.get(s, service_id)
@@ -355,18 +373,29 @@ async def show_token(
             "triggers.kind", "Token ma tylko webhook i odbiornik SOAP.", status_code=422
         )
     token = service.stored_token(svc)
-    return {"hook_path": _hook_path(token, svc.kind) if token else None}
+    return {
+        "hook_path": _hook_path(token, svc.kind) if token else None,
+        "public_base": _public_base(request),
+        "external": svc.config.get("external") is True,
+    }
 
 
 @router.post("/{service_id}/token")
 async def rotate_token(
-    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    service_id: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Nowy token webhooka (stary przestaje działać); widoczny tylko w tej odpowiedzi."""
     token = await service.rotate_token(s, service_id)
     kind = (await service.get(s, service_id)).kind
     await s.commit()
-    return {"token": token, "hook_path": _hook_path(token, kind)}
+    return {
+        "token": token,
+        "hook_path": _hook_path(token, kind),
+        "public_base": _public_base(request),
+    }
 
 
 @router.post("/{service_id}/test-event", status_code=202)
@@ -541,6 +570,11 @@ async def oauth_token(request: Request, s: AsyncSession = Depends(db_session)) -
         return _form_error("invalid_request", 400)
     if not _token_limiter.allow(client_id[:80]):
         return _form_error("temporarily_unavailable", 429)
+    if getattr(request.state, "via_bridge", False):
+        service_id = await oauth_server.client_service_id(s, client_id)
+        owner = await s.get(TriggerService, service_id) if service_id else None
+        if _closed_for_bridge(request, owner):
+            return _form_error("invalid_client", 401)
     try:
         token = await oauth_server.issue_token(s, client_id, secret)
     except oauth_server.TokenError as exc:
@@ -589,7 +623,7 @@ async def verify_webhook(
     Działa tylko, gdy usługa ma włączone potwierdzanie adresu."""
     svc = await service.find_by_token(s, token)
     verify = svc.config.get("verify") if svc is not None else None
-    if svc is None or not verify:
+    if svc is None or not verify or _closed_for_bridge(request, svc):
         raise NotFound("odbiornik", "-")
     if not _limiter.allow(svc.id):
         raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
@@ -630,7 +664,7 @@ async def receive_webhook(
     body = await request.body()
     multipart = request.headers.get("content-type", "").startswith("multipart/form-data")
     svc = await service.find_by_token(s, token)
-    if svc is None:
+    if svc is None or _closed_for_bridge(request, svc):
         raise NotFound("odbiornik", "-")
     # pliki (multipart) mogą być większe niż sam JSON, do limitu magazynu plików
     if len(body) > (files.MAX_FILE_BYTES if multipart else service.MAX_PAYLOAD):
@@ -690,7 +724,7 @@ async def receive_soap(
     staje się ładunkiem zdarzenia (JSON). Odpowiedź to koperta z identyfikatorem zdarzenia albo SOAP Fault."""
     body = await request.body()
     svc = await service.find_by_token(s, token, "soap")
-    if svc is None:
+    if svc is None or _closed_for_bridge(request, svc):
         return _soap_reply(soap.fault_envelope("", "Nieznany odbiornik."), "", 404)
     if len(body) > service.MAX_PAYLOAD:
         await _rejected(request, svc.id, f"Zbyt duży ładunek ({len(body)} B).")
@@ -716,3 +750,13 @@ async def receive_soap(
         svc_id, payload, (key or None) and key[:200]
     )
     return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)
+
+
+def _mark_bridge(request: Request) -> None:
+    request.state.via_bridge = True
+
+
+#: te same publiczne adresy dla mostu (aplikacja ``bridge``): wpuszczają tylko usługi dostępne z zewnątrz. Most
+#: przekazuje wyłącznie tutaj, więc nie da się przez niego sięgnąć do reszty API ani do usług wewnętrznych.
+bridge = APIRouter(prefix="/bridge", dependencies=[Depends(_mark_bridge)])
+bridge.include_router(public)

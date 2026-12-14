@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readdirSync, statSync, watch } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, watch } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -18,6 +18,9 @@ const vite = join(frontend, "node_modules", "vite", "bin", "vite.js");
 // własne porty, by XBPM działał obok xbpm (8000/5173)
 const apiPort = process.env.ABPM_API_PORT ?? "8100";
 const webPort = process.env.ABPM_WEB_PORT ?? "5180";
+// most dla wyzwalaczy z zewnątrz (bridge/), lokalnie obok API
+const bridge = join(root, "bridge");
+const bridgePort = process.env.ABPM_BRIDGE_PORT ?? "8190";
 
 if (!["all", "api", "web"].includes(target)) {
   console.error("Użycie: npm run dev [-- api|web]");
@@ -34,6 +37,7 @@ if ((target === "all" || target === "web") && !existsSync(vite)) {
   process.exit(1);
 }
 
+const startedAt = Date.now();
 const children = new Set();
 let stopping = false;
 let closeProxy = null;
@@ -114,6 +118,10 @@ if (target === "all" || target === "api") {
   // ani dostępu do API (szczegóły: scripts/cluster.mjs). Porty wewnętrzne: `ABPM_API_NODE_PORTS` (domyślnie +10, +11).
   const nodePorts = (process.env.ABPM_API_NODE_PORTS ?? `${Number(apiPort) + 10},${Number(apiPort) + 11}`).split(",").map(Number);
   const nodeToken = randomBytes(24).toString("hex");
+  // adres mostu pokazywany w XBPM, gdy nikt nie ustawił własnego (środowisko albo backend/.env)
+  const envFile = join(backend, ".env");
+  const ownBridgeUrl = process.env.ABPM_BRIDGE_PUBLIC_URL !== undefined || (existsSync(envFile) && readFileSync(envFile, "utf8").includes("ABPM_BRIDGE_PUBLIC_URL"));
+  const bridgeEnv = ownBridgeUrl ? {} : { ABPM_BRIDGE_PUBLIC_URL: `http://localhost:${bridgePort}` };
   const control = async (port, action) => {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/api/internal/${action}`, { method: "POST", headers: { "X-Node-Token": nodeToken }, signal: AbortSignal.timeout(120_000) });
@@ -133,7 +141,7 @@ if (target === "all" || target === "api") {
   const spawnNode = (name, port, role) => {
     // logowanie włącza obecność .secret/logowanie.md (konta deweloperskie, poza gitem)
     const authEnv = existsSync(join(root, ".secret", "logowanie.md")) ? { ABPM_AUTH_ENABLED: "true" } : {};
-    const env = { ...process.env, ...authEnv, ABPM_NODE_ROLE: role, ABPM_NODE_TOKEN: nodeToken, ABPM_INTERNAL_API_URL: `http://127.0.0.1:${port}` };
+    const env = { ...process.env, ...bridgeEnv, ...authEnv, ABPM_NODE_ROLE: role, ABPM_NODE_TOKEN: nodeToken, ABPM_INTERNAL_API_URL: `http://127.0.0.1:${port}` };
     const child = spawn(python, ["-m", "uvicorn", "app.main:create_app", "--factory", "--host", "127.0.0.1", "--port", String(port)], { cwd: backend, stdio: "inherit", env });
     children.add(child);
     const exited = new Promise((resolve) => {
@@ -227,6 +235,41 @@ Popraw plik, a API przeładuje się samo.
       timer = setTimeout(() => void reload(), 300);
     });
   }
+}
+
+if (target === "all" || target === "api") {
+  // most nie trzyma stanu ani długich połączeń, więc po zmianie kodu po prostu startuje od nowa
+  const run = () => start(python, ["-m", "abpm_bridge"], bridge, "Bridge", { ABPM_BRIDGE_TARGET: `http://127.0.0.1:${apiPort}`, ABPM_BRIDGE_PORT: bridgePort }, { restartable: true });
+  console.log(`Uruchamiam bridge (wyzwalacze z zewnątrz): http://localhost:${bridgePort}`);
+  let child = run();
+  let timer = null;
+  const changed = new Map();
+  watch(join(bridge, "abpm_bridge"), { recursive: true }, (_event, file) => {
+    if (!file || !String(file).endsWith(".py") || String(file).includes("__pycache__")) return;
+    // Windows zgłasza zdarzenia także przy samym odczycie, liczy się czas modyfikacji
+    let now = -1;
+    try {
+      now = statSync(join(bridge, "abpm_bridge", String(file))).mtimeMs;
+    } catch {
+      /* plik usunięty */
+    }
+    if (changed.get(file) === now || (now >= 0 && now < startedAt)) return;
+    changed.set(file, now);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (stopping) return;
+      note("Zmiana w kodzie bridge, uruchamiam go ponownie…");
+      if (child.exitCode !== null || child.signalCode !== null) {
+        child = run();
+        return;
+      }
+      child.restarting = true;
+      child.once("exit", () => {
+        if (!stopping) child = run();
+      });
+      kill(child);
+    }, 300);
+  });
 }
 
 if (target === "all" || target === "web") {

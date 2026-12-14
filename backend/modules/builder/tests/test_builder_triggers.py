@@ -98,3 +98,30 @@ async def test_agent_creates_schedule_for_process(client, container):
         config={"cron": "x"},
     )
     assert err and "cron" in text
+
+
+async def test_agent_opens_and_closes_trigger_for_outside(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(
+        client, h, "builder_create_trigger", name="Sklep", kind="webhook", event_name="zamowienie"
+    )
+    assert not err and "external" not in json.loads(text)
+    svc_id = json.loads(text)["id"]
+    err, text = await _call(client, h, "builder_set_trigger_external", id=svc_id, external=True)
+    assert not err and json.loads(text)["external"] is True, text
+    err, text = await _call(client, h, "builder_set_trigger_external", id=svc_id, external=False)
+    assert not err and "external" not in json.loads(text)
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_trigger",
+        name="Zegar",
+        kind="schedule",
+        event_name="z",
+        config={"cron": "0 8 * * *"},
+    )
+    assert not err, text
+    err, text = await _call(
+        client, h, "builder_set_trigger_external", id=json.loads(text)["id"], external=True
+    )
+    assert err

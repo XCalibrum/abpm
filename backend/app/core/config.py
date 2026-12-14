@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     session_hours: int = 12
     login_max_failures: int = 5
     login_lock_minutes: int = 15
+    # publiczny adres mostu (aplikacja ``bridge``), np. https://hooks.firma.pl: pokazywany przy usługach
+    # wyzwalających dostępnych z zewnątrz
+    bridge_public_url: str = ""
     # adres API widziany z serwera XBPM — pod nim Claude CLI łączy się z serwerem MCP XBPM
     internal_api_url: str = "http://127.0.0.1:8000"
     # klucz szyfrowania sekretów (AES-GCM); brak = plik ``<data_dir>/secret.key`` tworzony
@@ -75,6 +78,14 @@ class Settings(BaseSettings):
             if text.startswith("["):
                 return json.loads(text)
             return [o.strip() for o in text.split(",") if o.strip()]
+        return v
+
+    @field_validator("bridge_public_url")
+    @classmethod
+    def _bridge_url(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if v and not v.startswith(("http://", "https://")):
+            raise ValueError("ABPM_BRIDGE_PUBLIC_URL musi zaczynać się od http:// albo https://")
         return v
 
     @model_validator(mode="after")

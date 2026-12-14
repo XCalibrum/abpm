@@ -128,6 +128,11 @@ class TokenError(Exception):
         self.error, self.status = error, status
 
 
+async def client_service_id(s: AsyncSession, client_id: str) -> str | None:
+    """Usługa, do której należy klient."""
+    return await s.scalar(select(OAuthClient.service_id).where(OAuthClient.client_id == client_id))
+
+
 async def issue_token(s: AsyncSession, client_id: str, secret: str) -> dict[str, Any]:
     client = await s.scalar(select(OAuthClient).where(OAuthClient.client_id == client_id))
     # porównanie także dla nieistniejącego klienta, by czas odpowiedzi nie zdradzał istnienia

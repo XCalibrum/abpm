@@ -51,6 +51,7 @@ from modules.services.router import router as services_router
 from modules.settings.router import router as settings_router
 from modules.sources.router import router as sources_router
 from modules.transfer.router import router as transfer_router
+from modules.triggers.router import bridge as bridge_router
 from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
 
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         transfer_router,
         triggers_router,
         hooks_router,
+        bridge_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

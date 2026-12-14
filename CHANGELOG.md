@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Wyzwalacze z internetu: mała aplikacja `bridge/` (samo API) przekazuje webhooki, SOAP i tokeny OAuth do XBPM
+  w sieci wewnętrznej. Przez most widać tylko usługi z włączoną opcją „Dostępna z zewnątrz”.
+
 - Wersjonowanie z liczby commitów (start 0.0.1, co 10 commitów kolejna wersja) z historią po polsku i angielsku
   w `backend/app/versions.json`. Zastępuje numerację 0.1.0. Przycisk aktualizacji z GitHuba w Ustawieniach.
 

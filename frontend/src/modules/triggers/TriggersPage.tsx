@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
@@ -58,7 +58,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string } & WebhookConfig;
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string } & WebhookConfig;
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -181,6 +181,7 @@ export function TriggersPage() {
             ) : (
               t(s.enabled ? "trigger.enabled" : "trigger.disabled")
             ),
+            ...(s.config.external ? [<span key="external">{t("trigger.external.tile")}</span>] : []),
             ...(s.address_available === false ? [<span key="legacy" className="text-warning">{t("trigger.legacy_tile")}</span>] : []),
             ...(s.events ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),
           ]}
@@ -221,6 +222,9 @@ export function TriggerFormPage() {
   });
   const [authMode, setAuthMode] = useState<AuthMode>("token");
   const [webhook, setWebhook] = useState(() => webhookState());
+  const [external, setExternal] = useState(false);
+  /** Publiczny adres mostu z serwera (`ABPM_BRIDGE_PUBLIC_URL`). */
+  const [publicBase, setPublicBase] = useState<string | null>(null);
   const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
@@ -247,6 +251,7 @@ export function TriggerFormPage() {
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
         setWebhook(webhookState(s.config));
+        setExternal(s.config.external ?? false);
         const a = s.config.auth;
         setAuthMode(a?.mode ?? "token");
         setOauth({ issuer: a?.issuer ?? "", audience: a?.audience ?? "", jwks_url: a?.jwks_url ?? "", scopes: (a?.scopes ?? []).join(" ") });
@@ -273,15 +278,15 @@ export function TriggerFormPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}) };
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: eventName, enabled, config } });
         navigate(back, { replace: true });
       } else {
-        const created = await api<{ id: string; hook_path: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: eventName, enabled, config } });
+        const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
-        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path } });
+        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external } });
       }
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -431,13 +436,14 @@ export function TriggerFormPage() {
             )}
           </>
         )}
-        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+        {hasAddress(kind) && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(external && publicBase) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
         {kind === "webhook" && (
           <AdvancedOnly>
             <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
           </AdvancedOnly>
         )}
-        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} />}
+        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} external={external} onPublicBase={setPublicBase} />}
         {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
@@ -453,7 +459,7 @@ interface OAuthClient {
 }
 
 /** Klienci OAuth usługi (XBPM jako serwer): lista, dodanie z sekretem widocznym raz, usunięcie. */
-function OAuthClients({ serviceId }: { serviceId: string }) {
+function OAuthClients({ serviceId, base }: { serviceId: string; base: string }) {
   const t = useT();
   const [items, setItems] = useState<OAuthClient[]>([]);
   const [name, setName] = useState("");
@@ -492,7 +498,7 @@ function OAuthClients({ serviceId }: { serviceId: string }) {
     }
     setRemoving(null);
   };
-  const tokenUrl = `${window.location.origin}/api/oauth/token`;
+  const tokenUrl = `${base}/api/oauth/token`;
   return (
     <div className="space-y-2 rounded-lg border border-border bg-surface p-3">
       <h3 className="text-sm font-medium">{t("trigger.clients")}</h3>
@@ -536,48 +542,74 @@ function OAuthClients({ serviceId }: { serviceId: string }) {
   );
 }
 
+/** Adres do skopiowania. */
+function AddressField({ label, url }: { label: string; url: string }) {
+  const t = useT();
+  const id = useId();
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+    } catch {
+      setCopied(null);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm text-muted">
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <input id={id} readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
+        <Button onClick={() => void copy()}>{copied === url ? t("trigger.copied") : t("trigger.copy")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Adres w sieci wewnętrznej, a dla usługi dostępnej z zewnątrz także adres mostu. */
+function Addresses({ path, soap, external, publicBase }: { path: string; soap: boolean; external: boolean; publicBase: string | null }) {
+  const t = useT();
+  return (
+    <>
+      <AddressField label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} />
+      {external && publicBase && <AddressField label={t("trigger.external.url")} url={`${publicBase}${path}`} />}
+      {external && !publicBase && <p className="text-xs text-warning">{t("trigger.external.no_url")}</p>}
+    </>
+  );
+}
+
 /** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
-function WebhookToken({ serviceId, oauth, soap }: { serviceId: string; oauth: boolean; soap: boolean }) {
+function WebhookToken({ serviceId, oauth, soap, external, onPublicBase }: { serviceId: string; oauth: boolean; soap: boolean; external: boolean; onPublicBase: (base: string | null) => void }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [path, setPath] = useState<string | null | undefined>(undefined);
-  const [copied, setCopied] = useState(false);
+  const [publicBase, setPublicBase] = useState<string | null>(null);
   useEffect(() => {
-    api<{ hook_path: string | null }>(`/trigger-services/${serviceId}/token`).then(
-      (r) => setPath(r.hook_path),
+    api<{ hook_path: string | null; public_base?: string | null }>(`/trigger-services/${serviceId}/token`).then(
+      (r) => {
+        setPath(r.hook_path);
+        setPublicBase(r.public_base ?? null);
+        onPublicBase(r.public_base ?? null);
+      },
       (e: unknown) => setError(humanMessage(e)),
     );
-  }, [serviceId]);
+  }, [serviceId, onPublicBase]);
   const rotate = async () => {
     try {
       const r = await api<{ hook_path: string }>(`/trigger-services/${serviceId}/token`, { method: "POST" });
       setPath(r.hook_path);
-      setCopied(false);
     } catch (e) {
       setError(humanMessage(e));
-    }
-  };
-  const url = path ? `${window.location.origin}${path}` : "";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
     }
   };
   return (
     <div className="space-y-2">
       {error && <p className="text-xs text-danger">{error}</p>}
       {path ? (
-        <div className="flex flex-col gap-1">
-          <label htmlFor="hook-url" className="text-sm text-muted">
-            {t(soap ? "trigger.soap_url" : "trigger.hook_url")}
-          </label>
-          <div className="flex gap-2">
-            <input id="hook-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
-            <Button onClick={() => void copy()}>{copied ? t("trigger.copied") : t("trigger.copy")}</Button>
-          </div>
+        <div className="flex flex-col gap-2">
+          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} />
           <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
         </div>
       ) : (
@@ -593,34 +625,25 @@ function WebhookToken({ serviceId, oauth, soap }: { serviceId: string; oauth: bo
 export function TriggerHookPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
-  const { state } = useLocation() as { state: { hookPath?: string } | null };
-  const [copied, setCopied] = useState(false);
-  const [stored, setStored] = useState<string | null>(null);
+  const { state } = useLocation() as { state: { hookPath?: string; publicBase?: string | null; external?: boolean } | null };
+  const [stored, setStored] = useState<{ hook_path: string | null; public_base?: string | null; external?: boolean } | null>(null);
   useEffect(() => {
     if (state?.hookPath) return;
-    api<{ hook_path: string | null }>(`/trigger-services/${serviceId}/token`).then(
-      (r) => setStored(r.hook_path),
+    api<{ hook_path: string | null; public_base?: string | null; external?: boolean }>(`/trigger-services/${serviceId}/token`).then(
+      (r) => setStored(r),
       () => setStored(null),
     );
   }, [serviceId, state?.hookPath]);
-  const path = state?.hookPath ?? stored;
+  const path = state?.hookPath ?? stored?.hook_path;
   const soap = Boolean(path?.startsWith("/api/soap/"));
-  const url = path ? `${window.location.origin}${path}` : "";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const external = Boolean(state?.hookPath ? state.external : stored?.external);
+  const publicBase = (state?.hookPath ? state.publicBase : stored?.public_base) ?? null;
   return (
     <Page title={t(soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>
       {path ? (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <p className="text-sm">{t("trigger.hook_once")}</p>
-          <input readOnly aria-label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} value={url} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
-          <Button onClick={() => void copy()}>{copied ? t("trigger.copied") : t("trigger.copy")}</Button>
+          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} />
           <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
         </div>
       ) : (

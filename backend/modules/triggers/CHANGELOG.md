@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.18.0 — 2026-12-14
+- Dostępność z zewnątrz przez most (`bridge/`): `config.external` dla webhooka i SOAP, `set_external`. Ścieżki `/api/bridge/…` (hooks, soap, oauth/token, oauth/jwks) wpuszczają tylko takie usługi. Adres mostu z `ABPM_BRIDGE_PUBLIC_URL` (`public_base` w odpowiedziach z adresem).
+
 ## 0.17.0 — 2026-12-14
 - Webhook: opcje dla dostawców zdarzeń (np. Facebook Lead Ads): potwierdzenie adresu żądaniem GET, podpis HMAC treści z sekretem z sejfu, kod odpowiedzi 200/202/204, rozbicie paczki na osobne zdarzenia i pole chroniące przed duplikatem. Wszystkie domyślnie wyłączone.
 

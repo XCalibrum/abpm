@@ -17,6 +17,7 @@ TRIGGER_TOOLS = (
     "builder_create_trigger",
     "builder_set_trigger_sample",
     "builder_set_trigger_running",
+    "builder_set_trigger_external",
     "builder_list_trigger_events",
     "builder_replay_trigger_events",
 )
@@ -40,6 +41,7 @@ def _summary(svc: Any) -> dict[str, Any]:
         "kind": out["kind"],
         "event_name": out["event_name"],
         "enabled": out["enabled"],
+        **({"external": True} if out["config"].get("external") else {}),
         "listener": out["listener"],
         **({"cron": out["config"].get("cron")} if out["kind"] == "schedule" else {}),
         "has_sample": bool(out["config"].get("sample")),
@@ -127,6 +129,23 @@ def trigger_tools(
                 await s.rollback()
                 raise explain(exc) from None
             audit_write(s, grant, "builder.trigger.running", "trigger_service", svc.id)
+            await s.commit()
+            return _summary(svc)
+
+    async def set_external(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id, external = args.get("id"), args.get("external")
+        if not isinstance(service_id, str) or not service_id or not isinstance(external, bool):
+            raise DomainError("builder.bad_args", "Podaj id usługi i external (true albo false).")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                await _owned(s, actor, service_id)
+                svc = await triggers.set_external(s, service_id, external)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.external", "trigger_service", svc.id)
             await s.commit()
             return _summary(svc)
 
@@ -278,5 +297,19 @@ def trigger_tools(
                 "required": ["id", "running"],
             },
             handler=set_running,
+        ),
+        "builder_set_trigger_external": mcp_gateway.BuiltinTool(
+            name="builder_set_trigger_external",
+            description=(
+                "Dostępność webhooka lub odbiornika SOAP z zewnątrz, czyli z internetu przez most XBPM "
+                "(external true albo false). Włączaj tylko na wyraźną prośbę człowieka, np. gdy zdarzenia wysyła "
+                "usługa w chmurze."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "external": {"type": "boolean"}},
+                "required": ["id", "external"],
+            },
+            handler=set_external,
         ),
     }

@@ -44,6 +44,12 @@
 
 Runtime publikuje globalny strumień metadanych uruchomień (`GET /api/live/stream`, SSE, `LiveHub` uzupełniany odczytem z bazy co 2 s, przy pustej sali co 30 s) dla widoku Zatoka, czatu i list odświeżanych na żywo. Strumień nigdy nie niesie treści rozmów ani wyników i nie woła modelu (zero tokenów, tylko zapytania do bazy).
 
+## Wyzwalacze z internetu
+
+`bridge/` to osobna, bezstanowa aplikacja przed XBPM w sieci wewnętrznej (np. w strefie DMZ). Przekazuje webhooki,
+SOAP i tokeny OAuth wyłącznie na `/api/bridge/…`, a tam XBPM wpuszcza tylko usługi wyzwalające z `config.external`.
+Uwierzytelnienie nadawcy sprawdza XBPM, most nie zna tokenów ani sekretów ([README](../bridge/README.md)).
+
 ## Mapa modułów
 
 ```

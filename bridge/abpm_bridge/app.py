@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Cała aplikacja mostu: kilka publicznych adresów, każdy przekazywany na ``/api/bridge/…`` w XBPM.
+
+Most nie zna usług, tokenów ani sekretów i niczego nie zapisuje. O tym, czy usługa jest dostępna z zewnątrz,
+i o uwierzytelnieniu (token w adresie, Bearer, podpis HMAC) decyduje XBPM, więc nagłówki i treść żądania idą
+dalej bez zmian. Poza listą ``ROUTES`` nie da się przez most sięgnąć do żadnego adresu XBPM.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import ssl
+import time
+from collections import deque
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from http.cookiejar import DefaultCookiePolicy
+from urllib.parse import urlsplit
+
+import httpx
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+log = logging.getLogger("abpm.bridge")
+
+#: publiczny adres (ten sam kształt co w XBPM, więc zmienia się tylko host) i dozwolone metody
+ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("/api/hooks/{token}", ("GET", "POST")),
+    ("/api/soap/{token}", ("POST",)),
+    ("/api/oauth/token", ("POST",)),
+    ("/api/oauth/jwks", ("GET",)),
+)
+_TOKEN = re.compile(r"[A-Za-z0-9_-]{1,200}")
+#: nagłówki, które nie przechodzą dalej: dotyczą jednego połączenia, niosą sesję przeglądarki albo udają
+#: informacje o nadawcy (``X-Forwarded-*`` most ustawia sam)
+_DROP_REQUEST = frozenset(
+    {
+        "accept-encoding",
+        "connection",
+        "content-length",
+        "cookie",
+        "expect",
+        "forwarded",
+        "host",
+        "keep-alive",
+        "proxy-authorization",
+        "proxy-connection",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+        "x-real-ip",
+    }
+)
+_KEEP_RESPONSE = ("content-type", "www-authenticate", "retry-after", "cache-control")
+_SAFE_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+
+
+@dataclass(frozen=True)
+class Config:
+    #: adres XBPM widziany z mostu, np. ``http://api:8000`` albo ``https://xbpm.firma.lan``
+    target: str
+    host: str = "127.0.0.1"
+    port: int = 8190
+    #: własny certyfikat CA (PEM), gdy XBPM ma certyfikat firmowy
+    ca_file: str = ""
+    timeout: float = 30.0
+    #: największe przyjmowane żądanie (webhook z plikami)
+    max_body: int = 10 * 1024 * 1024
+    #: żądania na minutę z jednego adresu IP
+    rate_limit: int = 600
+    #: adresy serwerów pośredniczących przed mostem, których ``X-Forwarded-For`` jest wiarygodny
+    forwarded_allow_ips: str = "127.0.0.1"
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> Config:
+        def get(name: str, default: str = "") -> str:
+            return env.get(f"ABPM_BRIDGE_{name}", "").strip() or default
+
+        target = get("TARGET").rstrip("/")
+        parts = urlsplit(target)
+        if parts.scheme not in ("http", "https") or not parts.netloc or parts.query:
+            raise ValueError(
+                "Ustaw ABPM_BRIDGE_TARGET na adres XBPM, np. https://xbpm.firma.lan albo http://api:8000."
+            )
+        return cls(
+            target=target,
+            host=get("HOST", cls.host),
+            port=int(get("PORT", str(cls.port))),
+            ca_file=get("CA_FILE"),
+            timeout=float(get("TIMEOUT", str(cls.timeout))),
+            max_body=int(float(get("MAX_BODY_MB", "10")) * 1024 * 1024),
+            rate_limit=int(get("RATE_LIMIT", str(cls.rate_limit))),
+            forwarded_allow_ips=get("FORWARDED_ALLOW_IPS", cls.forwarded_allow_ips),
+        )
+
+
+class RateLimiter:
+    """Okno przesuwne w pamięci. Liczba śledzonych adresów jest ograniczona, żeby zalanie nie zjadło pamięci."""
+
+    def __init__(self, limit: int, window: float = 60.0, max_keys: int = 10_000) -> None:
+        self.limit, self.window, self.max_keys = limit, window, max_keys
+        self._hits: dict[str, deque[float]] = {}
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        hits = self._hits.get(key)
+        if hits is None:
+            if len(self._hits) >= self.max_keys:
+                self._hits = {
+                    k: v for k, v in self._hits.items() if v and now - v[-1] < self.window
+                }
+            if len(self._hits) >= self.max_keys:
+                return False
+            hits = self._hits[key] = deque()
+        while hits and now - hits[0] >= self.window:
+            hits.popleft()
+        if len(hits) >= self.limit:
+            return False
+        hits.append(now)
+        return True
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        {"error": {"code": code, "message": message, "issues": []}},
+        status_code=status,
+        headers=_SAFE_HEADERS,
+    )
+
+
+async def _read(request: Request, limit: int) -> bytes | None:
+    """Treść żądania albo ``None``, gdy przekracza limit (liczony w trakcie, nie tylko z ``Content-Length``)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        return None
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > limit:
+            return None
+    return bytes(body)
+
+
+def _forward_headers(request: Request) -> list[tuple[str, str]]:
+    listed = {h.strip().lower() for h in request.headers.get("connection", "").split(",")}
+    out = [
+        (name, value)
+        for name, value in request.headers.items()
+        if name not in _DROP_REQUEST and name not in listed and not name.startswith("x-forwarded-")
+    ]
+    if request.client:
+        out.append(("x-forwarded-for", request.client.host))
+    out.append(("x-forwarded-proto", request.url.scheme))
+    out.append(("accept-encoding", "identity"))
+    return out
+
+
+def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None) -> Starlette:
+    limiter = RateLimiter(config.rate_limit)
+
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+        verify = ssl.create_default_context(cafile=config.ca_file) if config.ca_file else True
+        async with httpx.AsyncClient(
+            transport=transport,
+            verify=verify,
+            timeout=config.timeout,
+            follow_redirects=False,
+            # most łączy się z siecią wewnętrzną, ustawienia proxy systemu nie mogą go wyprowadzić na zewnątrz
+            trust_env=False,
+        ) as client:
+            # żadnych ciasteczek między żądaniami różnych nadawców
+            client.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+            app.state.client = client
+            yield
+
+    async def forward(request: Request) -> Response:
+        if not limiter.allow(request.client.host if request.client else ""):
+            return _error(429, "bridge.rate_limited", "Zbyt wiele żądań. Zwolnij.")
+        token = request.path_params.get("token")
+        if token is not None and not _TOKEN.fullmatch(token):
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        try:
+            body = await _read(request, config.max_body)
+        except ClientDisconnect:
+            return Response(status_code=400)
+        if body is None:
+            return _error(413, "bridge.too_large", "Zbyt duży ładunek.")
+        path = request.scope["path"].removeprefix("/api/")
+        url = httpx.URL(f"{config.target}/api/bridge/{path}")
+        if query := request.scope["query_string"]:
+            url = url.copy_with(query=query)
+        client: httpx.AsyncClient = request.app.state.client
+        # w logu bez tokena: adres webhooka jest sekretem
+        shown = request.scope["path"].rsplit("/", 1)[0] + "/***" if token else request.scope["path"]
+        try:
+            upstream = await client.request(
+                request.method, url, headers=_forward_headers(request), content=body
+            )
+        except httpx.TimeoutException:
+            log.warning("%s %s: XBPM nie odpowiedział w czasie", request.method, shown)
+            return _error(504, "bridge.timeout", "Usługa nie odpowiedziała. Ponów za chwilę.")
+        except httpx.HTTPError as exc:
+            log.warning(
+                "%s %s: brak połączenia z XBPM (%s)", request.method, shown, type(exc).__name__
+            )
+            return _error(
+                502, "bridge.unreachable", "Usługa chwilowo niedostępna. Ponów za chwilę."
+            )
+        log.info("%s %s -> %s", request.method, shown, upstream.status_code)
+        headers = dict(_SAFE_HEADERS)
+        for name in _KEEP_RESPONSE:
+            if value := upstream.headers.get(name):
+                headers[name.title()] = value
+        return Response(upstream.content, status_code=upstream.status_code, headers=headers)
+
+    async def health(_: Request) -> Response:
+        return JSONResponse({"ok": True}, headers=_SAFE_HEADERS)
+
+    async def http_error(_: Request, exc: Exception) -> Response:
+        status = exc.status_code if isinstance(exc, HTTPException) else 500
+        if status == 405:
+            return _error(405, "bridge.method", "Niedozwolona metoda.")
+        return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+
+    return Starlette(
+        routes=[
+            Route("/health", health, methods=["GET"]),
+            *(Route(path, forward, methods=list(methods)) for path, methods in ROUTES),
+        ],
+        exception_handlers={HTTPException: http_error},
+        lifespan=lifespan,
+    )

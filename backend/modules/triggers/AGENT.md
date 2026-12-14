@@ -48,6 +48,10 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     `dedupe`, bez podpisu. Przykład Facebook Lead Ads: `hub.challenge`, `hub.verify_token`, `X-Hub-Signature-256` z
     `sha256=`, 200, `entry.changes`, `value.leadgen_id`.
 
+12. **Z zewnątrz przez most** (`bridge/`, osobna aplikacja): `config.external` (webhook, SOAP). Most przekazuje tylko na
+    `/api/bridge/…`, gdzie usługa bez tej flagi odpowiada jak nieznany adres, a token OAuth dostaje wyłącznie jej klient.
+    Nowy publiczny adres wyzwalacza dopisz też w `ROUTES` w `bridge/abpm_bridge/app.py`.
+
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).
 - Limit 300 zdarzeń/min na odbiornik liczony w pamięci węzła; rozmiar ładunku do 256 KB.

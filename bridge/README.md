@@ -1,0 +1,49 @@
+# XBPM Bridge
+
+XBPM zwykle działa w sieci wewnętrznej, a usługi z chmury muszą jakoś wywołać jego webhooki. Bridge to mała,
+osobna aplikacja (samo API, bez interfejsu i bez bazy), którą wystawiasz na świat pod jednym adresem. Przekazuje
+wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z włączoną opcją „Dostępna z zewnątrz”.
+
+## Co jest dostępne przez most
+
+| Adres | Do czego |
+|---|---|
+| `GET`, `POST /api/hooks/{token}` | webhook (i potwierdzenie adresu przez dostawcę zdarzeń) |
+| `POST /api/soap/{token}` | odbiornik SOAP |
+| `POST /api/oauth/token` | token dla klientów OAuth usług dostępnych z zewnątrz |
+| `GET /api/oauth/jwks` | klucze publiczne tokenów |
+| `GET /health` | czy most żyje |
+
+Ścieżki są takie same jak w XBPM, więc u nadawcy zmienia się tylko host. Uwierzytelnienie działa jak bez mostu:
+token w adresie, `Authorization: Bearer` (własny serwer OAuth albo XBPM) i podpis HMAC. Most nie przechowuje
+tokenów ani sekretów, a w logach zastępuje token gwiazdkami.
+
+## Uruchomienie
+
+W Dockerze razem z XBPM (`npm run docker:up`) usługa `bridge` buduje się i aktualizuje razem z resztą. Osobno,
+np. na serwerze w strefie DMZ:
+
+```
+docker build -t xbpm-bridge bridge/
+docker run -d --restart unless-stopped -p 8190:8080 -e ABPM_BRIDGE_TARGET=https://xbpm.firma.lan xbpm-bridge
+```
+
+Lokalnie `npm run dev` uruchamia most na http://localhost:8190 i restartuje go po zmianie kodu.
+
+Po stronie XBPM ustaw `ABPM_BRIDGE_PUBLIC_URL` (np. `https://hooks.firma.pl`), żeby ekran usługi pokazywał adres
+publiczny. Przed mostem postaw serwer z TLS, bo sam most mówi po HTTP.
+
+## Konfiguracja
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `ABPM_BRIDGE_TARGET` | (wymagana) | adres XBPM widziany z mostu |
+| `ABPM_BRIDGE_HOST`, `ABPM_BRIDGE_PORT` | `127.0.0.1`, `8190` (w obrazie `0.0.0.0`, `8080`) | na czym słucha |
+| `ABPM_BRIDGE_CA_FILE` | | certyfikat CA, gdy XBPM ma certyfikat firmowy |
+| `ABPM_BRIDGE_TIMEOUT` | `30` | ile sekund czeka na XBPM |
+| `ABPM_BRIDGE_MAX_BODY_MB` | `10` | największe żądanie |
+| `ABPM_BRIDGE_RATE_LIMIT` | `600` | żądania na minutę z jednego adresu IP |
+| `ABPM_BRIDGE_FORWARDED_ALLOW_IPS` | `127.0.0.1` | serwer przed mostem, którego `X-Forwarded-For` jest wiarygodny |
+
+Gdy XBPM nie odpowiada, most zwraca 502 albo 504 i niczego nie kolejkuje: ponowienie należy do nadawcy. Powtórzone
+dostawy XBPM rozpoznaje po `Idempotency-Key`, `X-Event-Id` albo polu wskazanym w usłudze.

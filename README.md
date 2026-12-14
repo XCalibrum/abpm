@@ -60,6 +60,11 @@ cp .env.example .env    # ustaw POSTGRES_PASSWORD
 npm run docker:up       # UI: http://localhost:8180
 ```
 
+## Wyzwalacze z internetu
+
+XBPM zwykle stoi w sieci wewnętrznej. Gdy webhooki wysyła usługa w chmurze, na świat wystawiasz tylko
+[`bridge/`](bridge/README.md): małe API, które przekazuje wywołania usług oznaczonych jako „Dostępna z zewnątrz”.
+
 ## Rozwój
 
 ```bash

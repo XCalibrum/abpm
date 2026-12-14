@@ -29,7 +29,7 @@ Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad
    Nasłuch nie woła modelu, serwer tylko czyta bazę (co 2 s, przy pustej sali co 30 s).
 2. `scene/model.ts`: czysty silnik (bez Reacta). `apply(migawka|zdarzenie)`, `step(dt)` ze stałym krokiem.
    Reguły: `queued` = statek na kotwicowisku, `started` = rejs do ośmiornicy w osobnym torze, `thinking` = latarnia na maszcie,
-   `speak` = salwa strzał (1 do 5), `tool_use` = wystrzał kuli, `tool_result` ok = trafienie z pluskiem w kolorze agenta,
+   `speak` = salwa strzał (1 do 5), `tool_use` = wystrzał kuli (do czasu wyniku krąży po własnej orbicie, `orbit` w `scene/draw.ts`), `tool_result` ok = trafienie z pluskiem w kolorze agenta,
    błąd = pudło i czerwony plusk, `delegated` = szalupa, `finished`: sukces = macka i zatopienie, błąd/limit = płonie i tonie,
    przerwanie = odpływa. Koniec ostatniego zadania agenta (poza przerwaniem, asystentem tekstu, czatem i ograniczonym ruchem)
    = ośmiornica przegrywa i tonie (`Octo.dying`), statek odpływa. Ośmiornica bez aktywności znika po 60 s.

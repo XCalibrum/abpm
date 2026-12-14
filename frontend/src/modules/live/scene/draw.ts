@@ -109,7 +109,41 @@ function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, 
   ctx.restore();
 }
 
-function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number): void {
+/** Stała dla kuli liczba z [0, 1): kolejne id i mnożniki dają rozrzucone wartości. */
+const scatter = (id: number, k: number) => (id * k) % 1;
+
+/**
+ * Orbita kuli czekającej na wynik narzędzia (`waited` sekund po doleceniu), w pikselach. Każda kula ma własny
+ * promień, wysokość, nachylenie, tempo i kierunek, więc wiele naraz to rój, a nie jeden pierścień.
+ * `depth` od -1 (za ośmiornicą) do 1 (przed nią).
+ */
+export function orbit(p: Projectile, waited: number, w: number, h: number, octoW: number): { x: number; y: number; depth: number } {
+  const rx = octoW * (0.3 + 0.5 * scatter(p.id, 0.618034));
+  const ry = rx * (0.15 + 0.3 * scatter(p.id, 0.414214));
+  const tilt = (scatter(p.id, 0.732051) - 0.5) * 1.1;
+  const speed = (1.1 + 1.7 * scatter(p.id, 0.236068)) * (p.id % 2 ? 1 : -1);
+  const angle = scatter(p.id, 0.302776) * Math.PI * 2 + waited * speed;
+  const ox = Math.cos(angle) * rx;
+  const oy = Math.sin(angle) * ry;
+  // z miejsca, w którym doleciała, rozpędza się na orbitę
+  const k = Math.min(1, Math.max(0, waited / 0.6));
+  const ease = k * k * (3 - 2 * k);
+  const cy = p.ey * h + octoW * (scatter(p.id, 0.645751) * 0.5 - 0.25);
+  return {
+    x: p.ex * w + (ox * Math.cos(tilt) - oy * Math.sin(tilt)) * ease,
+    y: p.ey * h + (cy - p.ey * h + ox * Math.sin(tilt) + oy * Math.cos(tilt)) * ease,
+    depth: Math.sin(angle) * ease,
+  };
+}
+
+function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.fillStyle = "#1c1c20";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number): void {
   const k = p.state === "flying" ? Math.min(1, p.t / p.dur) : 1;
   const x = (p.sx + (p.ex - p.sx) * k) * w;
   const y = (p.sy + (p.ey - p.sy) * k - Math.sin(k * Math.PI) * p.arc) * h;
@@ -126,17 +160,25 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
     return;
   }
   const r = Math.max(3, w * 0.0055);
-  if (p.state === "pending") {
-    const glow = 0.5 + 0.5 * Math.sin(performance.now() / 160);
-    ctx.fillStyle = `rgba(255,214,102,${0.25 + glow * 0.25})`;
+  if (p.state !== "pending") {
+    drawBall(ctx, x, y, r);
+    return;
+  }
+  const waited = p.t - p.dur;
+  const at = orbit(p, waited, w, h, octoW);
+  const size = r * (0.85 + 0.2 * at.depth); // z tyłu mniejsza i bledsza
+  const alpha = 0.8 + 0.2 * at.depth;
+  ctx.fillStyle = "#eef6ff";
+  for (let i = 3; i >= 1; i -= 1) {
+    const past = orbit(p, waited - i * 0.07, w, h, octoW);
+    ctx.globalAlpha = alpha * (0.4 - i * 0.1);
     ctx.beginPath();
-    ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+    ctx.arc(past.x, past.y, size * (0.8 - i * 0.15), 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = "#1c1c20";
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = alpha;
+  drawBall(ctx, at.x, at.y, size);
+  ctx.globalAlpha = 1;
 }
 
 /** Odległa bitwa: miniaturowa ośmiornica z mgiełką, drobne statki wokół i plakietka z liczbą statków. */
@@ -232,7 +274,7 @@ export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
     ctx.arc(x, y - w * 0.006, w * 0.003, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (const p of model.projectiles) drawProjectile(ctx, p, w, h);
+  for (const p of model.projectiles) drawProjectile(ctx, p, w, h, octoW);
   for (const p of model.particles) {
     const k = p.life / p.max;
     ctx.globalAlpha = Math.max(0, p.kind === "smoke" ? k * 0.4 : p.kind === "splash" || p.kind === "fountain" ? k * 0.75 : k);

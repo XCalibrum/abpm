@@ -856,8 +856,8 @@ export class SeaModel {
 
   private tickProjectiles(h: number): void {
     for (const p of this.projectiles) {
+      p.t += h; // czekająca kula też: z t - dur liczy się jej orbita
       if (p.state === "pending") continue;
-      p.t += h;
       if (p.t < p.dur) continue;
       if (p.kind === "arrow") {
         p.state = "done";

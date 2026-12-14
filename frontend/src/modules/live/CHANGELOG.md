@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.13.0 — 2026-12-14
+- Kula czekająca na wynik narzędzia nie wisi już w miejscu z żółtą poświatą, tylko krąży wokół ośmiornicy po własnej orbicie. Przy dużym ruchu widać rój kul.
+
 ## 0.12.0 — 2026-12-14
 - Żywa woda w Zatoce: toczące się fale z pianą, statki i ośmiornice kołyszą się na nich, woda przelewa się przez dół ośmiornic. Ośmiornice co kilka sekund (w walce częściej) walą mackami, od czego idą kręgi bujające pobliskie statki. Kręgi powstają też przy tonięciu i pudle. Wyłączone efekty albo ograniczony ruch zostawiają spokojne morze.
 

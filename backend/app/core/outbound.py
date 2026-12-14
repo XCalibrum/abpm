@@ -115,13 +115,25 @@ class OutboundPolicy:
         return host, parts.port or 443
 
     def _check_infos(self, host: str, infos: Sequence[tuple[Any, ...]]) -> list[str]:
-        """Sprawdza wszystkie rozwiązane adresy; zwraca je bez powtórzeń (kolejność DNS)."""
+        """Sprawdza wszystkie rozwiązane adresy; zwraca je bez powtórzeń (kolejność DNS).
+
+        Nazwa komputera w sieci (Windows) rozwiązuje się także na IPv6 link-local ``fe80::``. Takie adresy są
+        pomijane (nigdy się z nimi nie łączymy), o ile zostaje choć jeden dozwolony. Inne zakazane adresy
+        odrzucają cały host.
+        """
         out: list[str] = []
+        skipped: str | None = None
         for info in infos:
             addr = str(info[4][0])
-            self._check_ip(ipaddress.ip_address(addr.partition("%")[0]), host)
+            ip = ipaddress.ip_address(addr.partition("%")[0])
+            if ip.version == 6 and ip.is_link_local:
+                skipped = addr
+                continue
+            self._check_ip(ip, host)
             if addr not in out:
                 out.append(addr)
+        if skipped and not out:
+            raise OutboundDenied("Ten adres sieciowy jest zablokowany.", f"{host}→{skipped}")
         return out
 
     def precheck(self, url: str) -> None:

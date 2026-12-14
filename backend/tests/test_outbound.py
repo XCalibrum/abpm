@@ -24,3 +24,23 @@ def test_allowed_loopback_does_not_open_metadata_or_link_local() -> None:
     for addr in ("169.254.169.254", "fe80::1", "0.0.0.0"):  # noqa: S104 (adres do sprawdzenia, nie bind)
         with pytest.raises(OutboundDenied):
             policy._check_ip(ipaddress.ip_address(addr), "x")
+
+
+def _infos(*addrs: str) -> list[tuple[object, ...]]:
+    return [(None, None, None, "", (a, 80)) for a in addrs]
+
+
+def test_link_local_ipv6_from_dns_is_skipped_when_a_usable_address_remains() -> None:
+    infos = _infos("fe80::97e3:b316:b3a7:67df%15", "192.168.1.18", "fe80::1", "172.27.48.1")
+    assert OutboundPolicy()._check_infos("komputer", infos) == ["192.168.1.18", "172.27.48.1"]
+
+
+def test_only_link_local_or_a_forbidden_address_still_denies_the_host() -> None:
+    policy = OutboundPolicy()
+    for infos in (
+        _infos("fe80::1"),
+        _infos("192.168.1.18", "169.254.169.254"),
+        _infos("fe80::1", "127.0.0.1"),
+    ):
+        with pytest.raises(OutboundDenied):
+            policy._check_infos("komputer", infos)

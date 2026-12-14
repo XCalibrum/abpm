@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.41.0 — 2026-12-14
+- Zakres `objects`: `builder_list_related_lists` i `builder_save_related_list` (listy powiązane na widoku rekordu), opis w `builder_get_schema(object)`.
+
 ## 0.40.0
 
 - Grupa narzędzi wbudowanych `graphics` w schemacie skilla (`builder_get_schema`, zapis skilla).

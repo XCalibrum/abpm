@@ -30,6 +30,8 @@ TOOLS = [
     "builder_save_record",
     "builder_list_views",
     "builder_save_view",
+    "builder_list_related_lists",
+    "builder_save_related_list",
     "builder_list_pages",
     "builder_get_page",
     "builder_create_page",

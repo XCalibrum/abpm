@@ -1,71 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { GripVertical, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, InputField, pruneFilter, Switch, toFilterTree, type FilterGroup } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { ColumnsField } from "./ColumnsField";
 import { useFilterValues } from "./filterValues";
 import { rememberView, type ListView } from "./listViews";
 import type { ObjectField } from "./ObjectsPage";
 
 const BASE = "/config/objects";
-
-/** Kolumny widoku: włączone na górze w kolejności z tabeli (przeciąganie albo strzałki na uchwycie). */
-function Columns({ fields, value, onChange }: { fields: ObjectField[]; value: string[]; onChange: (v: string[]) => void }) {
-  const t = useT();
-  const [drag, setDrag] = useState<string | null>(null);
-  const on = value.map((k) => fields.find((f) => f.key === k)).filter((f): f is ObjectField => !!f);
-  const off = fields.filter((f) => !value.includes(f.key));
-  const move = (key: string, to: number) => {
-    const rest = value.filter((k) => k !== key);
-    rest.splice(Math.max(0, Math.min(to, rest.length)), 0, key);
-    onChange(rest);
-  };
-  return (
-    <fieldset className="space-y-1">
-      <legend className="text-sm text-muted">{t("obj.view.columns")}</legend>
-      <ul className="divide-y divide-border rounded-md border border-border">
-        {[...on, ...off].map((f) => {
-          const index = value.indexOf(f.key);
-          const chosen = index >= 0;
-          return (
-            <li
-              key={f.key}
-              draggable={chosen}
-              onDragStart={() => setDrag(f.key)}
-              onDragEnd={() => setDrag(null)}
-              onDragOver={(e) => chosen && drag && e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (drag && chosen && drag !== f.key) move(drag, index);
-                setDrag(null);
-              }}
-              className="flex items-center gap-2 px-2 py-1.5"
-            >
-              <button
-                type="button"
-                disabled={!chosen}
-                aria-label={t("obj.view.move", { name: f.label })}
-                title={t("obj.view.move", { name: f.label })}
-                onKeyDown={(e) => {
-                  const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-                  if (!step) return;
-                  e.preventDefault();
-                  move(f.key, index + step);
-                }}
-                className="cursor-grab rounded p-0.5 text-muted disabled:cursor-default disabled:opacity-30"
-              >
-                <GripVertical size={14} aria-hidden />
-              </button>
-              <Switch className="min-w-0 flex-1" label={f.label} checked={chosen} onChange={(v) => onChange(v ? [...value, f.key] : value.filter((k) => k !== f.key))} />
-            </li>
-          );
-        })}
-      </ul>
-    </fieldset>
-  );
-}
 
 /** Nowy widok listy rekordów albo jego zmiana (`/config/objects/:id/views/new|:viewId`). */
 export function ViewFormPage() {
@@ -145,7 +90,7 @@ export function ViewFormPage() {
         }
       >
         <InputField label={t("obj.view.name")} required maxLength={80} value={name} onChange={setName} />
-        <Columns fields={fields} value={columns} onChange={setColumns} />
+        <ColumnsField fields={fields} value={columns} onChange={setColumns} />
         <FilterBuilder label={t("obj.filters")} fields={fields.filter((f) => f.type !== "file")} value={filters} onChange={setFilters} renderValue={renderValue} valueText={valueText} recentKey={objectId} />
         <Switch label={t("obj.view.run")} checked={runAction} onChange={setRunAction} />
       </FormPage>

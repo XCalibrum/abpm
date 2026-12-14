@@ -2,9 +2,16 @@
 """A22 — baza obiektów użytkownika: definicje (faza A). Publiczne API modułu."""
 
 from app.core.filter_expr import FilterGroup
-from modules.objects import abpm_data, records, vectors, views
-from modules.objects.models import ObjectDef, ObjectDefVersion, ObjectListView, ObjectRecord
+from modules.objects import abpm_data, records, related, vectors, views
+from modules.objects.models import (
+    ObjectDef,
+    ObjectDefVersion,
+    ObjectListView,
+    ObjectRecord,
+    ObjectRelatedList,
+)
 from modules.objects.records import Filter
+from modules.objects.related import RelatedListSpec
 from modules.objects.service import (
     create,
     delete,
@@ -32,7 +39,9 @@ __all__ = [
     "ObjectField",
     "ObjectListView",
     "ObjectRecord",
+    "ObjectRelatedList",
     "ObjectSpec",
+    "RelatedListSpec",
     "VectorIndex",
     "abpm_data",
     "create",
@@ -43,6 +52,7 @@ __all__ = [
     "live",
     "publish",
     "records",
+    "related",
     "search",
     "summary",
     "to_dict",

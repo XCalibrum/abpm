@@ -116,3 +116,38 @@ async def test_record_lists_its_runs_with_snapshot(client, container, agent_repl
         "/api/process-runs/by-record", params={"object_id": oid, "record_id": "brak"}
     )
     assert other.json()["items"] == []
+
+
+async def test_bulk_start_runs_once_per_record(client, container, agent_reply):
+    agent_reply(lambda _: "ok")
+    oid, first = await _client_record(client)
+    r = await client.post(f"/api/objects/{oid}/records", json={"data": {"nazwa": "Beta"}})
+    second = r.json()["id"]
+    agent = await _agent(client, "Analityk")
+    fields = [{"label": "Klient", "type": "record", "object_id": oid}]
+    spec = {
+        "name": "Analiza klienta",
+        "pools": [{"id": "a", "agent_id": agent}],
+        "steps": [_task("analiza"), _end()],
+        "edges": [_edge(1, "analiza", "end")],
+        "start": "analiza",
+        "inputs": {"sections": [{"fields": fields}]},
+    }
+    pid = await _process(client, spec)
+
+    body = {"process_id": pid, "object_id": oid, "record_ids": [first, "brak", second, first]}
+    r = await client.post("/api/process-runs/bulk", json=body)
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert [s["record_id"] for s in out["started"]] == [first, second]
+    assert [f["record_id"] for f in out["failed"]] == ["brak"]
+    for item in out["started"]:
+        await container.engine.wait(item["run_id"])
+
+    more = [*fields, {"label": "Powód", "type": "text", "required": True}]
+    spec = {**spec, "name": "Z powodem", "inputs": {"sections": [{"fields": more}]}}
+    needs_data = await _process(client, spec)
+    r = await client.post("/api/process-runs/bulk", json={**body, "process_id": needs_data})
+    assert r.status_code == 409, r.text
+    too_many = {**body, "record_ids": [str(i) for i in range(101)]}
+    assert (await client.post("/api/process-runs/bulk", json=too_many)).status_code == 422

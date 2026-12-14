@@ -8,6 +8,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { RelatedListsCard } from "./RelatedRecords";
 import { fromForm, toForm } from "./builder";
 import type { ObjectSection } from "./layout";
 import { FIELD_TYPES, NOT_UNIQUE, type ObjectField, type ObjectFieldType } from "./ObjectsPage";
@@ -198,11 +199,14 @@ export function ObjectFormPage() {
         below={
           // po wczytaniu: kreator zapamiętuje wtedy zapisane klucze opcji
           (!editing || audit) && (
-            <FormBuilder
-              form={form}
-              onChange={setForm}
-              record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced }}
-            />
+            <>
+              <FormBuilder
+                form={form}
+                onChange={setForm}
+                record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced }}
+              />
+              {editing && <RelatedListsCard objectId={objectId} />}
+            </>
           )
         }
         extraActions={

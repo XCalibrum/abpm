@@ -2,9 +2,8 @@
 """A14 — definicje procesów (poole, kroki, przejścia, wersje). Publiczne API modułu."""
 
 from modules.processes.models import Process, ProcessVersion
-from modules.processes.service import create as create_process
-from modules.processes.service import delete as delete_process
 from modules.processes.service import (
+    accepting_record,
     detail,
     get,
     get_for,
@@ -17,6 +16,8 @@ from modules.processes.service import (
     summary,
     using_agent,
 )
+from modules.processes.service import create as create_process
+from modules.processes.service import delete as delete_process
 from modules.processes.service import publish as publish_process
 from modules.processes.service import update as update_process
 from modules.processes.service import (
@@ -50,6 +51,7 @@ __all__ = [
     "ProcessVersion",
     "Step",
     "Trigger",
+    "accepting_record",
     "create_process",
     "delete_process",
     "detail",

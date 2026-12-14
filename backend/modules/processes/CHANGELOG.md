@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.29.0 — 2026-12-14
+- `accepting_record` w publicznym API modułu (używa go start zbiorczy silnika).
+
 ## 0.28.0 — 2026-12-08
 - Start `object` (`trigger.object_id`): parametr z rekordem dodaje się sam. Start `schedule` nie istnieje. W `param_map` pola nowego rekordu jako `parametr.pole`.
 

@@ -23,6 +23,8 @@ OBJECT_TOOLS = (
     "builder_save_record",
     "builder_list_views",
     "builder_save_view",
+    "builder_list_related_lists",
+    "builder_save_related_list",
 )
 PERMISSION = identity.Permission.OBJECT_MANAGE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -212,6 +214,42 @@ def object_tools(
                 "link": f"{link_for('object', obj.id)}/data?view={view.id}",
             }
 
+    async def list_related_lists(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            await objects.get(s, object_id)
+            rows = await objects.related.list_lists(s, object_id)
+            found = await objects.related.candidates(s, object_id)
+            return {
+                "items": [await objects.related.describe(s, v) for v in rows],
+                "candidates": [
+                    {k: c[k] for k in ("object_id", "object_name", "field", "field_label")}
+                    for c in found
+                ],
+            }
+
+    async def save_related_list(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        spec = parse(objects.RelatedListSpec, args.get("spec"), "lista powiązana")
+        list_id = args.get("list_id")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            obj = await objects.get(s, object_id)
+            try:
+                item = await objects.related.save_list(
+                    s, actor, obj, spec, str(list_id) if list_id else None
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.related_save", "object", obj.id)
+            await s.commit()
+            saved = await objects.related.describe(s, item)
+            saved.pop("fields")
+            return {**saved, "link": f"{link_for('object', obj.id)}/data"}
+
     page = {
         "type": "object",
         "properties": {
@@ -314,6 +352,37 @@ def object_tools(
                     "required": ["id", "spec"],
                 },
                 handler=save_view,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_list_related_lists",
+                description=(
+                    "Listy powiązane obiektu (rekordy podrzędne na widoku rekordu) oraz candidates: "
+                    "obiekty podrzędne z polem „Odwołanie” do tego obiektu."
+                ),
+                input_schema=_ID,
+                handler=list_related_lists,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_save_related_list",
+                description=(
+                    "Dodaje listę powiązaną na widoku rekordu albo zmienia istniejącą (podaj list_id, spec "
+                    "zawsze w całości). id: obiekt nadrzędny. spec: name, child_object_id, field (klucz pola "
+                    "„Odwołanie” obiektu podrzędnego wskazującego obiekt nadrzędny), columns "
+                    "[{field, link}] (link: hiperłącze do rekordu z listy, a przy polu „Odwołanie” do "
+                    "wskazanego rekordu), run_action (uruchamianie procesów dla rekordów, także wielu "
+                    "naraz, domyślnie true). Obiekt podrzędny musi być opublikowany."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu nadrzędnego"},
+                        "list_id": {"type": "string"},
+                        "spec": {"type": "object"},
+                    },
+                    "required": ["id", "spec"],
+                },
+                handler=save_related_list,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_create_object",

@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.20.0 — 2026-12-14
+- Listy powiązane na widoku rekordu (`ObjectRelatedList`, migracja `0072`): obiekt podrzędny z polem „Odwołanie”, kolumny z hiperłączami, przełącznik uruchamiania procesów. API `related-lists` i `related-candidates`.
+
 ## 0.19.0 — 2026-12-08
 - Widoki list rekordów (`ObjectListView`, migracja `0065`): nazwa, kolumny w kolejności, stały filtr i akcja „Uruchom proces”. `?view=` w liście rekordów i CSV (filtr widoku razem z filtrem użytkownika, CSV z kolumnami widoku).
 

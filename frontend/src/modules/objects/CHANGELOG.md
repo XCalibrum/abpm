@@ -1,5 +1,10 @@
 # Changelog: objects (F11)
 
+## 0.15.0 — 2026-12-14
+- Listy powiązane pod rekordem i w edytorze obiektu, z podwidokiem konfiguracji (`/config/objects/:id/related/:listId`).
+- Zaznaczanie wielu rekordów (lista obiektu i listy powiązane) i „Uruchom proces” dla zaznaczonych.
+- Przejście między rekordami czyści stan formularza rekordu.
+
 ## 0.14.0 — 2026-12-08
 - Formularz rekordu korzysta z domyślnego edytora pól wielowierszowych.
 

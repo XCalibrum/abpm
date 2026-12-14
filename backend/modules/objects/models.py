@@ -112,6 +112,31 @@ class ObjectListView(Base):
     )
 
 
+class ObjectRelatedList(Base):
+    """Lista powiązana na widoku rekordu: rekordy obiektu podrzędnego, którego pole „Odwołanie” wskazuje ten rekord."""
+
+    __tablename__ = "object_related_lists"
+    __table_args__ = (UniqueConstraint("object_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    object_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("object_defs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    child_object_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("object_defs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: klucz pola „Odwołanie” obiektu podrzędnego, które wskazuje ten obiekt
+    field_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: ``[{field, link}]`` w kolejności kolumn
+    columns: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    run_action: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class ObjectRecordIndex(Base):
     """Wiersz indeksu pola filtrowalnego albo unikalnego (tekst w małych literach, liczba osobno)."""
 

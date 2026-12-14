@@ -102,6 +102,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "widoki_list": "Widoki listy rekordów zapisuje builder_save_view po publikacji obiektu, np. spec "
         '{name: "Duzi klienci", columns: ["nazwa_firmy", "obrot"], filters: {op: "and", items: [{field: "obrot", '
         'op: "gte", value: 1000}]}, run_action: true}. Użytkownik wybiera widok na ekranie danych obiektu.',
+        "listy_powiazane": "Listy powiązane (rekordy podrzędne na widoku rekordu nadrzędnego) zapisuje "
+        "builder_save_related_list. Obiekt podrzędny musi mieć opublikowane pole „Odwołanie” do obiektu "
+        'nadrzędnego, np. spec {name: "Zamówienia", child_object_id: "<id>", field: "klient", columns: '
+        '[{field: "numer", link: true}, {field: "kwota"}], run_action: true}.',
     },
     "page": {
         "name": "Raport klientów",

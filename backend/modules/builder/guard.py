@@ -30,6 +30,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_update_object": ("object", "id"),
     "builder_publish_object": ("object", "id"),
     "builder_save_view": ("object", "id"),
+    "builder_save_related_list": ("object", "id"),
     "builder_update_page": ("page", "id"),
     "builder_set_trigger_sample": ("trigger", "id"),
     "builder_set_trigger_running": ("trigger", "id"),

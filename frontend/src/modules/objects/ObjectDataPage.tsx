@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { FileValue } from "./FileField";
 import { useFilterValues } from "./filterValues";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
 import { RecordRuns } from "./RecordRuns";
-import { RunForRecord } from "./RunForRecord";
+import { recordPath, RecordTable, useSelection, type RecordItem } from "./RecordTable";
+import { RelatedRecords } from "./RelatedRecords";
+import { BulkBar, RunForRecord } from "./RunForRecord";
 import type { ObjectSection } from "./layout";
-import { asFileRef, displayValue, type ObjectField } from "./ObjectsPage";
+import { displayValue, type ObjectField } from "./ObjectsPage";
 
 export { formFor } from "./RecordFields";
-
-/** Komórka rekordu: plik jako miniatura albo nazwa, reszta jako tekst. */
-function Cell({ field, value, refs }: { field: ObjectField; value: unknown; refs?: Record<string, string> }) {
-  const file = field.type === "file" ? asFileRef(value) : null;
-  return file ? <FileValue file={file} /> : <>{displayValue(field, value, refs)}</>;
-}
 
 const BASE = "/config/objects";
 
@@ -31,13 +26,6 @@ interface ObjectDetail {
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
 }
-interface RecordItem {
-  id: string;
-  data: Record<string, unknown>;
-  updated_at: string;
-}
-
-
 function useObject(objectId: string) {
   const [object, setObject] = useState<ObjectDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +165,8 @@ export function ObjectDataPage() {
   const total = data?.total ?? 0;
   const refs = data?.refs ?? {};
   const summary = describeFilter(pruneFilter(filter), (k) => all.find((f) => f.key === k)?.label ?? k, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "" });
-  const record = (id: string) => `${BASE}/${objectId}/data/${id}`;
+  const selection = useSelection(`${objectId}?${query}`);
+  const columns = fields.map((field, i) => (i === linkAt ? { field, to: (r: RecordItem) => recordPath(objectId, r.id) } : { field }));
   const name = (r: RecordItem) => (linkAt >= 0 ? displayValue(fields[linkAt], r.data[fields[linkAt]!.key], refs[fields[linkAt]!.key]) : "") || "…";
   return (
     <Page
@@ -222,64 +211,8 @@ export function ObjectDataPage() {
         />
       </FilterBar>
       {data && total === 0 && <EmptyState icon={Table2} text={t("empty.records")} />}
-      {items.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-border">
-          <ul className="divide-y divide-border sm:hidden">
-            {items.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 pr-2">
-                <Link to={record(r.id)} className="block min-w-0 flex-1 space-y-0.5 px-3 py-2 text-sm hover:bg-raised">
-                  {fields.slice(0, 4).map((f) => (
-                    <span key={f.key} className="block truncate">
-                      <span className="text-muted">{f.label}: </span>
-                      {/* cały wiersz jest odnośnikiem, więc plik tylko z nazwy (bez zagnieżdżonego linku) */}
-                      {displayValue(f, r.data[f.key], refs[f.key])}
-                    </span>
-                  ))}
-                </Link>
-                {runnable && <RunForRecord compact objectId={objectId} recordId={r.id} name={name(r)} />}
-              </li>
-            ))}
-          </ul>
-          <table className="hidden w-full table-fixed text-left text-sm sm:table" aria-label={object?.name}>
-            <thead className="bg-raised text-xs text-muted">
-              <tr>
-                {fields.map((f) => (
-                  <th key={f.key} scope="col" className="truncate px-3 py-2 font-medium">
-                    {f.label}
-                  </th>
-                ))}
-                {runnable && (
-                  <th scope="col" className="w-14 px-3 py-2">
-                    <span className="sr-only">{t("record.run")}</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {items.map((r) => (
-                <tr key={r.id} className="hover:bg-raised">
-                  {fields.map((f, i) => (
-                    <td key={f.key} className="truncate px-3 py-2">
-                      {i === linkAt ? (
-                        <Link to={record(r.id)} className="link">
-                          {name(r)}
-                        </Link>
-                      ) : (
-                        <Cell field={f} value={r.data[f.key]} refs={refs[f.key]} />
-                      )}
-                    </td>
-                  ))}
-                  {runnable && (
-                    <td className="px-2 py-1 text-right">
-                      <RunForRecord compact objectId={objectId} recordId={r.id} name={name(r)} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {runnable && <BulkBar objectId={objectId} selected={selection.selected} onClear={selection.clear} />}
+      {items.length > 0 && <RecordTable label={object?.name ?? ""} objectId={objectId} columns={columns} items={items} refs={refs} name={name} selection={selection} runnable={runnable} />}
       {total > Number(PAGE_SIZES[0]) && (
         <Pager
           page={page}
@@ -299,9 +232,13 @@ export function ObjectDataPage() {
 
 /** Nowy rekord albo jego zmiana (`/config/objects/:id/data/new|:recordId`). */
 export function RecordFormPage() {
+  const { objectId = "", recordId = "new" } = useParams();
+  return <RecordForm key={`${objectId}/${recordId}`} objectId={objectId} recordId={recordId} />;
+}
+
+function RecordForm({ objectId, recordId }: { objectId: string; recordId: string }) {
   const t = useT();
   const navigate = useNavigate();
-  const { objectId = "", recordId = "new" } = useParams();
   const editing = recordId !== "new";
   const { object, error: loadError } = useObject(objectId);
   const [values, setValues] = useState<Values>({});
@@ -356,6 +293,7 @@ export function RecordFormPage() {
         cancelTo={back}
         onSubmit={submit}
         busy={busy}
+        below={editing ? <RelatedRecords objectId={objectId} recordId={recordId} /> : undefined}
         errors={loadError ? [loadError, ...errors] : errors}
         extraActions={
           editing ? (

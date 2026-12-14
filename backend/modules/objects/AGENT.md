@@ -19,6 +19,10 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 4. ApiName obiektu (`key`) można zmienić przy zapisie (`objects.key_taken`, gdy zajęty). Dawny klucz trafia do
    `key_history`, a `ids_by_key` rozpoznaje obiekt po obecnym i dawnych kluczach (pakiet `transfer`, plik strony).
 
+5. Lista powiązana (`related.py`) należy do obiektu nadrzędnego i wskazuje pole „Odwołanie” obiektu podrzędnego.
+   Rekordy listy czyta zwykłe API rekordów obiektu podrzędnego z filtrem `pole = id rekordu`. Usunięte pole łączące
+   daje `broken`, usunięcie któregokolwiek obiektu usuwa listę.
+
 ## (d) Granice
 - Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
 

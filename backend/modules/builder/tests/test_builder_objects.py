@@ -190,3 +190,32 @@ async def test_agent_saves_list_view_and_gets_errors_for_unknown_columns(client,
     bad = {**view, "name": "Inne", "columns": ["brak"]}
     err, text = await _call(client, h, "builder_save_view", id=oid, spec=bad)
     assert err and "brak" in text
+
+
+async def test_agent_adds_related_list(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    parent = json.loads(text)["id"]
+    await _call(client, h, "builder_publish_object", id=parent)
+    fields = [
+        {"label": "Numer", "type": "text"},
+        {"label": "Klient", "type": "reference", "ref_object": parent},
+    ]
+    spec = {"name": "Zamówienie", "fields": fields}
+    err, text = await _call(client, h, "builder_create_object", spec=spec)
+    assert not err, text
+    child = json.loads(text)["id"]
+    await _call(client, h, "builder_publish_object", id=child)
+    related = {
+        "name": "Zamówienia",
+        "child_object_id": child,
+        "field": "klient",
+        "columns": [{"field": "numer", "link": True}],
+    }
+    err, text = await _call(client, h, "builder_save_related_list", id=parent, spec=related)
+    assert not err, text
+    assert json.loads(text)["link"] == f"/config/objects/{parent}/data"
+    err, text = await _call(client, h, "builder_list_related_lists", id=parent)
+    found = json.loads(text)
+    assert [v["name"] for v in found["items"]] == ["Zamówienia"]
+    assert [(c["object_id"], c["field"]) for c in found["candidates"]] == [(child, "klient")]

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, NotFound
 from app.deps import db_session, get_container
 from app.wiring import Container
-from modules import processes
+from modules import objects, processes
 from modules.engine import links, protocol, samples, service, visibility
 from modules.engine.models import ProcessRun
 from modules.forms import FieldType, Form, FormField
@@ -41,6 +41,16 @@ class StartIn(BaseModel):
     source: Literal["manual", "chat"] = "manual"
     #: rekordy obiektów dołączone do danych wejściowych (treść rekordu trafia do agentów)
     records: list[RecordRef] = Field(default_factory=list, max_length=20)
+
+
+#: najwięcej rekordów w jednym uruchomieniu zbiorczym (ten sam limit ma UI)
+MAX_BULK = 100
+
+
+class BulkIn(BaseModel):
+    process_id: str = Field(min_length=1, max_length=36)
+    object_id: str = Field(min_length=1, max_length=36)
+    record_ids: list[str] = Field(min_length=1, max_length=MAX_BULK)
 
 
 class SuggestFormIn(BaseModel):
@@ -198,6 +208,46 @@ async def start_run(
         records=[(r.object_id, r.record_id) for r in body.records],
     )
     return await service.detail(s, run)
+
+
+@router.post("/bulk", status_code=201)
+async def start_bulk(
+    body: BulkIn,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """Jeden przebieg na każdy rekord. Nadmiar czeka w kolejce na miejsce w puli, a błąd jednego
+    rekordu nie zatrzymuje pozostałych."""
+    p.require(Permission.OBJECT_MANAGE)
+    accepting = await processes.accepting_record(s, p, body.object_id)
+    target = next((a for a in accepting if a["id"] == body.process_id), None)
+    if target is None or not target["direct"]:
+        raise DomainError(
+            "engine.bulk_not_possible",
+            "Tego procesu nie da się uruchomić zbiorczo. Wybierz proces, który poza rekordem "
+            "nie wymaga innych danych.",
+            status_code=409,
+        )
+    started: list[dict[str, str]] = []
+    failed: list[dict[str, str]] = []
+    for record_id in dict.fromkeys(body.record_ids):
+        try:
+            # po cofnięciu poprzedniego startu obiekt trzeba wczytać na nowo
+            obj = await objects.get_live(s, body.object_id)
+            await objects.records.get_record(s, obj, record_id)
+            run = await c.engine.start(
+                s,
+                p,
+                body.process_id,
+                values={target["input_key"]: record_id},
+                source={"kind": "manual", "label": ""},
+            )
+            started.append({"record_id": record_id, "run_id": run.id})
+        except DomainError as exc:
+            await s.rollback()
+            failed.append({"record_id": record_id, "message": exc.message})
+    return {"started": started, "failed": failed}
 
 
 async def _run(

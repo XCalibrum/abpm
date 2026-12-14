@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.41.0 — 2026-12-14
+- `POST /api/process-runs/bulk`: jeden przebieg na każdy rekord (najwyżej 100), tylko procesy niewymagające innych danych. Błąd jednego rekordu nie zatrzymuje pozostałych.
+
 ## 0.40.0 (2026-12-13)
 - Dostęp do przebiegów procesów (OWASP API1): lista, szczegóły, oś czasu, przerwanie, wznowienie, odrzucenie, ponowienie i usunięcie tylko dla osoby, która przebieg uruchomiła, właściciela procesu i administratora (audytor tylko czyta). Cudzy przebieg = 404 (`visibility.py`, test `test_run_visibility.py`).
 

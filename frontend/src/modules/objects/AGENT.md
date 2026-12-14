@@ -13,5 +13,8 @@ Definiowanie obiektów (typów danych z polami) w Konfiguracji. Widok danych obi
 ## (c) Jak działa
 Lista kafelków (`/config/objects`), edycja jako podwidok z breadcrumbem (`/config/objects/:id`). Klucze pól nadaje serwer.
 
+Rekordy pokazuje wspólny `RecordTable` (hiperłącza, zaznaczanie, „Uruchom proces”). Pod rekordem są listy
+powiązane (`RelatedRecords`), ich konfiguracja to podwidok `RelatedFormPage`. Start zbiorczy: `BulkBar`.
+
 ## (e) Testy
 - `cd frontend && npx vitest run src/modules/objects`

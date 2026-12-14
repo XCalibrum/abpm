@@ -16,7 +16,7 @@ from app.core.filter_expr import FilterGroup
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import require
-from modules.objects import portable, records, service, views
+from modules.objects import portable, records, related, service, views
 from modules.objects.models import ObjectDef
 from modules.objects.spec import ObjectSpec
 
@@ -254,6 +254,59 @@ async def delete_list_view(
     s: AsyncSession = Depends(db_session),
 ) -> None:
     await views.delete_view(s, p, object_id, view_id)
+    await s.commit()
+
+
+@router.get("/{object_id}/related-lists")
+async def list_related_lists(
+    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get(s, object_id)
+    rows = await related.list_lists(s, object_id)
+    return {"items": [await related.describe(s, v) for v in rows]}
+
+
+@router.get("/{object_id}/related-candidates")
+async def related_candidates(
+    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await service.get(s, object_id)
+    return {"items": await related.candidates(s, object_id)}
+
+
+@router.post("/{object_id}/related-lists", status_code=201)
+async def create_related_list(
+    object_id: str,
+    body: related.RelatedListSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    item = await related.save_list(s, p, await service.get(s, object_id), body)
+    await s.commit()
+    return await related.describe(s, item)
+
+
+@router.put("/{object_id}/related-lists/{list_id}")
+async def update_related_list(
+    object_id: str,
+    list_id: str,
+    body: related.RelatedListSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    item = await related.save_list(s, p, await service.get(s, object_id), body, list_id)
+    await s.commit()
+    return await related.describe(s, item)
+
+
+@router.delete("/{object_id}/related-lists/{list_id}", status_code=204)
+async def delete_related_list(
+    object_id: str,
+    list_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    await related.delete_list(s, p, object_id, list_id)
     await s.commit()
 
 

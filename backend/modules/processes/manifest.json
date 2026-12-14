@@ -1,7 +1,7 @@
 {
   "id": "A14",
   "name": "processes",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "status": "DONE",
   "source": "adaptacja: xbpm flow_def (spec, validation: przejścia, osiągalność, wyjście z pętli), conditions/gateways (XOR + gałąź domyślna)",
   "provides": [

@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.12.0 — 2026-12-14
+- Żywa woda w Zatoce: toczące się fale z pianą, statki i ośmiornice kołyszą się na nich, woda przelewa się przez dół ośmiornic. Ośmiornice co kilka sekund (w walce częściej) walą mackami, od czego idą kręgi bujające pobliskie statki. Kręgi powstają też przy tonięciu i pudle. Wyłączone efekty albo ograniczony ruch zostawiają spokojne morze.
+
 ## 0.11.0 — 2026-12-14
 - Ośmiornice w Zatoce i w czacie to ta sama realistyczna ośmiornica, co na ekranie logowania (w odcieniu koloru agenta, z dodatkiem i oczami wykonawcy). Bez korony, nutki i ikon na mackach.
 - Statki płyną przed i za ośmiornicami (druga warstwa canvas), maleją w stronę horyzontu i nigdy nie są rysowane po niebie (odległe bitwy, kolejka i rzut asystenta są na wodzie).

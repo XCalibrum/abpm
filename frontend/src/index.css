@@ -139,6 +139,14 @@
   34% { transform: translateX(3px) rotate(8deg); filter: grayscale(0.5) brightness(0.85); clip-path: inset(-40% -20% -20% -20%); }
   100% { transform: translateY(92%) rotate(22deg); filter: grayscale(0.85) brightness(0.55); clip-path: inset(-40% -20% 92% -20%); opacity: 0.2; }
 }
+/* Zatoka: ośmiornica kołysze się na fali i wali bocznymi mackami w wodę (dwa uderzenia, razem z kręgami na canvasie). */
+.sea-octo-bob { animation: sea-bob 3.1s ease-in-out infinite; }
+@keyframes sea-bob { 0%, 100% { transform: translateY(3px) rotate(-2.5deg); } 50% { transform: translateY(-5px) rotate(2.5deg); } }
+.sea-octo-slap .login-octo-arm:nth-child(-n + 3) { animation: sea-slap-l 450ms cubic-bezier(0.5, 0, 0.8, 1) 2; animation-delay: 0s !important; }
+.sea-octo-slap .login-octo-arm:nth-child(n + 4) { animation: sea-slap-r 450ms cubic-bezier(0.5, 0, 0.8, 1) 2; animation-delay: 0s !important; }
+@keyframes sea-slap-l { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(48deg); } 75% { transform: rotate(-26deg); } }
+@keyframes sea-slap-r { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-48deg); } 75% { transform: rotate(26deg); } }
+@media (prefers-reduced-motion: reduce) { .sea-octo-bob, .sea-octo-slap .login-octo-arm { animation: none !important; } }
 @keyframes octo-strike { 0% { stroke-dashoffset: 1; } 37% { stroke-dashoffset: 0; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
 .octo-strike { stroke-dasharray: 1; stroke-dashoffset: 1; animation: octo-strike 670ms ease-out both; }
 .octo-pop { transform-box: fill-box; transform-origin: center bottom; animation: octo-pop 260ms ease-out; }

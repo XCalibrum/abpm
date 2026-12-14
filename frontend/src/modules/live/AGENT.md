@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md · plan: todo/osmiornica.md
 
-**wersja kontraktu:** 0.11.0 · **Źródło:** nowy.
+**wersja kontraktu:** 0.12.0 · **Źródło:** nowy.
 
 ## (a) Cel
 Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
@@ -36,7 +36,8 @@ Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad
 3. Horyzont: agenci ponad 12 to miniatury z plakietką „×N”, błyski z natężenia `tool_use`, liczniki zbiorcze po bokach.
    Awans na pierwszy plan przy wzroście aktywności albo po kliknięciu (zamiana miejscami z najmniej aktywną).
 4. `scene/draw.ts` rysuje dwie warstwy canvas (pod i nad ośmiornicami, `inFront` wybiera statki), `SeaScene.tsx` składa je
-   z ośmiornicami DOM i licznikiem w rogu. Karta ukryta = pętla stoi,
+   z ośmiornicami DOM i licznikiem w rogu. Woda (fale, kręgi od macek, kołysanie statków) to `scene/water.ts`,
+   wyłączana razem z efektami. Karta ukryta = pętla stoi,
    po powrocie scena uzgadnia się z migawką. `prefers-reduced-motion`: statyczne ikony, bez pocisków.
 5. `?demo=1` (opcje `agents`, `ships`, `slots`): generator zdarzeń zamiast serwera, ten sam kod sceny i liczników. Włącza go też przycisk „Sztuczna bitwa” na pasku liczników (efekty zawsze włączone, klik w statek i ośmiornicę nie otwiera podwidoku).
 6. Układ pionowo: scena, pasek liczników (połączenie, sloty, kolejka, ostatnia godzina), zwijany dziennik i lista „W oddali”.

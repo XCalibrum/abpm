@@ -77,6 +77,18 @@ export interface Octo {
   idleFor: number;
   /** sekundy od przegranej walki (agent skończył ostatnie zadanie), `null` gdy walczy dalej */
   dying: number | null;
+  /** sekundy do końca trwającego walenia mackami w wodę (0 = macki spokojne) */
+  slap: number;
+  slapIn: number;
+}
+
+/** Krąg na wodzie: `t` ujemne to opóźnienie (macka dopiero leci), `power` skaluje zasięg i siłę. */
+export interface Ripple {
+  x: number;
+  y: number;
+  t: number;
+  dur: number;
+  power: number;
 }
 
 export interface Projectile {
@@ -97,7 +109,7 @@ export interface Projectile {
 }
 
 export interface Particle {
-  kind: "flash" | "smoke" | "splash" | "bubble" | "fire" | "fountain";
+  kind: "flash" | "smoke" | "splash" | "bubble" | "fire" | "fountain" | "foam";
   x: number;
   y: number;
   vx: number;
@@ -175,6 +187,9 @@ const TOSS_S = 1.6;
 export const ASSISTANT_ID = "assistant";
 /** przegrana ośmiornicy: obrywa i tonie (tyle samo trwa animacja `sea-sink`) */
 export const OCTO_SINK_S = 2.8;
+/** tyle trwa walenie mackami (animacja `sea-slap`: dwa uderzenia) */
+const SLAP_S = 0.9;
+const MAX_RIPPLES = 60;
 /** zwycięski statek strzela i patrzy, potem odpływa */
 const VICTOR_S = 2.4;
 /** linia horyzontu (ułamek wysokości), nic nie pływa powyżej */
@@ -220,6 +235,7 @@ export class SeaModel {
   projectiles: Projectile[] = [];
   particles: Particle[] = [];
   boats: Boat[] = [];
+  ripples: Ripple[] = [];
   private agents = new Map<string, Agent>();
   private nextId = 1;
   private strikeKey = 0;
@@ -364,7 +380,7 @@ export class SeaModel {
   private promote(a: Agent, slot?: number): void {
     const s = slot ?? this.freeSlot();
     const pos = this.octoPos(s);
-    this.octopi.set(a.id, { agentId: a.id, name: a.name, avatar: a.avatar, slot: s, x: pos.x, y: pos.y, alpha: this.cfg.reduced ? 1 : 0, leaving: false, state: "idle", stateUntil: 0, strike: null, idleFor: 0, dying: null });
+    this.octopi.set(a.id, { agentId: a.id, name: a.name, avatar: a.avatar, slot: s, x: pos.x, y: pos.y, alpha: this.cfg.reduced ? 1 : 0, leaving: false, state: "idle", stateUntil: 0, strike: null, idleFor: 0, dying: null, slap: 0, slapIn: 0.5 + Math.random() * 3 });
     const spot = horizonSpot(a.horizonSlot);
     for (const ship of this.ships.values()) {
       if (ship.agentId !== a.id) continue;
@@ -637,6 +653,7 @@ export class SeaModel {
     } else {
       // pudło: kula wpada do wody obok, czerwony plusk
       this.spawn("splash", p.ex + 0.04, p.ey + 0.05, 0, -0.04, 0.6, 0.014, "#e5484d");
+      this.ripple(p.ex + 0.04, p.ey + 0.06, 0.7);
     }
   }
 
@@ -769,6 +786,7 @@ export class SeaModel {
     s.phase = "sink";
     s.t = 0;
     this.spawn("splash", s.x, s.y + 0.03, 0, -0.06, 0.7, 0.02, "agent:" + s.agentId);
+    this.ripple(s.x, s.y + 0.02, 1.2);
   }
 
   private tickOctopi(h: number): void {
@@ -779,6 +797,7 @@ export class SeaModel {
         continue;
       }
       if (o.state !== "idle" && this.now >= o.stateUntil) o.state = "idle";
+      this.tickSlap(o, h);
       const a = this.agents.get(o.agentId);
       const busy = a ? a.runs.size > 0 || [...this.ships.values()].some((s) => s.agentId === o.agentId) : false;
       o.idleFor = busy ? 0 : o.idleFor + h;
@@ -796,8 +815,33 @@ export class SeaModel {
     for (const a of this.agents.values()) if (a.runs.size === 0 && !this.octopi.has(a.id) && !this.fading.some((o) => o.agentId === a.id)) this.agents.delete(a.id);
   }
 
+  private ripple(x: number, y: number, power: number, delay = 0): void {
+    if (this.cfg.reduced || !this.cfg.effects || this.ripples.length >= MAX_RIPPLES) return;
+    this.ripples.push({ x, y, t: -delay, dur: 1.6 + power * 0.8, power });
+  }
+
+  /** Co kilka sekund (w ogniu walki częściej) ośmiornica wali mackami: dwa uderzenia po bokach, fale i bryzgi. */
+  private tickSlap(o: Octo, h: number): void {
+    if (this.cfg.reduced || !this.cfg.effects) return;
+    o.slap = Math.max(0, o.slap - h);
+    o.slapIn -= o.state === "idle" ? h : h * 2.5;
+    if (o.slapIn > 0) return;
+    o.slap = SLAP_S;
+    o.slapIn = 4 + Math.random() * 6;
+    const reach = 0.24 / Math.max(2, this.cfg.cols);
+    for (const [i, side] of [-1, 1].entries()) {
+      const x = o.x + side * reach;
+      this.ripple(x, o.y + 0.045, 1, 0.2 + i * 0.12);
+      for (let k = 0; k < 7; k += 1) this.spawn("foam", x + (Math.random() - 0.5) * 0.025, o.y + 0.04, (Math.random() - 0.3) * 0.05 * side, -0.05 - Math.random() * 0.08, 0.55 + Math.random() * 0.3, 0.0025 + Math.random() * 0.003, "#e8f7ff");
+    }
+  }
+
   private tickDying(o: Octo, h: number): void {
-    o.dying = (o.dying ?? 0) + h;
+    const before = o.dying ?? 0;
+    o.dying = before + h;
+    o.slap = 0;
+    // wielka fala, gdy idzie pod wodę
+    if (before < 1.2 && o.dying >= 1.2) for (const delay of [0, 0.35, 0.7]) this.ripple(o.x, o.y + 0.04, 1.7, delay);
     if (o.dying > 0.9) {
       if (Math.random() < h * 16) this.spawn("bubble", o.x + (Math.random() - 0.5) * 0.09, o.y + 0.04, 0, -0.04, 0.8, 0.006, "#ffffff");
       if (Math.random() < h * 6) this.spawn("splash", o.x + (Math.random() - 0.5) * 0.1, o.y + 0.05, 0, -0.05, 0.6, 0.012, "#ffffff");
@@ -836,7 +880,10 @@ export class SeaModel {
       p.x += p.vx * h;
       p.y += p.vy * h;
       if (p.kind === "splash" || p.kind === "fountain") p.vy += 0.12 * h;
+      if (p.kind === "foam") p.vy += 0.3 * h;
     }
+    for (const r of this.ripples) r.t += h;
+    this.ripples = this.ripples.filter((r) => r.t < r.dur);
     this.particles = this.particles.filter((p) => p.life > 0);
   }
 
@@ -934,6 +981,6 @@ export class SeaModel {
 
   /** Czy cokolwiek wymaga animacji (pętla rysowania może zasnąć, gdy zatoka jest pusta). */
   get idle(): boolean {
-    return this.ships.size === 0 && this.projectiles.length === 0 && this.particles.length === 0 && this.boats.length === 0 && this.fading.length === 0;
+    return this.ships.size === 0 && this.projectiles.length === 0 && this.particles.length === 0 && this.boats.length === 0 && this.ripples.length === 0 && this.fading.length === 0;
   }
 }

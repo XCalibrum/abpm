@@ -266,6 +266,33 @@ describe("silnik sceny: przegrana ośmiornicy", () => {
   });
 });
 
+describe("silnik sceny: fale", () => {
+  it("ośmiornica wali mackami i od tego idą kręgi po wodzie", () => {
+    const m = make();
+    start(m, "r1");
+    let slapped = false;
+    let waves = false;
+    for (let i = 0; i < 60; i += 1) {
+      m.step(0.1);
+      slapped ||= m.octopi.get("a1")!.slap > 0;
+      waves ||= m.ripples.length > 0;
+    }
+    expect(slapped).toBe(true);
+    expect(waves).toBe(true);
+    expect(m.ripples.length).toBeLessThanOrEqual(60);
+  });
+
+  it("bez efektów i przy ograniczonym ruchu woda jest spokojna", () => {
+    for (const cfg of [{ effects: false }, { reduced: true }]) {
+      const m = make(cfg);
+      start(m, "r1");
+      run(m, 8);
+      expect(m.ripples).toHaveLength(0);
+      expect(m.octopi.get("a1")!.slap).toBe(0);
+    }
+  });
+});
+
 describe("silnik sceny: horyzont", () => {
   const twenty = (m: SeaModel) => {
     for (let i = 0; i < 20; i += 1) {

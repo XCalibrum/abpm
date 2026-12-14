@@ -6,6 +6,7 @@ import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
 import { DAY, drawFishShadow, drawOpenSea, drawShip as drawOceanShip, drawSky, seeded } from "@/shared/ocean";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
+import { drawRipples, drawSwells, drawWash, ride } from "./water";
 
 /** Odcień skóry ośmiornicy dla koloru agenta. */
 export const SEA_HUE: Record<AvatarColor, number> = { blue: 215, teal: 175, green: 125, amber: 40, orange: 20, red: 2, pink: 330, violet: 270 };
@@ -23,10 +24,12 @@ function resolveColor(model: SeaModel, color: string): string {
 }
 
 /** Pogodne morze z góry: niebo ze słońcem, powierzchnia z falami i odblaskiem, cienie ryb pod wodą. */
-function sea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
+function sea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean, swells: boolean): void {
   const hy = HORIZON_Y * h;
   drawSky(ctx, w, hy, DAY, time);
-  drawOpenSea(ctx, w, h, hy, DAY, time, compact ? 0.6 : 1);
+  // przy toczących się falach drobnych grzbietów wystarczy mniej
+  drawOpenSea(ctx, w, h, hy, DAY, time, swells || compact ? 0.45 : 1);
+  if (swells) drawSwells(ctx, w, h, time);
   // cienie ryb krążących pod powierzchnią
   const fish = compact ? 3 : 7;
   for (let i = 0; i < fish; i += 1) {
@@ -83,14 +86,14 @@ export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: n
   return front;
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1): void {
+function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
   const size = shipSize(s, w, h, compact);
   const L = size * 0.95;
   ctx.save();
   ctx.globalAlpha = s.alpha;
-  ctx.translate(s.x * w, s.y * h + size * 0.06);
-  ctx.rotate(s.tilt);
+  ctx.translate(s.x * w, s.y * h + size * 0.06 + wave.lift);
+  ctx.rotate(s.tilt + wave.roll);
   wake(ctx, L, dir, s.phase === "sail" || s.phase === "leave", time);
   drawOceanShip(ctx, "schooner", 0, 0, L, { dir, accent: color, lamp: time < s.aimUntil, roll: Math.sin(time * 1.1 + s.bornAt) * 0.025, time });
   if (s.phase === "burn") {
@@ -197,21 +200,24 @@ function fleet(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: num
   for (const s of ships) {
     const o = model.octopi.get(s.agentId);
     const dir = s.phase === "leave" ? 1 : o && o.x < s.x ? -1 : 1;
-    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir);
+    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, ride(model, s.x, s.y, w, h));
   }
 }
 
 /** Warstwa pod ośmiornicami (morze, odległe bitwy, statki za nimi). */
 export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
-  sea(ctx, w, h, time, !!model.cfg.conversationId);
+  sea(ctx, w, h, time, !!model.cfg.conversationId, model.cfg.effects && !model.cfg.reduced);
   if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
+  drawRipples(ctx, model, w, h, false);
   fleet(ctx, model, w, h, octoW, false);
 }
 
 /** Warstwa nad ośmiornicami: statki przed nimi, szalupy, pociski i cząstki. */
 export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
+  if (model.cfg.effects && !model.cfg.reduced) drawWash(ctx, model, w, h, octoW);
+  drawRipples(ctx, model, w, h, true);
   fleet(ctx, model, w, h, octoW, true);
   for (const b of model.boats) {
     const k = Math.min(1, b.t / b.dur);

@@ -68,6 +68,7 @@ interface CellProps {
   w: number;
   h: number;
   dying: boolean;
+  slap: boolean;
   traits: AgentTraits;
   labelled: boolean;
   onPick: (agentId: string) => void;
@@ -75,7 +76,7 @@ interface CellProps {
 
 /** Jedna ośmiornica w DOM. Przerysowuje się tylko przy zmianie własnego stanu (przy dużym ruchu to ważne). */
 const OctoCell = memo(
-  function OctoCell({ o, gone, dying, octoW, w, h, traits: tr, labelled, onPick }: CellProps) {
+  function OctoCell({ o, gone, dying, slap, octoW, w, h, traits: tr, labelled, onPick }: CellProps) {
     const color = (COLORS.includes(o.avatar.color as AvatarColor) ? o.avatar.color : "blue") as AvatarColor;
     const k = 240 / octoW;
     const strike = o.strike ? { x: o.strike.x * w * k, y: o.strike.y * h * k, key: o.strike.key } : undefined;
@@ -93,12 +94,14 @@ const OctoCell = memo(
           onPick(o.agentId);
         }}
       >
-        <SeaOctopus color={color} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} dying={dying} />
+        <div className={dying ? undefined : "sea-octo-bob"} style={{ animationDelay: `${(o.slot % 7) * -0.53}s` }}>
+          <SeaOctopus color={color} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} dying={dying} slap={slap} />
+        </div>
         {labelled && <span className="absolute left-1/2 top-full -mt-2 max-w-[10rem] -translate-x-1/2 truncate rounded bg-black/45 px-1.5 text-[11px] font-medium text-white">{o.name}</span>}
       </div>
     );
   },
-  (a, b) => a.gone === b.gone && a.dying === b.dying && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
+  (a, b) => a.gone === b.gone && a.dying === b.dying && a.slap === b.slap && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
 );
 
 /** Scena Zatoki: warstwa canvas (statki, łucznicy, pociski, fale) i ośmiornice jako elementy DOM w tym samym układzie. */
@@ -171,7 +174,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       if (!force && nowMs - lastView < 250) return;
       lastView = nowMs;
       const list: OctoView[] = [...m.octopi.values()].map((o) => ({ o: { ...o }, gone: false })).concat(m.fading.map((o) => ({ o: { ...o }, gone: true })));
-      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.dying === null ? 0 : 1}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.name}`).join("|");
+      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.dying === null ? 0 : 1}:${v.o.slap > 0 ? 1 : 0}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.name}`).join("|");
       if (sig !== signature) {
         signature = sig;
         setOctos(list);
@@ -198,7 +201,8 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       const dt = (nowMs - last) / 1000;
       last = nowMs;
       const calm = m.idle && m.horizon().length === 0;
-      if (calm && nowMs - lastDraw < 200) return;
+      // pusta zatoka rysuje się rzadziej, ale fale dalej płyną
+      if (calm && nowMs - lastDraw < 50) return;
       lastDraw = nowMs;
       m.step(dt);
       draw();
@@ -303,7 +307,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} />
       {octos.map(({ o, gone }) => (
-        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} dying={o.dying !== null} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} onPick={(id) => select.current?.({ kind: "agent", id })} />
+        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} dying={o.dying !== null} slap={o.slap > 0} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} onPick={(id) => select.current?.({ kind: "agent", id })} />
       ))}
       <canvas ref={front} className="pointer-events-none absolute inset-0 z-[200] h-full w-full" />
       {!compact && hud && (

@@ -28,14 +28,15 @@ function Damage() {
  * Ośmiornica Zatoki: ta sama realistyczna, co na ekranie logowania, w odcieniu koloru agenta. Dodatek i oczy
  * wykonawcy, uderzenie macką w statek i obrażenia, gdy agent kończy ostatnie zadanie.
  */
-export function SeaOctopus({ color, accessory = "none", eyes = "normal", strike, state, dying }: { color: AvatarColor; accessory?: OctopusAccessory; eyes?: OctopusEyes; strike?: { x: number; y: number; key: number }; state: OctoState; dying: boolean }) {
+export function SeaOctopus({ color, accessory = "none", eyes = "normal", strike, state, dying, slap = false }: { color: AvatarColor; accessory?: OctopusAccessory; eyes?: OctopusEyes; strike?: { x: number; y: number; key: number }; state: OctoState; dying: boolean; slap?: boolean }) {
   const hue = SEA_HUE[color];
   const c = realisticPalette(hue);
   const right = (strike?.x ?? 0) >= 0;
   const from = { x: right ? 162 : 78, y: 80 };
   const to = strike ? { x: 120 + strike.x, y: 66 + strike.y } : from;
+  const motion = dying ? "sea-octo-sink" : [state === "hit" && "octo-shake", slap && "sea-octo-slap"].filter(Boolean).join(" ");
   return (
-    <div className={dying ? "sea-octo sea-octo-sink" : state === "hit" ? "sea-octo octo-shake" : "sea-octo"}>
+    <div className={`sea-octo ${motion}`}>
       <LoginOctopus
         realistic
         still

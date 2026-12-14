@@ -177,6 +177,8 @@ export const EN: Record<string, string> = {
   "queue.done": "Finished",
   "queue.empty_done": "Nothing has finished yet.",
   "queue.finished_in": "{status} after {time}",
+  "queue.status.queued": "queued",
+  "queue.status.running": "running",
   "queue.status.succeeded": "succeeded",
   "queue.status.failed": "failed",
   "queue.status.cancelled": "cancelled",

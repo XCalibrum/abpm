@@ -186,6 +186,8 @@ const PL: Record<string, string> = {
   "queue.done": "Zakończone",
   "queue.empty_done": "Nic jeszcze się nie zakończyło.",
   "queue.finished_in": "{status} po {time}",
+  "queue.status.queued": "w kolejce",
+  "queue.status.running": "w toku",
   "queue.status.succeeded": "udane",
   "queue.status.failed": "błąd",
   "queue.status.cancelled": "przerwane",

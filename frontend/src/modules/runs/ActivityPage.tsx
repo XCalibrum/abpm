@@ -93,6 +93,8 @@ const STATUS_ICON: Record<string, { icon: typeof CircleCheck; tone: string }> = 
   failed: { icon: CircleAlert, tone: "text-danger" },
   timeout: { icon: CircleAlert, tone: "text-danger" },
   cancelled: { icon: CircleOff, tone: "text-muted" },
+  running: { icon: Loader2, tone: "text-accent motion-safe:animate-spin" },
+  queued: { icon: Hourglass, tone: "text-muted" },
 };
 
 function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead: ReactNode; title: string; kind: string | null; detail: string; right: string }) {

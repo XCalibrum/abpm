@@ -52,6 +52,22 @@ describe("Dziennik na żywo", () => {
     expect(rows[2]).toHaveTextContent("API zgodne z OpenAI");
   });
 
+  it("zadania w toku i w kolejce mają w historii nazwę stanu, nie klucz tłumaczenia", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /runs/queue": () => ({ json: QUEUE }),
+      "GET /runs/activity?limit=50&offset=0": () => ({
+        json: { total: 2, items: [{ ...FEED.items[1], id: "y1", status: "running", error: null }, { ...FEED.items[1], id: "y2", status: "queued", error: null }] },
+      }),
+    });
+    renderApp(<App />, { route: "/log" });
+    const history = await screen.findByRole("list", { name: "Historia" });
+    const rows = within(history).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("w toku");
+    expect(rows[1]).toHaveTextContent("w kolejce");
+    expect(history).not.toHaveTextContent("queue.status");
+  });
+
   it("wiersze prowadzą do przebiegu procesu, rozmowy albo agenta", async () => {
     api();
     renderApp(<App />, { route: "/log" });

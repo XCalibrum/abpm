@@ -61,6 +61,21 @@ describe("Usługi wyzwalające", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { external: true } });
   });
 
+  it("nowy adres: ikona pyta o potwierdzenie i dopiero wtedy generuje", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/t1": () => ({ json: HOOK }),
+      "GET /trigger-services/t1/token": () => ({ json: { hook_path: "/api/hooks/STARY" } }),
+      "POST /trigger-services/t1/token": () => ({ json: { hook_path: "/api/hooks/NOWY" } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/t1" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Wygeneruj nowy adres" }));
+    expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/token"))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Wygeneruj" }));
+    expect(await screen.findByDisplayValue(`${window.location.origin}/api/hooks/NOWY`)).toBeInTheDocument();
+  });
+
   it("bez włączonego bridge opcji „z zewnątrz” nie ma", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

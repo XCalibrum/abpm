@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
+import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -450,7 +450,6 @@ export function TriggerFormPage() {
             )}
           </>
         )}
-        {hasAddress(kind) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
         {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
         {kind === "webhook" && (
           <AdvancedOnly>
@@ -458,7 +457,12 @@ export function TriggerFormPage() {
           </AdvancedOnly>
         )}
         {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} external={outside} />}
-        {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
+        {!(editing && listens(kind)) && (
+          <div className="flex flex-wrap gap-x-8 gap-y-2">
+            <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
+            {hasAddress(kind) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+          </div>
+        )}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
@@ -557,7 +561,7 @@ function OAuthClients({ serviceId, base }: { serviceId: string; base: string }) 
 }
 
 /** Adres do skopiowania. */
-function AddressField({ label, url }: { label: string; url: string }) {
+function AddressField({ label, url, action }: { label: string; url: string; action?: ReactNode }) {
   const t = useT();
   const id = useId();
   const [copied, setCopied] = useState<string | null>(null);
@@ -577,17 +581,18 @@ function AddressField({ label, url }: { label: string; url: string }) {
       <div className="flex gap-2">
         <input id={id} readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-md border border-field bg-surface px-2.5 py-1.5 font-mono text-xs" />
         <Button onClick={() => void copy()}>{copied === url ? t("trigger.copied") : t("trigger.copy")}</Button>
+        {action}
       </div>
     </div>
   );
 }
 
 /** Adres w sieci wewnętrznej, a dla usługi dostępnej z zewnątrz także adres mostu. */
-function Addresses({ path, soap, external, publicBase }: { path: string; soap: boolean; external: boolean; publicBase: string | null }) {
+function Addresses({ path, soap, external, publicBase, action }: { path: string; soap: boolean; external: boolean; publicBase: string | null; action?: ReactNode }) {
   const t = useT();
   return (
     <>
-      <AddressField label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} />
+      <AddressField label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} action={action} />
       {external && publicBase && <AddressField label={t("trigger.external.url")} url={`${publicBase}${path}`} />}
       {external && !publicBase && <p className="text-xs text-warning">{t("trigger.external.no_url")}</p>}
     </>
@@ -609,7 +614,9 @@ function WebhookToken({ serviceId, oauth, soap, external }: { serviceId: string;
       (e: unknown) => setError(humanMessage(e)),
     );
   }, [serviceId]);
+  const [confirming, setConfirming] = useState(false);
   const rotate = async () => {
+    setConfirming(false);
     try {
       const r = await api<{ hook_path: string }>(`/trigger-services/${serviceId}/token`, { method: "POST" });
       setPath(r.hook_path);
@@ -617,19 +624,32 @@ function WebhookToken({ serviceId, oauth, soap, external }: { serviceId: string;
       setError(humanMessage(e));
     }
   };
+  // nowy adres unieważnia stary u nadawców, więc ikona pyta przed wykonaniem
+  const renew = (
+    <span className="flex shrink-0 items-center gap-1">
+      <Button variant="ghost" aria-label={t("trigger.rotate")} title={t("trigger.rotate")} onClick={() => setConfirming(true)}>
+        <RefreshCw size={14} aria-hidden />
+      </Button>
+      <InfoTip text={t("trigger.rotate_hint")} label={`${t("info.more")}: ${t("trigger.rotate")}`} />
+    </span>
+  );
   return (
     <div className="space-y-2">
       {error && <p className="text-xs text-danger">{error}</p>}
       {path ? (
         <div className="flex flex-col gap-2">
-          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} />
+          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} action={renew} />
           <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
         </div>
       ) : (
-        path === null && <p className="text-xs text-muted">{t("trigger.hook_legacy")}</p>
+        path === null && (
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-muted">{t("trigger.hook_legacy")}</p>
+            {renew}
+          </div>
+        )
       )}
-      <Button onClick={() => void rotate()}>{t("trigger.rotate")}</Button>
-      <p className="text-xs text-muted">{t("trigger.rotate_hint")}</p>
+      <ConfirmDialog open={confirming} onOpenChange={setConfirming} title={t("trigger.rotate")} message={t("trigger.rotate_confirm")} confirmLabel={t("trigger.rotate_do")} onConfirm={rotate} />
     </div>
   );
 }

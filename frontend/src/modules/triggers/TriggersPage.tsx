@@ -136,7 +136,7 @@ export const REFRESH_MS = 5000;
 export function TriggersPage() {
   const t = useT();
   useEffect(() => {
-    const reconnect = () => void api("/trigger-services/reconnect", { method: "POST" }).catch(() => undefined);
+    const reconnect = () => void api("/trigger-services/reconnect", { method: "POST", note: "save.reconnect" }).catch(() => undefined);
     reconnect();
     const timer = setInterval(reconnect, RECONNECT_MS);
     return () => clearInterval(timer);

@@ -6,12 +6,15 @@ import { useSyncExternalStore } from "react";
 export type SaveState =
   | { phase: "idle"; pending: 0 }
   | { phase: "saving"; pending: number }
-  | { phase: "saved"; pending: 0 }
+  | { phase: "saved"; pending: 0; note?: string }
   | { phase: "failed"; pending: 0; message: string };
 
 let state: SaveState = { phase: "idle", pending: 0 };
 let pending = 0;
 let failure: string | null = null;
+// notowanie bieżącej partii żądań: klucze i18n operacji oraz liczba żądań bez notki
+const notes = new Set<string>();
+let plain = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
@@ -29,10 +32,12 @@ export function isTrackedSave(method: string, path: string): boolean {
   return method !== "GET" && method !== "HEAD" && !path.startsWith("/auth/");
 }
 
-export function saveStarted() {
+export function saveStarted(note?: string) {
   clearTimeout(timer);
   pending += 1;
   failure = null;
+  if (note) notes.add(note);
+  else plain += 1;
   emit({ phase: "saving", pending });
 }
 
@@ -41,11 +46,15 @@ export function saveFinished(error?: string) {
   if (error) failure = error;
   if (pending > 0) return emit({ phase: "saving", pending });
   clearTimeout(timer);
+  // cała partia to jedna notowana operacja → ośmiornica powie konkretnie, co się stało; inaczej ogólnie
+  const note = plain === 0 && notes.size === 1 ? notes.values().next().value : undefined;
+  notes.clear();
+  plain = 0;
   if (failure) {
     emit({ phase: "failed", pending: 0, message: failure });
     timer = setTimeout(() => emit({ phase: "idle", pending: 0 }), FAILED_VISIBLE_MS);
   } else {
-    emit({ phase: "saved", pending: 0 });
+    emit({ phase: "saved", pending: 0, note });
     timer = setTimeout(() => emit({ phase: "idle", pending: 0 }), SAVED_VISIBLE_MS);
   }
   failure = null;

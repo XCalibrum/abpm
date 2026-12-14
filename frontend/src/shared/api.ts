@@ -33,6 +33,8 @@ export interface RequestOptions {
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
+  /** Klucz i18n opisujący, co robi żądanie (np. `save.read`); ośmiornica zapisu pokaże go zamiast ogólnego „Zapisane!”. */
+  note?: string;
 }
 
 /** Komunikat dla człowieka: z serwera albo z klucza i18n (np. `errors.network`). */
@@ -44,7 +46,7 @@ export function humanMessage(err: unknown): string {
 /** Każde żądanie zmieniające dane jest zgłaszane do ośmiornicy zapisu (róg ekranu). */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   if (!isTrackedSave(opts.method ?? "GET", path)) return request<T>(path, opts);
-  saveStarted();
+  saveStarted(opts.note);
   try {
     const result = await request<T>(path, opts);
     saveFinished();

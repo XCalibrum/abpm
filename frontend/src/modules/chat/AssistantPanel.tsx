@@ -42,7 +42,7 @@ export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, fo
   const title = t("assistant.title", { name: assistant.name });
 
   useEffect(() => {
-    api<ConversationDetail>(`/tasks/${taskId}/conversation`, { method: "POST" }).then(setConv, (e: unknown) => setError(humanMessage(e)));
+    api<ConversationDetail>(`/tasks/${taskId}/conversation`, { method: "POST", note: "save.conversation" }).then(setConv, (e: unknown) => setError(humanMessage(e)));
   }, [taskId]);
 
   // treść strony odsuwa się w bok, żeby formularz był widoczny obok rozmowy (index.css)

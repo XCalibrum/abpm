@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.17.1 (2026-12-14)
+- Ośmiornica zapisu pokazuje konkretny komentarz operacji („Przeczytano", „Ponowne połączenie wyzwalaczy", „Otworzono rozmowę", „Zapisano szkic") zamiast ogólnego „Zapisane!", gdy cała partia żądań niesie jedną notkę i18n.
+
 ## 0.17.0 (2026-12-13)
 - Ekran logowania: tło to realistyczne morze na canvasie (`OceanBackdrop.tsx`, rysunek w `shared/ocean.ts`): nad wodą niebo ze słońcem i statki na horyzoncie (kontenerowiec, kuter, jacht), pod wodą promienie światła, zawiesina, dno i ławice ryb. Strona domenowa płynnie przechodzi w zmierzch. Przy ograniczonym ruchu jedna nieruchoma klatka, w ukrytej karcie animacja stoi.
 - Zostają: wrak z ośmiornicą na maszcie, flagi na pola, ster, tablica XBPM z logo i tonące statki po błędnym haśle. Ryby są nadal klikalne: kliknięta ryba i najbliższe uciekają w drugą stronę (kursor zmienia się w rączkę). Zastąpiły one rybki, rekiny i wieloryby z SVG (`LoginFish`, usunięte).

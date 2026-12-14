@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/shared/cn";
-import { useT } from "@/shared/i18n";
+import { hasKey, useT } from "@/shared/i18n";
 import { dismissSaveStatus, useSaveStatus } from "@/shared/saveStatus";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
@@ -43,6 +43,8 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
   if (status.phase === "idle") return null;
   const mood: OctoMood = status.phase === "saving" ? "busy" : status.phase === "saved" ? "happy" : "oops";
   const failed = status.phase === "failed";
+  // notka operacji (np. „Przeczytano”) ma primero nad ogólnym „Zapisane!”
+  const savedText = status.phase === "saved" && status.note && hasKey(status.note) ? t(status.note) : t("save.saved");
   return (
     <div
       role={failed ? "alert" : "status"}
@@ -61,7 +63,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
         {status.phase === "saving" && <Loader2 size={12} className="animate-spin text-accent" aria-hidden />}
         {status.phase === "saved" && <Check size={12} className="text-green-600" aria-hidden />}
         {failed && <TriangleAlert size={12} className="shrink-0" aria-hidden />}
-        <span>{status.phase === "saving" ? t("save.saving") : status.phase === "saved" ? t("save.saved") : t("save.failed", { message: status.message })}</span>
+        <span>{status.phase === "saving" ? t("save.saving") : status.phase === "saved" ? savedText : t("save.failed", { message: status.message })}</span>
         {failed && (
           <button type="button" className="rounded p-0.5 hover:bg-red-100" aria-label={t("common.close")} onClick={dismissSaveStatus}>
             <X size={12} aria-hidden />

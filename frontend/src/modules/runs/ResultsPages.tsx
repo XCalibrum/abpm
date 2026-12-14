@@ -276,7 +276,7 @@ export function ResultPage() {
     api<ResultDetail>(`/results/${resultId}`).then(
       (r) => {
         setResult(r);
-        if (!r.read) void api(`/results/${resultId}/read`, { method: "POST" }).catch(() => undefined);
+        if (!r.read) void api(`/results/${resultId}/read`, { method: "POST", note: "save.read" }).catch(() => undefined);
       },
       (e: unknown) => setError(humanMessage(e)),
     );

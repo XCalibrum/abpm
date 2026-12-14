@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.26.1 — 2026-12-14
+- Ośmiornica zapisu wie, co zrobiła: „Przeczytano" przy oznaczaniu wyniku i „Zapisano szkic" przy szkicu zadania zamiast ogólnego „Zapisane!".
+
 ## 0.26.0 — 2026-12-14
 - Asystent zadania manualnego: wysuwany czat, propozycje zmian z akceptacją, zapis szkicu formularza.
 

@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.4.1 — 2026-12-14
+- Ośmiornica zapisu wie, co zrobiła: „Otworzono rozmowę" przy otwarciu rozmowy z zadania zamiast ogólnego „Zapisane!".
+
 ## 0.4.0 — 2026-12-14
 - `AssistantPanel`: czat przy zadaniu (`AgentAnswer`, `LiveAnswer` do ponownego użycia).
 

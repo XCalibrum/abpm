@@ -61,7 +61,7 @@ export function useTaskDraft(task: HumanTask, setValues: (fn: (v: Values) => Val
     const body = pending.current;
     if (!Object.keys(body.values).length && !Object.keys(body.records).length) return;
     pending.current = { values: {}, records: {} };
-    await api(`/tasks/${task.id}/draft`, { method: "PATCH", body }).catch(() => undefined);
+    await api(`/tasks/${task.id}/draft`, { method: "PATCH", body, note: "save.draft" }).catch(() => undefined);
   }, [task.id]);
   useEffect(() => () => void flush(), [flush]);
   const schedule = () => {

@@ -26,4 +26,44 @@ describe("SaveOctopus", () => {
     act(() => saveFinished("Brak połączenia"));
     expect(screen.getByRole("alert").textContent).toContain("Brak połączenia");
   });
+
+  it("notowany zapis pokazuje własny komentarz zamiast ogólnego", () => {
+    vi.useFakeTimers();
+    render(<SaveOctopus lifted />);
+    act(() => saveStarted("save.read"));
+    act(() => saveFinished());
+    expect(screen.getByRole("status").textContent).toContain("Przeczytano");
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("zmieszana partia (różne notki albo żądanie bez notki) zostaje przy ogólnym „Zapisane”", () => {
+    vi.useFakeTimers();
+    render(<SaveOctopus lifted />);
+    act(() => {
+      saveStarted("save.read");
+      saveStarted("save.draft");
+    });
+    act(() => {
+      saveFinished();
+      saveFinished();
+    });
+    expect(screen.getByRole("status").textContent).toContain("Zapisane");
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("status")).toBeNull();
+    // notowana operacja wymieszana ze zwykłym zapisem też daje komunikat ogólny
+    act(() => {
+      saveStarted("save.read");
+      saveStarted();
+    });
+    act(() => {
+      saveFinished();
+      saveFinished();
+    });
+    expect(screen.getByRole("status").textContent).toContain("Zapisane");
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(1000));
+  });
 });

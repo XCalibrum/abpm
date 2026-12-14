@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.7.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
+**wersja kontraktu:** 0.8.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
 
 ## (a) Cel
 Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kafka, RabbitMQ) albo z harmonogramu (cron).
@@ -40,6 +40,13 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     `failed` (powód w `error`, błąd danych lub procesu bez ponawiania, przejściowy do 5 prób), `unmatched` (żaden opublikowany
     proces nie czeka na zdarzenie), `rejected` (wiadomość nieprzyjęta, z powodem) albo `pending`. `failed` i `unmatched`
     można przetworzyć ponownie (`replay`), procesy już uruchomione z tego zdarzenia nie startują drugi raz.
+
+11. **Opcje dla dostawców zdarzeń** (`inbound.py`, tylko webhook, domyślnie wyłączone): `verify` (GET na adresie odsyła
+    `challenge_param`, po sprawdzeniu `token_param == token`), `signature` (HMAC surowej treści, sekret z poświadczenia
+    `api_key` albo `bearer`), `response_status` 200/202/204, `split` (ścieżka listy, każdy element to osobne zdarzenie),
+    `dedupe` (pole elementu jako klucz idempotencji, ważniejsze od nagłówka). Testowe zdarzenie przechodzi `split` i
+    `dedupe`, bez podpisu. Przykład Facebook Lead Ads: `hub.challenge`, `hub.verify_token`, `X-Hub-Signature-256` z
+    `sha256=`, 200, `entry.changes`, `value.leadgen_id`.
 
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).

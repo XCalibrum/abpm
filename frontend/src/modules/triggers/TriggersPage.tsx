@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
+import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
 const BASE = "/config/triggers";
 const BROKER_CREDENTIALS = ["basic", "bearer", "oauth2_client_credentials", "oauth2_jwt"];
@@ -56,7 +57,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string };
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string } & WebhookConfig;
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -218,6 +219,7 @@ export function TriggerFormPage() {
     ...(sec.credential_id ? { credential_id: sec.credential_id, sasl_mechanism: loginCred ? sec.sasl_mechanism : "PLAIN" } : {}),
   });
   const [authMode, setAuthMode] = useState<AuthMode>("token");
+  const [webhook, setWebhook] = useState(() => webhookState());
   const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
@@ -243,6 +245,7 @@ export function TriggerFormPage() {
         setCfg({ bootstrap_servers: s.config.bootstrap_servers ?? "", topic: s.config.topic ?? "", group_id: s.config.group_id ?? "" });
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
+        setWebhook(webhookState(s.config));
         const a = s.config.auth;
         setAuthMode(a?.mode ?? "token");
         setOauth({ issuer: a?.issuer ?? "", audience: a?.audience ?? "", jwks_url: a?.jwks_url ?? "", scopes: (a?.scopes ?? []).join(" ") });
@@ -269,7 +272,7 @@ export function TriggerFormPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : authConfig();
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: eventName, enabled, config } });
         navigate(back, { replace: true });
@@ -428,6 +431,7 @@ export function TriggerFormPage() {
           </>
         )}
         {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+        {kind === "webhook" && <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />}
         {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} />}
         {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
       </FormPage>

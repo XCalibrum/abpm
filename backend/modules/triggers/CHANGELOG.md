@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.17.0 — 2026-12-14
+- Webhook: opcje dla dostawców zdarzeń (np. Facebook Lead Ads): potwierdzenie adresu żądaniem GET, podpis HMAC treści z sekretem z sejfu, kod odpowiedzi 200/202/204, rozbicie paczki na osobne zdarzenia i pole chroniące przed duplikatem. Wszystkie domyślnie wyłączone.
+
 ## 0.16.0 — 2026-12-08
 - Harmonogram to zwykłe zdarzenie: ma `event_name`, `config = {cron}`, procesy czekają na nie bloczkiem „Zdarzenie” (migracje `0063`, `0064`). Pole zdarzenia typu obiekt może wypełnić parametr „Rekord obiektu”.
 

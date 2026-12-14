@@ -82,7 +82,7 @@ def trigger_tools(
             await ensure_quota(s, grant)
             try:
                 await identity.access.ensure_usable(
-                    s, actor, Credential, [config.get("credential_id")], "config.credential_id"
+                    s, actor, Credential, triggers.credential_ids(config), "config.credential_id"
                 )
                 svc, _token = await triggers.create(
                     s, actor, name=name, kind=kind, event_name=event, config=config, enabled=True
@@ -225,7 +225,14 @@ def trigger_tools(
             description=(
                 "Tworzy usługę wyzwalającą, która publikuje zdarzenie event_name (proces z bloczkiem startowym "
                 "„Zdarzenie” o tej nazwie startuje po każdym żądaniu). kind: webhook (config {}, adres z tokenem "
-                "pokazuje ekran usługi), soap (config {}, adres /api/soap/{token} z ekranu usługi przyjmuje kopertę "
+                "pokazuje ekran usługi. Opcje dla dostawców zdarzeń, wszystkie nieobowiązkowe: verify "
+                "{challenge_param, token_param, token} potwierdza adres żądaniem GET, signature {header, prefix, "
+                "algorithm sha256, sha1 albo sha512, encoding hex albo base64, credential_id z kluczem API lub "
+                "tokenem} sprawdza podpis HMAC treści, response_status 200, 202 albo 204, split to ścieżka listy, "
+                "której każdy element jest osobnym zdarzeniem, dedupe to pole elementu chroniące przed duplikatem. "
+                "Facebook Lead Ads: verify hub.challenge i hub.verify_token, signature X-Hub-Signature-256 z "
+                "przedrostkiem sha256= i App Secret, response_status 200, split entry.changes, dedupe "
+                "value.leadgen_id), soap (config {}, adres /api/soap/{token} z ekranu usługi przyjmuje kopertę "
                 "SOAP 1.1 albo 1.2, zawartość operacji z Body staje się ładunkiem JSON), kafka (config: bootstrap_servers, topic, group_id, "
                 "opcjonalnie tls, ca_pem, credential_id i sasl_mechanism PLAIN, SCRAM-SHA-256 albo SCRAM-SHA-512) "
                 "albo rabbitmq (config: url amqp:// albo amqps://, queue, opcjonalnie exchange, routing_key, "

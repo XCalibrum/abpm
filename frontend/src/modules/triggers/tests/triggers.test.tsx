@@ -43,6 +43,32 @@ describe("Usługi wyzwalające", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {} });
   });
 
+  it("webhook z ustawieniami dostawcy zapisuje tylko włączone opcje", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /trigger-services": () => ({ status: 201, json: { ...HOOK, hook_path: "/api/hooks/X" } }),
+      "GET /trigger-services": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "Leady");
+    await user.type(screen.getByLabelText(/Zdarzenie/), "lead");
+    await user.click(screen.getByText("Ustawienia dostawcy zdarzeń"));
+    await user.type(screen.getByLabelText("Parametr do odesłania"), "hub.challenge");
+    await user.type(screen.getByLabelText("Parametr do sprawdzenia"), "hub.verify_token");
+    await user.type(screen.getByLabelText("Oczekiwana wartość"), "moje");
+    await user.click(screen.getByRole("radio", { name: "200" }));
+    await user.type(screen.getByLabelText("Osobne zdarzenie dla elementu listy"), "entry.changes");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() =>
+      expect((calls.find((c) => c.method === "POST" && c.path.endsWith("/trigger-services"))?.body as { config: unknown }).config).toEqual({
+        verify: { challenge_param: "hub.challenge", token_param: "hub.verify_token", token: "moje" },
+        response_status: 200,
+        split: "entry.changes",
+      }),
+    );
+  });
+
   it("Temat wymaga serwerów, tematu i grupy; ekran adresu bez tokena nie pokazuje sekretu", async () => {
     const user = userEvent.setup();
     const calls = mockApi({

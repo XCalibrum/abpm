@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import json
 import logging
 from typing import Any, Literal
 from urllib.parse import unquote_plus
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +30,7 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import require, resource_guard
-from modules.triggers import oauth_server, service, soap
+from modules.triggers import inbound, oauth_server, service, soap
 from modules.triggers.models import TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
 
@@ -115,7 +116,7 @@ async def create_service(
     body: TriggerIn, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     await access.ensure_usable(
-        s, p, Credential, [body.config.get("credential_id")], "config.credential_id"
+        s, p, Credential, service.credential_ids(body.config), "config.credential_id"
     )
     svc, token = await service.create(
         s,
@@ -268,9 +269,9 @@ async def update_service(
         s,
         p,
         Credential,
-        [body.config.get("credential_id")],
+        service.credential_ids(body.config),
         "config.credential_id",
-        [current.config.get("credential_id")],
+        service.credential_ids(current.config),
     )
     svc = await service.update_service(
         s,
@@ -377,7 +378,8 @@ async def send_test_event(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Testowe zdarzenie wpisane ręcznie: przechodzi tę samą drogę co prawdziwy webhook (limit rozmiaru i częstości,
-    zapis, idempotencja, start procesów), a uwierzytelnianie zastępuje uprawnienie do usług wyzwalających."""
+    rozbicie paczki, zapis, idempotencja, start procesów), a uwierzytelnianie i podpis zastępuje uprawnienie do usług
+    wyzwalających."""
     svc = await service.get(s, service_id)
     if svc.kind not in service.TOKEN_KINDS:
         raise DomainError(
@@ -389,11 +391,11 @@ async def send_test_event(
         raise DomainError("triggers.too_large", "Zbyt duży ładunek.", status_code=413)
     if not _limiter.allow(svc.id):
         raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    config = dict(svc.config)
     await s.close()
-    event_id, fresh = await get_container(request).triggers.receive(
-        service_id, body.payload, body.idempotency_key or None
+    return await get_container(request).triggers.deliver(
+        service_id, config, body.payload, body.idempotency_key or None
     )
-    return {"event_id": event_id, "duplicate": not fresh}
 
 
 @router.get("/{service_id}/events")
@@ -579,10 +581,50 @@ async def _authorize(request: Request, s: AsyncSession, svc: TriggerService) -> 
             ) from exc
 
 
+@public.get("/hooks/{token}")
+async def verify_webhook(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> Response:
+    """Potwierdzenie adresu przez dostawcę zdarzeń: sprawdza wskazany parametr i odsyła drugi jako zwykły tekst.
+    Działa tylko, gdy usługa ma włączone potwierdzanie adresu."""
+    svc = await service.find_by_token(s, token)
+    verify = svc.config.get("verify") if svc is not None else None
+    if svc is None or not verify:
+        raise NotFound("odbiornik", "-")
+    if not _limiter.allow(svc.id):
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    query = request.query_params
+    expected = verify.get("token", "")
+    if expected and not hmac.compare_digest(
+        query.get(verify["token_param"], "").encode(), expected.encode()
+    ):
+        await _rejected(request, svc.id, "Potwierdzenie adresu: zła wartość do sprawdzenia.")
+        raise DomainError("triggers.verify_failed", "Brak autoryzacji.", status_code=403)
+    challenge = query.get(verify["challenge_param"])
+    if challenge is None:
+        raise DomainError("triggers.no_challenge", "Brak parametru do odesłania.", status_code=400)
+    return PlainTextResponse(challenge[:2000], headers={"X-Content-Type-Options": "nosniff"})
+
+
+async def _check_signature(request: Request, svc: TriggerService, body: bytes) -> None:
+    signature = svc.config.get("signature")
+    if not signature:
+        return
+    store = get_container(request).triggers.credential_store
+    if store is None:  # bez sejfu podpisu nie da się sprawdzić, więc żądanie nie przechodzi
+        raise DomainError("triggers.unauthorized", "Brak autoryzacji.", status_code=401)
+    credential = await store.resolve(signature["credential_id"])
+    secret = credential.secret.get("value") or credential.secret.get("token") or ""
+    header = request.headers.get(signature["header"], "")
+    if not inbound.signature_ok(signature, secret, body, header):
+        log.warning("Webhook %s odrzucony: zły podpis", svc.id)
+        raise DomainError("triggers.unauthorized", "Brak autoryzacji.", status_code=401)
+
+
 @public.post("/hooks/{token}", status_code=202)
 async def receive_webhook(
     token: str, request: Request, s: AsyncSession = Depends(db_session)
-) -> dict[str, Any]:
+) -> Response:
     """Publiczny odbiornik: bez logowania, uwierzytelnia sam token w adresie. Zdarzenie jest zapisywane od razu (202),
     proces startuje w tle; ``Idempotency-Key`` (albo ``X-Event-Id``) chroni przed podwójną dostawą."""
     body = await request.body()
@@ -602,6 +644,11 @@ async def receive_webhook(
     except DomainError:
         await _rejected(request, svc.id, "Brak autoryzacji (Bearer).")
         raise
+    try:
+        await _check_signature(request, svc, body)
+    except DomainError as exc:
+        await _rejected(request, svc.id, f"Podpis żądania: {exc.message}")
+        raise
     payload: dict[str, Any] = {}
     if multipart:
         form = await request.form(max_files=service.MAX_SAMPLE_FILES)
@@ -614,12 +661,13 @@ async def receive_webhook(
             data = {"value": body.decode("utf-8", "replace")[: service.MAX_PAYLOAD_TEXT]}
         payload = data if isinstance(data, dict) else {"value": data}
     key = request.headers.get("idempotency-key") or request.headers.get("x-event-id")
-    svc_id = svc.id
+    svc_id, config = svc.id, dict(svc.config)
     await s.close()
-    event_id, fresh = await get_container(request).triggers.receive(
-        svc_id, payload, (key or None) and key[:200]
+    result = await get_container(request).triggers.deliver(
+        svc_id, config, payload, (key or None) and key[:200]
     )
-    return {"event_id": event_id, "duplicate": not fresh}
+    status = config.get("response_status", inbound.DEFAULT_STATUS)
+    return Response(status_code=204) if status == 204 else JSONResponse(result, status_code=status)
 
 
 async def _rejected(

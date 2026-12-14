@@ -34,7 +34,7 @@ from modules.engine import Engine
 from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import TokenCache, kafka_security_options
-from modules.triggers import cron
+from modules.triggers import cron, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
 
@@ -154,7 +154,16 @@ BROKER_CREDENTIALS = ("basic", "bearer", "oauth2_client_credentials", "oauth2_jw
 
 
 async def _check_credential(s: AsyncSession, kind: str, config: dict[str, Any]) -> None:
-    """Słuchacz przyjmuje poświadczenie z loginem i hasłem, tokenem albo OAuth2."""
+    """Słuchacz przyjmuje poświadczenie z loginem i hasłem, tokenem albo OAuth2, a podpis webhooka klucz API
+    albo token."""
+    if signature := config.get("signature"):
+        cred = await credentials.get(s, signature["credential_id"])
+        if cred.kind not in inbound.SIGNATURE_CREDENTIALS:
+            raise DomainError(
+                "triggers.credential_kind",
+                "Sekret podpisu trzymaj w poświadczeniu typu klucz API albo token.",
+                status_code=422,
+            )
     if kind not in LISTENERS or not config.get("credential_id"):
         return
     cred = await credentials.get(s, str(config["credential_id"]))
@@ -183,7 +192,8 @@ def _clean_config(kind: str, config: dict[str, Any]) -> dict[str, Any]:
         return _rabbit_config(config)
     if kind == "schedule":
         return _schedule_config(config)
-    return {"auth": clean_auth(config.get("auth"))}
+    extra = inbound.clean(config) if kind == "webhook" else {}
+    return {"auth": clean_auth(config.get("auth")), **extra}
 
 
 def _kafka_config(config: dict[str, Any]) -> dict[str, Any]:
@@ -271,11 +281,19 @@ def _event_name(event_name: str) -> str:
 
 
 async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
-    """Port A06 ``UsageCheck``: usługi Kafka korzystające z poświadczenia."""
-    rows = await s.scalars(select(TriggerService).where(TriggerService.kind.in_(LISTENERS)))
-    return [
-        f"usługa wyzwalająca „{r.name}”" for r in rows if r.config.get("credential_id") == cred_id
-    ]
+    """Port A06 ``UsageCheck``: usługi wyzwalające korzystające z poświadczenia."""
+    rows = await s.scalars(select(TriggerService))
+    return [f"usługa wyzwalająca „{r.name}”" for r in rows if cred_id in credential_ids(r.config)]
+
+
+def credential_ids(config: dict[str, Any]) -> list[str]:
+    """Poświadczenia wskazane w konfiguracji usługi: brokera i podpisu webhooka."""
+    signature = config.get("signature")
+    found = (
+        config.get("credential_id"),
+        signature.get("credential_id") if isinstance(signature, dict) else None,
+    )
+    return [str(x) for x in found if x]
 
 
 async def _check_name(s: AsyncSession, name: str, except_id: str | None = None) -> None:
@@ -665,7 +683,9 @@ async def sample_for_event(
     for svc in rows:
         payload = sample_payload(svc.config.get("sample"))
         if payload is not None:
-            return payload
+            # webhook rozbijający paczkę daje procesowi pojedynczy element, nie całe żądanie
+            items = inbound.split_items(payload, svc.config.get("split", ""))
+            return items[0] if items else payload
     if not rows:
         return None
     last = await s.scalar(
@@ -957,6 +977,39 @@ class Triggers:
         if fresh:
             self.dispatch_soon(event_id)
         return event_id, fresh
+
+    async def deliver(
+        self,
+        svc_id: str,
+        config: dict[str, Any],
+        payload: dict[str, Any],
+        header_key: str | None,
+    ) -> dict[str, Any]:
+        """Żądanie webhooka (albo testowe) jako zdarzenia: jedno, a przy włączonym rozbiciu po jednym na element
+        listy. Klucz duplikatu bierze się z pola ładunku, w drugiej kolejności z nagłówka."""
+        split = str(config.get("split") or "")
+        items = inbound.split_items(payload, split)
+        if len(items) > inbound.MAX_ITEMS:
+            raise DomainError(
+                "triggers.too_large", "Zbyt wiele elementów w paczce.", status_code=413
+            )
+        if not items:
+            # nadawca dostaje potwierdzenie, żeby nie ponawiał bez końca, a ślad zostaje w dzienniku
+            await self.record_rejected(svc_id, f"Brak elementów w polu „{split}”.", payload)
+            return {"event_id": None, "duplicate": False, "events": 0}
+        results = []
+        for n, item in enumerate(items):
+            key = inbound.field_key(item, config["dedupe"]) if config.get("dedupe") else None
+            if key is None and header_key:
+                key = f"{header_key}:{n}" if split else header_key
+            results.append(await self.receive(svc_id, item, key and key[:200]))
+        out: dict[str, Any] = {
+            "event_id": results[0][0],
+            "duplicate": not any(fresh for _, fresh in results),
+        }
+        if split:
+            out["events"] = len(results)
+        return out
 
     async def dispatch(self, event_id: str) -> None:
         """Uruchamia procesy nasłuchujące tego zdarzenia; błąd jednego nie blokuje pozostałych, a ponowienie

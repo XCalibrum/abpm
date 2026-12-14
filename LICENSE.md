@@ -13,7 +13,7 @@ XBPM jest udostępniany na dwóch licencjach (dual licensing):
    Firma może przez 30 dni bezpłatnie ocenić XBPM przed zgłoszeniem.
    **Wyjątek bezpłatny:** freelancer lub jednoosobowa firma używająca XBPM wyłącznie dla siebie korzysta bezpłatnie,
    zob. § 3 Licencji Komercyjnej. Jeżeli sprzedaje efekty pracy wykonanej z XBPM, świadczy usługi oparte na XBPM
-   albo udostępnia XBPM klientom, obowiązuje opłata 1 000 EUR rocznie.
+   albo udostępnia XBPM klientom, obowiązuje opłata 120 EUR rocznie.
 
 XBPM is dual licensed: free for noncommercial use under PolyForm Noncommercial 1.0.0 (below),
 commercial use requires the XBPM Commercial License (register at https://xbpm.pl).

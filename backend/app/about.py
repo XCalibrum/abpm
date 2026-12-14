@@ -20,6 +20,6 @@ def about() -> dict[str, Any]:
         "licensor": LICENSOR,
         "license": "LicenseRef-ABPM",
         "noncommercial": "PolyForm Noncommercial 1.0.0",
-        "commercial_price_eur_year": 1000,
+        "commercial_price_eur_year": 120,
         "portal_url": PORTAL_URL,
     }

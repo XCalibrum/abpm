@@ -73,7 +73,7 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 5. Opłata licencyjna i faktury
 
-1. Opłata licencyjna wynosi **1 000 EUR netto za każdy Okres Licencji** dla Licencjobiorcy wraz ze wskazanymi
+1. Opłata licencyjna wynosi **120 EUR netto za każdy Okres Licencji** dla Licencjobiorcy wraz ze wskazanymi
    Podmiotami Powiązanymi.
 2. Do opłaty dolicza się podatek VAT według przepisów obowiązujących w dniu wystawienia faktury. Dla
    przedsiębiorców z innych państw UE posiadających ważny numer VAT-UE stosuje się mechanizm odwrotnego obciążenia.

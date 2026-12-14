@@ -45,12 +45,12 @@ const models = (runtime: string, items: unknown[], problem: string | null = null
 describe("Ustawienia", () => {
   it("O programie w zakładce System: wersja, właściciel praw i warunki licencji, bez linku przed startem portalu", async () => {
     api({
-      "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm Noncommercial 1.0.0", commercial_price_eur_year: 1000, portal_url: "" } }),
+      "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm Noncommercial 1.0.0", commercial_price_eur_year: 120, portal_url: "" } }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
     const card = await screen.findByRole("region", { name: "O programie" });
     expect(card).toHaveTextContent("XBPM 0.1.0, właściciel praw: Calibrum Sp. z o.o.");
-    expect(card).toHaveTextContent("1000 EUR netto rocznie");
+    expect(card).toHaveTextContent("120 EUR netto rocznie");
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -58,7 +58,7 @@ describe("Ustawienia", () => {
     const user = userEvent.setup();
     const posted: string[] = [];
     api({
-      "GET /about": () => ({ json: { version: "0.0.5", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 1000, portal_url: "", history: [{ version: "0.0.5", date: "2026-12-09", pl: "Poprawki poczty", en: "Mail fixes" }] } }),
+      "GET /about": () => ({ json: { version: "0.0.5", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 120, portal_url: "", history: [{ version: "0.0.5", date: "2026-12-09", pl: "Poprawki poczty", en: "Mail fixes" }] } }),
       "GET /update": () => ({ json: { current: "0.0.5", latest: "0.0.6", available: true, source_install: true, changes: [{ version: "0.0.6", date: "2026-12-10", pl: "Wersjonowanie", en: "Versioning" }] } }),
       "POST /update": () => (posted.push("x"), { json: { from: "0.0.5", to: "0.0.6", files: 3, restart_required: true } }),
     });

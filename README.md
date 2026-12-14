@@ -10,7 +10,7 @@ i układania ich w procesy z udziałem ludzi.
 - **Bezpłatnie** do użytku niekomercyjnego (PolyForm Noncommercial 1.0.0): osoby prywatne, szkoły, uczelnie,
   fundacje i administracja.
 - **Bezpłatnie** dla freelancera lub jednoosobowej firmy, która używa XBPM wyłącznie dla siebie.
-- **1 000 EUR netto rocznie** za użytek komercyjny, bez limitu instalacji i użytkowników. Firma może przez
+- **120 EUR netto rocznie** za użytek komercyjny, bez limitu instalacji i użytkowników. Firma może przez
   30 dni oceniać XBPM bezpłatnie.
 
 Wiążące warunki: [`LICENSE.md`](LICENSE.md) i [Licencja Komercyjna](docs/wydanie/LICENCJA-KOMERCYJNA.md).
@@ -80,7 +80,7 @@ custom objects, dashboard pages, a chat that can build solutions for you, and an
 
 - Free for noncommercial use (PolyForm Noncommercial 1.0.0).
 - Free for a freelancer or a one-person company using XBPM only for itself.
-- EUR 1,000 net per year for commercial use, unlimited installations and users, 30-day free evaluation.
+- EUR 120 net per year for commercial use, unlimited installations and users, 30-day free evaluation.
 
 See [`LICENSE.md`](LICENSE.md). The Polish [Commercial License](docs/wydanie/LICENCJA-KOMERCYJNA.md) is binding.
 Rights owner: Calibrum Sp. z o.o. The code is source-available.

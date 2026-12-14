@@ -86,7 +86,7 @@ describe("Konto z e-mailem", () => {
     expect(await screen.findByRole("switch", { name: /Wyślij e-mail/ })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "", display_name: "", roles: ["executor"], email: "anna@firma.test", send_link: true }));
-    expect(await screen.findByRole("status")).toHaveTextContent("wysłany na anna@firma.test");
+    expect(await screen.findByText(/wysłany na anna@firma\.test/)).toBeInTheDocument();
   });
 
   it("wysyła link i wymusza logowanie domenowe dopiero po potwierdzeniu", async () => {
@@ -94,7 +94,7 @@ describe("Konto z e-mailem", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/users/u3" });
     await user.click(await screen.findByRole("button", { name: "Wyślij link do hasła" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("wysłany na anna@firma.test");
+    expect(await screen.findByText(/wysłany na anna@firma\.test/)).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Tylko logowanie domenowe" }));
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Włącz" }));

@@ -148,6 +148,37 @@ async def test_skill_mcp_server_is_available_during_run(client, container, fake_
     assert "mcp__browser" in allowed
 
 
+async def test_external_mcp_config_is_ready_before_grant_locks_database(
+    client, container, fake_cli, monkeypatch
+):
+    """Poświadczenie serwera MCP zapisuje audyt we własnej sesji. Po ``issue`` (flush) SQLite czekałby 30 s i padł."""
+    from modules import mcp_gateway
+
+    monkeypatch.setattr(external.discover_stdio, "__defaults__", (2.0,))
+    server = await client.post(
+        "/api/mcp/servers",
+        json={"name": "Git", "transport": "stdio", "command": sys.executable, "args": [str(FAKE)]},
+    )
+    skill = await client.post(
+        "/api/skills", json={"name": "Repo", "mcp_servers": [server.json()["id"]]}
+    )
+    agent = await _agent(client, skills=[skill.json()["id"]])
+    order: list[str] = []
+    for name in ("client_config", "issue"):
+        original = getattr(mcp_gateway, name)
+
+        def wrap(*args, _name=name, _original=original, **kwargs):
+            order.append(_name)
+            return _original(*args, **kwargs)
+
+        monkeypatch.setattr(mcp_gateway, name, wrap)
+
+    run = await _run(client, fake_cli, agent)
+
+    assert run["status"] == "succeeded"
+    assert order == ["client_config", "issue"]
+
+
 async def test_failed_run_has_human_error_without_secrets(client, fake_cli):
     agent = await _agent(client)
     run = await _run(client, fake_cli, agent, "FAIL proszę")

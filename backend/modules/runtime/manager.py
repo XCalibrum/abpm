@@ -666,6 +666,18 @@ class RunManager:
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
         for run_tools in self.run_tool_providers:
             mcp_builtins += [n for n in await run_tools(s, run) if n not in mcp_builtins]
+        # serwery zewnętrzne przed przepustką: pobranie poświadczenia zapisuje audyt we własnej sesji, a przepustka
+        # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
+        mcp_refs = await agents.effective_mcp_servers(s, spec)
+        external: list[tuple[str, dict[str, Any], list[str] | None]] = []
+        if mcp_refs:
+            rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
+            for ref in mcp_refs:
+                server = rows.get(ref.server_id)
+                if server is None:
+                    continue
+                config_entry = await mcp_gateway.client_config(server, gateway=self.services)
+                external.append((server_key(server.name), config_entry, ref.tools))
         token = await mcp_gateway.issue(
             s,
             tools=[t.ref for t in tools],
@@ -685,20 +697,9 @@ class RunManager:
             }
             allowed += [f"mcp__{ABPM_SERVER}__{t.name}" for t in tools]
             allowed += [f"mcp__{ABPM_SERVER}__{n}" for n in mcp_builtins]
-        mcp_refs = await agents.effective_mcp_servers(s, spec)
-        if mcp_refs:
-            rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
-            for ref in mcp_refs:
-                server = rows.get(ref.server_id)
-                if server is None:
-                    continue
-                key = server_key(server.name)
-                servers[key] = await mcp_gateway.client_config(server, gateway=self.services)
-                allowed += (
-                    [f"mcp__{key}__{t}" for t in ref.tools]
-                    if ref.tools is not None
-                    else [f"mcp__{key}"]
-                )
+        for key, config_entry, only in external:
+            servers[key] = config_entry
+            allowed += [f"mcp__{key}__{t}" for t in only] if only is not None else [f"mcp__{key}"]
         workdir = self.runs_dir / run.workdir
         config = None
         if servers and spec.runtime == COPILOT_RUNTIME:

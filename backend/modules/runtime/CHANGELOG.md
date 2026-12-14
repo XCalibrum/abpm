@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.22.1 (2026-12-14)
+- Agent z serwerem MCP, który wymaga poświadczenia, startuje na SQLite. Konfiguracja serwerów zewnętrznych powstaje przed przepustką, więc audyt użycia poświadczenia nie czeka na blokadę zapisu.
+
 ## 0.22.0 — 2026-12-14
 - `run_tool_providers`: narzędzia MCP zależne od uruchomienia.
 

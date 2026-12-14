@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.12.0 — 2026-12-14
+- Drzewo folderów `forms`, `Shared` w publicznym API modułu.
+
 ## 0.11.0 (2026-12-13)
 - Limit nieudanych logowań z jednego adresu IP (50 w 10 min, potem 429) obok blokady konta.
 - `ABPM_ENV=prod` zawsze z logowaniem (`ABPM_AUTH_ENABLED=false` w produkcji zatrzymuje start). Pierwsze uruchomienie z logowaniem: konto `admin` dostaje hasło z `ABPM_ADMIN_PASSWORD` albo losowe w pliku `<data_dir>/initial-admin-password.txt` (`app/first_admin.py`).

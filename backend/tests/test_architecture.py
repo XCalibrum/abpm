@@ -135,6 +135,7 @@ AUDITED_TABLES = {
     "credentials",
     "object_defs",
     "pages",
+    "form_templates",
     "trigger_services",
     "folders",
 }

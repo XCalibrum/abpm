@@ -59,6 +59,7 @@ LINKS = {
     "object": "/config/objects/{}",
     "trigger": "/config/triggers/{}",
     "page": "/pages/{}",
+    "form_template": "/forms/{}",
     "mcp": "/config/mcp/{}",
 }
 

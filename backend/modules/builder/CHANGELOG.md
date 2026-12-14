@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.44.0 — 2026-12-14
+- Narzędzia do biblioteki formularzy (`builder_*_form_template`) i `builder_get_schema(form_template)`.
+
 ## 0.43.0 — 2026-12-14
 - `builder_get_schema(process)`: zadanie manualne w torze agenta (asystent zadania).
 

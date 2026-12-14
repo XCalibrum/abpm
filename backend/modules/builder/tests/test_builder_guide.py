@@ -294,6 +294,24 @@ async def test_objects_records_pages_cycle(client, container):
     assert await _items(client, h) == []
 
 
+async def test_form_template_cycle(client, container):
+    await client.get("/api/agents")
+    h, _ = await _run(container)
+    form = {"sections": [{"fields": [{"label": "Klient", "type": "text"}]}]}
+    made = await _ok(
+        client,
+        h,
+        "builder_create_form_template",
+        spec={"name": "Zakup", "form": form, "values": {"klient": "Atrapa"}},
+    )
+    assert made["link"] == f"/forms/{made['id']}"
+    assert [i["type"] for i in await _items(client, h)] == ["form_template"]
+    listed = await _ok(client, h, "builder_list_form_templates")
+    assert listed["items"][0]["filled"] == 1
+    await _ok(client, h, "builder_delete_form_template", id=made["id"])
+    assert await _items(client, h) == []
+
+
 async def test_write_quota_still_applies(client, container):
     await client.get("/api/agents")
     h, _ = await _run(container)

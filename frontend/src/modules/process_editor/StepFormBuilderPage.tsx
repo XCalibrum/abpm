@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Sparkles, Trash2 } from "lucide-react";
+import { FileText, Sparkles, Trash2 } from "lucide-react";
 import { Alert, Button, Card, ChoiceField, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
@@ -13,6 +14,23 @@ import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishField
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
 import { useProcess } from "./useProcess";
+
+/** Dokłada sekcje drugiego formularza, bez pól, które krok już ma (ten sam klucz i rodzaj). */
+function appendSections(form: Form, extra: Form): Form {
+  const own = new Map(allFields(form).map((f) => [f.key, f.type]));
+  const sections = extra.sections.flatMap((section) => {
+    const fields = section.fields
+      .filter((f) => own.get(f.key) !== f.type)
+      .map((f) => {
+        let key = f.key;
+        for (let n = 2; own.has(key); n += 1) key = `${f.key}_${n}`;
+        own.set(key, f.type);
+        return { ...f, key };
+      });
+    return fields.length ? [{ ...section, fields }] : [];
+  });
+  return { ...form, sections: [...form.sections, ...sections] };
+}
 
 function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; step: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[] }) {
   const sourcePicker = useFormSourcePicker();
@@ -36,6 +54,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
+  const [library, setLibrary] = useState(false);
   const found = problems(form);
   // odrzucenie można wyłączyć tylko w widoku tylko do odczytu
   const canReject = !form.read_only || allowReject;
@@ -51,6 +70,18 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       setSuggestError(humanMessage(e));
     } finally {
       setSuggesting(false);
+    }
+  };
+
+  /** Pola z biblioteki dochodzą jako kolejne sekcje (kopia, bez powiązania z szablonem). */
+  const insert = async (templateId: string) => {
+    setLibrary(false);
+    setSuggestError(null);
+    try {
+      const { form: picked } = await api<Template>(`/form-templates/${templateId}`);
+      setForm((current) => (allFields(current).length === 0 ? formOf(picked) : appendSections(current, formOf(picked))));
+    } catch (e) {
+      setSuggestError(humanMessage(e));
     }
   };
 
@@ -95,6 +126,12 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
               {t("process.form.suggest")}
             </Button>
           )}
+          {manual && (
+            <Button onClick={() => setLibrary(true)}>
+              <FileText size={14} aria-hidden />
+              {t("forms_lib.from_library")}
+            </Button>
+          )}
           <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
           </Button>
@@ -136,6 +173,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       </Card>
       {step.kind === "publish" && <PublishFields spec={process.spec} step={step} draft={publishDraft} setDraft={setPublishDraft} />}
       <FormBuilder form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />
+      <TemplatePicker open={library} onOpenChange={setLibrary} onPick={(item) => void insert(item.id)} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.step.delete_title")} message={t("process.step.delete_confirm", { name: step.title })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>
   );

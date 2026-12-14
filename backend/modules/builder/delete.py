@@ -9,7 +9,17 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import agents, identity, mcp_gateway, objects, pages, processes, services, triggers
+from modules import (
+    agents,
+    form_library,
+    identity,
+    mcp_gateway,
+    objects,
+    pages,
+    processes,
+    services,
+    triggers,
+)
 from modules.builder import session
 from modules.builder.dependents import ensure_unused
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
@@ -25,6 +35,7 @@ DELETE_TOOLS = (
     "builder_delete_record",
     "builder_delete_view",
     "builder_delete_page",
+    "builder_delete_form_template",
     "builder_delete_trigger",
 )
 
@@ -191,6 +202,14 @@ def delete_tools(
 
         return await remove(grant, P.OBJECT_MANAGE, "page", item_id, work)
 
+    async def delete_form_template(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        item_id = _str(args, "id")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            await form_library.delete(s, actor, item_id)
+
+        return await remove(grant, P.PROCESS_MANAGE, "form_template", item_id, work)
+
     async def delete_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         item_id = _str(args, "id")
 
@@ -249,6 +268,12 @@ def delete_tools(
                 delete_view,
             ),
             tool("builder_delete_page", "Usuwa stronę." + rule, {"id": text}, delete_page),
+            tool(
+                "builder_delete_form_template",
+                "Usuwa szablon formularza." + rule,
+                {"id": text},
+                delete_form_template,
+            ),
             tool(
                 "builder_delete_trigger",
                 "Usuwa usługę wyzwalającą razem z jej zdarzeniami. Odmawia, gdy proces startuje z jej zdarzenia."

@@ -1,0 +1,15 @@
+{
+  "id": "A29",
+  "name": "form_library",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "encja `FormTemplate` (Owned, widoczność, folder `forms`): formularz (tylko pola wypełniane przez człowieka) i jego dane",
+    "`TemplateSpec`, `STORABLE`, `create`, `update`, `get`, `search` (z `fits` = dopasowanie do formularza zadania), `delete`, `to_dict`",
+    "API: GET/POST /api/form-templates, GET/PUT/DELETE /api/form-templates/{id}, PATCH …/meta (każdy zalogowany, zmiany tylko autor i administrator)"
+  ],
+  "requires": ["A03", "A04", "A20", "core (db, errors, text)"],
+  "api_requires": ["A03 (deps: current_user)"],
+  "tests": "pytest modules/form_library"
+}

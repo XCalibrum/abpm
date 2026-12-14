@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.errors import DomainError
-from modules import agents, forms, objects, pages, processes, services
+from modules import agents, form_library, forms, objects, pages, processes, services
 
 #: opis wyrażenia filtra rekordów (kroki procesu, komponenty stron, builder_query_records)
 FILTER_TREE = (
@@ -16,7 +16,17 @@ FILTER_TREE = (
     'Stara płaska lista z "group" (ta sama liczba > 0 to LUB) też jest przyjmowana.'
 )
 
-SCHEMA_KINDS = ("agent", "process", "form", "service_operation", "object", "page", "mcp", "repair")
+SCHEMA_KINDS = (
+    "agent",
+    "process",
+    "form",
+    "form_template",
+    "service_operation",
+    "object",
+    "page",
+    "mcp",
+    "repair",
+)
 
 _EXAMPLES: dict[str, dict[str, Any]] = {
     "agent": {
@@ -369,6 +379,8 @@ def schema_for(kind: str) -> dict[str, Any]:
         model = forms.Form
     elif kind == "object":
         model = objects.ObjectSpec
+    elif kind == "form_template":
+        model = form_library.TemplateSpec
     elif kind == "page":
         model = pages.PageSpec
     elif kind == "service_operation":

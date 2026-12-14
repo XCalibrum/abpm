@@ -14,6 +14,7 @@ import modules.chat
 import modules.credentials
 import modules.engine
 import modules.files
+import modules.form_library
 import modules.forms
 import modules.human
 import modules.identity
@@ -53,4 +54,5 @@ REGISTERED = (
     modules.repair,
     modules.sources,
     modules.mail,
+    modules.form_library,
 )

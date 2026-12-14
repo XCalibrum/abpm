@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.18.0 — 2026-12-14
+- Menu „Praca”: pozycja „Formularze”.
+
 ## 0.17.1 (2026-12-14)
 - Ośmiornica zapisu pokazuje konkretny komentarz operacji („Przeczytano", „Ponowne połączenie wyzwalaczy", „Otworzono rozmowę", „Zapisano szkic") zamiast ogólnego „Zapisane!", gdy cała partia żądań niesie jedną notkę i18n.
 

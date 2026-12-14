@@ -15,6 +15,8 @@ import { LiveDetailPage } from "@/modules/live";
 import { ActivityPage, ResultPage, ResultsPage, RunPage, RunsPage, RunStartPage, TasksPage } from "@/modules/runs";
 import { ProcessHistoryPage, ProcessPublishPage, ProcessVersionPreviewPage } from "@/modules/process_editor/VersionPages";
 import { StepFormPage } from "@/modules/process_editor/StepFormPage";
+import { TemplatePage } from "@/modules/form_library/TemplatePage";
+import { TemplatesPage } from "@/modules/form_library/TemplatesPage";
 import { StepFormBuilderPage } from "@/modules/process_editor/StepFormBuilderPage";
 import { CredentialFormPage, CredentialsPage } from "@/modules/services/CredentialsPage";
 import { McpImportPage } from "@/modules/services/McpImportPage";
@@ -121,6 +123,11 @@ export function App() {
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />
           <Route path="account/password" element={<PasswordPage />} />
+          <Route path="forms" element={<TemplatesPage />} />
+          <Route path="forms/new" element={<TemplatePage />} />
+          <Route path="forms/:templateId" element={<TemplatePage />} />
+          <Route path="forms/folders/new" element={<FolderFormPage base="/forms" scope="forms" titleKey="nav.forms" />} />
+          <Route path="forms/folders/:folderId" element={<FolderFormPage base="/forms" scope="forms" titleKey="nav.forms" />} />
           <Route path="pages" element={<PagesPage />} />
           <Route path="pages/:pageId" element={<PageViewPage />} />
           <Route path="config/pages" element={<PagesPage config />} />

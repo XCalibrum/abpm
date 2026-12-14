@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, ClipboardCheck, Database, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, ClipboardCheck, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -15,7 +15,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Menu: System (Procesy, Agenci) · Praca (Zadania, Strony) · Monitoring (Przebiegi, Dziennik na żywo) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
+/** Menu: System (Procesy, Agenci) · Praca (Zadania, Formularze, Strony) · Monitoring (Przebiegi, Dziennik na żywo) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: "nav.group.system",
@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: "nav.group.work",
     items: [
       { to: "/tasks", labelKey: "nav.tasks", icon: ClipboardCheck },
+      { to: "/forms", labelKey: "nav.forms", icon: FileText },
       { to: "/pages", labelKey: "nav.pages", icon: LayoutDashboard },
     ],
   },

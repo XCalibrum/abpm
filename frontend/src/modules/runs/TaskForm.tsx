@@ -2,6 +2,7 @@
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { Button, FormErrorSummary, TextArea } from "@/modules/design_system";
+import { TemplateBar } from "@/modules/form_library";
 import { FormFill, toPayload, withPrefill, type Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -111,6 +112,14 @@ function PlainTaskForm({ task, onDone }: { task: HumanTask; onDone: () => void }
       >
         {task.body && <Markdown text={task.body} />}
         <TaskAssistant draft={draft} />
+        <TemplateBar
+          form={task.form}
+          values={values}
+          onApply={(next) => {
+            draft.saveValues(values, next);
+            setValues(next);
+          }}
+        />
         <FormFill
           form={task.form}
           values={values}

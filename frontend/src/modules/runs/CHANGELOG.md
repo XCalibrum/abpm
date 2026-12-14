@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.27.0 — 2026-12-14
+- Zadanie manualne: mały pasek „Szablon” (wypełnij z szablonu z cofnięciem, zapisz dane jako szablon).
+
 ## 0.26.1 — 2026-12-14
 - Ośmiornica zapisu wie, co zrobiła: „Przeczytano" przy oznaczaniu wyniku i „Zapisano szkic" przy szkicu zadania zamiast ogólnego „Zapisane!".
 

@@ -785,6 +785,7 @@ class FolderIn(BaseModel):
         "triggers",
         "objects",
         "pages",
+        "forms",
     ]
     parent_id: str | None = Field(default=None, max_length=36)
 

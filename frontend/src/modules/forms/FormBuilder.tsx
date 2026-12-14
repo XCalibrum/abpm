@@ -475,7 +475,10 @@ export function FormBuilder({
   extra,
   object,
   record,
+  allowed,
 }: {
+  /** tylko te rodzaje pól w palecie (np. szablon formularza) */
+  allowed?: FieldType[];
   /** pola obiektu: ta sama paleta i płótno, bez źródeł i ustawień zadania */
   record?: RecordMode;
   form: Form;
@@ -500,7 +503,8 @@ export function FormBuilder({
   const [savedKeys] = useState(() => new Map(form.sections.flatMap((sec) => sec.fields).map((f) => [f.key, new Set(f.options.map((o) => o.key).filter(Boolean))])));
   // pole, w którym ktoś opisuje dla AI, jak ma wyglądać: wtedy bez „Stałej wartości” (wzajemnie się wykluczają)
   const [describing, setDescribing] = useState<string | null>(null);
-  const groups = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => (type !== "object" || !!object) && (type !== "record" || purpose === "params")) }));
+  const offered = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => (type !== "object" || !!object) && (type !== "record" || purpose === "params")) }));
+  const groups = allowed ? offered.map((g) => ({ ...g, types: g.types.filter((type) => allowed.includes(type)) })).filter((g) => g.types.length > 0 || g.id === "layout") : offered;
   const [deletingSection, setDeletingSection] = useState<number | null>(null);
   const [preview, setPreview] = useState<Values>(() => initialValues(form));
   const editing = sel?.kind === "field" && form.sections[sel.pos.s]?.fields[sel.pos.f] ? { pos: sel.pos, field: form.sections[sel.pos.s]!.fields[sel.pos.f]! } : null;

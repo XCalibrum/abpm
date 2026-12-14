@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.44.0 — 2026-12-14
+- Kreator zadania manualnego: „Z formularzy” dokłada pola z biblioteki (bez tych, które krok już ma).
+
 ## 0.43.0 — 2026-12-14
 - Zadanie manualne w torze agenta (asystent): przeciągnięcie, menu „+”, wybór w kroku, oznaczenie na kanwie.
 

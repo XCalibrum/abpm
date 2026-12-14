@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.27.0 — 2026-12-14
+- `FormBuilder` z `allowed`: paleta tylko ze wskazanymi rodzajami pól.
+
 ## 0.26.0 — 2026-12-08
 - Pola wielowierszowe w edytorze WYSIWYG także przy wypełnianiu formularza (`FormFill` bez właściwości `rich`).
 

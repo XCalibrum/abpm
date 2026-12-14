@@ -1,0 +1,14 @@
+{
+  "id": "F18",
+  "name": "form_library",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "TemplatesPage (/forms, foldery i widoczność), TemplatePage (dane i pola szablonu)",
+    "TemplateBar (wybór i zapis szablonu przy zadaniu manualnym), TemplatePicker (okno z szukaniem i stronami)",
+    "applyTemplate, templateValues, fitsOf"
+  ],
+  "requires": ["design_system", "forms", "A29 (API)"],
+  "tests": "vitest run src/modules/form_library"
+}

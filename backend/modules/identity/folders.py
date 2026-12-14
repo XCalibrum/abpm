@@ -55,6 +55,7 @@ SCOPES = (
     "triggers",
     "objects",
     "pages",
+    "forms",
 )
 
 

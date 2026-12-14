@@ -53,7 +53,7 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Leady");
     await user.type(screen.getByLabelText(/Zdarzenie/), "lead");
-    await user.click(screen.getByText("Ustawienia dostawcy zdarzeń"));
+    await user.click(screen.getByText("Zaawansowane"));
     await user.type(screen.getByLabelText("Parametr do odesłania"), "hub.challenge");
     await user.type(screen.getByLabelText("Parametr do sprawdzenia"), "hub.verify_token");
     await user.type(screen.getByLabelText("Oczekiwana wartość"), "moje");

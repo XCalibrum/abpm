@@ -936,7 +936,7 @@ const PL: Record<string, string> = {
   "trigger.auth.scopes": "Wymagane scope (po spacji)",
   "trigger.auth.check": "Sprawdź IdP",
   "trigger.auth.checked": "Połączono z IdP, liczba kluczy: {count}",
-  "trigger.webhook.options": "Ustawienia dostawcy zdarzeń",
+  "trigger.webhook.options": "Zaawansowane",
   "trigger.webhook.verify": "Potwierdzenie adresu (GET)",
   "trigger.webhook.challenge_param": "Parametr do odesłania",
   "trigger.webhook.token_param": "Parametr do sprawdzenia",

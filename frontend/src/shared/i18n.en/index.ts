@@ -927,7 +927,7 @@ export const EN: Record<string, string> = {
   "trigger.auth.scopes": "Required scopes (space-separated)",
   "trigger.auth.check": "Check IdP",
   "trigger.auth.checked": "Connected to IdP, key count: {count}",
-  "trigger.webhook.options": "Event provider settings",
+  "trigger.webhook.options": "Advanced",
   "trigger.webhook.verify": "Address verification (GET)",
   "trigger.webhook.challenge_param": "Parameter to echo",
   "trigger.webhook.token_param": "Parameter to check",

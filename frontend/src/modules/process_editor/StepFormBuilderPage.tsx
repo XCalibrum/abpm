@@ -5,6 +5,7 @@ import { FileText, Sparkles, Trash2 } from "lucide-react";
 import { Alert, Button, Card, ChoiceField, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
 import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
+import { useAccess } from "@/modules/shell";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -36,6 +37,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const sourcePicker = useFormSourcePicker();
   const t = useT();
   const navigate = useNavigate();
+  const { allows } = useAccess();
   const back = `/processes/${process.id}`;
   const [form, setForm] = useState<Form>(() => formOf(step.form));
   // ustawienia kroku są nad formularzem: kliknięcie kroku na kanwie otwiera od razu formularz
@@ -126,7 +128,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
               {t("process.form.suggest")}
             </Button>
           )}
-          {manual && (
+          {manual && allows("form.use") && (
             <Button onClick={() => setLibrary(true)}>
               <FileText size={14} aria-hidden />
               {t("forms_lib.from_library")}

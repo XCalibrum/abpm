@@ -3,6 +3,7 @@ import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FilterBar, Page, Segmented } from "@/modules/design_system";
+import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { TasksTabs } from "./ResultsPages";
@@ -17,9 +18,10 @@ import type { HumanTask } from "./runsApi";
 function TaskLink({ task }: { task: HumanTask }) {
   const t = useT();
   const meta = repairMeta(task);
+  const { canOpen } = useAccess();
   const toProcess = task.kind === "repair_process" || (task.kind === "repair" && meta?.kind === "start");
   if (toProcess) {
-    return meta?.process_id ? (
+    return meta?.process_id && canOpen(`/processes/${meta.process_id}`) ? (
       <Link to={`/processes/${meta.process_id}`} className="text-xs link">
         {t("task.open_process")}
       </Link>

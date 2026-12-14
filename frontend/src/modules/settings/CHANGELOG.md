@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.15.0 (2026-12-14)
+- „Styl grafik i wykresów” w edytorze WYSIWYG.
+
 ## 0.14.0 (2026-12-08)
 - Poczta: skrzynka loguje się Poświadczeniem wybranym w oknie z szukaniem zamiast własnego loginu i hasła.
 

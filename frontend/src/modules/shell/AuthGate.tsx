@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ProgressIndicator } from "@/modules/design_system";
 import { useCurrentUser } from "./CurrentUser";
+import { ForcedPasswordPage } from "./ForcedPasswordPage";
 import { LoginPage } from "./LoginPage";
 
 /** Ścieżki dostępne bez logowania (formularz publiczny procesu). */
@@ -24,5 +25,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (needsLogin) return <LoginPage />;
     return <ProgressIndicator active blocking />;
   }
+  if (!isPublicPath(pathname) && user?.must_change_password) return <ForcedPasswordPage />;
   return <>{children}</>;
 }

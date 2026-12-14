@@ -3,7 +3,7 @@ import { Brain, Download, ExternalLink, FileText, Network, Wrench, Play, RotateC
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Page } from "@/modules/design_system";
-import { AdvancedOnly } from "@/modules/shell";
+import { AdvancedOnly, useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -100,6 +100,7 @@ function LiveLog({ agentRunId }: { agentRunId: string }) {
 
 /** Widok wyniku `/runs/:runId`: na co czeka proces, wynik z linkami, kolejne kroki z tym, co zrobił agent. */
 export function RunPage() {
+  const { canOpen } = useAccess();
   const t = useT();
   const { runId = "" } = useParams();
   const repairs = useRepairCases({ runId });
@@ -214,9 +215,13 @@ export function RunPage() {
               <p className="truncate text-xs text-muted">{run.source.label ? t(`run.source.${run.source.kind}_label`, { label: run.source.label }) : t(`run.source.${run.source.kind}`)}</p>
             )}
             {run.process_id && run.process_version ? (
-              <Link to={`/processes/${run.process_id}/history`} className="text-xs link">
-                {t("run.process_version", { version: run.process_version })}
-              </Link>
+              canOpen(`/processes/${run.process_id}`) ? (
+                <Link to={`/processes/${run.process_id}/history`} className="text-xs link">
+                  {t("run.process_version", { version: run.process_version })}
+                </Link>
+              ) : (
+                <p className="text-xs text-muted">{t("run.process_version", { version: run.process_version })}</p>
+              )
             ) : null}
           </div>
         </div>

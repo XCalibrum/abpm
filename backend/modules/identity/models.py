@@ -37,6 +37,10 @@ class User(Base):
     failed_logins: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False
     )
+    #: hasło nadane przez administratora: po zalogowaniu nim trzeba ustawić własne
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=sa_false(), nullable=False
+    )
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     #: false = uprawnienia wynikają z ról (szablony); true = administrator ustawił je na koncie (``UserPermission``)
     custom_permissions: Mapped[bool] = mapped_column(
@@ -90,6 +94,10 @@ class AuthSession(Base):
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    #: logowanie domenowe nie używa hasła w XBPM, więc nie wymusza jego zmiany
+    domain: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=sa_false(), nullable=False
+    )
 
 
 class PasswordToken(Base):

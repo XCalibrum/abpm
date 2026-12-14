@@ -18,7 +18,7 @@ FORM_TEMPLATE_TOOLS = (
     "builder_create_form_template",
     "builder_update_form_template",
 )
-PERMISSION = identity.Permission.PROCESS_MANAGE
+PERMISSION = identity.Permission.FORM_USE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
 _SPEC = {
     "type": "object",

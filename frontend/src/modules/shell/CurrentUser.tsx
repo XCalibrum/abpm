@@ -13,6 +13,8 @@ export interface Me {
   auth_enabled: boolean;
   /** `domain` = hasło sprawdza dostawca tożsamości, nie XBPM */
   source?: "local" | "domain";
+  /** hasło nadał administrator: zanim cokolwiek zrobisz, ustaw własne */
+  must_change_password?: boolean;
 }
 
 interface CurrentUserValue {
@@ -20,13 +22,15 @@ interface CurrentUserValue {
   can: (permission: string) => boolean;
   login: (username: string, password: string, domain?: boolean) => Promise<void>;
   logout: () => Promise<void>;
+  /** ponowne pobranie `/me` (np. po wymuszonej zmianie hasła) */
+  refresh: () => Promise<void>;
   /** sesja wygasła w trakcie pracy (pokazuje komunikat nad formularzem logowania) */
   expired: boolean;
   /** trzeba pokazać logowanie (brak sesji / 401) — odróżnia stan od „ciążącego" pierwszego `/me` */
   needsLogin: boolean;
 }
 
-const Ctx = createContext<CurrentUserValue>({ user: null, can: () => false, login: async () => undefined, logout: async () => undefined, expired: false, needsLogin: true });
+const Ctx = createContext<CurrentUserValue>({ user: null, can: () => false, login: async () => undefined, logout: async () => undefined, refresh: async () => undefined, expired: false, needsLogin: true });
 
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
@@ -89,11 +93,13 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     setNeedsLogin(true);
   }, []);
 
+  const refresh = useCallback(async () => setUser(await api<Me>("/me")), []);
+
   const can = (permission: string) => !!user && (user.permissions.includes("*") || user.permissions.includes(permission));
   // Provider tylko dostarcza dane sesji (`user`, `login`, `logout`, `can`, `expired`, `needsLogin`).
   // Decyzja, co renderować (logowanie / ładowanie / aplikacja), należy do `AuthGate` (ADR-001 D9) —
   // dzięki temu `renderApp` w testach komponentowych (bez `<App/>`) renderuje synchronicznie, nie czekając na `/me`.
-  return <Ctx.Provider value={{ user, can, login, logout, expired, needsLogin }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, can, login, logout, refresh, expired, needsLogin }}>{children}</Ctx.Provider>;
 }
 
 export function useCurrentUser(): CurrentUserValue {

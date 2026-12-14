@@ -1,7 +1,7 @@
 {
   "id": "F02",
   "name": "settings",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/settings (układ kart); nowe: status Claude CLI, motyw, widok zaawansowany",
   "provides": ["SettingsPage"],

@@ -42,6 +42,7 @@ def _me(p: Principal, auth_enabled: bool) -> dict[str, Any]:
         "roles": sorted(p.roles),
         "auth_enabled": auth_enabled,
         "source": p.source,
+        "must_change_password": p.must_change_password,
     }
 
 
@@ -134,7 +135,7 @@ async def _domain_login(request: Request, s: AsyncSession, body: LoginIn) -> tup
             data={"username": user.username, "domain": cfg.domain, "role": cfg.default_role},
             ip=client_ip(request),
         )
-    return await sessions.start_session(s, settings, user), user
+    return await sessions.start_session(s, settings, user, domain=True), user
 
 
 @router.post("/auth/login")
@@ -189,6 +190,8 @@ async def login(
         path="/",
     )
     principal = await service.principal_for(s, user)
+    if body.domain:
+        principal = replace(principal, must_change_password=False)
     return {**_me(principal, True), "token": token}
 
 
@@ -554,6 +557,7 @@ async def _user(s: AsyncSession, u: User) -> dict[str, Any]:
         "roles": sorted(principal.roles),
         "permissions": sorted(principal.permissions),
         "custom_permissions": u.custom_permissions,
+        "must_change_password": u.must_change_password,
     }
 
 
@@ -654,6 +658,7 @@ async def create_user(
         await passwords.set_domain_only(s, user, True, p.user_id)
     elif body.password:
         await sessions.set_password(s, user, body.password)
+        user.must_change_password = True
     elif cfg is None:
         temp = await sessions.reset_password(s, user)
     _audit(s, p, "user.create", user, roles=[r.value for r in body.roles])
@@ -766,6 +771,30 @@ async def reset_password(
     _audit(s, p, "user.reset_password", user)
     await s.commit()
     return {"temporary_password": temp}
+
+
+class SetPasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/users/{user_id}/password", status_code=204)
+async def set_user_password(
+    user_id: str,
+    body: SetPasswordIn,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Hasło nadane przez administratora. Po zalogowaniu nim użytkownik musi ustawić własne."""
+    if user_id == p.user_id:
+        raise DomainError(
+            "identity.self_reset", "Własne hasło zmieniasz w profilu.", status_code=400
+        )
+    user = await _get_user(s, user_id)
+    await sessions.set_password(s, user, body.password)
+    user.must_change_password = True
+    await sessions.end_sessions(s, user_id)
+    _audit(s, p, "user.password_set", user)
+    await s.commit()
 
 
 # --- foldery -----------------------------------------------------------------------------------

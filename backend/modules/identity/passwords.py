@@ -152,6 +152,7 @@ async def set_domain_only(s: AsyncSession, user: User, enabled: bool, actor_id: 
     user.auth_source = idp.SOURCE_DOMAIN
     user.auth_domain = domain
     user.password_hash = None
+    user.must_change_password = False
     user.failed_logins = 0
     user.locked_until = None
     await sessions.forget_links(s, user.id)

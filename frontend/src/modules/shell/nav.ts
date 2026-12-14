@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Bot, ClipboardCheck, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
+/** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
+export type Requirement = string | string[];
+
 export interface NavItem {
   to: string;
   labelKey: string;
   icon: LucideIcon;
   /** uprawnienie potrzebne, by pozycja była w menu (brak = każdy zalogowany); serwer i tak pilnuje dostępu */
-  permission?: string;
+  permission?: Requirement;
 }
 
 export interface NavGroup {
@@ -27,16 +30,16 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: "nav.group.work",
     items: [
-      { to: "/tasks", labelKey: "nav.tasks", icon: ClipboardCheck },
-      { to: "/forms", labelKey: "nav.forms", icon: FileText },
+      { to: "/tasks", labelKey: "nav.tasks", icon: ClipboardCheck, permission: "task.work" },
+      { to: "/forms", labelKey: "nav.forms", icon: FileText, permission: "form.use" },
       { to: "/pages", labelKey: "nav.pages", icon: LayoutDashboard },
     ],
   },
   {
     labelKey: "nav.group.monitoring",
     items: [
-      { to: "/runs", labelKey: "nav.runs", icon: Play },
-      { to: "/log", labelKey: "nav.log", icon: Radio },
+      { to: "/runs", labelKey: "nav.runs", icon: Play, permission: ["process.run", "audit.read"] },
+      { to: "/log", labelKey: "nav.log", icon: Radio, permission: ["agent.run", "process.run", "audit.read"] },
     ],
   },
   {
@@ -47,7 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/config/services", labelKey: "nav.services", icon: Plug, permission: "service.manage" },
       { to: "/config/credentials", labelKey: "nav.credentials", icon: KeyRound, permission: "credential.manage" },
       { to: "/config/mcp", labelKey: "nav.mcp", icon: Network, permission: "mcp.manage" },
-      { to: "/config/triggers", labelKey: "nav.triggers", icon: Zap, permission: "process.manage" },
+      { to: "/config/triggers", labelKey: "nav.triggers", icon: Zap, permission: "service.manage" },
       { to: "/config/pages", labelKey: "nav.pages_config", icon: PanelsTopLeft, permission: "object.manage" },
       { to: "/config/objects", labelKey: "nav.objects", icon: Database, permission: "object.manage" },
     ],

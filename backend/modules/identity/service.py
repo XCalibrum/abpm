@@ -35,6 +35,7 @@ class Permission(StrEnum):
     PROCESS_PUBLISH = "process.publish"
     PROCESS_RUN = "process.run"
     TASK_WORK = "task.work"
+    FORM_USE = "form.use"
     SKILL_MANAGE = "skill.manage"
     USER_MANAGE = "user.manage"
     OBJECT_MANAGE = "object.manage"
@@ -52,7 +53,7 @@ class Role(StrEnum):
     ADMINISTRATOR = "administrator"
 
 
-_RUN = {Permission.AGENT_RUN, Permission.PROCESS_RUN, Permission.TASK_WORK}
+_RUN = {Permission.AGENT_RUN, Permission.PROCESS_RUN, Permission.TASK_WORK, Permission.FORM_USE}
 ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     # uruchamia procesy i wykonuje zadania, niczego nie tworzy
     Role.EXECUTOR: frozenset(str(p) for p in _RUN),
@@ -80,13 +81,20 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.CREDENTIAL_MANAGE,
         }
     ),
-    Role.AUDITOR: frozenset(str(p) for p in {Permission.AUDIT_READ, Permission.TASK_WORK}),
+    Role.AUDITOR: frozenset(
+        str(p) for p in {Permission.AUDIT_READ, Permission.TASK_WORK, Permission.FORM_USE}
+    ),
     Role.ADMINISTRATOR: frozenset({"*"}),
 }
 
 #: katalog uprawnień dla UI administratora: grupa → uprawnienia (etykiety PL w frontendzie)
 PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
-    "run": (Permission.AGENT_RUN, Permission.PROCESS_RUN, Permission.TASK_WORK),
+    "run": (
+        Permission.AGENT_RUN,
+        Permission.PROCESS_RUN,
+        Permission.TASK_WORK,
+        Permission.FORM_USE,
+    ),
     "create": (
         Permission.AGENT_MANAGE,
         Permission.SKILL_MANAGE,
@@ -123,6 +131,7 @@ class Principal:
     permissions: frozenset[str] = field(default_factory=frozenset)
     roles: frozenset[str] = field(default_factory=frozenset)
     source: str = "local"
+    must_change_password: bool = False
 
     def can(self, permission: Permission | str) -> bool:
         return "*" in self.permissions or str(permission) in self.permissions
@@ -143,6 +152,7 @@ class Principal:
             is_technical=user.is_technical,
             permissions=permissions,
             source=user.auth_source or "local",
+            must_change_password=user.must_change_password,
         )
 
 

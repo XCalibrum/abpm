@@ -6,9 +6,10 @@ import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { useCurrentUser } from "./CurrentUser";
+import { useAccess } from "./access";
 import { Logo, LogoMark } from "./Logo";
 import { NAV_GROUPS } from "./nav";
+import { NoAccess } from "./NoAccess";
 import { SaveOctopus } from "./SaveOctopus";
 import { UserMenu } from "./UserMenu";
 
@@ -49,7 +50,7 @@ function useOpenTasks(refreshKey: string): { open: number; unread: number } {
 
 export function AppShell() {
   const t = useT();
-  const { user, can } = useCurrentUser();
+  const { allows, canOpen } = useAccess();
   const mainRef = useRef<HTMLElement>(null);
   const navType = useNavigationType();
   const here = useLocation();
@@ -146,13 +147,13 @@ export function AppShell() {
           >
             {wide && <div className={cn("flex h-12 shrink-0 items-center", narrow ? "justify-center" : "px-3")}>{narrow ? <LogoMark size={24} /> : <Logo name={t("app.name")} />}</div>}
             <ul className="flex-1 space-y-1 p-1.5">
-              {NAV_GROUPS.map(({ labelKey, items }, index) => (
+              {NAV_GROUPS.filter((g) => g.items.some((item) => allows(item.permission))).map(({ labelKey, items }, index) => (
                 <li key={labelKey || `group-${index}`} className={cn(index > 0 && "border-t border-border pt-1.5")}>
                   {labelKey && (
                     <h2 className={cn("px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted", narrow && "sr-only")}>{t(labelKey)}</h2>
                   )}
                   <ul className="space-y-0.5">
-                    {items.filter((item) => !item.permission || !user || can(item.permission)).map(({ to, labelKey: itemLabel, icon: Icon }) => (
+                    {items.filter((item) => allows(item.permission)).map(({ to, labelKey: itemLabel, icon: Icon }) => (
                       <li key={to}>
                         <NavLink
                           to={to}
@@ -201,7 +202,7 @@ export function AppShell() {
           </nav>
         )}
         <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
-          <Outlet />
+          {canOpen(pathname) ? <Outlet /> : <NoAccess />}
         </main>
       </div>
       <SaveOctopus lifted={wide} />

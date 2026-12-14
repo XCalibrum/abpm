@@ -13,12 +13,15 @@ from typing import Any
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import DomainError
 from app.deps import db_session, get_container
 from modules.identity import access, library, service, sessions
 from modules.identity.service import Permission, Principal
 
 _CACHE_ATTR = "identity_stub_principal"
 COOKIE = "abpm_session"
+#: jedyne trasy dostępne przed zmianą hasła nadanego przez administratora
+_BEFORE_PASSWORD_CHANGE = ("/api/me", "/api/auth/password", "/api/auth/logout")
 
 
 def session_token(request: Request) -> str | None:
@@ -33,6 +36,12 @@ async def current_user(request: Request, s: AsyncSession = Depends(db_session)) 
     settings = get_container(request).settings
     if settings.auth_enabled:
         authenticated = await sessions.authenticate(s, settings, session_token(request))
+        if authenticated.must_change_password and request.url.path not in _BEFORE_PASSWORD_CHANGE:
+            raise DomainError(
+                "auth.password_change_required",
+                "Najpierw ustaw własne hasło.",
+                status_code=403,
+            )
         request.state.user = authenticated
         library.set_actor(s, authenticated.user_id)
         return authenticated

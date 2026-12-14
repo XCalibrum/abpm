@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 from sqlalchemy import delete, select
@@ -65,13 +66,16 @@ async def login(
     return await start_session(s, settings, user), user
 
 
-async def start_session(s: AsyncSession, settings: Settings, user: User) -> str:
+async def start_session(
+    s: AsyncSession, settings: Settings, user: User, *, domain: bool = False
+) -> str:
     token = security.new_session_token()
     s.add(
         AuthSession(
             token_digest=_digest(settings, token),
             user_id=user.id,
             expires_at=utcnow() + timedelta(hours=settings.session_hours),
+            domain=domain,
         )
     )
     await s.flush()
@@ -87,7 +91,8 @@ async def authenticate(s: AsyncSession, settings: Settings, token: str | None) -
     user = await s.get(User, row.user_id)
     if user is None or not user.is_active:
         raise AuthRequired("Konto jest nieaktywne.")
-    return await service.principal_for(s, user)
+    principal = await service.principal_for(s, user)
+    return replace(principal, must_change_password=False) if row.domain else principal
 
 
 async def logout(s: AsyncSession, settings: Settings, token: str | None) -> None:
@@ -113,6 +118,7 @@ async def set_password(s: AsyncSession, user: User, password: str) -> None:
     if problems:
         raise DomainError("auth.weak_password", " ".join(problems), status_code=422)
     user.password_hash = security.hash_password(password)
+    user.must_change_password = False
     user.failed_logins = 0
     user.locked_until = None
     await forget_links(s, user.id)
@@ -129,6 +135,10 @@ async def change_password(
 ) -> None:
     if user.auth_source == "local" and not security.verify_password(user.password_hash, current):
         raise DomainError("auth.bad_password", "Obecne hasło jest nieprawidłowe.", status_code=400)
+    if user.must_change_password and new == current:
+        raise DomainError(
+            "auth.same_password", "Nowe hasło musi być inne niż dotychczasowe.", status_code=422
+        )
     await set_password(s, user, new)
     # inne sesje kończymy, bieżąca zostaje
     await s.execute(
@@ -142,5 +152,6 @@ async def change_password(
 async def reset_password(s: AsyncSession, user: User) -> str:
     password = security.generate_password(user.username)
     await set_password(s, user, password)
+    user.must_change_password = True
     await end_sessions(s, user.id)
     return password

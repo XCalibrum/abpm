@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, EmptyState, Page, Segmented } from "@/modules/design_system";
 import { LiveBoard } from "@/modules/live";
+import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
@@ -99,6 +100,7 @@ const STATUS_ICON: Record<string, { icon: typeof CircleCheck; tone: string }> = 
 
 function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead: ReactNode; title: string; kind: string | null; detail: string; right: string }) {
   const t = useT();
+  const { canOpen } = useAccess();
   const body = (
     <>
       <span className="flex justify-center">{lead}</span>
@@ -115,7 +117,7 @@ function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead
   const cls = "grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-3 px-3 py-2 sm:grid-cols-[2rem_minmax(0,1fr)_auto]";
   return (
     <li>
-      {to ? (
+      {to && canOpen(to) ? (
         <Link to={to} className={`${cls} hover:bg-raised`}>
           {body}
         </Link>

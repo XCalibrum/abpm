@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.45.0 (2026-12-14)
+- Narzędzia szablonów formularzy wymagają `form.use`.
+
 ## 0.44.0 — 2026-12-14
 - Narzędzia do biblioteki formularzy (`builder_*_form_template`) i `builder_get_schema(form_template)`.
 

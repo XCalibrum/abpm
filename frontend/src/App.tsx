@@ -38,9 +38,9 @@ import { RelatedFormPage } from "@/modules/objects/RelatedFormPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
-import { AppShell, AuthGate } from "@/modules/shell";
+import { AppShell, AuthGate, Home } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
-import { PasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
+import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
 import { UsersPage } from "@/modules/users/UsersPage";
 
 /** Dawne adresy Zatoki i Kolejki zadań: teraz widok Dziennika na żywo (parametry, np. `demo=1`, przechodzą dalej). */
@@ -59,7 +59,7 @@ export function App() {
       <Routes>
         <Route path="public/password" element={<SetPasswordPage />} />
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to="/processes" replace />} />
+          <Route index element={<Home />} />
           <Route path="processes" element={<ProcessesPage />} />
           <Route path="processes/new" element={<ProcessCreatePage />} />
           <Route path="processes/:processId" element={<ProcessEditorPage />} />
@@ -122,6 +122,7 @@ export function App() {
           <Route path="config/users" element={<UsersPage />} />
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />
+          <Route path="config/users/:userId/password" element={<SetUserPasswordPage />} />
           <Route path="account/password" element={<PasswordPage />} />
           <Route path="forms" element={<TemplatesPage />} />
           <Route path="forms/new" element={<TemplatePage />} />
@@ -159,7 +160,7 @@ export function App() {
           <Route path="config/mcp/import" element={<McpImportPage />} />
           <Route path="config/mcp/:serverId" element={<McpServerFormPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/processes" replace />} />
+          <Route path="*" element={<Home />} />
         </Route>
       </Routes>
       </ErrorBoundary>

@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.3.0 (2026-12-14)
+- „Ustaw hasło” na koncie użytkownika.
+
 ## 0.2.0 (2026-12-08)
 - Adres e-mail konta (drugi login), wysyłka linku do ustawienia hasła przy tworzeniu i ze strony konta.
 - Przełącznik „Tylko logowanie domenowe” (z potwierdzeniem).

@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.19.0 (2026-12-14)
+- Menu, trasy i odnośniki korzystają z jednych reguł dostępu (`useAccess`). Wpisany ręcznie adres bez uprawnienia pokazuje „Brak dostępu”. Start na pierwszej dostępnej pozycji menu. Ekran wymuszonej zmiany hasła. „Usługi wyzwalające” wymagają `service.manage`.
+
 ## 0.18.0 — 2026-12-14
 - Menu „Praca”: pozycja „Formularze”.
 

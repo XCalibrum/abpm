@@ -4,7 +4,7 @@ import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgen
 import { Bot, Cloud, Workflow, Cpu, LogIn, Mail, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Card, ChoiceField, Page, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
+import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
 import { AdvancedOnly, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -123,7 +123,7 @@ export function SettingsPage() {
             {errors[KEYS.repairEnabled] && <p className="text-xs text-danger">{errors[KEYS.repairEnabled]}</p>}
             <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
             {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}
-            <TextField rows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} />
+            <RichTextField minRows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} />
             <p className="text-xs text-muted">{t("settings.graphics_style.hint")}</p>
             <AdvancedOnly>
               <div className="grid gap-3 sm:grid-cols-2">

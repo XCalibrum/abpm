@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, FormErrorSummary, TextArea } from "@/modules/design_system";
 import { TemplateBar } from "@/modules/form_library";
 import { FormFill, toPayload, withPrefill, type Values } from "@/modules/forms";
+import { useAccess } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -39,6 +40,7 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
     ),
   );
   const draft = useTaskDraft(task, setValues, setEdits);
+  const { allows } = useAccess();
   const objectChanges = () =>
     Object.fromEntries(
       elements.flatMap((f) => {
@@ -113,14 +115,16 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
       >
         {task.body && <Markdown text={task.body} />}
         <TaskAssistant draft={draft} />
-        <TemplateBar
-          form={task.form}
-          values={values}
-          onApply={(next) => {
-            draft.saveValues(values, next);
-            setValues(next);
-          }}
-        />
+        {allows("form.use") && (
+          <TemplateBar
+            form={task.form}
+            values={values}
+            onApply={(next) => {
+              draft.saveValues(values, next);
+              setValues(next);
+            }}
+          />
+        )}
         <FormFill
           form={task.form}
           values={values}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { KeyRound, LockOpen, Mail, UserRound } from "lucide-react";
+import { KeyRound, Lock, LockOpen, Mail, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Page, Segmented, Switch, TextField, ToggleList, IconField, TileIcon } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Page, Segmented, Switch, TextField, ToggleList, IconField, TileIcon } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -84,6 +84,7 @@ export function UserPage() {
   const [user, setUser] = useState<UserItem | null>(null);
   const [groups, setGroups] = useState<PermissionGroup[]>([]);
   const created = (location.state as Created | null) ?? {};
+  const passwordSet = !!(location.state as { passwordSet?: boolean } | null)?.passwordSet;
   const options = useUserOptions();
   const [temp, setTemp] = useState<string | null>(created.temp ?? null);
   const [linkSent, setLinkSent] = useState(!!created.linkSent);
@@ -159,6 +160,12 @@ export function UserPage() {
             </Button>
           )}
           {!self && user.source !== "domain" && (
+            <LinkButton to={`${BASE}/${user.id}/password`}>
+              <Lock size={14} aria-hidden />
+              {t("user.set_password")}
+            </LinkButton>
+          )}
+          {!self && user.source !== "domain" && (
             <Button onClick={() => void reset()}>
               <KeyRound size={14} aria-hidden />
               {t("user.reset_password")}
@@ -171,6 +178,11 @@ export function UserPage() {
       {linkSent && (
         <p role="status" className="text-sm text-success">
           {t("user.link_sent", { email: user.email ?? "" })}
+        </p>
+      )}
+      {passwordSet && (
+        <p role="status" className="text-sm text-success">
+          {t("user.password_saved")}
         </p>
       )}
       {temp && (
@@ -222,6 +234,44 @@ export function UserPage() {
         }}
       />
     </Page>
+  );
+}
+
+/** Administrator nadaje hasło. Po zalogowaniu nim użytkownik musi ustawić własne. */
+export function SetUserPasswordPage() {
+  const t = useT();
+  const { userId = "" } = useParams();
+  const navigate = useNavigate();
+  const [name, setName] = useState("…");
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const back = `${BASE}/${userId}`;
+
+  useEffect(() => {
+    api<UserItem>(`/users/${userId}`).then((u) => setName(u.display_name), (e: unknown) => setError(humanMessage(e)));
+  }, [userId]);
+
+  const submit = async () => {
+    if (password !== repeat) return setError(t("user.password_mismatch"));
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/users/${userId}/password`, { method: "POST", body: { password } });
+      navigate(back, { replace: true, state: { passwordSet: true } });
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormPage title={t("user.set_password")} crumbs={[{ label: t("nav.users"), to: BASE }, { label: name, to: back }]} cancelTo={back} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
+      <InputField label={t("user.new_password")} value={password} onChange={setPassword} type="password" autoComplete="new-password" required />
+      <InputField label={t("user.repeat_password")} value={repeat} onChange={setRepeat} type="password" autoComplete="new-password" required />
+    </FormPage>
   );
 }
 

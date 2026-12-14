@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.30.0 — 2026-12-14
+- Bramka z warunkami z danych: `Edge.when` (`Rule`: źródło, operator, wartość) zamiast warunku słownego. Uwagi `gate_mixed` i `gate_rule`, pytanie bramki wymagane tylko przy warunkach słownych.
+
 ## 0.29.0 — 2026-12-14
 - `accepting_record` w publicznym API modułu (używa go start zbiorczy silnika).
 

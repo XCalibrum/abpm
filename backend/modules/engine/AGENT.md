@@ -26,7 +26,8 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    (bez niej — do tego samego zadania); po `max_rounds` poprawkach człowiek decyduje (akceptacja `final`: przyjmij
    wynik albo zatrzymaj proces).
 5. **Zadanie manualne:** zadanie człowieka z formularzem (A16/A20); wynik = podsumowanie „etykieta: wartość”.
-6. **Bramka:** agent z poola (a w poolu systemowym — pierwszy agent procesu) odpowiada numerem drogi; brak
+6. **Bramka:** z warunkami z danych (`when`) rozstrzyga silnik bez agenta (pierwsza pasująca gałąź, porównania w
+   `structured.rule_matches`, brak wartości nie pasuje do żadnej). Ze słownymi: agent z poola (a w poolu systemowym — pierwszy agent procesu) odpowiada numerem drogi; brak
    rozstrzygnięcia → droga bez warunku, a jej brak → błąd. **Oczekiwanie:** `wake_at`, po czasie ponowienie
    wcześniejszego kroku (`rework`, najwyżej `max_rounds`) albo dalej.
 7. **Błąd kroku:** wejście ścieżki błędu (krok poola `error` bez przejść do niego; agent widzi komunikat jako wynik),

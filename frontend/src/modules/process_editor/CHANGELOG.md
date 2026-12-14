@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.42.0 — 2026-12-14
+- Bramka: „Rozstrzyga AI” albo „Warunki z danych” (wartość z wcześniejszego kroku, porównanie, oczekiwana wartość), warunek widoczny na strzałce.
+
 ## 0.41.0 — 2026-12-08
 - Opis procesu w edytorze WYSIWYG, także przy tworzeniu.
 

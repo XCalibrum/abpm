@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.42.0 — 2026-12-14
+- Bramka z warunkami z danych rozstrzyga bez agenta: pierwsza pasująca gałąź, inaczej „w pozostałych przypadkach”, a bez niej błąd kroku. Krok zapisuje sprawdzone wartości.
+
 ## 0.41.0 — 2026-12-14
 - `POST /api/process-runs/bulk`: jeden przebieg na każdy rekord (najwyżej 100), tylko procesy niewymagające innych danych. Błąd jednego rekordu nie zatrzymuje pozostałych.
 

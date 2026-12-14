@@ -114,6 +114,9 @@ function api(extra: Record<string, Handler> = {}) {
 const lastPut = (calls: { method: string; body: unknown }[]) => calls.filter((c) => c.method === "PUT").at(-1)?.body as ProcessSpec;
 const pairs = (spec: ProcessSpec) => spec.edges.map((e) => `${e.source}>${e.target}:${e.kind}`).sort();
 
+/** Komunikaty stanu; wskaźnik zapisu też ma rolę `status` i potrafi zostać po wcześniejszym teście. */
+const statusText = () => screen.getAllByRole("status").map((e) => e.textContent).join(" ");
+
 describe("Procesy", () => {
   it("lista kafelków z gotowością; nowy proces to podwidok, po utworzeniu edytor", async () => {
     const calls = api({ "POST /processes": () => ({ status: 201, json: PROCESS }) });
@@ -278,7 +281,7 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1/steps/g" });
     await user.type(await screen.findByLabelText("Co rozstrzyga bramka"), "Czy właściciel zgodził się?");
     for (const gone of ["Pool", "Rodzaj kroku", "Proces zaczyna się tutaj"]) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(1); // tylko rodzaj warunków bramki
     await user.type(screen.getByLabelText("Warunek 1"), "zgoda");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await screen.findByRole("group", { name: "Przebieg" });
@@ -287,6 +290,27 @@ describe("Procesy", () => {
     expect(spec.edges.filter((e) => e.source === "g").map((e) => [e.target, e.condition])).toEqual([
       ["s2", "zgoda"],
       ["s1", ""],
+    ]);
+  });
+
+  it("bramka z warunkami z danych: porównanie i wartość zamiast słów, jeden rodzaj warunków w zapisie", async () => {
+    const gate = { id: "g", pool: "p2", kind: "gate" as const, title: "Wynik", instructions: "", max_rounds: 3 };
+    const when = { source: "data:s1.decyzja", op: "eq" as const, value: "odmowa" };
+    const edges = [...SPEC.edges, { id: "g1", source: "g", target: "s2", kind: "next" as const, condition: "", when }, { id: "g2", source: "g", target: "s1", kind: "next" as const, condition: "" }];
+    const calls = api({ "GET /processes/w1": () => ({ json: { ...PROCESS, spec: { ...SPEC, steps: [...SPEC.steps, gate], edges } } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/g" });
+    const value = await screen.findByLabelText("Oczekiwana wartość 1");
+    expect(screen.queryByLabelText("Co rozstrzyga bramka")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Oczekiwana wartość 2")).not.toBeInTheDocument(); // druga gałąź bez wartości = pozostałe przypadki
+    await user.clear(value);
+    await user.type(value, " akceptuj ");
+    await user.click(screen.getByRole("radio", { name: "≠" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await screen.findByRole("group", { name: "Przebieg" });
+    expect(lastPut(calls).edges.filter((e) => e.source === "g").map((e) => [e.target, e.condition, e.when])).toEqual([
+      ["s2", "", { source: "data:s1.decyzja", op: "ne", value: "akceptuj" }],
+      ["s1", "", null],
     ]);
   });
 
@@ -495,7 +519,7 @@ describe("Procesy", () => {
     const cardOf = (name: RegExp) => screen.getByRole("button", { name }).parentElement as HTMLElement;
     // gałąź bramki ma oko bez wcześniejszego klikania w przewód
     await user.click(await screen.findByRole("button", { name: "Przygaś ścieżkę: „Decyzja” → „Poprawka”" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Przygaszono ścieżkę od „Decyzja” → „Poprawka”.");
+    expect(statusText()).toContain("Przygaszono ścieżkę od „Decyzja” → „Poprawka”.");
     expect(cardOf(/^Zadanie · Poprawka/)).toHaveStyle({ opacity: "0.25" });
     // scalenie: koniec ma jeszcze widoczne wejście, zostaje w pełnym kontraście, bramka też
     expect(cardOf(/^Koniec · Koniec/)).not.toHaveAttribute("data-dim");
@@ -531,14 +555,14 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1" });
     const cardOf = (name: RegExp) => screen.getByRole("button", { name }).parentElement as HTMLElement;
     await user.click(await screen.findByRole("button", { name: "Pokaż tylko kroki: Zadanie" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Widać tylko kroki: Zadanie.");
+    expect(statusText()).toContain("Widać tylko kroki: Zadanie.");
     expect(cardOf(/^Koniec · Koniec/)).toHaveAttribute("data-dim");
     expect(cardOf(/^Zadanie · Analiza/)).not.toHaveAttribute("data-dim");
     // rodzaj bez kroków w procesie nie ma oka
     expect(screen.queryByRole("button", { name: "Pokaż tylko kroki: Bramka" })).not.toBeInTheDocument();
     // kolejny rodzaj się dokłada: widać oba
     await user.click(screen.getByRole("button", { name: "Pokaż też kroki: Koniec" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Widać tylko kroki: Zadanie, Koniec.");
+    expect(statusText()).toContain("Widać tylko kroki: Zadanie, Koniec.");
     expect(cardOf(/^Koniec · Koniec/)).not.toHaveAttribute("data-dim");
     expect(cardOf(/^Zadanie · Analiza/)).not.toHaveAttribute("data-dim");
     // zdjęcie jednego zostawia drugi

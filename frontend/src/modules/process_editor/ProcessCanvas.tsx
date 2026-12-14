@@ -14,6 +14,7 @@ import { useFoldedPools } from "./useFoldedPools";
 import { computeLayout, type InsertPoint } from "./layout";
 import { BRANCH_COLORS, CanvasContext, DragLayer, KIND_ICONS, KIND_STRIP, KIND_TEXT, PoolNode, StartNode, StepNode, WiresNode, type CanvasApi, type PoolCanvasNode, type StartCanvasNode, type StepCanvasNode, type Wire, type WiresCanvasNode } from "./nodes";
 import { errorRoots } from "./muting";
+import { describeRule } from "./sourceExpr";
 import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
 import { connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
@@ -586,7 +587,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       if (src?.kind === "gate") {
         const branches = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
         const color = palette[branches.findIndex((x) => x.id === r.id) % palette.length] ?? palette[0];
-        return { ...common, color, label: e?.condition || (branches.length > 1 ? t("process.gate.otherwise_short") : ""), labelPos: r.label, outlined: true };
+        return { ...common, color, label: e?.when ? describeRule(e.when, spec, t) : e?.condition || (branches.length > 1 ? t("process.gate.otherwise_short") : ""), labelPos: r.label, outlined: true };
       }
       if (src?.approval) return { ...common, color: "rgb(var(--success))", label: t("process.wire.accepted"), labelPos: r.label, outlined: true };
       return { ...common, color: "rgb(var(--muted))", label: "", labelPos: null, outlined: false };

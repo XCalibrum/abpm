@@ -9,6 +9,7 @@ w ``ProcessRun.state``: ``data[krok]`` (obiekt z bloku agenta) i ``tools[krok]``
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -22,6 +23,7 @@ MAX_DATA_CHARS = 200_000
 EVENT_TEXT = 30_000
 MAX_TOOL_CALLS = 30
 MAX_RESPONSE_CHARS = 150_000
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 _DATA = re.compile(r"```abpm-data[ \t]*\r?\n(.*?)```", re.DOTALL)
 _SEP = "__"
 
@@ -125,6 +127,51 @@ def tool_value(st: dict[str, Any], step_id: str, operation: str, path: str) -> A
     if path.startswith("@"):
         return pick.get(path[1:])
     return dig(pick.get("response"), path)
+
+
+def _number(text: str) -> float | None:
+    try:
+        number = float(text.replace("\u00a0", "").replace(" ", "").replace(",", "."))
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def rule_matches(value: Any, op: str, expected: str) -> bool:
+    """Warunek bramki z danych. Brak wartości nie spełnia żadnego warunku, także „różne od”: brak danych
+    ma prowadzić drogą „w pozostałych przypadkach”, nie przypadkową gałęzią."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return False
+    if isinstance(value, list):
+        if op not in ("eq", "ne", "contains"):
+            return False
+        hit = any(
+            rule_matches(v, "contains" if op == "contains" else "eq", expected) for v in value
+        )
+        return not hit if op == "ne" else hit
+    want = expected.strip().casefold()
+    if isinstance(value, bool):
+        text = "tak" if value else "nie"
+        want = {"true": "tak", "false": "nie"}.get(want, want)
+    else:
+        text = str(value).strip().casefold()
+    if op == "contains":
+        return want in text
+    left, right = _number(text), _number(want)
+    both = left is not None and right is not None
+    if op in ("eq", "ne"):
+        # tekst z cyframi (numer, kod) porównujemy dosłownie, liczbę po wartości
+        same = left == right if both and isinstance(value, int | float) else text == want
+        return same if op == "eq" else not same
+    a: Any
+    b: Any
+    if left is not None and right is not None:
+        a, b = left, right
+    elif _ISO_DATE.match(text) and _ISO_DATE.match(want):
+        a, b = text, want
+    else:
+        return False
+    return bool({"gt": a > b, "gte": a >= b, "lt": a < b, "lte": a <= b}.get(op, False))
 
 
 def step_data_shape(st: dict[str, Any], step_id: str) -> dict[str, Any]:

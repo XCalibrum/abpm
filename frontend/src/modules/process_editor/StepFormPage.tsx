@@ -3,14 +3,15 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AgentSummary } from "@/modules/agents/AgentSummary";
-import { Alert, Button, ConfirmDialog, FormPage, InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, FormPage, InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
 import { BRANCH_COLORS, HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
-import { formatMinutes, nextOf, removeStep, reworkOf, tidySystemPool, updateStep, type ProcessDetail, type Step } from "./processApi";
+import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
-import { SourceScopeProvider } from "./SourcePicker";
+import { SourceButton, SourceScopeProvider } from "./SourcePicker";
+import { opLabel } from "./sourceExpr";
 import { SubprocessFields, type SubprocessDraft } from "./SubprocessFields";
 import { useProcess } from "./useProcess";
 
@@ -49,6 +50,68 @@ function WaitFields({ minutes, setMinutes, retries, rounds, setRounds }: { minut
   );
 }
 
+interface Branch {
+  target: string;
+  condition: string;
+  rule: Rule;
+}
+
+/**
+ * Gałęzie bramki: warunki słowne (drogę wybiera AI) albo warunki z danych (porównanie bez AI). Gałąź bez warunku
+ * to „w pozostałych przypadkach”.
+ */
+function GateFields({ byData, setByData, branches, setBranches, question, setQuestion }: { byData: boolean; setByData: (v: boolean) => void; branches: Branch[]; setBranches: (v: Branch[]) => void; question: string; setQuestion: (v: string) => void }) {
+  const t = useT();
+  const { resolved: theme } = useTheme();
+  const palette = BRANCH_COLORS[theme];
+  const patch = (i: number, part: Partial<Branch>) => setBranches(branches.map((b, j) => (j === i ? { ...b, ...part } : b)));
+  const dot = (i: number, className: string) => <span aria-hidden className={`${className} h-3 w-3 shrink-0 rounded-full`} style={{ backgroundColor: palette[i % palette.length] }} />;
+  return (
+    <>
+      {branches.length > 0 && (
+        <Segmented
+          label={t("process.gate.mode")}
+          value={byData ? "data" : "ai"}
+          onChange={(v) => setByData(v === "data")}
+          options={[
+            { value: "ai", label: t("process.gate.mode_ai") },
+            { value: "data", label: t("process.gate.mode_data") },
+          ]}
+        />
+      )}
+      {!byData && <TextArea label={t("process.instructions.gate")} value={question} onChange={setQuestion} rows={2} />}
+      <fieldset className="space-y-3">
+        <legend className="mb-1 text-sm text-muted">{t("process.gate.branches")}</legend>
+        {branches.length === 0 && <p className="text-sm text-muted">{t("process.gate.no_branches")}</p>}
+        {branches.map((b, i) =>
+          byData ? (
+            <div key={i} role="group" aria-label={t("process.gate.way_to", { name: b.target })} className="space-y-2">
+              <p className="flex items-center gap-2 text-sm">
+                {dot(i, "")}
+                {t("process.gate.way_to", { name: b.target })}
+              </p>
+              <SourceButton label={t("process.gate.value_from", { n: i + 1 })} value={b.rule.source} allowConst={false} onChange={(source) => patch(i, { rule: { ...b.rule, source } })} />
+              {b.rule.source ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Segmented label={t("process.gate.op", { n: i + 1 })} value={b.rule.op} onChange={(op) => patch(i, { rule: { ...b.rule, op } })} options={RULE_OPS.map((op) => ({ value: op, label: opLabel(op, t) }))} />
+                  <InputField className="min-w-40 flex-1" label={t("process.gate.value", { n: i + 1 })} value={b.rule.value} onChange={(value) => patch(i, { rule: { ...b.rule, value } })} />
+                </div>
+              ) : (
+                <p className="text-xs text-muted">{t("process.gate.otherwise")}</p>
+              )}
+            </div>
+          ) : (
+            <div key={i} className="flex items-end gap-2">
+              {dot(i, "mb-2.5")}
+              <InputField className="flex-1" label={t("process.gate.condition", { n: i + 1 })} value={b.condition} placeholder={t("process.gate.otherwise")} onChange={(condition) => patch(i, { condition })} />
+            </div>
+          ),
+        )}
+      </fieldset>
+    </>
+  );
+}
+
 /** Nagłówek każdego kroku: ikona i nazwa rodzaju („Zapis do obiektu”) widoczne bez najeżdżania, pod nimi nazwa kroku. */
 export function StepKindHeader({ kind, title, setTitle }: { kind: Step["kind"]; title: string; setTitle: (v: string) => void }) {
   const t = useT();
@@ -74,7 +137,6 @@ export function StepKindHeader({ kind, title, setTitle }: { kind: Step["kind"]; 
 function StepForm({ process, existing, save, saveErrors }: { process: ProcessDetail; existing: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[] }) {
   const t = useT();
   const navigate = useNavigate();
-  const { resolved: theme } = useTheme();
   const spec = process.spec;
   const base = `/processes/${process.id}`;
   const kind = existing.kind;
@@ -88,7 +150,10 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
   const [objectDraft, setObjectDraft] = useState(() => draftOf(existing));
   const hasRework = !!reworkOf(spec, existing.id);
   const [human, setHuman] = useState<Record<HumanOption, boolean>>({ ask_human: !!existing.ask_human, approval: !!existing.approval });
-  const [conditions, setConditions] = useState(() => nextOf(spec, existing.id).map((e) => e.condition));
+  const [branches, setBranches] = useState<Branch[]>(() =>
+    nextOf(spec, existing.id).map((e) => ({ target: spec.steps.find((s) => s.id === e.target)?.title ?? e.target, condition: e.condition, rule: e.when ?? { source: "", op: "eq", value: "" } })),
+  );
+  const [byData, setByData] = useState(() => nextOf(spec, existing.id).some((e) => e.when));
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -108,7 +173,11 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     const home = kind === "subprocess" && !existing.process_id && sub.startAgentId && spec.pools.find((p) => p.id === existing.pool)?.system ? spec.pools.find((p) => p.agent_id === sub.startAgentId && !p.system) : undefined;
     if (home) edited.pool = home.id;
     const step = kind === "object_save" || kind === "object_read" ? applyDraft(edited, objectDraft) : edited;
-    const saved = await save(home ? tidySystemPool(updateStep(spec, step, conditions)) : updateStep(spec, step, conditions));
+    // bramka ma jeden rodzaj warunków: drugi znika przy zapisie
+    const conditions = branches.map((b) => (byData ? "" : b.condition));
+    const rules = branches.map((b) => (byData && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
+    const next = updateStep(spec, step, conditions, rules);
+    const saved = await save(home ? tidySystemPool(next) : next);
     setBusy(false);
     if (saved) navigate(base, { replace: true });
   };
@@ -118,7 +187,6 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     setDeleting(false);
   };
 
-  const palette = BRANCH_COLORS[theme];
   return (
     <FormPage
       title={existing.title}
@@ -138,7 +206,6 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       aside={agentId && kind === "task" ? <AgentSummary agentId={agentId} /> : undefined}
     >
       <StepKindHeader kind={kind} title={title} setTitle={setTitle} />
-      {kind === "gate" && <TextArea label={t("process.instructions.gate")} value={instructions} onChange={setInstructions} rows={2} />}
       {kind === "task" && <RichTextField label={t("process.instructions.task")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.task_placeholder")} minRows={3} />}
       {kind === "subprocess" && <TextArea label={t("process.instructions.sub")} value={instructions} onChange={setInstructions} rows={2} />}
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}
@@ -162,18 +229,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
         </fieldset>
       )}
 
-      {kind === "gate" && (
-        <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm text-muted">{t("process.gate.branches")}</legend>
-          {conditions.length === 0 && <p className="text-sm text-muted">{t("process.gate.no_branches")}</p>}
-          {conditions.map((c, i) => (
-            <div key={i} className="flex items-end gap-2">
-              <span aria-hidden className="mb-2.5 h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: palette[i % palette.length] }} />
-              <InputField className="flex-1" label={t("process.gate.condition", { n: i + 1 })} value={c} placeholder={t("process.gate.otherwise")} onChange={(v) => setConditions(conditions.map((x, j) => (j === i ? v : x)))} />
-            </div>
-          ))}
-        </fieldset>
-      )}
+      {kind === "gate" && <GateFields byData={byData} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
       {kind === "task" && (human.approval || hasRework) && (
         <AdvancedOnly>
           <InputField className="max-w-xs" type="number" label={t("process.step.max_rounds")} value={maxRounds} onChange={setMaxRounds} />

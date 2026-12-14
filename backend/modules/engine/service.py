@@ -38,7 +38,7 @@ from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal
-from modules.processes import ASK_PREFIX, ProcessSpec, Step
+from modules.processes import ASK_PREFIX, ProcessSpec, Rule, Step
 from modules.runtime import AgentRun, RunEvent, RunManager, metrics
 
 log = logging.getLogger("abpm.engine")
@@ -63,6 +63,7 @@ MESSAGES = {
     "no_step": "Proces odwołuje się do kroku, którego nie ma.",
     "no_agent": "Bramka nie ma agenta, który mógłby rozstrzygnąć — dodaj agenta do procesu.",
     "no_branch": "Agent nie wskazał drogi z bramki, a nie ma drogi „w pozostałych przypadkach”.",
+    "no_rule": "Żaden warunek bramki nie pasuje do danych, a nie ma drogi „w pozostałych przypadkach”.",
 }
 
 
@@ -111,6 +112,49 @@ def _table_columns(spec: ProcessSpec, step_id: str) -> list[list[tuple[str, str]
 
 class _TableError(Exception):
     """Wymagana tabela z kroku agenta jest brakująca albo błędna."""
+
+
+_OP_SIGNS = {
+    "eq": "=",
+    "ne": "≠",
+    "gt": ">",
+    "gte": "≥",
+    "lt": "<",
+    "lte": "≤",
+    "contains": "zawiera",
+}
+
+
+def _source_name(spec: ProcessSpec, source: str) -> str:
+    """Nazwa wartości dla człowieka (wyrażenia źródeł nie pokazujemy): etykieta pola albo ostatni człon ścieżki."""
+    kind, _, rest = source.partition(":")
+    head, _, tail = rest.partition(".")
+    step = spec.step(head)
+    if kind == "field" and step is not None:
+        found = next((f for f in step.form.all_fields() if f.key == tail), None)
+        return found.label if found and found.label else tail
+    if kind == "input":
+        param = next((f for f in spec.inputs.all_fields() if f.key == rest), None)
+        return param.label if param and param.label else rest.split(".")[-1]
+    if kind == "step" and step is not None:
+        return step.title
+    if kind in ("data", "tool"):
+        last = rest.split(".")[-1]
+        if last != head:
+            return last
+        return step.title if step is not None else last
+    return rest
+
+
+def _rule_label(spec: ProcessSpec, rule: Rule) -> str:
+    return f"{_source_name(spec, rule.source)} {_OP_SIGNS[rule.op]} {rule.value}"
+
+
+def _clip_value(value: Any) -> str:
+    if value is None:
+        return "brak"
+    text = _cell_text(value)
+    return text if len(text) <= 200 else text[:200] + "…"
 
 
 def _value_text(value: Any) -> str:
@@ -891,6 +935,8 @@ class Engine:
         if kind == "review":
             return await self._at_review(run_id, step)
         if kind == "gate":
+            if any(e.when for e in spec.outgoing(step.id, "next")):
+                return await self._at_data_gate(run_id, step)
             return await self._at_gate(run_id, step)
         if kind == "subprocess":
             return await self._at_subprocess(run_id, step)
@@ -2146,6 +2192,41 @@ class Engine:
             await s.commit()
         self._launch(child)
         return False
+
+    async def _at_data_gate(self, run_id: str, step: Step) -> bool:
+        """Bramka z warunkami z danych: bez agenta, pierwsza pasująca gałąź, inaczej „w pozostałych przypadkach”."""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            rec = await self._record(s, run, step)
+            edges = spec.outgoing(step.id, "next")
+            seen: dict[str, str] = {}
+            chosen = None
+            for edge in edges:
+                if edge.when is None:
+                    continue
+                value = self._resolve(edge.when.source, st)
+                name = _source_name(spec, edge.when.source)
+                seen[name] = _clip_value(value)
+                if structured.rule_matches(value, edge.when.op, edge.when.value):
+                    chosen = edge
+                    break
+            chosen = chosen or next((e for e in edges if not e.when and not e.condition), None)
+            output = "\n".join(f"{name}: {value}" for name, value in seen.items())
+            if chosen is None:
+                rec.output = output
+                rec_id = rec.id
+                await s.commit()
+            else:
+                label = (
+                    _rule_label(spec, chosen.when) if chosen.when else "w pozostałych przypadkach"
+                )
+                self._end_rec(rec, "done", output=output, note=label)
+                self._go(run, st, chosen.target)
+                await s.commit()
+                return True
+        return await self._fail_step(run_id, rec_id, step, MESSAGES["no_rule"])
 
     async def _at_gate(self, run_id: str, step: Step) -> bool:
         async with self.sessionmaker() as s:

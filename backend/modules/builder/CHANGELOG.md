@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.42.0 — 2026-12-14
+- `builder_get_schema(process)`: opis bramki z warunkami z danych (`edges.when`).
+
 ## 0.41.0 — 2026-12-14
 - Zakres `objects`: `builder_list_related_lists` i `builder_save_related_list` (listy powiązane na widoku rekordu), opis w `builder_get_schema(object)`.
 

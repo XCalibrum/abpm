@@ -80,6 +80,15 @@ export interface Step {
   result_search?: string[];
 }
 
+export const RULE_OPS = ["eq", "ne", "gt", "gte", "lt", "lte", "contains"] as const;
+
+/** Warunek gałęzi liczony z danych przebiegu (bez AI): źródło wartości, porównanie i oczekiwana wartość. */
+export interface Rule {
+  source: string;
+  op: (typeof RULE_OPS)[number];
+  value: string;
+}
+
 export interface Edge {
   id: string;
   source: string;
@@ -87,6 +96,8 @@ export interface Edge {
   kind: EdgeKind;
   /** tylko z bramki: warunek słowami; pusty = „w pozostałych przypadkach” */
   condition: string;
+  /** tylko z bramki: warunek z danych zamiast słownego */
+  when?: Rule | null;
 }
 
 export interface ProcessSpec {
@@ -208,15 +219,17 @@ export const nextOf = (spec: ProcessSpec, stepId: string) => spec.edges.filter((
 export const reworkOf = (spec: ProcessSpec, stepId: string) => spec.edges.find((e) => e.source === stepId && e.kind === "rework");
 
 /**
- * Zapis kroku z formularza: treść kroku, a dla bramki warunki jej gałęzi (w kolejności wyjść).
+ * Zapis kroku z formularza: treść kroku, a dla bramki warunki jej gałęzi (słowne i z danych, w kolejności wyjść).
  * Przejścia, pool, rodzaj i start zmienia się na kanwie — formularz ich nie dotyka.
  */
-export function updateStep(spec: ProcessSpec, step: Step, conditions: string[] = []): ProcessSpec {
+export function updateStep(spec: ProcessSpec, step: Step, conditions: string[] = [], rules?: (Rule | null)[]): ProcessSpec {
   let n = 0;
   const edges = spec.edges.map((e) => {
     if (step.kind !== "gate" || e.source !== step.id || e.kind !== "next") return e;
-    const condition = conditions[n++];
-    return condition === undefined ? e : { ...e, condition: condition.trim() };
+    const at = n++;
+    const condition = conditions[at];
+    if (condition === undefined) return e;
+    return { ...e, condition: condition.trim(), ...(rules ? { when: rules[at] ?? null } : {}) };
   });
   return { ...spec, steps: spec.steps.map((s) => (s.id === step.id ? step : s)), edges };
 }
@@ -257,13 +270,13 @@ export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title:
   if (!pool || !fits(kind, slot)) return null;
   const id = existing?.id ?? newId("s", spec.steps.map((s) => s.id));
   let edges = [...spec.edges];
-  const link = (source: string, target: string, kind: EdgeKind = "next", condition = "") => edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind, condition });
+  const link = (source: string, target: string, kind: EdgeKind = "next", condition = "", when?: Rule | null) => edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind, condition, ...(when ? { when } : {}) });
   let pred: string | null = null;
   let start = spec.start;
   const cut = edges.find((e) => e.id === slot.edge);
   if (cut) {
     edges = edges.filter((e) => e !== cut);
-    link(cut.source, id, "next", cut.condition);
+    link(cut.source, id, "next", cut.condition, cut.when);
     link(id, cut.target);
     pred = cut.source;
   } else if (slot.before) {
@@ -323,9 +336,9 @@ function moveGate(spec: ProcessSpec, gate: Step, slot: Slot): ProcessSpec | null
   if (!pool) return null;
   const branches = nextOf(spec, gate.id);
   let edges = spec.edges.filter((e) => e.target !== gate.id);
-  const link = (source: string, target: string, condition = "") => {
+  const link = (source: string, target: string, condition = "", when?: Rule | null) => {
     if (source === target || edges.some((e) => e.source === source && e.target === target && e.kind === "next")) return;
-    edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind: "next", condition });
+    edges.push({ id: newId("e", edges.map((e) => e.id)), source, target, kind: "next", condition, ...(when ? { when } : {}) });
   };
   let start = spec.start;
   if (start === gate.id) start = branches.map((b) => spec.steps.find((s) => s.id === b.target)).find((s) => s && s.kind !== "end")?.id ?? null;
@@ -333,7 +346,7 @@ function moveGate(spec: ProcessSpec, gate: Step, slot: Slot): ProcessSpec | null
   if (slot.edge && !cut) return null;
   if (cut) {
     edges = edges.filter((e) => e !== cut);
-    link(cut.source, gate.id, cut.condition);
+    link(cut.source, gate.id, cut.condition, cut.when);
     link(gate.id, cut.target);
   } else if (slot.before) {
     link(gate.id, slot.before);

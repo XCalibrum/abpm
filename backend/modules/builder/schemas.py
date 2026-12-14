@@ -187,6 +187,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Źródło może wskazywać tylko krok, który leży przed krokiem na jakiejś drodze od startu (krok ścieżki błędu widzi "
         "cały główny przebieg). Krok za blokiem albo z innej gałęzi bramki daje uwagę source_unreachable i proces "
         "nie ruszy.",
+        "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
+        "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
+        '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '
+        "a krok instructions z pytaniem. Jedno przejście bez when i condition to droga w pozostałych przypadkach. "
+        "Gdy o drodze decyduje wartość, którą agent albo usługa już zwraca, użyj when i poproś agenta o nią w bloku abpm-data.",
         "publikacja_wyniku": "Krok publish (pool systemowy) zostawia w Wynikach zadań formularz tylko do odczytu i idzie dalej "
         "bez czekania na człowieka: form (pola z source step|input|const|system). Domyślnie każde wejście w krok tworzy "
         "nowy wynik (result_update=false). result_update=true aktualizuje ostatni wynik tego kroku powiązany z tym samym "

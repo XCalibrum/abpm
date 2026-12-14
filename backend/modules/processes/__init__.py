@@ -32,6 +32,7 @@ from modules.processes.spec import (
     MatchRule,
     Pool,
     ProcessSpec,
+    Rule,
     Step,
     Trigger,
 )
@@ -49,6 +50,7 @@ __all__ = [
     "Process",
     "ProcessSpec",
     "ProcessVersion",
+    "Rule",
     "Step",
     "Trigger",
     "accepting_record",

@@ -19,6 +19,7 @@ from modules.processes.spec import (
     REWORK_SOURCES,
     SYSTEM_KINDS,
     ProcessSpec,
+    Rule,
     Step,
 )
 
@@ -173,7 +174,7 @@ def _edges(v: _V) -> None:
                 path,
                 source,
             )
-        if e.condition and source.kind != "gate":
+        if (e.condition or e.when) and source.kind != "gate":
             v.err("condition_source", "Warunek mają tylko przejścia z bramki.", path, source)
 
 
@@ -206,14 +207,24 @@ def _routing(v: _V) -> None:
                 v.err(
                     "gate_branches", f"Bramka {_name(s)} potrzebuje co najmniej 2 gałęzi.", path, s
                 )
-            if len([e for e in nxt if not e.condition]) > 1:
+            data = [e for e in nxt if e.when]
+            if data and any(e.condition for e in nxt):
+                v.err(
+                    "gate_mixed",
+                    f"Bramka {_name(s)} ma warunki słowne i warunki z danych. Zostaw jeden rodzaj.",
+                    path,
+                    s,
+                )
+            if len([e for e in nxt if not e.condition and not e.when]) > 1:
                 v.err(
                     "gate_ambiguous",
                     f"Bramka {_name(s)} ma kilka gałęzi bez warunku — zostaw najwyżej jedną.",
                     path,
                     s,
                 )
-            if not s.instructions:
+            for n, e in enumerate(data, 1):
+                _gate_rule(v, s, e.when, n, path)
+            if not data and not s.instructions:
                 v.err(
                     "gate_question",
                     f"Napisz, co rozstrzyga bramka {_name(s)}.",
@@ -389,6 +400,43 @@ def _before(spec: ProcessSpec, step_id: str) -> set[str]:
         seen.add(sid)
         stack.extend(incoming.get(sid, []))
     return seen
+
+
+def _gate_rule(v: _V, s: Step, rule: Rule | None, n: int, path: str) -> None:
+    """Warunek z danych: poprawne źródło z kroku przed bramką i wartość do porównania."""
+    if rule is None:
+        return
+    where = f"Gałąź {n} bramki {_name(s)}"
+    kind, _, rest = rule.source.partition(":")
+    if not _SOURCE.match(rule.source) or kind not in (
+        "input",
+        "step",
+        "field",
+        "data",
+        "tool",
+        "system",
+    ):
+        v.err("gate_rule", f"{where}: wybierz, skąd wziąć wartość.", path, s)
+        return
+    if not rule.value.strip():
+        v.err("gate_rule", f"{where}: wpisz wartość do porównania.", path, s)
+    ref = rest.split(".")[0]
+    if (
+        kind == "input"
+        and "." not in rest
+        and ref not in {f.key for f in v.spec.inputs.all_fields()}
+    ):
+        v.err("gate_rule", f"{where}: parametr „{rest}” nie istnieje.", path, s)
+    if kind in ("step", "field", "data", "tool") and v.spec.step(ref) is None:
+        v.err("gate_rule", f"{where}: krok „{ref}” nie istnieje.", path, s)
+    elif kind in ("step", "field", "data", "tool") and v.spec.step(v.spec.start or ""):
+        if ref not in reachable_before(v.spec, s.id):
+            v.err(
+                "gate_rule",
+                f"{where}: krok „{ref}” nie leży przed bramką na żadnej drodze od startu.",
+                path,
+                s,
+            )
 
 
 def _match_rules(v: _V, s: Step, path: str, check: Callable[[str, str, str], None]) -> None:

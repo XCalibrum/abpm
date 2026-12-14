@@ -33,7 +33,7 @@ Budowanie procesu z poolów agentów i kroków na kanwie, bez ręcznego rysowani
    z bramki = kolejna gałąź), „gdy odrzucone” (zadanie z akceptacją). Klik w strzałkę → kosz (albo Delete).
 4a. Każda zmiana układu jest animowana (pozycje węzłów, przewody przez CSS `d`, etykiety); `prefers-reduced-motion` wyłącza.
 4. Klik w krok → podwidok z samą treścią kroku (nazwa; zadanie: dodatkowy focus + udział człowieka, obok `AgentSummary`;
-   bramka: warunki gałęzi; oczekiwanie: czas, ponowienie to strzałka — pool „System” zarządzany automatycznie);
+   bramka: warunki gałęzi słowne (AI) albo z danych (`GateFields`); oczekiwanie: czas, ponowienie to strzałka — pool „System” zarządzany automatycznie);
    rodzaj, pool, przejścia i start widać i zmienia się na kanwie. Ikona w nagłówku poola → podwidok poola.
    Bloczek startowy nad pierwszym krokiem (wyzwalacz: człowiek z czatu, zdarzenie, harmonogram cron) → podwidok
    `/processes/:id/start`; ołówek w nagłówku → właściwości procesu (`/processes/:id/properties`: nazwa, opis). Uwagi serwera: plakietka na kroku i zwijany znaczek z listą na kanwie.

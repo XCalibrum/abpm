@@ -23,7 +23,8 @@ Definicja procesu: poole agentów, kroki i przejścia, z wersjami i uwagami do g
    dalszym krokiem; odrzucenie = poprawka w tym zadaniu, najwyżej `max_rounds`).
 2. Przejścia: `next` (dalej) i `rework` — z zadania „gdy odrzucone” (człowiek przy `approval` albo agent-recenzent;
    dowolny krok, bez przejścia odrzucony wynik wraca do tego samego zadania z uwagami), z oczekiwania — ponowienie;
-   `max_rounds` ogranicza pętlę. Bramka ma ≥ 2 gałęzie z warunkiem słownym, najwyżej
+   `max_rounds` ogranicza pętlę. Bramka ma ≥ 2 gałęzie z warunkiem słownym (`condition`,
+   drogę wybiera agent) albo z danych (`when`, bez agenta), nigdy oba rodzaje naraz, najwyżej
    jedna bez warunku („w pozostałych przypadkach”); pytanie rozstrzygające = `instructions`.
 3. `PUT` zapisuje całą definicję; struktura (typy, unikalne id) → 422, graf → `issues` w odpowiedzi.
    Zapis z uwagami jest dozwolony (proces buduje się krok po kroku), `ready = false` blokuje start (A15).

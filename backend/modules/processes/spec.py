@@ -17,7 +17,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.core.filter_expr import FilterGroup
+from app.core.filter_expr import FilterGroup, Op
 from modules.forms import Form, FormField
 
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
@@ -260,6 +260,24 @@ class Step(_Strict):
         return out
 
 
+class Rule(_Strict):
+    """Warunek gałęzi bramki liczony z danych przebiegu, bez agenta. Wygrywa pierwsza pasująca gałąź w kolejności
+    przejść. Brak wartości nie spełnia żadnego warunku, wtedy proces idzie drogą „w pozostałych przypadkach”."""
+
+    source: str = Field(
+        min_length=1,
+        max_length=300,
+        description="Źródło wartości z kroku przed bramką: data:<krok>.<ścieżka>, tool:<krok>.<operacja>.<ścieżka>, "
+        "field:<krok>.<pole>, step:<krok>, input:<parametr> albo system:<nazwa>",
+    )
+    op: Op = "eq"
+    value: str = Field(
+        default="",
+        max_length=200,
+        description="Oczekiwana wartość. Tekst porównywany bez rozróżniania wielkości liter, liczby i daty po wartości.",
+    )
+
+
 class Edge(_Strict):
     """Przejście. ``rework``: z zadania — droga, gdy wynik odrzucono (człowiek albo agent-recenzent),
     z oczekiwania — ponowienie wcześniejszego kroku. ``error``: z dowolnego kroku poza końcem — dokąd idzie
@@ -271,6 +289,8 @@ class Edge(_Strict):
     target: str = Field(pattern=IDENT)
     kind: EdgeKind = "next"
     condition: str = Field(default="", max_length=500)
+    #: tylko z bramki: warunek z danych zamiast słownego; bramka ma albo jedne, albo drugie
+    when: Rule | None = None
 
 
 class Trigger(_Strict):

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { allFields } from "@/modules/forms";
-import type { ProcessSpec, Step } from "./processApi";
+import type { ProcessSpec, Rule, Step } from "./processApi";
 
 /**
  * Wyrażenia źródeł wartości (format specyfikacji i narzędzi budowniczego, w UI nigdy nie pokazywany):
@@ -125,4 +125,14 @@ export function describeSource(expr: string, spec: ProcessSpec, t: T): string {
     case "tool":
       return title(p.step) ? join([title(p.step), p.operation, ...pathLabel(p.path)]) : custom();
   }
+}
+
+const RULE_SIGNS: Record<Exclude<Rule["op"], "contains">, string> = { eq: "=", ne: "≠", gt: ">", gte: "≥", lt: "<", lte: "≤" };
+
+export const opLabel = (op: Rule["op"], t: T): string => (op === "contains" ? t("process.gate.op_contains") : RULE_SIGNS[op]);
+
+/** Krótki opis warunku na strzałce: „decyzja = odmowa” (ostatni człon opisu źródła). */
+export function describeRule(rule: Rule, spec: ProcessSpec, t: T): string {
+  const name = describeSource(rule.source, spec, t).split(" > ").pop();
+  return `${name} ${opLabel(rule.op, t)} ${rule.value}`;
 }

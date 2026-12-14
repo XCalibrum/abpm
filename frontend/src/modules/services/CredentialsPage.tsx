@@ -2,11 +2,12 @@
 import { KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, ConfirmDialog, FolderView, FormPage, IconField, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, FolderView, FormPage, IconField, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
 import type { Credential } from "./credentialKinds";
+import { leaveTo } from "./leaveTo";
 
 const BASE = "/config/credentials";
 
@@ -59,6 +60,13 @@ export function CredentialFormPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [manual, setManual] = useState(false);
+  const oauth = params.get("oauth");
+  const browser = draft.kind === "oauth2_browser";
+  const login = async (path: string, body: Record<string, unknown>) => {
+    const started = await api<{ authorize_url: string }>(path, { method: "POST", body: { origin: window.location.origin, ...body } });
+    leaveTo(started.authorize_url);
+  };
 
   useEffect(() => {
     if (!editing) return;
@@ -77,6 +85,11 @@ export function CredentialFormPage() {
     setBusy(true);
     try {
       const { secret, meta } = toPayload(draft);
+      if (!editing && browser) {
+        const values = Object.fromEntries(Object.entries(draft.values).filter(([, v]) => v.trim()));
+        await login("/credentials/oauth/start", { ...values, name: draft.name, folder_id: folder });
+        return;
+      }
       if (!editing) {
         const created = await api<Credential>("/credentials", { method: "POST", body: { name: draft.name, kind: draft.kind, secret, meta } });
         if (folder) await api(`/credentials/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
@@ -84,12 +97,13 @@ export function CredentialFormPage() {
         if (draft.name.trim() !== original.name) await api(`/credentials/${original.id}`, { method: "PATCH", body: { name: draft.name } });
         const metaKeys = new Set([...Object.keys(meta), ...Object.keys(original.meta)]);
         const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
-        if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
+        if (!browser && (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged)) {
           await api(`/credentials/${original.id}/secret`, { method: "PUT", body: { secret, meta, kind: draft.kind } });
         }
       }
       navigate(back, { replace: true });
     } catch (e) {
+      if (e instanceof ApiError && ["credential.oauth_discovery", "credential.oauth_client_required"].includes(e.code)) setManual(true);
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors(e instanceof ApiError && e.issues.length ? [] : [humanMessage(e)]);
     } finally {
@@ -108,6 +122,15 @@ export function CredentialFormPage() {
     }
   };
 
+  const reconnect = async () => {
+    if (!original) return;
+    try {
+      await login(`/credentials/${original.id}/oauth/start`, {});
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    }
+  };
+
   const title = editing ? (original?.name ?? "…") : t("cred.add");
   return (
     <FormPage
@@ -118,6 +141,7 @@ export function CredentialFormPage() {
       onSubmit={submit}
       busy={busy}
       errors={errors}
+      submitLabel={!editing && browser ? t("cred.oauth.connect") : undefined}
       extraActions={
         original && (
           <Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
@@ -126,7 +150,15 @@ export function CredentialFormPage() {
         )
       }
     >
-      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} />}
+      {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
+      {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
+      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} />}
+      {original?.kind === "oauth2_browser" && (
+        <div className="flex flex-col items-start gap-2">
+          <p className="break-all text-sm text-muted">{original.meta.resource_url}</p>
+          <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
+        </div>
+      )}
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
       {editing && original && (
         <p className="text-sm text-muted">

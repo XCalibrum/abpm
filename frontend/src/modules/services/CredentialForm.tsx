@@ -3,7 +3,7 @@ import { InputField, Segmented, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import type { ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
+import { BROWSER_ADDRESS, BROWSER_MANUAL, KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
 
 export interface CredentialDraft {
   name: string;
@@ -40,6 +40,8 @@ export function CredentialForm({
   editing = false,
   showName = true,
   originalKind,
+  browserLogin = false,
+  manual = false,
 }: {
   draft: CredentialDraft;
   onChange: (next: CredentialDraft) => void;
@@ -48,11 +50,18 @@ export function CredentialForm({
   showName?: boolean;
   /** rodzaj zapisanego poświadczenia: po zmianie rodzaju trzeba podać komplet danych nowego */
   originalKind?: CredentialKind;
+  /** czy można wybrać logowanie w przeglądarce (tylko ekran Poświadczeń: wymaga przejścia do dostawcy) */
+  browserLogin?: boolean;
+  /** serwer wymaga danych klienta albo adresów wpisanych ręcznie */
+  manual?: boolean;
 }) {
   const t = useT();
   const keepSecret = editing && (originalKind === undefined || originalKind === draft.kind);
   const set = (key: string, value: string) => onChange({ ...draft, values: { ...draft.values, [key]: value } });
-  const fields = KIND_FIELDS[draft.kind];
+  const browser = draft.kind === "oauth2_browser";
+  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? [] : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
+  // zapisanego logowania nie zamienia się w inny rodzaj ani odwrotnie
+  const kinds = KIND_ORDER.filter((k) => k !== "oauth2_browser" || (browserLogin && !editing));
   const field = (f: (typeof fields)[number]) =>
     f.choices ? (
       <div key={`${draft.kind}-${f.key}`} className="flex flex-col gap-1">
@@ -93,16 +102,18 @@ export function CredentialForm({
       {showName && (
         <InputField label={t("cred.name")} value={draft.name} onChange={(name) => onChange({ ...draft, name })} required error={issueFor(issues, "name")} />
       )}
+      {!(editing && browser) && (
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted">{t("cred.kind")}</span>
         <Segmented<CredentialKind>
           label={t("cred.kind")}
           value={draft.kind}
           onChange={(kind) => onChange({ ...draft, kind, values: {} })}
-          options={KIND_ORDER.map((k) => ({ value: k, label: t(`cred.kind.${k}`) }))}
+          options={kinds.map((k) => ({ value: k, label: t(`cred.kind.${k}`) }))}
         />
         {editing && !keepSecret && <span className="text-xs text-muted">{t("cred.kind_change_hint")}</span>}
       </div>
+      )}
       {fields.filter((f) => !f.advanced).map(field)}
       {fields.some((f) => f.advanced) && <AdvancedOnly>{fields.filter((f) => f.advanced).map(field)}</AdvancedOnly>}
     </div>

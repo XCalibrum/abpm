@@ -5,7 +5,7 @@ import type { AuditInfo } from "@/modules/design_system";
  * Użytkownik wybiera rodzaj, nie wpisuje nazw pól.
  */
 
-export type CredentialKind = "api_key" | "bearer" | "basic" | "oauth2_client_credentials" | "oauth2_jwt";
+export type CredentialKind = "api_key" | "bearer" | "basic" | "oauth2_client_credentials" | "oauth2_jwt" | "oauth2_browser";
 
 export interface KindField {
   key: string;
@@ -20,9 +20,23 @@ export interface KindField {
   choices?: string[];
 }
 
-export const KIND_ORDER: CredentialKind[] = ["api_key", "bearer", "basic", "oauth2_client_credentials", "oauth2_jwt"];
+export const KIND_ORDER: CredentialKind[] = ["api_key", "bearer", "basic", "oauth2_client_credentials", "oauth2_jwt", "oauth2_browser"];
+
+/** Logowanie w przeglądarce: wartości idą do `/credentials/oauth/start`, nie do sekretu i meta. */
+export const BROWSER_ADDRESS: KindField[] = [
+  { key: "url", labelKey: "cred.field.resource_url", secret: false, type: "url" },
+  { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
+];
+/** Potrzebne tylko, gdy serwer nie ujawnia adresów albo nie rejestruje aplikacji sam. */
+export const BROWSER_MANUAL: KindField[] = [
+  { key: "client_id", labelKey: "cred.field.client_id", secret: true, optional: true },
+  { key: "client_secret", labelKey: "cred.field.client_secret", secret: true, type: "password", optional: true },
+  { key: "authorization_url", labelKey: "cred.field.authorization_url", secret: false, type: "url", optional: true },
+  { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url", optional: true },
+];
 
 export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
+  oauth2_browser: [],
   api_key: [
     { key: "value", labelKey: "cred.field.value", secret: true, type: "password" },
     { key: "location", labelKey: "cred.field.key_location", secret: false, choices: ["header", "query"] },

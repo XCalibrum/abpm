@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.5.0 — 2026-12-14
+- Rodzaj `oauth2_browser`: logowanie w przeglądarce z samego adresu systemu (RFC 9728 i 8414 albo OpenID, rejestracja klienta RFC 7591, PKCE). `resolve` odświeża token i zapisuje nowy. API `oauth/start` i `oauth/callback`.
+
 ## 0.4.0 — 2026-12-14
 - OAuth2 client credentials: meta `client_auth` = `body` (domyślnie) albo `basic` (sekret klienta w nagłówku Basic).
 

@@ -9,12 +9,14 @@ Sekret nigdy nie wraca przez API ani do logów; odszyfrowuje go tylko ``Credenti
 
 from __future__ import annotations
 
+import asyncio
 import re
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import crypto
@@ -27,6 +29,8 @@ from modules.identity import Principal, access, new_id
 from modules.identity import library as shared
 
 MAX_SECRET = 8192
+MAX_TOKEN = 32768  # tokeny dostępu (JWT) bywają długie
+REFRESH_SKEW = 30
 MAX_NAME = 120
 
 # rodzaj → (wymagane pola sekretu, opcjonalne, pola meta wymagane, pola meta opcjonalne)
@@ -46,6 +50,13 @@ KINDS: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {
         {"token_url"},
         {"grant", "algorithm", "key_id", "scope", "audience", "subject"},
     ),
+    # logowanie w przeglądarce: pola uzupełnia ``oauth_login``, nie formularz
+    "oauth2_browser": (
+        {"client_id", "access_token"},
+        {"client_secret", "refresh_token", "expires_at"},
+        {"token_url"},
+        {"authorization_url", "resource_url", "redirect_uri", "scope", "resource", "client_auth"},
+    ),
 }
 #: client credentials: sekret klienta w treści żądania (domyślnie) albo w nagłówku Basic
 CLIENT_AUTH = ("body", "basic")
@@ -53,6 +64,9 @@ JWT_GRANTS = ("client_assertion", "jwt_bearer")
 JWT_ALGORITHMS = ("RS256", "PS256", "ES256")
 MAX_META = 16384
 
+
+#: (sekret, meta) → nowy sekret po odświeżeniu tokenu (wstrzykiwane w ``app/wiring.py``)
+Refresher = Callable[[dict[str, str], dict[str, Any]], Awaitable[dict[str, str]]]
 
 #: sprawdzenie użycia poświadczenia przez inne moduły (wstrzykiwane w ``app/wiring.py``)
 UsageCheck = Callable[[AsyncSession, str], Awaitable[list[str]]]
@@ -86,7 +100,7 @@ def _validate(kind: str, secret: dict[str, Any], meta: dict[str, Any]) -> dict[s
             issues.append(
                 Issue("credential.required", f"Uzupełnij pole „{name}”.", f"secret.{name}")
             )
-        elif len(value) > MAX_SECRET:
+        elif len(value) > (MAX_TOKEN if kind == "oauth2_browser" else MAX_SECRET):
             issues.append(
                 Issue("credential.too_long", "Wartość jest zbyt długa.", f"secret.{name}")
             )
@@ -150,7 +164,7 @@ def _private_key_ok(pem: str) -> bool:
     return True
 
 
-def _clean_name(name: str) -> str:
+def clean_name(name: str) -> str:
     clean = " ".join(name.split())
     if not 2 <= len(clean) <= MAX_NAME:
         raise ValidationFailed(
@@ -169,6 +183,11 @@ def _open(cred: Credential) -> dict[str, str]:
     return {str(k): str(v) for k, v in data.items()}
 
 
+def open_secret(cred: Credential) -> dict[str, str]:
+    """Sekret do ponownego logowania. Nigdy nie trafia do odpowiedzi API."""
+    return _open(cred)
+
+
 def to_dict(cred: Credential) -> dict[str, Any]:
     """Widok bez sekretu — tylko metadane."""
     return {
@@ -184,7 +203,7 @@ def to_dict(cred: Credential) -> dict[str, Any]:
     }
 
 
-async def _name_taken(s: AsyncSession, name: str, *, except_id: str | None = None) -> bool:
+async def name_taken(s: AsyncSession, name: str, *, except_id: str | None = None) -> bool:
     stmt = select(Credential.id).where(func.lower(Credential.name) == name.lower())
     if except_id:
         stmt = stmt.where(Credential.id != except_id)
@@ -200,14 +219,14 @@ async def create(
     meta: dict[str, Any] | None,
     actor: Principal,
 ) -> Credential:
-    clean_name = _clean_name(name)
+    new_name = clean_name(name)
     clean_meta = _validate(kind, secret, meta or {})
-    if await _name_taken(s, clean_name):
+    if await name_taken(s, new_name):
         raise Conflict("credential.exists", "Poświadczenie o tej nazwie już istnieje.")
     cred_id = new_id()
     cred = Credential(
         id=cred_id,
-        name=clean_name,
+        name=new_name,
         kind=kind,
         ciphertext=_seal(cred_id, secret),
         meta=clean_meta,
@@ -222,7 +241,7 @@ async def create(
         actor_id=actor.user_id,
         target_type="credential",
         target_id=cred.id,
-        data={"name": clean_name, "kind": kind},
+        data={"name": new_name, "kind": kind},
     )
     return cred
 
@@ -236,10 +255,10 @@ async def get(s: AsyncSession, cred_id: str) -> Credential:
 
 async def rename(s: AsyncSession, cred_id: str, name: str, actor: Principal) -> Credential:
     cred = await get(s, cred_id)
-    clean_name = _clean_name(name)
-    if await _name_taken(s, clean_name, except_id=cred.id):
+    new_name = clean_name(name)
+    if await name_taken(s, new_name, except_id=cred.id):
         raise Conflict("credential.exists", "Poświadczenie o tej nazwie już istnieje.")
-    before, cred.name = cred.name, clean_name
+    before, cred.name = cred.name, new_name
     audit.record(
         s,
         action="credential.rename",
@@ -247,7 +266,7 @@ async def rename(s: AsyncSession, cred_id: str, name: str, actor: Principal) -> 
         actor_id=actor.user_id,
         target_type="credential",
         target_id=cred.id,
-        data={"before": before, "after": clean_name},
+        data={"before": before, "after": new_name},
     )
     return cred
 
@@ -332,8 +351,46 @@ async def search(
 class CredentialStore:
     """Odszyfrowanie poświadczenia dla wywołania usługi (jedyny punkt dostępu do sekretu)."""
 
-    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        sessionmaker: async_sessionmaker[AsyncSession],
+        refresher: Refresher | None = None,
+    ) -> None:
         self.sessionmaker = sessionmaker
+        self.refresher = refresher
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    async def _fresh(self, cred_id: str, name: str) -> dict[str, str]:
+        """Aktualny token logowania w przeglądarce. Jedno odświeżenie naraz, bo serwer może
+        unieważnić stary token odświeżania po pierwszym użyciu."""
+        expired = DomainError(
+            "credential.oauth_expired",
+            f"Logowanie poświadczenia „{name}” wygasło. Otwórz je w Poświadczeniach i zaloguj "
+            "się ponownie.",
+        )
+        async with self._locks.setdefault(cred_id, asyncio.Lock()):
+            async with self.sessionmaker() as s:
+                cred = await get(s, cred_id)
+                secret, meta = _open(cred), dict(cred.meta)
+            expires = secret.get("expires_at")
+            if not expires or int(expires) - REFRESH_SKEW > time.time():
+                return secret
+            if not secret.get("refresh_token") or self.refresher is None:
+                raise expired
+            try:
+                secret = await self.refresher(secret, meta)
+            except DomainError as exc:
+                if exc.code == "credential.oauth_rejected":
+                    raise expired from exc
+                raise
+            async with self.sessionmaker() as s:
+                await s.execute(
+                    update(Credential)
+                    .where(Credential.id == cred_id)
+                    .values(ciphertext=_seal(cred_id, secret))
+                )
+                await s.commit()
+            return secret
 
     async def resolve(self, cred_id: str, *, run_id: str | None = None) -> ResolvedCredential:
         async with self.sessionmaker() as s:
@@ -362,6 +419,9 @@ class CredentialStore:
                 data={"name": cred.name},
             )
             await s.commit()
-            return ResolvedCredential(
+            resolved = ResolvedCredential(
                 id=cred.id, name=cred.name, kind=cred.kind, secret=secret, meta=cred.meta
             )
+        if resolved.kind == "oauth2_browser":
+            resolved.secret = await self._fresh(resolved.id, resolved.name)
+        return resolved

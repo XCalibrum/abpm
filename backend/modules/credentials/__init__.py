@@ -2,6 +2,7 @@
 """A06 — sejf poświadczeń. Publiczne API modułu."""
 
 from modules.credentials.models import Credential
+from modules.credentials.oauth_login import OAuthLogin
 from modules.credentials.service import (
     KINDS,
     CredentialStore,
@@ -18,6 +19,7 @@ __all__ = [
     "KINDS",
     "Credential",
     "CredentialStore",
+    "OAuthLogin",
     "ResolvedCredential",
     "UsageCheck",
     "create",

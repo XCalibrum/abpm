@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import Conflict, DomainError
 from app.deps import db_session, get_container, page_params
-from modules.credentials import Credential, service
+from modules.credentials import Credential, oauth_login, service
 from modules.identity import (
     Permission,
     Principal,
@@ -98,6 +101,124 @@ async def create_credential(
     )
     await s.commit()
     return service.to_dict(cred)
+
+
+class OAuthStartIn(BaseModel):
+    """Logowanie w przeglądarce. ``origin`` to adres, pod którym użytkownik otworzył XBPM."""
+
+    origin: str = Field(max_length=300)
+    name: str = Field(default="", max_length=200)
+    url: str = Field(default="", max_length=2000)
+    scope: str = Field(default="", max_length=2000)
+    client_id: str = Field(default="", max_length=1000)
+    client_secret: str = Field(default="", max_length=4000)
+    authorization_url: str = Field(default="", max_length=2000)
+    token_url: str = Field(default="", max_length=2000)
+    folder_id: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/oauth/start")
+async def oauth_start(
+    body: OAuthStartIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Nowe poświadczenie: zwraca adres logowania. Zapis następuje dopiero po powrocie."""
+    name = service.clean_name(body.name)
+    if await service.name_taken(s, name):
+        raise Conflict("credential.exists", "Poświadczenie o tej nazwie już istnieje.")
+    url = await get_container(request).oauth_login.start(
+        user_id=p.user_id,
+        callback=oauth_login.redirect_uri(body.origin),
+        url=body.url,
+        scope=body.scope,
+        client_id=body.client_id.strip(),
+        client_secret=body.client_secret.strip(),
+        authorization_url=body.authorization_url,
+        token_url=body.token_url,
+        name=name,
+        folder_id=body.folder_id,
+    )
+    return {"authorize_url": url}
+
+
+@router.post("/{cred_id}/oauth/start")
+async def oauth_reconnect(
+    cred_id: str,
+    body: OAuthStartIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Ponowne logowanie do istniejącego poświadczenia, z tym samym klientem."""
+    cred = await service.get(s, cred_id)
+    if cred.kind != oauth_login.KIND:
+        raise DomainError("credential.kind", "To poświadczenie nie loguje się w przeglądarce.")
+    callback = oauth_login.redirect_uri(body.origin)
+    secret, meta = service.open_secret(cred), cred.meta
+    same = meta.get("redirect_uri") == callback  # klient jest zarejestrowany pod tym adresem
+    url = await get_container(request).oauth_login.start(
+        user_id=p.user_id,
+        callback=callback,
+        url=meta.get("resource_url") or meta["token_url"],
+        scope=meta.get("scope", ""),
+        client_id=secret["client_id"] if same else "",
+        client_secret=secret.get("client_secret", "") if same else "",
+        client_auth=meta.get("client_auth", "") if same else "",
+        authorization_url=meta.get("authorization_url", "") if same else "",
+        token_url=meta["token_url"] if same else "",
+        credential_id=cred.id,
+    )
+    return {"authorize_url": url}
+
+
+@router.get("/oauth/callback")
+async def oauth_callback(
+    request: Request,
+    state: str = "",
+    code: str = "",
+    error: str = "",
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> RedirectResponse:
+    """Powrót z serwera logowania: wymiana kodu, zapis, przejście na ekran poświadczenia."""
+    login = get_container(request).oauth_login
+    pending = login.take(state, p.user_id)
+    target = "/config/credentials/new"
+
+    def back(path: str, **query: str) -> RedirectResponse:
+        return RedirectResponse(f"{path}?{urlencode(query)}", status_code=303)
+
+    if pending is None:
+        return back(target, oauth="expired")
+    if pending.credential_id:
+        target = f"/config/credentials/{pending.credential_id}"
+    if error or not code:
+        return back(target, oauth="denied")
+    try:
+        secret = await login.exchange(pending, code)
+        if pending.credential_id:
+            cred = await service.get(s, pending.credential_id)
+            if not access.can_edit(p, cred.owner_id):
+                return back(target, oauth="denied")
+            await service.rotate(s, cred.id, secret, p, pending.meta)
+        else:
+            cred = await service.create(
+                s,
+                name=pending.name,
+                kind=oauth_login.KIND,
+                secret=secret,
+                meta=pending.meta,
+                actor=p,
+            )
+            if pending.folder_id:
+                await move_to_folder(s, p, cred, ResourceMeta(folder_id=pending.folder_id))
+        await s.commit()
+    except DomainError:
+        await s.rollback()
+        return back(target, oauth="failed")
+    return back(f"/config/credentials/{cred.id}", oauth="connected")
 
 
 @router.get("/{cred_id}")

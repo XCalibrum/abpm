@@ -21,7 +21,7 @@ from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
 from modules.chat import task_assistant
-from modules.credentials import CredentialStore, UsageCheck
+from modules.credentials import CredentialStore, OAuthLogin, UsageCheck
 from modules.engine import Engine
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
@@ -38,6 +38,7 @@ class Container:
     settings: Settings
     db: Database
     credentials: CredentialStore
+    oauth_login: OAuthLogin
     services: ServiceGateway
     runs: RunManager
     engine: Engine
@@ -82,7 +83,6 @@ def build_container(settings: Settings) -> Container:
     crypto.configure(settings.resolved_secret_key(), settings.previous_secret_keys())
     local_dirs.configure(settings.data_dir, settings.knowledge_dirs)
     db = Database(settings.database_url)
-    credentials = CredentialStore(db.sessionmaker)
     policy = OutboundPolicy(
         allow_private=settings.outbound_allow_private,
         allow_loopback=settings.outbound_allow_loopback,
@@ -90,6 +90,8 @@ def build_container(settings: Settings) -> Container:
         allow_hosts=tuple(settings.outbound_allow_hosts),
     )
     http = HttpFactory(policy)
+    oauth_login = OAuthLogin(http)
+    credentials = CredentialStore(db.sessionmaker, refresher=oauth_login.refresh)
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
     runs = RunManager(db.sessionmaker, settings, gateway)
     runs.post_run.append(artifacts.collector(db.sessionmaker))  # A17: pliki i linki z wyniku
@@ -152,6 +154,7 @@ def build_container(settings: Settings) -> Container:
         settings=settings,
         db=db,
         credentials=credentials,
+        oauth_login=oauth_login,
         services=gateway,
         runs=runs,
         engine=engine,

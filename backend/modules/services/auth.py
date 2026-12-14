@@ -169,6 +169,8 @@ async def apply_auth(
     elif kind == "basic":
         raw = f"{cred.secret['username']}:{cred.secret['password']}".encode()
         headers["Authorization"] = "Basic " + base64.b64encode(raw).decode()
+    elif kind == "oauth2_browser":  # odświeża ``CredentialStore.resolve``
+        headers["Authorization"] = f"Bearer {cred.secret['access_token']}"
     elif kind in ("oauth2_client_credentials", "oauth2_jwt"):
         headers["Authorization"] = f"Bearer {await tokens.token(cred, client)}"
     else:  # pragma: no cover — walidowane w Credential Store

@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.12.0 — 2026-12-14
+- Poświadczenie „Logowanie w przeglądarce”: adres systemu, przejście do dostawcy, powrót z zapisanym połączeniem, „Zaloguj ponownie”.
+
 ## 0.11.0 — 2026-12-14
 - Poświadczenie OAuth2 (server to server): wybór, czy sekret klienta idzie w treści żądania czy w nagłówku Basic.
 

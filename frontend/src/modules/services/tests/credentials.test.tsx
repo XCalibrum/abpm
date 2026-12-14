@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { leaveTo } from "../leaveTo";
 import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+
+vi.mock("../leaveTo", () => ({ leaveTo: vi.fn() }));
 
 const JIRA = { id: "c1", name: "Jira produkcja", kind: "api_key", meta: { location: "header", name: "X-API-Key" }, has_secret: true, created_at: "2026-11-22T10:00:00Z", rotated_at: null, used_by: ["usługa „Jira”"] };
 
@@ -17,6 +20,27 @@ function api(list: unknown[], extra: Record<string, Handler> = {}) {
 }
 
 describe("Poświadczenia", () => {
+  it("logowanie w przeglądarce: sam adres przenosi do dostawcy, dane klienta dopiero gdy serwer ich wymaga", async () => {
+    let asked = 0;
+    const calls = api([], {
+      "POST /credentials/oauth/start": () =>
+        asked++ === 0
+          ? { status: 400, json: { error: { code: "credential.oauth_client_required", message: "Zarejestruj XBPM u dostawcy.", issues: [] } } }
+          : { json: { authorize_url: "https://login.example/authorize?state=s" } },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "CRM");
+    await user.click(screen.getByRole("radio", { name: "Logowanie w przeglądarce" }));
+    await user.type(screen.getByLabelText(/Adres systemu/), "https://crm.example");
+    expect(screen.queryByLabelText(/Identyfikator klienta/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zaloguj i połącz" }));
+    await user.type(await screen.findByLabelText(/Identyfikator klienta/), "xbpm-1");
+    await user.click(screen.getByRole("button", { name: "Zaloguj i połącz" }));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("https://login.example/authorize?state=s"));
+    expect(calls.filter((c) => c.path === "/credentials/oauth/start").at(-1)?.body).toMatchObject({ name: "CRM", url: "https://crm.example", client_id: "xbpm-1" });
+  });
+
   it("pokazuje miejsca użycia na liście i w szczegółach", async () => {
     api([JIRA]);
     const user = userEvent.setup();

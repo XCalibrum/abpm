@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.11.1 — 2026-12-14
+- Usługi i MCP używają tokenu poświadczenia `oauth2_browser`.
+
 ## 0.11.0 — 2026-12-14
 - Token OAuth2 można pobrać z sekretem klienta w nagłówku Basic (`client_auth` poświadczenia).
 

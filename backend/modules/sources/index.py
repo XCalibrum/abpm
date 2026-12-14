@@ -264,6 +264,13 @@ def section_url(document: SourceDocument, section: SourceSection) -> str:
     return f"{url}#{quote(section.anchor)}"
 
 
+def citation_url(url: str, knowledge_id: str, document_id: str) -> str:
+    """Adres do cytowania przez agenta: strona www albo widok dokumentu w XBPM (nigdy ścieżka pliku na serwerze)."""
+    if url.startswith(("http://", "https://")):
+        return url
+    return f"/config/knowledge/{knowledge_id}/documents/{document_id}"
+
+
 async def search(
     s: AsyncSession,
     scopes: list[Scope],
@@ -324,6 +331,7 @@ async def search(
         hits.append(
             {
                 "document_id": document.id,
+                "knowledge_id": document.knowledge_id,
                 "section": section.ordinal,
                 "source": scope.title,
                 "title": document.title,

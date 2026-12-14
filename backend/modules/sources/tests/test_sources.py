@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import httpx
 
 from modules import identity
+from modules.sources import index
 from modules.sources.markdown import html_to_markdown, split_chunks, split_sections
 
 DOC = """# Płatności
@@ -165,6 +166,10 @@ async def test_agent_tools_search_and_read_only_its_sources(client, container):
     document_id = found["wyniki"][0]["document_id"]
     read = await tools["knowledge_read"].handler(_grant(agent), {"document_id": document_id})
     assert "Refunds" in read["text"]
+    # źródło bez adresu www cytuje się odnośnikiem do dokumentu w XBPM
+    link = f"/config/knowledge/{mine}/documents/{document_id}"
+    assert found["wyniki"][0]["url"] == link and read["url"] == link
+    assert "knowledge_id" not in found["wyniki"][0]
     foreign = (await _search(client, other, "sekretnego"))[0]["document_id"]
     try:
         await tools["knowledge_read"].handler(_grant(agent), {"document_id": foreign})
@@ -176,6 +181,15 @@ async def test_agent_tools_search_and_read_only_its_sources(client, container):
     assert resolved.knowledge_ids == [mine]
     assert container.runs.builtin_providers[0] is not None
     assert "knowledge_search" in [n for p in container.runs.builtin_providers for n in p(resolved)]
+
+
+def test_citation_never_shows_server_path():
+    assert index.citation_url("file:///C:/dane/polityka.md", "k1", "d1") == (
+        "/config/knowledge/k1/documents/d1"
+    )
+    assert index.citation_url("https://docs.example.test/a#x", "k1", "d1") == (
+        "https://docs.example.test/a#x"
+    )
 
 
 async def _resolved(container, agent_id: str):

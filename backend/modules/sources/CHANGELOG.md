@@ -1,5 +1,8 @@
 # CHANGELOG: A27 sources
 
+## 0.11.1 (2026-12-14)
+- Agent cytuje źródła bez adresu www (katalog, tekst) odnośnikiem do dokumentu w XBPM zamiast ścieżki `file:` na serwerze.
+
 ## 0.11.0 (2026-12-13)
 - Konektor katalogu odmawia pracy na katalogu, który dotyka katalogu danych XBPM (także dla źródeł zapisanych wcześniej).
 

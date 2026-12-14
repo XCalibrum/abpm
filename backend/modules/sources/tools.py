@@ -14,11 +14,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from modules import agents, identity, mcp_gateway
-from modules.sources.index import Viewer
+from modules.sources.index import Viewer, citation_url
 from modules.sources.service import SourceIndex
 
 TOOLS = ("knowledge_search", "knowledge_read")
 MAX_READ = 20_000
+#: pola wyniku, których agent nie dostaje
+HIDDEN = ("restricted", "score", "knowledge_id")
 
 #: kto pyta (role użytkownika) — wstrzykiwane w ``app/wiring.py``
 ViewerFor = Callable[[AsyncSession, str | None], Awaitable[Viewer]]
@@ -121,7 +123,11 @@ class KnowledgeTools:
         return {
             "uwaga": NOTICE,
             "wyniki": [
-                {k: v for k, v in h.items() if k not in ("restricted", "score")} for h in hits
+                {
+                    **{k: v for k, v in h.items() if k not in HIDDEN},
+                    "url": citation_url(h["url"], h["knowledge_id"], h["document_id"]),
+                }
+                for h in hits
             ],
         }
 
@@ -145,7 +151,7 @@ class KnowledgeTools:
         return {
             "uwaga": NOTICE,
             "title": document.title,
-            "url": document.url,
+            "url": citation_url(document.url, document.knowledge_id, document.id),
             "updated_at": document.remote_updated_at,
             "text": body[:MAX_READ],
             "truncated": len(body) > MAX_READ,

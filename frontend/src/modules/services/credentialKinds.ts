@@ -37,6 +37,7 @@ export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
     { key: "client_id", labelKey: "cred.field.client_id", secret: true },
     { key: "client_secret", labelKey: "cred.field.client_secret", secret: true, type: "password" },
     { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url" },
+    { key: "client_auth", labelKey: "cred.field.client_auth", secret: false, choices: ["body", "basic"] },
     { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
     { key: "audience", labelKey: "cred.field.audience", secret: false, optional: true },
   ],

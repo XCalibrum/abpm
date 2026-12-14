@@ -87,3 +87,32 @@ async def test_token_is_fetched_once_and_used_as_bearer():
             await apply_auth(_cred(pem), headers, {}, client, tokens)
             assert headers["Authorization"] == "Bearer tok"
     assert len(calls) == 1 and "client_assertion" in calls[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("client_auth", [None, "body", "basic"])
+async def test_client_secret_goes_in_body_or_basic_header(client_auth):
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"access_token": "tok"})
+
+    cred = ResolvedCredential(
+        id="c2",
+        name="IdP",
+        kind="oauth2_client_credentials",
+        secret={"client_id": "svc-1", "client_secret": "s3"},
+        meta={"token_url": TOKEN_URL, **({"client_auth": client_auth} if client_auth else {})},
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        headers: dict[str, str] = {}
+        await apply_auth(cred, headers, {}, client, TokenCache())
+    assert headers["Authorization"] == "Bearer tok"
+    form = dict(httpx.QueryParams(seen[0].content.decode()))
+    assert form["grant_type"] == "client_credentials"
+    if client_auth == "basic":
+        assert seen[0].headers["Authorization"] == "Basic c3ZjLTE6czM="
+        assert "client_secret" not in form and "client_id" not in form
+    else:
+        assert form["client_secret"] == "s3" and "Authorization" not in seen[0].headers

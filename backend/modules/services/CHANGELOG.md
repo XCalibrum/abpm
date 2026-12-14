@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.11.0 — 2026-12-14
+- Token OAuth2 można pobrać z sekretem klienta w nagłówku Basic (`client_auth` poświadczenia).
+
 ## 0.10.0 — 2026-12-01
 - `POST /services` z `broker.destination` (temat albo kolejka) od razu zakłada operację `publikuj` (narzędzie agenta). Komunikaty bez nazw Kafka i RabbitMQ.
 - Usługa publikująca do brokera: `format` `kafka` albo `rabbitmq`, adres w środowiskach (serwery Kafki `kafka://host:port,…` albo `amqp://`/`amqps://` bez loginu w adresie), `settings.broker` = `{kind, tls, ca_pem, sasl_mechanism}`. `POST /services` z polem `broker`.

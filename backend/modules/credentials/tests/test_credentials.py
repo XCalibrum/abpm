@@ -72,6 +72,12 @@ async def test_secret_is_encrypted_never_returned_and_audited(client, container)
             {"token_url": "https://idp.example/token", "grant": "inne"},
             "meta.grant",
         ),
+        (
+            "oauth2_client_credentials",
+            {"client_id": "a", "client_secret": "b"},
+            {"token_url": "https://idp.example/token", "client_auth": "inne"},
+            "meta.client_auth",
+        ),
         ("api_key", {"value": "x", "extra": "y"}, {}, "secret.extra"),
         ("api_key", {"value": "x"}, {"location": "cookie"}, "meta.location"),
         ("nope", {"value": "x"}, {}, "kind"),

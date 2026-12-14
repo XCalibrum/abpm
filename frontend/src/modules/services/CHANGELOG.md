@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.11.0 — 2026-12-14
+- Poświadczenie OAuth2 (server to server): wybór, czy sekret klienta idzie w treści żądania czy w nagłówku Basic.
+
 ## 0.10.0 — 2026-12-14
 - Ekran usługi: zwijane sekcje (połączenie, każde środowisko, bezpieczeństwo, operacje), stan pamiętany.
 - „Narzędzia XBPM” w MCP: opisy i nazwy narzędzi zawijają się zamiast urywać.

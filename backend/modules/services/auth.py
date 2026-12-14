@@ -52,19 +52,23 @@ class TokenCache:
             return token
 
     async def _fetch(self, cred: ResolvedCredential, client: httpx.AsyncClient) -> tuple[str, int]:
+        auth: httpx.BasicAuth | None = None
         if cred.kind == "oauth2_jwt":
             data = jwt_token_request(cred)
         else:
-            data = {
-                "grant_type": "client_credentials",
-                "client_id": cred.secret["client_id"],
-                "client_secret": cred.secret["client_secret"],
-            }
+            data = {"grant_type": "client_credentials"}
+            client_id, secret = cred.secret["client_id"], cred.secret["client_secret"]
+            if cred.meta.get("client_auth") == "basic":
+                auth = httpx.BasicAuth(client_id, secret)
+            else:
+                data.update(client_id=client_id, client_secret=secret)
             for optional in ("scope", "audience"):
                 if cred.meta.get(optional):
                     data[optional] = cred.meta[optional]
         try:
-            resp = await client.post(cred.meta["token_url"], data=data)
+            resp = await client.post(
+                cred.meta["token_url"], data=data, auth=auth or httpx.USE_CLIENT_DEFAULT
+            )
         except OutboundDenied as exc:
             raise BlockError(
                 f"Adres pobierania tokenu jest zablokowany: {exc.message}", code="api.denied"

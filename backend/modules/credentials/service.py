@@ -38,7 +38,7 @@ KINDS: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {
         {"client_id", "client_secret"},
         set(),
         {"token_url"},
-        {"scope", "audience"},
+        {"scope", "audience", "client_auth"},
     ),
     "oauth2_jwt": (
         {"client_id", "private_key"},
@@ -47,6 +47,8 @@ KINDS: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {
         {"grant", "algorithm", "key_id", "scope", "audience", "subject"},
     ),
 }
+#: client credentials: sekret klienta w treści żądania (domyślnie) albo w nagłówku Basic
+CLIENT_AUTH = ("body", "basic")
 JWT_GRANTS = ("client_assertion", "jwt_bearer")
 JWT_ALGORITHMS = ("RS256", "PS256", "ES256")
 MAX_META = 16384
@@ -111,6 +113,10 @@ def _validate(kind: str, secret: dict[str, Any], meta: dict[str, Any]) -> dict[s
                 Issue("credential.name", "Niepoprawna nazwa nagłówka/parametru.", "meta.name")
             )
         meta = {"location": location, "name": header_name}
+    if kind == "oauth2_client_credentials":
+        meta = {**meta, "client_auth": meta.get("client_auth") or CLIENT_AUTH[0]}
+        if meta["client_auth"] not in CLIENT_AUTH:
+            issues.append(Issue("credential.client_auth", "Nieznany sposób.", "meta.client_auth"))
     if kind == "oauth2_jwt":
         meta = {**meta, "grant": meta.get("grant") or JWT_GRANTS[0]}
         meta["algorithm"] = meta.get("algorithm") or JWT_ALGORITHMS[0]

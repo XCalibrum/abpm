@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.4.0 — 2026-12-14
+- OAuth2 client credentials: meta `client_auth` = `body` (domyślnie) albo `basic` (sekret klienta w nagłówku Basic).
+
 ## 0.3.0 — 2026-11-30
 - `rotate` z pustym sekretem przy tym samym rodzaju zachowuje zapisany sekret (zmiana samych ustawień, np. adresu tokenu OAuth2). Limit długości wartości meta.
 

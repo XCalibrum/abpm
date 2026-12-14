@@ -4,6 +4,7 @@ import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, Radio, Rabb
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
+import { AdvancedOnly } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
@@ -431,7 +432,11 @@ export function TriggerFormPage() {
           </>
         )}
         {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
-        {kind === "webhook" && <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />}
+        {kind === "webhook" && (
+          <AdvancedOnly>
+            <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
+          </AdvancedOnly>
+        )}
         {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} />}
         {!(editing && listens(kind)) && <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />}
       </FormPage>

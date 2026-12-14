@@ -47,6 +47,12 @@
       "date": "2026-12-14",
       "pl": "Stała wartość pola w oknie pola nowego formularza, zwijane sekcje usługi zewnętrznej, pełne opisy narzędzi w MCP, proste pola bez opisu dla AI.",
       "en": "Constant field value in the new form field dialog, collapsible external service sections, full tool descriptions in MCP, no AI description box for simple fields."
+    },
+    {
+      "commits": 80,
+      "date": "2026-12-14",
+      "pl": "Logowanie OAuth2 w przeglądarce, uprawnienia do formularzy i ustawienia webhooka dla dostawców zdarzeń, np. Facebook Lead Ads.",
+      "en": "OAuth2 browser sign-in, form permissions and webhook settings for event providers such as Facebook Lead Ads."
     }
   ]
 }

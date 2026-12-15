@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
-import { ChoiceField, InfoTip, InputField, PickerChoiceField, Segmented, TextArea, type PickerSource } from "@/modules/design_system";
+import { ChoiceField, InfoTip, InputField, PickerChoiceField, Segmented, type PickerSource } from "@/modules/design_system";
 import { allFields, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -71,7 +71,7 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
     <div className="space-y-4">
-      <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} />
+      <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
       {error && <p className="text-xs text-danger">{error}</p>}
       {process && process.inputs.length > 0 && (
         <fieldset className="space-y-2">
@@ -106,7 +106,6 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
           { value: "login", label: t("trigger.form.access.login") },
         ]}
       />
-      <TextArea label={t("trigger.form.intro")} value={value.intro} onChange={(intro) => set({ intro })} rows={2} />
       <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />
     </div>
   );

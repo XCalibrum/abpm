@@ -286,7 +286,7 @@ export function PickerField<T>({
  * Jednokrotny wybór z biblioteki, która może urosnąć (np. obiekt w kroku procesu): do 5 elementów lista w miejscu,
  * więcej: przycisk z bieżącą wartością i okno z drzewem folderów oraz szukaniem po nazwie.
  */
-export function PickerChoiceField<T>({ label, source, value, onChange, currentLabel, empty }: { label: string; source: PickerSource<T>; value: string | null; onChange: (id: string) => void; currentLabel?: string; empty?: ReactNode }) {
+export function PickerChoiceField<T>({ label, source, value, onChange, currentLabel, empty, modalOnly }: { label: string; source: PickerSource<T>; value: string | null; onChange: (id: string) => void; currentLabel?: string; empty?: ReactNode; /** zawsze okno wyboru z widoczną etykietą, także przy kilku elementach */ modalOnly?: boolean }) {
   const t = useT();
   const names = useRef(new Map<string, string>());
   const [, bump] = useState(0);
@@ -318,10 +318,11 @@ export function PickerChoiceField<T>({ label, source, value, onChange, currentLa
   );
   if (probe.page && probe.page.total === 0) return <>{empty ?? null}</>;
   if (!probe.page) return <p className="text-sm text-muted">{probe.error ?? t("common.loading")}</p>;
-  if (!probe.many) return <>{render(probe.page.items, { showPath: false, folders: [] })}</>;
+  if (!probe.many && !modalOnly) return <>{render(probe.page.items, { showPath: false, folders: [] })}</>;
   const shown = (value && (names.current.get(value) ?? currentLabel)) || null;
   return (
     <div className="space-y-1">
+      {modalOnly && <span className="block text-sm text-muted">{label}</span>}
       <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setOpen(true)} className="h-auto max-w-full justify-start text-left">
         <Search size={14} aria-hidden className="shrink-0" />
         <span className="min-w-0 whitespace-normal break-words">{shown ?? t("choice.none")}</span>

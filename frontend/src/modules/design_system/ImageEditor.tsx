@@ -18,6 +18,8 @@ const HANDLES: { mode: DragMode; pos: string; cursor: string }[] = [
   { mode: "w", pos: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2", cursor: "ew-resize" },
 ];
 
+const MAX_WIDTH = 4000;
+
 export interface ImageSetup {
   crop: ImageCrop | null;
   /** szerokość wyświetlenia w px, 0 = pełna szerokość miejsca */
@@ -34,7 +36,12 @@ export function ImageEditor({ imageId, value, onChange, alt = "" }: { imageId: s
   const drag = useRef<{ mode: DragMode; px: number; py: number; start: ImageCrop } | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const crop = value.crop ?? FULL_CROP;
-  const set = (next: ImageCrop) => onChange({ ...value, crop: isFull(next) ? null : next });
+  // zawężanie kadru przepisuje szerokość do widocznego fragmentu (w pikselach oryginału)
+  const widthOf = (c: ImageCrop | null) => (natural ? Math.min(MAX_WIDTH, cropPixels(c, natural.w, natural.h).w) : value.width);
+  const set = (next: ImageCrop) => {
+    const crop = isFull(next) ? null : next;
+    onChange({ ...value, crop, width: crop ? widthOf(crop) : value.width });
+  };
 
   const down = (mode: DragMode) => (e: PointerEvent<HTMLElement>) => {
     e.preventDefault();
@@ -57,6 +64,9 @@ export function ImageEditor({ imageId, value, onChange, alt = "" }: { imageId: s
   };
 
   const px = natural ? cropPixels(value.crop, natural.w, natural.h) : null;
+  const ratio = px && px.w > 0 ? px.h / px.w : 0;
+  const shownWidth = value.width || px?.w || 0;
+  const setWidth = (w: number) => onChange({ ...value, width: Math.max(0, Math.min(MAX_WIDTH, Math.round(w) || 0)) });
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted">{t("image.edit_hint")}</p>
@@ -86,8 +96,9 @@ export function ImageEditor({ imageId, value, onChange, alt = "" }: { imageId: s
         </div>
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <InputField label={t("image.width")} type="number" min={0} max={4000} value={String(value.width)} onChange={(v) => onChange({ ...value, width: Math.max(0, Math.min(4000, Math.round(Number(v) || 0))) })} className="w-40" />
-        <Button variant="ghost" disabled={!value.crop} onClick={() => onChange({ ...value, crop: null })}>
+        <InputField label={t("image.width")} type="number" min={0} max={MAX_WIDTH} value={String(value.width)} onChange={(v) => setWidth(Number(v))} className="w-32" />
+        <InputField label={t("image.height")} type="number" min={0} value={ratio && shownWidth ? String(Math.round(shownWidth * ratio)) : ""} onChange={(v) => ratio && setWidth(Number(v) / ratio)} className="w-32" />
+        <Button variant="ghost" disabled={!value.crop} onClick={() => onChange({ ...value, crop: null, width: natural ? Math.min(MAX_WIDTH, natural.w) : value.width })}>
           <RotateCcw size={14} aria-hidden /> {t("image.crop_reset")}
         </Button>
         {px && <p className="pb-2 text-xs text-muted">{t("image.crop_size", { w: px.w, h: px.h })}</p>}

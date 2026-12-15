@@ -785,6 +785,8 @@ export function FormBuilder({
   const sectionSettings = (s: number, section: { title: string; halign?: HAlign; valign?: VAlign; fields: FormField[] }) => (
     <div className="mb-2 flex flex-wrap items-end gap-3 rounded-lg border border-accent/40 bg-raised/40 p-3">
       <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} onChange={(title) => onChange(updateSection(form, s, { title }))} />
+      <div className="flex flex-col gap-1">
+        <span className="text-sm text-muted">{t("form.section.halign")}</span>
       <Segmented<HAlign>
         label={t("form.section.halign")}
         value={section.halign ?? "left"}
@@ -795,6 +797,9 @@ export function FormBuilder({
           { value: "right", label: t("form.section.halign.right"), icon: AlignEndVertical },
         ]}
       />
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm text-muted">{t("form.section.valign")}</span>
       <Segmented<VAlign>
         label={t("form.section.valign")}
         value={section.valign ?? "top"}
@@ -805,6 +810,7 @@ export function FormBuilder({
           { value: "bottom", label: t("form.section.valign.bottom"), icon: AlignEndHorizontal },
         ]}
       />
+      </div>
       <Button
         variant="ghost"
         aria-label={t("form.section.delete")}

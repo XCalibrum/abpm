@@ -18,7 +18,7 @@ from modules.identity import Principal, access
 #: rodzaje pól, których wartość można zapisać w szablonie (reszta to dane konkretnej sprawy)
 STORABLE = ("text", "textarea", "number", "date", "boolean", "choice", "multi")
 #: układ bez wartości, który szablon też pamięta
-LAYOUT = ("spacer", "info")
+LAYOUT = ("spacer", "info", "image")
 KIND = "szablon formularza"
 
 

@@ -22,6 +22,8 @@ FieldType = Literal[
     "multi",
     "spacer",
     "info",
+    #: grafika ze zdjęciem z biblioteki (``image_id``), z kadrem i szerokością
+    "image",
     "table",
     "status",
     "amount",
@@ -37,7 +39,7 @@ OPTION_TYPES = ("choice", "multi")
 RESULT_TYPES = ("status", "amount", "data", "json")
 #: pola bez własnej wartości w wynikach: pusta linia, tekst (Markdown w ``value``) i obiekt (rekordy obiektu
 #: do sprawdzenia i poprawy w zadaniu manualnym, obsługuje je silnik)
-DISPLAY_TYPES = ("spacer", "info", "object")
+DISPLAY_TYPES = ("spacer", "info", "object", "image")
 #: skąd pochodzi wartość pola formularza podglądu: wpisuje człowiek / wynik wcześniejszego kroku / stała
 Source = Literal["manual", "step", "const", "system", "input"]
 #: którą część wyniku kroku bierze pole: podsumowanie (cały tekst), link (pierwszy adres), plik (pierwszy artefakt);
@@ -109,6 +111,21 @@ class TableColumn(_Strict):
     width: Literal["narrow", "auto", "wide"] = "auto"
 
 
+class ImageCrop(_Strict):
+    """Kadr zdjęcia jako ułamki oryginału (0 do 1): lewy górny róg oraz szerokość i wysokość."""
+
+    x: float = Field(default=0, ge=0, le=1)
+    y: float = Field(default=0, ge=0, le=1)
+    w: float = Field(default=1, gt=0, le=1)
+    h: float = Field(default=1, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _inside(self) -> Self:
+        if self.x + self.w > 1.0001 or self.y + self.h > 1.0001:
+            raise ValueError("Kadr wychodzi poza zdjęcie")
+        return self
+
+
 class FormOption(_Strict):
     """Opcja wyboru: ``key`` to wartość w wyniku (stabilna), ``label`` tylko do wyświetlania."""
 
@@ -122,7 +139,9 @@ class FormOption(_Strict):
 class FormField(_Strict):
     #: puste = zostanie nadany z etykiety (``Form`` pilnuje unikalności w całym formularzu)
     key: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,63})?$")
-    label: str = Field(default="", max_length=160)  # pusta tylko dla "spacer"
+    label: str = Field(
+        default="", max_length=160
+    )  # pusta tylko dla "spacer" i "image" (opis alternatywny)
     type: FieldType = "text"
     required: bool = True
     help: str = Field(default="", max_length=500)
@@ -174,6 +193,10 @@ class FormField(_Strict):
     #: tekst i tekst wielolinijkowy: największa długość i opcjonalny wzorzec (wyrażenie regularne)
     max_length: int | None = Field(default=None, ge=1, le=20_000)
     pattern: str = Field(default="", max_length=200)
+    #: pole „grafika”: zdjęcie z biblioteki, kadr (``None`` = całe) i szerokość w px (0 = pełna szerokość)
+    image_id: str = Field(default="", max_length=36)
+    crop: ImageCrop | None = None
+    width: int = Field(default=0, ge=0, le=4000)
 
     @field_validator("options", mode="before")
     @classmethod
@@ -190,10 +213,14 @@ class FormField(_Strict):
             if self.type == "info":
                 # treść statyczna (``value``) albo wygenerowana przez AI według wymagania w ``prompt``
                 self.value = "" if self.ai else self.value.strip()
+            elif self.type == "image":
+                self.value, self.ai, self.prompt = "", False, ""
             else:
                 self.value, self.ai, self.prompt = "", False, ""
         elif not self.label:
             raise ValueError("Etykieta pola nie może być pusta")
+        if self.type != "image":
+            self.image_id, self.crop, self.width = "", None, 0
         if self.type != "object":
             if self.type != "record":
                 self.object_id = ""
@@ -349,7 +376,7 @@ class Form(_Strict):
         for f in fields:
             if f.key:
                 continue
-            base = slugify(f.label, "linia" if f.type == "spacer" else "pole")
+            base = slugify(f.label, {"spacer": "linia", "image": "grafika"}.get(f.type, "pole"))
             key, n = base, 2
             while key in used:
                 key, n = f"{base}_{n}", n + 1

@@ -349,3 +349,40 @@ def test_section_alignment_defaults_and_validation() -> None:
     assert aligned.model_dump()["sections"][0]["halign"] == "center"
     with pytest.raises(ValidationError):
         Form.model_validate({"sections": [{"halign": "justify"}]})
+
+
+def test_image_field_is_display_only_with_crop_and_width():
+    form = Form.model_validate(
+        {
+            "sections": [
+                {
+                    "fields": [
+                        {
+                            "type": "image",
+                            "image_id": "abc",
+                            "crop": {"x": 0.25, "y": 0.25, "w": 0.25, "h": 0.25},
+                            "width": 120,
+                            "value": "x",
+                            "required": True,
+                        },
+                        {"type": "text", "label": "Imię", "image_id": "zzz", "width": 5},
+                    ]
+                }
+            ]
+        }
+    )
+    img, text = form.all_fields()
+    assert img.key == "grafika" and not img.required and not img.is_input and img.value == ""
+    assert img.crop is not None and img.crop.w == 0.25 and img.width == 120
+    assert form.input_fields() == [text] and text.image_id == "" and text.width == 0
+
+
+def test_image_crop_must_fit_inside_image():
+    with pytest.raises(ValueError):
+        Form.model_validate(
+            {
+                "sections": [
+                    {"fields": [{"type": "image", "image_id": "a", "crop": {"x": 0.8, "w": 0.5}}]}
+                ]
+            }
+        )

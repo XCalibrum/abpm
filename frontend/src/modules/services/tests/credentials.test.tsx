@@ -183,6 +183,20 @@ describe("Poświadczenia", () => {
       expect(calls.some((c) => c.method === "GET" && c.path.startsWith("/folders") && c.path.includes("scope=credentials"))).toBe(true);
     });
 
+    it("folder ma własne strony, a „Wyżej” jest też na drugiej stronie", async () => {
+      const many = Array.from({ length: 30 }, (_, i) => ({ ...JIRA, id: `m${i}`, name: `Klucz ${String(i).padStart(2, "0")}`, folder_id: "f1" }));
+      api(many, { "GET /folders": () => ({ json: { items: [FOLDER] } }) });
+      const user = userEvent.setup();
+      renderApp(<App />, { route: "/config/credentials?folder=f1" });
+      await screen.findAllByRole("link", { name: /Klucz 00/ });
+      expect(screen.getByRole("link", { name: /Wyżej/ })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Klucz 29/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Następna strona" }));
+      expect((await screen.findAllByRole("link", { name: /Klucz 29/ })).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("link", { name: /Klucz 00/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Wyżej/ })).toBeInTheDocument();
+    });
+
     it("nowe poświadczenie z widoku folderu ląduje w tym folderze", async () => {
       const calls = api([], {
         "GET /folders": () => ({ json: { items: [FOLDER] } }),

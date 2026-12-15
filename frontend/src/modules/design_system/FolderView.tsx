@@ -232,7 +232,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
       {items && !nothing && (
         <TileGrid label={here?.name ?? title}>
-          {!searching && here && here_page === 1 && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+          {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
             if ("item" in entry) {
               const i = entry.item;

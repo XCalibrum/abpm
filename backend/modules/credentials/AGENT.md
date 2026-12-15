@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.5.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
+**wersja kontraktu:** 0.6.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
 `app/core/crypto.py`, `app/core/text.py`, `ResolvedCredential` z `modules/blocks/ports.py`. Zmiany:
 nazwa ludzka zamiast identyfikatora technicznego (odwołania po id), `owner_id`, klucz z pliku.
 
@@ -27,7 +27,8 @@ Bezpieczne przechowywanie poświadczeń do usług zewnętrznych — sekret tylko
    źródła wiedzy — A10); lista i szczegóły pokazują `used_by`.
 5. `oauth2_browser` (`oauth_login.py`): użytkownik loguje się u dostawcy, tokeny trafiają do sejfu, `resolve` je odświeża.
    Rozpoczęte logowania są w pamięci procesu (10 minut). Stan wiąże powrót z użytkownikiem, który zaczął.
-6. Agent nigdy nie dostaje sekretu: używa go wywołanie narzędzia MCP po stronie XBPM (A08).
+6. Szablon z pliku (`create_template`) ma ustawienia, ale pusty sekret. Lista pokazuje go ze znakiem „Wymaga autoryzacji”.
+7. Agent nigdy nie dostaje sekretu: używa go wywołanie narzędzia MCP po stronie XBPM (A08).
 
 ## (d) Granice — czego moduł NIE robi
 - Nie nakłada poświadczeń na żądania do usług (A07). Jedyne wywołania wychodzące to logowanie i odświeżanie `oauth2_browser`.

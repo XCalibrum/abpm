@@ -157,17 +157,18 @@ async def oauth_reconnect(
         raise DomainError("credential.kind", "To poświadczenie nie loguje się w przeglądarce.")
     callback = oauth_login.redirect_uri(body.origin)
     secret, meta = service.open_secret(cred), cred.meta
-    same = meta.get("redirect_uri") == callback  # klient jest zarejestrowany pod tym adresem
+    # klient jest zarejestrowany pod tym adresem (szablon z pliku nie ma jeszcze klienta, podaje go formularz)
+    same = bool(secret) and meta.get("redirect_uri") == callback
     url = await get_container(request).oauth_login.start(
         user_id=p.user_id,
         callback=callback,
         url=meta.get("resource_url") or meta["token_url"],
         scope=meta.get("scope", ""),
-        client_id=secret["client_id"] if same else "",
-        client_secret=secret.get("client_secret", "") if same else "",
-        client_auth=meta.get("client_auth", "") if same else "",
-        authorization_url=meta.get("authorization_url", "") if same else "",
-        token_url=meta["token_url"] if same else "",
+        client_id=secret["client_id"] if same else body.client_id.strip(),
+        client_secret=secret.get("client_secret", "") if same else body.client_secret.strip(),
+        client_auth=meta.get("client_auth", "") if same or not secret else "",
+        authorization_url=meta.get("authorization_url", "") if same or not secret else "",
+        token_url=meta["token_url"] if same or not secret else "",
         credential_id=cred.id,
     )
     return {"authorize_url": url}

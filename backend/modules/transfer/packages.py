@@ -16,14 +16,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, Forbidden, Issue, NotFound, ValidationFailed
-from modules import agents, mcp_gateway, objects, pages, processes, services
+from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
 from modules.identity import Principal, access
 from modules.transfer import service
 from modules.transfer.models import TransferPackage
 
 PACKAGE_FORMAT = "abpm.package/1"
 #: kolejność tworzenia: najpierw to, na co wskazują inne elementy
-ORDER = ("object", "service", "mcp", "knowledge", "skill", "agent", "process", "page")
+ORDER = ("credential", "object", "service", "mcp", "knowledge", "skill", "agent", "process", "page")
 MAX_ITEMS = 200
 _MODELS: dict[str, tuple[Any, str]] = {
     "skill": (agents.LibrarySkill, "name"),
@@ -34,8 +34,9 @@ _MODELS: dict[str, tuple[Any, str]] = {
     "mcp": (mcp_gateway.McpServer, "name"),
     "object": (objects.ObjectDef, "name"),
     "page": (pages.Page, "name"),
+    "credential": (credentials.Credential, "name"),
 }
-_GUARDED = ("service", "mcp", "knowledge")
+_GUARDED = ("service", "mcp", "knowledge", "credential")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -96,7 +97,8 @@ async def resolve(
     s: AsyncSession, actor: Principal, selection: list[dict[str, str]], with_dependencies: bool
 ) -> dict[str, Any]:
     """Zbiera wybrane elementy i (opcjonalnie) wszystko, na co wskazują. ``external`` to zależności, których nie da się
-    spakować (poświadczenia i elementy niewidoczne dla użytkownika): trzeba je mieć po stronie docelowej."""
+    spakować (elementy niewidoczne dla użytkownika albo bez uprawnień): trzeba je mieć po stronie docelowej.
+    Poświadczenia jadą w paczce jako szablony, bez sekretów."""
     if not selection:
         raise _bad("transfer.empty", "Wybierz co najmniej jeden element.", "items")
     if len(selection) > MAX_ITEMS:

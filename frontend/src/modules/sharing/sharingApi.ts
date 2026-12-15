@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, Database, LayoutDashboard, Network, Plug, Sparkles, Workflow, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Database, KeyRound, LayoutDashboard, Network, Plug, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 
-/** Rodzaje elementów w paczce, w kolejności tworzenia przy imporcie (najpierw to, na co wskazują inne). */
-export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page"] as const;
+/** Rodzaje elementów w paczce (kolejność zakładek). Serwer tworzy je w swojej kolejności zależności, poświadczenia najpierw. */
+export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page", "credential"] as const;
 export type SharingKind = (typeof KINDS)[number];
 
 export interface KindMeta {
@@ -16,6 +16,7 @@ export interface KindMeta {
 }
 
 export const KIND_META: Record<SharingKind, KindMeta> = {
+  credential: { icon: KeyRound, permission: "credential.manage", hue: 48, jump: "flip" },
   object: { icon: Database, permission: "object.manage", hue: 205, jump: "bomb" },
   service: { icon: Plug, permission: "service.manage", hue: 150, jump: "slide" },
   mcp: { icon: Network, permission: "mcp.manage", hue: 265, jump: "spin" },

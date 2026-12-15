@@ -21,8 +21,9 @@ from app.core.errors import Issue, NotFound, ValidationFailed
 from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
 from modules.identity import Permission, Principal, access
 
-KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp", "object", "page")
+KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp", "object", "page", "credential")
 PERMISSIONS: dict[str, Permission] = {
+    "credential": Permission.CREDENTIAL_MANAGE,
     "skill": Permission.SKILL_MANAGE,
     "knowledge": Permission.SKILL_MANAGE,
     "agent": Permission.AGENT_MANAGE,
@@ -96,6 +97,8 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
         return objects.export_object(await objects.get(s, item_id))
     if kind == "page":
         return await pages.export_page(s, await pages.get(s, item_id))
+    if kind == "credential":
+        return credentials.export_spec(await credentials.get(s, item_id))
     svc = await services.get(s, item_id)
     return {
         "name": svc.name,
@@ -112,6 +115,7 @@ _GUARDED: dict[str, Any] = {
     "knowledge": agents.LibraryKnowledge,
     "service": services.Service,
     "mcp": mcp_gateway.McpServer,
+    "credential": credentials.Credential,
 }
 
 
@@ -204,6 +208,15 @@ async def import_item(
         if kind == "page":
             page = await pages.import_page(s, actor, {"format": "abpm.page/1", **body})
             return {"id": page.id, "kind": kind, "name": page.name}
+        if kind == "credential":
+            cred = await credentials.create_template(
+                s,
+                name=str(body.get("name", "")),
+                kind=str(body.get("kind", "")),
+                meta=body.get("meta") or {},
+                actor=actor,
+            )
+            return {"id": cred.id, "kind": kind, "name": cred.name}
         svc = await services.create_service(
             s,
             actor=actor,

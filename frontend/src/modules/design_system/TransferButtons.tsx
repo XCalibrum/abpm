@@ -4,7 +4,7 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { FileImportButton } from "./FileImportButton";
 
-export type TransferKind = "skill" | "knowledge" | "agent" | "process" | "service" | "mcp";
+export type TransferKind = "skill" | "knowledge" | "agent" | "process" | "service" | "mcp" | "credential";
 
 /** Pobranie elementu jako plik JSON (`abpm.<rodzaj>/1`); odwołania do innych elementów są w pliku po nazwach. */
 export function ExportLink({ kind, id, name }: { kind: TransferKind; id: string; name: string }) {

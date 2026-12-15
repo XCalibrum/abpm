@@ -86,7 +86,9 @@ class ResolvedCredential:
         return f"ResolvedCredential(name={self.name!r}, kind={self.kind!r})"
 
 
-def _validate(kind: str, secret: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
+def _validate(
+    kind: str, secret: dict[str, Any], meta: dict[str, Any], *, with_secret: bool = True
+) -> dict[str, Any]:
     if kind not in KINDS:
         raise ValidationFailed(
             "Nieznany rodzaj poświadczenia.",
@@ -94,7 +96,7 @@ def _validate(kind: str, secret: dict[str, Any], meta: dict[str, Any]) -> dict[s
         )
     req_secret, opt_secret, req_meta, opt_meta = KINDS[kind]
     issues: list[Issue] = []
-    for name in sorted(req_secret):
+    for name in sorted(req_secret if with_secret else ()):
         value = secret.get(name)
         if not isinstance(value, str) or not value.strip():
             issues.append(
@@ -138,7 +140,8 @@ def _validate(kind: str, secret: dict[str, Any], meta: dict[str, Any]) -> dict[s
             issues.append(Issue("credential.grant", "Nieznany sposób wymiany.", "meta.grant"))
         if meta["algorithm"] not in JWT_ALGORITHMS:
             issues.append(Issue("credential.algorithm", "Nieznany algorytm.", "meta.algorithm"))
-        if secret.get("private_key") and not _private_key_ok(str(secret["private_key"])):
+        key = secret.get("private_key")
+        if with_secret and key and not _private_key_ok(str(key)):
             issues.append(
                 Issue(
                     "credential.private_key",
@@ -184,8 +187,58 @@ def _open(cred: Credential) -> dict[str, str]:
 
 
 def open_secret(cred: Credential) -> dict[str, str]:
-    """Sekret do ponownego logowania. Nigdy nie trafia do odpowiedzi API."""
-    return _open(cred)
+    """Sekret do ponownego logowania. Nigdy nie trafia do odpowiedzi API. Szablon bez sekretu daje pusty słownik."""
+    return _open(cred) if cred.ciphertext else {}
+
+
+#: ustawienia zależne od instalacji, których nie wynosimy do pliku (adres powrotu logowania w przeglądarce)
+LOCAL_META = ("redirect_uri",)
+
+
+def export_spec(cred: Credential) -> dict[str, Any]:
+    """Poświadczenie do pliku: rodzaj i ustawienia (adresy, zakresy), bez żadnej wartości sekretu."""
+    meta = {k: v for k, v in cred.meta.items() if k not in LOCAL_META}
+    return {
+        "name": cred.name,
+        "kind": cred.kind,
+        "meta": meta,
+        "secret_fields": sorted(KINDS[cred.kind][0]) if cred.kind in KINDS else [],
+    }
+
+
+async def create_template(
+    s: AsyncSession,
+    *,
+    name: str,
+    kind: str,
+    meta: dict[str, Any] | None,
+    actor: Principal,
+) -> Credential:
+    """Poświadczenie z pliku: ustawienia są na miejscu, sekret użytkownik uzupełnia później (``has_secret`` = fałsz)."""
+    new_name = clean_name(name)
+    clean_meta = _validate(kind, {}, meta or {}, with_secret=False)
+    if await name_taken(s, new_name):
+        raise Conflict("credential.exists", "Poświadczenie o tej nazwie już istnieje.")
+    cred = Credential(
+        id=new_id(),
+        name=new_name,
+        kind=kind,
+        ciphertext="",
+        meta=clean_meta,
+        owner_id=actor.user_id,
+    )
+    s.add(cred)
+    await s.flush()
+    audit.record(
+        s,
+        action="credential.import",
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="credential",
+        target_id=cred.id,
+        data={"name": new_name, "kind": kind},
+    )
+    return cred
 
 
 def to_dict(cred: Credential) -> dict[str, Any]:
@@ -285,6 +338,11 @@ async def rotate(
     # zmiana rodzaju wymaga kompletu danych nowego rodzaju, stare meta nie pasuje
     base_meta = {} if changed else cred.meta
     if not changed and not secret:
+        if not cred.ciphertext:
+            raise ValidationFailed(
+                "Uzupełnij dane poświadczenia.",
+                [Issue("credential.secret_missing", "Podaj sekret tego poświadczenia.", "secret")],
+            )
         secret = _open(cred)  # zmiana samych ustawień (meta) zostawia login i hasło
     clean_meta = _validate(new_kind, secret, meta if meta is not None else base_meta)
     cred.kind = new_kind
@@ -399,6 +457,12 @@ class CredentialStore:
                 raise DomainError(
                     "credential.missing",
                     "Poświadczenie usługi zostało usunięte — dodaj je ponownie w Konfiguracji.",
+                )
+            if not cred.ciphertext:
+                raise DomainError(
+                    "credential.empty",
+                    f"Poświadczenie „{cred.name}” nie ma jeszcze sekretu. Otwórz je w Poświadczeniach "
+                    "i uzupełnij dane.",
                 )
             try:
                 secret = _open(cred)

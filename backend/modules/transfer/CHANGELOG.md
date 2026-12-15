@@ -1,5 +1,9 @@
 # CHANGELOG: transfer
 
+## 0.8.0 — 2026-12-15
+- Rodzaj `credential` (`abpm.credential/1`, uprawnienie `credential.manage`): rodzaj i ustawienia (adresy, zakresy), bez żadnej wartości sekretu i bez adresu powrotu logowania. Import tworzy szablon bez sekretu (`has_secret` = fałsz), który użytkownik uzupełnia albo loguje. Poświadczenia jadą w paczkach i są zbierane jako zależności usług.
+- `presets.py`: gotowa paczka „Panele reklamowe i marketingowe” (Meta, Google, LinkedIn, Microsoft, Pinterest, TikTok, Mailchimp, HubSpot, SendGrid) z adresami i zakresami.
+
 ## 0.7.0 — 2026-12-15
 - Paczki współdzielenia (`abpm.package/1`): wiele elementów w jednym pliku, zapisane w systemie (tabela `transfer_packages`, migracja 0078) i do ponownego pobrania. Rodzaje `object` i `page` dołączają do eksportu i importu pojedynczych elementów.
 - Zbieranie zależności (`POST /transfer/resolve`), lista elementów do wyboru z szukaniem i stronami (`GET /transfer/items`), podgląd importu (`/packages/inspect`) i import z wynikiem dla każdego elementu (`created`, `skipped`, `failed`). Jeden błędny element nie zatrzymuje reszty.

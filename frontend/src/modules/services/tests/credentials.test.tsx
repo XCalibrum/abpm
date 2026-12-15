@@ -41,6 +41,22 @@ describe("Poświadczenia", () => {
     expect(calls.filter((c) => c.path === "/credentials/oauth/start").at(-1)?.body).toMatchObject({ name: "CRM", url: "https://crm.example", client_id: "xbpm-1" });
   });
 
+  it("szablon z pliku bez sekretu ma na liście znak wymaganej autoryzacji, a logowanie bierze klienta z formularza", async () => {
+    const template = { id: "c2", name: "Google Ads", kind: "oauth2_browser", meta: { resource_url: "https://googleads.googleapis.com", token_url: "https://oauth2.googleapis.com/token" }, has_secret: false, created_at: "2026-12-15T10:00:00Z", rotated_at: null, used_by: [] };
+    const calls = api([JIRA, template], {
+      "GET /credentials/c2": () => ({ json: template }),
+      "POST /credentials/c2/oauth/start": () => ({ json: { authorize_url: "https://login.example/authorize?state=t" } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findAllByText("Wymaga autoryzacji")).toHaveLength(1);
+    await user.click(screen.getByRole("link", { name: /^Google Ads/ }));
+    await user.type(await screen.findByLabelText(/Identyfikator klienta/), "app-7");
+    await user.click(screen.getByRole("button", { name: "Zaloguj i połącz" }));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("https://login.example/authorize?state=t"));
+    expect(calls.filter((c) => c.path === "/credentials/c2/oauth/start").at(-1)?.body).toMatchObject({ client_id: "app-7" });
+  });
+
   it("pokazuje miejsca użycia na liście i w szczegółach", async () => {
     api([JIRA]);
     const user = userEvent.setup();

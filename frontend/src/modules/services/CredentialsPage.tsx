@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { KeyRound, Trash2 } from "lucide-react";
+import { KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, FolderView, FormPage, IconField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, InputField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -18,6 +18,7 @@ export function CredentialsPage() {
     <FolderView<Credential>
       base={BASE}
       scope="credentials"
+      transfer="credential"
       title={t("nav.credentials")}
       emptyIcon={KeyRound}
       emptyText={t("empty.credentials")}
@@ -38,16 +39,24 @@ export function CredentialsPage() {
           audit={c}
           action={<TileActions sharing={{ visibility: c.visibility, path: `/credentials/${c.id}`, onChanged: reload }} editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
           metaStacked
-          meta={
-            c.used_by?.length
+          meta={[
+            ...(c.has_secret
+              ? []
+              : [
+                  <span key="auth" title={t("cred.needs_auth_hint")} className="inline-flex w-fit items-center gap-1.5 rounded-full border border-warning/60 px-2.5 py-0.5 text-xs font-medium text-warning">
+                    <ShieldAlert size={12} aria-hidden />
+                    {t("cred.needs_auth")}
+                  </span>,
+                ]),
+            ...(c.used_by?.length
               ? [
                   <span key="count">{t("cred.used_count", { count: c.used_by.length })}</span>,
                   <span key="names" className="text-xs" title={c.used_by.slice(0, 20).join("\n")}>
                     {namesPreview(t, c.used_by, 3)}
                   </span>,
                 ]
-              : [<span key="usage">{t("cred.unused")}</span>]
-          }
+              : [<span key="usage">{t("cred.unused")}</span>]),
+          ]}
         />
       )}
     />
@@ -68,6 +77,7 @@ export function CredentialFormPage() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [manual, setManual] = useState(false);
+  const [client, setClient] = useState({ id: "", secret: "" });
   const oauth = params.get("oauth");
   const browser = draft.kind === "oauth2_browser";
   const login = async (path: string, body: Record<string, unknown>) => {
@@ -132,7 +142,7 @@ export function CredentialFormPage() {
   const reconnect = async () => {
     if (!original) return;
     try {
-      await login(`/credentials/${original.id}/oauth/start`, {});
+      await login(`/credentials/${original.id}/oauth/start`, original.has_secret ? {} : { client_id: client.id, client_secret: client.secret });
     } catch (e) {
       setErrors([humanMessage(e)]);
     }
@@ -151,9 +161,12 @@ export function CredentialFormPage() {
       submitLabel={!editing && browser ? t("cred.oauth.connect") : undefined}
       extraActions={
         original && (
-          <Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
-            <Trash2 size={14} aria-hidden />
-          </Button>
+          <>
+            <ExportLink kind="credential" id={original.id} name={original.name} />
+            <Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
+              <Trash2 size={14} aria-hidden />
+            </Button>
+          </>
         )
       }
     >
@@ -163,7 +176,14 @@ export function CredentialFormPage() {
       {original?.kind === "oauth2_browser" && (
         <div className="flex flex-col items-start gap-2">
           <p className="break-all text-sm text-muted">{original.meta.resource_url}</p>
-          <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
+          {!original.has_secret && (
+            <>
+              <p className="text-sm text-muted">{t("cred.template_hint")}</p>
+              <InputField label={t("cred.field.client_id")} value={client.id} onChange={(v) => setClient({ ...client, id: v })} />
+              <InputField label={t("cred.field.client_secret")} type="password" value={client.secret} onChange={(v) => setClient({ ...client, secret: v })} />
+            </>
+          )}
+          <Button onClick={() => void reconnect()}>{original.has_secret ? t("cred.oauth.reconnect") : t("cred.oauth.connect")}</Button>
         </div>
       )}
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}

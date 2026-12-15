@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.6.0 — 2026-12-15
+- `export_spec` (rodzaj i ustawienia bez sekretu i bez `redirect_uri`) oraz `create_template`: poświadczenie bez sekretu (`has_secret` = fałsz), do uzupełnienia rotacją albo logowaniem. `resolve` takiego szablonu daje czytelny błąd `credential.empty`. Ponowne logowanie szablonu przyjmuje identyfikator klienta z formularza.
+
 ## 0.5.0 — 2026-12-14
 - Rodzaj `oauth2_browser`: logowanie w przeglądarce z samego adresu systemu (RFC 9728 i 8414 albo OpenID, rejestracja klienta RFC 7591, PKCE). `resolve` odświeża token i zapisuje nowy. API `oauth/start` i `oauth/callback`.
 

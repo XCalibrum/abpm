@@ -114,9 +114,12 @@ describe("Usługi wyzwalające", () => {
     await user.type(await screen.findByLabelText(/Nazwa/), "Leady");
     await user.type(screen.getByLabelText(/Zdarzenie/), "lead");
     await user.click(screen.getByText("Ustawienia dostawcy zdarzeń"));
+    expect(screen.queryByLabelText("Parametr do odesłania")).toBeNull();
+    expect(screen.queryByLabelText("Nagłówek z podpisem")).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Potwierdzenie adresu (GET)" }));
     await user.type(screen.getByLabelText("Parametr do odesłania"), "hub.challenge");
     await user.type(screen.getByLabelText("Parametr do sprawdzenia"), "hub.verify_token");
-    await user.type(screen.getByLabelText("Oczekiwana wartość"), "moje");
+    await user.type(screen.getByLabelText(/Oczekiwana wartość/), "moje");
     await user.click(screen.getByRole("radio", { name: "200" }));
     await user.type(screen.getByLabelText("Osobne zdarzenie dla elementu listy"), "entry.changes");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

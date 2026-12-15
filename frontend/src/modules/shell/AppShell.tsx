@@ -2,6 +2,7 @@
 import { ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { GuideColumn } from "@/modules/guides";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -204,6 +205,7 @@ export function AppShell() {
         <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {canOpen(pathname) ? <Outlet /> : <NoAccess />}
         </main>
+        <GuideColumn />
       </div>
       <SaveOctopus lifted={wide} />
     </div>

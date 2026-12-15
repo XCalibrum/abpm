@@ -56,6 +56,7 @@ SCOPES = (
     "objects",
     "pages",
     "forms",
+    "guides",
 )
 
 

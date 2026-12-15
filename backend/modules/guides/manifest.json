@@ -1,0 +1,15 @@
+{
+  "id": "A31",
+  "name": "guides",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "encje `Guide` (Owned, widoczność, folder `guides`; kroki create, verify, talk) i `GuideProgress` (postęp użytkownika)",
+    "`GuideSpec`, `StepSpec`, `create`, `get`, `search`, `delete`",
+    "API: /api/guides (lista, CRUD, meta, export, import), /menus i /targets/{menu} (wybór elementu), /{id}/progress, start, steps/{id}/done, reset"
+  ],
+  "requires": ["A03", "A04", "A06", "A07", "A08", "A10", "A11", "A14", "A19", "A22", "A23", "A29", "core (db, errors, text)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/guides"
+}

@@ -36,6 +36,7 @@ from modules.engine.router import router as engine_router
 from modules.files.router import icons_router, images_router
 from modules.files.router import router as files_router
 from modules.form_library.router import router as form_library_router
+from modules.guides.router import router as guides_router
 from modules.human.router import results_router as human_results_router
 from modules.human.router import router as human_router
 from modules.identity.deps import COOKIE
@@ -166,6 +167,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         images_router,
         pages_router,
         form_library_router,
+        guides_router,
         transfer_router,
         sharing_router,
         triggers_router,

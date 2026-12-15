@@ -1,0 +1,14 @@
+{
+  "id": "F19",
+  "name": "guides",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "GuidesPage (/guides, foldery, widoczność, import i eksport), GuidePage (edytor kroków Utwórz, Zweryfikuj, Rozmawiaj)",
+    "GuideColumn (trzecia kolumna z krokami aktywnego przewodnika, toast po ukończeniu)",
+    "TargetPicker (wybór elementu pozycji menu: foldery, szukanie, strony)"
+  ],
+  "requires": ["design_system", "A31 (API)"],
+  "tests": "vitest run src/modules/guides"
+}

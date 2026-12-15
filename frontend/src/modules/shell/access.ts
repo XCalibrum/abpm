@@ -9,6 +9,8 @@ const EXCEPTIONS: [RegExp, Requirement | undefined][] = [
   // rozmowa z agentem jest dla rozmawiających, nie tylko dla autorów agentów
   [/^\/agents\/[^/]+\/(chat|chats)(\/|$)/, "agent.run"],
   [/^\/runs\/new(\/|$)/, "process.run"],
+  // przewodniki ogląda i wykonuje każdy, zakłada tylko autor
+  [/^\/guides\/(new|folders)(\/|$)/, "guide.manage"],
   // odnośniki do dokumentów wiedzy stoją w odpowiedziach agentów
   [/^\/config\/knowledge\/[^/]+\/documents\//, undefined],
   // podgląd przebiegu z Dziennika na żywo

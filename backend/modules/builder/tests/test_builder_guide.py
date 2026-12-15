@@ -312,6 +312,39 @@ async def test_form_template_cycle(client, container):
     assert await _items(client, h) == []
 
 
+async def test_guide_tools_create_update_and_list(client, container):
+    await client.get("/api/agents")
+    h, _ = await _run(container)
+    agent = await _ok(
+        client,
+        h,
+        "builder_create_agent",
+        spec={"name": "Pomocnik", "role": "Asystent", "goal": "x"},
+    )
+    spec = {
+        "name": "Start",
+        "steps": [
+            {"kind": "create", "title": "Utwórz agenta", "menu": "agents"},
+            {
+                "kind": "talk",
+                "title": "Zapytaj",
+                "agent_id": agent["id"],
+                "prompt": "Opisz [temat]",
+            },
+        ],
+    }
+    made = await _ok(client, h, "builder_create_guide", spec=spec)
+    assert made["link"] == f"/guides/{made['id']}" and made["steps"] == 2
+    schema = await _ok(client, h, "builder_get_schema", kind="guide")
+    assert schema["example"]["steps"][0]["kind"] == "create"
+    spec["steps"].pop()
+    await _ok(client, h, "builder_update_guide", id=made["id"], spec=spec)
+    got = await _ok(client, h, "builder_get_guide", id=made["id"])
+    assert [s["kind"] for s in got["steps"]] == ["create"]
+    listed = await _ok(client, h, "builder_list_guides")
+    assert listed["total"] == 1
+
+
 async def test_write_quota_still_applies(client, container):
     await client.get("/api/agents")
     h, _ = await _run(container)

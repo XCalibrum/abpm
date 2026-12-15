@@ -37,6 +37,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_set_trigger_external": ("trigger", "id"),
     "builder_publish_page": ("page", "id"),
     "builder_update_form_template": ("form_template", "id"),
+    "builder_update_guide": ("guide", "id"),
 }
 
 #: narzędzie → typ tworzonego elementu (wynik zawiera ``id``)
@@ -49,6 +50,7 @@ CREATING: dict[str, str] = {
     "builder_create_object": "object",
     "builder_create_page": "page",
     "builder_create_form_template": "form_template",
+    "builder_create_guide": "guide",
     "builder_create_trigger": "trigger",
 }
 

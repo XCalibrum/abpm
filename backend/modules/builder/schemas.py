@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.errors import DomainError
-from modules import agents, form_library, forms, objects, pages, processes, services
+from modules import agents, form_library, forms, guides, objects, pages, processes, services
 
 #: opis wyrażenia filtra rekordów (kroki procesu, komponenty stron, builder_query_records)
 FILTER_TREE = (
@@ -21,6 +21,7 @@ SCHEMA_KINDS = (
     "process",
     "form",
     "form_template",
+    "guide",
     "service_operation",
     "object",
     "page",
@@ -29,6 +30,35 @@ SCHEMA_KINDS = (
 )
 
 _EXAMPLES: dict[str, dict[str, Any]] = {
+    "guide": {
+        "name": "Pierwszy agent",
+        "description": "Krok po kroku od agenta do rozmowy z nim.",
+        "visibility": "private",
+        "steps": [
+            {
+                "kind": "create",
+                "title": "Utwórz agenta",
+                "text": "Dodaj agenta z rolą analityka.",
+                "menu": "agents",
+            },
+            {
+                "kind": "verify",
+                "title": "Sprawdź skille agenta",
+                "text": "Otwórz agenta i zobacz, czy ma potrzebne skille.",
+                "menu": "agents",
+                "item_id": "<id agenta z builder_list_agents>",
+            },
+            {
+                "kind": "talk",
+                "title": "Zapytaj agenta",
+                "text": "Poproś o opis procesu.",
+                "agent_id": "<id agenta>",
+                "prompt": "Opisz proces [nazwa procesu] i wskaż ryzyka",
+            },
+        ],
+        "uwaga": "menu to klucz pozycji menu: processes, agents, forms, skills, knowledge, services, credentials, mcp, "
+        "triggers, pages, objects. Fragmenty w [nawiasach] w prompt użytkownik uzupełnia w czacie.",
+    },
     "agent": {
         "name": "Analityk kursów",
         "role": "Analityk",
@@ -392,6 +422,8 @@ def schema_for(kind: str) -> dict[str, Any]:
         model = objects.ObjectSpec
     elif kind == "form_template":
         model = form_library.TemplateSpec
+    elif kind == "guide":
+        model = guides.GuideSpec
     elif kind == "page":
         model = pages.PageSpec
     elif kind == "service_operation":

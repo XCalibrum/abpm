@@ -1,0 +1,6 @@
+# guides (frontend) — historia zmian
+
+## 0.1.0 (2026-12-15)
+- „Przewodnik” w menu Praca: lista w folderach, edytor kroków (Utwórz, Zweryfikuj, Rozmawiaj), wybór elementu w oknie z folderami i szukaniem.
+- Trzecia kolumna z krokami aktywnego przewodnika: kliknięcie prowadzi do ekranu, kroki zaznaczają się same, toast po wykonaniu wszystkich.
+- Rozmowa: gotowe pytanie wpada do pola czatu, fragmenty w [nawiasach] są kolorowe w kroku i zaznaczone w polu.

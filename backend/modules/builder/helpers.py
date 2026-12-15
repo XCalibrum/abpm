@@ -60,6 +60,7 @@ LINKS = {
     "trigger": "/config/triggers/{}",
     "page": "/pages/{}",
     "form_template": "/forms/{}",
+    "guide": "/guides/{}",
     "mcp": "/config/mcp/{}",
 }
 

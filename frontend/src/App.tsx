@@ -42,7 +42,9 @@ import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
-import { AppShell, AuthGate, Home } from "@/modules/shell";
+import { GuidePage } from "@/modules/guides/GuidePage";
+import { GuidesPage } from "@/modules/guides/GuidesPage";
+import { AppShell, AuthGate, Home, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
 import { UsersPage } from "@/modules/users/UsersPage";
@@ -54,6 +56,12 @@ function LogRedirect({ sea }: { sea?: boolean }) {
   else if (params.get("view") === "sea") params.set("view", "list");
   const query = params.toString();
   return <Navigate to={query ? `/log?${query}` : "/log"} replace />;
+}
+
+/** Lista przewodników: „Nowy” i import tylko dla autorów, wykonywać może każdy. */
+function GuidesRoute() {
+  const { allows } = useAccess();
+  return <GuidesPage canManage={allows("guide.manage")} />;
 }
 
 export function App() {
@@ -132,6 +140,11 @@ export function App() {
           <Route path="config/users/:userId" element={<UserPage />} />
           <Route path="config/users/:userId/password" element={<SetUserPasswordPage />} />
           <Route path="account/password" element={<PasswordPage />} />
+          <Route path="guides" element={<GuidesRoute />} />
+          <Route path="guides/new" element={<GuidePage />} />
+          <Route path="guides/:guideId" element={<GuidePage />} />
+          <Route path="guides/folders/new" element={<FolderFormPage base="/guides" scope="guides" titleKey="nav.guides" />} />
+          <Route path="guides/folders/:folderId" element={<FolderFormPage base="/guides" scope="guides" titleKey="nav.guides" />} />
           <Route path="forms" element={<TemplatesPage />} />
           <Route path="forms/new" element={<TemplatePage />} />
           <Route path="forms/:templateId" element={<TemplatePage />} />

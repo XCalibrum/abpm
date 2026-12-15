@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, PanelRightClose, PanelRightOpen, Paperclip, Play, Send, Square, Star, TriangleAlert, Waves, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
@@ -275,6 +275,18 @@ export function ChatPage() {
   const [conv, setConv] = useState<ConversationDetail | null>(null);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
+  // gotowe pytanie z kroku przewodnika: wpada do pola, a pierwszy [fragment do uzupełnienia] jest zaznaczony
+  const guidePrompt = (useLocation().state as { guidePrompt?: string } | null)?.guidePrompt;
+  useEffect(() => {
+    if (!guidePrompt) return;
+    setText(guidePrompt);
+    const input = document.getElementById("chat-input") as HTMLTextAreaElement | null;
+    const slot = /\[[^\]]+\]/.exec(guidePrompt);
+    window.setTimeout(() => {
+      input?.focus();
+      if (slot) input?.setSelectionRange(slot.index, slot.index + slot[0].length);
+    }, 0);
+  }, [guidePrompt]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [builderItems, setBuilderItems] = useState<BuilderItem[]>([]);

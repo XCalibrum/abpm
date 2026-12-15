@@ -1,0 +1,400 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""A31 — przewodniki: definicja kroków, widoczność, postęp użytkownika, eksport i import."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import utcnow
+from app.core.errors import Issue, NotFound, ValidationFailed
+from app.core.text import contains
+from modules import agents, audit, chat, identity
+from modules.guides import targets
+from modules.guides.models import Guide, GuideProgress
+from modules.identity import Principal, access, new_id
+
+KIND = "przewodnik"
+FORMAT = "abpm.guide/1"
+MAX_STEPS = 50
+StepKind = Literal["create", "verify", "talk"]
+
+
+class StepSpec(BaseModel):
+    """Krok przewodnika. Utwórz i Zweryfikuj wskazują pozycję menu, Rozmawiaj agenta z gotowym pytaniem."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(default="", max_length=36)
+    kind: StepKind
+    title: str = Field(min_length=1, max_length=160)
+    text: str = Field(default="", max_length=4000)
+    menu: str = Field(default="", max_length=24)
+    item_id: str | None = Field(default=None, max_length=36)
+    item_name: str = Field(default="", max_length=200)
+    agent_id: str | None = Field(default=None, max_length=36)
+    prompt: str = Field(default="", max_length=4000)
+
+
+class GuideSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    visibility: access.Visibility = "private"
+    steps: list[StepSpec] = Field(default_factory=list, max_length=MAX_STEPS)
+
+
+def _issue(code: str, message: str, path: str) -> Issue:
+    return Issue(code, message, path)
+
+
+async def _check_steps(s: AsyncSession, steps: list[StepSpec]) -> list[Issue]:
+    issues: list[Issue] = []
+    for i, st in enumerate(steps):
+        at = f"steps.{i}"
+        if st.kind in ("create", "verify") and targets.target_of(st.menu) is None:
+            issues.append(_issue("guides.menu", "Wybierz pozycję menu.", f"{at}.menu"))
+        elif st.kind == "verify":
+            if not st.item_id:
+                issues.append(
+                    _issue("guides.item", "Wskaż element do sprawdzenia.", f"{at}.item_id")
+                )
+            elif await targets.name_of(s, st.menu, st.item_id) is None:
+                issues.append(
+                    _issue("guides.item_gone", "Tego elementu już nie ma.", f"{at}.item_id")
+                )
+        elif st.kind == "talk":
+            if not st.agent_id or await s.get(agents.Agent, st.agent_id) is None:
+                issues.append(_issue("guides.agent", "Wybierz agenta.", f"{at}.agent_id"))
+    return issues
+
+
+def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
+    """Kroki do zapisu: pola nieużywane przez rodzaj kroku odpadają, brakujący identyfikator powstaje."""
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for st in steps:
+        sid = st.id if st.id and st.id not in seen else new_id()[:12]
+        seen.add(sid)
+        data: dict[str, Any] = {"id": sid, "kind": st.kind, "title": st.title, "text": st.text}
+        if st.kind in ("create", "verify"):
+            data["menu"] = st.menu
+        if st.kind == "verify":
+            data.update(item_id=st.item_id, item_name=st.item_name)
+        if st.kind == "talk":
+            data.update(agent_id=st.agent_id, prompt=st.prompt)
+        out.append(data)
+    return out
+
+
+async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
+    """Kroki z bieżącymi nazwami elementów i wskazaniem, czy cel jeszcze istnieje."""
+    out: list[dict[str, Any]] = []
+    for st in guide.steps:
+        row = dict(st)
+        target = targets.target_of(st.get("menu", ""))
+        if target:
+            row["menu_label_key"] = target.label_key
+            row["route"] = target.route
+        if st["kind"] == "verify":
+            name = await targets.name_of(s, st["menu"], st.get("item_id") or "")
+            row["item_name"] = name or st.get("item_name", "")
+            row["missing"] = name is None
+            if target and st.get("item_id"):
+                row["route"] = target.item_route.format(id=st["item_id"])
+        elif st["kind"] == "talk":
+            agent = await s.get(agents.Agent, st.get("agent_id") or "")
+            row["agent_name"] = agent.name if agent else ""
+            row["missing"] = agent is None
+        out.append(row)
+    return out
+
+
+async def to_dict(s: AsyncSession, item: Guide, me: Principal) -> dict[str, Any]:
+    return {
+        "id": item.id,
+        "name": item.name,
+        "description": item.description,
+        "visibility": item.visibility,
+        "folder_id": item.folder_id,
+        "owner_id": item.owner_id,
+        "steps": await view_steps(s, item),
+        "can_edit": access.can_edit(me, item.owner_id),
+        "created_at": item.created_at.isoformat(),
+        "updated_at": item.updated_at.isoformat(),
+    }
+
+
+def summary(item: Guide, me: Principal, prog: GuideProgress | None) -> dict[str, Any]:
+    done = _done_in(item, prog)
+    return {
+        "id": item.id,
+        "name": item.name,
+        "description": item.description,
+        "visibility": item.visibility,
+        "folder_id": item.folder_id,
+        "owner_id": item.owner_id,
+        "can_edit": access.can_edit(me, item.owner_id),
+        "step_count": len(item.steps),
+        "done_count": len(done),
+        "status": _status(item, prog),
+        "updated_at": item.updated_at.isoformat(),
+    }
+
+
+def _done_in(item: Guide, prog: GuideProgress | None) -> list[str]:
+    ids = {st["id"] for st in item.steps}
+    return [d for d in (prog.done if prog else []) if d in ids]
+
+
+def _status(item: Guide, prog: GuideProgress | None) -> str:
+    if prog is None:
+        return "todo"
+    return "done" if item.steps and len(_done_in(item, prog)) == len(item.steps) else "active"
+
+
+async def get(s: AsyncSession, me: Principal, guide_id: str) -> Guide:
+    item = await s.get(Guide, guide_id)
+    if item is None:
+        raise NotFound(KIND, guide_id)
+    access.ensure_view(me, item, KIND)
+    return item
+
+
+async def _progress_rows(s: AsyncSession, me: Principal) -> dict[str, GuideProgress]:
+    rows = await s.scalars(select(GuideProgress).where(GuideProgress.user_id == me.user_id))
+    return {r.guide_id: r for r in rows}
+
+
+async def search(
+    s: AsyncSession,
+    me: Principal,
+    *,
+    q: str = "",
+    scope: str = "all",
+    folder_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    stmt = identity.library.apply_filters(
+        select(Guide).order_by(func.lower(Guide.name)), Guide, me, scope=scope, folder_id=folder_id
+    )
+    rows = [r for r in await s.scalars(stmt) if not q or contains(r.name, q)]
+    mine = await _progress_rows(s, me)
+    page = [summary(r, me, mine.get(r.id)) for r in rows[offset : offset + limit]]
+    return page, len(rows)
+
+
+async def _check_name(s: AsyncSession, owner_id: str, name: str, own_id: str | None) -> None:
+    found = await s.scalar(select(Guide.id).where(Guide.owner_id == owner_id, Guide.name == name))
+    if found and found != own_id:
+        message = "Masz już przewodnik o tej nazwie. Wybierz inną."
+        raise ValidationFailed(message, [_issue("guides.name_taken", message, "name")])
+
+
+def _audit(s: AsyncSession, me: Principal, action: str, item: Guide) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=me.user_id,
+        target_type="guide",
+        target_id=item.id,
+        data={"name": item.name, "visibility": item.visibility},
+    )
+
+
+async def _apply(s: AsyncSession, item: Guide, spec: GuideSpec, *, strict: bool = True) -> None:
+    if strict and (issues := await _check_steps(s, spec.steps)):
+        raise ValidationFailed("Popraw kroki przewodnika.", issues)
+    item.name, item.description, item.visibility = spec.name, spec.description, spec.visibility
+    item.steps = _clean(spec.steps)
+
+
+async def create(s: AsyncSession, me: Principal, spec: GuideSpec, *, strict: bool = True) -> Guide:
+    await _check_name(s, me.user_id, spec.name, None)
+    item = Guide(owner_id=me.user_id)
+    await _apply(s, item, spec, strict=strict)
+    s.add(item)
+    await s.flush()
+    _audit(s, me, "guide.create", item)
+    return item
+
+
+async def update(s: AsyncSession, me: Principal, guide_id: str, spec: GuideSpec) -> Guide:
+    item = await get(s, me, guide_id)
+    access.ensure_edit(me, item, KIND)
+    await _check_name(s, item.owner_id, spec.name, item.id)
+    await _apply(s, item, spec)
+    await s.flush()
+    _audit(s, me, "guide.update", item)
+    return item
+
+
+async def delete(s: AsyncSession, me: Principal, guide_id: str) -> None:
+    item = await get(s, me, guide_id)
+    access.ensure_edit(me, item, KIND)
+    _audit(s, me, "guide.delete", item)
+    await s.execute(sql_delete(GuideProgress).where(GuideProgress.guide_id == item.id))
+    await s.delete(item)
+    await s.flush()
+
+
+# --- postęp ------------------------------------------------------------------------------------------
+
+
+async def _happened(s: AsyncSession, me: Principal, step: dict[str, Any], since: datetime) -> bool:
+    """Czy użytkownik zrobił to, czego wymaga krok, od chwili rozpoczęcia przewodnika."""
+    if step["kind"] == "talk":
+        stmt = select(chat.Conversation.id).where(
+            chat.Conversation.agent_id == step.get("agent_id"),
+            chat.Conversation.owner_id == me.user_id,
+            chat.Conversation.updated_at >= since,
+        )
+        return (await s.scalars(stmt.limit(1))).first() is not None
+    t = targets.target_of(step.get("menu", ""))
+    if t is None:
+        return False
+    if step["kind"] == "create":
+        stamp = getattr(t.model, "created_at", t.model.updated_at)
+        stmt = select(t.model.id).where(t.model.created_by == me.user_id, stamp >= since)
+    else:
+        stmt = select(t.model.id).where(
+            t.model.id == step.get("item_id"),
+            t.model.updated_by == me.user_id,
+            t.model.updated_at >= since,
+        )
+    return (await s.scalars(stmt.limit(1))).first() is not None
+
+
+def _state(item: Guide, prog: GuideProgress | None) -> dict[str, Any]:
+    return {
+        "guide_id": item.id,
+        "status": _status(item, prog),
+        "started_at": prog.started_at.isoformat() if prog else None,
+        "done": _done_in(item, prog),
+        "total": len(item.steps),
+    }
+
+
+async def progress(
+    s: AsyncSession, me: Principal, guide_id: str, *, sync: bool = True
+) -> dict[str, Any]:
+    """Stan przewodnika dla użytkownika. Przy ``sync`` kroki zrobione w aplikacji zaznaczają się same."""
+    item = await get(s, me, guide_id)
+    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    if prog is not None and sync:
+        marked = list(prog.done)
+        for st in item.steps:
+            if st["id"] not in marked and await _happened(s, me, st, prog.started_at):
+                marked.append(st["id"])
+        if marked != prog.done:
+            prog.done = marked
+        _finish(item, prog)
+        await s.flush()
+    return _state(item, prog)
+
+
+def _finish(item: Guide, prog: GuideProgress) -> None:
+    complete = bool(item.steps) and len(_done_in(item, prog)) == len(item.steps)
+    if complete and prog.finished_at is None:
+        prog.finished_at = utcnow()
+    elif not complete:
+        prog.finished_at = None
+
+
+async def start(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]:
+    item = await get(s, me, guide_id)
+    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    if prog is None:
+        prog = GuideProgress(guide_id=item.id, user_id=me.user_id, done=[])
+        s.add(prog)
+        await s.flush()
+    return await progress(s, me, guide_id)
+
+
+async def mark(s: AsyncSession, me: Principal, guide_id: str, step_id: str) -> dict[str, Any]:
+    """Ręczne oznaczenie kroku jako wykonanego (zaczyna przewodnik, jeśli jeszcze nie zaczęty)."""
+    item = await get(s, me, guide_id)
+    if step_id not in {st["id"] for st in item.steps}:
+        raise NotFound("krok przewodnika", step_id)
+    await start(s, me, guide_id)
+    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    assert prog is not None
+    if step_id not in prog.done:
+        prog.done = [*prog.done, step_id]
+    _finish(item, prog)
+    await s.flush()
+    return _state(item, prog)
+
+
+async def reset(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]:
+    item = await get(s, me, guide_id)
+    await s.execute(
+        sql_delete(GuideProgress).where(
+            GuideProgress.guide_id == item.id, GuideProgress.user_id == me.user_id
+        )
+    )
+    await s.flush()
+    return _state(item, None)
+
+
+# --- eksport i import --------------------------------------------------------------------------------
+
+
+async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]:
+    """Przenośna postać: elementy wskazane po nazwach (identyfikatory są własne dla instalacji)."""
+    item = await get(s, me, guide_id)
+    steps: list[dict[str, Any]] = []
+    for st in await view_steps(s, item):
+        out: dict[str, Any] = {"kind": st["kind"], "title": st["title"], "text": st["text"]}
+        if st["kind"] in ("create", "verify"):
+            out["menu"] = st["menu"]
+        if st["kind"] == "verify":
+            out["item_name"] = st["item_name"]
+        if st["kind"] == "talk":
+            out.update(agent_name=st.get("agent_name", ""), prompt=st["prompt"])
+        steps.append(out)
+    return {"format": FORMAT, "name": item.name, "description": item.description, "steps": steps}
+
+
+async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> dict[str, Any]:
+    """Zakłada przewodnik z pliku. Elementy szuka po nazwie, a niewidoczne zostawia do ręcznego wskazania."""
+    if data.get("format") != FORMAT or not isinstance(data.get("steps"), list):
+        message = "To nie jest plik przewodnika XBPM."
+        raise ValidationFailed(message, [_issue("guides.format", message, "file")])
+    steps: list[StepSpec] = []
+    unresolved: list[str] = []
+    for raw in data["steps"][:MAX_STEPS]:
+        st = StepSpec(
+            kind=raw.get("kind", "create"),
+            title=str(raw.get("title", ""))[:160] or "Krok",
+            text=str(raw.get("text", ""))[:4000],
+            menu=str(raw.get("menu", "")),
+            item_name=str(raw.get("item_name", "")),
+            prompt=str(raw.get("prompt", "")),
+        )
+        if st.kind == "verify":
+            st.item_id = await targets.id_by_name(s, me, st.menu, st.item_name)
+            if st.item_id is None:
+                unresolved.append(st.title)
+        if st.kind == "talk":
+            name = str(raw.get("agent_name", ""))
+            st.agent_id = await targets.id_by_name(s, me, "agents", name)
+            if st.agent_id is None:
+                unresolved.append(st.title)
+        steps.append(st)
+    name = str(data.get("name") or "Przewodnik")[:100]
+    base, n = name, 1
+    while await s.scalar(select(Guide.id).where(Guide.owner_id == me.user_id, Guide.name == name)):
+        n += 1
+        name = f"{base} ({n})"
+    spec = GuideSpec(name=name, description=str(data.get("description", ""))[:1000], steps=steps)
+    item = await create(s, me, spec, strict=False)
+    return {"guide": await to_dict(s, item, me), "unresolved": unresolved}

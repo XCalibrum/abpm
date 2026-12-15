@@ -39,6 +39,7 @@ class Permission(StrEnum):
     SKILL_MANAGE = "skill.manage"
     USER_MANAGE = "user.manage"
     OBJECT_MANAGE = "object.manage"
+    GUIDE_MANAGE = "guide.manage"
 
 
 class Role(StrEnum):
@@ -66,6 +67,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.PROCESS_PUBLISH,
             Permission.AGENT_MANAGE,
             Permission.OBJECT_MANAGE,
+            Permission.GUIDE_MANAGE,
         }
     ),
     Role.AGENT_AUTHOR: frozenset(
@@ -101,6 +103,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.PROCESS_MANAGE,
         Permission.PROCESS_PUBLISH,
         Permission.OBJECT_MANAGE,
+        Permission.GUIDE_MANAGE,
     ),
     "config": (
         Permission.SERVICE_MANAGE,

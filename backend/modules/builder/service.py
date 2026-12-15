@@ -15,6 +15,7 @@ from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
 from modules.builder.delete import DELETE_TOOLS, delete_tools
 from modules.builder.form_templates import FORM_TEMPLATE_TOOLS, form_template_tools
 from modules.builder.guard import guard_tools, session_tool
+from modules.builder.guides import GUIDE_TOOLS, guide_tools
 from modules.builder.icons import ICON_TOOL, icon_tool
 from modules.builder.images import IMAGE_TOOLS, image_tools
 from modules.builder.mcp_servers import MCP_TOOLS, mcp_tools
@@ -60,6 +61,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *READ_TOOLS["processes"],
         *PROCESS_TOOLS,
         *FORM_TEMPLATE_TOOLS,
+        *GUIDE_TOOLS,
         *REPAIR_TOOLS,
         *ACTIVITY_TOOLS,
         VISIBILITY_TOOL,
@@ -136,6 +138,7 @@ def builtins(
                 **object_tools(sessionmaker),
                 **page_tools(sessionmaker),
                 **form_template_tools(sessionmaker),
+                **guide_tools(sessionmaker),
                 **trigger_tools(sessionmaker),
             },
             sessionmaker,

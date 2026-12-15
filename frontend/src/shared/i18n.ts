@@ -12,6 +12,7 @@ import { SOURCES_EN, SOURCES_PL } from "./i18n.sources";
 import { PUBFORM_EN, PUBFORM_PL } from "./i18n.pubform";
 import { IMAGES_EN, IMAGES_PL } from "./i18n.images";
 import { SHARING_EN, SHARING_PL } from "./i18n.sharing";
+import { GUIDES_EN, GUIDES_PL } from "./i18n.guides";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -2546,6 +2547,8 @@ Object.assign(PL, IMAGES_PL);
 Object.assign(EN, PUBFORM_EN);
 Object.assign(PL, SHARING_PL);
 Object.assign(EN, SHARING_EN);
+Object.assign(PL, GUIDES_PL);
+Object.assign(EN, GUIDES_EN);
 Object.assign(EN, IMAGES_EN);
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };

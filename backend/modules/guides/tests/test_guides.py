@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+from __future__ import annotations
+
+import pytest
+
+from modules import identity
+from modules.identity import sessions
+
+PASSWORD = "Atrapa-Testowa#7x9-test"
+
+
+async def _agent(client, name="Pomocnik") -> dict:
+    r = await client.post(
+        "/api/agents", json={"name": name, "description": "x", "runtime": "claude-cli"}
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _steps(agent_id: str, item_id: str) -> list[dict]:
+    return [
+        {"kind": "create", "title": "Utwórz agenta", "text": "Dodaj agenta", "menu": "agents"},
+        {"kind": "verify", "title": "Sprawdź agenta", "menu": "agents", "item_id": item_id},
+        {"kind": "talk", "title": "Zapytaj", "agent_id": agent_id, "prompt": "Opisz [temat]"},
+    ]
+
+
+async def test_create_and_read_guide_with_fresh_names(client):
+    agent = await _agent(client)
+    r = await client.post(
+        "/api/guides", json={"name": "Start", "steps": _steps(agent["id"], agent["id"])}
+    )
+    assert r.status_code == 201, r.text
+    got = (await client.get(f"/api/guides/{r.json()['id']}")).json()
+    kinds = [s["kind"] for s in got["steps"]]
+    assert kinds == ["create", "verify", "talk"]
+    assert (
+        got["steps"][1]["item_name"] == "Pomocnik" and got["steps"][2]["agent_name"] == "Pomocnik"
+    )
+    assert all(s["id"] for s in got["steps"])
+    listed = (await client.get("/api/guides")).json()
+    assert listed["total"] == 1 and listed["items"][0]["status"] == "todo"
+
+
+async def test_rejects_bad_steps_and_duplicate_name(client):
+    bad = await client.post(
+        "/api/guides",
+        json={
+            "name": "Zły",
+            "steps": [
+                {"kind": "create", "title": "a", "menu": "nie-ma"},
+                {"kind": "verify", "title": "b", "menu": "agents"},
+                {"kind": "talk", "title": "c", "agent_id": "x"},
+            ],
+        },
+    )
+    assert bad.status_code == 422
+    paths = {i["path"] for i in bad.json()["error"]["issues"]}
+    assert {"steps.0.menu", "steps.1.item_id", "steps.2.agent_id"} <= paths
+    assert (await client.post("/api/guides", json={"name": "Jeden"})).status_code == 201
+    assert (await client.post("/api/guides", json={"name": "Jeden"})).status_code == 422
+
+
+async def test_progress_is_detected_and_can_be_marked_and_reset(client):
+    agent = await _agent(client)
+    made = (
+        await client.post(
+            "/api/guides", json={"name": "Start", "steps": _steps(agent["id"], agent["id"])}
+        )
+    ).json()
+    url = f"/api/guides/{made['id']}"
+    assert (await client.get(f"{url}/progress")).json()["status"] == "todo"
+    first = (await client.post(f"{url}/start")).json()
+    assert first["status"] == "active" and first["done"] == []
+    # utworzenie agenta po rozpoczęciu zalicza krok „Utwórz”
+    await _agent(client, "Nowy")
+    state = (await client.get(f"{url}/progress")).json()
+    assert state["done"] == [made["steps"][0]["id"]]
+    # edycja wskazanego agenta zalicza „Zweryfikuj”
+    spec = {**agent["spec"], "rules": [{"kind": "focus", "text": "Kryteria"}]}
+    put = await client.put(f"/api/agents/{agent['id']}", json=spec)
+    assert put.status_code == 200, put.text
+    state = (await client.get(f"{url}/progress")).json()
+    assert made["steps"][1]["id"] in state["done"]
+    # ręczne oznaczenie ostatniego kroku kończy przewodnik
+    for step in made["steps"]:
+        state = (await client.post(f"{url}/steps/{step['id']}/done")).json()
+    assert state["status"] == "done" and len(state["done"]) == 3
+    assert (await client.get("/api/guides")).json()["items"][0]["status"] == "done"
+    reset = (await client.post(f"{url}/reset")).json()
+    assert reset["status"] == "todo" and reset["done"] == []
+    assert (await client.post(f"{url}/steps/obcy/done")).status_code == 404
+
+
+async def test_export_and_import_resolve_items_by_name(client):
+    agent = await _agent(client)
+    made = (
+        await client.post(
+            "/api/guides", json={"name": "Start", "steps": _steps(agent["id"], agent["id"])}
+        )
+    ).json()
+    file = (await client.get(f"/api/guides/{made['id']}/export")).json()
+    assert file["format"] == "abpm.guide/1"
+    assert file["steps"][1]["item_name"] == "Pomocnik" and "item_id" not in file["steps"][1]
+    again = await client.post("/api/guides/import", json={"file": file})
+    assert again.status_code == 201, again.text
+    body = again.json()
+    assert body["guide"]["name"] == "Start (2)" and body["unresolved"] == []
+    assert body["guide"]["steps"][2]["agent_id"] == agent["id"]
+    file["steps"][2]["agent_name"] = "Nieznany"
+    odd = (await client.post("/api/guides/import", json={"file": file})).json()
+    assert odd["unresolved"] == ["Zapytaj"]
+    assert (
+        await client.post("/api/guides/import", json={"file": {"format": "x"}})
+    ).status_code == 422
+
+
+async def test_targets_browse_search_and_folders(client):
+    await _agent(client, "Alfa")
+    await _agent(client, "Beta")
+    r = (await client.get("/api/guides/targets/agents")).json()
+    assert [i["name"] for i in r["items"]] == ["Alfa", "Beta"] and r["total"] == 2
+    found = (await client.get("/api/guides/targets/agents?q=bet")).json()
+    assert [i["name"] for i in found["items"]] == ["Beta"]
+    assert (await client.get("/api/guides/targets/nie-ma")).status_code == 404
+    menus = (await client.get("/api/guides/menus")).json()["items"]
+    assert {"agents", "processes", "forms"} <= {m["key"] for m in menus}
+
+
+async def test_folder_scope_and_delete(client):
+    folder = await client.post("/api/folders", json={"name": "Wdrożenie", "scope": "guides"})
+    assert folder.status_code == 201, folder.text
+    made = (await client.post("/api/guides", json={"name": "Start"})).json()
+    moved = await client.patch(
+        f"/api/guides/{made['id']}/meta", json={"folder_id": folder.json()["id"]}
+    )
+    assert moved.status_code == 200 and moved.json()["folder_id"] == folder.json()["id"]
+    assert (await client.delete(f"/api/guides/{made['id']}")).status_code == 204
+    assert (await client.get(f"/api/guides/{made['id']}")).status_code == 404
+
+
+@pytest.fixture
+async def people(client, container):
+    async with container.db.sessionmaker() as s:
+        for name, roles in (("ola", ["process_author"]), ("jan", ["executor"])):
+            user = await identity.service.create_user(s, name, name, roles)
+            await sessions.set_password(s, user, PASSWORD)
+        await s.commit()
+    container.settings.auth_enabled = True
+    headers = {}
+    for name in ("ola", "jan"):
+        r = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        headers[name] = {"Authorization": f"Bearer {r.json()['token']}"}
+    client.cookies.clear()
+    return headers
+
+
+async def test_only_authors_edit_but_everyone_follows_public_guides(client, people):
+    ola, jan = people["ola"], people["jan"]
+    made = await client.post("/api/guides", json={"name": "Start", "steps": []}, headers=ola)
+    assert made.status_code == 201, made.text
+    gid = made.json()["id"]
+    assert (await client.get(f"/api/guides/{gid}", headers=jan)).status_code == 404
+    assert (await client.post("/api/guides", json={"name": "X"}, headers=jan)).status_code == 403
+    assert (await client.get("/api/guides/menus", headers=jan)).status_code == 403
+    await client.patch(f"/api/guides/{gid}/meta", json={"visibility": "public"}, headers=ola)
+    seen = await client.get(f"/api/guides/{gid}", headers=jan)
+    assert seen.status_code == 200 and seen.json()["can_edit"] is False
+    assert (
+        await client.put(f"/api/guides/{gid}", json={"name": "Z"}, headers=jan)
+    ).status_code == 403
+    assert (await client.post(f"/api/guides/{gid}/start", headers=jan)).status_code == 200
+    assert (await client.get(f"/api/guides/{gid}/export", headers=jan)).status_code == 200

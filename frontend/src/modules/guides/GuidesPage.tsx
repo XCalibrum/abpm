@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { CheckCircle2, Compass, Play, RotateCcw } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Button, FileImportButton, FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { setActiveGuide, type Guide, type GuideSummary } from "./model";
+
+/** „Przewodnik” w „Pracy”: przewodniki w folderach, moje i publiczne. Rozpoczęcie otwiera kolumnę z krokami. */
+export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
+  const t = useT();
+  const navigate = useNavigate();
+  return (
+    <FolderView<GuideSummary>
+      base="/guides"
+      scope="guides"
+      title={t("nav.guides")}
+      emptyIcon={Compass}
+      emptyText={t("guides.empty")}
+      searchLabel={t("guides.search")}
+      newItem={{ to: "/guides/new", label: t("guides.new") }}
+      extraActions={({ fail, reload }) =>
+        canManage ? (
+          <FileImportButton
+            onLoad={(file) =>
+              api<{ guide: Guide; unresolved: string[] }>("/guides/import", { method: "POST", body: { file } }).then(
+                async (r) => {
+                  await reload();
+                  if (r.unresolved.length > 0) fail(t("guides.import_unresolved", { steps: r.unresolved.join(", ") }));
+                  navigate(`/guides/${r.guide.id}`);
+                },
+                (e: unknown) => fail(humanMessage(e)),
+              )
+            }
+            onError={(key) => fail(t(key))}
+          >
+            {t("transfer.import")}
+          </FileImportButton>
+        ) : null
+      }
+      fetchItems={(scope) => api<{ items: GuideSummary[] }>(`/guides?limit=500&scope=${scope}`).then((r) => r.items)}
+      idOf={(x) => x.id}
+      nameOf={(x) => x.name}
+      folderOf={(x) => x.folder_id}
+      metaPath={(x) => `/guides/${x.id}`}
+      renderTile={(x, { dnd, reload, fail }) => {
+        const begin = async () => {
+          try {
+            if (x.status === "done") await api(`/guides/${x.id}/reset`, { method: "POST" });
+            await api(`/guides/${x.id}/start`, { method: "POST" });
+            setActiveGuide(x.id);
+            await reload();
+          } catch (e) {
+            fail(humanMessage(e));
+          }
+        };
+        const reset = async () => {
+          try {
+            await api(`/guides/${x.id}/reset`, { method: "POST" });
+            await reload();
+          } catch (e) {
+            fail(humanMessage(e));
+          }
+        };
+        const play = (
+          <>
+            {x.status !== "todo" && (
+              <Button variant="ghost" aria-label={`${t("guides.reset")}: ${x.name}`} title={t("guides.reset")} onClick={() => void reset()}>
+                <RotateCcw size={14} aria-hidden />
+              </Button>
+            )}
+            <Button variant="ghost" aria-label={`${t(x.status === "done" ? "guides.again" : "guides.start")}: ${x.name}`} title={t(x.status === "done" ? "guides.again" : "guides.start")} disabled={x.step_count === 0} onClick={() => void begin()}>
+              <Play size={14} aria-hidden />
+            </Button>
+          </>
+        );
+        return (
+          <Tile
+            to={`/guides/${x.id}`}
+            mark={<TileIcon icon={x.status === "done" ? CheckCircle2 : Compass} />}
+            title={x.name}
+            subtitle={x.description}
+            dnd={dnd}
+            meta={[t(`guides.status.${x.status}`), t("guides.steps_done", { done: x.done_count, total: x.step_count })]}
+            action={
+              x.can_edit && canManage ? (
+                <TileActions editTo={`/guides/${x.id}`} name={x.name} deletePath={`/guides/${x.id}`} deleteTitle={t("guides.delete_title")} deleteMessage={t("guides.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} extra={play} />
+              ) : (
+                play
+              )
+            }
+          />
+        );
+      }}
+    />
+  );
+}

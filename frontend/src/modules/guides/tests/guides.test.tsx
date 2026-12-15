@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
@@ -106,10 +106,49 @@ describe("edytor przewodnika", () => {
     const save = screen.getByRole("button", { name: "Zapisz" });
     await userEvent.type(screen.getByLabelText(/^Nazwa/), "Start");
     expect(save).toBeEnabled();
-    await userEvent.click(screen.getByRole("button", { name: "Rozmawiaj" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" }));
     await userEvent.type(screen.getByLabelText(/^Tytuł kroku/), "Zapytaj");
     // krok rozmowy bez agenta
     expect(save).toBeDisabled();
     expect(screen.getByRole("button", { name: "Wybierz agenta" })).toBeInTheDocument();
+  });
+
+  it("schemat: „+” wstawia krok między bloczkami, a strzałki zmieniają kolejność", async () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [] } }) });
+    renderApp(<GuidePage />, { route: "/guides/new" });
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
+    await userEvent.type(screen.getByLabelText(/^Tytuł kroku/), "Pierwszy");
+    // „+” przed pierwszym krokiem wstawia nowy na początek
+    await userEvent.click(screen.getAllByRole("button", { name: "Wstaw krok tutaj" })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Zweryfikuj" }));
+    await userEvent.type(screen.getAllByLabelText(/^Tytuł kroku/).at(-1) as HTMLElement, "Zero");
+    const titles = () => screen.getAllByRole("button", { expanded: true }).length;
+    expect(titles()).toBeGreaterThan(0);
+    expect(screen.getByText("1. Zweryfikuj")).toBeInTheDocument();
+    expect(screen.getByText("2. Utwórz")).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Krok niżej" })[0] as HTMLElement);
+    expect(screen.getByText("1. Utwórz")).toBeInTheDocument();
+    expect(screen.getByText("2. Zweryfikuj")).toBeInTheDocument();
+  });
+
+  it("przeciągnięcie bloczka z palety wstawia go na wskazany „+”", async () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [] } }) });
+    // jsdom nie ma zdarzeń wskaźnika: MouseEvent niesie współrzędne i przycisk
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    renderApp(<GuidePage />, { route: "/guides/new" });
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
+    // jsdom nie liczy układu: „+” przed pierwszym krokiem stoi w (100, 100), reszta daleko
+    const slots = screen.getAllByRole("button", { name: "Wstaw krok tutaj" });
+    slots.forEach((el, i) => {
+      el.getBoundingClientRect = () => ({ left: i === 0 ? 90 : 900, top: i === 0 ? 90 : 900, width: 20, height: 20, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) });
+    });
+    const palette = screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" });
+    fireEvent.pointerDown(palette, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: 100, pointerId: 1 });
+    expect(await screen.findByText("Wstawię tutaj")).toBeInTheDocument();
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 100, pointerId: 1 });
+    expect(await screen.findByText("1. Rozmawiaj")).toBeInTheDocument();
+    expect(screen.getByText("3. Utwórz")).toBeInTheDocument();
   });
 });

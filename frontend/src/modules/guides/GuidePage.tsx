@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Play, Plus, Trash2 } from "lucide-react";
+import { Download, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Page, RichTextView, Switch } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { KIND_ICON, PromptPreview, StepEditor, type DraftStep } from "./StepEditor";
+import { GuideFlow } from "./GuideFlow";
+import { KIND_ICON, PromptPreview, type DraftStep } from "./StepEditor";
 import { setActiveGuide, type Guide, type GuideStep, type MenuOption, type StepKind } from "./model";
 
-const KINDS: StepKind[] = ["create", "verify", "talk"];
 
 const draftOf = (step: GuideStep, uid: string): DraftStep => ({
   uid,
@@ -81,14 +81,7 @@ function Editor({ guide }: { guide: Guide | null }) {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
   }, [readOnly]);
 
-  const add = (kind: StepKind) => setSteps((all) => [...all, { uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", agent_id: null, agent_name: "", prompt: "" }]);
-  const move = (i: number, by: -1 | 1) =>
-    setSteps((all) => {
-      const next = [...all];
-      const [step] = next.splice(i, 1);
-      if (step) next.splice(i + by, 0, step);
-      return next;
-    });
+  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", agent_id: null, agent_name: "", prompt: "" });
 
   const run = async (action: () => Promise<unknown>, to: string) => {
     setBusy(true);
@@ -169,20 +162,7 @@ function Editor({ guide }: { guide: Guide | null }) {
             <InputField label={t("guides.description")} value={description} onChange={setDescription} />
             <Switch checked={shared} onChange={setShared} label={t("guides.share")} />
           </Card>
-          {steps.map((s, i) => (
-            <StepEditor key={s.uid} step={s} index={i} count={steps.length} menus={menus} onChange={(next) => setSteps((all) => all.map((x) => (x.uid === s.uid ? next : x)))} onMove={(by) => move(i, by)} onRemove={() => setSteps((all) => all.filter((x) => x.uid !== s.uid))} />
-          ))}
-          <Card>
-            <p className="text-sm text-muted">{steps.length === 0 ? t("guides.no_steps") : t("guides.add_step")}</p>
-            <div className="flex flex-wrap gap-2">
-              {KINDS.map((kind) => (
-                <Button key={kind} onClick={() => add(kind)} disabled={steps.length >= 50}>
-                  <Plus size={14} aria-hidden />
-                  {t(`guides.kind.${kind}`)}
-                </Button>
-              ))}
-            </div>
-          </Card>
+          <GuideFlow steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
         </>
       )}
       {guide && (

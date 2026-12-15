@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ArrowDown, ArrowUp, Bot, ClipboardCheck, MessageCircle, PlusCircle, Trash2, type LucideIcon } from "lucide-react";
+import { Bot, ClipboardCheck, MessageCircle, PlusCircle, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, ChoiceField, InputField, RichTextField, TextArea } from "@/modules/design_system";
+import { Button, ChoiceField, InputField, RichTextField, TextArea } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { promptParts, type MenuOption, type StepKind } from "./model";
 import { TargetPicker } from "./TargetPicker";
@@ -40,28 +40,15 @@ export function PromptPreview({ text }: { text: string }) {
   );
 }
 
-export function StepEditor({ step, index, count, menus, onChange, onMove, onRemove }: { step: DraftStep; index: number; count: number; menus: MenuOption[]; onChange: (next: DraftStep) => void; onMove: (by: -1 | 1) => void; onRemove: () => void }) {
+/** Pola kroku (bez ramki i nagłówka): rozwijają się pod bloczkiem na schemacie. */
+export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: MenuOption[]; onChange: (next: DraftStep) => void }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
-  const Icon = KIND_ICON[step.kind];
   const set = (patch: Partial<DraftStep>) => onChange({ ...step, ...patch });
   const menu = menus.find((m) => m.key === step.menu);
   const choices = menus.map((m) => ({ value: m.key, label: t(m.label_key) }));
   return (
-    <Card>
-      <div className="flex items-center gap-2">
-        <Icon size={18} aria-hidden className="shrink-0 text-accent" />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{`${index + 1}. ${t(`guides.kind.${step.kind}`)}`}</h2>
-        <Button variant="ghost" aria-label={t("guides.step.up")} title={t("guides.step.up")} disabled={index === 0} onClick={() => onMove(-1)}>
-          <ArrowUp size={14} aria-hidden />
-        </Button>
-        <Button variant="ghost" aria-label={t("guides.step.down")} title={t("guides.step.down")} disabled={index === count - 1} onClick={() => onMove(1)}>
-          <ArrowDown size={14} aria-hidden />
-        </Button>
-        <Button variant="ghost" aria-label={t("guides.step.remove")} title={t("guides.step.remove")} onClick={onRemove}>
-          <Trash2 size={14} aria-hidden />
-        </Button>
-      </div>
+    <div className="space-y-3">
       <InputField label={t("guides.step.title")} value={step.title} onChange={(title) => set({ title })} required />
       {step.kind !== "talk" && (
         <ChoiceField
@@ -108,6 +95,6 @@ export function StepEditor({ step, index, count, menus, onChange, onMove, onRemo
           }}
         />
       )}
-    </Card>
+    </div>
   );
 }

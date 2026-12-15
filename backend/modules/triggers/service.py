@@ -564,6 +564,7 @@ def event_to_dict(e: TriggerEvent, names: dict[str, str] | None = None) -> dict[
         "attempts": e.attempts,
         "error": e.error,
         "source": e.dedupe_key,
+        "method": e.method,
         "runs": list(e.runs.values()),
         "started": [
             {"process_id": pid, "process": names.get(pid, ""), "run_id": rid}
@@ -791,7 +792,11 @@ async def find_by_token(
 
 
 async def ingest(
-    s: AsyncSession, svc: TriggerService, payload: dict[str, Any], dedupe_key: str | None
+    s: AsyncSession,
+    svc: TriggerService,
+    payload: dict[str, Any],
+    dedupe_key: str | None,
+    method: str | None = None,
 ) -> tuple[TriggerEvent, bool]:
     """Zapisuje zdarzenie. ``(zdarzenie, nowe)``: ta sama para (usługa, klucz) zwraca poprzedni zapis."""
     if dedupe_key:
@@ -803,7 +808,11 @@ async def ingest(
         if existing is not None:
             return existing, False
     event = TriggerEvent(
-        service_id=svc.id, event_name=svc.event_name, dedupe_key=dedupe_key, payload=payload
+        service_id=svc.id,
+        event_name=svc.event_name,
+        dedupe_key=dedupe_key,
+        payload=payload,
+        method=method,
     )
     s.add(event)
     try:
@@ -1016,12 +1025,16 @@ class Triggers:
         task.add_done_callback(self._background.discard)
 
     async def receive(
-        self, svc_id: str, payload: dict[str, Any], dedupe_key: str | None
+        self,
+        svc_id: str,
+        payload: dict[str, Any],
+        dedupe_key: str | None,
+        method: str | None = None,
     ) -> tuple[str, bool]:
         """Przyjmuje zdarzenie ze źródła: zapis (idempotentny) i uruchomienie przetwarzania."""
         async with self.sessionmaker() as s:
             svc = await get(s, svc_id)
-            event, fresh = await ingest(s, svc, payload, dedupe_key)
+            event, fresh = await ingest(s, svc, payload, dedupe_key, method)
             event_id = event.id
         if fresh:
             self.dispatch_soon(event_id)
@@ -1033,6 +1046,7 @@ class Triggers:
         config: dict[str, Any],
         payload: dict[str, Any],
         header_key: str | None,
+        method: str | None = None,
     ) -> dict[str, Any]:
         """Żądanie webhooka (albo testowe) jako zdarzenia: jedno, a przy włączonym rozbiciu po jednym na element
         listy. Klucz duplikatu bierze się z pola ładunku, w drugiej kolejności z nagłówka."""
@@ -1044,14 +1058,14 @@ class Triggers:
             )
         if not items:
             # nadawca dostaje potwierdzenie, żeby nie ponawiał bez końca, a ślad zostaje w dzienniku
-            await self.record_rejected(svc_id, f"Brak elementów w polu „{split}”.", payload)
+            await self.record_rejected(svc_id, f"Brak elementów w polu „{split}”.", payload, method)
             return {"event_id": None, "duplicate": False, "events": 0}
         results = []
         for n, item in enumerate(items):
             key = inbound.field_key(item, config["dedupe"]) if config.get("dedupe") else None
             if key is None and header_key:
                 key = f"{header_key}:{n}" if split else header_key
-            results.append(await self.receive(svc_id, item, key and key[:200]))
+            results.append(await self.receive(svc_id, item, key and key[:200], method))
         out: dict[str, Any] = {
             "event_id": results[0][0],
             "duplicate": not any(fresh for _, fresh in results),
@@ -1250,7 +1264,11 @@ class Triggers:
         await self.dispatch(event_id)
 
     async def record_rejected(
-        self, svc_id: str, reason: str, payload: dict[str, Any] | None = None
+        self,
+        svc_id: str,
+        reason: str,
+        payload: dict[str, Any] | None = None,
+        method: str | None = None,
     ) -> None:
         """Wiadomość, której nie dało się przyjąć (zły format, za duża, bez autoryzacji, ponad limit), zostaje
         w dzienniku zdarzeń z powodem. Proces z niej nie startuje."""
@@ -1263,6 +1281,7 @@ class Triggers:
                     service_id=svc.id,
                     event_name=svc.event_name,
                     payload=payload or {},
+                    method=method,
                     status="rejected",
                     error=reason[:2000],
                     processed_at=utcnow(),
@@ -1270,7 +1289,7 @@ class Triggers:
             )
             await s.commit()
 
-    async def record_verified(self, svc_id: str, params: dict[str, Any]) -> None:
+    async def record_verified(self, svc_id: str, params: dict[str, Any], method: str = "GET") -> None:
         """Udane potwierdzenie adresu (GET od dostawcy) zostaje w dzienniku jako zdarzenie „potwierdzone”.
         Proces z niego nie startuje, a jego treść nie służy za próbkę danych."""
         async with self.sessionmaker() as s:
@@ -1282,6 +1301,7 @@ class Triggers:
                     service_id=svc.id,
                     event_name=svc.event_name,
                     payload=params,
+                    method=method,
                     status="verified",
                     processed_at=utcnow(),
                 )
@@ -1361,7 +1381,7 @@ class Triggers:
                 "harmonogram": svc.name,
                 "uruchomiono": utcnow().isoformat(timespec="seconds"),
             }
-            event, fresh = await ingest(s, svc, payload, dedupe_key)
+            event, fresh = await ingest(s, svc, payload, dedupe_key, "SCHEDULE")
             return event.id if fresh else None
 
     async def run_now(self, service_id: str) -> str:
@@ -1498,7 +1518,7 @@ class Triggers:
                         )
                         continue
                     key = f"amqp:{msg.message_id}" if msg.message_id else None
-                    await self.receive(svc_id, payload, key)
+                    await self.receive(svc_id, payload, key, "AMQP")
                     await msg.ack()
             except asyncio.CancelledError:
                 raise
@@ -1556,7 +1576,7 @@ class Triggers:
                     payload = _parse_message(msg.value)
                     key = f"{msg.topic}:{msg.partition}:{msg.offset}"
                     await self.receive(
-                        svc_id, payload, key
+                        svc_id, payload, key, "KAFKA"
                     )  # zapis zdarzenia → dopiero potem potwierdzenie offsetu
                     await consumer.commit()
             except asyncio.CancelledError:

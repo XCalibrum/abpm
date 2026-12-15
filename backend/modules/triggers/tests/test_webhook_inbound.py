@@ -55,6 +55,7 @@ async def test_address_is_confirmed_by_echoing_the_challenge(client):
     assert [e["status"] for e in events] == ["rejected", "verified"]
     assert "hub.verify_token" not in events[1]["payload"]  # token nie trafia do dziennika
     assert events[1]["payload"]["hub.challenge"] == "1158201444"
+    assert [e["method"] for e in events] == ["GET", "GET"]
     assert (await client.get("/api/hooks/nieznany", params=query)).status_code == 404
 
 
@@ -68,6 +69,7 @@ async def test_batch_is_split_and_repeated_delivery_is_ignored(client):
     hook = await _hook(client, config)
     r = await client.post(hook["hook_path"], json=_batch("l1", "l2"))
     assert r.status_code == 200 and r.json()["events"] == 2 and not r.json()["duplicate"], r.text
+    assert {e["method"] for e in await _events(client, hook)} == {"POST"}
     again = await client.post(hook["hook_path"], json=_batch("l2", "l1"))
     assert again.status_code == 200 and again.json()["duplicate"]
     await asyncio.sleep(0.2)

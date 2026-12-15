@@ -441,7 +441,7 @@ async def send_test_event(
     config = dict(svc.config)
     await s.close()
     return await get_container(request).triggers.deliver(
-        service_id, config, body.payload, body.idempotency_key or None
+        service_id, config, body.payload, body.idempotency_key or None, "TEST"
     )
 
 
@@ -657,7 +657,7 @@ async def verify_webhook(
         raise DomainError("triggers.no_challenge", "Brak parametru do odesłania.", status_code=400)
     if _reject_log.allow(svc.id):  # ten sam limit co dla odrzuconych, żeby odpytywanie nie zapchało bazy
         shown = {k: v[:200] for k, v in query.items() if k != verify.get("token_param")}  # bez tokenu
-        await get_container(request).triggers.record_verified(svc.id, shown)
+        await get_container(request).triggers.record_verified(svc.id, shown, request.method)
     return PlainTextResponse(challenge[:2000], headers={"X-Content-Type-Options": "nosniff"})
 
 
@@ -719,7 +719,7 @@ async def receive_webhook(
     svc_id, config = svc.id, dict(svc.config)
     await s.close()
     result = await get_container(request).triggers.deliver(
-        svc_id, config, payload, (key or None) and key[:200]
+        svc_id, config, payload, (key or None) and key[:200], request.method
     )
     status = config.get("response_status", inbound.DEFAULT_STATUS)
     return Response(status_code=204) if status == 204 else JSONResponse(result, status_code=status)
@@ -730,7 +730,9 @@ async def _rejected(
 ) -> None:
     """Ślad odrzuconego żądania w dzienniku zdarzeń usługi (z limitem, żeby zalanie nie zapchało bazy)."""
     if _reject_log.allow(svc_id):
-        await get_container(request).triggers.record_rejected(svc_id, reason, payload)
+        await get_container(request).triggers.record_rejected(
+            svc_id, reason, payload, request.method
+        )
 
 
 def _soap_reply(text: str, ns: str, status: int) -> Response:
@@ -768,7 +770,7 @@ async def receive_soap(
     svc_id = svc.id
     await s.close()
     event_id, fresh = await get_container(request).triggers.receive(
-        svc_id, payload, (key or None) and key[:200]
+        svc_id, payload, (key or None) and key[:200], "SOAP"
     )
     return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)
 
@@ -847,7 +849,7 @@ async def submit_public_form(
     svc_id = svc.id
     await s.close()
     event_id, fresh = await get_container(request).triggers.receive(
-        svc_id, payload, key and f"form:{key}"[:200]
+        svc_id, payload, key and f"form:{key}"[:200], request.method
     )
     return {"event_id": event_id, "duplicate": not fresh}
 

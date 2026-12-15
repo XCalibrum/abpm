@@ -56,6 +56,8 @@ class TriggerEvent(Base):
     event_name: Mapped[str] = mapped_column(String(120), nullable=False)
     #: ten sam klucz od tej samej usługi = to samo zdarzenie (ponowiona dostawa, ten sam offset Kafki)
     dedupe_key: Mapped[str | None] = mapped_column(String(200))
+    #: jak zdarzenie dotarło: metoda HTTP (GET, POST), SOAP, KAFKA, AMQP, SCHEDULE albo TEST; puste u starych wpisów
+    method: Mapped[str | None] = mapped_column(String(16))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     #: pending → done | failed
     status: Mapped[str] = mapped_column(String(10), default="pending", nullable=False)

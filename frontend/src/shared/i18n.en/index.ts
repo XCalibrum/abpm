@@ -969,6 +969,7 @@ export const EN: Record<string, string> = {
   "trigger.events.replay_all": "Process failed again",
   "trigger.events.replayed": "Processed again: {count}",
   "trigger.events.payload": "Message body",
+  "trigger.events.method": "Delivery method",
   "trigger.events.filter": "Event status",
   "trigger.events.filter.all": "All",
   "trigger.events.filter.done": "Processed",

@@ -16,6 +16,8 @@ export interface TriggerEvent {
   error: string | null;
   /** skąd wiadomość: `temat:partycja:offset`, `amqp:id` albo klucz idempotencji webhooka */
   source?: string | null;
+  /** jak dotarło: metoda HTTP (GET, POST), SOAP, KAFKA, AMQP, SCHEDULE albo TEST; brak u starych wpisów */
+  method?: string | null;
   runs: string[];
   started?: { process_id: string; process: string; run_id: string }[];
   payload: Record<string, unknown>;
@@ -127,6 +129,7 @@ function EventRow({ e, serviceId, onReplayed, schedule = false }: { e: TriggerEv
         {started.map((r) => (
           <Link key={r.run_id} to={`/runs/${r.run_id}`} className="text-xs link">
             {r.process ? t("trigger.events.run_of", { name: r.process }) : t("trigger.run")}
+        {e.method && <span className="rounded border border-border px-1.5 text-xs font-medium text-muted" title={t("trigger.events.method")}>{e.method}</span>}
           </Link>
         ))}
         {REPLAYABLE.includes(e.status) && (

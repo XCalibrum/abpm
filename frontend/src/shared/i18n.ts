@@ -980,6 +980,7 @@ const PL: Record<string, string> = {
   "trigger.events.replay_all": "Przetwórz ponownie nieudane",
   "trigger.events.replayed": "Przetworzone ponownie: {count}",
   "trigger.events.payload": "Treść wiadomości",
+  "trigger.events.method": "Sposób dostarczenia",
   "trigger.events.filter": "Status zdarzeń",
   "trigger.events.filter.all": "Wszystkie",
   "trigger.events.filter.done": "Przetworzone",

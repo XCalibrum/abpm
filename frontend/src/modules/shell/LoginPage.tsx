@@ -8,6 +8,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useCurrentUser } from "./CurrentUser";
 import { OceanBackdrop } from "./OceanBackdrop";
+import { readLoginShips } from "./loginShips";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 import { SinkingShips, makeSunkShip, type SunkShip } from "./SinkingShip";
@@ -332,7 +333,7 @@ export function LoginPage() {
     <main className={cn("relative min-h-screen overflow-hidden", sliding && "login-sliding")}>
       <LocaleSwitcher />
       {/* Jedno morze dla obu stron (przy stronie domenowej dzień płynnie przechodzi w zmierzch) i treść stron nad nim. */}
-      <OceanBackdrop dusk={onDomain} />
+      <OceanBackdrop dusk={onDomain} ships={readLoginShips()} />
       <div className={cn("login-slider pointer-events-none flex min-h-screen", onDomain && "login-slider-domain")}>
         <div className="login-slide w-full shrink-0" data-active={!onDomain || undefined} data-testid="login-local">
           <LoginScene expired={expired && !onDomain} canReset={canReset} />

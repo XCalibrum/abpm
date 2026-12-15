@@ -48,7 +48,7 @@ import { GuidesPage } from "@/modules/guides/GuidesPage";
 import { AppShell, AuthGate, Home, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
-import { GroupPage, GroupsPage } from "@/modules/users/GroupPages";
+import { GroupPage } from "@/modules/users/GroupPages";
 import { UsersPage } from "@/modules/users/UsersPage";
 
 /** Dawne adresy Zatoki i Kolejki zadań: teraz widok Dziennika na żywo (parametry, np. `demo=1`, przechodzą dalej). */
@@ -141,9 +141,9 @@ export function App() {
           <Route path="config/users" element={<UsersPage />} />
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />
-          <Route path="config/groups" element={<GroupsPage />} />
-          <Route path="config/groups/new" element={<GroupPage />} />
-          <Route path="config/groups/:groupId" element={<GroupPage />} />
+          <Route path="config/groups" element={<Navigate to="/config/users?tab=groups" replace />} />
+          <Route path="config/users/groups/new" element={<GroupPage />} />
+          <Route path="config/users/groups/:groupId" element={<GroupPage />} />
           <Route path="config/users/:userId/password" element={<SetUserPasswordPage />} />
           <Route path="account/password" element={<PasswordPage />} />
           <Route path="guides" element={<GuidesRoute />} />

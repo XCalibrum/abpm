@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, UsersRound, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 /** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
 export type Requirement = string | string[];
@@ -18,29 +18,29 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Menu: System (Procesy, Agenci) · Praca (Zadania, Formularze, Strony) · Monitoring (Przebiegi, Dziennik na żywo) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
+/** Menu: System (Procesy, Agenci, Zadania) · Praca (Formularze, Strony) · Monitoring (Przebiegi, Dziennik na żywo) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: "nav.group.system",
     items: [
-      { to: "/processes", labelKey: "nav.processes", icon: Workflow, permission: "process.manage" },
-      { to: "/agents", labelKey: "nav.agents", icon: Bot, permission: "agent.manage" },
+      { to: "/processes", labelKey: "nav.processes", icon: Workflow, permission: ["process.manage", "process.run"] },
+      { to: "/agents", labelKey: "nav.agents", icon: Bot, permission: ["agent.manage", "agent.run"] },
+      { to: "/tasks", labelKey: "nav.tasks", icon: ClipboardCheck, permission: "task.work" },
     ],
   },
   {
     labelKey: "nav.group.work",
     items: [
-      { to: "/tasks", labelKey: "nav.tasks", icon: ClipboardCheck, permission: "task.work" },
       { to: "/forms", labelKey: "nav.forms", icon: FileText, permission: "form.use" },
-      { to: "/pages", labelKey: "nav.pages", icon: LayoutDashboard },
-      { to: "/guides", labelKey: "nav.guides", icon: Compass },
+      { to: "/pages", labelKey: "nav.pages", icon: LayoutDashboard, permission: "page.use" },
+      { to: "/guides", labelKey: "nav.guides", icon: Compass, permission: ["guide.use", "guide.manage"] },
     ],
   },
   {
     labelKey: "nav.group.monitoring",
     items: [
-      { to: "/runs", labelKey: "nav.runs", icon: Play, permission: ["process.run", "audit.read"] },
-      { to: "/log", labelKey: "nav.log", icon: Radio, permission: ["agent.run", "process.run", "audit.read"] },
+      { to: "/runs", labelKey: "nav.runs", icon: Play, permission: ["monitor.view", "audit.read"] },
+      { to: "/log", labelKey: "nav.log", icon: Radio, permission: ["monitor.view", "audit.read"] },
     ],
   },
   {
@@ -61,8 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: "",
     items: [
       { to: "/settings", labelKey: "nav.settings", icon: Settings, permission: "settings.manage" },
-      { to: "/config/users", labelKey: "nav.users", icon: Users, permission: "user.manage" },
-      { to: "/config/groups", labelKey: "nav.groups", icon: UsersRound, permission: "user.manage" },
+      { to: "/config/users", labelKey: "nav.users_groups", icon: Users, permission: "user.manage" },
     ],
   },
 ];

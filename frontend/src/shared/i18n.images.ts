@@ -4,6 +4,7 @@
 export const IMAGES_PL: Record<string, string> = {
   "form.type.image": "Grafika",
   "pages.type.image": "Grafika",
+  "pages.type_hint.image": "zdjęcie z biblioteki",
   "pages.problem.image": "Wybierz zdjęcie z biblioteki.",
   "image.library": "Biblioteka zdjęć",
   "image.search": "Szukaj zdjęcia",
@@ -38,6 +39,7 @@ export const IMAGES_PL: Record<string, string> = {
 export const IMAGES_EN: Record<string, string> = {
   "form.type.image": "Image",
   "pages.type.image": "Image",
+  "pages.type_hint.image": "an image from the library",
   "pages.problem.image": "Choose an image from the library.",
   "image.library": "Image library",
   "image.search": "Search images",

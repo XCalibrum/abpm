@@ -392,7 +392,7 @@ describe("Biblioteka", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/skills/k1" });
-    const related = await screen.findByRole("region", { name: "Używają" });
+    const related = await screen.findByRole("region", { name: "Używane przez" });
     expect(within(related).getByRole("link", { name: "Analityk" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nazwa skilla/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Usuń skill" }));
@@ -400,7 +400,7 @@ describe("Biblioteka", () => {
     expect(await screen.findByText("Skill jest używany przez: Analityk.")).toBeInTheDocument();
   });
 
-  it("lista Używają pozwala odpiąć skill i agenta od źródła wiedzy", async () => {
+  it("sekcja Używane przez pozwala odpiąć skill i agenta od źródła wiedzy", async () => {
     const calls = api({
       "GET /knowledge/w1": () => ({
         json: {
@@ -423,7 +423,7 @@ describe("Biblioteka", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
-    const related = await screen.findByRole("region", { name: "Używają" });
+    const related = await screen.findByRole("region", { name: "Używane przez" });
     expect(within(related).queryByRole("link", { name: "Przez skill" })).not.toBeInTheDocument();
     await user.click(within(related).getByRole("button", { name: "Odepnij od agenta „Analityk”" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith("/agents/a1/links/knowledge/w1"))).toBe(true));
@@ -458,7 +458,7 @@ describe("Biblioteka", () => {
       }),
     });
     renderApp(<App />, { route: "/config/knowledge/w1" });
-    const related = await screen.findByRole("region", { name: "Używają" });
+    const related = await screen.findByRole("region", { name: "Używane przez" });
     expect(within(related).getByRole("link", { name: "Analityk" })).toHaveAttribute("href", "/agents/a1");
     expect(screen.getByLabelText(/Nazwa źródła/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

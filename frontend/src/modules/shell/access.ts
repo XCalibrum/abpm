@@ -8,13 +8,18 @@ import { NAV_GROUPS, type Requirement } from "./nav";
 const EXCEPTIONS: [RegExp, Requirement | undefined][] = [
   // rozmowa z agentem jest dla rozmawiających, nie tylko dla autorów agentów
   [/^\/agents\/[^/]+\/(chat|chats)(\/|$)/, "agent.run"],
+  // lista agentów i procesów jest też dla uruchamiających (bez edycji), edytor tylko dla autorów
+  [/^\/agents\/?$/, ["agent.manage", "agent.run"]],
+  [/^\/processes\/?$/, ["process.manage", "process.run"]],
+  [/^\/agents\//, "agent.manage"],
+  [/^\/processes\//, "process.manage"],
   [/^\/runs\/new(\/|$)/, "process.run"],
   // przewodniki ogląda i wykonuje każdy, zakłada tylko autor
   [/^\/guides\/(new|folders)(\/|$)/, "guide.manage"],
   // odnośniki do dokumentów wiedzy stoją w odpowiedziach agentów
   [/^\/config\/knowledge\/[^/]+\/documents\//, undefined],
   // podgląd przebiegu z Dziennika na żywo
-  [/^\/live\/run\//, ["agent.run", "process.run", "audit.read"]],
+  [/^\/live\/run\//, ["monitor.view", "audit.read"]],
 ];
 
 const ITEMS = NAV_GROUPS.flatMap((g) => g.items);

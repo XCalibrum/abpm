@@ -2,6 +2,7 @@
 import { AlertTriangle, CheckCircle2, Copy, Play, User, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAccess } from "@/modules/shell";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
@@ -32,7 +33,7 @@ function PoolStack({ processId, pools }: { processId: string; pools: PoolOut[] }
   );
 }
 
-function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: { p: ProcessSummary; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
+function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError, dnd }: { p: ProcessSummary; readOnly: boolean; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
   const t = useT();
   const meta = [<>{t("process.step_count", { count: p.step_count })}</>];
   meta.push(
@@ -56,7 +57,7 @@ function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: {
     <Tile
       dnd={dnd}
       audit={p}
-      to={`/processes/${p.id}`}
+      to={readOnly ? `/runs/new?process=${p.id}` : `/processes/${p.id}`}
       mark={<PoolStack processId={p.id} pools={p.pools} />}
       markTop
       title={p.name}
@@ -66,6 +67,7 @@ function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: {
       action={
         <TileActions
           editTo={`/processes/${p.id}`}
+          readOnly={readOnly}
           name={p.name}
           deletePath={`/processes/${p.id}`}
           deleteTitle={t("process.delete_title")}
@@ -74,13 +76,15 @@ function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: {
           onError={onError}
           extra={
             <>
-              <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />
+              {!readOnly && <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />}
               <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
                 <Play size={14} aria-hidden />
               </Button>
-              <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={label} disabled={duplicating} onClick={() => void onDuplicate(p.id)}>
-                <Copy size={14} aria-hidden />
-              </Button>
+              {!readOnly && (
+                <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={label} disabled={duplicating} onClick={() => void onDuplicate(p.id)}>
+                  <Copy size={14} aria-hidden />
+                </Button>
+              )}
             </>
           }
         />
@@ -92,8 +96,10 @@ function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: {
 export function ProcessesPage() {
   const t = useT();
   const [duplicating, setDuplicating] = useState<Set<string>>(new Set());
+  const readOnly = !useAccess().allows("process.manage");
   return (
     <FolderView<ProcessSummary>
+      readOnly={readOnly}
       base="/processes"
       scope="processes"
       transfer="process"
@@ -110,6 +116,7 @@ export function ProcessesPage() {
       renderTile={(p, { dnd, reload, fail }) => (
         <ProcessTile
           p={p}
+          readOnly={readOnly}
           dnd={dnd}
           duplicating={duplicating.has(p.id)}
           onDeleted={reload}

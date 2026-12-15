@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Folder, FolderUp, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { Folder, FolderUp, Pencil, Plus, SearchX, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, humanMessage } from "@/shared/api";
@@ -43,6 +43,8 @@ export interface FolderViewProps<T> {
   emptyText: string;
   searchLabel: string;
   newItem: { to: string; label: string };
+  /** tylko oglądanie: bez dodawania, importu, edycji i usuwania folderów */
+  readOnly?: boolean;
   /** rodzaj elementu z eksportem i importem: na liście pojawia się „Importuj” */
   transfer?: TransferKind;
   /** własne przyciski akcji obok „Nowy folder” (np. import z pliku) */
@@ -65,7 +67,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -186,21 +188,25 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const withFolder = (to: string) => (here ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
   const actions = (
     <>
-      {here && (
+      {here && !readOnly && (
         <Button variant="ghost" aria-label={t("folder.delete")} title={t("folder.delete")} onClick={() => setFolderToDelete(here)}>
           <Trash2 size={14} aria-hidden />
         </Button>
       )}
-      {extraActions?.({ fail: setError, reload: load })}
-      {transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
-      <LinkButton to={`${base}/folders/new${here ? `?parent=${here.id}` : ""}`}>
-        <Folder size={14} aria-hidden />
-        {t("folder.new")}
-      </LinkButton>
-      <LinkButton to={withFolder(newItem.to)} variant="primary">
-        <Plus size={14} aria-hidden />
-        {newItem.label}
-      </LinkButton>
+      {!readOnly && extraActions?.({ fail: setError, reload: load })}
+      {!readOnly && transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
+      {!readOnly && (
+        <>
+          <LinkButton to={`${base}/folders/new${here ? `?parent=${here.id}` : ""}`}>
+            <Folder size={14} aria-hidden />
+            {t("folder.new")}
+          </LinkButton>
+          <LinkButton to={withFolder(newItem.to)} variant="primary">
+            <Plus size={14} aria-hidden />
+            {newItem.label}
+          </LinkButton>
+        </>
+      )}
     </>
   );
   const crumbs = here ? [{ label: title, to: base }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))] : undefined;
@@ -250,6 +256,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                 subtitle={t("folder.count", { count: countIn(f.id) })}
                 dnd={{ item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) }}
                 action={
+                  readOnly ? undefined : (
                   <span className="flex gap-1">
                     <LinkButton to={`${base}/folders/${f.id}`} variant="ghost" aria-label={`${t("folder.edit")}: ${f.name}`} className="h-7 w-7 p-0">
                       <Pencil size={14} aria-hidden />
@@ -258,6 +265,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                       <Trash2 size={14} aria-hidden />
                     </Button>
                   </span>
+                  )
                 }
               />
             );
@@ -274,7 +282,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         confirmLabel={t("common.delete")}
         onConfirm={removeFolder}
       />
-      {items && entries.length === 0 && <p className="text-sm text-muted">{t("folder.none_found")}</p>}
+      {items && !nothing && entries.length === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
     </Page>
   );
 }

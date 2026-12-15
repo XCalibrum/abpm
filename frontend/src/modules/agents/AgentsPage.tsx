@@ -7,10 +7,11 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
 import { useLiveSelector } from "@/shared/live";
+import { useAccess } from "@/modules/shell";
 import { AgentAvatar } from "./AgentAvatar";
 import { COLORS, isAlias, type AgentDetail, type AgentSummary } from "./agentsApi";
 
-function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }: { agent: AgentSummary; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
+function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onError, dnd }: { agent: AgentSummary; readOnly: boolean; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
   const t = useT();
   // znacznik „pracuje” ze strumienia na żywo (agent ma trwające uruchomienie)
   const working = useLiveSelector((s) => Object.values(s.runs).some((r) => r.agent_id === agent.id && r.status === "running"));
@@ -75,7 +76,7 @@ function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }:
   const duplicateLabel = `${t("agent.duplicate")}: ${agent.name}`;
   return (
     <Tile
-      to={`/agents/${agent.id}`}
+      to={readOnly ? `/agents/${agent.id}/chat` : `/agents/${agent.id}`}
       mark={<AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} imageSize={72} />}
       title={agent.name}
       subtitle={agent.role}
@@ -85,6 +86,7 @@ function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }:
       action={
         <TileActions
           editTo={`/agents/${agent.id}`}
+          readOnly={readOnly}
           name={agent.name}
           deletePath={`/agents/${agent.id}`}
           deleteTitle={t("agent.delete_title")}
@@ -96,10 +98,14 @@ function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }:
               <LinkButton to={`/agents/${agent.id}/chat`} variant="ghost" className="h-7 w-7 p-0" aria-label={chatLabel} title={chatLabel}>
                 <MessageSquare size={14} aria-hidden />
               </LinkButton>
-              <ShareButton kind="agent" id={agent.id} name={agent.name} visibility={agent.visibility} onChanged={onDeleted} />
-              <Button variant="ghost" className="h-7 w-7 p-0" aria-label={duplicateLabel} title={duplicateLabel} disabled={duplicating} onClick={() => void onDuplicate(agent.id)}>
-                <Copy size={14} aria-hidden />
-              </Button>
+              {!readOnly && (
+                <>
+                  <ShareButton kind="agent" id={agent.id} name={agent.name} visibility={agent.visibility} onChanged={onDeleted} />
+                  <Button variant="ghost" className="h-7 w-7 p-0" aria-label={duplicateLabel} title={duplicateLabel} disabled={duplicating} onClick={() => void onDuplicate(agent.id)}>
+                    <Copy size={14} aria-hidden />
+                  </Button>
+                </>
+              )}
             </>
           }
         />
@@ -112,8 +118,10 @@ function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }:
 export function AgentsPage() {
   const t = useT();
   const [duplicating, setDuplicating] = useState<Set<string>>(new Set());
+  const readOnly = !useAccess().allows("agent.manage");
   return (
     <FolderView<AgentSummary>
+      readOnly={readOnly}
       base="/agents"
       scope="agents"
       transfer="agent"
@@ -130,6 +138,7 @@ export function AgentsPage() {
       renderTile={(agent, { dnd, reload, fail }) => (
         <AgentTile
           agent={agent}
+          readOnly={readOnly}
           dnd={dnd}
           duplicating={duplicating.has(agent.id)}
           onDeleted={reload}

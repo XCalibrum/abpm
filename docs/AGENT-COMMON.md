@@ -112,6 +112,8 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   schemat wynika z wejść (OpenAPI/WSDL, wynik kroku, załączniki) albo proponuje go AI.
 - Zakaz `<select>` (lint) — wybór przez kontrolkę z `design_system`.
 - **Żadnych opisów** „o czym jest ekran” ani zapowiedzi („pojawi się wkrótce”) — tylko treść robocza.
+- **Przypisy i wyjaśnienia pól trafiają do ikony (i)** (`InfoTip` z `design_system`), przy nagłówku albo etykiecie pola.
+  Nie wstawiamy stałego tekstu `text-muted` pod polem ani pod nagłówkiem sekcji.
 - Ekran **nie powtarza nazwy z menu** (`PageHeader` = tytuł tylko dla czytników ekranu, widoczne są akcje).
 - **Bez zbędnych okien:** dodawanie, edycja, kreatory i bloczki to podwidoki w treści (własna trasa,
   `FormPage`) z breadcrumbem powrotu (`PageHeader crumbs`); okno (`ConfirmDialog`) tylko do

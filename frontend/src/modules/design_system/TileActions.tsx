@@ -25,13 +25,15 @@ export interface TileActionsProps {
   sharing?: { visibility?: "private" | "public"; path: string; onChanged: () => void | Promise<void> };
   /** dodatkowe przyciski tego kafelka (np. ponowne wczytanie narzędzi MCP) */
   extra?: ReactNode;
+  /** tylko oglądanie i uruchamianie: bez ołówka i kosza */
+  readOnly?: boolean;
 }
 
 /**
  * Akcje kafelka na każdej liście: ołówek (edycja) i kosz (usunięcie po potwierdzeniu).
  * Jedna kolejność i jeden wygląd na wszystkich listach, żeby element dało się otworzyć albo usunąć bez zgadywania.
  */
-export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra }: TileActionsProps) {
+export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly }: TileActionsProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,12 +54,16 @@ export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessa
   const shareKind = sharing ? shareKindOf(sharing.path) : null;
   return (
     <span className="flex gap-1">
-      <LinkButton to={editTo} variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.edit")} title={label("common.edit")}>
-        <Pencil size={14} aria-hidden />
-      </LinkButton>
-      <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
-        <Trash2 size={14} aria-hidden />
-      </Button>
+      {!readOnly && (
+        <>
+          <LinkButton to={editTo} variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.edit")} title={label("common.edit")}>
+            <Pencil size={14} aria-hidden />
+          </LinkButton>
+          <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
+            <Trash2 size={14} aria-hidden />
+          </Button>
+        </>
+      )}
       {sharing && shareKind && <ShareButton kind={shareKind} id={sharing.path.split("/").pop() ?? ""} name={name} visibility={sharing.visibility} onChanged={sharing.onChanged} />}
       {extra}
       <ConfirmDialog open={open} onOpenChange={(next) => !next && setOpen(false)} title={deleteTitle} message={deleteMessage} confirmLabel={t("common.delete")} busy={busy} onConfirm={remove} />

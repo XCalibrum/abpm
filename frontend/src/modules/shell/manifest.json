@@ -1,14 +1,15 @@
 {
   "id": "F01",
   "name": "shell",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/shell, shared/theme.ts, index.css",
   "provides": [
     "AppShell, NAV_GROUPS",
     "AdvancedViewProvider, useAdvancedView, AdvancedOnly",
     "AuthGate (bramka: logowanie / ładowanie / aplikacja, nad <App/>)",
-    "CurrentUserProvider (sesja, `login`, `logout`, `can`, `needsLogin`), useCurrentUser, LoginPage"
+    "CurrentUserProvider (sesja, `login`, `logout`, `can`, `needsLogin`), useCurrentUser, LoginPage",
+    "OceanBackdrop (morze; `ships={false}` chowuje statki na horyzoncie), LoginOctopus (ośmiornica z nastrojem `OctoMood`)"
   ],
   "requires": ["design_system", "A03 (GET /api/me, POST /api/auth/login|logout)"],
   "tests": "vitest run src/modules/shell"

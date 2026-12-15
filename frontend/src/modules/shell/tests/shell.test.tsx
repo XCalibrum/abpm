@@ -17,13 +17,13 @@ function api() {
 }
 
 describe("AppShell", () => {
-  it("pokazuje logo i menu System (Procesy, Agenci) · Praca (Przebiegi, Zadania) · Konfiguracja · Ustawienia, domyślnie otwiera Procesy", async () => {
+  it("pokazuje logo i menu System (Procesy, Agenci, Zadania) · Praca (Formularze, Strony, Przewodnik) · Konfiguracja · Ustawienia, domyślnie otwiera Procesy", async () => {
     api();
     renderApp(<App />);
     const nav = await screen.findByRole("navigation", { name: "Menu główne" });
     expect(within(nav).getByText("XBPM")).toBeInTheDocument();
     const links = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(links).toEqual(["Procesy", "Agenci", "Zadania", "Formularze", "Strony", "Przewodnik", "Przebiegi", "Dziennik na żywo", "Skille", "Wiedza", "Usługi zewnętrzne", "Poświadczenia", "MCP", "Usługi wyzwalające", "Edycja stron", "Obiekty", "Współdzielenie", "Ustawienia", "Użytkownicy", "Grupy"]);
+    expect(links).toEqual(["Procesy", "Agenci", "Zadania", "Formularze", "Strony", "Przewodnik", "Przebiegi", "Dziennik na żywo", "Skille", "Wiedza", "Usługi zewnętrzne", "Poświadczenia", "MCP", "Usługi wyzwalające", "Edycja stron", "Obiekty", "Współdzielenie", "Ustawienia", "Użytkownicy i grupy"]);
     expect(within(nav).getByRole("heading", { name: "Konfiguracja" })).toBeInTheDocument();
     expect(await screen.findByText("Nie masz jeszcze procesów.")).toBeInTheDocument();
   });

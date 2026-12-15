@@ -51,6 +51,6 @@ describe("dostęp do widoków", () => {
     expect(requiredFor("/config/knowledge/k/documents/d")).toBeUndefined();
     expect(requiredFor("/config/triggers/s1/events")).toBe("service.manage");
     expect(requiredFor("/forms/x")).toBe("form.use");
-    expect(requiredFor("/pages/p")).toBeUndefined();
+    expect(requiredFor("/pages/p")).toBe("page.use");
   });
 });

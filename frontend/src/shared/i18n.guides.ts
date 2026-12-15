@@ -4,6 +4,8 @@
 export const GUIDES_PL: Record<string, string> = {
   "nav.guides": "Przewodnik",
   "perm.guide.manage": "Przewodniki",
+  "perm.guide.use": "Przewodniki (oglądanie)",
+  "perm.page.use": "Strony (oglądanie)",
   "guides.new": "Nowy przewodnik",
   "guides.search": "Szukaj przewodnika",
   "guides.empty": "Nie ma jeszcze żadnego przewodnika. Zbuduj pierwszy z kroków Utwórz, Zweryfikuj i Rozmawiaj.",
@@ -86,6 +88,8 @@ export const GUIDES_PL: Record<string, string> = {
 export const GUIDES_EN: Record<string, string> = {
   "nav.guides": "Guide",
   "perm.guide.manage": "Guides",
+  "perm.guide.use": "Guides (viewing)",
+  "perm.page.use": "Pages (viewing)",
   "guides.new": "New guide",
   "guides.search": "Search guides",
   "guides.empty": "There is no guide yet. Build the first one from Create, Verify and Talk steps.",

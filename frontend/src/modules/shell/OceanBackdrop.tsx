@@ -35,10 +35,11 @@ function vesselX(v: Vessel, w: number, L: number, time: number): number {
 
 /**
  * Tło ekranu logowania: kamera tuż przy powierzchni morza, pół nad wodą i pół pod wodą. Statki płyną po horyzoncie,
- * a pod wodą promienie światła, zawiesina i ławice ryb. ``dusk`` przechodzi płynnie w zmierzch (logowanie domenowe).
+ * a pod wodą promienie światła, zawiesina i ławice ryb. ``dusk`` przechodzi płynnie w zmierzch (logowanie domenowe),
+ * ``ships={false}`` chowa statki na horyzoncie (np. strona hasła w module users).
  * Animacja stoi w ukrytej karcie i przy ograniczonym ruchu (wtedy jedna nieruchoma klatka).
  */
-export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
+export function OceanBackdrop({ dusk = false, ships: showShips = true }: { dusk?: boolean; ships?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const mood = useRef({ from: dusk ? 1 : 0, to: dusk ? 1 : 0, at: 0 });
@@ -85,11 +86,13 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
       drawSky(ctx, w, line + 6, p, time);
       const above = waterlinePath(w, line, time, false, h);
       const below = waterlinePath(w, line, time, true, h);
-      const ships = VESSELS.map((v) => {
-        const L = Math.max(v.min, w * v.size);
-        const roll = Math.sin(time * (v.near ? 0.9 : 0.5) + v.offset * 10) * (v.near ? 0.035 : 0.012);
-        return { v, L, x: vesselX(v, w, L, time), y: line + (v.near ? 4 : 1), roll };
-      });
+      const ships = showShips
+        ? VESSELS.map((v) => {
+            const L = Math.max(v.min, w * v.size);
+            const roll = Math.sin(time * (v.near ? 0.9 : 0.5) + v.offset * 10) * (v.near ? 0.035 : 0.012);
+            return { v, L, x: vesselX(v, w, L, time), y: line + (v.near ? 4 : 1), roll };
+          })
+        : [];
       ctx.save();
       ctx.clip(above);
       for (const s of ships) drawShip(ctx, s.v.kind, s.x, s.y, s.L, { dir: s.v.dir, haze: s.v.haze, roll: s.roll, time });
@@ -143,7 +146,7 @@ export function OceanBackdrop({ dusk = false }: { dusk?: boolean }) {
       document.removeEventListener("visibilitychange", onVisible);
       redraw.current = () => undefined;
     };
-  }, [reduced]);
+  }, [reduced, showShips]);
 
   /** Ryba pod kursorem (najbliższa w obrębie swojej długości). */
   const fishAt = (e: { clientX: number; clientY: number }): FishSpot | undefined => {

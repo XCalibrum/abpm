@@ -678,11 +678,14 @@ const PL: Record<string, string> = {
   "obj.op.lte": "co najwyżej",
   "obj.op.contains": "zawiera",
   "nav.users": "Użytkownicy",
+  "nav.users_groups": "Użytkownicy i grupy",
   "empty.users": "Nie ma jeszcze żadnych użytkowników.",
   "auth.to_domain": "Konto domenowe",
   "auth.to_local": "Konto lokalne",
   "auth.domain_title": "XBPM, domena {domain}",
   "settings.tab.login": "Logowanie",
+  "settings.login_look": "Wygląd ekranu logowania",
+  "settings.login_ships": "Pokazuj statki pływające na ekranie logowania (ustawienie tej przeglądarki)",
   "sso.title": "Logowanie domenowe",
   "sso.enabled": "Włączone",
   "sso.auth_off": "Logowanie w XBPM jest wyłączone na serwerze (ABPM_AUTH_ENABLED), więc ekran logowania się nie pojawia.",
@@ -809,6 +812,7 @@ const PL: Record<string, string> = {
   "perm.credential.manage": "Poświadczenia",
   "perm.settings.manage": "Ustawienia systemu",
   "perm.audit.read": "Odczyt audytu",
+  "perm.monitor.view": "Monitoring",
   "perm.user.manage": "Zarządzanie użytkownikami",
   "empty.triggers": "Nie ma jeszcze żadnej usługi wyzwalającej. Dodaj webhook, odbiornik SOAP, połączenie z tematem lub kolejką albo harmonogram.",
   "trigger.new": "Nowa usługa",
@@ -1257,7 +1261,7 @@ const PL: Record<string, string> = {
   "folder.up": "Wyżej",
   "folder.count": "Elementów: {count}",
   "folder.delete": "Usuń folder",
-  "folder.none_found": "Nic nie pasuje do wyszukiwania.",
+  "folder.none_found": "Niczego tu nie znaleziono. Spróbuj innej frazy.",
   "folder.delete_title": "Usunąć folder?",
   "folder.delete_confirm": "Pusty folder „{name}” zostanie usunięty.",
   "folder.delete_confirm_moves": "Folder „{name}” zostanie usunięty, a jego zawartość (elementów: {count}) trafi piętro wyżej. Nic się nie kasuje.",
@@ -1353,7 +1357,7 @@ const PL: Record<string, string> = {
   "knowledge.delete_confirm": "Źródło „{name}” zostanie usunięte z biblioteki.",
   "knowledge.credential": "Poświadczenie źródła",
   "library.used_by": "agentów: {count}",
-  "library.used_by_names": "Używają",
+  "library.used_by_names": "Używane przez",
   "library.detach": "Odepnij od agenta „{name}”",
   "agent.block.skills": "Skille",
   "agent.block.sub_agents": "Sub-agenci",
@@ -1480,9 +1484,9 @@ const PL: Record<string, string> = {
   "agent.builder.triggers": "Wyzwalacze",
   "agent.builder.objects": "Obiekty",
   "agent.builder.pages": "Strony",
-  "agent.builder.guide": "Z wszystkimi zakresami agent prowadzi Cię po rozwiązaniu: dopytuje, proponuje plan i po Twoim potwierdzeniu tworzy elementy. Zmienia i usuwa tylko te, które sam utworzył w rozmowie.",
   "agent.builder.guides": "Przewodniki",
   "agent.builder.packages": "Paczki współdzielenia",
+  "agent.builder.guide": "Z wszystkimi zakresami agent prowadzi Cię po rozwiązaniu: dopytuje, proponuje plan i po Twoim potwierdzeniu tworzy elementy. Zmienia i usuwa tylko te, które sam utworzył w rozmowie.",
   "mcp.builder_tools": "Budowniczy XBPM",
   "mcp.memory_tools": "Pamięć",
   "mcp.read_only": "odczyt",
@@ -1534,7 +1538,7 @@ const PL: Record<string, string> = {
   "memory.delete": "Usuń wpis",
   "memory.search": "Szukaj w pamięci",
   "memory.empty": "Pamięć jest pusta. Wpisy pojawią się po zadaniach agenta.",
-  "memory.none_found": "Nic nie pasuje do wyszukiwania.",
+  "memory.none_found": "Niczego nie znaleziono. Spróbuj innej frazy.",
   "memory.forgetful": "Agent jest zapominalski, nie zapisuje nowych wpisów.",
   "memory.kind.run": "po zadaniu",
   "memory.kind.note": "notatka",
@@ -1908,9 +1912,6 @@ const PL: Record<string, string> = {
   "cred.kind.oauth2_browser": "Logowanie w przeglądarce",
   "cred.field.resource_url": "Adres systemu",
   "cred.field.authorization_url": "Adres logowania",
-  "cred.oauth.connect": "Zaloguj i połącz",
-  "cred.oauth.reconnect": "Zaloguj ponownie",
-  "cred.oauth.connected": "Połączono. Poświadczenie działa w imieniu zalogowanego konta.",
   "cred.oauth.mode": "Sposób logowania",
   "cred.oauth.mode.auto": "Z adresu systemu",
   "cred.oauth.mode.own": "Własna aplikacja u dostawcy",
@@ -1935,7 +1936,6 @@ const PL: Record<string, string> = {
   "cred.field.key_id": "Identyfikator klucza (kid, opcjonalnie)",
   "cred.field.jwt_audience": "Odbiorca JWT (aud, domyślnie adres tokenu)",
   "cred.field.subject": "Podmiot (sub, domyślnie identyfikator klienta)",
-  "cred.used_by": "Używane przez",
   "cred.unused": "Nie jest używane",
   "cred.used_count": "Używane przez: {count}",
   "list.more": "i jeszcze {count}",
@@ -2556,13 +2556,13 @@ Object.assign(EN, SOURCES_EN);
 Object.assign(PL, PUBFORM_PL);
 Object.assign(PL, IMAGES_PL);
 Object.assign(EN, PUBFORM_EN);
+Object.assign(EN, IMAGES_EN);
 Object.assign(PL, SHARING_PL);
 Object.assign(EN, SHARING_EN);
 Object.assign(PL, GUIDES_PL);
 Object.assign(EN, GUIDES_EN);
 Object.assign(PL, GROUPS_PL);
 Object.assign(EN, GROUPS_EN);
-Object.assign(EN, IMAGES_EN);
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
 

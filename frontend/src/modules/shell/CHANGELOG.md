@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.20.0 (2026-12-15)
+- `OceanBackdrop` dostaje prop `ships` (domyślnie `true`): `ships={false}` chowuje statki na horyzoncie — korzysta z tego strona hasła w module users. `OceanBackdrop` i `LoginOctopus` (z typem `OctoMood`) są teraz częścią publicznego API modułu (`index.ts`), więc inne moduły importują je bez deep importów.
+
 ## 0.19.0 (2026-12-14)
 - Menu, trasy i odnośniki korzystają z jednych reguł dostępu (`useAccess`). Wpisany ręcznie adres bez uprawnienia pokazuje „Brak dostępu”. Start na pierwszej dostępnej pozycji menu. Ekran wymuszonej zmiany hasła. „Usługi wyzwalające” wymagają `service.manage`.
 

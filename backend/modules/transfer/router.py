@@ -40,6 +40,11 @@ class PackageIn(BaseModel):
     with_dependencies: bool = True
 
 
+class PackageUpdateIn(PackageIn):
+    items: list[PackageItem] = []
+    remove: list[int] = []
+
+
 class ResolveIn(BaseModel):
     items: list[PackageItem]
     with_dependencies: bool = True
@@ -90,6 +95,27 @@ async def create_package(
         p,
         body.name,
         body.description,
+        [i.model_dump() for i in body.items],
+        body.with_dependencies,
+    )
+    await s.commit()
+    return {**packages.to_summary(pkg), "external": external}
+
+
+@router.put("/packages/{package_id}")
+async def update_package(
+    package_id: str,
+    body: PackageUpdateIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    pkg, external = await packages.update(
+        s,
+        p,
+        package_id,
+        body.name,
+        body.description,
+        body.remove,
         [i.model_dump() for i in body.items],
         body.with_dependencies,
     )

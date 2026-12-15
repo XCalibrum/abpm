@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Link2, Trash2 } from "lucide-react";
+import { Download, Link2, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Page, RichTextView } from "@/modules/design_system";
@@ -41,6 +41,10 @@ export function PackagePage() {
       actions={
         pkg && (
           <>
+            <Button variant="ghost" onClick={() => nav(`${BASE}/${pkg.id}/edit`)}>
+              <Pencil size={14} aria-hidden />
+              {t("sharing.edit")}
+            </Button>
             <Button variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={14} aria-hidden />
               {t("common.delete")}

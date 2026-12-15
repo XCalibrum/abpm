@@ -35,6 +35,14 @@ export const BROWSER_MANUAL: KindField[] = [
   { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url", optional: true },
 ];
 
+/** Zapisane logowanie w przeglądarce (też szablon z paczki): adresy i zakresy edytuje się jak zwykłe ustawienia. */
+export const BROWSER_EDIT: KindField[] = [
+  { key: "resource_url", labelKey: "cred.field.resource_url", secret: false, type: "url" },
+  { key: "authorization_url", labelKey: "cred.field.authorization_url", secret: false, type: "url" },
+  { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url" },
+  { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
+];
+
 export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
   oauth2_browser: [],
   api_key: [

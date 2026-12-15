@@ -3,7 +3,7 @@ import { InputField, Segmented, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import type { ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { BROWSER_ADDRESS, BROWSER_MANUAL, KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
+import { BROWSER_ADDRESS, BROWSER_EDIT, BROWSER_MANUAL, KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
 
 export interface CredentialDraft {
   name: string;
@@ -59,7 +59,7 @@ export function CredentialForm({
   const keepSecret = editing && (originalKind === undefined || originalKind === draft.kind);
   const set = (key: string, value: string) => onChange({ ...draft, values: { ...draft.values, [key]: value } });
   const browser = draft.kind === "oauth2_browser";
-  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? [] : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
+  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? BROWSER_EDIT : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
   // zapisanego logowania nie zamienia się w inny rodzaj ani odwrotnie
   const kinds = KIND_ORDER.filter((k) => k !== "oauth2_browser" || (browserLogin && !editing));
   const field = (f: (typeof fields)[number]) =>
@@ -101,6 +101,12 @@ export function CredentialForm({
     <div className="space-y-3">
       {showName && (
         <InputField label={t("cred.name")} value={draft.name} onChange={(name) => onChange({ ...draft, name })} required error={issueFor(issues, "name")} />
+      )}
+      {editing && browser && (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("cred.kind")}</span>
+          <span className="text-sm">{t("cred.kind.oauth2_browser")}</span>
+        </div>
       )}
       {!(editing && browser) && (
       <div className="flex flex-col gap-1">

@@ -163,7 +163,7 @@ export function PackageBuilderPage() {
 }
 
 /** Elementy jednego rodzaju: szukanie po nazwie i strony po stronie serwera, zaznaczanie z pamięcią między rodzajami. */
-function KindPicker({ kind, picked, onToggle }: { kind: SharingKind; picked: Map<string, PickItem>; onToggle: (item: PickItem) => void }) {
+export function KindPicker({ kind, picked, onToggle }: { kind: SharingKind; picked: Map<string, PickItem>; onToggle: (item: PickItem) => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);

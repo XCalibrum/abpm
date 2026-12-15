@@ -177,3 +177,35 @@ async def test_object_and_page_travel_together(client):
         ("object", "created"),
         ("page", "created"),
     ], done
+
+
+async def test_package_can_be_edited_after_creation(client):
+    know, _skill, agent = await _make_chain(client)
+    made = await client.post(
+        "/api/transfer/packages",
+        json={"name": "Stara", "items": [{"kind": "agent", "id": agent["id"]}]},
+    )
+    pkg = made.json()
+    assert [i["name"] for i in pkg["items"]] == ["Regulamin", "Analiza", "Analityk"]
+
+    edited = await client.put(
+        f"/api/transfer/packages/{pkg['id']}",
+        json={"name": "Nowa", "description": "opis", "items": [], "remove": [0]},
+    )
+    assert edited.status_code == 200, edited.text
+    assert [i["name"] for i in edited.json()["items"]] == ["Analiza", "Analityk"]
+
+    added = await client.put(
+        f"/api/transfer/packages/{pkg['id']}",
+        json={"name": "Nowa", "items": [{"kind": "knowledge", "id": know["id"]}], "remove": []},
+    )
+    assert [i["name"] for i in added.json()["items"]] == ["Analiza", "Analityk", "Regulamin"]
+    payload = (await client.get(f"/api/transfer/packages/{pkg['id']}/download")).json()
+    assert payload["name"] == "Nowa"
+    assert [i["name"] for i in payload["items"]] == ["Analiza", "Analityk", "Regulamin"]
+
+    empty = await client.put(
+        f"/api/transfer/packages/{pkg['id']}",
+        json={"name": "Nowa", "items": [], "remove": [0, 1, 2]},
+    )
+    assert empty.status_code == 422

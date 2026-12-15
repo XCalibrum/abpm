@@ -337,6 +337,19 @@ async def rotate(
     changed = new_kind != cred.kind
     # zmiana rodzaju wymaga kompletu danych nowego rodzaju, stare meta nie pasuje
     base_meta = {} if changed else cred.meta
+    if not changed and not secret and not cred.ciphertext and meta is not None:
+        # szablon z paczki bez sekretu: zmiana samych ustawień (adresy, zakresy), sekret uzupełni logowanie
+        cred.meta = _validate(new_kind, {}, meta, with_secret=False)
+        audit.record(
+            s,
+            action="credential.rotate",
+            actor_type=audit.ActorType.USER,
+            actor_id=actor.user_id,
+            target_type="credential",
+            target_id=cred.id,
+            data={"name": cred.name, "kind": new_kind},
+        )
+        return cred
     if not changed and not secret:
         if not cred.ciphertext:
             raise ValidationFailed(

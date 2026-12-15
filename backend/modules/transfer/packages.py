@@ -198,6 +198,41 @@ async def create(
     return pkg, found["external"]
 
 
+async def update(
+    s: AsyncSession,
+    actor: Principal,
+    package_id: str,
+    name: str,
+    description: str,
+    remove: list[int],
+    selection: list[dict[str, str]],
+    with_dependencies: bool,
+) -> tuple[TransferPackage, list[dict[str, str]]]:
+    """Zmiana zapisanej paczki: nazwa, opis, usunięcie elementów (po pozycji) i dodanie nowych (z zależnościami)."""
+    pkg = await get(s, actor, package_id)
+    name = name.strip()
+    if not name:
+        raise _bad("transfer.name_required", "Podaj nazwę paczki.", "name")
+    entries = [e for n, e in enumerate(pkg.payload.get("items", [])) if n not in set(remove)]
+    summary = [e for n, e in enumerate(pkg.items) if n not in set(remove)]
+    external: list[dict[str, str]] = []
+    if selection:
+        found = await resolve(s, actor, selection, with_dependencies)
+        external = found["external"]
+        have = {(e["kind"], e["name"]) for e in entries}
+        fresh = [e for e in found["items"] if (e["kind"], e["name"]) not in have]
+        entries += [{"kind": e["kind"], "name": e["name"], "file": e["file"]} for e in fresh]
+        summary += _summary(fresh)
+    if not entries:
+        raise _bad("transfer.empty", "Paczka musi zawierać co najmniej jeden element.", "items")
+    pkg.name = name
+    pkg.description = description.strip()
+    pkg.items = summary
+    pkg.payload = {**pkg.payload, "name": pkg.name, "description": pkg.description, "items": entries}
+    await s.flush()
+    return pkg, external
+
+
 async def get(s: AsyncSession, actor: Principal, package_id: str) -> TransferPackage:
     pkg = await s.get(TransferPackage, package_id)
     if pkg is None or not (access.is_admin(actor) or pkg.owner_id == actor.user_id):

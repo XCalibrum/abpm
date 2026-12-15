@@ -7,7 +7,7 @@ import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
 import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
-import type { Credential } from "./credentialKinds";
+import { BROWSER_EDIT, type Credential } from "./credentialKinds";
 import { leaveTo } from "./leaveTo";
 
 const BASE = "/config/credentials";
@@ -98,6 +98,13 @@ export function CredentialFormPage() {
 
   const folder = params.get("folder") ?? original?.folder_id ?? null;
   const back = folder ? `${BASE}?folder=${folder}` : BASE;
+  /** Adresy i zakresy zapisanego logowania: zapis tylko przy zmianie, sekret zostaje. */
+  const saveBrowserMeta = async (cred: Credential) => {
+    const edited = Object.fromEntries(BROWSER_EDIT.map((f) => [f.key, (draft.values[f.key] ?? "").trim()]).filter(([, v]) => v));
+    const next: Record<string, string> = { ...cred.meta, ...edited };
+    for (const f of BROWSER_EDIT) if (!edited[f.key]) delete next[f.key];
+    if (BROWSER_EDIT.some((f) => (next[f.key] ?? "") !== (cred.meta[f.key] ?? ""))) await api(`/credentials/${cred.id}/secret`, { method: "PUT", body: { secret: {}, meta: next } });
+  };
   const submit = async () => {
     setBusy(true);
     try {
@@ -114,7 +121,9 @@ export function CredentialFormPage() {
         if (draft.name.trim() !== original.name) await api(`/credentials/${original.id}`, { method: "PATCH", body: { name: draft.name } });
         const metaKeys = new Set([...Object.keys(meta), ...Object.keys(original.meta)]);
         const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
-        if (!browser && (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged)) {
+        if (browser) {
+          await saveBrowserMeta(original);
+        } else if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
           await api(`/credentials/${original.id}/secret`, { method: "PUT", body: { secret, meta, kind: draft.kind } });
         }
       }
@@ -142,6 +151,7 @@ export function CredentialFormPage() {
   const reconnect = async () => {
     if (!original) return;
     try {
+      await saveBrowserMeta(original);
       await login(`/credentials/${original.id}/oauth/start`, original.has_secret ? {} : { client_id: client.id, client_secret: client.secret });
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -175,10 +185,8 @@ export function CredentialFormPage() {
       {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} />}
       {original?.kind === "oauth2_browser" && (
         <div className="flex flex-col items-start gap-2">
-          <p className="break-all text-sm text-muted">{original.meta.resource_url}</p>
           {!original.has_secret && (
             <>
-              <p className="text-sm text-muted">{t("cred.template_hint")}</p>
               <InputField label={t("cred.field.client_id")} value={client.id} onChange={(v) => setClient({ ...client, id: v })} />
               <InputField label={t("cred.field.client_secret")} type="password" value={client.secret} onChange={(v) => setClient({ ...client, secret: v })} />
             </>
@@ -189,7 +197,7 @@ export function CredentialFormPage() {
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
       {editing && original && (
         <RelatedList
-          label={t("cred.used_by")}
+          label={t("library.used_by_names")}
           empty={t("cred.unused")}
           items={(original.used_by ?? []).map((u, i) => {
             const m = /^(.*?)\s*„(.*)”$/.exec(u);

@@ -62,11 +62,11 @@ describe("Przebiegi", () => {
       "GET /process-runs?limit=50&offset=0&status=waiting_human": () => ({ json: { items: [], total: 0 } }),
     });
     renderApp(<App />, { route: "/runs" });
-    expect(await screen.findByText("1–50 z 53 · Strona 1 z 2")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Następne" }));
+    expect(await screen.findByText("1-50 z 53")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Następna strona" }));
     expect(await screen.findByRole("link", { name: /Ostatni/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Proces 0/ })).not.toBeInTheDocument();
-    expect(screen.getByText("51–51 z 53 · Strona 2 z 2")).toBeInTheDocument();
+    expect(screen.getByText("51-53 z 53")).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Czekają na mnie" }));
     expect(await screen.findByText("Brak przebiegów pasujących do filtra.")).toBeInTheDocument();
     queries.push(...calls.map((c) => c.path));

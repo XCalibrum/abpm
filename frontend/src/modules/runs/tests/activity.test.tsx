@@ -101,10 +101,10 @@ describe("Dziennik na żywo", () => {
       "GET /runs/activity?limit=50&offset=50": () => ({ json: { items: [{ ...FEED.items[1], id: "last" }], total: 53 } }),
     });
     renderApp(<App />, { route: "/log" });
-    expect(await screen.findByText("1–50 z 53 · Strona 1 z 2")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Następne" }));
-    expect(await screen.findByText("51–51 z 53 · Strona 2 z 2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Następne" })).toBeDisabled();
+    expect(await screen.findByText("1-50 z 53")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Następna strona" }));
+    expect(await screen.findByText("51-53 z 53")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Następna strona" })).toBeDisabled();
     await waitFor(() => expect(calls.some((c) => c.path === "/runs/activity?limit=50&offset=50")).toBe(true));
   });
 

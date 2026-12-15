@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
+import { useCallback, useState } from "react";
+
+/** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
+export type ListKind = "tiles" | "rows";
+export const PAGE_SIZES: Record<ListKind, readonly number[]> = { tiles: [12, 24, 48, 96], rows: [25, 50, 100] };
+export const DEFAULT_PAGE_SIZE: Record<ListKind, number> = { tiles: 24, rows: 50 };
+export const OTHER_LETTER = "#";
+
+const read = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* pamięć przeglądarki niedostępna: ustawienie tylko do odświeżenia */
+  }
+};
+
+/** Pierwsza litera nazwy bez ogonków i wielkości (Ł → L); cyfry i znaki → „#”. */
+export function letterOf(name: string): string {
+  const first = name.trim().normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/Ł/g, "L").charAt(0).toLocaleUpperCase("pl");
+  return /^\p{L}$/u.test(first) ? first : OTHER_LETTER;
+}
+
+/** Litery, na które zaczynają się nazwy, z liczbą pozycji (alfabetycznie, „#” na końcu). */
+export function letterCounts(names: string[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(letterOf(n), (counts.get(letterOf(n)) ?? 0) + 1);
+  return [...counts.entries()].sort(([a], [b]) => (a === OTHER_LETTER ? 1 : b === OTHER_LETTER ? -1 : a.localeCompare(b, "pl")));
+}
+
+export const matchesLetter = (name: string, letter: string) => !letter || letterOf(name) === letter;
+
+export const pageCount = (total: number, size: number) => Math.max(1, Math.ceil(total / size));
+export const pageSlice = <T>(items: T[], page: number, size: number): T[] => items.slice((page - 1) * size, page * size);
+
+/** Numery stron do pokazania: pierwsza, ostatnia i okolice bieżącej; `null` = przerwa. */
+export function pageWindow(page: number, pages: number): (number | null)[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages));
+  const out: (number | null)[] = [];
+  let prev = 0;
+  for (const p of [...keep].sort((a, b) => a - b)) {
+    if (p - prev > 1) out.push(null);
+    out.push(p);
+    prev = p;
+  }
+  return out;
+}
+
+/** Rozmiar strony zapamiętany w przeglądarce, wspólny dla list tego samego rodzaju. */
+export function usePageSize(kind: ListKind = "tiles"): [number, (size: number) => void] {
+  const [size, setSize] = useState(() => {
+    const saved = Number(read(`abpm.list.page_size.${kind}`));
+    return PAGE_SIZES[kind].includes(saved) ? saved : DEFAULT_PAGE_SIZE[kind];
+  });
+  const set = useCallback(
+    (next: number) => {
+      write(`abpm.list.page_size.${kind}`, String(next));
+      setSize(next);
+    },
+    [kind],
+  );
+  return [size, set];
+}
+
+/** Zapisany widok listy: nazwa i ustawienia (szukanie, litera, zakres, sortowanie…). */
+export interface SavedView<S> {
+  id: string;
+  name: string;
+  state: S;
+}
+
+/** Własne widoki listy `key` w pamięci przeglądarki (każdy użytkownik ma swoje). */
+export function useSavedViews<S>(key: string) {
+  const storage = `abpm.views.${key}`;
+  const load = (): SavedView<S>[] => {
+    try {
+      const raw = JSON.parse(read(storage) ?? "[]") as unknown;
+      return Array.isArray(raw) ? (raw as SavedView<S>[]).filter((v) => v && typeof v.id === "string" && typeof v.name === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const [views, setViews] = useState<SavedView<S>[]>(load);
+  const commit = (next: SavedView<S>[]) => {
+    write(storage, JSON.stringify(next));
+    setViews(next);
+  };
+  const save = (name: string, state: S, id?: string): SavedView<S> => {
+    const view = { id: id ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim(), state };
+    commit(id ? views.map((v) => (v.id === id ? view : v)) : [...views, view]);
+    return view;
+  };
+  const remove = (id: string) => commit(views.filter((v) => v.id !== id));
+  return { views, save, remove };
+}

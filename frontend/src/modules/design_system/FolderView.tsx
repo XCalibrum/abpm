@@ -14,9 +14,20 @@ import { InputField } from "./InputField";
 import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
 import { ImportButton, type TransferKind } from "./TransferButtons";
+import { letterCounts, matchesLetter, pageCount, pageSlice, useSavedViews, usePageSize, type SavedView } from "./listState";
+import { AlphaBar, Pagination, SavedViewsBar } from "./ListControls";
 import { Tile, TileGrid, TileIcon, type DragItem, type TileDnd } from "./Tile";
 
 export type Scope = "all" | "mine" | "public";
+
+/** Ustawienia listy zapisywane we własnych widokach. */
+interface ListState {
+  query: string;
+  scope: Scope;
+  sort: "name" | "updated";
+  letter: string;
+}
+const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", letter: "" };
 
 export interface FolderViewProps<T> {
   /** ścieżka listy (`/agents`, `/processes`, `/config/skills`…) — podwidoki folderu to `{base}/folders/…` */
@@ -59,10 +70,25 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
   const [sort, setSort] = useState<"name" | "updated">("name");
+  const [letter, setLetter] = useState("");
+  const [viewId, setViewId] = useState("");
+  const [size, setSize] = usePageSize();
+  const saved = useSavedViews<ListState>(base);
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const setPage = (p: number) =>
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        if (p > 1) out.set("page", String(p));
+        else out.delete("page");
+        return out;
+      },
+      { replace: true },
+    );
   const { folders, reload: reloadFolders } = useFolders(folderScope);
   const current = params.get("folder");
   const searching = query.trim().length > 0;
@@ -92,9 +118,37 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     const folder = folderOf(i) ?? null;
     return folder && known.has(folder) ? folder : null;
   };
-  const matching = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId));
+  const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId));
   const updatedOf = (i: T) => (i as { updated_at?: string }).updated_at ?? "";
-  const shown = sort === "updated" ? [...matching].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a))) : matching;
+  const subfoldersAll = searching ? [] : subfolders;
+  // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
+  const letters = letterCounts([...inScope.map(nameOf), ...subfoldersAll.map((f) => f.name)]);
+  const matching = inScope.filter((i) => matchesLetter(nameOf(i), letter));
+  const sorted = sort === "updated" ? [...matching].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a))) : [...matching].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "pl"));
+  const foldersShown = subfoldersAll.filter((f) => matchesLetter(f.name, letter)).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+  // jedna lista stron: najpierw foldery, potem zasoby
+  const entries: ({ folder: FolderItem } | { item: T })[] = [...foldersShown.map((folder) => ({ folder })), ...sorted.map((item) => ({ item }))];
+  const pages = pageCount(entries.length, size);
+  const here_page = Math.min(page, pages);
+  const pageEntries = pageSlice(entries, here_page, size);
+  const state: ListState = { query, scope, sort, letter };
+  const activeView = saved.views.find((v) => v.id === viewId);
+  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && a.letter === b.letter;
+  const dirty = activeView ? !same(activeView.state, state) : !same(DEFAULT_STATE, state);
+  const apply = (view: SavedView<ListState> | null) => {
+    const s = view?.state ?? DEFAULT_STATE;
+    setQuery(s.query);
+    setScope(s.scope);
+    setSort(s.sort);
+    setLetter(s.letter);
+    setViewId(view?.id ?? "");
+    setPage(1);
+  };
+  // zmiana filtra wraca na pierwszą stronę
+  const changed = <V,>(set: (v: V) => void) => (v: V) => {
+    set(v);
+    setPage(1);
+  };
   const countIn = (folderId: string) => (items ?? []).filter((i) => folderOf(i) === folderId).length + folders.filter((f) => f.parent_id === folderId).length;
 
   /** Przeniesienie przeciągniętego zasobu albo folderu do folderu `target` (``null`` — katalog główny). */
@@ -156,17 +210,36 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     <Page title={here?.name ?? title} crumbs={crumbs} actions={actions}>
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
-        <FilterBar search={query} onSearch={setQuery} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : [])]}>
-          {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={setScope} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
-          <Segmented label={t("sort.label")} value={sort} onChange={setSort} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
-        </FilterBar>
+        <>
+          <FilterBar search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : [])]}>
+            {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
+            <Segmented label={t("sort.label")} value={sort} onChange={changed(setSort)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+          </FilterBar>
+          <AlphaBar letters={letters} value={letter} onChange={changed(setLetter)} />
+          <SavedViewsBar
+            views={saved.views}
+            activeId={viewId}
+            dirty={dirty}
+            onApply={apply}
+            onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+            onRemove={(id) => {
+              saved.remove(id);
+              apply(null);
+            }}
+          />
+        </>
       )}
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
       {items && !nothing && (
         <TileGrid label={here?.name ?? title}>
-          {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
-          {!searching &&
-            subfolders.map((f: FolderItem) => (
+          {!searching && here && here_page === 1 && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+          {pageEntries.map((entry) => {
+            if ("item" in entry) {
+              const i = entry.item;
+              return <FragmentKey key={idOf(i)}>{renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}</FragmentKey>;
+            }
+            const f = entry.folder;
+            return (
               <Tile
                 key={f.id}
                 variant="folder"
@@ -187,12 +260,11 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                   </span>
                 }
               />
-            ))}
-          {shown.map((i) => (
-            <FragmentKey key={idOf(i)}>{renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}</FragmentKey>
-          ))}
+            );
+          })}
         </TileGrid>
       )}
+      {items && !nothing && <Pagination page={here_page} size={size} total={entries.length} onPage={setPage} onSize={changed(setSize)} />}
       {!here && footer}
       <ConfirmDialog
         open={folderToDelete !== null}
@@ -202,7 +274,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         confirmLabel={t("common.delete")}
         onConfirm={removeFolder}
       />
-      {items && searching && shown.length === 0 && <p className="text-sm text-muted">{t("folder.none_found")}</p>}
+      {items && entries.length === 0 && <p className="text-sm text-muted">{t("folder.none_found")}</p>}
     </Page>
   );
 }

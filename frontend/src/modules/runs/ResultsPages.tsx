@@ -2,7 +2,7 @@
 import { ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, Page, Segmented, Tabs, Tile, TileGrid, TileIcon } from "@/modules/design_system";
+import { Alert, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
@@ -12,7 +12,11 @@ import { formatTime } from "./RunsPage";
 import type { ResultDetail, ResultItem } from "./runsApi";
 
 export const RESULTS = "/tasks/results";
-const PAGE = 20;
+interface ResultsState {
+  query: string;
+  only: "all" | "unread";
+  status: string;
+}
 
 /** Folder wyników jednego procesu. */
 type ResultFolder = { name: string; count: number; unread: number; last: string | null };
@@ -37,6 +41,9 @@ export function TasksTabs({ current, unread = 0 }: { current: "open" | "results"
 /** Wyniki zadań: kafelki z szukaniem i filtrem „nowe”; wynik otwiera się w podwidoku. */
 export function ResultsPage() {
   const t = useT();
+  const [size, setSize] = usePageSize("rows");
+  const saved = useSavedViews<ResultsState>("results");
+  const [viewId, setViewId] = useState("");
   const [items, setItems] = useState<ResultItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -58,7 +65,7 @@ export function ResultsPage() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+    const params = new URLSearchParams({ limit: String(size), offset: String(offset) });
     if (query.trim()) params.set("q", query.trim());
     if (only === "unread") params.set("unread", "true");
     if (process) params.set("process", process);
@@ -75,10 +82,20 @@ export function ResultsPage() {
       (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
     );
     return () => ctrl.abort();
-  }, [query, only, offset, process, status, subject]);
+  }, [query, only, offset, process, status, subject, size]);
 
   // bez filtrów i przy kilku procesach wyniki leżą w folderach procesów
   const showFolders = !process && !query.trim() && only === "all" && !status && !subject && folders.length > 1;
+  const state: ResultsState = { query, only, status };
+  const active = saved.views.find((v) => v.id === viewId);
+  const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : query !== "" || only !== "all" || status !== "";
+  const apply = (view: SavedView<ResultsState> | null) => {
+    setQuery(view?.state.query ?? "");
+    setOnly(view?.state.only ?? "all");
+    setStatus(view?.state.status ?? "");
+    setViewId(view?.id ?? "");
+    setOffset(0);
+  };
   const folderUrl = (name: string) => `${RESULTS}?${new URLSearchParams({ process: name })}`;
 
   return (
@@ -122,6 +139,17 @@ export function ResultsPage() {
           ]}
         />
       </FilterBar>
+      <SavedViewsBar
+        views={saved.views}
+        activeId={viewId}
+        dirty={dirty}
+        onApply={apply}
+        onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+        onRemove={(id) => {
+          saved.remove(id);
+          apply(null);
+        }}
+      />
       {showFolders && (
         <TileGrid label={t("results.folders")}>
           {folders.map((f) => (
@@ -156,17 +184,7 @@ export function ResultsPage() {
           ))}
         </TileGrid>
       )}
-      {!showFolders && total > PAGE && (
-        <div className="flex items-center justify-between gap-2 text-xs text-muted">
-          <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            {t("mcp.prev_page")}
-          </Button>
-          <span>{t("picker.range", { from: offset + 1, to: offset + (items?.length ?? 0), total })}</span>
-          <Button variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            {t("mcp.next_page")}
-          </Button>
-        </div>
-      )}
+      {!showFolders && <Pagination kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </Page>
   );
 }

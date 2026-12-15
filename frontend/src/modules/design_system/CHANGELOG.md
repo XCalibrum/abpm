@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.34.0 — 2026-12-15
+- Listy: `Pagination` (numery stron, rozmiar strony), `AlphaBar` (filtr alfabetyczny), `SavedViewsBar` i `useSavedViews` (własne widoki listy), `useClientList` dla list wczytywanych w całości. `FolderView` ma strony, filtr liter i widoki.
+
 ## 0.33.0 — 2026-12-15
 - Biblioteka zdjęć: `ImageView` (kadr i szerokość), `ImagePicker` (okno z szukaniem, stronami, wgrywaniem, zmianą nazwy i usuwaniem), `ImageEditor` (ramka kadru z uchwytami, klawiatura, szerokość, podgląd), `ImageSetupField`, `imageCrop`.
 

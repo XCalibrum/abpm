@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Lock, UserPlus, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, EmptyState, FilterBar, LinkButton, Page, Tile, TileGrid, TileIcon } from "@/modules/design_system";
+import { Alert, EmptyState, FilterBar, LinkButton, Page, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { BASE, type UserItem } from "./usersApi";
@@ -22,6 +22,7 @@ export function UsersPage() {
     return () => ctrl.abort();
   }, [query]);
 
+  const list = useClientList({ key: "users", items: items ?? [], nameOf: (u) => u.display_name, query, onQuery: setQuery });
   return (
     <Page
       title={t("nav.users")}
@@ -34,10 +35,11 @@ export function UsersPage() {
     >
       {error && <Alert>{error}</Alert>}
       <FilterBar search={query} onSearch={setQuery} searchLabel={t("user.search")} label={t("filters.title")} active={[]} />
+      {list.bar}
       {items && items.length === 0 && <EmptyState icon={UserRound} text={t("empty.users")} />}
       {items && items.length > 0 && (
         <TileGrid label={t("nav.users")}>
-          {items.map((u) => (
+          {list.shown.map((u) => (
             <Tile
               key={u.id}
               to={`${BASE}/${u.id}`}
@@ -61,6 +63,7 @@ export function UsersPage() {
           ))}
         </TileGrid>
       )}
+      {list.pager}
     </Page>
   );
 }

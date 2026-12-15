@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, Page, Pagination, SavedViewsBar, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
@@ -51,6 +51,13 @@ function StatusPill({ status }: { status: RunStatus }) {
 type Period = "all" | "day" | "week" | "month";
 const PERIOD_MS: Record<Exclude<Period, "all">, number> = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 };
 
+interface RunsState {
+  filter: Filter;
+  query: string;
+  period: Period;
+  process: string;
+}
+
 type Filter = "all" | "open" | "waiting" | "repair" | "failed" | "done";
 const FILTER_STATUS: Record<Filter, string> = {
   all: "",
@@ -60,7 +67,6 @@ const FILTER_STATUS: Record<Filter, string> = {
   failed: "failed,cancelled",
   done: "succeeded",
 };
-const PAGE = 50;
 /** źródła startu z krótkim opisem na liście (ręczny start i rozmowa bez dopisku) */
 const SOURCE_SHORT = ["event", "schedule", "subprocess", "error", "web_form"];
 
@@ -70,6 +76,9 @@ const SOURCE_SHORT = ["event", "schedule", "subprocess", "error", "web_form"];
  */
 export function RunsPage() {
   const t = useT();
+  const [size, setSize] = usePageSize("rows");
+  const saved = useSavedViews<RunsState>("runs");
+  const [viewId, setViewId] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -94,15 +103,14 @@ export function RunsPage() {
   useEffect(() => setOffset(0), [filter, search, processId, period]);
 
   const fetchPage = useCallback(() => {
-    const query = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+    const query = new URLSearchParams({ limit: String(size), offset: String(offset) });
     if (FILTER_STATUS[filter]) query.set("status", FILTER_STATUS[filter]);
     if (filter === "repair") query.set("repair", "true");
     if (search) query.set("q", search);
     if (processId) query.set("process_id", processId);
     if (period !== "all") query.set("since", new Date(Date.now() - PERIOD_MS[period]).toISOString());
     return api<{ items: RunSummary[]; total: number }>(`/process-runs?${query}`);
-  }, [filter, search, processId, offset, period]);
-  const shown = items?.length ?? 0;
+  }, [filter, search, processId, offset, period, size]);
   const anyOpen = items?.some((r) => OPEN.includes(r.status)) ?? true;
   useEffect(() => {
     api<{ items: { id: string; name: string }[] }>("/processes").then(
@@ -111,11 +119,21 @@ export function RunsPage() {
     );
   }, []);
   const startErrors = useRepairCases({ noRun: true });
+  const state: RunsState = { filter, query, period, process: processId };
+  const active = saved.views.find((v) => v.id === viewId);
+  const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : filter !== "all" || query !== "" || period !== "all" || processId !== "";
   const activeFilters = Number(period !== "all") + Number(processId !== "");
   const setProcess = (id: string) => {
     if (id) params.set("process", id);
     else params.delete("process");
     setParams(params, { replace: true });
+  };
+  const apply = (view: SavedView<RunsState> | null) => {
+    setFilter(view?.state.filter ?? "all");
+    setQuery(view?.state.query ?? "");
+    setPeriod(view?.state.period ?? "all");
+    setProcess(view?.state.process ?? "");
+    setViewId(view?.id ?? "");
   };
 
   useEffect(() => {
@@ -225,6 +243,17 @@ export function RunsPage() {
           )}
         </div>
       )}
+      <SavedViewsBar
+        views={saved.views}
+        activeId={viewId}
+        dirty={dirty}
+        onApply={apply}
+        onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+        onRemove={(id) => {
+          saved.remove(id);
+          apply(null);
+        }}
+      />
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} title={t("run.delete_title")} message={t("run.delete_selected_confirm", { count: selected.size })} confirmLabel={t("common.delete")} onConfirm={removeSelected} />
       {items && items.length === 0 && <EmptyState icon={CirclePause} text={t(filter === "all" && !search && !processId && period === "all" ? "empty.runs" : "empty.runs_filtered")} />}
       {items && items.length > 0 && (
@@ -257,21 +286,7 @@ export function RunsPage() {
           })}
         </ul>
       )}
-      {items && total > PAGE && (
-        <nav aria-label={t("run.pages")} className="flex items-center justify-between gap-2 text-xs text-muted">
-          <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            <ChevronLeft size={14} aria-hidden />
-            {t("mcp.prev_page")}
-          </Button>
-          <span>
-            {t("picker.range", { from: offset + 1, to: offset + shown, total })} · {t("run.page", { page: Math.floor(offset / PAGE) + 1, pages: Math.ceil(total / PAGE) })}
-          </span>
-          <Button variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            {t("mcp.next_page")}
-            <ChevronRight size={14} aria-hidden />
-          </Button>
-        </nav>
-      )}
+      {items && <Pagination kind="rows" label={t("run.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
       {startErrors && startErrors.length > 0 && (
         <details className="group rounded-lg border border-border bg-surface">
           <summary className="cursor-pointer list-none px-4 py-2 text-sm font-medium">{t("run.start_errors", { count: startErrors.length })}</summary>

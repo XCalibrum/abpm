@@ -46,3 +46,5 @@ export { TextField } from "./TextField";
 export { Tile, TileGrid, TileIcon, type DragItem, type TileDnd } from "./Tile";
 export { TileActions, type TileActionsProps } from "./TileActions";
 export { ToggleList, type ToggleItem } from "./ToggleList";
+export { AlphaBar, Pagination, SavedViewsBar, useClientList } from "./ListControls";
+export { letterCounts, letterOf, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, usePageSize, useSavedViews, type SavedView } from "./listState";

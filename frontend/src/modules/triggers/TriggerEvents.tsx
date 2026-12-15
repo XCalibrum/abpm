@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, EmptyState, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, EmptyState, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -45,7 +45,6 @@ export const formatTime = (iso: string) => new Date(iso).toLocaleString("pl-PL",
 type Filter = "all" | "done" | "failed" | "unmatched" | "rejected" | "pending" | "verified";
 const FILTER_STATUS: Record<Filter, string> = { all: "", done: "done", failed: "failed", unmatched: "unmatched", rejected: "rejected", pending: "pending", verified: "verified" };
 const FILTERS: Filter[] = ["all", "done", "failed", "unmatched", "rejected", "pending", "verified"];
-const PAGE = 30;
 /** Dziennik odświeża się sam: konsument zapisuje zdarzenia na innym węźle, więc to odpytywanie, nie strumień. */
 export const EVENTS_REFRESH_MS = 3000;
 
@@ -168,7 +167,8 @@ export function TriggerEventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const shownRef = useRef(PAGE);
+  const [size, setSize] = usePageSize("rows");
+  const [offset, setOffset] = useState(0);
 
   const fetchPage = useCallback(
     (limit: number, offset: number) => {
@@ -180,14 +180,13 @@ export function TriggerEventsPage() {
   );
   const refresh = useCallback(
     () =>
-      fetchPage(Math.min(100, Math.max(PAGE, shownRef.current)), 0).then(
+      fetchPage(size, offset).then(
         (r) => (setItems(r.items), setTotal(r.total), setError(null)),
         (e: unknown) => setError(humanMessage(e)),
       ),
-    [fetchPage],
+    [fetchPage, size, offset],
   );
   useEffect(() => {
-    shownRef.current = PAGE;
     setItems(null);
     void refresh();
     const timer = setInterval(() => void refresh(), EVENTS_REFRESH_MS);
@@ -204,16 +203,6 @@ export function TriggerEventsPage() {
   }, [serviceId]);
 
   const shown = items?.length ?? 0;
-  const more = async () => {
-    try {
-      const r = await fetchPage(PAGE, shown);
-      setItems((cur) => [...(cur ?? []), ...r.items.filter((n) => !(cur ?? []).some((c) => c.id === n.id))]);
-      shownRef.current = shown + r.items.length;
-      setTotal(r.total);
-    } catch (e) {
-      setError(humanMessage(e));
-    }
-  };
   const replayAll = async () => {
     setBusy(true);
     setNotice(null);
@@ -234,7 +223,7 @@ export function TriggerEventsPage() {
       {error && <Alert>{error}</Alert>}
       {notice && <p role="status" className="text-sm text-success">{notice}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented label={t("trigger.events.filter")} value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ value: f, label: t(`trigger.events.filter.${f}`) }))} />
+        <Segmented label={t("trigger.events.filter")} value={filter} onChange={(f) => (setFilter(f), setOffset(0))} options={FILTERS.map((f) => ({ value: f, label: t(`trigger.events.filter.${f}`) }))} />
         {items && <span className="text-xs text-muted">{t("run.count", { shown, total })}</span>}
         {hasReplayable && (
           <Button variant="ghost" className="ml-auto" busy={busy} onClick={() => void replayAll()}>
@@ -251,11 +240,7 @@ export function TriggerEventsPage() {
           ))}
         </ul>
       )}
-      {items && shown < total && (
-        <div className="flex justify-center">
-          <Button onClick={() => void more()}>{t("run.more", { count: Math.min(PAGE, total - shown) })}</Button>
-        </div>
-      )}
+      {items && <Pagination kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </Page>
   );
 }

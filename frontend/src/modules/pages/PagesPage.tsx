@@ -2,7 +2,7 @@
 import { LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Card, EmptyState, FileImportButton, FolderView, FormPage, Page, Tile, TileActions, TileGrid, TileIcon, ToggleList } from "@/modules/design_system";
+import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, Tile, TileActions, TileGrid, TileIcon, ToggleList, useClientList } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -15,6 +15,10 @@ export function PagesPage({ config = false }: { config?: boolean }) {
   const navigate = useNavigate();
   const [items, setItems] = useState<PageSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  // strona bez komponentów nie ma czego pokazać, więc w „Pracy" nie widać jej kafelka (w Konfiguracji zostaje, bo tam ją uzupełniasz albo usuwasz)
+  const visible = (items ?? []).filter((p) => p.component_count > 0 && p.name.toLocaleLowerCase("pl").includes(query.trim().toLocaleLowerCase("pl")));
+  const list = useClientList({ key: "pages", items: visible, nameOf: (p) => p.name, query, onQuery: setQuery });
   useEffect(() => {
     if (config) return;
     api<{ items: PageSummary[] }>("/pages?limit=100").then(
@@ -58,19 +62,20 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       />
     );
   }
-  // strona bez komponentów nie ma czego pokazać, więc w „Pracy" nie widać jej kafelka (w Konfiguracji zostaje, bo tam ją uzupełniasz albo usuwasz)
-  const visible = (items ?? []).filter((p) => p.component_count > 0);
   return (
     <Page title={t("nav.pages")}>
       {error && <Alert>{error}</Alert>}
+      {items && items.some((p) => p.component_count > 0) && <FilterBar search={query} onSearch={setQuery} searchLabel={t("pages.search")} label={t("filters.title")} active={[]} />}
+      {list.bar}
       {items && visible.length === 0 && <EmptyState icon={LayoutDashboard} text={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")} />}
       {items && visible.length > 0 && (
         <TileGrid label={t("nav.pages")}>
-          {visible.map((p) => (
+          {list.shown.map((p) => (
             <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} audit={p} version={p} meta={tileMeta(p)} />
           ))}
         </TileGrid>
       )}
+      {list.pager}
     </Page>
   );
 }

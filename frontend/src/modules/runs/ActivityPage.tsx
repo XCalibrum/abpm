@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CircleAlert, CircleCheck, CircleOff, ChevronLeft, ChevronRight, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleOff, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, EmptyState, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, EmptyState, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { LiveBoard } from "@/modules/live";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
@@ -52,7 +52,6 @@ export interface Queue {
   queued_total: number;
 }
 
-const PAGE = 50;
 const POLL_MS = 3000;
 /** Gdy strumień na żywo działa, odpytywanie jest tylko siatką bezpieczeństwa. */
 const LIVE_POLL_MS = 15000;
@@ -223,18 +222,19 @@ export function ActivityPage() {
   const [runtime, setRuntime] = useState("");
   const [more, setMore] = useState(false);
   const [offset, setOffset] = useState(0);
+  const [size, setSize] = usePageSize("rows");
   const activeFilters = Number(outcome !== "all") + Number(runtime !== "");
 
   // zmiana filtra wraca na pierwszą stronę
   useEffect(() => setOffset(0), [group, outcome, runtime]);
 
   const fetchFeed = useCallback(() => {
-    const query = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+    const query = new URLSearchParams({ limit: String(size), offset: String(offset) });
     if (GROUPS[group]) query.set("kind", GROUPS[group]);
     if (outcome !== "all") query.set("status", outcome);
     if (runtime) query.set("runtime", runtime);
     return api<{ items: ActivityItem[]; total: number }>(`/runs/activity?${query}`);
-  }, [group, outcome, runtime, offset]);
+  }, [group, outcome, runtime, offset, size]);
 
   const loadRef = useRef<() => void>(() => undefined);
   const live = useLiveReload(isRunBoundary, () => loadRef.current());
@@ -347,21 +347,7 @@ export function ActivityPage() {
               })}
             </ul>
           )}
-          {items && total > PAGE && (
-            <nav aria-label={t("log.pages")} className="flex items-center justify-between gap-2 text-xs text-muted">
-              <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-                <ChevronLeft size={14} aria-hidden />
-                {t("mcp.prev_page")}
-              </Button>
-              <span>
-                {t("picker.range", { from: offset + 1, to: offset + items.length, total })} · {t("log.page", { page: Math.floor(offset / PAGE) + 1, pages: Math.ceil(total / PAGE) })}
-              </span>
-              <Button variant="ghost" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-                {t("mcp.next_page")}
-                <ChevronRight size={14} aria-hidden />
-              </Button>
-            </nav>
-          )}
+          {items && <Pagination kind="rows" label={t("log.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
         </section>
       )}
     </Page>

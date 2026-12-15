@@ -37,7 +37,7 @@ export { PageHeader, type Crumb } from "./PageHeader";
 export { RelatedList, type RelatedItem } from "./RelatedList";
 export { RichTextField, RichTextView } from "./RichTextField";
 export { ProgressIndicator, type ProgressIndicatorProps } from "./ProgressIndicator";
-export { PickerChoiceField, PickerDialog, PickerField, useProbe, type PickerLocked, type PickerSource, type RenderRows } from "./PickerField";
+export { PickerBody, PickerChoiceField, PickerDialog, PickerField, toggleRows, usePage, useProbe, type PickerLocked, type PickerSource, type RenderRows } from "./PickerField";
 export { GROUP_SOURCE, PERSON_SOURCE } from "./peopleSources";
 export { ShareButton, ShareDialog, shareKindOf, type ShareKind } from "./ShareDialog";
 export { Segmented, type SegmentedOption } from "./Segmented";

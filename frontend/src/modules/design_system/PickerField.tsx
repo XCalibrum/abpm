@@ -38,7 +38,7 @@ function query(params: Record<string, string | number | undefined>): string {
 }
 
 /** Strona listy: trzyma wynik, pamięta nazwy wszystkich widzianych elementów (do podsumowania wyboru). */
-function usePage<T>(source: PickerSource<T>, params: Record<string, string | number | undefined>, skip: boolean, remember: (rows: T[]) => void) {
+export function usePage<T>(source: PickerSource<T>, params: Record<string, string | number | undefined>, skip: boolean, remember: (rows: T[]) => void) {
   const [page, setPage] = useState<Page<T> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = query(params);
@@ -123,7 +123,7 @@ function FolderNode<T>({ ctx, folder, depth }: { ctx: TreeCtx<T>; folder: Folder
   );
 }
 
-function toggleRows<T>(source: PickerSource<T>, selected: Set<string>, locked: PickerLocked, toggle: (id: string, on: boolean) => void): RenderRows<T> {
+export function toggleRows<T>(source: PickerSource<T>, selected: Set<string>, locked: PickerLocked, toggle: (id: string, on: boolean) => void): RenderRows<T> {
   return (rows, { showPath, folders }) => (
     <ToggleList
       label={source.path}
@@ -160,8 +160,8 @@ function SearchResults<T>({ ctx, q }: { ctx: TreeCtx<T>; q: string }) {
   );
 }
 
-/** Okno przeglądania biblioteki: szukanie po nazwie albo drzewo folderów (leniwie, stronami). */
-export function PickerDialog<T>({ open, onOpenChange, title, source, render, remember }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; source: PickerSource<T>; render: RenderRows<T>; remember?: (rows: T[]) => void }) {
+/** Zawartość okna wyboru: szukanie po nazwie albo drzewo folderów (leniwie, stronami). */
+export function PickerBody<T>({ source, render, remember }: { source: PickerSource<T>; render: RenderRows<T>; remember?: (rows: T[]) => void }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -172,14 +172,21 @@ export function PickerDialog<T>({ open, onOpenChange, title, source, render, rem
   const { folders } = useFolders(source.folderScope ?? "none");
   const ctx: TreeCtx<T> = { source, folders: source.folderScope ? folders : [], render, remember: remember ?? (() => undefined) };
   return (
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
+        <Search size={14} aria-hidden className="text-muted" />
+        <input aria-label={t("picker.search")} placeholder={t("picker.search")} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+      </label>
+      {debounced ? <SearchResults ctx={ctx} q={debounced} /> : <Branch ctx={ctx} folderId="root" depth={0} />}
+    </div>
+  );
+}
+
+/** Okno przeglądania biblioteki: szukanie po nazwie albo drzewo folderów (leniwie, stronami). */
+export function PickerDialog<T>({ open, onOpenChange, title, source, render, remember }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; source: PickerSource<T>; render: RenderRows<T>; remember?: (rows: T[]) => void }) {
+  return (
     <Modal open={open} onOpenChange={onOpenChange} title={title}>
-      <div className="space-y-3">
-        <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-          <Search size={14} aria-hidden className="text-muted" />
-          <input aria-label={t("picker.search")} placeholder={t("picker.search")} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-        </label>
-        {debounced ? <SearchResults ctx={ctx} q={debounced} /> : <Branch ctx={ctx} folderId="root" depth={0} />}
-      </div>
+      <PickerBody source={source} render={render} remember={remember} />
     </Modal>
   );
 }

@@ -36,7 +36,8 @@ describe("Przydział zadania manualnego", () => {
     renderApp(<App />, { route: `/processes/w1/steps/${id}/form` });
     const section = await screen.findByRole("region", { name: "Kto widzi zadanie" });
     expect(within(section).queryByRole("switch", { name: "Tylko wskazani" })).toBeNull();
-    await user.click(await within(section).findByRole("button", { name: "Dodaj grupy" }));
+    await user.click(await within(section).findByRole("button", { name: "Wybierz osoby i grupy" }));
+    await user.click(await screen.findByRole("radio", { name: "Grupy" }));
     await user.click(await screen.findByRole("switch", { name: /Księgowość/ }));
     await user.keyboard("{Escape}");
     await user.click(await within(section).findByRole("switch", { name: "Tylko wskazani" }));

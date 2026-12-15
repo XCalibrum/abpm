@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.21.0 — 2026-12-15
+- Sekcja układu obiektu ma `halign` i `valign` (ułożenie elementów w komórkach), jak sekcja formularza.
+
 ## 0.20.0 — 2026-12-14
 - Listy powiązane na widoku rekordu (`ObjectRelatedList`, migracja `0072`): obiekt podrzędny z polem „Odwołanie”, kolumny z hiperłączami, przełącznik uruchamiania procesów. API `related-lists` i `related-candidates`.
 

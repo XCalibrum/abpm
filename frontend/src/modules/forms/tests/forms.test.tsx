@@ -5,7 +5,7 @@ import { useState, type ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { FormBuilder } from "../FormBuilder";
 import { FormFill } from "../FormFill";
-import { cleanForm, duplicateField, emptyForm, initialValues, insertField, moveField, newField, problems, slugify, toPayload, uniqueKey, updateField, withPrefill, type Form, type FormField, setReadOnly } from "../formModel";
+import { cleanForm, duplicateField, emptyForm, initialValues, insertField, moveField, newField, problems, slugify, toPayload, uniqueKey, updateField, updateSection, alignClass, withPrefill, type Form, type FormField, setReadOnly } from "../formModel";
 
 const FORM: Form = {
   sections: [
@@ -695,5 +695,21 @@ describe("Faza C: ustawienia per rodzaj pola", () => {
     await user.click(dialog.getByRole("radio", { name: "Wymaganie dla AI" }));
     await user.type(dialog.getByRole("textbox", { name: /Wymaganie dla AI:/ }), "Opisz wynik");
     expect(current().sections[0]?.fields[0]).toMatchObject({ ai: true, prompt: "Opisz wynik" });
+  });
+});
+
+describe("ułożenie elementów w sekcji", () => {
+  it("updateSection zapisuje ułożenie, a puste ustawienia to lewo i góra", () => {
+    const next = updateSection(FORM, 0, { halign: "right", valign: "middle" });
+    expect(next.sections[0]).toMatchObject({ halign: "right", valign: "middle" });
+    expect(alignClass({})).toBe("text-left items-start");
+  });
+
+  it("FormFill: środek poziomo i na dole dodaje klasy ułożenia", () => {
+    const form: Form = { sections: [{ title: "", columns: 2, halign: "center", valign: "bottom", fields: [{ key: "zgoda", label: "Zgoda", type: "boolean", required: false, help: "", options: [] }] }] };
+    render(<FormFill form={form} values={{ zgoda: false }} onChange={() => undefined} label="Formularz" />);
+    const grid = screen.getByRole("group", { name: "Formularz" }).querySelector("section > div");
+    expect(grid?.className).toContain("text-center");
+    expect(grid?.className).toContain("items-end");
   });
 });

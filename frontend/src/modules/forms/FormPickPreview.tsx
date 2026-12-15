@@ -2,7 +2,7 @@
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { TYPE_ICONS } from "./FormBuilder";
-import { GRID_CLASS, type Form, type FormField } from "./formModel";
+import { alignClass, GRID_CLASS, type Form, type FormField } from "./formModel";
 
 /**
  * Podgląd formularza do wskazania pola: układ sekcji i kolumn jak w formularzu, pole jako przycisk
@@ -31,7 +31,7 @@ export function FormPickPreview({
       {form.sections.map((sec, s) => (
         <section key={s} aria-label={sec.title || t("form.section", { n: s + 1 })} className="rounded-lg border border-border p-2">
           {sec.title && <h4 className="mb-1.5 px-1 text-sm font-semibold">{sec.title}</h4>}
-          <ul className={cn("grid gap-2", GRID_CLASS[sec.columns ?? 2])}>
+          <ul className={cn("grid gap-2", GRID_CLASS[sec.columns ?? 2], alignClass(sec))}>
             {sec.fields.map((f) => {
               if (f.type === "spacer") return <li key={f.key} aria-hidden />;
               const Icon = TYPE_ICONS[f.type];

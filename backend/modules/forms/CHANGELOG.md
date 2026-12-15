@@ -1,5 +1,8 @@
 # CHANGELOG — forms
 
+## 0.13.0 — 2026-12-15
+- Sekcja ma ułożenie elementów w komórkach: `halign` (left, center, right) i `valign` (top, middle, bottom), domyślnie lewo i góra.
+
 ## 0.12.0 — 2026-12-08
 - Nowy typ pola `record` (parametr wejściowy procesu: id rekordu obiektu `object_id`).
 

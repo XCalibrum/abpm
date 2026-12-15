@@ -237,9 +237,16 @@ async def test_sections_layout_saved_and_kept_when_omitted(client):
         f"/api/objects/{obj['id']}", json={**SPEC, "fields": fields, "sections": layout}
     )
     assert r.status_code == 200, r.text
-    assert r.json()["sections"] == layout
+    # ułożenie elementów ma wartości domyślne, a zapisane przechodzi bez zmian
+    saved = [{**s, "halign": "left", "valign": "top"} for s in layout]
+    assert r.json()["sections"] == saved
     r = await client.put(f"/api/objects/{obj['id']}", json={**SPEC, "fields": fields})
-    assert r.json()["sections"] == layout
+    assert r.json()["sections"] == saved
+    aligned = [{"title": "Dane", "columns": 2, "halign": "center", "valign": "bottom"}]
+    r = await client.put(
+        f"/api/objects/{obj['id']}", json={**SPEC, "fields": fields, "sections": aligned}
+    )
+    assert r.json()["sections"] == aligned
     bad = await client.put(
         f"/api/objects/{obj['id']}", json={**SPEC, "sections": [{"title": "X", "columns": 5}]}
     )

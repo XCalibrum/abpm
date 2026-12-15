@@ -8,7 +8,7 @@ import { useObjectForm } from "./objectFormModel";
 import { RecordChoice } from "./RecordPicker";
 import { ResultValue } from "./ResultValue";
 import { TableView } from "./TableView";
-import { allFields, isInput, optionLabel, resolveOptions, RESULT_TYPES, type TableValue, GRID_CLASS, type Form, type FormField, type Values } from "./formModel";
+import { allFields, isInput, optionLabel, resolveOptions, RESULT_TYPES, type TableValue, GRID_CLASS, alignClass, selfAlignClass, type Form, type FormField, type Values } from "./formModel";
 
 /**
  * Tabela z wierszami z kroku procesu (`TableView`): wiersze są zaznaczane jako radio albo pola wyboru, a w trybie tylko do
@@ -201,14 +201,14 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
         sec.fields.length === 0 ? null : (
           <section key={i} className="space-y-3">
             {sec.title && <h3 className="text-sm font-semibold">{sec.title}</h3>}
-            <div className={cn("grid gap-3", GRID_CLASS[sec.columns ?? 2])}>
+            <div className={cn("grid gap-3", GRID_CLASS[sec.columns ?? 2], alignClass(sec))}>
               {sec.fields.map((f) => {
                 if (f.type === "object") return <div key={f.key} className="col-span-full">{renderObject?.(f)}</div>;
                 if (!isInput(f)) {
                   return f.type === "spacer" ? (
                     <div key={f.key} aria-hidden className="hidden min-h-14 sm:block" />
                   ) : (
-                    <div key={f.key} className={cn("text-sm", (sec.columns ?? 2) > 1 && "sm:col-span-2")}>
+                    <div key={f.key} className={cn("text-sm", (sec.columns ?? 2) > 1 && "sm:col-span-2", selfAlignClass(sec))}>
                       {f.label && <p className="font-medium">{f.label}</p>}
                       <Markdown text={f.ai ? String(values[f.key] ?? "") : (f.value ?? "")} />
                     </div>
@@ -217,7 +217,7 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
                 const needs = undecided.includes(f.key);
                 const locked = (readOnly || lockedKeys?.has(f.key) || RESULT_TYPES.includes(f.type)) && !needs;
                 return (
-                  <div key={f.key} className={cn((sec.columns ?? 2) > 1 && (f.type === "textarea" || f.type === "multi" || f.type === "choice" || f.type === "table" || f.type === "data" || f.type === "json" || f.type === "record") ? "sm:col-span-2" : undefined)}>
+                  <div key={f.key} className={cn(f.type === "boolean" && selfAlignClass(sec), (sec.columns ?? 2) > 1 && (f.type === "textarea" || f.type === "multi" || f.type === "choice" || f.type === "table" || f.type === "data" || f.type === "json" || f.type === "record") ? "sm:col-span-2" : undefined)}>
                     {locked && f.type === "table" ? (
                       <TableInput field={f} value={values[f.key]} onChange={() => {}} readOnly />
                     ) : locked ? (

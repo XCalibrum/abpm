@@ -321,6 +321,9 @@ class FormSection(_Strict):
     title: str = Field(default="", max_length=160)
     #: układ sekcji: jedna albo dwie kolumny (pola zachowują kolejność)
     columns: Literal[1, 2, 3, 4] = 1
+    #: ułożenie elementów w komórkach sekcji: poziomo (lewo, środek, prawo) i pionowo (góra, środek, dół)
+    halign: Literal["left", "center", "right"] = "left"
+    valign: Literal["top", "middle", "bottom"] = "top"
     fields: list[FormField] = Field(default_factory=list, max_length=MAX_FIELDS)
 
 

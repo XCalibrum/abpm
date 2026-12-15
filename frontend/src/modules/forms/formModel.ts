@@ -104,6 +104,15 @@ export interface TableValue {
 export type Columns = 1 | 2 | 3 | 4;
 export const MAX_COLUMNS = 4;
 
+const H_TEXT: Record<HAlign, string> = { left: "text-left", center: "text-center", right: "text-right" };
+const V_ITEMS: Record<VAlign, string> = { top: "items-start", middle: "items-center", bottom: "items-end" };
+const H_SELF: Record<HAlign, string> = { left: "justify-self-start", center: "justify-self-center", right: "justify-self-end" };
+
+/** Klasy siatki sekcji: wyrównanie tekstu poziomo i komórek w wierszu pionowo. */
+export const alignClass = (sec: { halign?: HAlign; valign?: VAlign }): string => `${H_TEXT[sec.halign ?? "left"]} ${V_ITEMS[sec.valign ?? "top"]}`;
+/** Elementy, które nie wypełniają komórki (przełącznik, tekst informacyjny, grafika), przesuwają się zgodnie z ułożeniem poziomym. */
+export const selfAlignClass = (sec: { halign?: HAlign }): string => H_SELF[sec.halign ?? "left"];
+
 /** Klasy siatki dla liczby kolumn sekcji (węższe ekrany zawsze mają mniej kolumn). */
 export const GRID_CLASS: Record<Columns, string> = {
   1: "grid-cols-1",
@@ -112,10 +121,16 @@ export const GRID_CLASS: Record<Columns, string> = {
   4: "sm:grid-cols-2 lg:grid-cols-4",
 };
 
+export type HAlign = "left" | "center" | "right";
+export type VAlign = "top" | "middle" | "bottom";
+
 export interface FormSection {
   title: string;
   /** liczba kolumn sekcji (domyślnie jedna) */
   columns?: Columns;
+  /** ułożenie elementów w komórkach: poziomo i pionowo (domyślnie lewo i góra) */
+  halign?: HAlign;
+  valign?: VAlign;
   fields: FormField[];
 }
 
@@ -266,7 +281,7 @@ export function moveSection(form: Form, from: number, to: number): Form {
   sections.splice(Math.max(0, Math.min(index, sections.length)), 0, section);
   return { ...form, sections };
 }
-export const updateSection = (form: Form, s: number, patch: Partial<Pick<FormSection, "title" | "columns">>): Form => ({ ...form, sections: form.sections.map((sec, i) => (i === s ? { ...sec, ...patch } : sec)) });
+export const updateSection = (form: Form, s: number, patch: Partial<Pick<FormSection, "title" | "columns" | "halign" | "valign">>): Form => ({ ...form, sections: form.sections.map((sec, i) => (i === s ? { ...sec, ...patch } : sec)) });
 export function removeSection(form: Form, s: number): Form {
   const sections = form.sections.filter((_, i) => i !== s);
   return { ...form, sections: sections.length > 0 ? sections : [{ title: "", fields: [] }] };

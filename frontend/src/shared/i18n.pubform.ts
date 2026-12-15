@@ -23,6 +23,14 @@ export const PUBFORM_PL: Record<string, string> = {
   "pubform.done": "Dziękujemy, formularz został wysłany.",
   "pubform.again": "Wypełnij ponownie",
   "pubform.send": "Wyślij",
+  "form.section.halign": "Poziomo",
+  "form.section.halign.left": "Do lewej",
+  "form.section.halign.center": "Do środka",
+  "form.section.halign.right": "Do prawej",
+  "form.section.valign": "Pionowo",
+  "form.section.valign.top": "Do góry",
+  "form.section.valign.middle": "Do środka",
+  "form.section.valign.bottom": "Na dół",
 };
 
 export const PUBFORM_EN: Record<string, string> = {
@@ -47,4 +55,12 @@ export const PUBFORM_EN: Record<string, string> = {
   "pubform.done": "Thank you, the form has been sent.",
   "pubform.again": "Fill in again",
   "pubform.send": "Send",
+  "form.section.halign": "Horizontal",
+  "form.section.halign.left": "Left",
+  "form.section.halign.center": "Center",
+  "form.section.halign.right": "Right",
+  "form.section.valign": "Vertical",
+  "form.section.valign.top": "Top",
+  "form.section.valign.middle": "Middle",
+  "form.section.valign.bottom": "Bottom",
 };

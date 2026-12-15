@@ -126,6 +126,9 @@ class ObjectSection(_Strict):
 
     title: str = Field(default="", max_length=80)
     columns: int = Field(default=1, ge=1, le=4)
+    #: ułożenie elementów w komórkach: poziomo i pionowo
+    halign: Literal["left", "center", "right"] = "left"
+    valign: Literal["top", "middle", "bottom"] = "top"
 
 
 class ObjectSpec(_Strict):

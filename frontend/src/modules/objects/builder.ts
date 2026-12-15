@@ -7,7 +7,7 @@ import { WITH_OPTIONS, type ObjectField, type ObjectFieldType } from "./ObjectsP
 export function toForm(fields: ObjectField[], sections: ObjectSection[] | null | undefined): Form {
   const laid = layoutOf(fields, sections);
   if (laid.length === 0) return { sections: [{ title: "", columns: 1, fields: [] }] };
-  return { sections: laid.map((s) => ({ title: s.title, columns: s.columns, fields: s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField) })) };
+  return { sections: laid.map((s) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField) })) };
 }
 
 /**
@@ -26,7 +26,7 @@ export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKe
       used.add(title);
     }
     untitled ||= !title;
-    return { title, columns: s.columns ?? 1 };
+    return { title, columns: s.columns ?? 1, halign: s.halign ?? "left", valign: s.valign ?? "top" };
   });
   const fields = form.sections.flatMap((s, i) =>
     s.fields.map((f): ObjectField => {

@@ -79,6 +79,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "kolumny": "Kolumna ma align (left|center|right), format (text|number|date|link|badge) i width (narrow|auto|wide). "
         'Tabela ma show_header, striped i compact. Tabela o stałej zawartości: source="const", columns z key '
         "oraz rows (lista obiektów, po jednym na wiersz, klucze = klucze kolumn).",
+        "sekcje": "Sekcja formularza ma title, columns (1 do 4), halign (left|center|right) i valign (top|middle|bottom): ułożenie elementów w komórkach sekcji (domyślnie lewo i góra).",
         "pola": "Liczba: min, max, step_by, unit. Data: date_format (date|datetime|time), min_date, max_date w tym formacie. "
         "Tekst i tekst wielolinijkowy: max_length, pattern (wyrażenie regularne). Wybór jednej i wielu opcji: options to lista "
         '{"label": "Wysoki"}. Klucz (wartość w wyniku) powstaje ze sluga etykiety: małe litery bez polskich znaków, '

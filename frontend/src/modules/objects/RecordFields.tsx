@@ -28,7 +28,7 @@ export function formFor(fields: ObjectField[], refOptions: Record<string, Object
   const inForm = fields.filter((f) => f.type !== "file");
   // układ z definicji obiektu (sekcje i kolumny), puste sekcje w formularzu pomijane
   const laid = layoutOf(inForm, sections).filter((s) => s.fields.length > 0);
-  return formOf({ sections: laid.map((s) => ({ title: s.title, columns: s.columns, fields: s.fields.map(field) })) });
+  return formOf({ sections: laid.map((s) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: s.fields.map(field) })) });
 }
 
 interface RefTarget {

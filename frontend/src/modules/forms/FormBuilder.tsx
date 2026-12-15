@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
@@ -25,7 +25,10 @@ import {
   removeSection,
   updateField,
   updateSection,
+  alignClass,
   GRID_CLASS,
+  type HAlign,
+  type VAlign,
   MAX_COLUMNS,
   resolveOptions,
   slugify,
@@ -764,9 +767,29 @@ export function FormBuilder({
     </div>
   );
 
-  const sectionSettings = (s: number, section: { title: string; fields: FormField[] }) => (
+  const sectionSettings = (s: number, section: { title: string; halign?: HAlign; valign?: VAlign; fields: FormField[] }) => (
     <div className="mb-2 flex flex-wrap items-end gap-3 rounded-lg border border-accent/40 bg-raised/40 p-3">
       <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} onChange={(title) => onChange(updateSection(form, s, { title }))} />
+      <Segmented<HAlign>
+        label={t("form.section.halign")}
+        value={section.halign ?? "left"}
+        onChange={(halign) => onChange(updateSection(form, s, { halign }))}
+        options={[
+          { value: "left", label: t("form.section.halign.left"), icon: AlignStartVertical },
+          { value: "center", label: t("form.section.halign.center"), icon: AlignCenterVertical },
+          { value: "right", label: t("form.section.halign.right"), icon: AlignEndVertical },
+        ]}
+      />
+      <Segmented<VAlign>
+        label={t("form.section.valign")}
+        value={section.valign ?? "top"}
+        onChange={(valign) => onChange(updateSection(form, s, { valign }))}
+        options={[
+          { value: "top", label: t("form.section.valign.top"), icon: AlignStartHorizontal },
+          { value: "middle", label: t("form.section.valign.middle"), icon: AlignCenterHorizontal },
+          { value: "bottom", label: t("form.section.valign.bottom"), icon: AlignEndHorizontal },
+        ]}
+      />
       <Button
         variant="ghost"
         aria-label={t("form.section.delete")}
@@ -896,7 +919,7 @@ export function FormBuilder({
                 {sec.fields.length === 0 ? (
                   <DropZone tall active={isFieldDrag(drag)} onDrop={() => dropAt(s, 0)} label={t("form.drop_here")} />
                 ) : (
-                  <ul className={cn("grid gap-x-3", GRID_CLASS[sec.columns ?? 2])}>
+                  <ul className={cn("grid gap-x-3", GRID_CLASS[sec.columns ?? 2], alignClass(sec))}>
                     {sec.fields.map((f, i) => {
                       const Icon = TYPE_ICONS[f.type];
                       const bad = problemAt({ s, f: i });

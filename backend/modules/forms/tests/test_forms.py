@@ -340,3 +340,12 @@ def test_info_text_is_static_or_ai_with_requirement():
     assert ai.ai and ai.prompt and ai.value == ""
     spacer = _one(type="spacer", ai=True, prompt="x", label="").all_fields()[0]
     assert not spacer.ai and spacer.prompt == ""
+
+
+def test_section_alignment_defaults_and_validation() -> None:
+    form = Form.model_validate({"sections": [{"fields": []}]})
+    assert (form.sections[0].halign, form.sections[0].valign) == ("left", "top")
+    aligned = Form.model_validate({"sections": [{"halign": "center", "valign": "bottom"}]})
+    assert aligned.model_dump()["sections"][0]["halign"] == "center"
+    with pytest.raises(ValidationError):
+        Form.model_validate({"sections": [{"halign": "justify"}]})

@@ -18,6 +18,8 @@ Definicja formularza dla zadania manualnego (A14 `Step.form`) i walidacja odpowi
 3. `validate_values`: typy, wymagane, opcje; nieznane klucze odrzucane; pole tak/nie nigdy nie jest „brakiem”.
 4. `summarize` daje tekst dla następnych kroków procesu.
 
+- Pole `image` (Grafika) tylko wyświetla zdjęcie z biblioteki (`files.images`): `image_id`, `crop` w ułamkach oryginału, `width` w px. Nie ma wartości, więc nie wchodzi do wyników. Kadr nieniszczący, oryginał zostaje.
+
 ## (d) Granice
 - Nie zna procesu ani zadań (A14, A16); nie przechowuje pól `secret`, plików, widoczności warunkowej.
 

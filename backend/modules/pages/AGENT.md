@@ -16,6 +16,8 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 3. `component_data` liczy agregacje (liczba, suma, średnia, min, max) na serwerze i zwraca tylko pola wskazane w konfiguracji.
 4. Dostęp: autor, `object.manage` albo `PageShare` (użytkownik lub rola). Brak dostępu daje 404.
 
+- Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.
+
 ## (d) Granice
 - Nie zapisuje rekordów (A22). Edycja stron wymaga `object.manage`.
 

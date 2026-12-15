@@ -59,6 +59,12 @@
       "date": "2026-12-15",
       "pl": "Instalator: OpenHands zawsze, paczka offline bez internetu, aktualizacja z pliku ZIP w Ustawieniach i z wycofaniem przy błędzie",
       "en": "Installer: OpenHands always installed, offline bundle without internet, update from a ZIP file in Settings with rollback on failure"
+    },
+    {
+      "commits": 100,
+      "date": "2026-12-15",
+      "pl": "Grafika w formularzach, obiektach i stronach: biblioteka zdjęć, edytor kadru i szerokości, wyzwalacz Formularz",
+      "en": "Image element in forms, objects and pages: photo library, crop and width editor, Form trigger"
     }
   ]
 }

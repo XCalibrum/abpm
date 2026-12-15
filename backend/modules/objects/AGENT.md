@@ -23,6 +23,8 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
    Rekordy listy czyta zwykłe API rekordów obiektu podrzędnego z filtrem `pole = id rekordu`. Usunięte pole łączące
    daje `broken`, usunięcie któregokolwiek obiektu usuwa listę.
 
+- Sekcja układu może mieć `images` (do 5 grafik nad polami). To tylko wygląd, nie pola danych.
+
 ## (d) Granice
 - Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
 

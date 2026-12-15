@@ -30,6 +30,8 @@ listy, formatowanie tekstu i blok kodu; wartość = Markdown, kolory poziomów `
 3. Jeden układ każdego ekranu (AGENT-COMMON §7): `Page` → akcje w nagłówku (główna najbardziej z prawej) →
    treść jako `TileGrid` (lista), `CardGrid` z `Card` (szczegóły, ustawienia) albo `FormPage` (formularz).
 
+- Biblioteka zdjęć: `ImageView` (render z kadrem), `ImagePicker` (okno biblioteki), `ImageEditor` (kadr przez przeciąganie i klawiaturę, szerokość), `ImageSetupField` (picker + edytor dla kreatorów). Czysta geometria kadru w `imageCrop.ts`.
+
 ## (d) Granice — czego moduł NIE robi
 - Nie woła API i nie zna logiki modułów.
 

@@ -16,14 +16,23 @@ const POLL_MS = 4000;
 const TOAST_MS = 4500;
 const CLOSE_AFTER_MS = 1800;
 
-function Step({ step, index, done, current, onOpen, onMark }: { step: GuideStep; index: number; done: boolean; current: boolean; onOpen: () => void; onMark: () => void }) {
+function Step({ step, index, done, current, onOpen, onToggle }: { step: GuideStep; index: number; done: boolean; current: boolean; onOpen: () => void; onToggle: () => void }) {
   const t = useT();
   const Icon = KIND_ICON[step.kind];
   const target = stepTarget(step);
   return (
     <li className={cn("rounded-lg border p-2.5", done ? "border-border bg-raised/40" : current ? "border-accent/60 bg-accent/5" : "border-border")}>
       <div className="flex items-start gap-2">
-        {done ? <CheckCircle2 size={18} aria-hidden className="mt-0.5 shrink-0 text-accent" /> : <Circle size={18} aria-hidden className="mt-0.5 shrink-0 text-muted" />}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={done}
+          aria-label={`${t(done ? "guides.unmark" : "guides.mark_done")}: ${step.title}`}
+          title={t(done ? "guides.unmark" : "guides.mark_done")}
+          className={cn("mt-0.5 shrink-0 rounded-full", done ? "text-accent hover:text-muted" : "text-muted hover:text-accent")}
+        >
+          {done ? <CheckCircle2 size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
+        </button>
         <div className="min-w-0 flex-1">
           <button type="button" disabled={!target} onClick={onOpen} className="block w-full text-left enabled:hover:underline disabled:cursor-default">
             <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
@@ -42,11 +51,6 @@ function Step({ step, index, done, current, onOpen, onMark }: { step: GuideStep;
               <PromptPreview text={step.prompt} />
               <p className="text-xs text-muted">{t("guides.prompt_hint")}</p>
             </div>
-          )}
-          {!done && (
-            <button type="button" onClick={onMark} className="mt-1.5 text-xs text-muted hover:text-text hover:underline">
-              {t("guides.mark_done")}
-            </button>
           )}
         </div>
       </div>
@@ -126,7 +130,7 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
               setOpen(false);
               navigate(target.to, target.state ? { state: target.state } : undefined);
             }}
-            onMark={() => void api<Progress>(`/guides/${id}/steps/${s.id}/done`, { method: "POST" }).then(setProgress)}
+            onToggle={() => void api<Progress>(`/guides/${id}/steps/${s.id}/done`, { method: done.has(s.id) ? "DELETE" : "POST" }).then(setProgress)}
           />
         ))}
       </ol>

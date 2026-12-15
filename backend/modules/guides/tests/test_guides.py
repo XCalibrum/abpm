@@ -245,3 +245,38 @@ async def test_steps_can_target_an_object_record(client):
     assert exported["steps"][1]["on_record"] is True and exported["steps"][1]["record_name"]
     imported = (await client.post("/api/guides/import", json={"file": exported})).json()
     assert imported["unresolved"] == ["Sprawdź klienta"]
+
+
+async def test_lenient_save_keeps_gaps_and_unmarked_step_stays_unmarked(client):
+    steps = [
+        {"kind": "create", "title": "", "menu": "agents"},
+        {"kind": "verify", "title": "Sprawdź", "menu": "agents"},
+    ]
+    assert (
+        await client.post("/api/guides", json={"name": "Z lukami", "steps": steps})
+    ).status_code == 422
+    made = await client.post("/api/guides?lenient=true", json={"name": "Z lukami", "steps": steps})
+    assert made.status_code == 201, made.text
+    gid = made.json()["id"]
+    assert made.json()["steps"][1]["missing"] is True
+    again = await client.put(
+        f"/api/guides/{gid}?lenient=true", json={"name": "Z lukami", "steps": steps}
+    )
+    assert again.status_code == 200
+    assert (
+        await client.put(f"/api/guides/{gid}", json={"name": "Z lukami", "steps": steps})
+    ).status_code == 422
+    assert (
+        await client.post("/api/guides?lenient=true", json={"name": "", "steps": []})
+    ).status_code == 422
+    sid = again.json()["steps"][0]["id"]
+    resp = await client.post(f"/api/guides/{gid}/steps/{sid}/done")
+    assert resp.status_code == 200, resp.text
+    on = resp.json()
+    assert on["done"] == [sid]
+    off = (await client.delete(f"/api/guides/{gid}/steps/{sid}/done")).json()
+    assert off["done"] == []
+    # nowy agent po rozpoczęciu zaliczyłby krok „Utwórz”, ale odznaczony zostaje odznaczony
+    await _agent(client, "Nowy")
+    assert (await client.get(f"/api/guides/{gid}/progress")).json()["done"] == []
+    assert (await client.post(f"/api/guides/{gid}/steps/{sid}/done")).json()["done"] == [sid]

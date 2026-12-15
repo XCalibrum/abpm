@@ -44,4 +44,8 @@ class GuideProgress(Base):
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     #: identyfikatory wykonanych kroków
     done: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    #: kroki odznaczone ręcznie: automat ich nie zaznacza ponownie
+    muted: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

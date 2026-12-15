@@ -2,7 +2,7 @@
 import { Download, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Page, RichTextView, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, Switch } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { GuideFlow } from "./GuideFlow";
@@ -38,8 +38,15 @@ const payload = (s: DraftStep) => ({
   ...(s.kind === "talk" ? { agent_id: s.agent_id, prompt: s.prompt } : {}),
 });
 
-/** Czego brakuje w kroku (klucz tekstu) albo `null`, gdy krok jest kompletny. */
-const gap = (s: DraftStep): string | null => (!s.title.trim() ? "guides.gap.title" : s.kind !== "talk" && !s.menu ? "guides.gap.menu" : (s.kind === "verify" || s.on_record) && !s.item_id ? "guides.gap.item" : s.kind === "verify" && s.on_record && !s.record_id ? "guides.gap.record" : s.kind === "talk" && !s.agent_id ? "guides.gap.agent" : null);
+/** Czego brakuje w kroku (klucze tekstów); pusta lista, gdy krok jest kompletny. */
+const gaps = (s: DraftStep): string[] =>
+  [
+    !s.title.trim() && "guides.gap.title",
+    s.kind !== "talk" && !s.menu && "guides.gap.menu",
+    (s.kind === "verify" || (s.kind === "create" && s.on_record)) && s.menu && !s.item_id && "guides.gap.item",
+    s.kind === "verify" && s.on_record && s.item_id && !s.record_id && "guides.gap.record",
+    s.kind === "talk" && !s.agent_id && "guides.gap.agent",
+  ].filter((x): x is string => Boolean(x));
 
 function ReadOnlySteps({ guide }: { guide: Guide }) {
   const t = useT();
@@ -79,10 +86,9 @@ function Editor({ guide }: { guide: Guide | null }) {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const readOnly = guide ? !guide.can_edit : false;
-  const firstGap = steps.map((s, i) => ({ i, key: gap(s) })).find((x) => x.key);
-  // powód wyłączonego „Zapisz”: pokazany pod nagłówkiem, żeby nie zgadywać
-  const reason = !name.trim() ? t("guides.gap.name") : firstGap?.key ? t("guides.gap.step", { n: firstGap.i + 1, what: t(firstGap.key) }) : null;
-  const invalid = reason !== null;
+  // braki w krokach: zapis jest możliwy po potwierdzeniu w oknie, brak nazwy blokuje zapis
+  const missing = steps.flatMap((s, i) => gaps(s).map((key) => t("guides.gap.step", { n: i + 1, what: t(key) })));
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
@@ -105,8 +111,8 @@ function Editor({ guide }: { guide: Guide | null }) {
   const save = () =>
     run(async () => {
       const data = { name: name.trim(), description, visibility: shared ? "public" : "private", steps: steps.map(payload) };
-      if (guide) return api(`/guides/${guide.id}`, { method: "PUT", body: data });
-      const made = await api<Guide>("/guides", { method: "POST", body: data });
+      if (guide) return api(`/guides/${guide.id}?lenient=true`, { method: "PUT", body: data });
+      const made = await api<Guide>("/guides?lenient=true", { method: "POST", body: data });
       if (folder) await api(`/guides/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
     }, back);
 
@@ -149,7 +155,7 @@ function Editor({ guide }: { guide: Guide | null }) {
             {t("common.cancel")}
           </LinkButton>
           {!readOnly && (
-            <Button variant="primary" busy={busy} disabled={invalid} onClick={() => void save()}>
+            <Button variant="primary" busy={busy} onClick={() => (!name.trim() || missing.length > 0 ? setConfirming(true) : void save())}>
               {t("common.save")}
             </Button>
           )}
@@ -157,7 +163,37 @@ function Editor({ guide }: { guide: Guide | null }) {
       }
     >
       {error && <Alert>{error}</Alert>}
-      {!readOnly && reason && <p role="status" className="text-sm text-muted">{t("guides.gap.save", { reason })}</p>}
+      <Modal open={confirming} onOpenChange={setConfirming} title={name.trim() ? t("guides.gap.title_modal") : t("guides.gap.name_required")}>
+        <div className="space-y-3">
+          {!name.trim() && <p className="text-sm">{t("guides.gap.name")}</p>}
+          {missing.length > 0 && (
+            <>
+              <p className="text-sm">{t("guides.gap.intro")}</p>
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              {name.trim() && <p className="text-sm text-muted">{t("guides.gap.ask")}</p>}
+            </>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button onClick={() => setConfirming(false)}>{t("guides.gap.back")}</Button>
+            {name.trim() && (
+              <Button
+                variant="primary"
+                busy={busy}
+                onClick={() => {
+                  setConfirming(false);
+                  void save();
+                }}
+              >
+                {t("guides.gap.save_anyway")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
       {readOnly && guide ? (
         <>
           {guide.description && <p className="text-sm text-muted">{guide.description}</p>}

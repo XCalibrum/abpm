@@ -32,7 +32,7 @@ class StepSpec(BaseModel):
 
     id: str = Field(default="", max_length=36)
     kind: StepKind
-    title: str = Field(min_length=1, max_length=160)
+    title: str = Field(default="", max_length=160)
     text: str = Field(default="", max_length=4000)
     menu: str = Field(default="", max_length=24)
     item_id: str | None = Field(default=None, max_length=36)
@@ -62,6 +62,8 @@ async def _check_steps(s: AsyncSession, steps: list[StepSpec]) -> list[Issue]:
     issues: list[Issue] = []
     for i, st in enumerate(steps):
         at = f"steps.{i}"
+        if not st.title:
+            issues.append(_issue("guides.title", "Wpisz tytuł kroku.", f"{at}.title"))
         if st.kind in ("create", "verify") and targets.target_of(st.menu) is None:
             issues.append(_issue("guides.menu", "Wybierz pozycję menu.", f"{at}.menu"))
         elif st.on_record and st.menu != "objects":
@@ -268,11 +270,13 @@ async def create(s: AsyncSession, me: Principal, spec: GuideSpec, *, strict: boo
     return item
 
 
-async def update(s: AsyncSession, me: Principal, guide_id: str, spec: GuideSpec) -> Guide:
+async def update(
+    s: AsyncSession, me: Principal, guide_id: str, spec: GuideSpec, *, strict: bool = True
+) -> Guide:
     item = await get(s, me, guide_id)
     access.ensure_edit(me, item, KIND)
     await _check_name(s, item.owner_id, spec.name, item.id)
-    await _apply(s, item, spec)
+    await _apply(s, item, spec, strict=strict)
     await s.flush()
     _audit(s, me, "guide.update", item)
     return item
@@ -347,7 +351,11 @@ async def progress(
     if prog is not None and sync:
         marked = list(prog.done)
         for st in item.steps:
-            if st["id"] not in marked and await _happened(s, me, st, prog.started_at):
+            if (
+                st["id"] not in marked
+                and st["id"] not in prog.muted
+                and await _happened(s, me, st, prog.started_at)
+            ):
                 marked.append(st["id"])
         if marked != prog.done:
             prog.done = marked
@@ -374,16 +382,25 @@ async def start(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]
     return await progress(s, me, guide_id)
 
 
-async def mark(s: AsyncSession, me: Principal, guide_id: str, step_id: str) -> dict[str, Any]:
-    """Ręczne oznaczenie kroku jako wykonanego (zaczyna przewodnik, jeśli jeszcze nie zaczęty)."""
+async def mark(
+    s: AsyncSession, me: Principal, guide_id: str, step_id: str, *, done: bool = True
+) -> dict[str, Any]:
+    """Ręczne oznaczenie kroku jako wykonanego albo odznaczenie (zaczyna przewodnik, jeśli jeszcze nie zaczęty).
+    Odznaczony krok nie zaznacza się już sam."""
     item = await get(s, me, guide_id)
     if step_id not in {st["id"] for st in item.steps}:
         raise NotFound("krok przewodnika", step_id)
     await start(s, me, guide_id)
     prog = await s.get(GuideProgress, (item.id, me.user_id))
     assert prog is not None
-    if step_id not in prog.done:
+    if done and step_id not in prog.done:
         prog.done = [*prog.done, step_id]
+    if done:
+        prog.muted = [m for m in prog.muted if m != step_id]
+    else:
+        prog.done = [d for d in prog.done if d != step_id]
+        if step_id not in prog.muted:
+            prog.muted = [*prog.muted, step_id]
     _finish(item, prog)
     await s.flush()
     return _state(item, prog)

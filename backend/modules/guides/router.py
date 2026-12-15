@@ -104,9 +104,13 @@ async def import_guide(
 
 @router.post("", status_code=201)
 async def create_guide(
-    body: service.GuideSpec, me: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    body: service.GuideSpec,
+    lenient: bool = False,
+    me: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    item = await service.create(s, me, body)
+    """``lenient`` zapisuje też kroki z brakami (użytkownik zdecydował w oknie), nazwa zawsze jest wymagana."""
+    item = await service.create(s, me, body, strict=not lenient)
     out = await service.to_dict(s, item, me)
     await s.commit()
     return out
@@ -123,10 +127,11 @@ async def get_guide(
 async def update_guide(
     guide_id: str,
     body: service.GuideSpec,
+    lenient: bool = False,
     me: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    item = await service.update(s, me, guide_id, body)
+    item = await service.update(s, me, guide_id, body, strict=not lenient)
     out = await service.to_dict(s, item, me)
     await s.commit()
     return out
@@ -188,6 +193,18 @@ async def mark_step(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     out = await service.mark(s, me, guide_id, step_id)
+    await s.commit()
+    return out
+
+
+@router.delete("/{guide_id}/steps/{step_id}/done")
+async def unmark_step(
+    guide_id: str,
+    step_id: str,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    out = await service.mark(s, me, guide_id, step_id, done=False)
     await s.commit()
     return out
 

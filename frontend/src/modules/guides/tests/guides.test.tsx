@@ -58,7 +58,7 @@ describe("kolumna z krokami", () => {
     expect(screen.getByText("Kroki: 1 z 3")).toBeInTheDocument();
     // pytanie ma kolorowy fragment do uzupełnienia
     expect(screen.getByText("[temat]").tagName).toBe("MARK");
-    await userEvent.click(screen.getAllByRole("button", { name: "Oznacz jako wykonane" })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako wykonane: Sprawdź agenta" }));
     await waitFor(() => expect(screen.getByText("Kroki: 2 z 3")).toBeInTheDocument());
     expect(calls.some((c) => c.method === "POST" && c.path === "/guides/g1/steps/s2/done")).toBe(true);
   });
@@ -100,17 +100,25 @@ describe("kolumna z krokami", () => {
 });
 
 describe("edytor przewodnika", () => {
-  it("nie pozwala zapisać kroków bez wskazanego celu", async () => {
-    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [{ key: "agents", label_key: "nav.agents", route: "/agents" }] } }) });
+  it("zapis z brakami pyta w oknie, czego brakuje, i zapisuje mimo to po potwierdzeniu", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guides/menus": () => ({ json: { items: [{ key: "agents", label_key: "nav.agents", route: "/agents" }] } }),
+      "POST /guides?lenient=true": () => ({ status: 201, json: { id: "g9", name: "Start", steps: [], can_edit: true } }),
+    });
     renderApp(<GuidePage />, { route: "/guides/new" });
-    const save = screen.getByRole("button", { name: "Zapisz" });
+    // bez nazwy nie da się zapisać
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Nazwa przewodnika jest wymagana, a nie jest wpisana.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zapisz mimo to" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Wróć do edycji" }));
     await userEvent.type(screen.getByLabelText(/^Nazwa/), "Start");
-    expect(save).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" }));
     await userEvent.type(screen.getByLabelText(/^Tytuł kroku/), "Zapytaj");
-    // krok rozmowy bez agenta
-    expect(save).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Wybierz agenta" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("krok 1: agent")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz mimo to" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/guides?lenient=true")).toBe(true));
   });
 
   it("schemat: „+” wstawia krok między bloczkami, a strzałki zmieniają kolejność", async () => {

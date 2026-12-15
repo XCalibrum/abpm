@@ -54,6 +54,6 @@ async def test_group_rejects_unknown_member(client):
 
 async def test_user_picker_resolves_ids(client):
     a = await _user(client, "celina")
-    picked = await client.get("/api/sharing/users", params={"ids": a, "include_self": "true"})
+    picked = await client.get("/api/sharing/people", params={"ids": a, "limit": 200})
     assert [u["id"] for u in picked.json()["items"]] == [a]
     assert (await client.get("/api/sharing/users", params={"ids": "nie-ma"})).json()["total"] == 0

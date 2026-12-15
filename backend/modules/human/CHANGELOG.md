@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## Przydział zadań — 2026-12-15
+- `assignees` zadania (osoby i grupy użytkowników, `only`), widoczność przez dostęp do procesu (`RUN_ACCESS`); migracja `0082`.
+
 ## 0.12.0 — 2026-12-14
 - GET /api/tasks: parametr `order` (`newest`, `oldest`) i nazwa procesu `process_name` (dostawca `RUN_NAMES`).
 

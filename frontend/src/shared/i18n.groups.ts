@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/** Teksty grup użytkowników i przydziału zadań. PL i EN mają ten sam zestaw kluczy, dołącza je `shared/i18n.ts`. */
+
+export const GROUPS_PL: Record<string, string> = {
+  "nav.groups": "Grupy",
+  "group.new": "Nowa grupa",
+  "group.search": "Szukaj grupy",
+  "group.name": "Nazwa grupy",
+  "group.description": "Opis",
+  "group.members": "Członkowie",
+  "group.add_members": "Dodaj osoby",
+  "group.members_count": "Osób: {count}",
+  "group.delete_title": "Usunąć grupę?",
+  "group.delete_confirm": "Grupa „{name}” zostanie usunięta. Zadania przypisane tylko jej przestaną być widoczne dla jej członków.",
+  "empty.groups": "Nie ma jeszcze żadnych grup.",
+  "empty.people": "Nie ma jeszcze żadnych użytkowników.",
+  "task.assignees": "Kto widzi zadanie",
+  "task.assignees_hint": "Zadanie widzą osoby z dostępem do procesu. Tu dodasz osoby i grupy, które mają je widzieć dodatkowo, także bez dostępu do procesu.",
+  "task.assignees_users": "Osoby",
+  "task.assignees_groups": "Grupy",
+  "task.assignees_add_user": "Dodaj osoby",
+  "task.assignees_add_group": "Dodaj grupy",
+  "task.assignees_only": "Tylko wskazani",
+  "task.assignees_only_hint": "Zadanie widzą wyłącznie wskazane osoby i grupy oraz administrator, pozostałe osoby z dostępem do procesu nie.",
+};
+
+export const GROUPS_EN: Record<string, string> = {
+  "nav.groups": "Groups",
+  "group.new": "New group",
+  "group.search": "Search group",
+  "group.name": "Group name",
+  "group.description": "Description",
+  "group.members": "Members",
+  "group.add_members": "Add people",
+  "group.members_count": "People: {count}",
+  "group.delete_title": "Delete the group?",
+  "group.delete_confirm": "The group \"{name}\" will be deleted. Tasks assigned only to it will no longer be visible to its members.",
+  "empty.groups": "There are no groups yet.",
+  "empty.people": "There are no users yet.",
+  "task.assignees": "Who sees the task",
+  "task.assignees_hint": "People with access to the process see the task. Here you can add people and groups who should also see it, even without access to the process.",
+  "task.assignees_users": "People",
+  "task.assignees_groups": "Groups",
+  "task.assignees_add_user": "Add people",
+  "task.assignees_add_group": "Add groups",
+  "task.assignees_only": "Only the chosen ones",
+  "task.assignees_only_hint": "Only the chosen people and groups and the administrator see the task. Other people with access to the process do not.",
+};

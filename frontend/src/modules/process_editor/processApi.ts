@@ -26,6 +26,15 @@ export interface Pool {
   error?: boolean;
 }
 
+/** Komu przydzielić zadanie człowieka z kroku (`only` = tylko wskazanym, bez reszty osób z dostępem do procesu). */
+export interface Assignees {
+  user_ids: string[];
+  group_ids: string[];
+  only: boolean;
+}
+
+export const NO_ASSIGNEES: Assignees = { user_ids: [], group_ids: [], only: false };
+
 export interface Step {
   id: string;
   pool: string;
@@ -42,6 +51,8 @@ export interface Step {
   wait_minutes?: number;
   /** podgląd i akceptacja: czy można odrzucić (domyślnie tak; nie = jeden przycisk „Dalej”) */
   allow_reject?: boolean;
+  /** zadanie manualne i podgląd: komu przydzielić zadanie poza osobami z dostępem do procesu */
+  assignees?: Assignees;
   /** zadanie manualne: formularz, który wypełnia człowiek (`instructions` = jego polecenie) */
   form?: Form;
   /** podproces: uruchamiany proces (`instructions` = opis wejścia dla niego) */

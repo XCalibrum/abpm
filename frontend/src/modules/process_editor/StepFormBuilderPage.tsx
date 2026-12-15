@@ -10,7 +10,8 @@ import type { AgentSummary } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
-import { removeStep, setAssistant, updateStep, type ProcessDetail, type Step } from "./processApi";
+import { AssigneesField } from "./AssigneesField";
+import { NO_ASSIGNEES, removeStep, setAssistant, updateStep, type Assignees, type ProcessDetail, type Step } from "./processApi";
 import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
@@ -44,6 +45,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const [title, setTitle] = useState(step.title);
   const [instructions, setInstructions] = useState(step.instructions);
   const [allowReject, setAllowReject] = useState(step.allow_reject !== false);
+  const [assignees, setAssignees] = useState<Assignees>({ ...NO_ASSIGNEES, ...step.assignees });
   const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
   const [deleting, setDeleting] = useState(false);
   const pool = process.spec.pools.find((p) => p.id === step.pool);
@@ -101,6 +103,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       form: cleanForm(form, savedKeys),
       ...(step.kind === "manual" ? { instructions } : {}),
       ...(step.kind === "review" ? { allow_reject: canReject } : {}),
+      ...(manual || step.kind === "review" ? { assignees: assignees.user_ids.length || assignees.group_ids.length ? assignees : NO_ASSIGNEES } : {}),
     };
     const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
     // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
@@ -173,6 +176,11 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
           </div>
         )}
       </Card>
+      {(manual || step.kind === "review") && (
+        <Card>
+          <AssigneesField value={assignees} onChange={setAssignees} />
+        </Card>
+      )}
       {step.kind === "publish" && <PublishFields spec={process.spec} step={step} draft={publishDraft} setDraft={setPublishDraft} />}
       <FormBuilder form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />
       <TemplatePicker open={library} onOpenChange={setLibrary} onPick={(item) => void insert(item.id)} />

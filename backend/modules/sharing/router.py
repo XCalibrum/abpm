@@ -28,21 +28,34 @@ class UsersIn(BaseModel):
 @router.get("/users")
 async def users(
     q: str = "",
-    limit: int = Query(default=10, ge=1, le=50),
+    limit: int = Query(default=10, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    include_self: bool = False,
     ids: str | None = Query(default=None, max_length=2000),
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     wanted = [i for i in (ids or "").split(",") if i] if ids is not None else None
-    return await service.find_users(s, p, q, limit, offset, include_self=include_self, ids=wanted)
+    return await service.find_users(s, p, q, limit, offset, ids=wanted)
+
+
+@router.get("/people")
+async def find_people(
+    q: str = "",
+    limit: int = Query(default=10, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    ids: str | None = Query(default=None, max_length=2000),
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Jak ``/users``, ale z własnym kontem: wybór osób do przydziału zadania albo do grupy."""
+    wanted = [i for i in ids.split(",") if i] if ids is not None else None
+    return await service.find_users(s, p, q, limit, offset, include_self=True, ids=wanted)
 
 
 @router.get("/groups")
 async def find_groups(
     q: str = "",
-    limit: int = Query(default=10, ge=1, le=50),
+    limit: int = Query(default=10, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     ids: str | None = Query(default=None, max_length=2000),
     _: Principal = Depends(current_user),

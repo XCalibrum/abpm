@@ -1,5 +1,8 @@
 # CHANGELOG — F23 sharing
 
+## Niewydane
+- `AccessSummary` (sekcja „Dostęp do elementów” w szczegółach użytkownika): `KindPicker` w trybie tylko do odczytu, zakładki rodzajów, szukanie, strony i powód dostępu przy elemencie.
+
 ## 0.2.0 (2026-12-15)
 - Kreator paczki: przy wybranym elemencie ikona „Dołącz komentarze” (domyślnie wyłączona). Szczegóły paczki i podgląd importu pokazują liczbę komentarzy.
 

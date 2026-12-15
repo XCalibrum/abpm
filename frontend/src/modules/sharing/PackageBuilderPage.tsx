@@ -180,7 +180,26 @@ export function PackageBuilderPage() {
 }
 
 /** Elementy jednego rodzaju: szukanie po nazwie i strony po stronie serwera, zaznaczanie z pamięcią między rodzajami. */
-export function KindPicker({ kind, picked, onToggle }: { kind: SharingKind; picked: Map<string, PickItem>; onToggle: (item: PickItem) => void }) {
+export function KindPicker({
+  kind,
+  picked,
+  onToggle,
+  readOnly = false,
+  urlFor,
+  meta,
+  emptyText,
+}: {
+  kind: string;
+  picked?: Map<string, PickItem>;
+  onToggle?: (item: PickItem) => void;
+  /** tylko oglądanie: bez pól wyboru, ta sama lista z szukaniem i stronami */
+  readOnly?: boolean;
+  /** własne źródło listy (domyślnie `/transfer/items`) */
+  urlFor?: (kind: string, q: string, limit: number, offset: number) => string;
+  /** dopisek po prawej stronie wiersza */
+  meta?: (item: PickItem) => React.ReactNode;
+  emptyText?: string;
+}) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -190,7 +209,10 @@ export function KindPicker({ kind, picked, onToggle }: { kind: SharingKind; pick
   useEffect(() => {
     const ctrl = new AbortController();
     const id = window.setTimeout(() => {
-      api<{ items: PickItem[]; total: number }>(`/transfer/items?kind=${kind}&q=${encodeURIComponent(query.trim())}&limit=${PAGE_SIZE}&offset=${(page - 1) * PAGE_SIZE}`, { signal: ctrl.signal }).then(
+      const q = query.trim();
+      const offset = (page - 1) * PAGE_SIZE;
+      const url = urlFor ? urlFor(kind, q, PAGE_SIZE, offset) : `/transfer/items?kind=${kind}&q=${encodeURIComponent(q)}&limit=${PAGE_SIZE}&offset=${offset}`;
+      api<{ items: PickItem[]; total: number }>(url, { signal: ctrl.signal }).then(
         (r) => {
           setData(r);
           setError(null);
@@ -202,30 +224,43 @@ export function KindPicker({ kind, picked, onToggle }: { kind: SharingKind; pick
       window.clearTimeout(id);
       ctrl.abort();
     };
-  }, [kind, query, page]);
+  }, [kind, query, page, urlFor]);
 
-  const allHere = !!data && data.items.length > 0 && data.items.every((i) => picked.has(keyOf(i)));
-  const toggleAll = () => data?.items.forEach((i) => (allHere ? picked.has(keyOf(i)) : !picked.has(keyOf(i))) && onToggle(i));
+  const chosen = picked ?? new Map<string, PickItem>();
+  const toggle = onToggle ?? (() => undefined);
+  const allHere = !!data && data.items.length > 0 && data.items.every((i) => chosen.has(keyOf(i)));
+  const toggleAll = () => data?.items.forEach((i) => (allHere ? chosen.has(keyOf(i)) : !chosen.has(keyOf(i))) && toggle(i));
 
   return (
     <div className="space-y-2">
       <FilterBar search={query} onSearch={(q) => { setQuery(q); setPage(1); }} searchLabel={t("sharing.search_items")} label={t("filters.title")} active={[]} />
       {error && <Alert>{error}</Alert>}
-      {data && data.items.length === 0 && <p className="py-3 text-sm text-muted">{t("sharing.builder.none_of_kind")}</p>}
+      {data && data.items.length === 0 && <p className="py-3 text-sm text-muted">{emptyText ?? t("sharing.builder.none_of_kind")}</p>}
       {data && data.items.length > 0 && (
         <>
-          <label className="flex items-center gap-2 px-1 text-xs text-muted">
-            <input type="checkbox" checked={allHere} onChange={toggleAll} />
-            {t("sharing.builder.all_here")}
-          </label>
+          {!readOnly && (
+            <label className="flex items-center gap-2 px-1 text-xs text-muted">
+              <input type="checkbox" checked={allHere} onChange={toggleAll} />
+              {t("sharing.builder.all_here")}
+            </label>
+          )}
           <ul className="divide-y divide-border rounded-md border border-border">
             {data.items.map((it) => {
-              const on = picked.has(keyOf(it));
+              if (readOnly) {
+                return (
+                  <li key={it.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                    {meta?.(it)}
+                  </li>
+                );
+              }
+              const on = chosen.has(keyOf(it));
               return (
                 <li key={it.id}>
                   <label className={cn("flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-raised", on && "bg-accent/5")}>
-                    <input type="checkbox" checked={on} onChange={() => onToggle(it)} />
+                    <input type="checkbox" checked={on} onChange={() => toggle(it)} />
                     <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                    {meta?.(it)}
                   </label>
                 </li>
               );

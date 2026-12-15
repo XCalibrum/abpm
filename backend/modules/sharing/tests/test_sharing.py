@@ -195,3 +195,38 @@ async def test_group_share_gives_access_to_current_members_with_dependencies(
         f"/api/sharing/skill/{skill['id']}/groups", headers=ola, json={"group_ids": []}
     )
     assert (await client.get(path, headers=ewa)).status_code == 404
+
+
+async def test_access_summary_lists_reasons_with_pages(client, container, users):
+    ola, _jan, _ewa, ids = users
+    know, skill = await _chain(client, ola)
+    async with container.db.sessionmaker() as s:
+        admin = await identity.service.create_user(s, "szef", "Szef", ["administrator"])
+        await sessions.set_password(s, admin, PASSWORD)
+        group = await identity.groups.create(s, "Zespół", user_ids=[ids["jan"]])
+        await s.commit()
+        gid = group.id
+    r = await client.post("/api/auth/login", json={"username": "szef", "password": PASSWORD})
+    boss = {"Authorization": f"Bearer {r.json()['token']}"}
+    client.cookies.clear()
+    await client.put(
+        f"/api/sharing/skill/{skill['id']}/groups", headers=ola, json={"group_ids": [gid]}
+    )
+    base = "/api/sharing/access/knowledge"
+
+    got = await client.get(base, headers=boss, params={"user_id": ids["jan"]})
+    assert got.status_code == 200, got.text
+    assert got.json()["total"] == 1
+    item = got.json()["items"][0]
+    assert item["id"] == know["id"] and item["via"] == ["group"] and item["groups"] == ["Zespół"]
+
+    owner = await client.get(base, headers=boss, params={"user_id": ids["ola"]})
+    assert owner.json()["items"][0]["via"] == ["owner"]
+    none = await client.get(base, headers=boss, params={"user_id": ids["ewa"]})
+    assert none.json() == {"items": [], "total": 0}
+    miss = await client.get(base, headers=boss, params={"user_id": ids["ola"], "q": "zzz"})
+    assert miss.json()["total"] == 0
+    assert (await client.get(base, headers=ola, params={"user_id": ids["jan"]})).status_code == 403
+    assert (
+        await client.get("/api/sharing/access/nic", headers=boss, params={"user_id": ids["jan"]})
+    ).status_code == 404

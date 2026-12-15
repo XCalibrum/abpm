@@ -29,8 +29,10 @@ from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.session import SESSION_TOOL
 from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
 from modules.builder.visibility import (
+    ACCESS_TOOL,
     SHARE_USERS_TOOL,
     VISIBILITY_TOOL,
+    access_tool,
     share_users_tool,
     visibility_tool,
 )
@@ -73,7 +75,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     "objects": OBJECT_TOOLS,
     "pages": PAGE_TOOLS,
     "guides": GUIDE_TOOLS,
-    "packages": PACKAGE_TOOLS,
+    "packages": (*PACKAGE_TOOLS, ACCESS_TOOL),
 }
 
 
@@ -159,6 +161,7 @@ def builtins(
         **comment_tools(sessionmaker),
         VISIBILITY_TOOL: visibility_tool(sessionmaker),
         SHARE_USERS_TOOL: share_users_tool(sessionmaker),
+        ACCESS_TOOL: access_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

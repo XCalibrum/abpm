@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## Niewydane
+- Narzędzie `builder_user_access` (zakres `packages`, wymaga zarządzania użytkownikami): do czego użytkownik ma dostęp i dlaczego, ze stronami i szukaniem.
+
 ## 0.52.0 — 2026-12-15
 - Narzędzia `builder_list_comments` i `builder_add_comment` (komentarze elementów, moduł `comments`): w każdym zakresie budowania, dodają komentarz w imieniu użytkownika.
 

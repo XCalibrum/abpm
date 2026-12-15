@@ -105,6 +105,15 @@ export const SHARING_PL: Record<string, string> = {
   "access.kind.credential": "poświadczenie",
   "access.kind.form_template": "szablon formularza",
   "access.kind.guide": "przewodnik",
+  "user.access": "Dostęp do elementów",
+  "user.access.admin": "Administrator ma dostęp do wszystkiego. Poniżej elementy, które ma jako właściciel albo przez udostępnienie.",
+  "user.access.public": "Pokaż też publiczne",
+  "user.access.none": "Brak elementów z dostępem.",
+  "user.access.kinds": "Rodzaje elementów",
+  "access.via.owner": "Właściciel",
+  "access.via.direct": "Wprost",
+  "access.via.group": "Grupa: {names}",
+  "access.via.public": "Publiczny",
 };
 
 export const SHARING_EN: Record<string, string> = {
@@ -211,4 +220,13 @@ export const SHARING_EN: Record<string, string> = {
   "access.kind.credential": "credential",
   "access.kind.form_template": "form template",
   "access.kind.guide": "guide",
+  "user.access": "Access to items",
+  "user.access.admin": "An administrator can reach everything. Below are the items they own or were shared with.",
+  "user.access.public": "Include public items",
+  "user.access.none": "No items with access.",
+  "user.access.kinds": "Item kinds",
+  "access.via.owner": "Owner",
+  "access.via.direct": "Directly",
+  "access.via.group": "Group: {names}",
+  "access.via.public": "Public",
 };

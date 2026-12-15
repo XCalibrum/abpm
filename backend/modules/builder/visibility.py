@@ -15,6 +15,8 @@ from modules.builder.helpers import actor_for, audit_write, ensure_quota, explai
 
 VISIBILITY_TOOL = "builder_set_visibility"
 SHARE_USERS_TOOL = "builder_share_with_users"
+ACCESS_TOOL = "builder_user_access"
+MAX_LIMIT = 50
 
 _P = identity.Permission
 #: rodzaj → (model, uprawnienie do jego zmiany)
@@ -134,4 +136,55 @@ def share_users_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gate
             "required": ["kind", "id", "usernames"],
         },
         handler=share_with_users,
+    )
+
+
+def access_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gateway.BuiltinTool:
+    async def user_access(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        kind, username = str(args.get("kind") or ""), str(args.get("username") or "")
+        if kind not in sharing.KINDS or not username:
+            raise DomainError(
+                "builder.bad_args",
+                f"Podaj kind ({', '.join(sharing.KINDS)}) i username (login użytkownika).",
+            )
+        limit = min(max(int(args.get("limit") or 20), 1), MAX_LIMIT)
+        offset = max(int(args.get("offset") or 0), 0)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, identity.Permission.USER_MANAGE)
+            user_id = await s.scalar(
+                select(identity.User.id).where(identity.User.username == username)
+            )
+            if user_id is None:
+                raise DomainError("builder.not_found", f"Nie ma użytkownika {username}.")
+            return await sharing.access_of(
+                s,
+                user_id,
+                kind,
+                str(args.get("q") or ""),
+                limit,
+                offset,
+                include_public=bool(args.get("include_public")),
+            )
+
+    return mcp_gateway.BuiltinTool(
+        name=ACCESS_TOOL,
+        description=(
+            "Podsumowanie dostępu użytkownika do elementów jednego rodzaju: właściciel, wskazany wprost albo przez "
+            "grupę (z nazwami grup). Domyślnie bez elementów publicznych (include_public je dodaje). Wynik jest "
+            "stronicowany (limit do 50, offset) i można szukać po nazwie (q). Wymaga uprawnienia do zarządzania "
+            "użytkownikami."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "username": {"type": "string"},
+                "kind": {"type": "string", "enum": list(sharing.KINDS)},
+                "q": {"type": "string"},
+                "limit": {"type": "integer"},
+                "offset": {"type": "integer"},
+                "include_public": {"type": "boolean"},
+            },
+            "required": ["username", "kind"],
+        },
+        handler=user_access,
     )

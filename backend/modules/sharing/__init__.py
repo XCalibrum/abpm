@@ -3,6 +3,7 @@
 
 from modules.sharing.service import (
     KINDS,
+    access_of,
     details,
     ensure_view,
     find_users,
@@ -10,4 +11,12 @@ from modules.sharing.service import (
     set_visibility,
 )
 
-__all__ = ["KINDS", "details", "ensure_view", "find_users", "set_users", "set_visibility"]
+__all__ = [
+    "KINDS",
+    "access_of",
+    "details",
+    "ensure_view",
+    "find_users",
+    "set_users",
+    "set_visibility",
+]

@@ -26,7 +26,15 @@ from modules import (
     transfer,
     triggers,
 )
-from modules.identity import Principal, ResourceGroupShare, ResourceShare, User, UserGroup, access
+from modules.identity import (
+    Principal,
+    ResourceGroupShare,
+    ResourceShare,
+    User,
+    UserGroup,
+    UserGroupMember,
+    access,
+)
 
 #: rodzaj → (model, kolumna z nazwą, etykieta do komunikatów)
 _MODELS: dict[str, tuple[Any, str, str]] = {
@@ -317,9 +325,91 @@ async def find_users(
     }
 
 
+async def access_of(
+    s: AsyncSession,
+    user_id: str,
+    kind: str,
+    q: str,
+    limit: int,
+    offset: int,
+    *,
+    include_public: bool = False,
+) -> dict[str, Any]:
+    """Elementy jednego rodzaju, do których użytkownik ma dostęp, z powodem: właściciel, wskazany wprost albo przez
+    grupę (z nazwami grup). Elementy publiczne widzą wszyscy, więc są pomijane, chyba że ``include_public``.
+    Strony i szukanie po stronie serwera, bo instancji danego rodzaju może być bardzo dużo."""
+    if kind not in _MODELS:
+        raise NotFound("rodzaj elementu", kind)
+    if await s.get(User, user_id) is None:
+        raise NotFound("użytkownik", user_id)
+    model, column, _ = _MODELS[kind]
+    name_col = getattr(model, column)
+    group_ids = select(UserGroupMember.group_id).where(UserGroupMember.user_id == user_id)
+    direct = select(ResourceShare.resource_id).where(ResourceShare.user_id == user_id)
+    via_group = select(ResourceGroupShare.resource_id).where(
+        ResourceGroupShare.group_id.in_(group_ids)
+    )
+    reasons: list[ColumnElement[bool]] = [
+        model.owner_id == user_id,
+        model.id.in_(direct),
+        model.id.in_(via_group),
+    ]
+    if include_public:
+        reasons.append(model.visibility == "public")
+    where: list[ColumnElement[bool]] = [or_(*reasons)]
+    if q.strip():
+        where.append(func.lower(name_col).contains(q.strip().lower(), autoescape=True))
+    total = await s.scalar(select(func.count()).select_from(model).where(*where)) or 0
+    rows = list(
+        await s.scalars(
+            select(model).where(*where).order_by(func.lower(name_col)).limit(limit).offset(offset)
+        )
+    )
+    ids = [r.id for r in rows]
+    direct_ids = set(
+        await s.scalars(
+            select(ResourceShare.resource_id).where(
+                ResourceShare.user_id == user_id, ResourceShare.resource_id.in_(ids)
+            )
+        )
+    )
+    group_names: dict[str, list[str]] = {}
+    pairs = await s.execute(
+        select(ResourceGroupShare.resource_id, UserGroup.name)
+        .join(UserGroup, UserGroup.id == ResourceGroupShare.group_id)
+        .where(ResourceGroupShare.resource_id.in_(ids), ResourceGroupShare.group_id.in_(group_ids))
+        .order_by(func.lower(UserGroup.name))
+    )
+    for rid, gname in pairs.all():
+        group_names.setdefault(rid, []).append(gname)
+    items = []
+    for r in rows:
+        via: list[str] = []
+        if r.owner_id == user_id:
+            via.append("owner")
+        if r.id in direct_ids:
+            via.append("direct")
+        if r.id in group_names:
+            via.append("group")
+        if r.visibility == "public" and not via:
+            via.append("public")
+        items.append(
+            {
+                "kind": kind,
+                "id": r.id,
+                "name": _name(kind, r),
+                "visibility": r.visibility,
+                "via": via,
+                "groups": group_names.get(r.id, []),
+            }
+        )
+    return {"items": items, "total": total}
+
+
 __all__ = [
     "KINDS",
     "MAX_USERS",
+    "access_of",
     "details",
     "find_users",
     "set_groups",

@@ -54,6 +54,9 @@ export interface PickItem {
   kind: SharingKind;
   id: string;
   name: string;
+  /** podsumowanie dostępu użytkownika: właściciel, wprost, grupa, publiczny */
+  via?: string[];
+  groups?: string[];
 }
 
 export interface Resolved {

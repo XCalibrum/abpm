@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session
-from modules.identity import Principal, groups
+from modules.identity import Permission, Principal, groups
 from modules.identity.deps import current_user
 from modules.sharing import service
 
@@ -68,6 +68,24 @@ async def find_groups(
     """Wybór grupy do przydziału zadania: z szukaniem i stronami (``ids`` = tylko wskazane, do pokazania nazw)."""
     wanted = [i for i in ids.split(",") if i] if ids is not None else None
     return await groups.find(s, q, limit, offset, wanted)
+
+
+@router.get("/access/{kind}")
+async def access_summary(
+    kind: str,
+    user_id: str = Query(max_length=64),
+    q: str = Query(default="", max_length=200),
+    limit: int = Query(default=10, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    include_public: bool = False,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Podsumowanie dostępu użytkownika do elementów jednego rodzaju (tylko dla zarządzających użytkownikami)."""
+    p.require(Permission.USER_MANAGE)
+    return await service.access_of(
+        s, user_id, kind, q, limit, offset, include_public=include_public
+    )
 
 
 @router.get("/{kind}/{item_id}")

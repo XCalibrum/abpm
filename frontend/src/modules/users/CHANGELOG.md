@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## Niewydane
+- Szczegóły użytkownika: zwijana sekcja „Dostęp do elementów” (komponent `AccessSummary` z modułu `sharing`).
+
 ## 0.4.1 (2026-12-15)
 - Użytkownicy i Grupy to jedna strona `/config/users` z zakładkami (`?tab=groups`). Grupa otwiera się pod `/config/users/groups/...`, stary `/config/groups` przekierowuje. W menu jedna pozycja „Użytkownicy i grupy”.
 

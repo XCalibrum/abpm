@@ -1,5 +1,8 @@
 # CHANGELOG: sharing
 
+## Niewydane
+- `GET /sharing/access/{rodzaj}?user_id=…` (uprawnienie do zarządzania użytkownikami): elementy jednego rodzaju, do których ma dostęp użytkownik, z powodem (właściciel, wprost, grupa z nazwami, opcjonalnie publiczny), z szukaniem i stronami.
+
 ## 0.1.0 — 2026-12-15
 - Dostęp wskazanych użytkowników do prywatnych zasobów (tabela `resource_shares`, migracja 0079, `Principal.shared_ids`). Widzi i używa, edytuje tylko właściciel albo administrator. Dotyczy agentów, skilli, wiedzy, procesów, usług, serwerów MCP, usług wyzwalających, poświadczeń i szablonów formularzy.
 - Publikacja zasobu dopiero po upublicznieniu jego zależności (`GET /sharing/{rodzaj}/{id}` zwraca poddrzewo prywatnych zależności od liści).

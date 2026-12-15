@@ -7,7 +7,7 @@ import json
 
 from modules import identity, mcp_gateway
 from modules.builder.tests.test_builder_resources import _call
-from modules.builder.visibility import SHARE_USERS_TOOL, VISIBILITY_TOOL
+from modules.builder.visibility import ACCESS_TOOL, SHARE_USERS_TOOL, VISIBILITY_TOOL
 
 
 async def _grant(container, client):
@@ -17,7 +17,7 @@ async def _grant(container, client):
         token = await mcp_gateway.issue(
             s,
             tools=[],
-            builtins=[VISIBILITY_TOOL, SHARE_USERS_TOOL],
+            builtins=[VISIBILITY_TOOL, SHARE_USERS_TOOL, ACCESS_TOOL],
             run_id="run-sh",
             agent_id="agent-sh",
             user_id=uid,
@@ -61,3 +61,25 @@ async def test_publish_blocked_by_private_dependency_and_share_with_user(client,
             client, h, VISIBILITY_TOOL, kind=kind, id=item["id"], visibility="public"
         )
         assert not err, text
+
+
+async def test_user_access_tool_lists_shared_items(client, container):
+    h = await _grant(container, client)
+    know = (
+        await client.post(
+            "/api/knowledge", json={"kind": "text", "title": "Regulamin", "value": "x"}
+        )
+    ).json()
+    async with container.db.sessionmaker() as s:
+        await identity.service.create_user(s, "ewa", "Ewa", ["configurator"])
+        await s.commit()
+    err, text = await _call(
+        client, h, SHARE_USERS_TOOL, kind="knowledge", id=know["id"], usernames=["ewa"]
+    )
+    assert not err, text
+    err, text = await _call(client, h, ACCESS_TOOL, username="ewa", kind="knowledge")
+    assert not err, text
+    body = json.loads(text)
+    assert body["total"] == 1 and body["items"][0]["via"] == ["direct"]
+    err, text = await _call(client, h, ACCESS_TOOL, username="nikt", kind="knowledge")
+    assert err and "nikt" in text

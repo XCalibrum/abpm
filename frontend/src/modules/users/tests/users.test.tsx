@@ -170,4 +170,18 @@ describe("Nawigacja Wstecz", () => {
     // po Anuluj bylo „replace”, więc Wstecz opuszcza listę (tu: początek historii testu), a nie wraca do formularza
     expect(screen.getByTestId("path")).not.toHaveTextContent("/config/users/new");
   });
+
+  it("sekcja dostępu pokazuje elementy z powodem dostępu, szukaniem i stronami", async () => {
+    const calls = api({
+      "GET /sharing/access/agent": () => ({ json: { items: [{ kind: "agent", id: "a1", name: "Analityk", visibility: "private", via: ["group"], groups: ["Zespół"] }], total: 30 } }),
+    });
+    renderApp(<App />, { route: "/config/users/u2" });
+    expect(await screen.findByText("Analityk")).toBeInTheDocument();
+    expect(screen.getByText("Grupa: Zespół")).toBeInTheDocument();
+    const url = calls.find((c) => c.path.startsWith("/sharing/access/agent"))?.path ?? "";
+    expect(url).toContain("user_id=u2");
+    expect(url).toContain("include_public=false");
+    expect(screen.queryByRole("checkbox", { name: /Analityk/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /następn/i })).toBeInTheDocument();
+  });
 });

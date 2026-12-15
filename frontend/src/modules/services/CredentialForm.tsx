@@ -42,6 +42,7 @@ export function CredentialForm({
   originalKind,
   browserLogin = false,
   manual = false,
+  needsLogin = false,
 }: {
   draft: CredentialDraft;
   onChange: (next: CredentialDraft) => void;
@@ -54,12 +55,14 @@ export function CredentialForm({
   browserLogin?: boolean;
   /** serwer wymaga danych klienta albo adresów wpisanych ręcznie */
   manual?: boolean;
+  /** zapisane logowanie bez sekretu (z paczki): w formularzu są też dane klienta aplikacji */
+  needsLogin?: boolean;
 }) {
   const t = useT();
   const keepSecret = editing && (originalKind === undefined || originalKind === draft.kind);
   const set = (key: string, value: string) => onChange({ ...draft, values: { ...draft.values, [key]: value } });
   const browser = draft.kind === "oauth2_browser";
-  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? BROWSER_EDIT : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
+  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? [...BROWSER_EDIT, ...(needsLogin ? BROWSER_MANUAL.slice(0, 2).map((f) => ({ ...f, optional: false })) : [])] : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
   // zapisanego logowania nie zamienia się w inny rodzaj ani odwrotnie
   const kinds = KIND_ORDER.filter((k) => k !== "oauth2_browser" || (browserLogin && !editing));
   const field = (f: (typeof fields)[number]) =>

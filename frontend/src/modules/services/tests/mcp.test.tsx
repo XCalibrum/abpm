@@ -132,7 +132,7 @@ describe("MCP", () => {
       }),
     });
     renderApp(<App />, { route: "/config/mcp/m1" });
-    const related = await screen.findByRole("region", { name: "Używają" });
+    const related = await screen.findByRole("region", { name: "Używane przez" });
     expect(within(related).getByRole("link", { name: "Bezpośredni" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nazwa/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

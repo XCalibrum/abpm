@@ -2,7 +2,7 @@
 import { KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, InputField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -77,9 +77,9 @@ export function CredentialFormPage() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [manual, setManual] = useState(false);
-  const [client, setClient] = useState({ id: "", secret: "" });
   const oauth = params.get("oauth");
   const browser = draft.kind === "oauth2_browser";
+  const needsLogin = editing && browser && original !== null && !original.has_secret;
   const login = async (path: string, body: Record<string, unknown>) => {
     const started = await api<{ authorize_url: string }>(path, { method: "POST", body: { origin: window.location.origin, ...body } });
     leaveTo(started.authorize_url);
@@ -123,6 +123,10 @@ export function CredentialFormPage() {
         const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
         if (browser) {
           await saveBrowserMeta(original);
+          if (needsLogin) {
+            await login(`/credentials/${original.id}/oauth/start`, { client_id: (draft.values.client_id ?? "").trim(), client_secret: (draft.values.client_secret ?? "").trim() });
+            return;
+          }
         } else if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
           await api(`/credentials/${original.id}/secret`, { method: "PUT", body: { secret, meta, kind: draft.kind } });
         }
@@ -152,7 +156,7 @@ export function CredentialFormPage() {
     if (!original) return;
     try {
       await saveBrowserMeta(original);
-      await login(`/credentials/${original.id}/oauth/start`, original.has_secret ? {} : { client_id: client.id, client_secret: client.secret });
+      await login(`/credentials/${original.id}/oauth/start`, {});
     } catch (e) {
       setErrors([humanMessage(e)]);
     }
@@ -168,7 +172,7 @@ export function CredentialFormPage() {
       onSubmit={submit}
       busy={busy}
       errors={errors}
-      submitLabel={!editing && browser ? t("cred.oauth.connect") : undefined}
+      submitLabel={(!editing || needsLogin) && browser ? t("cred.oauth.connect") : undefined}
       extraActions={
         original && (
           <>
@@ -182,16 +186,10 @@ export function CredentialFormPage() {
     >
       {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
       {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
-      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} />}
-      {original?.kind === "oauth2_browser" && (
+      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} needsLogin={needsLogin} />}
+      {original?.kind === "oauth2_browser" && original.has_secret && (
         <div className="flex flex-col items-start gap-2">
-          {!original.has_secret && (
-            <>
-              <InputField label={t("cred.field.client_id")} value={client.id} onChange={(v) => setClient({ ...client, id: v })} />
-              <InputField label={t("cred.field.client_secret")} type="password" value={client.secret} onChange={(v) => setClient({ ...client, secret: v })} />
-            </>
-          )}
-          <Button onClick={() => void reconnect()}>{original.has_secret ? t("cred.oauth.reconnect") : t("cred.oauth.connect")}</Button>
+          <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
         </div>
       )}
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}

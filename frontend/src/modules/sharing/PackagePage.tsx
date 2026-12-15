@@ -2,7 +2,7 @@
 import { Download, Link2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, Page } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, Page, RichTextView } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { BASE, KINDS, KIND_META, downloadUrl, type PackageSummary } from "./sharingApi";
@@ -57,7 +57,7 @@ export function PackagePage() {
       {pkg && (
         <>
           <Card title={t("sharing.builder.about")}>
-            {pkg.description && <p className="mb-2 text-sm">{pkg.description}</p>}
+            {pkg.description && <div className="mb-2"><RichTextView value={pkg.description} /></div>}
             <p className="text-sm text-muted">{`${t("sharing.items_count", { count: pkg.items.length })} · ${new Date(pkg.created_at).toLocaleString()}`}</p>
           </Card>
           {KINDS.filter((k) => pkg.items.some((i) => i.kind === k)).map((k) => {

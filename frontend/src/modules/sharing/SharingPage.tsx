@@ -78,7 +78,7 @@ function PackageList() {
               to={`${BASE}/${p.id}`}
               mark={<TileIcon icon={Package} />}
               title={p.name}
-              subtitle={p.description}
+              subtitle={p.description.split("\n").find((l) => l.trim()) ?? ""}
               meta={[t("sharing.items_count", { count: p.items.length }), new Date(p.created_at).toLocaleDateString()]}
               action={
                 <a href={downloadUrl(p.id)} download className="inline-flex items-center rounded-md p-1.5 text-muted hover:bg-raised hover:text-text" aria-label={`${t("sharing.download")}: ${p.name}`} title={t("sharing.download")}>

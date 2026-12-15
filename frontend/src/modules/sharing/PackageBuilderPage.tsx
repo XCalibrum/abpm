@@ -2,7 +2,7 @@
 import { Link2, PackagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, Switch, Tabs, TextArea, TextField, type TabItem } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -108,7 +108,7 @@ export function PackageBuilderPage() {
       <Card title={t("sharing.builder.about")}>
         <div className="space-y-3">
           <TextField label={t("sharing.field.name")} value={name} onCommit={setName} />
-          <TextField label={t("sharing.field.description")} value={description} onCommit={setDescription} />
+          <TextArea label={t("sharing.field.description")} value={description} onChange={setDescription} rows={3} />
         </div>
       </Card>
       {kinds.length === 0 ? (

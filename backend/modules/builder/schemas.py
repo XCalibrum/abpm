@@ -90,6 +90,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         '"options": [{"label": "Wysoki"}, {"label": "Niski"}]}. Źródło wartości: manual, step, const, system albo ai=true '
         "z prompt (wskazówka do 1000 znaków). W formularzu read_only=true każde pole musi mieć źródło "
         "(step, input, const, system albo ai=true), bo człowiek niczego nie wpisze. Pole manual to problem walidacji.",
+        "grafika": "Element type=image (Grafika) pokazuje zdjęcie z biblioteki: image_id (id z builder_add_image albo builder_list_images), crop {x, y, w, h} jako ułamki oryginału od 0 do 1 (np. {\"x\": 0.25, \"y\": 0.25, \"w\": 0.25, \"h\": 0.25} to środkowa ćwiartka, bez crop całe zdjęcie), width w px (0 = pełna szerokość), label to opis alternatywny. Nie przyjmuje wartości.",
         "ai_mode": "Pole z ai=true ma tryb ai_mode: pick (AI wybiera źródło z procesu) albo generate (AI tworzy dane według prompt, dla stałych danych i tabel).",
         "uwaga": "Formularz trafia do kroku „review” (Podgląd) z allow_reject=false. "
         "Człowiek zobaczy go w Zadaniach, a po zatwierdzeniu w Wynikach zadań.",

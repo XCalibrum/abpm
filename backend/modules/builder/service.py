@@ -16,6 +16,7 @@ from modules.builder.delete import DELETE_TOOLS, delete_tools
 from modules.builder.form_templates import FORM_TEMPLATE_TOOLS, form_template_tools
 from modules.builder.guard import guard_tools, session_tool
 from modules.builder.icons import ICON_TOOL, icon_tool
+from modules.builder.images import IMAGE_TOOLS, image_tools
 from modules.builder.mcp_servers import MCP_TOOLS, mcp_tools
 from modules.builder.objects import OBJECT_TOOLS, object_tools
 from modules.builder.pages import PAGE_TOOLS, page_tools
@@ -88,7 +89,7 @@ def tools_for(spec: ResolvedAgentSpec) -> list[str]:
     """Narzędzia Budowniczego agenta: bez zakresu — żadnych; z zakresem — schematy + narzędzia zakresu."""
     if not spec.builder:
         return []
-    out = [SCHEMA_TOOL, ICON_TOOL, ABOUT_TOOL]
+    out = [SCHEMA_TOOL, ICON_TOOL, *IMAGE_TOOLS, ABOUT_TOOL]
     for scope in spec.builder:
         out += SCOPE_TOOLS.get(scope, ())
     if is_guide(spec):
@@ -139,6 +140,7 @@ def builtins(
         **mcp_tools(sessionmaker, gateway),
         SESSION_TOOL: session_tool(sessionmaker),
         ICON_TOOL: icon_tool(sessionmaker),
+        **image_tools(sessionmaker),
         VISIBILITY_TOOL: visibility_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,

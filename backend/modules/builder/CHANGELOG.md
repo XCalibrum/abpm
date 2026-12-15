@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.49.0 — 2026-12-15
+- `builder_add_image` (zdjęcie do biblioteki z pliku) i `builder_list_images` w każdym zakresie. Schemat `form` opisuje element `image` (`image_id`, `crop`, `width`).
+
 ## 0.48.0 — 2026-12-15
 - `builder_create_trigger`: rodzaj `form` (formularz publiczny uruchamiający proces, `event_name` niepotrzebne).
 

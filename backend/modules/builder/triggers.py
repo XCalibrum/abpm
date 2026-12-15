@@ -276,7 +276,7 @@ def trigger_tools(
                 "kind form wystawia formularz pod adresem /public/form/{token} z ekranu usługi, bez logowania albo z "
                 "logowaniem, a po zatwierdzeniu uruchamia wskazany opublikowany proces (event_name niepotrzebne): "
                 "config {form: {sections: [{title, fields: [{label, type text, textarea, number, date, boolean, "
-                "choice, multi, spacer albo info, required, options}]}]}, process_id, mapping {klucz_parametru_procesu: "
+                "choice, multi, spacer, info albo image (zob. schemat form), required, options}]}]}, process_id, mapping {klucz_parametru_procesu: "
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
                 "login_required, intro, done_message}."
             ),

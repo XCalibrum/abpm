@@ -54,6 +54,24 @@ Konfiguracja leży w `xbpm.env`, dziennik w `xbpm.log` w katalogu danych. Po akt
 `--restart`. Instalacja po HTTP jest przeznaczona dla sieci wewnętrznej. Poza nią postaw przed XBPM serwer
 z certyfikatem i podaj w kreatorze adres `https://`.
 
+OpenHands (wykonawca dla modeli przez API zgodne z OpenAI, np. lokalna Ollama) instaluje się zawsze, w osobnym
+środowisku `backend/.venv-openhands`.
+
+### Serwer bez internetu i aktualizacje
+
+Na komputerze z internetem zbuduj paczkę dla systemu i wersji Pythona (major.minor) serwera docelowego:
+`npm run pack:offline` tworzy `dist-offline/xbpm-<wersja>-<system>-<arch>.zip` (kod z ostatniego commita, gotowy
+interfejs, koła Pythona backendu i OpenHands, suma SHA-256 obok). Na serwerze rozpakuj ZIP i uruchom instalator. Gdy
+w katalogu jest `offline/`, instalacja nie sięga do internetu i nie potrzebuje npm.
+
+```bash
+node installer/install.mjs --update --from xbpm-0.1.0-linux-x64.zip   # też adres https, suma z pliku .sha256 obok
+```
+
+Aktualizacja zatrzymuje aplikację, kopiuje kod, `xbpm.env` i bazę SQLite do `<katalog danych>/backups/<data>`,
+podmienia kod, instaluje nową wersję i wykonuje migracje. Przy błędzie przywraca kopię i uruchamia poprzednią wersję.
+Bazy PostgreSQL trzeba zabezpieczyć osobno (`pg_dump`).
+
 ## Praca nad kodem (bez Dockera)
 
 ```bash

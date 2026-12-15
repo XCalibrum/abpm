@@ -10,7 +10,7 @@ export interface MatchRule {
   on_many: "update_first" | "fail" | "next";
 }
 
-export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "publish" | "end";
+export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "service_call" | "publish" | "end";
 export type EdgeKind = "next" | "rework" | "error";
 
 /**
@@ -70,6 +70,10 @@ export interface Step {
   /** zapis upsert, tryb zaawansowany: reguły dopasowania po kolei i co zrobić, gdy żadna nie trafi */
   record_match?: MatchRule[];
   record_match_fallback?: "create" | "skip" | "fail";
+  /** wywołanie usługi: usługa, nazwa operacji i skąd brać argumenty (`param`, `body`, `body.pole.podpole` → źródło) */
+  service_id?: string | null;
+  service_operation?: string;
+  call_params?: Record<string, string>;
   /** publikacja wyniku: wartość klucza rekordu (`object_id` + `record_key`), status i teksty do wyszukiwania (źródła jak w `record_map`) */
   result_subject?: string;
   result_status?: string;
@@ -180,9 +184,9 @@ export interface ProcessDetail extends ProcessSummary {
   issues: Issue[];
 }
 
-export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "publish", "end"];
+export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "publish", "end"];
 /** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
-export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "publish"];
+export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "publish"];
 export const isSystemKind = (kind: StepKind) => SYSTEM_KINDS.includes(kind);
 /**
  * Rodzaje, które mogą stać też w torze agenta. „Uruchom proces” obok agenta, który zaczyna podproces: tylko układ.
@@ -297,7 +301,7 @@ export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title:
     if (pred) link(pred, id);
   }
   if (start === null && kind !== "end") start = id;
-  const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
+  const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "service_call" ? { service_id: null, service_operation: "", call_params: {} } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
   return { spec: tidySystemPool({ ...spec, steps: [...spec.steps, step], edges, start }), id };
 }
 /**

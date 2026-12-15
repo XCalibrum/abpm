@@ -31,6 +31,7 @@ StepKind = Literal[
     "subprocess",
     "object_save",
     "object_read",
+    "service_call",
     "publish",
     "end",
 ]
@@ -50,7 +51,16 @@ REWORK_SOURCES = frozenset({"task", "wait", "review"})
 SYSTEM_POOL = "system"
 #: rodzaje kroków, które stoją wyłącznie w poolu systemowym
 SYSTEM_KINDS = frozenset(
-    {"wait", "manual", "review", "subprocess", "object_save", "object_read", "publish"}
+    {
+        "wait",
+        "manual",
+        "review",
+        "subprocess",
+        "object_save",
+        "object_read",
+        "service_call",
+        "publish",
+    }
 )
 #: kroki pracujące na obiektach (A22): zapis i odczyt rekordów
 OBJECT_KINDS = frozenset({"object_save", "object_read"})
@@ -207,6 +217,12 @@ class Step(_Strict):
     #: dawna lista z ``group`` wczytuje się jako drzewo) i największa liczba wierszy
     record_filters: FilterGroup = Field(default_factory=FilterGroup)
     record_limit: int = Field(default=50, ge=1, le=200)
+    #: wywołanie usługi (A07) bez agenta: usługa, nazwa jej operacji i skąd brać wartości argumentów. Klucz to nazwa
+    #: parametru operacji, ``body`` (całe ciało, źródło zwraca obiekt) albo ``body.pole.podpole`` (jedno pole ciała);
+    #: wartość to źródło jak w ``record_map`` (``input:``, ``step:``, ``field:``, ``data:``, ``tool:``, ``const:``, ``tpl:``)
+    service_id: str | None = Field(default=None, min_length=1, max_length=36)
+    service_operation: str = Field(default="", max_length=64)
+    call_params: dict[str, str] = Field(default_factory=dict, max_length=100)
     #: publikacja wyniku: rekord, do którego należy wynik (``object_id`` + pole ``record_key``, wartość z tego źródła),
     #: status wyniku (``const:tekst`` albo źródło) i dodatkowe teksty do wyszukiwania (np. numer firmy, CreditRequestNo)
     result_subject: str = Field(default="", max_length=200)

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound
-from modules import agents, audit, objects
+from modules import agents, audit, objects, services
 from modules.identity import Principal, access, library
 from modules.processes.diff import diff_specs
 from modules.processes.models import Process, ProcessVersion
@@ -127,7 +127,71 @@ async def issues(s: AsyncSession, spec: ProcessSpec, process_id: str | None = No
         + await _subprocess_param_issues(s, spec)
         + await _match_field_issues(s, spec)
         + await _record_input_issues(s, spec)
+        + await _service_call_issues(s, spec)
     )
+
+
+async def _service_call_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:
+    """Krok „Wywołaj usługę” zgadza się z definicją usługi: usługa i operacja istnieją, operacja jest włączona,
+    argumenty mapują się na jej parametry i ciało, a każdy wymagany argument ma źródło."""
+    found: list[Issue] = []
+    for i, st in enumerate(spec.steps):
+        if st.kind != "service_call" or not st.service_id or not st.service_operation:
+            continue  # braki w kroku zgłasza walidacja grafu
+        path, params, name = f"steps.{i}.call_params", {"step": st.id}, st.title
+
+        def issue(code: str, message: str, where: str = path) -> None:
+            found.append(Issue(f"processes.{code}", message, where, params))  # noqa: B023
+
+        try:
+            svc = await services.get(s, st.service_id)
+        except DomainError:
+            issue("service_gone", f"Usługa kroku „{name}” już nie istnieje. Wybierz inną.")
+            continue
+        op = services.operations_of(svc).get(st.service_operation)
+        if op is None:
+            issue(
+                "service_operation_gone",
+                f"Usługa „{svc.name}” nie ma już operacji „{st.service_operation}” (krok „{name}”).",
+            )
+            continue
+        if not op.enabled:
+            issue(
+                "service_operation_off",
+                f"Operacja „{op.title or st.service_operation}” jest wyłączona (krok „{name}”).",
+            )
+        schema = op.input_schema()
+        props: dict[str, Any] = schema.get("properties") or {}
+        mapped = {k for k, v in st.call_params.items() if v.strip()}
+        for key in sorted(st.call_params):
+            head = key.split(".")[0]
+            if head not in props or (head != "body" and "." in key):
+                issue(
+                    "service_params_changed",
+                    f"Operacja „{op.title or st.service_operation}” nie ma argumentu „{key}” (krok „{name}”). Popraw argumenty.",
+                )
+        body_given = {k for k in mapped if k == "body" or k.startswith("body.")}
+        missing: list[str] = []
+        for key in schema.get("required") or []:
+            if key == "body":
+                if not body_given:
+                    missing.append("body")
+            elif key not in mapped:
+                missing.append(key)
+        raw_body = props.get("body")
+        body_schema: dict[str, Any] = raw_body if isinstance(raw_body, dict) else {}
+        if body_given and "body" not in mapped:
+            given = {k.split(".")[1] for k in body_given if "." in k}
+            missing += [f"body.{k}" for k in body_schema.get("required") or [] if k not in given]
+        if missing:
+            labels = {p.name: p.label for p in op.params}
+            issue(
+                "service_params_missing",
+                f"Podaj wartości wymaganych argumentów w kroku „{name}”: "
+                + ", ".join(labels.get(k, k) for k in missing)
+                + ".",
+            )
+    return found
 
 
 async def _record_input_issues(s: AsyncSession, spec: ProcessSpec) -> list[Issue]:

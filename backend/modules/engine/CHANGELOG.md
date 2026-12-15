@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.44.0 — 2026-12-15
+- Krok `service_call` („Wywołaj usługę”): silnik wywołuje operację usługi (A07) bez agenta, argumenty ze źródeł kroku (`call_params`), odpowiedź w `tool:` i `data:`. Status poza 2xx i błąd połączenia idą ścieżką błędu. Przykładowa odpowiedź operacji w podglądzie kroku (`step-samples`).
+
 ## 0.43.1 — 2026-12-14
 - `Engine.run_names`: nazwy procesów dla listy zadań.
 

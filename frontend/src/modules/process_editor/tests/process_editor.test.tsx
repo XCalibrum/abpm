@@ -736,6 +736,49 @@ describe("Krok „Zapisz do obiektu”", () => {
   });
 });
 
+describe("Krok „Wywołaj usługę”", () => {
+  const OPERATION = {
+    name: "credit",
+    title: "Kredyt",
+    description: "",
+    protocol: "rest",
+    method: "POST",
+    path: "/credit/{city}",
+    read_only: false,
+    enabled: true,
+    params: [
+      { name: "city", label: "Miasto", location: "path", required: true, description: "", schema: { type: "string" } },
+      { name: "token", label: "Token", location: "header", required: false, description: "", schema: { type: "string" }, fixed: "x" },
+    ],
+    body_schema: { type: "object", properties: { Amount: { type: "number", title: "Kwota" }, Note: { type: "string" } }, required: ["Amount"] },
+    body_required: true,
+    input_schema: {},
+  };
+  const spec = (): ProcessSpec => ({
+    ...SPEC,
+    pools: [...SPEC.pools, { id: "system", name: "", agent_id: null, system: true } as ProcessSpec["pools"][number]],
+    steps: [...SPEC.steps, { id: "call", pool: "system", kind: "service_call", title: "Sprawdź limit", instructions: "", max_rounds: 3, service_id: "svc1", service_operation: "credit", call_params: { city: "const:Lublin" } }],
+  });
+
+  it("argumenty z definicji operacji: parametry bez stałych i pola ciała z gwiazdką przy wymaganych, zapis call_params", async () => {
+    const calls = api({
+      "GET /processes/w1": () => ({ json: { ...PROCESS, spec: spec() } }),
+      "GET /services/svc1": () => ({ json: { id: "svc1", name: "Kredyty", operations: [OPERATION] } }),
+      "GET /services": () => ({ json: { items: [{ id: "svc1", name: "Kredyty" }] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/call" });
+    expect(await screen.findByTestId("step-kind")).toHaveTextContent("Wywołanie usługi");
+    const args = await screen.findByRole("region", { name: "Argumenty" });
+    await waitFor(() => expect(within(args).getByText("Kwota")).toBeInTheDocument());
+    for (const name of ["Miasto", "Kwota", "Note"]) expect(within(args).getByText(name)).toBeInTheDocument();
+    expect(within(args).queryByText("Token")).toBeNull(); // stała wartość operacji nie jest argumentem
+    expect(within(args).getAllByText("Nie wybrano")).toHaveLength(2); // Miasto ma stałą, Kwota i Note czekają
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "call")).toMatchObject({ kind: "service_call", service_id: "svc1", service_operation: "credit", call_params: { city: "const:Lublin" } }));
+  });
+});
+
 describe("Wybór źródła ze schematu procesu", () => {
   const FIELDS = [
     { key: "nip", label: "NIP", type: "text", unique: true, filterable: true, required: false },

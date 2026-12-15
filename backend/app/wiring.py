@@ -139,7 +139,7 @@ def build_container(settings: Settings) -> Container:
     )  # A15: wyniki pracy agenta w przebiegach
     runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
     mail_auth = CredentialMailAuth(credentials, http)
-    engine = Engine(db.sessionmaker, runs)
+    engine = Engine(db.sessionmaker, runs, gateway)
     triggers = Triggers(
         db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
     )

@@ -32,6 +32,7 @@ KIND_LABELS = {
     "subprocess": "Uruchom proces",
     "object_save": "Zapisz do obiektu",
     "object_read": "Odczytaj z obiektu",
+    "service_call": "Wywołaj usługę",
     "publish": "Publikuj wynik",
     "end": "Koniec",
 }
@@ -294,6 +295,8 @@ def _routing(v: _V) -> None:
             )
         if s.kind in OBJECT_KINDS:
             _object_step(v, s, path)
+        if s.kind == "service_call":
+            _service_step(v, s, path)
         if s.kind == "subprocess" and not s.process_id:
             v.err(
                 "subprocess_missing",
@@ -470,6 +473,38 @@ def _match_rules(v: _V, s: Step, path: str, check: Callable[[str, str, str], Non
                     where,
                     s,
                 )
+
+
+def _service_step(v: _V, s: Step, path: str) -> None:
+    """Krok „Wywołaj usługę”: usługa i operacja wybrane, a źródła wartości argumentów poprawne i z kroków przed nim.
+    Zgodność z definicją operacji (nazwy, wymagane argumenty) sprawdza ``processes.service`` na bazie."""
+    if not s.service_id or not s.service_operation:
+        v.err(
+            "service_missing",
+            f"Wybierz usługę i operację w kroku {_name(s)}.",
+            f"{path}.service_id",
+            s,
+        )
+    steps = {x.id for x in v.spec.steps if x.id != s.id}
+    inputs = {f.key for f in v.spec.inputs.all_fields()}
+    for key, expr in s.call_params.items():
+        where, label = f"{path}.call_params.{key}", f"Argument „{key}”"
+        if not _SOURCE.match(expr):
+            v.err("service_source", f"{label}: niepoprawne źródło „{expr}”.", where, s)
+            continue
+        kind, _, rest = expr.partition(":")
+        ref = rest.split(".")[0]
+        if kind in ("step", "field", "data", "tool") and ref not in steps:
+            v.err("service_source", f"{label}: krok „{ref}” nie istnieje.", where, s)
+        if kind == "input" and "." not in rest and rest not in inputs:
+            v.err("service_source", f"{label}: parametr „{rest}” nie istnieje.", where, s)
+        if kind == "row":
+            v.err(
+                "service_source",
+                f"{label}: źródło „row:” działa tylko w zapisie wierszy.",
+                where,
+                s,
+            )
 
 
 def _object_step(v: _V, s: Step, path: str) -> None:

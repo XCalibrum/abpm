@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import NotFound
 from modules import agents, services
 from modules.engine.models import ProcessRun
 from modules.processes import ProcessSpec
@@ -18,6 +19,21 @@ from modules.processes import ProcessSpec
 
 async def _mock_tools(s: AsyncSession, spec: ProcessSpec, step_id: str) -> list[dict[str, Any]]:
     step = spec.step(step_id)
+    if step is not None and step.kind == "service_call" and step.service_id:
+        # krok „Wywołaj usługę”: odpowiedź to przykład operacji, bo wywołuje ją sam silnik
+        try:
+            svc = await services.get(s, step.service_id)
+        except NotFound:
+            return []
+        op = services.operations_of(svc).get(step.service_operation)
+        example = (
+            None
+            if op is None
+            else (op.mock_examples[0].body if op.mock_examples else op.response_example)
+        )
+        if example is None:
+            return []
+        return [{"operation": step.service_operation, "service": svc.name, "response": example}]
     pool = spec.pool(step.pool) if step else None
     if pool is None or not pool.agent_id:
         return []

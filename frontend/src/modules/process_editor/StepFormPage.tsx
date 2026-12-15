@@ -10,6 +10,7 @@ import { useTheme } from "@/shared/theme";
 import { BRANCH_COLORS, HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
 import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
+import { ServiceCallFields, applyServiceDraft, serviceDraftOf } from "./ServiceCallFields";
 import { SourceButton, SourceScopeProvider } from "./SourcePicker";
 import { opLabel } from "./sourceExpr";
 import { SubprocessFields, type SubprocessDraft } from "./SubprocessFields";
@@ -148,6 +149,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
   const [minutes, setMinutes] = useState(String(existing.wait_minutes ?? 5));
   const [sub, setSub] = useState<SubprocessDraft>(() => ({ processId: existing.process_id ?? "", minutes: existing.timeout_minutes ? String(existing.timeout_minutes) : "", prompt: existing.param_prompt ?? "", map: existing.param_map ?? {} }));
   const [objectDraft, setObjectDraft] = useState(() => draftOf(existing));
+  const [serviceDraft, setServiceDraft] = useState(() => serviceDraftOf(existing));
   const hasRework = !!reworkOf(spec, existing.id);
   const [human, setHuman] = useState<Record<HumanOption, boolean>>({ ask_human: !!existing.ask_human, approval: !!existing.approval });
   const [branches, setBranches] = useState<Branch[]>(() =>
@@ -162,7 +164,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     const edited: Step = {
       ...existing,
       title: title.trim() || t(`process.kind.${kind}`),
-      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" ? "" : instructions,
+      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
@@ -172,7 +174,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     // pierwszy wybór podprocesu: bloczek staje w torze agenta, który zaczyna podproces (tylko układ, użytkownik może go przenieść)
     const home = kind === "subprocess" && !existing.process_id && sub.startAgentId && spec.pools.find((p) => p.id === existing.pool)?.system ? spec.pools.find((p) => p.agent_id === sub.startAgentId && !p.system) : undefined;
     if (home) edited.pool = home.id;
-    const step = kind === "object_save" || kind === "object_read" ? applyDraft(edited, objectDraft) : edited;
+    const step = kind === "object_save" || kind === "object_read" ? applyDraft(edited, objectDraft) : kind === "service_call" ? applyServiceDraft(edited, serviceDraft) : edited;
     // bramka ma jeden rodzaj warunków: drugi znika przy zapisie
     const conditions = branches.map((b) => (byData ? "" : b.condition));
     const rules = branches.map((b) => (byData && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
@@ -210,6 +212,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       {kind === "subprocess" && <TextArea label={t("process.instructions.sub")} value={instructions} onChange={setInstructions} rows={2} />}
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}
+      {kind === "service_call" && <ServiceCallFields draft={serviceDraft} setDraft={setServiceDraft} />}
       {kind === "wait" && <WaitFields minutes={minutes} setMinutes={setMinutes} retries={hasRework} rounds={maxRounds} setRounds={setMaxRounds} />}
       {kind === "task" && (
         <fieldset className="space-y-2">

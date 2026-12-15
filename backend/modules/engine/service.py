@@ -31,7 +31,17 @@ from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
-from modules import agents, artifacts, audit, forms, human, objects, processes, settings
+from modules import (
+    agents,
+    artifacts,
+    audit,
+    forms,
+    human,
+    objects,
+    processes,
+    services,
+    settings,
+)
 from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
@@ -269,6 +279,33 @@ def _status_from_form(step: Step, values: dict[str, Any]) -> str:
     return ""
 
 
+def _arg_typed(value: Any, schema: dict[str, Any]) -> Any:
+    """Wartość źródła w typie ze schematu argumentu (liczba, tak/nie, JSON dla obiektu i listy); inaczej bez zmian."""
+    kind = schema.get("type") if isinstance(schema, dict) else None
+    if isinstance(value, str):
+        text = value.strip()
+        if kind == "integer":
+            try:
+                return int(float(text.replace(",", ".")))
+            except ValueError:
+                return value
+        if kind == "number":
+            try:
+                return float(text.replace(",", "."))
+            except ValueError:
+                return value
+        if kind == "boolean":
+            return text.lower() in ("tak", "true", "yes", "1")
+        if kind in ("object", "array"):
+            try:
+                return json.loads(text)
+            except ValueError:
+                return value
+    elif kind == "string" and isinstance(value, int | float) and not isinstance(value, bool):
+        return f"{value:g}" if isinstance(value, float) else str(value)
+    return value
+
+
 def _put_result(st: dict[str, Any], step: Step, text: str) -> None:
     item = {"step": step.id, "title": step.title, "text": text}
     results: list[dict[str, Any]] = st["results"]
@@ -360,9 +397,16 @@ def _describe_column(column: dict[str, Any]) -> str:
 
 
 class Engine:
-    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession], runs: RunManager) -> None:
+    def __init__(
+        self,
+        sessionmaker: async_sessionmaker[AsyncSession],
+        runs: RunManager,
+        gateway: services.ServiceGateway | None = None,
+    ) -> None:
         self.sessionmaker = sessionmaker
         self.runs = runs
+        #: wywołania usług z kroku „Wywołaj usługę” (bez agenta); bez bramy krok kończy się błędem
+        self.gateway = gateway
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._again: set[str] = set()
         self._background: set[asyncio.Task[None]] = set()
@@ -948,6 +992,8 @@ class Engine:
             return await self._at_subprocess(run_id, step)
         if kind in ("object_save", "object_read"):
             return await self._at_object(run_id, step)
+        if kind == "service_call":
+            return await self._at_service_call(run_id, step)
         if kind == "publish":
             return await self._at_publish(run_id, step)
         return await self._at_task(run_id, step)
@@ -1232,6 +1278,122 @@ class Engine:
             await s.commit()
             rec_id = rec.id
         return await self._fail_step(run_id, rec_id, step, failure)
+
+    async def _at_service_call(self, run_id: str, step: Step) -> bool:
+        """Wywołanie operacji usługi (A07) bez agenta: argumenty ze źródeł kroku, odpowiedź do danych przebiegu.
+        Odpowiedź czyta się dalej jak narzędzie agenta (``tool:<krok>.<operacja>.<ścieżka>``, ``@status``)
+        albo jak dane (``data:<krok>.<ścieżka>``). Status poza 2xx i błąd połączenia kończą krok błędem."""
+        failure = ""
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            rec = await self._record(s, run, step)
+            await s.commit()
+            rec_id = rec.id
+            try:
+                if self.gateway is None or not step.service_id or not step.service_operation:
+                    raise DomainError("engine.service", "Krok nie ma wybranej usługi i operacji.")
+                svc = await services.get(s, step.service_id)
+                op = services.operations_of(svc).get(step.service_operation)
+                if op is None:
+                    raise DomainError(
+                        "engine.service",
+                        f"Usługa „{svc.name}” nie ma operacji „{step.service_operation}”.",
+                    )
+                args = self._call_args(step, st, op)
+            except DomainError as exc:
+                failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
+        if not failure:
+            try:
+                assert self.gateway is not None and step.service_id is not None
+                result = await self.gateway.call(
+                    step.service_id,
+                    step.service_operation,
+                    args,
+                    actor_type=audit.ActorType.SYSTEM,
+                    actor_id=None,
+                    run_id=run_id,
+                )
+            except DomainError as exc:
+                failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
+            else:
+                return await self._service_done(run_id, rec_id, step, args, result)
+        return await self._fail_step(run_id, rec_id, step, failure.strip())
+
+    async def _service_done(
+        self, run_id: str, rec_id: str, step: Step, args: dict[str, Any], result: dict[str, Any]
+    ) -> bool:
+        body = result.get("body")
+        status = result.get("status")
+        ok = bool(result.get("ok", True))
+        text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, default=str)
+        text = redact_text(text or "")[: structured.MAX_RESPONSE_CHARS // 5]
+        if not ok:
+            return await self._fail_step(
+                run_id,
+                rec_id,
+                step,
+                f"Usługa odpowiedziała statusem {status}. {text[:500]}".strip(),
+            )
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            rec = await s.get(StepRun, rec_id)
+            if rec is None or run.status != "running":
+                return False
+            too_big = (
+                len(json.dumps(body, ensure_ascii=False, default=str))
+                > structured.MAX_RESPONSE_CHARS
+            )
+            stored = {"skrócone": True} if too_big else body
+            st.setdefault("tools", {})[step.id] = [
+                {
+                    "operation": step.service_operation,
+                    "tool": f"{step.service_id}__{step.service_operation}",
+                    "request": args.get("body", args),
+                    "status": status,
+                    "ok": True,
+                    "mock": bool(result.get("mock")),
+                    "mock_example": result.get("mock_example"),
+                    "response": stored,
+                }
+            ]
+            if isinstance(stored, dict):
+                st.setdefault("data", {})[step.id] = stored
+            output = text or f"Status {status}"
+            self._end_rec(rec, "done", output=output)
+            _put_result(st, step, output)
+            self._go(run, st, _next_target(spec, step))
+            await s.commit()
+        return True
+
+    def _call_args(
+        self, step: Step, st: dict[str, Any], op: services.OperationDef
+    ) -> dict[str, Any]:
+        """Argumenty operacji ze źródeł kroku: parametry po nazwie, ``body`` w całości albo pole po polu
+        (``body.a.b``). Wartości dostają typ ze schematu operacji (tekst z formularza → liczba, tak/nie → bool)."""
+        props = op.input_schema().get("properties") or {}
+        args: dict[str, Any] = {}
+        for key, expr in step.call_params.items():
+            if not expr.strip():
+                continue
+            value = self._resolve(expr, st)
+            if value in (None, ""):
+                continue
+            head, _, tail = key.partition(".")
+            raw = props.get(head)
+            schema: dict[str, Any] = raw if isinstance(raw, dict) else {}
+            if tail:
+                node = args.setdefault(head, {})
+                if not isinstance(node, dict):
+                    continue
+                parts = tail.split(".")
+                for part in parts[:-1]:
+                    schema = (schema.get("properties") or {}).get(part) or {}
+                    node = node.setdefault(part, {})
+                schema = (schema.get("properties") or {}).get(parts[-1]) or {}
+                node[parts[-1]] = _arg_typed(value, schema)
+            else:
+                args[head] = _arg_typed(value, schema)
+        return args
 
     @staticmethod
     def _resolve(expr: str, st: dict[str, Any], row: dict[str, Any] | None = None) -> Any:

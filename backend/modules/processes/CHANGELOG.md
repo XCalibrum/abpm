@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.32.0 — 2026-12-15
+- Rodzaj kroku `service_call` (pool systemowy): `service_id`, `service_operation`, `call_params`. Uwagi `service_missing`, `service_source`, `service_gone`, `service_operation_gone`, `service_operation_off`, `service_params_changed`, `service_params_missing`.
+
 ## 0.31.0 — 2026-12-14
 - Zadanie manualne może stać w torze agenta (agent jest asystentem).
 

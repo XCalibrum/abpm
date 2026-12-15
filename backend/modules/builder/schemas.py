@@ -199,6 +199,15 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Źródło może wskazywać tylko krok, który leży przed krokiem na jakiejś drodze od startu (krok ścieżki błędu widzi "
         "cały główny przebieg). Krok za blokiem albo z innej gałęzi bramki daje uwagę source_unreachable i proces "
         "nie ruszy.",
+        "wywolanie_uslugi": "Krok service_call (pool systemowy) wywołuje operację usługi zewnętrznej bez agenta i idzie dalej: "
+        "service_id, service_operation (nazwa operacji z builder_get_service) i call_params {argument: źródło}. Argumentem jest "
+        "nazwa parametru operacji (ścieżka, zapytanie, nagłówek), body (całe ciało, źródło zwraca obiekt) albo body.pole.podpole "
+        "(jedno pole ciała). Źródło jak w object_save (input:, step:, field:, data:, tool:, tpl:, const:), wartość dostaje typ ze "
+        "schematu argumentu. Każdy wymagany argument musi mieć źródło, inaczej uwaga service_params_missing. Odpowiedź czytają "
+        "dalsze kroki jak odpowiedź narzędzia agenta: tool:<krok>.<operacja>.<ścieżka> (@status) albo data:<krok>.<ścieżka>. "
+        "Status poza 2xx i błąd połączenia kończą krok błędem, więc ścieżka błędu (przejście error) go obsłuży. "
+        'Przykład: {"id": "kredyt", "pool": "system", "kind": "service_call", "title": "Sprawdź limit", "service_id": '
+        '"<id usługi>", "service_operation": "credit", "call_params": {"city": "input:miasto", "body.Amount": "field:dane.kwota"}}.',
         "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
         "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
         '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '

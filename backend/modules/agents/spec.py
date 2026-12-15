@@ -26,7 +26,17 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
 }
 BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics"]
 BuilderScope = Literal[
-    "services", "mcp", "skills", "knowledge", "agents", "processes", "triggers", "objects", "pages"
+    "services",
+    "mcp",
+    "skills",
+    "knowledge",
+    "agents",
+    "processes",
+    "triggers",
+    "objects",
+    "pages",
+    "guides",
+    "packages",
 ]
 #: uprawnienie człowieka potrzebne do nadania zakresu (agent nie dostaje więcej, niż ma jego twórca)
 BUILDER_PERMISSIONS: dict[str, str] = {
@@ -39,14 +49,17 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "triggers": "service.manage",
     "objects": "object.manage",
     "pages": "object.manage",
+    "guides": "guide.manage",
+    "packages": "agent.manage",
 }
 BUILTIN_DESCRIPTION = (
     "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics. Agent z tym skillem dostaje je automatycznie. "
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy."
 )
 BUILDER_DESCRIPTION = (
-    "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages. Agent z tym skillem tworzy "
-    "i zmienia wskazane zasoby z uprawnieniami człowieka, który go uruchomił. Komplet zakresów włącza tryb przewodnika."
+    "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages, guides, packages. Agent z tym skillem tworzy "
+    "i zmienia wskazane zasoby z uprawnieniami człowieka, który go uruchomił. Zakres packages składa paczki współdzielenia, "
+    "guides tworzy przewodniki. Komplet pierwszych dziewięciu zakresów włącza tryb przewodnika."
 )
 MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,99}$")
 TOOL_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
@@ -106,7 +119,7 @@ class SkillIn(_Strict):
     )
     #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(
-        default_factory=list, max_length=9, description=BUILDER_DESCRIPTION
+        default_factory=list, max_length=11, description=BUILDER_DESCRIPTION
     )
     #: „Dane z XBPM”: agent z tym skillem szuka w rekordach obiektów (``objects_search``, ``objects_get``)
     abpm_data: AbpmData = Field(

@@ -20,6 +20,7 @@ from modules.builder.icons import ICON_TOOL, icon_tool
 from modules.builder.images import IMAGE_TOOLS, image_tools
 from modules.builder.mcp_servers import MCP_TOOLS, mcp_tools
 from modules.builder.objects import OBJECT_TOOLS, object_tools
+from modules.builder.packages import PACKAGE_TOOLS, package_tools
 from modules.builder.pages import PAGE_TOOLS, page_tools
 from modules.builder.read import READ_TOOLS, read_tools
 from modules.builder.repair import REPAIR_TOOLS, repair_tools
@@ -70,6 +71,8 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     "triggers": TRIGGER_TOOLS,
     "objects": OBJECT_TOOLS,
     "pages": PAGE_TOOLS,
+    "guides": GUIDE_TOOLS,
+    "packages": PACKAGE_TOOLS,
 }
 
 
@@ -139,6 +142,7 @@ def builtins(
                 **page_tools(sessionmaker),
                 **form_template_tools(sessionmaker),
                 **guide_tools(sessionmaker),
+                **package_tools(sessionmaker),
                 **trigger_tools(sessionmaker),
             },
             sessionmaker,

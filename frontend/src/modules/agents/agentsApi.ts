@@ -11,8 +11,11 @@ export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS
 export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail", "graphics"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
 /** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
-export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "service.manage", pages: "object.manage", objects: "object.manage" } as const;
+export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "service.manage", pages: "object.manage", objects: "object.manage", guides: "guide.manage", packages: "agent.manage" } as const;
 export type BuilderScope = keyof typeof BUILDER_SCOPES;
+/** Zakresy, których komplet włącza tryb przewodnika (guides i packages są dodatkowe). */
+const EXTRA_SCOPES: BuilderScope[] = ["guides", "packages"];
+export const isGuideMode = (scopes: string[]): boolean => (Object.keys(BUILDER_SCOPES) as BuilderScope[]).filter((s) => !EXTRA_SCOPES.includes(s)).every((s) => scopes.includes(s));
 export type RuleKind = "focus" | "principle" | "on_error";
 export type KnowledgeKind = "dir" | "url" | "repo" | "text";
 

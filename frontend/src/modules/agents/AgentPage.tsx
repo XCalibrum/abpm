@@ -10,7 +10,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { AgentAvatar, AVATAR_HEX } from "./AgentAvatar";
-import { BUILDER_SCOPES, COLORS, EFFORTS, isAlias, markdownToRules, MODELS, rulesToMarkdown, type AgentDetail, type AgentSpec, type AgentSummary, type Granted, type LibrarySkill, type McpRef, type Effort, type ModelAlias, type RuleKind } from "./agentsApi";
+import { COLORS, EFFORTS, isAlias, isGuideMode, markdownToRules, MODELS, rulesToMarkdown, type AgentDetail, type AgentSpec, type AgentSummary, type Granted, type LibrarySkill, type McpRef, type Effort, type ModelAlias, type RuleKind } from "./agentsApi";
 import { HistoryCard } from "@/modules/memory/HistoryCard";
 import { MemoryCard } from "@/modules/memory/MemoryCard";
 import { Octopus } from "./Octopus";
@@ -490,7 +490,7 @@ function ToolsCard({ agent, spec }: { agent: AgentDetail; spec: AgentSpec }) {
       {builder.length > 0 && (
         <ToolSection title={t("agent.tools.builder")}>
           <GrantedList label={t("agent.tools.builder")} items={builder} name={(s) => t(`agent.builder.${s}`)} icon={<Wrench size={12} className="shrink-0 text-muted" aria-hidden />} />
-          {builder.length === Object.keys(BUILDER_SCOPES).length && <p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
+          {isGuideMode(builder.map((b) => b.key)) &&<p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
         </ToolSection>
       )}
     </Card>

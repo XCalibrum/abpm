@@ -1481,6 +1481,8 @@ const PL: Record<string, string> = {
   "agent.builder.objects": "Obiekty",
   "agent.builder.pages": "Strony",
   "agent.builder.guide": "Z wszystkimi zakresami agent prowadzi Cię po rozwiązaniu: dopytuje, proponuje plan i po Twoim potwierdzeniu tworzy elementy. Zmienia i usuwa tylko te, które sam utworzył w rozmowie.",
+  "agent.builder.guides": "Przewodniki",
+  "agent.builder.packages": "Paczki współdzielenia",
   "mcp.builder_tools": "Budowniczy XBPM",
   "mcp.memory_tools": "Pamięć",
   "mcp.read_only": "odczyt",

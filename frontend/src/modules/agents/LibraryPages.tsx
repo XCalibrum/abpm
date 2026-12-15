@@ -14,7 +14,7 @@ import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { EmptyLibrary, McpServersPicker } from "./AgentPage";
 import { SkillAbpmDataCard } from "./SkillAbpmDataCard";
 import { ServiceToolsPicker } from "./ServiceToolsPicker";
-import { BUILDER_SCOPES, BUILTIN_GROUPS, sameRef, type BuilderScope, type BuiltinGroup, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
+import { BUILDER_SCOPES, BUILTIN_GROUPS, isGuideMode, sameRef, type BuilderScope, type BuiltinGroup, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
 
 const SKILLS = "/config/skills";
 const KNOWLEDGE = "/config/knowledge";
@@ -255,7 +255,7 @@ export function SkillFormPage() {
         </Card>
         <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />
         <Card title={t("skill.xbpm.dev")} icon={Hammer} collapseKey="skill.builder" info={t("agent.builder.warning")} className="bg-bg">
-          {scopes.length === Object.keys(BUILDER_SCOPES).length && <p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
+          {isGuideMode(scopes) &&<p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
           <ToggleList
             label={t("skill.xbpm.dev")}
             items={(Object.keys(BUILDER_SCOPES) as BuilderScope[]).map((scope) => {

@@ -1461,6 +1461,8 @@ export const EN: Record<string, string> = {
   "agent.builder.objects": "Objects",
   "agent.builder.pages": "Pages",
   "agent.builder.guide": "With all scopes the agent guides you through the solution: it asks, proposes a plan and after your confirmation creates elements. It changes and removes only those it created in the conversation.",
+  "agent.builder.guides": "Guides",
+  "agent.builder.packages": "Sharing packages",
   "mcp.builder_tools": "XBPM builder",
   "mcp.memory_tools": "Memory",
   "mcp.read_only": "read",

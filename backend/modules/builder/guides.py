@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Narzędzia Budowniczego do przewodników (A31). Należą do zakresu „processes”."""
+"""Narzędzia Budowniczego do przewodników (A31). Należą do zakresu „guides” (dla zgodności także „processes”)."""
 
 from __future__ import annotations
 

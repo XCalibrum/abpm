@@ -46,6 +46,11 @@ class HumanTask(Owned, Base):
     assistant: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, server_default="{}", nullable=False
     )
+    #: komu przydzielono zadanie: ``{"user_ids": […], "group_ids": […], "only": bool}``; poza nimi zadanie widzą osoby
+    #: z dostępem do procesu (chyba że ``only``)
+    assignees: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
     #: szkic odpowiedzi przed wysłaniem (``modules/human/draft.py``)
     draft: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, server_default="{}", nullable=False

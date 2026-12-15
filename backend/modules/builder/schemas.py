@@ -319,6 +319,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "W torze agenta nadal wykonuje go człowiek, a ten agent jest jego asystentem: człowiek może z nim rozmawiać "
         "w panelu obok zadania. Asystent czyta formularz i proponuje wartości, człowiek je przyjmuje albo odrzuca. "
         "Nie trzeba do tego dodawać agentowi narzędzi.",
+        "przydzial_zadania": "Zadanie z kroku manual albo review widzą osoby z dostępem do procesu. Krok może mieć "
+        "assignees {user_ids, group_ids, only}: wskazane osoby i grupy użytkowników widzą zadanie dodatkowo, a przy "
+        "only=true tylko one (i administrator). Grupy i ich członków zakłada administrator w Konfiguracji (Grupy).",
         "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
         "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
         "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "

@@ -7,7 +7,7 @@ import logging
 from dataclasses import replace
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +17,7 @@ from app.core.ratelimit import RateLimiter
 from app.deps import client_ip, db_session, get_container
 from app.wiring import Container
 from modules import audit, mail
-from modules.identity import folders, idp, passwords, service, sessions
+from modules.identity import folders, groups, idp, passwords, service, sessions
 from modules.identity.deps import COOKIE, current_user, require, session_token
 from modules.identity.library import audited_route
 from modules.identity.models import Folder, User
@@ -866,4 +866,85 @@ async def delete_folder(
 ) -> None:
     """Usuwa folder; jego zasoby wracają do katalogu głównego (nic poza folderem nie jest usuwane)."""
     await folders.delete(s, p, folder_id)
+    await s.commit()
+
+
+# --- grupy użytkowników --------------------------------------------------------------------------
+
+
+class GroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    user_ids: list[str] = Field(default_factory=list, max_length=groups.MAX_MEMBERS)
+
+
+class GroupUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    user_ids: list[str] | None = Field(default=None, max_length=groups.MAX_MEMBERS)
+
+
+def _audit_group(s: AsyncSession, actor: Principal, action: str, group: Any) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="group",
+        target_id=group.id,
+        data={"name": group.name},
+    )
+
+
+@router.get("/groups")
+async def list_groups(
+    q: str = "",
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await groups.find(s, q, limit, offset)
+
+
+@router.get("/groups/{group_id}")
+async def get_group(
+    group_id: str, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await groups.to_dict(s, await groups.get(s, group_id), members=True)
+
+
+@router.post("/groups", status_code=201)
+async def create_group(
+    body: GroupIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    group = await groups.create(s, body.name, body.description, body.user_ids)
+    _audit_group(s, p, "group.create", group)
+    out = await groups.to_dict(s, group, members=True)
+    await s.commit()
+    return out
+
+
+@router.patch("/groups/{group_id}")
+async def update_group(
+    group_id: str,
+    body: GroupUpdate,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    group = await groups.update(
+        s, group_id, name=body.name, description=body.description, user_ids=body.user_ids
+    )
+    _audit_group(s, p, "group.update", group)
+    out = await groups.to_dict(s, group, members=True)
+    await s.commit()
+    return out
+
+
+@router.delete("/groups/{group_id}", status_code=204)
+async def delete_group(
+    group_id: str, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> None:
+    group = await groups.delete_group(s, group_id)
+    _audit_group(s, p, "group.delete", group)
     await s.commit()

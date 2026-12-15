@@ -157,6 +157,15 @@ def _status_source(expr: str) -> dict[str, str] | None:
     return None
 
 
+class Assignees(_Strict):
+    """Kto poza osobami z dostępem do procesu widzi zadanie człowieka z tego kroku (osoby i grupy)."""
+
+    user_ids: list[str] = Field(default_factory=list, max_length=50)
+    group_ids: list[str] = Field(default_factory=list, max_length=20)
+    #: True = zadanie widzą tylko wskazane osoby i grupy (oraz administrator), nie wszyscy z dostępem do procesu
+    only: bool = False
+
+
 class Step(_Strict):
     """Krok w poolu. Położenie na kanwie wynika z grafu (autolayout F06) — nie jest zapisywane."""
 
@@ -180,6 +189,8 @@ class Step(_Strict):
     form: Form = Field(default_factory=Form)
     #: podgląd i akceptacja: czy człowiek może odrzucić dane (False = jeden przycisk „Dalej”)
     allow_reject: bool = True
+    #: zadanie manualne i podgląd: komu przydzielić zadanie (poza osobami z dostępem do procesu)
+    assignees: Assignees = Field(default_factory=Assignees)
     #: podproces: proces uruchamiany z tego kroku (``instructions`` = opis wejścia dla niego)
     process_id: str | None = Field(default=None, min_length=1, max_length=36)
     #: podproces: nazwa pola wejścia → krok, którego wynik je zasila (np. ``{"klient": "krok_1"}``)

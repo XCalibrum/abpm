@@ -4,6 +4,7 @@
 from modules.human import draft
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
 from modules.human.service import (
+    RUN_ACCESS,
     RUN_NAMES,
     VALIDATORS,
     Decision,
@@ -21,12 +22,13 @@ from modules.human.service import (
     set_digest,
     to_dict,
     unread_count,
-    visible_to,
+    visible_set,
 )
 
 __all__ = [
     "KINDS",
     "REPAIR_KINDS",
+    "RUN_ACCESS",
     "RUN_NAMES",
     "VALIDATORS",
     "Decision",
@@ -47,5 +49,5 @@ __all__ = [
     "set_digest",
     "to_dict",
     "unread_count",
-    "visible_to",
+    "visible_set",
 ]

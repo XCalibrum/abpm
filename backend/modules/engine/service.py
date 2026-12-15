@@ -47,8 +47,8 @@ from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
-from modules.identity import Permission, Principal
-from modules.processes import ASK_PREFIX, ProcessSpec, Rule, Step
+from modules.identity import Permission, Principal, access
+from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step
 from modules.runtime import AgentRun, RunEvent, RunManager, metrics
 
 log = logging.getLogger("abpm.engine")
@@ -337,6 +337,14 @@ def _match_summary(matches: list[dict[str, Any]]) -> str:
 
 def _previous(st: dict[str, Any], step: Step) -> str:
     return next((r["text"] for r in st["results"] if r["step"] == step.id), "")
+
+
+def _assignees(step: Step) -> dict[str, Any]:
+    """Komu przydzielić zadanie z tego kroku (puste = tylko osoby z dostępem do procesu)."""
+    given = step.assignees
+    if not (given.user_ids or given.group_ids):
+        return {}
+    return given.model_dump()
 
 
 def _next_target(spec: ProcessSpec, step: Step) -> str | None:
@@ -707,6 +715,23 @@ class Engine:
         if run is None:
             raise DomainError("not_found", "Nie znaleziono: przebieg procesu.", status_code=404)
         return run
+
+    async def run_access(self, s: AsyncSession, viewer: Principal, run_ids: list[str]) -> set[str]:
+        """Przebiegi, do których oglądający ma dostęp: własne albo procesu, który może oglądać (A16, lista zadań)."""
+        rows = await s.execute(
+            select(ProcessRun.id, ProcessRun.owner_id, Process)
+            .outerjoin(Process, Process.id == ProcessRun.process_id)
+            .where(ProcessRun.id.in_(run_ids))
+        )
+        return {
+            run_id
+            for run_id, owner_id, process in rows
+            if owner_id == viewer.user_id
+            or (
+                process is not None
+                and access.can_view(viewer, process.owner_id, process.visibility, process.id)
+            )
+        }
 
     async def run_names(self, s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
         rows = await s.execute(
@@ -1735,6 +1760,7 @@ class Engine:
                 body=step.instructions,
                 form=step.form,
                 prefill=prefill,
+                assignees=_assignees(step),
             )
             rec.status = "waiting"
             st["pending"] = {"phase": "manual", "task": task.id, "record": rec.id}
@@ -2144,6 +2170,7 @@ class Engine:
                 prefill=prefill,
                 undecided=undecided,
                 allow_reject=step.allow_reject,
+                assignees=_assignees(step),
             )
             rec.status = "waiting"
             st["pending"] = {"phase": "review", "task": task.id, "record": rec.id}

@@ -149,6 +149,7 @@ def build_container(settings: Settings) -> Container:
     repair.event_done = triggers.repair_done
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
+    human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     return Container(
         settings=settings,

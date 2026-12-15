@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
@@ -211,10 +211,26 @@ async def set_users(
 
 
 async def find_users(
-    s: AsyncSession, actor: Principal, q: str, limit: int, offset: int
+    s: AsyncSession,
+    actor: Principal,
+    q: str,
+    limit: int,
+    offset: int,
+    *,
+    include_self: bool = False,
+    ids: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Wybór osoby do udostępnienia: aktywne konta (bez własnego i technicznych), z szukaniem i stronami."""
-    where = [User.is_active.is_(True), User.is_technical.is_(False), User.id != actor.user_id]
+    """Wybór osoby do udostępnienia: aktywne konta (bez własnego i technicznych), z szukaniem i stronami.
+
+    ``include_self`` zostawia też własne konto (przydział zadań, grupy). ``ids`` zwraca tylko wskazane konta,
+    także nieaktywne (do pokazania nazw już wybranych osób)."""
+    where: list[ColumnElement[bool]] = [User.is_technical.is_(False)]
+    if ids is not None:
+        where.append(User.id.in_(ids))
+    else:
+        where.append(User.is_active.is_(True))
+    if not include_self:
+        where.append(User.id != actor.user_id)
     needle = q.strip().lower()
     if needle:
         where.append(

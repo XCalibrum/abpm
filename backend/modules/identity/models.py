@@ -140,6 +140,33 @@ class ResourceShare(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
+class UserGroup(Base):
+    """Grupa użytkowników: do niej można przypisać zadanie człowieka (widzą je wszyscy jej członkowie)."""
+
+    __tablename__ = "user_groups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(
+        String(300), default="", server_default="", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class UserGroupMember(Base):
+    """Członkostwo użytkownika w grupie."""
+
+    __tablename__ = "user_group_members"
+    __table_args__ = (Index("ix_user_group_members_user", "user_id"),)
+
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("user_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class Audited:
     """Domieszka elementu konfiguracji: twórca i ostatni edytujący z datami.
 

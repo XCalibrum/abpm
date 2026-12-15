@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session
-from modules.identity import Principal
+from modules.identity import Principal, groups
 from modules.identity.deps import current_user
 from modules.sharing import service
 
@@ -30,10 +30,27 @@ async def users(
     q: str = "",
     limit: int = Query(default=10, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
+    include_self: bool = False,
+    ids: str | None = Query(default=None, max_length=2000),
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    return await service.find_users(s, p, q, limit, offset)
+    wanted = [i for i in (ids or "").split(",") if i] if ids is not None else None
+    return await service.find_users(s, p, q, limit, offset, include_self=include_self, ids=wanted)
+
+
+@router.get("/groups")
+async def find_groups(
+    q: str = "",
+    limit: int = Query(default=10, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    ids: str | None = Query(default=None, max_length=2000),
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Wybór grupy do przydziału zadania: z szukaniem i stronami (``ids`` = tylko wskazane, do pokazania nazw)."""
+    wanted = [i for i in ids.split(",") if i] if ids is not None else None
+    return await groups.find(s, q, limit, offset, wanted)
 
 
 @router.get("/{kind}/{item_id}")

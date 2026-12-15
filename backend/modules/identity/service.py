@@ -15,7 +15,13 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, DomainError, Forbidden, NotFound
-from modules.identity.models import ResourceShare, User, UserPermission, UserRole
+from modules.identity.models import (
+    ResourceShare,
+    User,
+    UserGroupMember,
+    UserPermission,
+    UserRole,
+)
 
 DEFAULT_USERNAME = "admin"
 DEFAULT_DISPLAY_NAME = "Administrator"
@@ -150,6 +156,8 @@ class Principal:
         cls, user: User, permissions: frozenset[str], roles: frozenset[str] = frozenset()
     ) -> Principal:
         return cls(
+    #: grupy użytkowników, do których należy konto (zadania przypisane grupie)
+    group_ids: frozenset[str] = field(default_factory=frozenset)
             roles=roles,
             user_id=user.id,
             username=user.username,
@@ -198,7 +206,10 @@ async def principal_for(session: AsyncSession, user: User) -> Principal:
     shared = await session.scalars(
         select(ResourceShare.resource_id).where(ResourceShare.user_id == user.id)
     )
-    return replace(principal, shared_ids=frozenset(shared))
+    groups = await session.scalars(
+        select(UserGroupMember.group_id).where(UserGroupMember.user_id == user.id)
+    )
+    return replace(principal, shared_ids=frozenset(shared), group_ids=frozenset(groups))
 
 
 async def resolve_principal(session: AsyncSession) -> Principal:

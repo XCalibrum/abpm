@@ -20,7 +20,7 @@ from modules import audit
 from modules.forms import Form, validate_values
 from modules.human.draft import proposals
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, access
 
 Decision = Literal["approve", "reject"]
 TaskListener = Callable[[HumanTask], Awaitable[None]]
@@ -30,6 +30,9 @@ VALIDATORS: dict[str, Validator] = {}
 #: nazwy procesów dla listy zadań (identyfikatory przebiegów → nazwa), dostarcza je silnik (A15)
 RunNames = Callable[[AsyncSession, list[str]], Awaitable[dict[str, str]]]
 RUN_NAMES: list[RunNames] = []
+#: przebiegi (identyfikatory), do których oglądający ma dostęp przez proces, dostarcza je silnik (A15)
+RunAccess = Callable[[AsyncSession, Principal, list[str]], Awaitable[set[str]]]
+RUN_ACCESS: list[RunAccess] = []
 MAX_TEXT = 20_000
 
 
@@ -49,6 +52,7 @@ async def create(
     undecided: list[str] | None = None,
     allow_reject: bool = True,
     assistant: dict[str, Any] | None = None,
+    assignees: dict[str, Any] | None = None,
 ) -> HumanTask:
     """Nowe zadanie; jeśli ten krok ma już otwarte zadanie tego rodzaju — zwraca je (idempotencja)."""
     if kind not in KINDS:
@@ -76,6 +80,7 @@ async def create(
         undecided=undecided or [],
         allow_reject=allow_reject,
         assistant=assistant or {},
+        assignees=assignees or {},
     )
     s.add(task)
     await s.flush()
@@ -86,16 +91,46 @@ async def create(
 _REPAIR_PERMISSION = {"repair": Permission.PROCESS_RUN, "repair_process": Permission.PROCESS_MANAGE}
 
 
-def visible_to(task: HumanTask, viewer: Principal | None) -> bool:
-    """Zwykłe zadania widzą wszyscy zalogowani, zadania naprawy tylko osoby z właściwym uprawnieniem."""
-    if viewer is None or task.kind not in REPAIR_KINDS:
-        return True
-    return viewer.can(_REPAIR_PERMISSION[task.kind])
+def is_assignee(task: HumanTask, viewer: Principal) -> bool:
+    """Osoba wskazana w zadaniu (bezpośrednio albo przez grupę)."""
+    given = task.assignees or {}
+    return viewer.user_id in (given.get("user_ids") or []) or bool(
+        viewer.group_ids.intersection(given.get("group_ids") or [])
+    )
+
+
+async def visible_set(
+    s: AsyncSession, tasks: list[HumanTask], viewer: Principal | None
+) -> set[str]:
+    """Identyfikatory zadań, które widzi oglądający.
+
+    Zadania naprawy tylko osoby z właściwym uprawnieniem. Pozostałe: administrator, wskazani w zadaniu (osoby i
+    grupy) oraz, o ile krok nie ogranicza zadania do wskazanych, osoby z dostępem do procesu (``RUN_ACCESS``)."""
+    if viewer is None:
+        return {t.id for t in tasks}
+    seen: set[str] = set()
+    rest: list[HumanTask] = []
+    for task in tasks:
+        if task.kind in REPAIR_KINDS:
+            if viewer.can(_REPAIR_PERMISSION[task.kind]):
+                seen.add(task.id)
+        elif access.is_admin(viewer) or is_assignee(task, viewer):
+            seen.add(task.id)
+        elif not (task.assignees or {}).get("only"):
+            rest.append(task)
+    if rest:
+        if not RUN_ACCESS:
+            return seen | {t.id for t in rest}
+        allowed: set[str] = set()
+        for provider in RUN_ACCESS:
+            allowed |= await provider(s, viewer, list({t.run_id for t in rest}))
+        seen |= {t.id for t in rest if t.run_id in allowed}
+    return seen
 
 
 async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) -> HumanTask:
     task = await s.get(HumanTask, task_id)
-    if task is None or not visible_to(task, viewer):
+    if task is None or task.id not in await visible_set(s, [task], viewer):
         raise NotFound("zadanie", task_id)
     return task
 
@@ -114,7 +149,9 @@ async def list_tasks(
         stmt = stmt.where(HumanTask.status == "open")
     if run_id:
         stmt = stmt.where(HumanTask.run_id == run_id)
-    return [t for t in await s.scalars(stmt.limit(200)) if visible_to(t, viewer)]
+    tasks = list(await s.scalars(stmt.limit(200)))
+    seen = await visible_set(s, tasks, viewer)
+    return [t for t in tasks if t.id in seen]
 
 
 async def run_names(s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
@@ -322,6 +359,7 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "prefill": task.prefill if task.kind in ("manual", "review", *REPAIR_KINDS) else None,
         "undecided": task.undecided if task.kind in ("manual", "review", "repair") else None,
         "final": task.final,
+        "assignees": task.assignees or None,
         "allow_reject": task.allow_reject,
         "assistant": (
             {k: task.assistant.get(k) for k in ("agent_id", "name", "color")}

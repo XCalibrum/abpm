@@ -77,6 +77,12 @@
       "date": "2026-12-15",
       "pl": "Ikony dołączania plików i wybierania rekordów w czacie przeniesione pod pole wpisywania",
       "en": "Chat attach-file and select-record icons moved below the prompt input"
+    },
+    {
+      "commits": 140,
+      "date": "2026-12-15",
+      "pl": "Komentarze do elementów: backend (API, eksport i paczki z komentarzami)",
+      "en": "Item comments: backend (API, export and packages with comments)"
     }
   ]
 }

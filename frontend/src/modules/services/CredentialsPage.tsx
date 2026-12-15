@@ -80,6 +80,9 @@ export function CredentialFormPage() {
   const oauth = params.get("oauth");
   const browser = draft.kind === "oauth2_browser";
   const needsLogin = editing && browser && original !== null && !original.has_secret;
+  /** Dane klienta wpisane w formularzu: zastępują zapisanego, puste zostawiają go bez zmian. */
+  const clientValues = () => ({ client_id: (draft.values.client_id ?? "").trim(), client_secret: (draft.values.client_secret ?? "").trim() });
+  const newClient = browser && editing && Boolean(clientValues().client_id || clientValues().client_secret);
   const login = async (path: string, body: Record<string, unknown>) => {
     const started = await api<{ authorize_url: string }>(path, { method: "POST", body: { origin: window.location.origin, ...body } });
     leaveTo(started.authorize_url);
@@ -123,8 +126,8 @@ export function CredentialFormPage() {
         const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
         if (browser) {
           await saveBrowserMeta(original);
-          if (needsLogin) {
-            await login(`/credentials/${original.id}/oauth/start`, { client_id: (draft.values.client_id ?? "").trim(), client_secret: (draft.values.client_secret ?? "").trim() });
+          if (needsLogin || newClient) {
+            await login(`/credentials/${original.id}/oauth/start`, clientValues());
             return;
           }
         } else if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
@@ -156,7 +159,7 @@ export function CredentialFormPage() {
     if (!original) return;
     try {
       await saveBrowserMeta(original);
-      await login(`/credentials/${original.id}/oauth/start`, {});
+      await login(`/credentials/${original.id}/oauth/start`, clientValues());
     } catch (e) {
       setErrors([humanMessage(e)]);
     }
@@ -172,7 +175,7 @@ export function CredentialFormPage() {
       onSubmit={submit}
       busy={busy}
       errors={errors}
-      submitLabel={(!editing || needsLogin) && browser ? t("cred.oauth.connect") : undefined}
+      submitLabel={browser ? (newClient && !needsLogin ? t("cred.oauth.save_reconnect") : !editing || needsLogin ? t("cred.oauth.connect") : undefined) : undefined}
       extraActions={
         original && (
           <>
@@ -187,7 +190,7 @@ export function CredentialFormPage() {
       {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
       {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
       {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />}
-      {original?.kind === "oauth2_browser" && original.has_secret && (
+      {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
         <div className="flex flex-col items-start gap-2">
           <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
         </div>

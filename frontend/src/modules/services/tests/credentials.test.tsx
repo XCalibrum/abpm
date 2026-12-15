@@ -58,6 +58,21 @@ describe("Poświadczenia", () => {
     expect(calls.filter((c) => c.path === "/credentials/oauth/start").at(-1)?.body).toMatchObject({ client_id: "123", token_url: "https://graph.facebook.com/v21.0/oauth/access_token" });
   });
 
+  it("zapisane logowanie pozwala podmienić identyfikator i sekret klienta, a logowanie idzie z nowymi", async () => {
+    const done = { id: "c3", name: "Meta Ads", kind: "oauth2_browser", meta: { resource_url: "https://graph.facebook.com/v21.0/oauth/access_token", authorization_url: "https://www.facebook.com/v21.0/dialog/oauth", token_url: "https://graph.facebook.com/v21.0/oauth/access_token" }, has_secret: true, created_at: "2026-12-15T10:00:00Z", rotated_at: null, used_by: [] };
+    const calls = api([done], {
+      "GET /credentials/c3": () => ({ json: done }),
+      "POST /credentials/c3/oauth/start": () => ({ json: { authorize_url: "https://login.example/authorize?state=n" } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/c3" });
+    await user.type(await screen.findByLabelText(/Identyfikator klienta/), "nowy-1");
+    await user.type(screen.getByLabelText(/Sekret klienta/), "sekret-2");
+    await user.click(screen.getByRole("button", { name: "Zapisz i zaloguj ponownie" }));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("https://login.example/authorize?state=n"));
+    expect(calls.filter((c) => c.path === "/credentials/c3/oauth/start").at(-1)?.body).toMatchObject({ client_id: "nowy-1", client_secret: "sekret-2" });
+  });
+
   it("szablon z pliku bez sekretu ma na liście znak wymaganej autoryzacji, a logowanie bierze klienta z formularza", async () => {
     const template = { id: "c2", name: "Google Ads", kind: "oauth2_browser", meta: { resource_url: "https://googleads.googleapis.com", token_url: "https://oauth2.googleapis.com/token" }, has_secret: false, created_at: "2026-12-15T10:00:00Z", rotated_at: null, used_by: [] };
     const calls = api([JIRA, template], {

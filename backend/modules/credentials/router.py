@@ -159,16 +159,24 @@ async def oauth_reconnect(
     secret, meta = service.open_secret(cred), cred.meta
     # klient jest zarejestrowany pod tym adresem (szablon z pliku nie ma jeszcze klienta, podaje go formularz)
     same = bool(secret) and meta.get("redirect_uri") == callback
+    given_id, given_secret = body.client_id.strip(), body.client_secret.strip()
+    # klient podany w formularzu zastępuje zapisanego (inny identyfikator albo nowy sekret), adresy zostają
+    replaced = bool(secret) and bool(given_id or given_secret)
+    client_id = given_id or (secret.get("client_id", "") if same or replaced else "")
+    client_secret = given_secret or (
+        secret.get("client_secret", "") if same and not given_id else ""
+    )
+    keep_urls = same or replaced or not secret
     url = await get_container(request).oauth_login.start(
         user_id=p.user_id,
         callback=callback,
         url=meta.get("resource_url") or meta["token_url"],
         scope=meta.get("scope", ""),
-        client_id=secret["client_id"] if same else body.client_id.strip(),
-        client_secret=secret.get("client_secret", "") if same else body.client_secret.strip(),
-        client_auth=meta.get("client_auth", "") if same or not secret else "",
-        authorization_url=meta.get("authorization_url", "") if same or not secret else "",
-        token_url=meta["token_url"] if same or not secret else "",
+        client_id=client_id if secret else given_id,
+        client_secret=client_secret if secret else given_secret,
+        client_auth=meta.get("client_auth", "") if keep_urls else "",
+        authorization_url=meta.get("authorization_url", "") if keep_urls else "",
+        token_url=meta["token_url"] if keep_urls else "",
         credential_id=cred.id,
     )
     return {"authorize_url": url}

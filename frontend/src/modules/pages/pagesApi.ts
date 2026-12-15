@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "markdown"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "markdown", "image"];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
 export type Metric = (typeof METRICS)[number];
 export const CHARTS = ["bar", "line", "pie"] as const;
@@ -54,6 +54,10 @@ export interface Component {
   key_field: string;
   related: Related[];
   text: string;
+  /** grafika: zdjęcie z biblioteki, kadr (ułamki oryginału) i szerokość w px (0 = pełna) */
+  image_id: string;
+  crop: { x: number; y: number; w: number; h: number } | null;
+  width: number;
 }
 export interface PageSpec {
   name: string;
@@ -78,13 +82,14 @@ export interface PageDetail extends PageSpec, AuditInfo, VersionState {
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "", };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
 export function problem(c: Component): string | null {
   if (c.type === "section") return c.title.trim() ? null : "title";
   if (c.type === "markdown") return c.text.trim() ? null : "text";
+  if (c.type === "image") return c.image_id ? null : "image";
   if (!c.object_id) return "object";
   if ((c.type === "kpi" || c.type === "chart") && c.metric !== "count" && !c.field) return "field";
   if (c.type === "chart" && !c.group_by) return "group_by";

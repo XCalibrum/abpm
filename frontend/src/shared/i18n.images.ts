@@ -3,6 +3,8 @@
 
 export const IMAGES_PL: Record<string, string> = {
   "form.type.image": "Grafika",
+  "pages.type.image": "Grafika",
+  "pages.problem.image": "Wybierz zdjęcie z biblioteki.",
   "image.library": "Biblioteka zdjęć",
   "image.search": "Szukaj zdjęcia",
   "image.upload": "Dodaj zdjęcie",
@@ -34,6 +36,8 @@ export const IMAGES_PL: Record<string, string> = {
 
 export const IMAGES_EN: Record<string, string> = {
   "form.type.image": "Image",
+  "pages.type.image": "Image",
+  "pages.problem.image": "Choose an image from the library.",
   "image.library": "Image library",
   "image.search": "Search images",
   "image.upload": "Add image",

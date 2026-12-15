@@ -453,3 +453,32 @@ async def test_table_pages_by_offset_and_filter_offers_values_of_many_fields(cli
     assert [r["nazwa_firmy"] for r in second["rows"]] == ["Gamma"] and second["offset"] == 2
     options = (await _data(client, page["id"], "wybor")).json()["options"]
     assert options == ["A", "Acme", "B", "Beta", "Gamma"]
+
+
+async def test_image_component_needs_image_and_keeps_crop(client):
+    base = {"name": "Z grafiką", "components": [{"id": "logo", "type": "image"}]}
+    bad = await client.post("/api/pages", json=base)
+    assert bad.status_code == 422 and "zdjęcie" in bad.text
+    crop = {"x": 0.25, "y": 0.25, "w": 0.25, "h": 0.25}
+    ok = await client.post(
+        "/api/pages",
+        json={
+            **base,
+            "components": [
+                {"id": "logo", "type": "image", "image_id": "i1", "crop": crop, "width": 120}
+            ],
+        },
+    )
+    assert ok.status_code == 201, ok.text
+    got = (await client.get(f"/api/pages/{ok.json()['id']}")).json()["components"][0]
+    assert got["image_id"] == "i1" and got["crop"] == crop and got["width"] == 120
+    outside = await client.post(
+        "/api/pages",
+        json={
+            **base,
+            "components": [
+                {"id": "logo", "type": "image", "image_id": "i1", "crop": {"x": 0.9, "w": 0.5}}
+            ],
+        },
+    )
+    assert outside.status_code == 422

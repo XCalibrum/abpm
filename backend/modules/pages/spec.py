@@ -15,7 +15,7 @@ MAX_ROWS = 200
 MAX_GROUPS = 50
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
 
-ComponentType = Literal["table", "kpi", "chart", "record", "filter", "markdown", "section"]
+ComponentType = Literal["table", "kpi", "chart", "record", "filter", "markdown", "section", "image"]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 ChartKind = Literal["bar", "line", "pie"]
 Op = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
@@ -30,6 +30,21 @@ class _Strict(BaseModel):
 
 #: warunek filtra komponentu: ``{field, op, value}``, wartość stała albo ``param:<nazwa>`` (filtr strony)
 FilterSpec = Condition
+
+
+class ImageCrop(_Strict):
+    """Kadr zdjęcia jako ułamki oryginału (0 do 1), taki sam jak w elemencie „Grafika” formularzy."""
+
+    x: float = Field(default=0, ge=0, le=1)
+    y: float = Field(default=0, ge=0, le=1)
+    w: float = Field(default=1, gt=0, le=1)
+    h: float = Field(default=1, gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _inside(self) -> Self:
+        if self.x + self.w > 1.0001 or self.y + self.h > 1.0001:
+            raise ValueError("Kadr wychodzi poza zdjęcie.")
+        return self
 
 
 class Related(_Strict):
@@ -86,6 +101,10 @@ class Component(_Strict):
     related: list[Related] = Field(default_factory=list, max_length=5)
     #: tekst Markdown
     text: str = Field(default="", max_length=20_000)
+    #: „grafika”: zdjęcie z biblioteki (``files.images``), kadr (``None`` = całe) i szerokość w px (0 = pełna szerokość)
+    image_id: str = Field(default="", max_length=36)
+    crop: ImageCrop | None = None
+    width: int = Field(default=0, ge=0, le=4000)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -102,6 +121,10 @@ class Component(_Strict):
             raise ValueError("Rekord potrzebuje parametru strony i pola klucza.")
         if t == "markdown" and not self.text:
             raise ValueError("Wpisz tekst.")
+        if t == "image" and not self.image_id:
+            raise ValueError("Wybierz zdjęcie z biblioteki.")
+        if t != "image":
+            self.image_id, self.crop, self.width = "", None, 0
         return self
 
 

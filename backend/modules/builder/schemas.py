@@ -90,7 +90,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         '"options": [{"label": "Wysoki"}, {"label": "Niski"}]}. Źródło wartości: manual, step, const, system albo ai=true '
         "z prompt (wskazówka do 1000 znaków). W formularzu read_only=true każde pole musi mieć źródło "
         "(step, input, const, system albo ai=true), bo człowiek niczego nie wpisze. Pole manual to problem walidacji.",
-        "grafika": "Element type=image (Grafika) pokazuje zdjęcie z biblioteki: image_id (id z builder_add_image albo builder_list_images), crop {x, y, w, h} jako ułamki oryginału od 0 do 1 (np. {\"x\": 0.25, \"y\": 0.25, \"w\": 0.25, \"h\": 0.25} to środkowa ćwiartka, bez crop całe zdjęcie), width w px (0 = pełna szerokość), label to opis alternatywny. Nie przyjmuje wartości.",
+        "grafika": 'Element type=image (Grafika) pokazuje zdjęcie z biblioteki: image_id (id z builder_add_image albo builder_list_images), crop {x, y, w, h} jako ułamki oryginału od 0 do 1 (np. {"x": 0.25, "y": 0.25, "w": 0.25, "h": 0.25} to środkowa ćwiartka, bez crop całe zdjęcie), width w px (0 = pełna szerokość), label to opis alternatywny. Nie przyjmuje wartości.',
         "ai_mode": "Pole z ai=true ma tryb ai_mode: pick (AI wybiera źródło z procesu) albo generate (AI tworzy dane według prompt, dla stałych danych i tabel).",
         "uwaga": "Formularz trafia do kroku „review” (Podgląd) z allow_reject=false. "
         "Człowiek zobaczy go w Zadaniach, a po zatwierdzeniu w Wynikach zadań.",
@@ -187,7 +187,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obiektu (builder_get_object). Filtr strony ustawia parametr, a filtr komponentu odwołuje się do niego "
         'wartością "param:<nazwa>". filters komponentu: ' + FILTER_TREE + " "
         "W related można dodać result_field (pole, którego wartość otwiera wyniki zadań rekordu), run_field (pole z id przebiegu, link „Przebieg”) oraz retry_field i retry_value (wiersz o tej wartości ma przycisk „Ponów”, który uruchamia proces jeszcze raz z tymi samymi danymi). Typy: table (columns, sort, desc, limit, paginate=true dzieli wiersze na strony), kpi (metric count|sum|avg|min|max), chart (bar|line|pie, group_by, "
-        "by_month dla dat), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text). Stronę udostępnia człowiek w UI.",
+        "by_month dla dat), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
     },
     "process": {
         "uwaga": "Kroki object_save i object_read stoją w poolu systemowym. object_save: object_id, record_mode "

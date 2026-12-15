@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, InputField, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, ImageView, InputField, Page, Segmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -149,9 +149,10 @@ function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; p
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, c.type !== "markdown", c.type === "table" && c.paginate ? offset : 0);
+  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, c.type !== "markdown" && c.type !== "image", c.type === "table" && c.paginate ? offset : 0);
   const title = c.title || t(`pages.type.${c.type}`);
   if (c.type === "markdown") return <Markdown text={c.text} />;
+  if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <p className="text-sm text-muted">{t("pages.loading")}</p>;
   if (c.type === "kpi") {
@@ -261,7 +262,7 @@ export function PageViewPage() {
                   // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
                   <div key={k} className={cn("min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
                     {column.map(({ c }) =>
-                      c.type === "markdown" && !c.title ? (
+                      (c.type === "markdown" || c.type === "image") && !c.title ? (
                         <Body key={c.id} pageId={pageId} c={c} params={active} setParam={setParam} />
                       ) : (
                         <Card key={c.id} title={c.title || t(`pages.type.${c.type}`)}>

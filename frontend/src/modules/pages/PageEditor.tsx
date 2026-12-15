@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, LineChart as LineChartIcon, Minus, Pencil, PieChart as PieChartIcon, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, LineChart as LineChartIcon, Minus, Pencil, PieChart as PieChartIcon, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, ToggleList, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, ToggleList, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -110,7 +110,7 @@ export function paramFor(field: string, taken: string[]): string {
 function ComponentSettings({ c, objects, params, onChange }: { c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section";
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image";
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
@@ -124,6 +124,7 @@ function ComponentSettings({ c, objects, params, onChange }: { c: Component; obj
   return (
     <div className="space-y-3">
       <InputField label={t("pages.c.title")} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
+      {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
         <div className="space-y-1">
@@ -226,6 +227,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   table: Table2,
   record: UserSquare,
   markdown: Type,
+  image: ImageIcon,
   section: Columns3,
 };
 
@@ -245,6 +247,8 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return `${c.key_field || "?"} = ${c.param} · ${obj}`;
     case "section":
       return t("pages.c.columns_layout", { n: c.layout_columns });
+    case "image":
+      return c.title;
     default:
       return c.text.replace(/[#*_`>]/g, "").slice(0, 80);
   }

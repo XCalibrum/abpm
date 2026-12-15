@@ -84,7 +84,15 @@ export function WebhookOptions({ value, onChange, error }: { value: WebhookState
   // Pola z "challenge_param" i "prefix" nie włączają sekcji same, więc o jej stanie decyduje zaznaczenie.
   const [verifyOn, setVerifyOn] = useState(() => hasTokenParam || hasToken || value.challenge_param.trim() !== "");
   const [signatureOn, setSignatureOn] = useState(() => hasHeader || hasSecret);
-  const toggleVerify = (on: boolean) => {
+  // Usługa często wczytuje się po pierwszym renderze, więc zaznaczenie musi nadążyć za wczytanymi wartościami.
+  const filledVerify = hasTokenParam || hasToken || value.challenge_param.trim() !== "";
+  useEffect(() => {
+    if (filledVerify) setVerifyOn(true);
+  }, [filledVerify]);
+  useEffect(() => {
+    if (hasHeader || hasSecret) setSignatureOn(true);
+  }, [hasHeader, hasSecret]);
+  const toggleVerify =(on: boolean) => {
     setVerifyOn(on);
     if (!on) set({ challenge_param: "", token_param: "", token: "" });
   };

@@ -102,6 +102,26 @@ describe("Usługi wyzwalające", () => {
     await waitFor(() => expect((calls.find((c) => c.method === "PUT")?.body as { config: unknown } | undefined)?.config).toEqual(config));
   });
 
+  it("zapisane potwierdzenie adresu i podpis wracają w edycji z zaznaczonymi checkboxami", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const saved = {
+      ...HOOK,
+      config: {
+        verify: { challenge_param: "hub.challenge", token_param: "hub.verify_token", token: "moje" },
+        signature: { header: "X-Hub-Signature-256", prefix: "sha256=", algorithm: "sha256", encoding: "hex", credential_id: "c1" },
+      },
+    };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/t1": () => ({ json: saved }),
+      "GET /trigger-services/t1/token": () => ({ json: { hook_path: "/api/hooks/X" } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/t1" });
+    expect(await screen.findByRole("checkbox", { name: "Potwierdzenie adresu (GET)" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Podpis HMAC" })).toBeChecked();
+    expect(screen.getByLabelText(/Oczekiwana wartość/)).toHaveValue("moje");
+  });
+
   it("webhook z ustawieniami dostawcy zapisuje tylko włączone opcje", async () => {
     localStorage.setItem("abpm.advanced", "1");
     const user = userEvent.setup();

@@ -49,7 +49,7 @@ LISTENERS = ("kafka", "rabbitmq")
 MAX_ATTEMPTS = 5
 #: statusy zdarzenia: ``pending`` (czeka na start), ``done``, ``failed``, ``unmatched`` (brak procesu,
 #: który na nie czeka) i ``rejected`` (wiadomość nieprzyjęta, np. zły format)
-EVENT_STATUSES = ("pending", "done", "failed", "unmatched", "rejected", "repair")
+EVENT_STATUSES = ("pending", "done", "failed", "unmatched", "rejected", "repair", "verified")
 REPLAYABLE = ("failed", "unmatched")
 MAX_PAYLOAD = 256 * 1024
 TICK_SECONDS = 15
@@ -548,7 +548,7 @@ async def delete_service(s: AsyncSession, service_id: str) -> None:
 async def last_payload(s: AsyncSession, service_id: str) -> dict[str, Any] | None:
     event = await s.scalar(
         select(TriggerEvent)
-        .where(TriggerEvent.service_id == service_id, TriggerEvent.status != "rejected")
+        .where(TriggerEvent.service_id == service_id, TriggerEvent.status.notin_(("rejected", "verified")))
         .order_by(TriggerEvent.received_at.desc(), TriggerEvent.id.desc())
         .limit(1)
     )
@@ -724,7 +724,7 @@ async def sample_for_event(
         select(TriggerEvent)
         .where(
             TriggerEvent.service_id.in_([r.id for r in rows]),
-            TriggerEvent.status != "rejected",
+            TriggerEvent.status.notin_(("rejected", "verified")),
         )
         .order_by(TriggerEvent.received_at.desc(), TriggerEvent.id.desc())
         .limit(1)
@@ -1265,6 +1265,24 @@ class Triggers:
                     payload=payload or {},
                     status="rejected",
                     error=reason[:2000],
+                    processed_at=utcnow(),
+                )
+            )
+            await s.commit()
+
+    async def record_verified(self, svc_id: str, params: dict[str, Any]) -> None:
+        """Udane potwierdzenie adresu (GET od dostawcy) zostaje w dzienniku jako zdarzenie „potwierdzone”.
+        Proces z niego nie startuje, a jego treść nie służy za próbkę danych."""
+        async with self.sessionmaker() as s:
+            svc = await s.get(TriggerService, svc_id)
+            if svc is None:
+                return
+            s.add(
+                TriggerEvent(
+                    service_id=svc.id,
+                    event_name=svc.event_name,
+                    payload=params,
+                    status="verified",
                     processed_at=utcnow(),
                 )
             )

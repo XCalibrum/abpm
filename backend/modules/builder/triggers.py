@@ -211,7 +211,7 @@ def trigger_tools(
                         "type": "array",
                         "items": {
                             "type": "string",
-                            "enum": ["pending", "done", "failed", "unmatched", "rejected"],
+                            "enum": ["pending", "done", "failed", "unmatched", "rejected", "verified"],
                         },
                     },
                     "limit": {"type": "integer", "minimum": 1, "maximum": 100},

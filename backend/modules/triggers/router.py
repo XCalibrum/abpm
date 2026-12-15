@@ -655,6 +655,9 @@ async def verify_webhook(
     challenge = query.get(verify["challenge_param"])
     if challenge is None:
         raise DomainError("triggers.no_challenge", "Brak parametru do odesłania.", status_code=400)
+    if _reject_log.allow(svc.id):  # ten sam limit co dla odrzuconych, żeby odpytywanie nie zapchało bazy
+        shown = {k: v[:200] for k, v in query.items() if k != verify.get("token_param")}  # bez tokenu
+        await get_container(request).triggers.record_verified(svc.id, shown)
     return PlainTextResponse(challenge[:2000], headers={"X-Content-Type-Options": "nosniff"})
 
 

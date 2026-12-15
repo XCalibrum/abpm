@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, EmptyState, Page, Segmented } from "@/modules/design_system";
@@ -8,7 +8,7 @@ import { useT } from "@/shared/i18n";
 
 const BASE = "/config/triggers";
 
-export type TriggerEventStatus = "pending" | "done" | "failed" | "unmatched" | "rejected";
+export type TriggerEventStatus = "pending" | "done" | "failed" | "unmatched" | "rejected" | "verified";
 export interface TriggerEvent {
   id: string;
   status: TriggerEventStatus;
@@ -34,14 +34,15 @@ export const STATUS_LOOK: Record<TriggerEventStatus, { icon: typeof Hourglass; t
   failed: { icon: AlertTriangle, tone: "text-danger" },
   unmatched: { icon: SearchX, tone: "text-warning" },
   rejected: { icon: Ban, tone: "text-danger" },
+  verified: { icon: ShieldCheck, tone: "text-success" },
 };
 const REPLAYABLE: TriggerEventStatus[] = ["failed", "unmatched"];
 
 export const formatTime = (iso: string) => new Date(iso).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "medium" });
 
-type Filter = "all" | "done" | "failed" | "unmatched" | "rejected" | "pending";
-const FILTER_STATUS: Record<Filter, string> = { all: "", done: "done", failed: "failed", unmatched: "unmatched", rejected: "rejected", pending: "pending" };
-const FILTERS: Filter[] = ["all", "done", "failed", "unmatched", "rejected", "pending"];
+type Filter = "all" | "done" | "failed" | "unmatched" | "rejected" | "pending" | "verified";
+const FILTER_STATUS: Record<Filter, string> = { all: "", done: "done", failed: "failed", unmatched: "unmatched", rejected: "rejected", pending: "pending", verified: "verified" };
+const FILTERS: Filter[] = ["all", "done", "failed", "unmatched", "rejected", "pending", "verified"];
 const PAGE = 30;
 /** Dziennik odświeża się sam: konsument zapisuje zdarzenia na innym węźle, więc to odpytywanie, nie strumień. */
 export const EVENTS_REFRESH_MS = 3000;
@@ -50,7 +51,7 @@ export const EVENTS_REFRESH_MS = 3000;
 export function EventStatsLine({ stats, className, schedule = false }: { stats?: EventStats | null; className?: string; schedule?: boolean }) {
   const t = useT();
   if (!stats) return null;
-  const parts = (["done", "failed", "unmatched", "rejected", "pending"] as TriggerEventStatus[]).filter((s) => stats.counts[s]);
+  const parts = (["done", "failed", "unmatched", "rejected", "pending", "verified"] as TriggerEventStatus[]).filter((s) => stats.counts[s]);
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${className ?? ""}`}>
       <span>{stats.last_at ? t(schedule ? "trigger.schedule.events_last" : "trigger.events.last", { time: formatTime(stats.last_at) }) : t(schedule ? "trigger.schedule.never" : "trigger.events.never")}</span>

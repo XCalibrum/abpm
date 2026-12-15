@@ -51,7 +51,10 @@ async def test_address_is_confirmed_by_echoing_the_challenge(client):
     assert r.headers["content-type"].startswith("text/plain")
     bad = await client.get(hook["hook_path"], params={**query, "hub.verify_token": "zle"})
     assert bad.status_code == 403
-    assert (await _events(client, hook))[0]["status"] == "rejected"
+    events = await _events(client, hook)
+    assert [e["status"] for e in events] == ["rejected", "verified"]
+    assert "hub.verify_token" not in events[1]["payload"]  # token nie trafia do dziennika
+    assert events[1]["payload"]["hub.challenge"] == "1158201444"
     assert (await client.get("/api/hooks/nieznany", params=query)).status_code == 404
 
 

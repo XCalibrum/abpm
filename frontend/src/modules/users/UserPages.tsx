@@ -190,7 +190,7 @@ export function UserPage() {
           {t("user.temp_password")} <code className="select-all font-mono" data-testid="temp-password">{temp}</code>
         </Alert>
       )}
-      <Card title={t("user.account")}>
+      <Card title={t("user.account")} collapseKey="user.account">
         {user.source === "domain" && <p className="text-xs text-muted">{t("user.domain_account", { domain: user.domain ?? "" })}</p>}
         {user.source !== "domain" && user.linked && <p className="text-xs text-muted">{t("user.domain_linked", { domain: user.domain ?? "" })}</p>}
         <p className="text-xs text-muted">{t("user.username_is", { username: user.username })}</p>
@@ -205,11 +205,11 @@ export function UserPage() {
           </>
         )}
       </Card>
-      <Card title={t("user.role_template")}>
+      <Card title={t("user.role_template")} collapseKey="user.role">
         <p className="text-xs text-muted">{t("user.role_hint")}</p>
         <Segmented label={t("user.role_template")} value={(user.roles[0] ?? "executor") as RoleName} onChange={(r) => void patch({ roles: [r] })} options={ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))} />
       </Card>
-      <Card title={t("user.permissions")}>
+      <Card title={t("user.permissions")} collapseKey="user.permissions">
         {isAdmin && <p className="text-xs text-muted">{t("user.admin_all")}</p>}
         {groups.map((g) => (
           <section key={g.group} aria-label={t(`perm.group.${g.group}`)} className="space-y-1">

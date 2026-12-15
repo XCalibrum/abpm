@@ -47,6 +47,9 @@ class Permission(StrEnum):
     USER_MANAGE = "user.manage"
     OBJECT_MANAGE = "object.manage"
     GUIDE_MANAGE = "guide.manage"
+    GUIDE_USE = "guide.use"
+    MONITOR_VIEW = "monitor.view"
+    PAGE_USE = "page.use"
 
 
 class Role(StrEnum):
@@ -61,7 +64,14 @@ class Role(StrEnum):
     ADMINISTRATOR = "administrator"
 
 
-_RUN = {Permission.AGENT_RUN, Permission.PROCESS_RUN, Permission.TASK_WORK, Permission.FORM_USE}
+_RUN = {
+    Permission.AGENT_RUN,
+    Permission.PROCESS_RUN,
+    Permission.TASK_WORK,
+    Permission.FORM_USE,
+    Permission.GUIDE_USE,
+    Permission.PAGE_USE,
+}
 ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     # uruchamia procesy i wykonuje zadania, niczego nie tworzy
     Role.EXECUTOR: frozenset(str(p) for p in _RUN),
@@ -91,7 +101,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
         }
     ),
     Role.AUDITOR: frozenset(
-        str(p) for p in {Permission.AUDIT_READ, Permission.TASK_WORK, Permission.FORM_USE}
+        str(p)
+        for p in {Permission.AUDIT_READ, Permission.TASK_WORK, Permission.FORM_USE, Permission.GUIDE_USE, Permission.PAGE_USE}
     ),
     Role.ADMINISTRATOR: frozenset({"*"}),
 }
@@ -103,6 +114,8 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.PROCESS_RUN,
         Permission.TASK_WORK,
         Permission.FORM_USE,
+        Permission.GUIDE_USE,
+        Permission.PAGE_USE,
     ),
     "create": (
         Permission.AGENT_MANAGE,
@@ -118,7 +131,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.CREDENTIAL_MANAGE,
         Permission.SETTINGS_MANAGE,
     ),
-    "oversight": (Permission.AUDIT_READ,),
+    "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW),
     "admin": (Permission.USER_MANAGE,),
 }
 
@@ -144,6 +157,8 @@ class Principal:
     must_change_password: bool = False
     #: id prywatnych zasobów udostępnionych temu użytkownikowi (``resource_shares``)
     shared_ids: frozenset[str] = field(default_factory=frozenset)
+    #: grupy użytkowników, do których należy konto (zadania przypisane grupie)
+    group_ids: frozenset[str] = field(default_factory=frozenset)
 
     def can(self, permission: Permission | str) -> bool:
         return "*" in self.permissions or str(permission) in self.permissions
@@ -157,8 +172,6 @@ class Principal:
         cls, user: User, permissions: frozenset[str], roles: frozenset[str] = frozenset()
     ) -> Principal:
         return cls(
-    #: grupy użytkowników, do których należy konto (zadania przypisane grupie)
-    group_ids: frozenset[str] = field(default_factory=frozenset)
             roles=roles,
             user_id=user.id,
             username=user.username,

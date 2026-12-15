@@ -1,5 +1,12 @@
 # CHANGELOG — F10 users
 
+## 0.4.1 (2026-12-15)
+- Użytkownicy i Grupy to jedna strona `/config/users` z zakładkami (`?tab=groups`). Grupa otwiera się pod `/config/users/groups/...`, stary `/config/groups` przekierowuje. W menu jedna pozycja „Użytkownicy i grupy”.
+
+## 0.4.0 (2026-12-15)
+- Strona `/public/password` („Ustaw hasło”) dostaje wygląd ekranu logowania: morze w tle (`OceanBackdrop` ze shellu, bez statków na horyzoncie), poświata, karta w papierowej palecie (`login-paper`) i ośmiornica siedząca na krawędzi karty — zasłania oczy przy wpisywaniu hasła, patrzy w dół przy loginie i kręci głową przy błędzie.
+- „Przejdź do logowania” na `/public/password` to teraz pełnowymiarowy przycisk secondary z ikoną strzałki, zamiast bezkształtnego linku ghost.
+
 ## 0.3.0 (2026-12-14)
 - „Ustaw hasło” na koncie użytkownika.
 

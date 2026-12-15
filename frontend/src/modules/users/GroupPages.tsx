@@ -2,11 +2,13 @@
 import { Trash2, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, FormPage, LinkButton, Page, PERSON_SOURCE, PickerField, Tile, TileGrid, TileIcon, TextField, useClientList } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, FormPage, PERSON_SOURCE, PickerField, Tile, TileGrid, TileIcon, TextField, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
-const BASE = "/config/groups";
+export const GROUPS_BASE = "/config/users/groups";
+const BASE = GROUPS_BASE;
+const LIST = "/config/users?tab=groups";
 
 interface GroupItem {
   id: string;
@@ -16,8 +18,8 @@ interface GroupItem {
   members?: { id: string; username: string; display_name: string }[];
 }
 
-/** Lista grup jako kafelki z szukaniem; grupa otwiera się w podwidoku z członkami. */
-export function GroupsPage() {
+/** Zakładka „Grupy”: kafelki z szukaniem; grupa otwiera się w podwidoku z członkami. */
+export function GroupsTab() {
   const t = useT();
   const [items, setItems] = useState<GroupItem[] | null>(null);
   const [query, setQuery] = useState("");
@@ -34,15 +36,7 @@ export function GroupsPage() {
 
   const list = useClientList({ key: "groups", items: items ?? [], nameOf: (g) => g.name, query, onQuery: setQuery });
   return (
-    <Page
-      title={t("nav.groups")}
-      actions={
-        <LinkButton to={`${BASE}/new`} variant="primary">
-          <UsersRound size={14} aria-hidden />
-          {t("group.new")}
-        </LinkButton>
-      }
-    >
+    <>
       {error && <Alert>{error}</Alert>}
       <FilterBar search={query} onSearch={setQuery} searchLabel={t("group.search")} label={t("filters.title")} active={[]} />
       {list.bar}
@@ -55,11 +49,11 @@ export function GroupsPage() {
         </TileGrid>
       )}
       {list.pager}
-    </Page>
+    </>
   );
 }
 
-/** Nowa grupa albo edycja istniejącej (`/config/groups/new`, `/config/groups/:groupId`). */
+/** Nowa grupa albo edycja istniejącej (`/config/users/groups/new`, `/config/users/groups/:groupId`). */
 export function GroupPage() {
   const t = useT();
   const navigate = useNavigate();
@@ -92,7 +86,7 @@ export function GroupPage() {
     try {
       const body = { name: name.trim(), description: description.trim(), user_ids: members };
       await api(creating ? "/groups" : `/groups/${groupId}`, { method: creating ? "POST" : "PATCH", body });
-      navigate(BASE, { replace: true });
+      navigate(LIST, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
     } finally {
@@ -103,7 +97,7 @@ export function GroupPage() {
   const remove = async () => {
     try {
       await api(`/groups/${groupId}`, { method: "DELETE" });
-      navigate(BASE, { replace: true });
+      navigate(LIST, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
       setDeleting(false);
@@ -115,8 +109,8 @@ export function GroupPage() {
     <>
       <FormPage
         title={creating ? t("group.new") : name}
-        crumbs={[{ label: t("nav.groups"), to: BASE }]}
-        cancelTo={BASE}
+        crumbs={[{ label: t("nav.groups"), to: LIST }]}
+        cancelTo={LIST}
         onSubmit={submit}
         busy={busy}
         errors={errors}

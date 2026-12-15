@@ -11,7 +11,7 @@ describe("Grupy użytkowników", () => {
       "GET /me": () => ({ json: ADMIN }),
       "GET /groups": () => ({ json: { items: [{ id: "g1", name: "Księgowość", description: "Faktury", member_count: 3 }], total: 1 } }),
     });
-    renderApp(<App />, { route: "/config/groups" });
+    renderApp(<App />, { route: "/config/users?tab=groups" });
     expect(await screen.findByText("Księgowość")).toBeInTheDocument();
     expect(screen.getByText("Osób: 3")).toBeInTheDocument();
   });
@@ -25,7 +25,7 @@ describe("Grupy użytkowników", () => {
       "GET /sharing/people": () => ({ json: { items: [], total: 0 } }),
       "POST /groups": (body) => ((posted = body), { status: 201, json: { id: "g2", name: "Sprzedaż", description: "", member_count: 0 } }),
     });
-    renderApp(<App />, { route: "/config/groups/new" });
+    renderApp(<App />, { route: "/config/users/groups/new" });
     const name = await screen.findByLabelText("Nazwa grupy");
     await user.type(name, "Sprzedaż");
     await user.tab();

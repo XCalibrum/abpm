@@ -1,13 +1,39 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Lock, UserPlus, UserRound } from "lucide-react";
+import { Lock, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, EmptyState, FilterBar, LinkButton, Page, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
+import { useSearchParams } from "react-router-dom";
+import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList, type TabItem } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { GROUPS_BASE, GroupsTab } from "./GroupPages";
 import { BASE, type UserItem } from "./usersApi";
 
-/** Lista użytkowników jako kafelki z szukaniem; konto otwiera się w podwidoku z uprawnieniami. */
+/** Użytkownicy i grupy na jednej stronie, w zakładkach (`?tab=groups`); konto i grupa otwierają się w podwidokach. */
 export function UsersPage() {
+  const t = useT();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "groups" ? "groups" : "users";
+  const tabs: TabItem<"users" | "groups">[] = [
+    { value: "users", label: t("nav.users"), icon: UserRound },
+    { value: "groups", label: t("nav.groups"), icon: UsersRound },
+  ];
+  return (
+    <Page
+      title={t("nav.users_groups")}
+      actions={
+        <LinkButton to={tab === "groups" ? `${GROUPS_BASE}/new` : `${BASE}/new`} variant="primary">
+          {tab === "groups" ? <UsersRound size={14} aria-hidden /> : <UserPlus size={14} aria-hidden />}
+          {tab === "groups" ? t("group.new") : t("user.new")}
+        </LinkButton>
+      }
+    >
+      <Tabs label={t("nav.users_groups")} value={tab} items={tabs} onChange={(next) => setParams(next === "users" ? {} : { tab: next }, { replace: true })} />
+      {tab === "groups" ? <GroupsTab /> : <UsersTab />}
+    </Page>
+  );
+}
+
+function UsersTab() {
   const t = useT();
   const [items, setItems] = useState<UserItem[] | null>(null);
   const [query, setQuery] = useState("");
@@ -24,15 +50,7 @@ export function UsersPage() {
 
   const list = useClientList({ key: "users", items: items ?? [], nameOf: (u) => u.display_name, query, onQuery: setQuery });
   return (
-    <Page
-      title={t("nav.users")}
-      actions={
-        <LinkButton to={`${BASE}/new`} variant="primary">
-          <UserPlus size={14} aria-hidden />
-          {t("user.new")}
-        </LinkButton>
-      }
-    >
+    <>
       {error && <Alert>{error}</Alert>}
       <FilterBar search={query} onSearch={setQuery} searchLabel={t("user.search")} label={t("filters.title")} active={[]} />
       {list.bar}
@@ -64,6 +82,6 @@ export function UsersPage() {
         </TileGrid>
       )}
       {list.pager}
-    </Page>
+    </>
   );
 }

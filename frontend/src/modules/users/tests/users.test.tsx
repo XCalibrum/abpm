@@ -33,17 +33,17 @@ describe("Użytkownicy", () => {
   it("menu pokazuje pozycję Użytkownicy tylko z uprawnieniem user.manage", async () => {
     api();
     renderApp(<App />, { route: "/tasks" });
-    expect(await screen.findByRole("link", { name: "Użytkownicy" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Użytkownicy i grupy" })).toBeInTheDocument();
   });
 
-  it("wykonawca nie widzi konfiguracji w menu, tylko przebiegi i zadania", async () => {
+  it("wykonawca nie widzi konfiguracji ani monitoringu w menu, tylko zadania", async () => {
     mockApi({ "GET /me": () => ({ json: { ...ADMIN, permissions: ["task.work", "process.run"] } }) });
     renderApp(<App />, { route: "/tasks" });
     expect(await screen.findByRole("link", { name: /Zadania/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("link", { name: "Użytkownicy" })).not.toBeInTheDocument());
     expect(screen.queryByRole("link", { name: "Agenci" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ustawienia" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Przebiegi/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Przebiegi/ })).not.toBeInTheDocument();
   });
 
   it("lista pokazuje kafelki z rolą i statusem", async () => {

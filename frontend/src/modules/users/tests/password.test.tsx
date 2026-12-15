@@ -60,6 +60,18 @@ describe("Link do ustawienia hasła", () => {
     await user.click(await screen.findByRole("link", { name: "Nie pamiętasz hasła?" }));
     expect(await screen.findByRole("region", { name: "Nowe hasło" })).toBeInTheDocument();
   });
+
+  it("strona hasła ma morze i ośmiornicę jak logowanie, a ośmiornica reaguje na fokus", async () => {
+    mockApi({ "GET /me": () => GUEST, "GET /auth/status": () => ({ json: { auth_enabled: true, password_reset: true } }) });
+    const user = userEvent.setup();
+    const { container } = renderApp(<App />, { route: "/public/password" });
+    expect(screen.getByTestId("login-ocean")).toBeInTheDocument();
+    const octo = container.querySelector(".login-octo");
+    expect(octo).not.toBeNull();
+    expect(octo).toHaveAttribute("data-mood", "idle");
+    await user.type(await screen.findByLabelText(/Login lub e-mail/), "anna@firma.test");
+    expect(octo).toHaveAttribute("data-mood", "look-down");
+  });
 });
 
 function admin(extra: Record<string, Handler> = {}) {

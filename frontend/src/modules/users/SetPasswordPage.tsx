@@ -1,33 +1,68 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { KeyRound, Mail } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, KeyRound, Mail } from "lucide-react";
+import { useCallback, useEffect, useState, type FocusEvent, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Card, InputField, LinkButton } from "@/modules/design_system";
+import { LoginOctopus, type OctoMood, OceanBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
 type Link = { state: "checking" } | { state: "valid"; login: string } | { state: "invalid"; message: string };
 
+/** Reakcje ośmiornicy, takie same jak na logowaniu: fokus na polu hasła, na innym polu, utrata fokusu i błąd. */
+type MoodEvent = "pass" | "field" | "blur" | "oops";
+
+/** Fokus na polu hasła wstydzi ośmiornicę, na innym polu patrzy w dół (jak na logowaniu). */
+const onFieldFocus = (onEvent: (event: MoodEvent) => void) => (e: FocusEvent) => {
+  const el = e.target as EventTarget;
+  onEvent(el instanceof HTMLInputElement && el.type === "password" ? "pass" : "field");
+};
+
 /**
- * Publiczna strona hasła. Z tokenem po `#` (link z e-maila) ustawia nowe hasło, bez niego pozwala poprosić o link.
- * Token od razu znika z paska adresu, żeby nie został w historii przeglądarki.
+ * Publiczna strona hasła. Wyglądem jak ekran logowania — to samo morze (tylko bez statków na horyzoncie),
+ * poświata i ośmiornica siedząca na krawędzi karty, która reaguje na fokus i błędy. Z tokenem po `#`
+ * (link z e-maila) ustawia nowe hasło, bez niego pozwala poprosić o link. Token od razu znika z paska
+ * adresu, żeby nie został w historii przeglądarki.
  */
 export function SetPasswordPage() {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => location.hash.slice(1));
+  const [focus, setFocus] = useState<"pass" | "field" | null>(null);
+  const [oops, setOops] = useState(0);
 
   useEffect(() => {
     if (location.hash) navigate(location.pathname, { replace: true });
   }, [location, navigate]);
 
+  // Jak na logowaniu: kręcenie głową po błędzie chwilowe.
+  useEffect(() => {
+    if (!oops) return;
+    const id = window.setTimeout(() => setOops(0), 900);
+    return () => window.clearTimeout(id);
+  }, [oops]);
+
+  const onEvent = useCallback((event: MoodEvent) => {
+    if (event === "oops") setOops(Date.now());
+    else if (event === "blur") setFocus(null);
+    else setFocus(event);
+  }, []);
+
+  const mood: OctoMood = oops ? "oops" : focus === "pass" ? "shy" : focus === "field" ? "look-down" : "idle";
+
   return (
-    <main className="grid min-h-screen place-items-center bg-bg p-4">
-      <div className="w-full max-w-sm">
-        <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound}>
-          {token ? <NewPassword token={token} /> : <RequestLink />}
-          <LinkButton to="/" replace variant="ghost">
+    <main className="relative grid min-h-screen place-items-center overflow-hidden p-4">
+      {/* To samo morze co na logowaniu, tylko bez statków na horyzoncie: ta strona nie ma tonących statków. */}
+      <OceanBackdrop ships={false} />
+      <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+      <div className="login-rise relative z-10 w-full max-w-sm">
+        {/* Ośmiornica siedzi na górnej krawędzi karty, jak na logowaniu trzyma krawędź karty. */}
+        <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />
+        <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound} className="login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]">
+          {token ? <NewPassword token={token} onEvent={onEvent} /> : <RequestLink onEvent={onEvent} />}
+          <LinkButton to="/" replace variant="secondary" className="w-full justify-center">
+            <ArrowLeft size={14} aria-hidden />
             {t("password.to_login")}
           </LinkButton>
         </Card>
@@ -36,7 +71,7 @@ export function SetPasswordPage() {
   );
 }
 
-function NewPassword({ token }: { token: string }) {
+function NewPassword({ token, onEvent }: { token: string; onEvent: (event: MoodEvent) => void }) {
   const t = useT();
   const [link, setLink] = useState<Link>({ state: "checking" });
   const [password, setPassword] = useState("");
@@ -48,14 +83,18 @@ function NewPassword({ token }: { token: string }) {
   useEffect(() => {
     api<{ login: string }>("/auth/password-link/check", { method: "POST", body: { token } }).then(
       (r) => setLink({ state: "valid", login: r.login }),
-      (e: unknown) => setLink({ state: "invalid", message: humanMessage(e) }),
+      (e: unknown) => {
+        setLink({ state: "invalid", message: humanMessage(e) });
+        onEvent("oops");
+      },
     );
-  }, [token]);
+  }, [token, onEvent]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (password !== repeat) {
       setError(t("password.mismatch"));
+      onEvent("oops");
       return;
     }
     setBusy(true);
@@ -65,6 +104,7 @@ function NewPassword({ token }: { token: string }) {
       setDone(true);
     } catch (e) {
       setError(humanMessage(e));
+      onEvent("oops");
     } finally {
       setBusy(false);
     }
@@ -82,12 +122,12 @@ function NewPassword({ token }: { token: string }) {
     return (
       <>
         <Alert>{link.message}</Alert>
-        <RequestLink />
+        <RequestLink onEvent={onEvent} />
       </>
     );
   }
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+    <form onSubmit={(e) => void submit(e)} onFocus={onFieldFocus(onEvent)} onBlur={() => onEvent("blur")} noValidate className="space-y-4">
       <p className="break-words text-sm">{t("password.account", { login: link.login })}</p>
       {/* menedżer haseł zapisze nowe hasło pod właściwym loginem */}
       <input type="text" name="username" autoComplete="username" value={link.login} readOnly hidden />
@@ -102,7 +142,7 @@ function NewPassword({ token }: { token: string }) {
   );
 }
 
-function RequestLink() {
+function RequestLink({ onEvent }: { onEvent: (event: MoodEvent) => void }) {
   const t = useT();
   const [available, setAvailable] = useState<boolean | null>(null);
   const [login, setLogin] = useState("");
@@ -126,6 +166,7 @@ function RequestLink() {
       setSent(true);
     } catch (e) {
       setError(humanMessage(e));
+      onEvent("oops");
     } finally {
       setBusy(false);
     }
@@ -141,7 +182,7 @@ function RequestLink() {
     );
   }
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+    <form onSubmit={(e) => void submit(e)} onFocus={onFieldFocus(onEvent)} onBlur={() => onEvent("blur")} noValidate className="space-y-4">
       <InputField label={t("auth.username_or_email")} value={login} onChange={setLogin} autoComplete="username" required />
       {error && <Alert>{error}</Alert>}
       <Button type="submit" variant="primary" busy={busy} disabled={!login.trim()}>

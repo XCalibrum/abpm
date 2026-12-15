@@ -311,7 +311,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           ) : undefined
         }
       >
-        {loaded && <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />}
+        {loaded && <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />

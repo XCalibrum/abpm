@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
-import { ImageView, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Card, ImageView, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -189,18 +189,27 @@ function ReadOnlyField({ field, value, needsDecision, decisionLabel }: { field: 
   );
 }
 
+function Wrap({ title, scope, children }: { title: string; scope?: string; children: ReactNode }) {
+  if (scope && title) return <Card title={title} collapseKey={`${scope}.${title}`}>{children}</Card>;
+  return (
+    <section className="space-y-3">
+      {title && <h3 className="text-sm font-semibold">{title}</h3>}
+      {children}
+    </section>
+  );
+}
+
 /**
  * Formularz do wypełnienia przez człowieka (zadanie manualne, podgląd w kreatorze). `readOnly` — wszystkie pola jako
  * tekst; `lockedKeys` — tylko te pola; `undecided` — pola bez pewnej wartości („wymaga decyzji”).
  */
-export function FormFill({ form, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject }: { form: Form; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode }) {
+export function FormFill({ form, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope }: { form: Form; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string }) {
   if (allFields(form).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="space-y-5">
       {form.sections.map((sec, i) =>
         sec.fields.length === 0 ? null : (
-          <section key={i} className="space-y-3">
-            {sec.title && <h3 className="text-sm font-semibold">{sec.title}</h3>}
+          <Wrap key={i} title={sec.title} scope={collapseScope}>
             <div className={cn("grid gap-3", GRID_CLASS[sec.columns ?? 2], alignClass(sec))}>
               {sec.fields.map((f) => {
                 if (f.type === "object") return <div key={f.key} className="col-span-full">{renderObject?.(f)}</div>;
@@ -239,7 +248,7 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
                 );
               })}
             </div>
-          </section>
+          </Wrap>
         ),
       )}
     </div>

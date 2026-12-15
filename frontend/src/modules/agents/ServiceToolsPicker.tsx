@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Plus, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, PickerDialog, ToggleList, useProbe, type PickerSource } from "@/modules/design_system";
@@ -37,23 +37,25 @@ function useServiceTools(serviceIds: string[]) {
   return tools;
 }
 
-/** Wiersz usługi w oknie wyboru: rozwija się dopiero po kliknięciu i wtedy wczytuje jej narzędzia. */
+/** Wiersz usługi w oknie wyboru: kliknięcie nazwy rozwija wiersz i wczytuje jej narzędzia. Przejście do usługi ma ikonę po prawej, obok licznika. */
 function ServiceRow({ service, value, onToggle, badge }: { service: ToolService; value: ToolRef[]; onToggle: (tool: CatalogTool, on: boolean) => void; badge: (tool: CatalogTool) => ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const tools = useServiceTools(open ? [service.id] : [])[service.id];
   const picked = value.filter((r) => r.service_id === service.id).length;
   return (
     <li>
       <div className="flex items-center gap-1.5 rounded-md px-1 py-1.5 text-sm">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={service.name} className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left hover:bg-raised">
           {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+          <span className="truncate">{service.name}</span>
         </button>
-        <Link to={`/config/services/${service.id}`} className="min-w-0 flex-1 truncate link">
-          {service.name}
-        </Link>
         <span className="shrink-0 text-xs tabular-nums text-muted">
           {picked}/{service.tool_count}
         </span>
+        <Link to={`/config/services/${service.id}`} aria-label={t("svc.open")} className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text">
+          <ExternalLink size={14} aria-hidden />
+        </Link>
       </div>
       {open && tools && (
         <div className="ml-5 border-l border-border pl-3">

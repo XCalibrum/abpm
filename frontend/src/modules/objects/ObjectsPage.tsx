@@ -124,7 +124,7 @@ export function ObjectsPage() {
               onDeleted={reload}
               onError={fail}
               extra={
-                <LinkButton to={`${BASE}/${o.id}/data`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("obj.data")}: ${o.name}`} title={`${t("obj.data")}: ${o.name}`}>
+                <LinkButton to={`${BASE}/${o.id}/data`} variant="ghost" className="h-7 w-7 p-0 text-accent" aria-label={`${t("obj.data")}: ${o.name}`} title={`${t("obj.data")}: ${o.name}`}>
                   <Table2 size={14} aria-hidden />
                 </LinkButton>
               }

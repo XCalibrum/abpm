@@ -65,6 +65,12 @@
       "date": "2026-12-15",
       "pl": "Grafika w formularzach, obiektach i stronach: biblioteka zdjęć, edytor kadru i szerokości, wyzwalacz Formularz",
       "en": "Image element in forms, objects and pages: photo library, crop and width editor, Form trigger"
+    },
+    {
+      "commits": 110,
+      "date": "2026-12-15",
+      "pl": "Okno wyboru usług: kliknięcie nazwy rozwija narzędzia, przejście do usługi ikoną. Dziennik zdarzeń: metoda dostarczenia przy zdarzeniu, liczniki w osobnej linii",
+      "en": "Service picker: clicking the name expands tools, an icon opens the service. Event log: delivery method on each event, counters on their own line"
     }
   ]
 }

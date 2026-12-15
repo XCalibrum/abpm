@@ -49,23 +49,28 @@ const PAGE = 30;
 /** Dziennik odświeża się sam: konsument zapisuje zdarzenia na innym węźle, więc to odpytywanie, nie strumień. */
 export const EVENTS_REFRESH_MS = 3000;
 
-/** Liczniki z 24 h i czas ostatniej wiadomości (karta i formularz usługi). */
+/** Liczniki z 24 h i czas ostatniej wiadomości (karta i formularz usługi). Liczniki zawsze zaczynają się od nowej
+ *  linii pod „Ostatnia wiadomość/Ostatnie uruchomienie”, niezależnie od szerokości kafelka. */
 export function EventStatsLine({ stats, className, schedule = false }: { stats?: EventStats | null; className?: string; schedule?: boolean }) {
   const t = useT();
   if (!stats) return null;
   const parts = (["done", "failed", "unmatched", "rejected", "pending", "verified"] as TriggerEventStatus[]).filter((s) => stats.counts[s]);
   return (
-    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${className ?? ""}`}>
+    <span className={`inline-flex flex-col items-start gap-y-0.5 ${className ?? ""}`}>
       <span>{stats.last_at ? t(schedule ? "trigger.schedule.events_last" : "trigger.events.last", { time: formatTime(stats.last_at) }) : t(schedule ? "trigger.schedule.never" : "trigger.events.never")}</span>
-      {parts.map((s) => {
-        const { icon: Icon, tone } = STATUS_LOOK[s];
-        return (
-          <span key={s} className={`inline-flex items-center gap-1 ${tone}`} title={t("trigger.events.day")}>
-            <Icon size={12} aria-hidden />
-            {`${t(`trigger.status.${s}`)}: ${stats.counts[s]}`}
-          </span>
-        );
-      })}
+      {parts.length > 0 && (
+        <span className="inline-flex flex-wrap items-center gap-x-2">
+          {parts.map((s) => {
+            const { icon: Icon, tone } = STATUS_LOOK[s];
+            return (
+              <span key={s} className={`inline-flex items-center gap-1 ${tone}`} title={t("trigger.events.day")}>
+                <Icon size={12} aria-hidden />
+                {`${t(`trigger.status.${s}`)}: ${stats.counts[s]}`}
+              </span>
+            );
+          })}
+        </span>
+      )}
     </span>
   );
 }
@@ -124,12 +129,12 @@ function EventRow({ e, serviceId, onReplayed, schedule = false }: { e: TriggerEv
           {t(`trigger.status.${e.status}`)}
         </span>
         <span className="text-xs text-muted">{formatTime(e.received_at)}</span>
+        {e.method && <span className="rounded border border-border px-1.5 text-xs font-medium text-muted" title={t("trigger.events.method")}>{e.method}</span>}
         {e.source && <span className="truncate text-xs text-muted" title={t("trigger.events.source")}>{schedule ? scheduleSource(e.source, t) : e.source}</span>}
         {e.attempts > 1 && <span className="text-xs text-muted">{t("trigger.attempts", { count: e.attempts })}</span>}
         {started.map((r) => (
           <Link key={r.run_id} to={`/runs/${r.run_id}`} className="text-xs link">
             {r.process ? t("trigger.events.run_of", { name: r.process }) : t("trigger.run")}
-        {e.method && <span className="rounded border border-border px-1.5 text-xs font-medium text-muted" title={t("trigger.events.method")}>{e.method}</span>}
           </Link>
         ))}
         {REPLAYABLE.includes(e.status) && (

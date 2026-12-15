@@ -38,6 +38,27 @@ describe("ServiceToolsPicker", () => {
     expect(await screen.findByText("Usługa 00 · Pobierz")).toBeInTheDocument();
   });
 
+  it("kliknięcie nazwy rozwija drzewo, a ikona obok licznika prowadzi do usługi", async () => {
+    mockApi({
+      "GET /folders": () => ({ json: { items: [] } }),
+      "GET /mcp/tools/services?limit=6": () => ({ json: { items: SERVICES.slice(0, 6), total: 25 } }),
+      "GET /mcp/tools/services?folder_id=root&limit=20&offset=0": () => ({ json: { items: SERVICES.slice(0, 20), total: 25 } }),
+      "GET /mcp/tools?service_id=s0": () => ({ json: { items: TOOLS, builtins: [], server_url: "" } }),
+    });
+    renderApp(<Host />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Dodaj…" }));
+    const dialog = await screen.findByRole("dialog");
+    // kliknięcie nazwy rozwija wiersz zamiast przenosić do usługi
+    await user.click(await within(dialog).findByRole("button", { name: /Usługa 00/ }));
+    expect(await within(dialog).findByText("Pobierz")).toBeInTheDocument();
+    // przejście do usługi to ikona po prawej, obok licznika wybranych narzędzi
+    const openLinks = within(dialog).getAllByRole("link", { name: "Otwórz usługę" });
+    expect(openLinks.length).toBeGreaterThan(0);
+    expect(openLinks[0]).toHaveAttribute("href", "/config/services/s0");
+    expect(within(dialog).queryAllByRole("link", { name: "Usługa 00" })).toHaveLength(0);
+  });
+
   it("przy niewielu usługach pokazuje zwykły widok", async () => {
     mockApi({
       "GET /mcp/tools/services": () => ({ json: { items: SERVICES.slice(0, 3), total: 3 } }),

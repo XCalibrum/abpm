@@ -1721,6 +1721,7 @@ const PL: Record<string, string> = {
   "svc.base_url": "Adres usługi",
   "svc.timeout": "Limit czasu (s)",
   "svc.operations": "Operacje",
+  "svc.open": "Otwórz usługę",
   "svc.connection": "Połączenie",
   "svc.op_toggle": "Włącz operację {name}",
   "svc.op_count": "{count} operacji",
@@ -1908,9 +1909,9 @@ const PL: Record<string, string> = {
   "cred.field.subject": "Podmiot (sub, domyślnie identyfikator klienta)",
   "cred.used_by": "Używane przez",
   "cred.unused": "Nie jest używane",
-  "cred.field.value": "Klucz",
   "cred.used_count": "Używane przez: {count}",
   "list.more": "i jeszcze {count}",
+  "cred.field.value": "Klucz",
   "cred.field.header_name": "Pole z kluczem (domyślnie X-API-Key)",
   "cred.field.key_location": "Gdzie wysłać klucz",
   "cred.choice.header": "Nagłówek",
@@ -2050,8 +2051,8 @@ const PL: Record<string, string> = {
   "process.kind.subprocess": "Uruchom proces",
   "process.kind.object_save": "Zapisz do obiektu",
   "process.kind.object_read": "Odczytaj z obiektu",
-  "process.kind.publish": "Publikuj wynik",
   "process.kind.service_call": "Wywołaj usługę",
+  "process.kind.publish": "Publikuj wynik",
   "process.palette.who.publish": "zostawia wynik w Wynikach zadań",
   "obj.step.more_keys": "Dalsze pola dopasowania",
   "obj.step.more_keys_hint": "Rekord szukany jest po tych polach w podanej kolejności. Pierwsze trafienie aktualizuje rekord, brak trafień tworzy nowy. Do wyboru są pola unikalne i filtrowalne obiektu.",
@@ -2147,8 +2148,8 @@ const PL: Record<string, string> = {
   "process.kind.end": "Koniec",
   "process.kind.manual": "Zadanie manualne",
   "form.palette": "Pola",
-  "form.group.basic": "Podstawowe",
   "form.type.related": "Lista powiązana",
+  "form.group.basic": "Podstawowe",
   "form.group.choice": "Wybór",
   "form.group.layout": "Układ",
   "form.group.data": "Dane",
@@ -2441,7 +2442,6 @@ const PL: Record<string, string> = {
   "process.palette.who.subprocess": "uruchamia inny proces",
   "process.palette.who.object_save": "dodaje rekordy do obiektu",
   "process.palette.who.object_read": "pobiera rekordy z obiektu",
-  "process.view": "Widok kanwy",
   "process.palette.who.service_call": "wywołuje usługę bez AI",
   "svc.call.sec.service": "Usługa i operacja",
   "svc.call.service": "Usługa",
@@ -2455,6 +2455,7 @@ const PL: Record<string, string> = {
   "svc.call.sum.none": "Nie wybrano usługi",
   "svc.call.sum.no_args": "Bez argumentów",
   "svc.call.sum.args": "{filled} z {total} ustawionych, brakuje wymaganych: {missing}",
+  "process.view": "Widok kanwy",
   "process.zoom_in": "Powiększ",
   "process.zoom_out": "Pomniejsz",
   "process.fit": "Dopasuj do ekranu",
@@ -2525,10 +2526,10 @@ export const DEFAULT_LOCALE: Locale = "en";
 Object.assign(PL, SOURCES_PL);
 Object.assign(EN, SOURCES_EN);
 Object.assign(PL, PUBFORM_PL);
-Object.assign(EN, PUBFORM_EN);
 Object.assign(PL, IMAGES_PL);
-
+Object.assign(EN, PUBFORM_EN);
 Object.assign(EN, IMAGES_EN);
+
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
 
 const STORAGE_KEY = "abpm.locale";

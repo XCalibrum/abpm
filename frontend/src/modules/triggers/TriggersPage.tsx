@@ -185,19 +185,22 @@ export function TriggersPage() {
           action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           metaStacked
           meta={[
-            t(`trigger.kind.${s.kind}`),
-            scheduled(s.kind) ? (
-              <ScheduleCountdown key="countdown" info={s.schedule} />
-            ) : s.listener ? (
-              <StateBadge key="state" state={s.listener.state} title={s.listener.error ?? undefined} />
-            ) : s.last_error ? (
-              <span key="err" className="flex items-center gap-1 text-danger" title={s.last_error}>
-                <AlertTriangle size={12} aria-hidden />
-                {t("trigger.error")}
-              </span>
-            ) : (
-              t(s.enabled ? "trigger.enabled" : "trigger.disabled")
-            ),
+            // rodzaj i stan w jednej linii, reszta każda w swojej
+            <span key="head" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>{t(`trigger.kind.${s.kind}`)}</span>
+              {scheduled(s.kind) ? (
+                <ScheduleCountdown info={s.schedule} />
+              ) : s.listener ? (
+                <StateBadge state={s.listener.state} title={s.listener.error ?? undefined} />
+              ) : s.last_error ? (
+                <span className="flex items-center gap-1 text-danger" title={s.last_error}>
+                  <AlertTriangle size={12} aria-hidden />
+                  {t("trigger.error")}
+                </span>
+              ) : (
+                <span>{t(s.enabled ? "trigger.enabled" : "trigger.disabled")}</span>
+              )}
+            </span>,
             ...(bridge.enabled && s.config.external ? [<span key="external">{t("trigger.external.tile")}</span>] : []),
             ...(s.address_available === false ? [<span key="legacy" className="text-warning">{t("trigger.legacy_tile")}</span>] : []),
             ...(s.events ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),

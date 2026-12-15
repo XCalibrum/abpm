@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.30.0 — 2026-12-15
+- Element „Grafika” (`image`) w palecie kreatora (też w szablonach, wyzwalaczu Formularz i polach obiektu jako grafika sekcji), render w `FormFill` z kadrem i szerokością.
+
 ## 0.29.0 — 2026-12-14
 - `FormBuilder`: `record.related` (element palety „Lista powiązana” i bloczki pod sekcjami).
 

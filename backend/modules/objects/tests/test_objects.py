@@ -238,11 +238,13 @@ async def test_sections_layout_saved_and_kept_when_omitted(client):
     )
     assert r.status_code == 200, r.text
     # ułożenie elementów ma wartości domyślne, a zapisane przechodzi bez zmian
-    saved = [{**s, "halign": "left", "valign": "top"} for s in layout]
+    saved = [{**s, "halign": "left", "valign": "top", "images": []} for s in layout]
     assert r.json()["sections"] == saved
     r = await client.put(f"/api/objects/{obj['id']}", json={**SPEC, "fields": fields})
     assert r.json()["sections"] == saved
-    aligned = [{"title": "Dane", "columns": 2, "halign": "center", "valign": "bottom"}]
+    aligned = [
+        {"title": "Dane", "columns": 2, "halign": "center", "valign": "bottom", "images": []}
+    ]
     r = await client.put(
         f"/api/objects/{obj['id']}", json={**SPEC, "fields": fields, "sections": aligned}
     )
@@ -251,3 +253,21 @@ async def test_sections_layout_saved_and_kept_when_omitted(client):
         f"/api/objects/{obj['id']}", json={**SPEC, "sections": [{"title": "X", "columns": 5}]}
     )
     assert bad.status_code == 422
+
+
+async def test_section_images_are_saved_and_limited(client):
+    obj = (await client.post("/api/objects", json=SPEC)).json()
+    img = {
+        "image_id": "i1",
+        "crop": {"x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5},
+        "width": 80,
+        "alt": "Logo",
+    }
+    sections = [{"title": "Dane", "columns": 1, "images": [img]}]
+    r = await client.put(f"/api/objects/{obj['id']}", json={**SPEC, "sections": sections})
+    assert r.status_code == 200, r.text
+    assert r.json()["sections"][0]["images"] == [img]
+    many = [{"title": "Dane", "images": [{"image_id": "i1"}] * 6}]
+    assert (
+        await client.put(f"/api/objects/{obj['id']}", json={**SPEC, "sections": many})
+    ).status_code == 422

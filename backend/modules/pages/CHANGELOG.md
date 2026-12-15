@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.11.0 — 2026-12-15
+- Komponent `image` (Grafika): `image_id`, `crop`, `width`.
+
 ## 0.10.0 — 2026-11-30
 - Tabela: `paginate` i parametr `offset` w danych komponentu (strony po `limit` wierszy).
 - Filtr strony: `columns` to kolejne pola z wartościami do wyboru (obok `field`).

@@ -1,7 +1,7 @@
 {
   "id": "A22",
   "name": "objects",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md; typy pól i slugify z A20 forms)",
   "provides": [

@@ -119,6 +119,18 @@ class ObjectField(_Strict):
 
 
 MAX_SECTIONS = 30
+MAX_SECTION_IMAGES = 5
+
+
+class SectionImage(_Strict):
+    """Grafika w sekcji układu: zdjęcie z biblioteki nad polami sekcji, bez wartości w rekordach."""
+
+    image_id: str = Field(min_length=1, max_length=36)
+    #: kadr w ułamkach oryginału (``None`` = całe zdjęcie) i szerokość w px (0 = pełna szerokość)
+    crop: forms.ImageCrop | None = None
+    width: int = Field(default=0, ge=0, le=4000)
+    #: opis alternatywny
+    alt: str = Field(default="", max_length=160)
 
 
 class ObjectSection(_Strict):
@@ -129,6 +141,8 @@ class ObjectSection(_Strict):
     #: ułożenie elementów w komórkach: poziomo i pionowo
     halign: Literal["left", "center", "right"] = "left"
     valign: Literal["top", "middle", "bottom"] = "top"
+    #: grafiki sekcji (nad polami, w podanej kolejności)
+    images: list[SectionImage] = Field(default_factory=list, max_length=MAX_SECTION_IMAGES)
 
 
 class ObjectSpec(_Strict):
@@ -143,7 +157,9 @@ class ObjectSpec(_Strict):
         max_length=MAX_SECTIONS,
         description=(
             "Układ formularza rekordu: sekcje w kolejności, każda z liczbą kolumn 1 do 4. Pole trafia do sekcji "
-            "przez fields[].section równe title, kolejność pól w sekcji to kolejność w fields. Pominięte = bez zmiany."
+            "przez fields[].section równe title, kolejność pól w sekcji to kolejność w fields. Sekcja może mieć images (do 5): "
+            "{image_id z biblioteki zdjęć, crop {x, y, w, h} w ułamkach oryginału, width w px, alt}, pokazywane nad polami. "
+            "Pominięte = bez zmiany."
         ),
     )
 

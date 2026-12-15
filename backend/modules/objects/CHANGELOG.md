@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.22.0 — 2026-12-15
+- Sekcja układu ma `images` (do 5 grafik: `image_id`, `crop`, `width`, `alt`) pokazywanych nad polami sekcji.
+
 ## 0.21.0 — 2026-12-15
 - Sekcja układu obiektu ma `halign` i `valign` (ułożenie elementów w komórkach), jak sekcja formularza.
 

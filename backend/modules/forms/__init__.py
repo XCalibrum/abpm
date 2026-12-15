@@ -10,6 +10,7 @@ from modules.forms.spec import (
     FormField,
     FormOption,
     FormSection,
+    ImageCrop,
     parse_date_value,
     slugify,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "FormField",
     "FormOption",
     "FormSection",
+    "ImageCrop",
     "parse_date_value",
     "slugify",
     "summarize",

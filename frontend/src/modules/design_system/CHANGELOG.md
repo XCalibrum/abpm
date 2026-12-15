@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.33.0 — 2026-12-15
+- Biblioteka zdjęć: `ImageView` (kadr i szerokość), `ImagePicker` (okno z szukaniem, stronami, wgrywaniem, zmianą nazwy i usuwaniem), `ImageEditor` (ramka kadru z uchwytami, klawiatura, szerokość, podgląd), `ImageSetupField`, `imageCrop`.
+
 ## 0.32.0 — 2026-12-08
 - `TextArea` bez `mono` to edytor WYSIWYG (`RichTextField`). Edytor nie koduje już `&`, `<`, `>` ani podkreśleń w środku słów poza kodem (`plainChars`).
 

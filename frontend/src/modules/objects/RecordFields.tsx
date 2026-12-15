@@ -27,8 +27,8 @@ export function formFor(fields: ObjectField[], refOptions: Record<string, Object
   // pliki mają własną kontrolkę (FileFieldInput), formularz zadań takiego typu nie zna
   const inForm = fields.filter((f) => f.type !== "file");
   // układ z definicji obiektu (sekcje i kolumny), puste sekcje w formularzu pomijane
-  const laid = layoutOf(inForm, sections).filter((s) => s.fields.length > 0);
-  return formOf({ sections: laid.map((s) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: s.fields.map(field) })) });
+  const laid = layoutOf(inForm, sections).filter((s) => s.fields.length > 0 || (s.images?.length ?? 0) > 0);
+  return formOf({ sections: laid.map((s, si) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: [...(s.images ?? []).map((img, n): FormField => ({ key: `grafika_${si}_${n}`, label: img.alt ?? "", type: "image", required: false, help: "", options: [], image_id: img.image_id, crop: img.crop ?? null, width: img.width ?? 0 })), ...s.fields.map(field)] })) });
 }
 
 interface RefTarget {

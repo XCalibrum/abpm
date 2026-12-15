@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.12.0 — 2026-12-15
+- Komponent „Grafika”: wybór zdjęcia, kadr i szerokość w ustawieniach, render bez ramki karty gdy nie ma tytułu.
+
 ## 0.11.0 — 2026-11-30
 - Lista w „Pracy” nie pokazuje stron bez komponentów. W Konfiguracji strona zostaje, bo tam ją uzupełniasz albo usuwasz.
 

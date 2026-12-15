@@ -7,7 +7,7 @@ import { WITH_OPTIONS, type ObjectField, type ObjectFieldType } from "./ObjectsP
 export function toForm(fields: ObjectField[], sections: ObjectSection[] | null | undefined): Form {
   const laid = layoutOf(fields, sections);
   if (laid.length === 0) return { sections: [{ title: "", columns: 1, fields: [] }] };
-  return { sections: laid.map((s) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField) })) };
+  return { sections: laid.map((s, si) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: [...(s.images ?? []).map((img, n): FormField => ({ key: `grafika_${si}_${n}`, label: img.alt ?? "", type: "image", required: false, help: "", options: [], image_id: img.image_id, crop: img.crop ?? null, width: img.width ?? 0 })), ...s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField)] })) };
 }
 
 /**
@@ -26,10 +26,11 @@ export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKe
       used.add(title);
     }
     untitled ||= !title;
-    return { title, columns: s.columns ?? 1, halign: s.halign ?? "left", valign: s.valign ?? "top" };
+    const images = s.fields.filter((f) => f.type === "image" && f.image_id).map((f) => ({ image_id: f.image_id ?? "", crop: f.crop ?? null, width: f.width ?? 0, alt: f.label.trim() }));
+    return { title, columns: s.columns ?? 1, halign: s.halign ?? "left", valign: s.valign ?? "top", images };
   });
   const fields = form.sections.flatMap((s, i) =>
-    s.fields.map((f): ObjectField => {
+    s.fields.filter((f) => f.type !== "image").map((f): ObjectField => {
       const type = f.type as ObjectFieldType;
       return {
         key: f.saved || keepKeys ? f.key : (f.api_key ?? ""),
@@ -46,5 +47,5 @@ export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKe
     }),
   );
   // pusty nowy obiekt: bez sekcji, jak dotąd
-  return { fields, sections: fields.length === 0 && sections.length === 1 && !sections[0]!.title ? [] : sections };
+  return { fields, sections: fields.length === 0 && sections.length === 1 && !sections[0]!.title && sections[0]!.images?.length === 0 ? [] : sections };
 }

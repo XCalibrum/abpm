@@ -74,7 +74,7 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
 const RECORD_GROUPS: { id: string; types: FieldType[] }[] = [
   { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
   { id: "choice", types: ["choice", "multi"] },
-  { id: "layout", types: [] },
+  { id: "layout", types: ["image"] },
   { id: "data", types: ["reference", "file"] },
 ];
 
@@ -637,8 +637,17 @@ export function FormBuilder({
           {mode.error(field)}
         </p>
       )}
-      <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required error={field.label.trim() ? undefined : t("form.problem.label")} />
-      {mode.settings(field, (patch) => onChange(updateField(form, pos, patch)))}
+      {field.type === "image" ? (
+        <>
+          <InputField label={t("image.alt")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} />
+          <ImageSetupField value={{ image_id: field.image_id ?? "", crop: field.crop ?? null, width: field.width ?? 0 }} alt={field.label} onChange={(v) => onChange(updateField(form, pos, v))} />
+        </>
+      ) : (
+        <>
+          <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required error={field.label.trim() ? undefined : t("form.problem.label")} />
+          {mode.settings(field, (patch) => onChange(updateField(form, pos, patch)))}
+        </>
+      )}
       {OPTION_TYPES.includes(field.type) && <OptionsEditor options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
       {problemAt(pos)
         .filter((m) => m !== t("form.problem.label"))

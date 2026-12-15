@@ -1,5 +1,8 @@
 # CHANGELOG — forms
 
+## 0.14.0 — 2026-12-15
+- Pole `image` (Grafika): `image_id` zdjęcia z biblioteki, `crop {x, y, w, h}` w ułamkach oryginału i `width` w px. Pole tylko do wyświetlania, bez wartości w wynikach. `forms.ImageCrop`.
+
 ## 0.13.0 — 2026-12-15
 - Sekcja ma ułożenie elementów w komórkach: `halign` (left, center, right) i `valign` (top, middle, bottom), domyślnie lewo i góra.
 

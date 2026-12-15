@@ -111,7 +111,7 @@ describe("Obiekty", () => {
     await user.keyboard("{Escape}");
     expect(screen.getByRole("region", { name: "Dane handlowe" })).toHaveTextContent("Segment");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "bardzo_wysoki", label: "Bardzo wysoki" }, { key: "niski", label: "Niski" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1, halign: "left", valign: "top" }] }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "bardzo_wysoki", label: "Bardzo wysoki" }, { key: "niski", label: "Niski" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1, halign: "left", valign: "top", images: [] }] }));
   });
 
   it("pole poufne: wyłącza unikalne i filtrowalne, zapis wysyła confidential", async () => {

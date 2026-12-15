@@ -51,6 +51,7 @@ class GuideSpec(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=1000)
     visibility: access.Visibility = "private"
+    shared_progress: bool = False
     steps: list[StepSpec] = Field(default_factory=list, max_length=MAX_STEPS)
 
 
@@ -165,6 +166,7 @@ async def to_dict(s: AsyncSession, item: Guide, me: Principal) -> dict[str, Any]
         "name": item.name,
         "description": item.description,
         "visibility": item.visibility,
+        "shared_progress": item.shared_progress,
         "folder_id": item.folder_id,
         "owner_id": item.owner_id,
         "steps": await view_steps(s, item),
@@ -181,6 +183,7 @@ def summary(item: Guide, me: Principal, prog: GuideProgress | None) -> dict[str,
         "name": item.name,
         "description": item.description,
         "visibility": item.visibility,
+        "shared_progress": item.shared_progress,
         "folder_id": item.folder_id,
         "owner_id": item.owner_id,
         "can_edit": access.can_edit(me, item.owner_id),
@@ -210,9 +213,21 @@ async def get(s: AsyncSession, me: Principal, guide_id: str) -> Guide:
     return item
 
 
-async def _progress_rows(s: AsyncSession, me: Principal) -> dict[str, GuideProgress]:
-    rows = await s.scalars(select(GuideProgress).where(GuideProgress.user_id == me.user_id))
-    return {r.guide_id: r for r in rows}
+def _holder(item: Guide, me: Principal) -> str:
+    """Do kogo należy wiersz postępu: przy wspólnym stanie do właściciela (jeden dla wszystkich), inaczej do użytkownika."""
+    return item.owner_id if item.shared_progress else me.user_id
+
+
+async def _progress_rows(
+    s: AsyncSession, me: Principal, items: list[Guide]
+) -> dict[str, GuideProgress]:
+    holders = {i.id: _holder(i, me) for i in items}
+    rows = await s.scalars(
+        select(GuideProgress).where(
+            GuideProgress.guide_id.in_(holders), GuideProgress.user_id.in_(set(holders.values()))
+        )
+    )
+    return {r.guide_id: r for r in rows if holders.get(r.guide_id) == r.user_id}
 
 
 async def search(
@@ -229,8 +244,9 @@ async def search(
         select(Guide).order_by(func.lower(Guide.name)), Guide, me, scope=scope, folder_id=folder_id
     )
     rows = [r for r in await s.scalars(stmt) if not q or contains(r.name, q)]
-    mine = await _progress_rows(s, me)
-    page = [summary(r, me, mine.get(r.id)) for r in rows[offset : offset + limit]]
+    shown = rows[offset : offset + limit]
+    mine = await _progress_rows(s, me, shown)
+    page = [summary(r, me, mine.get(r.id)) for r in shown]
     return page, len(rows)
 
 
@@ -257,6 +273,10 @@ async def _apply(s: AsyncSession, item: Guide, spec: GuideSpec, *, strict: bool 
     if strict and (issues := await _check_steps(s, spec.steps)):
         raise ValidationFailed("Popraw kroki przewodnika.", issues)
     item.name, item.description, item.visibility = spec.name, spec.description, spec.visibility
+    if item.shared_progress != spec.shared_progress and item.id:
+        # inny sposób liczenia stanu: zaczynamy od zera, żeby cudzy postęp nie stał się wspólnym
+        await s.execute(sql_delete(GuideProgress).where(GuideProgress.guide_id == item.id))
+    item.shared_progress = spec.shared_progress
     item.steps = _clean(spec.steps)
 
 
@@ -347,7 +367,7 @@ async def progress(
 ) -> dict[str, Any]:
     """Stan przewodnika dla użytkownika. Przy ``sync`` kroki zrobione w aplikacji zaznaczają się same."""
     item = await get(s, me, guide_id)
-    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    prog = await s.get(GuideProgress, (item.id, _holder(item, me)))
     if prog is not None and sync:
         marked = list(prog.done)
         for st in item.steps:
@@ -374,9 +394,9 @@ def _finish(item: Guide, prog: GuideProgress) -> None:
 
 async def start(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]:
     item = await get(s, me, guide_id)
-    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    prog = await s.get(GuideProgress, (item.id, _holder(item, me)))
     if prog is None:
-        prog = GuideProgress(guide_id=item.id, user_id=me.user_id, done=[])
+        prog = GuideProgress(guide_id=item.id, user_id=_holder(item, me), done=[])
         s.add(prog)
         await s.flush()
     return await progress(s, me, guide_id)
@@ -391,7 +411,7 @@ async def mark(
     if step_id not in {st["id"] for st in item.steps}:
         raise NotFound("krok przewodnika", step_id)
     await start(s, me, guide_id)
-    prog = await s.get(GuideProgress, (item.id, me.user_id))
+    prog = await s.get(GuideProgress, (item.id, _holder(item, me)))
     assert prog is not None
     if done and step_id not in prog.done:
         prog.done = [*prog.done, step_id]
@@ -410,7 +430,7 @@ async def reset(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any]
     item = await get(s, me, guide_id)
     await s.execute(
         sql_delete(GuideProgress).where(
-            GuideProgress.guide_id == item.id, GuideProgress.user_id == me.user_id
+            GuideProgress.guide_id == item.id, GuideProgress.user_id == _holder(item, me)
         )
     )
     await s.flush()

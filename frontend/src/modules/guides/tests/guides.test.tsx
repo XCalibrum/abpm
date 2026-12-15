@@ -12,7 +12,7 @@ const STEPS: GuideStep[] = [
   { id: "s2", kind: "verify", title: "Sprawdź agenta", text: "", menu: "agents", menu_label_key: "nav.agents", item_id: "a1", item_name: "Analityk", route: "/agents/a1" },
   { id: "s3", kind: "talk", title: "Zapytaj", text: "", agent_id: "a1", agent_name: "Analityk", prompt: "Opisz [temat] dla mnie" },
 ];
-const GUIDE = { id: "g1", name: "Start", description: "", visibility: "private", folder_id: null, can_edit: true, steps: STEPS };
+const GUIDE = { id: "g1", name: "Start", description: "", visibility: "private", shared_progress: false, folder_id: null, can_edit: true, steps: STEPS };
 
 afterEach(() => {
   cleanup();

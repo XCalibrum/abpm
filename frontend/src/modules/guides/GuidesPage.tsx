@@ -84,7 +84,7 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
             meta={[t(`guides.status.${x.status}`), t("guides.steps_done", { done: x.done_count, total: x.step_count })]}
             action={
               x.can_edit && canManage ? (
-                <TileActions editTo={`/guides/${x.id}`} name={x.name} deletePath={`/guides/${x.id}`} deleteTitle={t("guides.delete_title")} deleteMessage={t("guides.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} extra={play} />
+                <TileActions sharing={{ visibility: x.visibility, path: `/guides/${x.id}`, onChanged: reload }} editTo={`/guides/${x.id}`} name={x.name} deletePath={`/guides/${x.id}`} deleteTitle={t("guides.delete_title")} deleteMessage={t("guides.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} extra={play} />
               ) : (
                 play
               )

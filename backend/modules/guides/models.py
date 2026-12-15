@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -23,6 +23,10 @@ class Guide(Audited, Owned, Shared, Foldered, Base):
     description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     #: kroki: ``[{id, kind, title, text, menu, item_id, item_name, agent_id, prompt}]``
     steps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    #: wspólny stan: wszyscy z dostępem widzą ten sam postęp (zapisany pod właścicielem), inaczej każdy ma swój
+    shared_progress: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

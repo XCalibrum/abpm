@@ -173,6 +173,31 @@ async def test_only_authors_edit_but_everyone_follows_public_guides(client, peop
     assert (await client.get(f"/api/guides/{gid}/export", headers=jan)).status_code == 200
 
 
+async def test_shared_progress_is_common_and_otherwise_separate(client, people):
+    ola, jan = people["ola"], people["jan"]
+    steps = [{"kind": "talk", "title": "Zapytaj", "agent_id": "x"}]
+    gid = (
+        await client.post("/api/guides?lenient=true", json={"name": "Wspólny", "steps": steps}, headers=ola)
+    ).json()["id"]
+    await client.patch(f"/api/guides/{gid}/meta", json={"visibility": "public"}, headers=ola)
+    sid = (await client.get(f"/api/guides/{gid}", headers=ola)).json()["steps"][0]["id"]
+    url = f"/api/guides/{gid}"
+    # osobny stan: start Oli nie zmienia stanu Jana
+    await client.post(f"{url}/start", headers=ola)
+    assert (await client.get(f"{url}/progress", headers=jan)).json()["status"] == "todo"
+    # wspólny stan: zmiana ustawienia zeruje postęp, potem odhaczenie widzą wszyscy
+    spec = {"name": "Wspólny", "visibility": "public", "steps": steps, "shared_progress": True}
+    put = await client.put(f"{url}?lenient=true", json={**spec, "steps": [{**steps[0], "id": sid}]}, headers=ola)
+    assert put.status_code == 200, put.text
+    assert put.json()["shared_progress"] is True
+    assert (await client.get(f"{url}/progress", headers=ola)).json()["status"] == "todo"
+    assert (await client.post(f"{url}/steps/{sid}/done", headers=jan)).status_code == 200
+    seen = (await client.get(f"{url}/progress", headers=ola)).json()
+    assert seen["status"] == "done" and seen["done"] == [sid]
+    listed = (await client.get("/api/guides", headers=ola)).json()["items"][0]
+    assert listed["status"] == "done"
+
+
 async def _object_with_record(client) -> tuple[str, str]:
     spec = {
         "name": "Klient",

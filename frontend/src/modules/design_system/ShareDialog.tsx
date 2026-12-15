@@ -9,7 +9,7 @@ import { Alert } from "./Page";
 import { Segmented } from "./Segmented";
 
 /** Rodzaje zasobów obsługiwane przez `/api/sharing/{rodzaj}/{id}`. */
-export type ShareKind = "agent" | "skill" | "knowledge" | "process" | "service" | "mcp" | "trigger" | "credential" | "form_template";
+export type ShareKind = "agent" | "skill" | "knowledge" | "process" | "service" | "mcp" | "trigger" | "credential" | "form_template" | "guide";
 
 /** Rodzaj zasobu z początku ścieżki jego API (`/skills/…` → `skill`); `null`, gdy ścieżka nie jest znana. */
 export function shareKindOf(path: string): ShareKind | null {
@@ -23,6 +23,7 @@ export function shareKindOf(path: string): ShareKind | null {
     ["/trigger-services/", "trigger"],
     ["/credentials/", "credential"],
     ["/form-templates/", "form_template"],
+    ["/guides/", "guide"],
   ];
   return table.find(([prefix]) => path.startsWith(prefix))?.[1] ?? null;
 }

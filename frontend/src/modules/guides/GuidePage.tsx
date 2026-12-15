@@ -2,7 +2,7 @@
 import { Download, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, ShareButton, Switch } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { GuideFlow } from "./GuideFlow";
@@ -79,7 +79,7 @@ function Editor({ guide }: { guide: Guide | null }) {
   const uid = () => `s${(counter.current += 1)}`;
   const [name, setName] = useState(guide?.name ?? "");
   const [description, setDescription] = useState(guide?.description ?? "");
-  const [shared, setShared] = useState(guide?.visibility === "public");
+  const [sharedProgress, setSharedProgress] = useState(guide?.shared_progress ?? false);
   const [steps, setSteps] = useState<DraftStep[]>(() => (guide?.steps ?? []).map((s) => draftOf(s, uid())));
   const [menus, setMenus] = useState<MenuOption[]>([]);
   const [busy, setBusy] = useState(false);
@@ -110,7 +110,7 @@ function Editor({ guide }: { guide: Guide | null }) {
 
   const save = () =>
     run(async () => {
-      const data = { name: name.trim(), description, visibility: shared ? "public" : "private", steps: steps.map(payload) };
+      const data = { name: name.trim(), description, visibility: guide?.visibility ?? "private", shared_progress: sharedProgress, steps: steps.map(payload) };
       if (guide) return api(`/guides/${guide.id}?lenient=true`, { method: "PUT", body: data });
       const made = await api<Guide>("/guides?lenient=true", { method: "POST", body: data });
       if (folder) await api(`/guides/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
@@ -146,6 +146,7 @@ function Editor({ guide }: { guide: Guide | null }) {
               {t("transfer.export")}
             </a>
           )}
+          {guide && !readOnly && <ShareButton kind="guide" id={guide.id} name={guide.name} visibility={guide.visibility} onChanged={() => navigate(0)} />}
           {guide && !readOnly && (
             <Button variant="ghost" aria-label={t("common.delete")} title={t("common.delete")} onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden />
@@ -204,7 +205,8 @@ function Editor({ guide }: { guide: Guide | null }) {
           <Card>
             <InputField label={t("guides.name")} value={name} onChange={setName} required />
             <InputField label={t("guides.description")} value={description} onChange={setDescription} />
-            <Switch checked={shared} onChange={setShared} label={t("guides.share")} />
+            <Switch checked={sharedProgress} onChange={setSharedProgress} label={t("guides.shared_progress")} />
+            <p className="text-xs text-muted">{t(sharedProgress ? "guides.shared_progress_on" : "guides.shared_progress_off")}</p>
           </Card>
           <GuideFlow steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
         </>

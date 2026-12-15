@@ -32,6 +32,8 @@ export interface GuideSummary {
   name: string;
   description: string;
   visibility: "private" | "public";
+  /** wspólny stan: wszyscy z dostępem widzą ten sam postęp, inaczej każdy ma własny */
+  shared_progress: boolean;
   folder_id: string | null;
   can_edit: boolean;
   step_count: number;

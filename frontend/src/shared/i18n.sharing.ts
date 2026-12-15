@@ -103,6 +103,7 @@ export const SHARING_PL: Record<string, string> = {
   "access.kind.mcp": "serwer MCP",
   "access.kind.trigger": "usługa wyzwalająca",
   "access.kind.credential": "poświadczenie",
+  "access.kind.guide": "przewodnik",
   "access.kind.form_template": "szablon formularza",
 };
 
@@ -207,6 +208,7 @@ export const SHARING_EN: Record<string, string> = {
   "access.kind.service": "service",
   "access.kind.mcp": "MCP server",
   "access.kind.trigger": "trigger service",
+  "access.kind.guide": "guide",
   "access.kind.credential": "credential",
   "access.kind.form_template": "form template",
 };

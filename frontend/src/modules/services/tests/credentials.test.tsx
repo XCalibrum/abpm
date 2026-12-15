@@ -45,10 +45,25 @@ describe("Poświadczenia", () => {
     api([JIRA]);
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/credentials" });
-    expect(await screen.findByText("Używane przez: usługa „Jira”")).toBeInTheDocument();
+    expect(await screen.findByText("Używane przez: 1")).toBeInTheDocument();
+    expect(screen.getByText("usługa „Jira”")).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: /^Jira produkcja/ }));
-    const usageLabel = await screen.findByText("Używane przez:");
-    expect(usageLabel.parentElement).toHaveTextContent("usługa „Jira”");
+    const table = await screen.findByRole("table", { name: "Używane przez" });
+    expect(within(table).getByText("Jira")).toBeInTheDocument();
+    expect(within(table).getByText("usługa")).toBeInTheDocument();
+  });
+
+  it("przy wielu miejscach użycia kafelek pokazuje licznik i kilka nazw, a szczegóły stronicują", async () => {
+    const many = { ...JIRA, used_by: Array.from({ length: 100 }, (_, i) => `usługa „App ${String(i).padStart(3, "0")}”`) };
+    api([many], { "GET /credentials/c1": () => ({ json: many }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText("Używane przez: 100")).toBeInTheDocument();
+    expect(screen.getByText(/i jeszcze 97/)).toBeInTheDocument();
+    expect(screen.queryByText(/App 050/)).toBeNull();
+    await user.click(screen.getByRole("link", { name: /^Jira produkcja/ }));
+    const table = await screen.findByRole("table", { name: "Używane przez" });
+    expect(within(table).getAllByRole("row")).toHaveLength(11);
   });
 
   it("kafelek i szczegóły pokazują, kto utworzył i kto ostatnio zmienił", async () => {

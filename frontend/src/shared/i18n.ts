@@ -1908,6 +1908,8 @@ const PL: Record<string, string> = {
   "cred.used_by": "Używane przez",
   "cred.unused": "Nie jest używane",
   "cred.field.value": "Klucz",
+  "cred.used_count": "Używane przez: {count}",
+  "list.more": "i jeszcze {count}",
   "cred.field.header_name": "Pole z kluczem (domyślnie X-API-Key)",
   "cred.field.key_location": "Gdzie wysłać klucz",
   "cred.choice.header": "Nagłówek",

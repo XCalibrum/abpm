@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, FolderView, FormPage, InputField, LinkButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { namesPreview } from "@/shared/namesPreview";
 import { useLiveSelector } from "@/shared/live";
 import { AgentAvatar } from "./AgentAvatar";
 import { COLORS, isAlias, type AgentDetail, type AgentSummary } from "./agentsApi";
@@ -61,9 +62,10 @@ function AgentTile({ agent, onDuplicate, duplicating, onVisibility, onDeleted, o
       </>,
     );
   if (agent.used_by_agents?.length) {
-    const names = agent.used_by_agents.map((u) => u.name).join(", ");
+    const all = agent.used_by_agents.map((u) => u.name);
+    const names = namesPreview(t, all, 3);
     meta.push(
-      <span title={t("agent.sub_agent_of_title", { names })} aria-label={t("agent.sub_agent_of_title", { names })}>
+      <span title={t("agent.sub_agent_of_title", { names: all.join(", ") })} aria-label={t("agent.sub_agent_of_title", { names })}>
         <Network size={12} className="mr-1 inline" aria-hidden />
         {t("agent.sub_agent_of", { names })}
       </span>,

@@ -2,9 +2,10 @@
 import { KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, FolderView, FormPage, IconField, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, FolderView, FormPage, IconField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { namesPreview } from "@/shared/namesPreview";
 import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
 import type { Credential } from "./credentialKinds";
 import { leaveTo } from "./leaveTo";
@@ -36,11 +37,17 @@ export function CredentialsPage() {
           dnd={dnd}
           audit={c}
           action={<TileActions sharing={{ visibility: c.visibility, path: `/credentials/${c.id}`, onChanged: reload }} editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
-          meta={[
-            <span key="usage" title={c.used_by?.join(", ") || t("cred.unused")}>
-              {c.used_by?.length ? `${t("cred.used_by")}: ${c.used_by.join(", ")}` : t("cred.unused")}
-            </span>,
-          ]}
+          metaStacked
+          meta={
+            c.used_by?.length
+              ? [
+                  <span key="count">{t("cred.used_count", { count: c.used_by.length })}</span>,
+                  <span key="names" className="text-xs" title={c.used_by.slice(0, 20).join("\n")}>
+                    {namesPreview(t, c.used_by, 3)}
+                  </span>,
+                ]
+              : [<span key="usage">{t("cred.unused")}</span>]
+          }
         />
       )}
     />
@@ -161,10 +168,14 @@ export function CredentialFormPage() {
       )}
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
       {editing && original && (
-        <p className="text-sm text-muted">
-          <strong>{t("cred.used_by")}: </strong>
-          {original.used_by?.length ? original.used_by.join(", ") : t("cred.unused")}
-        </p>
+        <RelatedList
+          label={t("cred.used_by")}
+          empty={t("cred.unused")}
+          items={(original.used_by ?? []).map((u, i) => {
+            const m = /^(.*?)\s*„(.*)”$/.exec(u);
+            return { id: `${i}`, kind: m?.[1] || undefined, name: m?.[2] ?? u };
+          })}
+        />
       )}
       <ConfirmDialog
         open={deleting}

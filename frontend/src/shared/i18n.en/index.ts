@@ -1862,6 +1862,8 @@ export const EN: Record<string, string> = {
   "cred.used_by": "Used by",
   "cred.unused": "Not used",
   "cred.field.value": "Key",
+  "cred.used_count": "Used by: {count}",
+  "list.more": "and {count} more",
   "cred.field.header_name": "Key field (default X-API-Key)",
   "cred.field.key_location": "Where to send the key",
   "cred.choice.header": "Header",

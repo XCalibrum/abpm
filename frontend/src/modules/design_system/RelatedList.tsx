@@ -11,7 +11,8 @@ export const RELATED_PAGE = 10;
 export interface RelatedItem {
   id: string;
   name: string;
-  to: string;
+  /** Bez adresu nazwa jest zwykłym tekstem (np. miejsce użycia bez własnego widoku). */
+  to?: string;
   /** Rodzaj powiązanego obiektu (np. Agent, Skill, Proces), osobna kolumna. */
   kind?: string;
   /** Dodatkowa informacja (np. nazwa zdarzenia, droga dziedziczenia, stan), osobna kolumna. */
@@ -67,9 +68,13 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
             {visible.map((item) => (
               <tr key={item.id}>
                 <td className="px-4 py-2">
-                  <Link to={item.to} className="break-words link">
-                    {item.name}
-                  </Link>
+                  {item.to ? (
+                    <Link to={item.to} className="break-words link">
+                      {item.name}
+                    </Link>
+                  ) : (
+                    <span className="break-words">{item.name}</span>
+                  )}
                 </td>
                 {hasKind && <td className="px-3 py-2 text-muted">{item.kind}</td>}
                 {hasDetail && <td className="break-words px-3 py-2 text-muted">{item.detail}</td>}

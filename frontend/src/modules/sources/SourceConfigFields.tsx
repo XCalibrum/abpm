@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button, Card, ChoiceField, InputField, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { namesPreview } from "@/shared/namesPreview";
 import { OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
 
 type Change = (patch: Partial<KnowledgeConfig>) => void;
@@ -178,7 +179,7 @@ export function IndexSettingsFields({ config, onChange }: { config: KnowledgeCon
       <Card
         title={t("src.audience")}
         initialCollapsed
-        summary={users.length + roles.length ? [...roles.map((r) => t(`role.${r}`)), ...userNames].join(", ") : t("src.audience.all")}
+        summary={users.length + roles.length ? namesPreview(t, [...roles.map((r) => t(`role.${r}`)), ...userNames], 4) : t("src.audience.all")}
       >
         <div className="space-y-3">
           {options && (

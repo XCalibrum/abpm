@@ -2,6 +2,9 @@
 """Aktualizacja instalacji ze źródeł: sprawdzenie wersji w repozytorium GitHub i pobranie bieżących plików.
 
 Dotyczy instalacji uruchamianych z kodu (``npm run start``). Obraz Dockera aktualizuje się przez nowy obraz.
+Instalacja z instalatora (jest ``xbpm.env``) aktualizuje się przez ``installer/install.mjs --update``: kopia kodu
+i bazy, podmiana, instalacja zależności i budowa interfejsu, a przy błędzie powrót. Archiwum może przyjść z GitHuba
+albo z pliku ZIP (paczka offline), bo serwer często nie ma wyjścia do internetu.
 Pobieranie idzie tylko do stałych hostów GitHuba (repozytorium z konfiguracji przechodzi walidację nazwy),
 archiwum ma limit rozmiaru, a ścieżki w nim są sprawdzane (zip slip). Dane instalacji (``var``, ``.env``,
 środowiska, bazy) nigdy nie są nadpisywane. Po skopiowaniu plików uruchamiają się migracje bazy, a gdy zmieniły się
@@ -42,6 +45,8 @@ PROTECTED_SUFFIXES = (".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3", ".key"
 DEPENDENCY_FILES = ("backend/pyproject.toml", "frontend/package-lock.json")
 
 _lock = asyncio.Lock()
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024 * 1024
+LAUNCH_TIMEOUT = 30
 
 
 def _bad(message: str, code: str = "update.failed", status: int = 502) -> DomainError:
@@ -65,6 +70,47 @@ def _source(settings: Settings) -> tuple[str, str, dict[str, str]]:
 def is_source_install() -> bool:
     """Aktualizacja plików ma sens tylko tam, gdzie kod leży obok skryptów uruchomieniowych."""
     return (ROOT / "scripts" / "dev.mjs").is_file() and (ROOT / "backend" / "app").is_dir()
+
+
+def installer_managed() -> bool:
+    """Instalacja z kreatora: ma ``xbpm.env`` i instalator obok kodu."""
+    return (ROOT / "xbpm.env").is_file() and (ROOT / "installer" / "install.mjs").is_file()
+
+
+def offline_bundle() -> bool:
+    return (ROOT / "offline" / "manifest.json").is_file()
+
+
+def updates_dir(settings: Settings) -> Path:
+    path = Path(settings.data_dir) / "updates"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def start_installer_update(archive: Path) -> None:
+    """Zleca instalatorowi aktualizację w tle. Instalator zatrzyma tę aplikację i uruchomi nową wersję."""
+    node = shutil.which("node")
+    if node is None:
+        raise _bad("Do aktualizacji potrzebny jest Node.js w PATH.", "update.no_node", 409)
+    done = subprocess.run(  # noqa: S603
+        [
+            node,
+            str(ROOT / "installer" / "install.mjs"),
+            "--update",
+            "--from",
+            str(archive),
+            "--detach",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=LAUNCH_TIMEOUT,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise _bad(
+            f"Nie udało się uruchomić aktualizacji. {(done.stderr or done.stdout).strip()[-300:]}"
+        )
 
 
 async def _get(url: str, headers: dict[str, str], *, limit: int) -> bytes:
@@ -123,6 +169,8 @@ async def check(settings: Settings) -> dict[str, Any]:
         "available": bool(changes),
         "changes": _public(changes),
         "source_install": is_source_install(),
+        "installer": installer_managed(),
+        "offline": offline_bundle(),
         "repo": repo,
         "branch": branch,
     }
@@ -187,9 +235,37 @@ def _run(command: list[str], cwd: Path, what: str) -> None:
         )
 
 
+async def apply_archive(settings: Settings, chunks: Any) -> dict[str, Any]:
+    """Zapisuje przysłane archiwum ZIP i zleca instalatorowi aktualizację z niego."""
+    if not installer_managed():
+        raise _bad(
+            "Aktualizacja z pliku działa tylko w instalacji z kreatora (install.cmd, install.sh).",
+            "update.not_installer",
+            409,
+        )
+    if _lock.locked():
+        raise _bad("Aktualizacja już trwa.", "update.busy", 409)
+    async with _lock:
+        file = updates_dir(settings) / "upload.zip"
+        size = 0
+        with file.open("wb") as out:
+            async for chunk in chunks:
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    out.close()
+                    file.unlink(missing_ok=True)
+                    raise _bad("Plik jest za duży.", "update.too_large", 413)
+                out.write(chunk)
+        if not zipfile.is_zipfile(file):
+            file.unlink(missing_ok=True)
+            raise _bad("To nie jest archiwum ZIP.", "update.not_zip", 422)
+        await asyncio.to_thread(start_installer_update, file)
+        return {"restarting": True, "bytes": size}
+
+
 async def apply(settings: Settings) -> dict[str, Any]:
     """Pobiera bieżącą wersję z GitHuba, kopiuje pliki, migruje bazę. Restart procesu zostaje po stronie użytkownika."""
-    if not is_source_install():
+    if not is_source_install() and not installer_managed():
         raise _bad(
             "Ta instalacja nie działa ze źródeł. Zaktualizuj ją pobraniem nowego obrazu.",
             "update.not_source",
@@ -205,6 +281,19 @@ async def apply(settings: Settings) -> dict[str, Any]:
         blob = await _get(
             f"{ARCHIVE_HOST}/{repo}/zip/refs/heads/{branch}", headers, limit=MAX_ARCHIVE_BYTES
         )
+        if installer_managed():
+            file = (
+                updates_dir(settings) / f"{repo.replace('/', '-')}-{branch.replace('/', '-')}.zip"
+            )
+            file.write_bytes(blob)
+            await asyncio.to_thread(start_installer_update, file)
+            return {
+                "from": info["current"],
+                "to": info["latest"],
+                "files": 0,
+                "restart_required": False,
+                "restarting": True,
+            }
 
         def work() -> dict[str, Any]:
             with tempfile.TemporaryDirectory(prefix="xbpm-update-") as tmp:

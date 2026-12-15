@@ -73,6 +73,22 @@ describe("Ustawienia", () => {
     expect(posted).toHaveLength(1);
   });
 
+  it("O programie: instalacja z kreatora pozwala wskazać plik ZIP, a zwykła nie pokazuje przycisku", async () => {
+    const user = userEvent.setup();
+    const sent: File[] = [];
+    api({
+      "GET /about": () => ({ json: { version: "0.0.5", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 120, portal_url: "", installer: true } }),
+      "POST /update/archive": (body) => (sent.push((body as FormData).get("file") as File), { status: 202, json: { restarting: true, bytes: 3 } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "O programie" });
+    expect(within(card).getByRole("button", { name: "Zaktualizuj z pliku ZIP" })).toBeInTheDocument();
+    const input = card.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(["zip"], "xbpm.zip", { type: "application/zip" }));
+    expect(await within(card).findByText(/Aktualizacja trwa/)).toBeInTheDocument();
+    expect(sent[0]?.name).toBe("xbpm.zip");
+  });
+
   it("domyślny proces obsługi błędów: wybór zapisuje identyfikator procesu", async () => {
     const saved: unknown[] = [];
     api({

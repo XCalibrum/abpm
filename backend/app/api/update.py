@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import updates
@@ -38,6 +39,33 @@ async def apply_update(
         actor_id=p.user_id,
         target_type="app",
         data={"from": result["from"], "to": result["to"], "files": result["files"]},
+        ip=client_ip(request),
+    )
+    await s.commit()
+    return result
+
+
+async def _chunks(file: UploadFile) -> AsyncIterator[bytes]:
+    while chunk := await file.read(1024 * 1024):
+        yield chunk
+
+
+@router.post("/archive", status_code=202)
+async def apply_archive(
+    request: Request,
+    file: UploadFile,
+    p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Aktualizacja z pliku ZIP (paczka offline). Instalator zatrzyma aplikację i uruchomi nową wersję."""
+    result = await updates.apply_archive(get_container(request).settings, _chunks(file))
+    audit.record(
+        s,
+        action="app.update_archive",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="app",
+        data={"bytes": result["bytes"]},
         ip=client_ip(request),
     )
     await s.commit()

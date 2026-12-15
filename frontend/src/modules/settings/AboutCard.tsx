@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Info } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -18,6 +18,7 @@ interface UpdateInfo {
   available: boolean;
   changes: Change[];
   source_install: boolean;
+  installer?: boolean;
 }
 
 interface About {
@@ -27,6 +28,7 @@ interface About {
   commercial_price_eur_year: number;
   portal_url: string;
   history?: Change[];
+  installer?: boolean;
 }
 
 function Changes({ items, lang }: { items: Change[]; lang: string }) {
@@ -41,6 +43,9 @@ function Changes({ items, lang }: { items: Change[]; lang: string }) {
   );
 }
 
+const POLL_MS = 5000;
+const POLL_LIMIT = 180;
+
 /** „O programie”: wersja z historią zmian, aktualizacja z GitHuba, właściciel praw i warunki licencji. */
 export function AboutCard() {
   const t = useT();
@@ -51,15 +56,61 @@ export function AboutCard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // aktualizacja z instalatora zatrzymuje aplikację: czekamy aż wstanie i odświeżamy stronę
+  const waitForRestart = (version: string) => {
+    setRestarting(true);
+    let down = false;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      api<About>("/about").then(
+        (a) => {
+          if (down || a.version !== version) {
+            window.clearInterval(timer);
+            window.location.reload();
+          }
+        },
+        () => {
+          down = true;
+        },
+      );
+      if (tries >= POLL_LIMIT) {
+        window.clearInterval(timer);
+        setRestarting(false);
+        setError(t("settings.about.restart_timeout"));
+      }
+    }, POLL_MS);
+  };
+  const upload = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      await api("/update/archive", { method: "POST", body: form });
+      setMessage(t("settings.about.restarting"));
+      waitForRestart(about?.version ?? "");
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const run = async (apply: boolean) => {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       if (apply) {
-        const r = await api<{ to: string }>("/update", { method: "POST" });
+        const r = await api<{ to: string; restarting?: boolean }>("/update", { method: "POST" });
         setUpdate(null);
-        setMessage(t("settings.about.updated", { version: r.to }));
+        if (r.restarting) {
+          setMessage(t("settings.about.restarting"));
+          waitForRestart(about?.version ?? "");
+        } else setMessage(t("settings.about.updated", { version: r.to }));
       } else {
         const r = await api<UpdateInfo>("/update");
         setUpdate(r);
@@ -85,11 +136,30 @@ export function AboutCard() {
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void run(false)} disabled={busy}>
+        <Button onClick={() => void run(false)} disabled={busy || restarting}>
           {t("settings.about.check")}
         </Button>
-        {update?.available && update.source_install && (
-          <Button variant="primary" onClick={() => void run(true)} disabled={busy}>
+        {about.installer && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".zip,application/zip"
+              className="hidden"
+              aria-label={t("settings.about.file")}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void upload(file);
+              }}
+            />
+            <Button onClick={() => fileRef.current?.click()} disabled={busy || restarting}>
+              {t("settings.about.file")}
+            </Button>
+          </>
+        )}
+        {update?.available && (update.source_install || update.installer) && (
+          <Button variant="primary" onClick={() => void run(true)} disabled={busy || restarting}>
             {t("settings.about.update", { version: update.latest })}
           </Button>
         )}
@@ -98,7 +168,7 @@ export function AboutCard() {
         <>
           <p className="text-sm">{t("settings.about.available", { version: update.latest })}</p>
           <Changes items={update.changes} lang={lang} />
-          {!update.source_install && <p className="text-sm text-muted">{t("settings.about.not_source")}</p>}
+          {!update.source_install && !update.installer && <p className="text-sm text-muted">{t("settings.about.not_source")}</p>}
         </>
       )}
       {message && <p className="text-sm">{message}</p>}

@@ -6,7 +6,7 @@ import { defaults, readEnv } from "./lib/config.mjs";
 import * as service from "./lib/service.mjs";
 import { MAC, WINDOWS, versionAtLeast } from "./lib/system.mjs";
 import { detectLang, translator } from "./lib/texts.mjs";
-import { runUpdate } from "./lib/update.mjs";
+import { detach, runUpdate } from "./lib/update.mjs";
 import { runWeb } from "./web.mjs";
 
 const HELP = `node installer/install.mjs [opcje]
@@ -19,10 +19,11 @@ const HELP = `node installer/install.mjs [opcje]
   --bridge             --bridge-port 8190        --bridge-url URL   --bridge-target URL
   --no-autostart       --lang pl|en
   --update --from PLIK.zip|URL   aktualizacja z archiwum (kopia, podmiana, wycofanie przy błędzie)
+                       --detach   uruchom w tle (dziennik: update.log w katalogu danych), np. z API
   --status | --start | --stop | --restart | --uninstall
 `;
 
-const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "status", "start", "stop", "restart", "uninstall", "update", "help"];
+const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "status", "start", "stop", "restart", "uninstall", "update", "detach", "help"];
 const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang", "from"];
 
 async function main() {
@@ -46,6 +47,7 @@ async function main() {
       console.error(t("update.usage"));
       return 1;
     }
+    if (args.detach) return detach(existing);
     return runUpdate({ from: args.from, say: (key, vars) => (key.startsWith("update.error") || key === "update.failed" || key === "update.rollback_failed" ? console.error : console.log)(t(key, vars)) });
   }
 

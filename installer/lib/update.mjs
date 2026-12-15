@@ -3,7 +3,7 @@
 // podmiana kodu, ponowna instalacja nowym instalatorem, a przy błędzie powrót do kopii.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { readEnv } from "./config.mjs";
@@ -132,6 +132,9 @@ export async function runUpdate({ from, say }) {
     say("cli.not_installed");
     return 1;
   }
+  // zlecone z API: chwila, żeby odpowiedź HTTP i zapis w dzienniku audytu zdążyły dojść
+  const delay = Number(process.env.XBPM_UPDATE_DELAY) || 0;
+  if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
   const work = mkdtempSync(join(tmpdir(), "xbpm-update-"));
   try {
     const archive = await fetchArchive(from, work);
@@ -180,4 +183,19 @@ async function online() {
   } catch {
     return false;
   }
+}
+
+/**
+ * Aktualizacja w tle, niezależna od procesu, który ją zleca (API zatrzymuje się w jej trakcie).
+ * Ten proces tylko startuje właściwy w nowej grupie i kończy się, więc nie ginie razem z usługą.
+ */
+export function detach(env, argv = process.argv) {
+  const dir = env.ABPM_DATA_DIR || join(ROOT, "backend", "var");
+  mkdirSync(dir, { recursive: true });
+  const log = openSync(join(dir, "update.log"), "w");
+  const args = argv.slice(1).filter((a) => a !== "--detach");
+  const child = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, XBPM_UPDATE_DELAY: "4000" }, detached: true, stdio: ["ignore", log, log], windowsHide: true });
+  child.unref();
+  closeSync(log);
+  return 0;
 }

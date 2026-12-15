@@ -53,6 +53,12 @@
       "date": "2026-12-14",
       "pl": "Logowanie OAuth2 w przeglądarce, uprawnienia do formularzy i ustawienia webhooka dla dostawców zdarzeń, np. Facebook Lead Ads.",
       "en": "OAuth2 browser sign-in, form permissions and webhook settings for event providers such as Facebook Lead Ads."
+    },
+    {
+      "commits": 90,
+      "date": "2026-12-15",
+      "pl": "Instalator: OpenHands zawsze, paczka offline bez internetu, aktualizacja z pliku ZIP w Ustawieniach i z wycofaniem przy błędzie",
+      "en": "Installer: OpenHands always installed, offline bundle without internet, update from a ZIP file in Settings with rollback on failure"
     }
   ]
 }

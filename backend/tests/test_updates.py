@@ -132,3 +132,55 @@ async def test_update_api_needs_settings_permission(client, monkeypatch):
     r = await client.get("/api/update")
     assert r.status_code == 200
     assert r.json()["available"] is False
+
+
+def _installed(root: Path) -> None:
+    (root / "installer").mkdir()
+    (root / "installer" / "install.mjs").write_text("//")
+    (root / "xbpm.env").write_text("XBPM_MODE=app")
+
+
+async def test_archive_upload_starts_installer_update(client, monkeypatch, tmp_path: Path):
+    _installed(tmp_path)
+    started: list[Path] = []
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    monkeypatch.setattr(updates, "start_installer_update", lambda file: started.append(file))
+    monkeypatch.setattr(Settings, "data_dir", str(tmp_path / "data"), raising=False)
+    blob = _zip(5000, {"installer/install.mjs": "//"})
+    r = await client.post("/api/update/archive", files={"file": ("xbpm.zip", blob)})
+    assert r.status_code == 202, r.text
+    assert r.json()["restarting"] is True
+    assert len(started) == 1 and started[0].read_bytes() == blob
+
+    bad = await client.post("/api/update/archive", files={"file": ("x.zip", b"to nie zip")})
+    assert bad.status_code == 422
+    assert len(started) == 1
+
+
+async def test_archive_upload_needs_installer_install(client, monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    r = await client.post("/api/update/archive", files={"file": ("xbpm.zip", b"x")})
+    assert r.status_code == 409
+
+
+async def test_github_update_goes_through_installer_when_installed(monkeypatch, tmp_path: Path):
+    _installed(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "dev.mjs").write_text("old")
+    (tmp_path / "backend" / "app").mkdir(parents=True)
+    blob = _zip(5000, {"scripts/dev.mjs": "new"})
+
+    async def fake_get(url, headers, *, limit):
+        if "raw.githubusercontent.com" in url:
+            return zipfile.ZipFile(io.BytesIO(blob)).read("abpm-main/backend/app/versions.json")
+        return blob
+
+    started: list[Path] = []
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    monkeypatch.setattr(updates, "_get", fake_get)
+    monkeypatch.setattr(updates, "start_installer_update", lambda file: started.append(file))
+    settings = Settings(data_dir=str(tmp_path / "data"))
+    result = await updates.apply(settings)
+    assert result["restarting"] is True
+    assert (tmp_path / "scripts" / "dev.mjs").read_text() == "old"  # podmienia instalator, nie ta ścieżka
+    assert started and started[0].read_bytes() == blob

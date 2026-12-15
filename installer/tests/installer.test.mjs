@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { databaseUrlOf, defaults, envFor, parseEnv, validate, writeEnv } from "../lib/config.mjs";
 import { launchdPlist, systemdUnit, vbsScript } from "../lib/service.mjs";
 import { plan } from "../lib/steps.mjs";
+import { backup, checksumOk, replaceCode, restore, sqliteFile } from "../lib/update.mjs";
 import { versionAtLeast } from "../lib/system.mjs";
 import { TEXTS } from "../lib/texts.mjs";
 import { createInstallerServer } from "../web.mjs";
@@ -124,4 +125,57 @@ test("obca nazwa hosta jest odrzucana", async () => {
     server.close();
     server.closeAllConnections();
   }
+});
+
+const put = (file, text) => {
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, text);
+};
+
+test("aktualizacja: podmiana kodu usuwa stare pliki, zostawia środowiska, kopia pozwala wrócić", () => {
+  const dir = mkdtempSync(join(tmpdir(), "xbpm-upd-"));
+  const root = join(dir, "root");
+  const next = join(dir, "next");
+  const saved = join(dir, "saved");
+  const dbFile = join(dir, "data", "abpm.db");
+  put(join(root, "backend", "modules", "stary", "a.py"), "stary");
+  put(join(root, "backend", "app", "main.py"), "v1");
+  put(join(root, "backend", ".venv", "pyvenv.cfg"), "venv");
+  put(join(root, "frontend", "node_modules", "x", "i.js"), "nm");
+  put(join(root, "package.json"), "v1");
+  put(join(root, "xbpm.env"), "XBPM_PORT=8100");
+  put(join(root, ".secret"), "klucz");
+  put(dbFile, "dane1");
+  put(join(next, "backend", "app", "main.py"), "v2");
+  put(join(next, "package.json"), "v2");
+  const env = { ABPM_DATABASE_URL: `sqlite+aiosqlite:///${dbFile.replaceAll("\\", "/")}` };
+  assert.equal(sqliteFile(env.ABPM_DATABASE_URL).endsWith("abpm.db"), true);
+  assert.equal(sqliteFile("postgresql+asyncpg://a:b@h/x"), null);
+
+  assert.equal(backup(root, saved, env, ["package.json"]).database, "sqlite");
+  replaceCode(root, next);
+  assert.equal(readFileSync(join(root, "backend", "app", "main.py"), "utf8"), "v2");
+  assert.equal(readFileSync(join(root, "package.json"), "utf8"), "v2");
+  assert.equal(existsSync(join(root, "backend", "modules")), false);
+  assert.equal(existsSync(join(root, "backend", ".venv", "pyvenv.cfg")), true);
+  assert.equal(existsSync(join(root, "frontend", "node_modules", "x", "i.js")), true);
+  assert.equal(readFileSync(join(root, ".secret"), "utf8"), "klucz");
+
+  put(dbFile, "dane2 po migracji");
+  restore(root, saved, env);
+  assert.equal(readFileSync(join(root, "backend", "app", "main.py"), "utf8"), "v1");
+  assert.equal(readFileSync(join(root, "backend", "modules", "stary", "a.py"), "utf8"), "stary");
+  assert.equal(readFileSync(join(root, "package.json"), "utf8"), "v1");
+  assert.equal(readFileSync(dbFile, "utf8"), "dane1");
+});
+
+test("suma kontrolna archiwum", async () => {
+  const { createHash } = await import("node:crypto");
+  const file = join(mkdtempSync(join(tmpdir(), "xbpm-sum-")), "a.zip");
+  writeFileSync(file, "zawartosc");
+  assert.equal(checksumOk(file), null);
+  writeFileSync(`${file}.sha256`, `${createHash("sha256").update("zawartosc").digest("hex")}  a.zip\n`);
+  assert.equal(checksumOk(file), true);
+  writeFileSync(`${file}.sha256`, "00  a.zip\n");
+  assert.equal(checksumOk(file), false);
 });

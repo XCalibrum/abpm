@@ -6,6 +6,7 @@ import { defaults, readEnv } from "./lib/config.mjs";
 import * as service from "./lib/service.mjs";
 import { MAC, WINDOWS, versionAtLeast } from "./lib/system.mjs";
 import { detectLang, translator } from "./lib/texts.mjs";
+import { runUpdate } from "./lib/update.mjs";
 import { runWeb } from "./web.mjs";
 
 const HELP = `node installer/install.mjs [opcje]
@@ -17,11 +18,12 @@ const HELP = `node installer/install.mjs [opcje]
   --data-dir KATALOG   --database-url postgresql://...
   --bridge             --bridge-port 8190        --bridge-url URL   --bridge-target URL
   --no-autostart       --lang pl|en
+  --update --from PLIK.zip|URL   aktualizacja z archiwum (kopia, podmiana, wycofanie przy błędzie)
   --status | --start | --stop | --restart | --uninstall
 `;
 
-const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "status", "start", "stop", "restart", "uninstall", "help"];
-const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang"];
+const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "status", "start", "stop", "restart", "uninstall", "update", "help"];
+const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang", "from"];
 
 async function main() {
   if (!versionAtLeast(process.versions.node, 20)) {
@@ -38,6 +40,14 @@ async function main() {
   const lang = args.lang === "en" || args.lang === "pl" ? args.lang : detectLang();
   const t = translator(lang);
   const existing = readEnv();
+
+  if (args.update) {
+    if (!args.from) {
+      console.error(t("update.usage"));
+      return 1;
+    }
+    return runUpdate({ from: args.from, say: (key, vars) => (key.startsWith("update.error") || key === "update.failed" || key === "update.rollback_failed" ? console.error : console.log)(t(key, vars)) });
+  }
 
   if (args.status || args.start || args.stop || args.restart || args.uninstall) {
     if (!existing.XBPM_MODE) {

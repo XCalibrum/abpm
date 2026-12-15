@@ -183,6 +183,7 @@ export function TriggersPage() {
           dnd={dnd}
           audit={s}
           action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          metaStacked
           meta={[
             t(`trigger.kind.${s.kind}`),
             scheduled(s.kind) ? (

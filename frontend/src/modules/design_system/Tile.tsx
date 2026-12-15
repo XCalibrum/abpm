@@ -51,7 +51,7 @@ export interface TileDnd {
  * `version` (element z publikacją): nieopublikowany ma kreskowany cały kafelek, opublikowany ze zmianami w szkicu
  * tylko górny pas, w obu przypadkach z plakietką. Opublikowany bez zmian dostaje numer wersji w metadanych.
  */
-export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, variant = "item", markTop = false, version }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState }) {
+export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false }: { to: string; mark: ReactNode; title: string; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean }) {
   const t = useT();
   const [over, setOver] = useState(false);
   const publication = !version ? null : version.published_version === null ? "unpublished" : version.has_unpublished_changes ? "draft" : "clean";
@@ -89,7 +89,7 @@ export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, vari
           </span>
         </span>
         {items.length > 0 && (
-          <span className="mt-auto flex min-h-[3rem] flex-wrap content-center items-center gap-x-4 gap-y-1 py-2 text-sm text-muted">
+          <span className={cn("mt-auto flex min-h-[3rem] py-2 text-sm text-muted", metaStacked ? "flex-col items-start justify-center gap-y-1" : "flex-wrap content-center items-center gap-x-4 gap-y-1")}>
             {items.map((m, i) => (
               <span key={i} className="flex min-w-0 max-w-full items-center gap-1.5 break-words">
                 {m}

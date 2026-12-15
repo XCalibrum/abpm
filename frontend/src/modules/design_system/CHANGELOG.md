@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.35.0 — 2026-12-15
+- `ShareButton` i `ShareDialog`: kłódka na kafelku otwiera okno udostępniania (prywatny/publiczny z zależnościami, osoby z dostępem wybierane w oknie z szukaniem i stronami). `TileActions.sharing` używa ich zamiast przełączania jednym kliknięciem.
+
 ## 0.34.0 — 2026-12-15
 - Listy: `Pagination` (numery stron, rozmiar strony), `AlphaBar` (filtr alfabetyczny), `SavedViewsBar` i `useSavedViews` (własne widoki listy), `useClientList` dla list wczytywanych w całości. `FolderView` ma strony, filtr liter i widoki.
 

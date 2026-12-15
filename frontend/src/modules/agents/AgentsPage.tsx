@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, Copy, Cpu, GitBranchPlus, GitFork, Globe, Loader2, Lock, MessageSquare, Network, Sparkles, Wrench } from "lucide-react";
+import { BookOpen, Bot, Copy, Cpu, GitBranchPlus, GitFork, Loader2, MessageSquare, Network, Sparkles, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, FolderView, FormPage, InputField, LinkButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
+import { Button, FolderView, FormPage, InputField, LinkButton, ShareButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -10,7 +10,7 @@ import { useLiveSelector } from "@/shared/live";
 import { AgentAvatar } from "./AgentAvatar";
 import { COLORS, isAlias, type AgentDetail, type AgentSummary } from "./agentsApi";
 
-function AgentTile({ agent, onDuplicate, duplicating, onVisibility, onDeleted, onError, dnd }: { agent: AgentSummary; onDuplicate: (id: string) => void; duplicating: boolean; onVisibility: (a: AgentSummary) => void; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
+function AgentTile({ agent, onDuplicate, duplicating, onDeleted, onError, dnd }: { agent: AgentSummary; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
   const t = useT();
   // znacznik „pracuje” ze strumienia na żywo (agent ma trwające uruchomienie)
   const working = useLiveSelector((s) => Object.values(s.runs).some((r) => r.agent_id === agent.id && r.status === "running"));
@@ -73,7 +73,6 @@ function AgentTile({ agent, onDuplicate, duplicating, onVisibility, onDeleted, o
   }
   const chatLabel = `${t("agent.chat")}: ${agent.name}`;
   const duplicateLabel = `${t("agent.duplicate")}: ${agent.name}`;
-  const visibilityLabel = `${t(agent.visibility === "public" ? "visibility.make_private" : "visibility.make_public")}: ${agent.name}`;
   return (
     <Tile
       to={`/agents/${agent.id}`}
@@ -97,9 +96,7 @@ function AgentTile({ agent, onDuplicate, duplicating, onVisibility, onDeleted, o
               <LinkButton to={`/agents/${agent.id}/chat`} variant="ghost" className="h-7 w-7 p-0" aria-label={chatLabel} title={chatLabel}>
                 <MessageSquare size={14} aria-hidden />
               </LinkButton>
-              <Button variant="ghost" className="h-7 w-7 p-0" aria-label={visibilityLabel} title={t(agent.visibility === "public" ? "visibility.public" : "visibility.private")} onClick={() => void onVisibility(agent)}>
-                {agent.visibility === "public" ? <Globe size={14} aria-hidden /> : <Lock size={14} aria-hidden />}
-              </Button>
+              <ShareButton kind="agent" id={agent.id} name={agent.name} visibility={agent.visibility} onChanged={onDeleted} />
               <Button variant="ghost" className="h-7 w-7 p-0" aria-label={duplicateLabel} title={duplicateLabel} disabled={duplicating} onClick={() => void onDuplicate(agent.id)}>
                 <Copy size={14} aria-hidden />
               </Button>
@@ -137,14 +134,6 @@ export function AgentsPage() {
           duplicating={duplicating.has(agent.id)}
           onDeleted={reload}
           onError={fail}
-          onVisibility={async (a) => {
-            try {
-              await api(`/agents/${a.id}/meta`, { method: "PATCH", body: { visibility: a.visibility === "public" ? "private" : "public" } });
-              await reload();
-            } catch (e) {
-              fail(humanMessage(e));
-            }
-          }}
           onDuplicate={async (id) => {
             setDuplicating((cur) => new Set(cur).add(id));
             try {

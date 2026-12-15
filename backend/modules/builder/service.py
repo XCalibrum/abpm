@@ -25,7 +25,12 @@ from modules.builder.repair import REPAIR_TOOLS, repair_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.session import SESSION_TOOL
 from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
-from modules.builder.visibility import VISIBILITY_TOOL, visibility_tool
+from modules.builder.visibility import (
+    SHARE_USERS_TOOL,
+    VISIBILITY_TOOL,
+    share_users_tool,
+    visibility_tool,
+)
 from modules.builder.write_resources import (
     AGENT_TOOLS,
     KNOWLEDGE_TOOLS,
@@ -45,9 +50,10 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *READ_TOOLS["services"],
         *SERVICE_WRITE_TOOLS,
         VISIBILITY_TOOL,
+        SHARE_USERS_TOOL,
     ),
     "mcp": MCP_TOOLS,
-    "skills": (*READ_TOOLS["skills"], *SKILL_ONLY_TOOLS, VISIBILITY_TOOL),
+    "skills": (*READ_TOOLS["skills"], *SKILL_ONLY_TOOLS, VISIBILITY_TOOL, SHARE_USERS_TOOL),
     "knowledge": KNOWLEDGE_TOOLS,
     "agents": (*READ_TOOLS["agents"], *AGENT_TOOLS),
     "processes": (
@@ -57,6 +63,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *REPAIR_TOOLS,
         *ACTIVITY_TOOLS,
         VISIBILITY_TOOL,
+        SHARE_USERS_TOOL,
     ),
     "triggers": TRIGGER_TOOLS,
     "objects": OBJECT_TOOLS,
@@ -142,6 +149,7 @@ def builtins(
         ICON_TOOL: icon_tool(sessionmaker),
         **image_tools(sessionmaker),
         VISIBILITY_TOOL: visibility_tool(sessionmaker),
+        SHARE_USERS_TOOL: share_users_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

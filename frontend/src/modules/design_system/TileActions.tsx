@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Globe, Lock, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ShareButton, shareKindOf } from "./ShareDialog";
 
 export interface TileActionsProps {
   /** podwidok edycji elementu, tam prowadzi ołówek */
@@ -20,7 +21,7 @@ export interface TileActionsProps {
   onDeleted: () => void | Promise<void>;
   /** odmowa serwera (np. element używany) wraca jako komunikat listy */
   onError: (message: string) => void;
-  /** element z widocznością: kłódka albo globus przełącza prywatny i publiczny (`PATCH {path}/meta`) */
+  /** element z widocznością: kłódka albo globus otwiera okno udostępniania (`/sharing/{rodzaj}/{id}`), rodzaj wynika ze `path` */
   sharing?: { visibility?: "private" | "public"; path: string; onChanged: () => void | Promise<void> };
   /** dodatkowe przyciski tego kafelka (np. ponowne wczytanie narzędzi MCP) */
   extra?: ReactNode;
@@ -48,16 +49,7 @@ export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessa
       setBusy(false);
     }
   };
-  const shared = sharing?.visibility === "public";
-  const share = async () => {
-    if (!sharing) return;
-    try {
-      await api(`${sharing.path}/meta`, { method: "PATCH", body: { visibility: shared ? "private" : "public" } });
-      await sharing.onChanged();
-    } catch (e) {
-      onError(humanMessage(e));
-    }
-  };
+  const shareKind = sharing ? shareKindOf(sharing.path) : null;
   return (
     <span className="flex gap-1">
       <LinkButton to={editTo} variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.edit")} title={label("common.edit")}>
@@ -66,11 +58,7 @@ export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessa
       <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
         <Trash2 size={14} aria-hidden />
       </Button>
-      {sharing && (
-        <Button variant="ghost" className="h-7 w-7 p-0" aria-label={`${t(shared ? "visibility.make_private" : "visibility.make_public")}: ${name}`} title={t(shared ? "visibility.public" : "visibility.private")} onClick={() => void share()}>
-          {shared ? <Globe size={14} aria-hidden /> : <Lock size={14} aria-hidden />}
-        </Button>
-      )}
+      {sharing && shareKind && <ShareButton kind={shareKind} id={sharing.path.split("/").pop() ?? ""} name={name} visibility={sharing.visibility} onChanged={sharing.onChanged} />}
       {extra}
       <ConfirmDialog open={open} onOpenChange={(next) => !next && setOpen(false)} title={deleteTitle} message={deleteMessage} confirmLabel={t("common.delete")} busy={busy} onConfirm={remove} />
     </span>

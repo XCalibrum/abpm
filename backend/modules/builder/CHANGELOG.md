@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.51.0 — 2026-12-15
+- `builder_set_visibility` upublicznia zasób dopiero po upublicznieniu jego zależności. Nowe narzędzie `builder_share_with_users` (loginy) nadaje prywatnemu zasobowi dostęp wskazanym osobom (moduł `sharing`).
+
 ## 0.50.0 — 2026-12-15
 - Schemat `process` opisuje krok `service_call` (wywołanie usługi bez AI, argumenty `call_params`).
 

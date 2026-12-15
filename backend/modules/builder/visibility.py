@@ -5,14 +5,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import agents, identity, mcp_gateway, services, triggers
+from modules import agents, identity, mcp_gateway, services, sharing, triggers
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
 
 VISIBILITY_TOOL = "builder_set_visibility"
+SHARE_USERS_TOOL = "builder_share_with_users"
 
 _P = identity.Permission
 #: rodzaj → (model, uprawnienie do jego zmiany)
@@ -47,7 +49,10 @@ def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gatew
                 identity.access.ensure_edit(actor, row, kind)
             except DomainError as exc:
                 raise explain(exc) from None
-            row.visibility = visibility
+            try:
+                await sharing.set_visibility(s, actor, kind, item_id, visibility)
+            except DomainError as exc:
+                raise explain(exc) from None
             audit_write(s, grant, f"builder.{kind}.visibility", kind, item_id, to=visibility)
             await s.commit()
             return {"kind": kind, "id": item_id, "visibility": visibility, "link": link}
@@ -55,8 +60,9 @@ def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gatew
     return mcp_gateway.BuiltinTool(
         name=VISIBILITY_TOOL,
         description=(
-            "Ustawia widoczność: private (widzi i używa tylko właściciel) albo public (widzą i używają wszyscy, "
-            "zmienia właściciel). Nowe elementy są prywatne. Publikuj tylko, gdy użytkownik o to prosi. "
+            "Ustawia widoczność: private (widzi i używa tylko właściciel i wskazane osoby) albo public (widzą i używają "
+            "wszyscy, zmienia właściciel). Nowe elementy są prywatne. Publikuj tylko, gdy użytkownik o to prosi. "
+            "Zasób można upublicznić dopiero po upublicznieniu elementów, z których korzysta (skille, wiedza, usługi). "
             "Widoczność poświadczeń zmienia człowiek w UI."
         ),
         input_schema={
@@ -69,4 +75,63 @@ def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gatew
             "required": ["kind", "id", "visibility"],
         },
         handler=set_visibility,
+    )
+
+
+def share_users_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gateway.BuiltinTool:
+    async def share_with_users(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        kind, item_id = str(args.get("kind") or ""), str(args.get("id") or "")
+        names = args.get("usernames")
+        if kind not in KINDS or not item_id or not isinstance(names, list):
+            raise DomainError(
+                "builder.bad_args",
+                f"Podaj kind ({', '.join(KINDS)}), id i usernames (lista loginów, pusta odbiera dostęp wszystkim).",
+            )
+        permission = KINDS[kind][1]
+        link = link_for(kind, item_id)
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, permission)
+            await session.require_owned(s, grant, kind, item_id, link)
+            await ensure_quota(s, grant)
+            rows = await s.execute(
+                select(identity.User.id, identity.User.username).where(
+                    identity.User.username.in_([str(n) for n in names])
+                )
+            )
+            found = {username: uid for uid, username in rows.all()}
+            missing = [str(n) for n in names if str(n) not in found]
+            if missing:
+                raise DomainError(
+                    "builder.not_found", "Nie ma użytkowników: " + ", ".join(missing) + "."
+                )
+            try:
+                out = await sharing.set_users(s, actor, kind, item_id, list(found.values()))
+            except DomainError as exc:
+                raise explain(exc) from None
+            audit_write(s, grant, f"builder.{kind}.share", kind, item_id, users=sorted(found))
+            await s.commit()
+            return {
+                "kind": kind,
+                "id": item_id,
+                "users": [u["username"] for u in out["users"]],
+                "link": link,
+            }
+
+    return mcp_gateway.BuiltinTool(
+        name=SHARE_USERS_TOOL,
+        description=(
+            "Ustawia, którzy użytkownicy poza właścicielem widzą i używają prywatnego zasobu (nie zmieniają go). "
+            "Podaj loginy, pusta lista odbiera dostęp. Osoby dostają też dostęp do prywatnych elementów, z których "
+            "zasób korzysta. Rób to tylko, gdy użytkownik o to prosi."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": list(KINDS)},
+                "id": {"type": "string"},
+                "usernames": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["kind", "id", "usernames"],
+        },
+        handler=share_with_users,
     )

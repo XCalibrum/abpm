@@ -668,15 +668,18 @@ describe("Biblioteka", () => {
       await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/folders")?.body).toEqual({ name: "Nowy", scope: "agents", parent_id: "f1" }));
     });
 
-    it("zmiana widoczności agenta z kafelka i zakres Moje / Publiczne", async () => {
+    it("kłódka agenta otwiera okno udostępniania, zakres Moje / Publiczne zostaje", async () => {
       const user = userEvent.setup();
       const calls = fsApi({
-        "PATCH /agents/a1/meta": () => ({ json: { ...AGENT, visibility: "public" } }),
+        "GET /sharing/agent/a1": () => ({ json: { name: "Analityk", visibility: "private", users: [], dependencies: [] } }),
+        "PUT /sharing/agent/a1/visibility": () => ({ json: { name: "Analityk", visibility: "public", users: [], dependencies: [] } }),
         "GET /agents?scope=public": () => ({ json: { items: [mk("a1", "Analityk", null, { visibility: "public" })] } }),
       });
       renderApp(<App />, { route: "/agents" });
-      await user.click(await screen.findByRole("button", { name: "Opublikuj: Analityk" }));
-      await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ visibility: "public" }));
+      await user.click(await screen.findByRole("button", { name: "Udostępnianie: Analityk" }));
+      await user.click(await screen.findByRole("radio", { name: "Publiczny" }));
+      await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ visibility: "public" }));
+      await user.keyboard("{Escape}");
       await user.click(screen.getByRole("button", { name: "Filtry" }));
       await user.click(screen.getByRole("radio", { name: "Publiczne" }));
       await waitFor(() => expect(calls.some((c) => c.path === "/agents?scope=public")).toBe(true));

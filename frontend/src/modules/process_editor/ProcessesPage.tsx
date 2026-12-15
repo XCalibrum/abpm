@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, CheckCircle2, Copy, Globe, Lock, Play, User, Workflow } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Play, User, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
-import { Button, FolderView, FormPage, InputField, RichTextField, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
+import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { PoolOut, ProcessDetail, ProcessSummary } from "./processApi";
@@ -32,7 +32,7 @@ function PoolStack({ processId, pools }: { processId: string; pools: PoolOut[] }
   );
 }
 
-function ProcessTile({ p, onDuplicate, duplicating, onVisibility, onDeleted, onError, dnd }: { p: ProcessSummary; onDuplicate: (id: string) => void; duplicating: boolean; onVisibility: (p: ProcessSummary) => void; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
+function ProcessTile({ p, onDuplicate, duplicating, onDeleted, onError, dnd }: { p: ProcessSummary; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
   const t = useT();
   const meta = [<>{t("process.step_count", { count: p.step_count })}</>];
   meta.push(
@@ -74,9 +74,7 @@ function ProcessTile({ p, onDuplicate, duplicating, onVisibility, onDeleted, onE
           onError={onError}
           extra={
             <>
-              <Button variant="ghost" className="h-7 w-7 p-0" aria-label={`${t(p.visibility === "public" ? "visibility.make_private" : "visibility.make_public")}: ${p.name}`} title={t(p.visibility === "public" ? "visibility.public" : "visibility.private")} onClick={() => void onVisibility(p)}>
-                {p.visibility === "public" ? <Globe size={14} aria-hidden /> : <Lock size={14} aria-hidden />}
-              </Button>
+              <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />
               <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
                 <Play size={14} aria-hidden />
               </Button>
@@ -116,14 +114,6 @@ export function ProcessesPage() {
           duplicating={duplicating.has(p.id)}
           onDeleted={reload}
           onError={fail}
-          onVisibility={async (x) => {
-            try {
-              await api(`/processes/${x.id}/meta`, { method: "PATCH", body: { visibility: x.visibility === "public" ? "private" : "public" } });
-              await reload();
-            } catch (e) {
-              fail(humanMessage(e));
-            }
-          }}
           onDuplicate={async (id) => {
             setDuplicating((cur) => new Set(cur).add(id));
             try {

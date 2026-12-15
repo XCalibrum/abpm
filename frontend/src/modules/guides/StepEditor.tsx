@@ -77,10 +77,10 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
           {step.agent_id && <span className="min-w-0 truncate text-sm font-medium">{step.agent_name}</span>}
         </div>
       )}
-      <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} assist={false} />
+      <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
       {step.kind === "talk" && (
         <>
-          <TextArea label={t("guides.step.prompt")} value={step.prompt} onChange={(prompt) => set({ prompt })} rows={4} placeholder={t("guides.step.prompt_placeholder")} />
+          <TextArea mono assist label={t("guides.step.prompt")} value={step.prompt} onChange={(prompt) => set({ prompt })} rows={4} placeholder={t("guides.step.prompt_placeholder")} />
           {promptParts(step.prompt).some((p) => p.slot) && <PromptPreview text={step.prompt} />}
         </>
       )}

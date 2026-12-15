@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Bot, ClipboardCheck, MessageCircle, PlusCircle, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Button, ChoiceField, InputField, RichTextField, TextArea } from "@/modules/design_system";
+import { Button, ChoiceField, InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { promptParts, type MenuOption, type StepKind } from "./model";
 import { TargetPicker } from "./TargetPicker";
@@ -16,6 +16,9 @@ export interface DraftStep {
   menu: string;
   item_id: string | null;
   item_name: string;
+  on_record: boolean;
+  record_id: string | null;
+  record_name: string;
   agent_id: string | null;
   agent_name: string;
   prompt: string;
@@ -43,7 +46,7 @@ export function PromptPreview({ text }: { text: string }) {
 /** Pola kroku (bez ramki i nagłówka): rozwijają się pod bloczkiem na schemacie. */
 export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: MenuOption[]; onChange: (next: DraftStep) => void }) {
   const t = useT();
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"item" | "record" | false>(false);
   const set = (patch: Partial<DraftStep>) => onChange({ ...step, ...patch });
   const menu = menus.find((m) => m.key === step.menu);
   const choices = menus.map((m) => ({ value: m.key, label: t(m.label_key) }));
@@ -57,20 +60,31 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
           value={step.menu || null}
           buttonLabel={t("guides.step.menu_pick")}
           modal
-          onChange={(key) => set({ menu: key, item_id: null, item_name: "" })}
+          onChange={(key) => set({ menu: key, item_id: null, item_name: "", on_record: false, record_id: null, record_name: "" })}
         />
       )}
-      {step.kind === "verify" && (
+      {step.kind !== "talk" && step.menu === "objects" && (
+        <Switch checked={step.on_record} onChange={(on_record) => set({ on_record, record_id: null, record_name: "", ...(step.kind === "create" ? { item_id: null, item_name: "" } : {}) })} label={t(step.kind === "create" ? "guides.step.on_record_create" : "guides.step.on_record_verify")} />
+      )}
+      {(step.kind === "verify" || (step.kind === "create" && step.on_record)) && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={!step.menu} onClick={() => setPicking(true)}>
-            {step.item_id ? t("guides.step.item_change") : t("guides.step.item_pick")}
+          <Button disabled={!step.menu} onClick={() => setPicking("item")}>
+            {step.item_id ? t("guides.step.item_change") : t(step.on_record ? "guides.step.object_pick" : "guides.step.item_pick")}
           </Button>
           {step.item_id && <span className="min-w-0 truncate text-sm font-medium">{step.item_name}</span>}
         </div>
       )}
+      {step.kind === "verify" && step.on_record && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button disabled={!step.item_id} onClick={() => setPicking("record")}>
+            {step.record_id ? t("guides.step.record_change") : t("guides.step.record_pick")}
+          </Button>
+          {step.record_id && <span className="min-w-0 truncate text-sm font-medium">{step.record_name}</span>}
+        </div>
+      )}
       {step.kind === "talk" && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setPicking(true)}>
+          <Button onClick={() => setPicking("item")}>
             <Bot size={14} aria-hidden />
             {step.agent_id ? t("guides.step.agent_change") : t("guides.step.agent_pick")}
           </Button>
@@ -87,11 +101,14 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
       {picking && (
         <TargetPicker
           menu={step.kind === "talk" ? "agents" : step.menu}
-          title={step.kind === "talk" ? t("guides.step.agent_pick") : `${menu ? t(menu.label_key) : ""}: ${t("guides.step.item_pick")}`}
+          objectId={picking === "record" ? (step.item_id ?? undefined) : undefined}
+          title={step.kind === "talk" ? t("guides.step.agent_pick") : picking === "record" ? t("guides.step.record_pick") : `${menu ? t(menu.label_key) : ""}: ${t("guides.step.item_pick")}`}
           onClose={() => setPicking(false)}
           onPick={(item) => {
             setPicking(false);
-            set(step.kind === "talk" ? { agent_id: item.id, agent_name: item.name } : { item_id: item.id, item_name: item.name });
+            if (step.kind === "talk") set({ agent_id: item.id, agent_name: item.name });
+            else if (picking === "record") set({ record_id: item.id, record_name: item.name });
+            else set({ item_id: item.id, item_name: item.name, record_id: null, record_name: "" });
           }}
         />
       )}

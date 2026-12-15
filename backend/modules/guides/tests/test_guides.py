@@ -171,3 +171,77 @@ async def test_only_authors_edit_but_everyone_follows_public_guides(client, peop
     ).status_code == 403
     assert (await client.post(f"/api/guides/{gid}/start", headers=jan)).status_code == 200
     assert (await client.get(f"/api/guides/{gid}/export", headers=jan)).status_code == 200
+
+
+async def _object_with_record(client) -> tuple[str, str]:
+    spec = {
+        "name": "Klient",
+        "fields": [{"label": "Nazwa firmy", "type": "text", "required": True}],
+    }
+    oid = (await client.post("/api/objects", json=spec)).json()["id"]
+    await client.post(f"/api/objects/{oid}/publish", json={})
+    rec = await client.post(
+        f"/api/objects/{oid}/records", json={"data": {"nazwa_firmy": "Atrapa SA"}}
+    )
+    assert rec.status_code == 201, rec.text
+    return oid, rec.json()["id"]
+
+
+async def test_steps_can_target_an_object_record(client):
+    oid, rid = await _object_with_record(client)
+    found = (await client.get(f"/api/guides/targets/objects/{oid}/records?q=atrapa")).json()
+    assert [i["name"] for i in found["items"]] == ["Atrapa SA"]
+    assert (await client.get(f"/api/guides/targets/objects/{oid}/records?q=nie-ma")).json()[
+        "total"
+    ] == 0
+    steps = [
+        {
+            "kind": "create",
+            "title": "Dodaj klienta",
+            "menu": "objects",
+            "on_record": True,
+            "item_id": oid,
+        },
+        {
+            "kind": "verify",
+            "title": "Sprawdź klienta",
+            "menu": "objects",
+            "on_record": True,
+            "item_id": oid,
+            "record_id": rid,
+        },
+    ]
+    made = await client.post("/api/guides", json={"name": "Rekordy", "steps": steps})
+    assert made.status_code == 201, made.text
+    got = made.json()["steps"]
+    assert got[0]["route"] == f"/config/objects/{oid}/data"
+    assert (
+        got[1]["route"] == f"/config/objects/{oid}/data/{rid}"
+        and got[1]["record_name"] == "Atrapa SA"
+    )
+    bad = await client.post(
+        "/api/guides",
+        json={
+            "name": "Zły",
+            "steps": [{**steps[1], "record_id": None}, {**steps[0], "menu": "agents"}],
+        },
+    )
+    assert bad.status_code == 422
+    paths = {i["path"] for i in bad.json()["error"]["issues"]}
+    assert {"steps.0.record_id", "steps.1.on_record"} <= paths
+    gid = made.json()["id"]
+    await client.post(f"/api/guides/{gid}/start")
+    # nowy rekord po rozpoczęciu zalicza „Utwórz”, zmiana wskazanego rekordu zalicza „Zweryfikuj”
+    await client.post(f"/api/objects/{oid}/records", json={"data": {"nazwa_firmy": "Druga SA"}})
+    state = (await client.get(f"/api/guides/{gid}/progress")).json()
+    assert state["done"] == [got[0]["id"]]
+    upd = await client.put(
+        f"/api/objects/{oid}/records/{rid}", json={"data": {"nazwa_firmy": "Atrapa SA 2"}}
+    )
+    assert upd.status_code == 200, upd.text
+    state = (await client.get(f"/api/guides/{gid}/progress")).json()
+    assert state["status"] == "done"
+    exported = (await client.get(f"/api/guides/{gid}/export")).json()
+    assert exported["steps"][1]["on_record"] is True and exported["steps"][1]["record_name"]
+    imported = (await client.post("/api/guides/import", json={"file": exported})).json()
+    assert imported["unresolved"] == ["Sprawdź klienta"]

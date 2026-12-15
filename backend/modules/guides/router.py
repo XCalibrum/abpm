@@ -50,6 +50,23 @@ async def menus(me: Principal = Depends(manage)) -> dict[str, Any]:
     return {"items": targets.catalog()}
 
 
+@router.get("/targets/objects/{object_id}/records")
+async def browse_object_records(
+    object_id: str,
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    me: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rekordy obiektu do wyboru w kroku „Zweryfikuj”."""
+    limit, offset = page_params(limit, offset, 100)
+    out = await targets.browse_records(s, object_id, q=q[:100], limit=limit, offset=offset)
+    if out is None:
+        raise NotFound("obiekt", object_id)
+    return out
+
+
 @router.get("/targets/{menu}")
 async def browse_menu(
     menu: str,

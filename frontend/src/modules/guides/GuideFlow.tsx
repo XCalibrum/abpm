@@ -16,10 +16,11 @@ function summary(s: DraftStep, menus: MenuOption[], t: (k: string) => string): s
   if (s.kind === "talk") return s.agent_name;
   const menu = menus.find((m) => m.key === s.menu);
   const label = menu ? t(menu.label_key) : "";
+  if (s.on_record) return [label, s.item_name, s.record_name].filter(Boolean).join(": ");
   return s.kind === "verify" && s.item_name ? `${label}: ${s.item_name}` : label;
 }
 
-const incomplete = (s: DraftStep) => !s.title.trim() || (s.kind !== "talk" && !s.menu) || (s.kind === "verify" && !s.item_id) || (s.kind === "talk" && !s.agent_id);
+const incomplete = (s: DraftStep) => !s.title.trim() || (s.kind !== "talk" && !s.menu) || ((s.kind === "verify" || s.on_record) && !s.item_id) || (s.kind === "verify" && s.on_record && !s.record_id) || (s.kind === "talk" && !s.agent_id);
 
 function Wire() {
   return (

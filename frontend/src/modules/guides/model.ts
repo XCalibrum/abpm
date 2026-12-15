@@ -13,6 +13,10 @@ export interface GuideStep {
   menu_label_key?: string;
   item_id?: string | null;
   item_name?: string;
+  /** chodzi o rekord obiektu (menu Obiekty) */
+  on_record?: boolean;
+  record_id?: string | null;
+  record_name?: string;
   agent_id?: string | null;
   agent_name?: string;
   /** gotowe pytanie do agenta; fragmenty w [nawiasach] użytkownik uzupełnia */

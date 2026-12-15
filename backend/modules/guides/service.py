@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import utcnow
 from app.core.errors import Issue, NotFound, ValidationFailed
 from app.core.text import contains
-from modules import agents, audit, chat, identity
+from modules import agents, audit, chat, identity, objects
 from modules.guides import targets
 from modules.guides.models import Guide, GuideProgress
 from modules.identity import Principal, access, new_id
@@ -37,6 +37,10 @@ class StepSpec(BaseModel):
     menu: str = Field(default="", max_length=24)
     item_id: str | None = Field(default=None, max_length=36)
     item_name: str = Field(default="", max_length=200)
+    #: chodzi o rekord obiektu (tylko menu „objects”): Zweryfikuj wskazuje rekord, Utwórz obiekt, w którym powstaje rekord
+    on_record: bool = False
+    record_id: str | None = Field(default=None, max_length=36)
+    record_name: str = Field(default="", max_length=200)
     agent_id: str | None = Field(default=None, max_length=36)
     prompt: str = Field(default="", max_length=4000)
 
@@ -60,6 +64,27 @@ async def _check_steps(s: AsyncSession, steps: list[StepSpec]) -> list[Issue]:
         at = f"steps.{i}"
         if st.kind in ("create", "verify") and targets.target_of(st.menu) is None:
             issues.append(_issue("guides.menu", "Wybierz pozycję menu.", f"{at}.menu"))
+        elif st.on_record and st.menu != "objects":
+            issues.append(
+                _issue("guides.record_menu", "Rekordy mają tylko obiekty.", f"{at}.on_record")
+            )
+        elif (
+            st.on_record
+            and st.kind == "create"
+            and (not st.item_id or await targets.name_of(s, st.menu, st.item_id) is None)
+        ):
+            issues.append(
+                _issue("guides.item", "Wskaż obiekt, w którym powstaje rekord.", f"{at}.item_id")
+            )
+        elif st.on_record and st.kind == "verify":
+            if not st.item_id or await targets.name_of(s, st.menu, st.item_id) is None:
+                issues.append(_issue("guides.item", "Wskaż obiekt.", f"{at}.item_id"))
+            elif (
+                not st.record_id or await targets.record_label(s, st.item_id, st.record_id) is None
+            ):
+                issues.append(
+                    _issue("guides.record", "Wskaż rekord do sprawdzenia.", f"{at}.record_id")
+                )
         elif st.kind == "verify":
             if not st.item_id:
                 issues.append(
@@ -85,7 +110,11 @@ def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
         data: dict[str, Any] = {"id": sid, "kind": st.kind, "title": st.title, "text": st.text}
         if st.kind in ("create", "verify"):
             data["menu"] = st.menu
-        if st.kind == "verify":
+        if st.on_record and st.menu == "objects":
+            data.update(on_record=True, item_id=st.item_id, item_name=st.item_name)
+            if st.kind == "verify":
+                data.update(record_id=st.record_id, record_name=st.record_name)
+        elif st.kind == "verify":
             data.update(item_id=st.item_id, item_name=st.item_name)
         if st.kind == "talk":
             data.update(agent_id=st.agent_id, prompt=st.prompt)
@@ -102,7 +131,19 @@ async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
         if target:
             row["menu_label_key"] = target.label_key
             row["route"] = target.route
-        if st["kind"] == "verify":
+        if st.get("on_record"):
+            name = await targets.name_of(s, "objects", st.get("item_id") or "")
+            row["item_name"] = name or st.get("item_name", "")
+            row["missing"] = name is None
+            row["route"] = f"/config/objects/{st.get('item_id')}/data"
+            if st["kind"] == "verify":
+                label = await targets.record_label(
+                    s, st.get("item_id") or "", st.get("record_id") or ""
+                )
+                row["record_name"] = label or st.get("record_name", "")
+                row["missing"] = row["missing"] or label is None
+                row["route"] = f"/config/objects/{st.get('item_id')}/data/{st.get('record_id')}"
+        elif st["kind"] == "verify":
             name = await targets.name_of(s, st["menu"], st.get("item_id") or "")
             row["item_name"] = name or st.get("item_name", "")
             row["missing"] = name is None
@@ -261,6 +302,20 @@ async def _happened(s: AsyncSession, me: Principal, step: dict[str, Any], since:
     t = targets.target_of(step.get("menu", ""))
     if t is None:
         return False
+    if step.get("on_record"):
+        rec = objects.ObjectRecord
+        if step["kind"] == "create":
+            stmt = select(rec.id).where(
+                rec.object_id == step.get("item_id"),
+                rec.created_by.in_((me.user_id, f"user:{me.user_id}")),
+                rec.created_at >= since,
+                rec.deleted_at.is_(None),
+            )
+        else:
+            stmt = select(rec.id).where(
+                rec.id == step.get("record_id"), rec.updated_at >= since, rec.deleted_at.is_(None)
+            )
+        return (await s.scalars(stmt.limit(1))).first() is not None
     if step["kind"] == "create":
         stamp = getattr(t.model, "created_at", t.model.updated_at)
         stmt = select(t.model.id).where(t.model.created_by == me.user_id, stamp >= since)
@@ -356,7 +411,11 @@ async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any
         out: dict[str, Any] = {"kind": st["kind"], "title": st["title"], "text": st["text"]}
         if st["kind"] in ("create", "verify"):
             out["menu"] = st["menu"]
-        if st["kind"] == "verify":
+        if st.get("on_record"):
+            out.update(on_record=True, item_name=st.get("item_name", ""))
+            if st["kind"] == "verify":
+                out["record_name"] = st.get("record_name", "")
+        elif st["kind"] == "verify":
             out["item_name"] = st["item_name"]
         if st["kind"] == "talk":
             out.update(agent_name=st.get("agent_name", ""), prompt=st["prompt"])
@@ -379,8 +438,15 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
             menu=str(raw.get("menu", "")),
             item_name=str(raw.get("item_name", "")),
             prompt=str(raw.get("prompt", "")),
+            on_record=bool(raw.get("on_record")) and raw.get("menu") == "objects",
+            record_name=str(raw.get("record_name", "")),
         )
-        if st.kind == "verify":
+        if st.on_record:
+            st.item_id = await targets.id_by_name(s, me, "objects", st.item_name)
+            # rekordów nie szuka po nazwie (nie są unikalne): wskazuje się je ręcznie
+            if st.item_id is None or st.kind == "verify":
+                unresolved.append(st.title)
+        elif st.kind == "verify":
             st.item_id = await targets.id_by_name(s, me, st.menu, st.item_name)
             if st.item_id is None:
                 unresolved.append(st.title)

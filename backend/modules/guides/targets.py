@@ -147,3 +147,43 @@ async def id_by_name(s: AsyncSession, me: Principal, key: str, name: str) -> str
         return None
     stmt = _visible(select(t.model.id), t, me).where(getattr(t.model, t.name_attr) == name)
     return (await s.scalars(stmt.limit(1))).first()
+
+
+async def _object(s: AsyncSession, object_id: str) -> Any:
+    return await s.get(objects.ObjectDef, object_id)
+
+
+def _label(obj: Any, rec: Any) -> str:
+    key = objects.records.title_key(obj)
+    return str((rec.data.get(key) if key else None) or rec.id)
+
+
+async def record_label(s: AsyncSession, object_id: str, record_id: str) -> str | None:
+    """Nazwa rekordu (pierwsze pole tekstowe obiektu) albo ``None``, gdy go nie ma."""
+    obj = await _object(s, object_id)
+    rec = await s.get(objects.ObjectRecord, record_id)
+    if obj is None or rec is None or rec.object_id != object_id or rec.deleted_at is not None:
+        return None
+    return _label(obj, rec)
+
+
+async def browse_records(
+    s: AsyncSession, object_id: str, *, q: str, limit: int, offset: int
+) -> dict[str, Any] | None:
+    """Rekordy obiektu do wyboru w oknie: najnowsze najpierw, szukanie po pierwszym polu tekstowym."""
+    obj = await _object(s, object_id)
+    if obj is None:
+        return None
+    key = objects.records.title_key(obj)
+    filters = (
+        [objects.Filter(field=key, op="contains", value=q.strip())] if q.strip() and key else None
+    )
+    rows, total = await objects.records.query_records(
+        s, obj, filters=filters, sort="updated_at", desc=True, limit=limit, offset=offset
+    )
+    return {
+        "folders": [],
+        "path": [],
+        "items": [{"id": r.id, "name": _label(obj, r)} for r in rows],
+        "total": total,
+    }

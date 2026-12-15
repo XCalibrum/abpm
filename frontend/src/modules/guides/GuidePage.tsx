@@ -19,6 +19,9 @@ const draftOf = (step: GuideStep, uid: string): DraftStep => ({
   menu: step.menu ?? "",
   item_id: step.item_id ?? null,
   item_name: step.item_name ?? "",
+  on_record: step.on_record ?? false,
+  record_id: step.record_id ?? null,
+  record_name: step.record_name ?? "",
   agent_id: step.agent_id ?? null,
   agent_name: step.agent_name ?? "",
   prompt: step.prompt ?? "",
@@ -31,12 +34,12 @@ const payload = (s: DraftStep) => ({
   title: s.title.trim(),
   text: s.text,
   ...(s.kind !== "talk" ? { menu: s.menu } : {}),
-  ...(s.kind === "verify" ? { item_id: s.item_id, item_name: s.item_name } : {}),
+  ...(s.kind !== "talk" && s.on_record ? { on_record: true, item_id: s.item_id, item_name: s.item_name, ...(s.kind === "verify" ? { record_id: s.record_id, record_name: s.record_name } : {}) } : s.kind === "verify" ? { item_id: s.item_id, item_name: s.item_name } : {}),
   ...(s.kind === "talk" ? { agent_id: s.agent_id, prompt: s.prompt } : {}),
 });
 
 /** Czego brakuje w kroku (klucz tekstu) albo `null`, gdy krok jest kompletny. */
-const gap = (s: DraftStep): string | null => (!s.title.trim() ? "guides.gap.title" : s.kind !== "talk" && !s.menu ? "guides.gap.menu" : s.kind === "verify" && !s.item_id ? "guides.gap.item" : s.kind === "talk" && !s.agent_id ? "guides.gap.agent" : null);
+const gap = (s: DraftStep): string | null => (!s.title.trim() ? "guides.gap.title" : s.kind !== "talk" && !s.menu ? "guides.gap.menu" : (s.kind === "verify" || s.on_record) && !s.item_id ? "guides.gap.item" : s.kind === "verify" && s.on_record && !s.record_id ? "guides.gap.record" : s.kind === "talk" && !s.agent_id ? "guides.gap.agent" : null);
 
 function ReadOnlySteps({ guide }: { guide: Guide }) {
   const t = useT();
@@ -85,7 +88,7 @@ function Editor({ guide }: { guide: Guide | null }) {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
   }, [readOnly]);
 
-  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", agent_id: null, agent_name: "", prompt: "" });
+  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", on_record: false, record_id: null, record_name: "", agent_id: null, agent_name: "", prompt: "" });
 
   const run = async (action: () => Promise<unknown>, to: string) => {
     setBusy(true);

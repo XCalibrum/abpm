@@ -12,7 +12,7 @@ const PAGE = 50;
  * Okno wyboru elementu pozycji menu: foldery bieżącego poziomu (z drogą powrotną), szukanie we wszystkich folderach
  * i stronicowanie. Dane mogą urosnąć, więc nigdy nie ma tu listy wszystkiego naraz.
  */
-export function TargetPicker({ menu, title, onPick, onClose }: { menu: string; title: string; onPick: (item: { id: string; name: string }) => void; onClose: () => void }) {
+export function TargetPicker({ menu, objectId, title, onPick, onClose }: { menu: string; /** wybór rekordu tego obiektu zamiast elementu pozycji menu */ objectId?: string; title: string; onPick: (item: { id: string; name: string }) => void; onClose: () => void }) {
   const t = useT();
   const [folder, setFolder] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -25,14 +25,14 @@ export function TargetPicker({ menu, title, onPick, onClose }: { menu: string; t
     const params = new URLSearchParams({ limit: String(limit) });
     if (folder) params.set("folder_id", folder);
     if (q.trim()) params.set("q", q.trim());
-    api<Browse>(`/guides/targets/${menu}?${params}`).then(
+    api<Browse>(`/guides/targets/${objectId ? `objects/${objectId}/records` : menu}?${params}`).then(
       (r) => !stale && (setData(r), setError(null)),
       (e: unknown) => !stale && setError(humanMessage(e)),
     );
     return () => {
       stale = true;
     };
-  }, [menu, folder, q, limit]);
+  }, [menu, objectId, folder, q, limit]);
 
   const go = (id: string | null) => {
     setFolder(id);

@@ -151,4 +151,15 @@ describe("edytor przewodnika", () => {
     expect(await screen.findByText("1. Rozmawiaj")).toBeInTheDocument();
     expect(screen.getByText("3. Utwórz")).toBeInTheDocument();
   });
+
+  it("dla obiektu można wskazać rekord", async () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [{ key: "objects", label_key: "nav.objects", route: "/config/objects" }] } }) });
+    renderApp(<GuidePage />, { route: "/guides/new" });
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Zweryfikuj" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Pozycja menu/ }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Obiekty" }));
+    await userEvent.click(screen.getByRole("switch", { name: /Chodzi o rekord obiektu/ }));
+    expect(screen.getByRole("button", { name: "Wybierz obiekt" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wybierz rekord" })).toBeDisabled();
+  });
 });

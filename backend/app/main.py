@@ -50,6 +50,7 @@ from modules.runtime.router import activity_router, live_router, models_router
 from modules.runtime.router import router as runs_router
 from modules.services.router import router as services_router
 from modules.settings.router import router as settings_router
+from modules.sharing.router import router as sharing_router
 from modules.sources.router import router as sources_router
 from modules.transfer.router import router as transfer_router
 from modules.triggers.router import bridge as bridge_router
@@ -166,6 +167,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         pages_router,
         form_library_router,
         transfer_router,
+        sharing_router,
         triggers_router,
         hooks_router,
         bridge_router,

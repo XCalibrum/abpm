@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""API udostępniania: widoczność, użytkownicy z dostępem i zależności zasobu (zmienia właściciel albo administrator)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.deps import db_session
+from modules.identity import Principal
+from modules.identity.deps import current_user
+from modules.sharing import service
+
+router = APIRouter(prefix="/sharing", tags=["sharing"])
+
+
+class VisibilityIn(BaseModel):
+    visibility: str = Field(max_length=8)
+
+
+class UsersIn(BaseModel):
+    user_ids: list[str] = Field(default_factory=list, max_length=service.MAX_USERS)
+
+
+@router.get("/users")
+async def users(
+    q: str = "",
+    limit: int = Query(default=10, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await service.find_users(s, p, q, limit, offset)
+
+
+@router.get("/{kind}/{item_id}")
+async def get(
+    kind: str,
+    item_id: str,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await service.details(s, p, kind, item_id)
+
+
+@router.put("/{kind}/{item_id}/visibility")
+async def visibility(
+    kind: str,
+    item_id: str,
+    body: VisibilityIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    out = await service.set_visibility(s, p, kind, item_id, body.visibility)
+    await s.commit()
+    return out
+
+
+@router.put("/{kind}/{item_id}/users")
+async def set_users(
+    kind: str,
+    item_id: str,
+    body: UsersIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    out = await service.set_users(s, p, kind, item_id, body.user_ids)
+    await s.commit()
+    return out

@@ -8,14 +8,14 @@ routery i encje (``owner_id``) zostają bez zmian.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, DomainError, Forbidden, NotFound
-from modules.identity.models import User, UserPermission, UserRole
+from modules.identity.models import ResourceShare, User, UserPermission, UserRole
 
 DEFAULT_USERNAME = "admin"
 DEFAULT_DISPLAY_NAME = "Administrator"
@@ -132,6 +132,8 @@ class Principal:
     roles: frozenset[str] = field(default_factory=frozenset)
     source: str = "local"
     must_change_password: bool = False
+    #: id prywatnych zasobów udostępnionych temu użytkownikowi (``resource_shares``)
+    shared_ids: frozenset[str] = field(default_factory=frozenset)
 
     def can(self, permission: Permission | str) -> bool:
         return "*" in self.permissions or str(permission) in self.permissions
@@ -189,7 +191,11 @@ async def permissions_of(
 
 async def principal_for(session: AsyncSession, user: User) -> Principal:
     roles = await roles_of(session, user.id)
-    return Principal.from_user(user, await permissions_of(session, user, roles), roles)
+    principal = Principal.from_user(user, await permissions_of(session, user, roles), roles)
+    shared = await session.scalars(
+        select(ResourceShare.resource_id).where(ResourceShare.user_id == user.id)
+    )
+    return replace(principal, shared_ids=frozenset(shared))
 
 
 async def resolve_principal(session: AsyncSession) -> Principal:

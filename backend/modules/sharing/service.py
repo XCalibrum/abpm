@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Udostępnianie zasobów: widoczność (prywatny/publiczny), dostęp wskazanych użytkowników i zależności.
+
+Zasób publiczny można ustawić dopiero, gdy wszystko, na co wskazuje (skille, wiedza, usługi, serwery MCP,
+poświadczenia, agenci), jest już publiczne. Dlatego okno udostępniania pokazuje poddrzewo prywatnych zależności,
+od liści: najpierw upublicznia się najgłębsze elementy. Dostęp nadany użytkownikowi obejmuje też prywatne zależności
+tego samego właściciela, żeby udostępniony agent działał u odbiorcy.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import Issue, NotFound, ValidationFailed
+from modules import (
+    agents,
+    credentials,
+    form_library,
+    mcp_gateway,
+    processes,
+    services,
+    transfer,
+    triggers,
+)
+from modules.identity import Principal, ResourceShare, User, access
+
+#: rodzaj → (model, kolumna z nazwą, etykieta do komunikatów)
+_MODELS: dict[str, tuple[Any, str, str]] = {
+    "agent": (agents.Agent, "name", "agent"),
+    "skill": (agents.LibrarySkill, "name", "skill"),
+    "knowledge": (agents.LibraryKnowledge, "title", "źródło wiedzy"),
+    "process": (processes.Process, "name", "proces"),
+    "service": (services.Service, "name", "usługa"),
+    "mcp": (mcp_gateway.McpServer, "name", "serwer MCP"),
+    "trigger": (triggers.TriggerService, "name", "usługa wyzwalająca"),
+    "credential": (credentials.Credential, "name", "poświadczenie"),
+    "form_template": (form_library.FormTemplate, "name", "szablon formularza"),
+}
+KINDS = tuple(_MODELS)
+#: rodzaje, których eksport zna odwołania (``refs``)
+_WITH_REFS = set(transfer.KINDS)
+MAX_USERS = 200
+
+
+async def _row(s: AsyncSession, actor: Principal, kind: str, item_id: str, *, edit: bool) -> Any:
+    if kind not in _MODELS:
+        raise NotFound("rodzaj elementu", kind)
+    row = await s.get(_MODELS[kind][0], item_id)
+    if row is None:
+        raise NotFound(_MODELS[kind][2], item_id)
+    (access.ensure_edit if edit else access.ensure_view)(actor, row, _MODELS[kind][2])
+    return row
+
+
+def _name(kind: str, row: Any) -> str:
+    return str(getattr(row, _MODELS[kind][1]))
+
+
+async def _direct(s: AsyncSession, kind: str, item_id: str) -> list[tuple[str, Any]]:
+    """Elementy, na które wskazuje zasób (z widocznością): ``[(rodzaj, wiersz)]``."""
+    if kind not in _WITH_REFS:
+        return []
+    file = await transfer.export_item(s, kind, item_id)
+    out: list[tuple[str, Any]] = []
+    for ref in file.get("refs") or []:
+        rk = str(ref["kind"])
+        if rk not in _MODELS:
+            continue  # obiekty i strony nie mają widoczności
+        row = await s.get(_MODELS[rk][0], str(ref["id"]))
+        if row is not None:
+            out.append((rk, row))
+    return out
+
+
+async def _private_tree(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str
+) -> list[dict[str, Any]]:
+    """Prywatne zależności zasobu, także pośrednie, od liści (każda przed tym, kto na nią wskazuje)."""
+    ordered: list[dict[str, Any]] = []
+    seen: set[str] = {item_id}
+
+    async def visit(k: str, i: str) -> list[str]:
+        blocked: list[str] = []
+        for dk, drow in await _direct(s, k, i):
+            if drow.visibility == "public":
+                continue  # publiczny element nie wymaga niczego od właściciela rodzica
+            blocked.append(drow.id)
+            if drow.id in seen:
+                continue
+            seen.add(drow.id)
+            below = await visit(dk, drow.id)
+            ordered.append(
+                {
+                    "kind": dk,
+                    "id": drow.id,
+                    "name": _name(dk, drow),
+                    "mine": access.can_edit(actor, drow.owner_id),
+                    "blocked_by": below,
+                }
+            )
+        return blocked
+
+    await visit(kind, item_id)
+    return ordered
+
+
+async def _shared_users(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+    rows = await s.execute(
+        select(User.id, User.username, User.display_name)
+        .join(ResourceShare, ResourceShare.user_id == User.id)
+        .where(ResourceShare.resource_id == item_id)
+        .order_by(func.lower(User.display_name))
+    )
+    return [{"id": i, "username": u, "display_name": d} for i, u, d in rows.all()]
+
+
+async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> dict[str, Any]:
+    row = await _row(s, actor, kind, item_id, edit=True)
+    owner = await s.get(User, row.owner_id)
+    return {
+        "kind": kind,
+        "id": item_id,
+        "name": _name(kind, row),
+        "visibility": row.visibility,
+        "owner": {"id": row.owner_id, "display_name": owner.display_name if owner else ""},
+        "users": await _shared_users(s, item_id),
+        "dependencies": await _private_tree(s, actor, kind, item_id),
+    }
+
+
+async def set_visibility(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, visibility: str
+) -> dict[str, Any]:
+    row = await _row(s, actor, kind, item_id, edit=True)
+    if visibility not in ("private", "public"):
+        raise ValidationFailed(
+            "Wybierz prywatny albo publiczny.",
+            [Issue("sharing.bad_visibility", "Niepoprawna widoczność.", "visibility")],
+        )
+    if visibility == "public":
+        pending = [
+            _name(k, r) for k, r in await _direct(s, kind, item_id) if r.visibility != "public"
+        ]
+        if pending:
+            raise ValidationFailed(
+                "Najpierw upublicznij elementy, z których korzysta ten zasób.",
+                [
+                    Issue(
+                        "sharing.private_dependencies",
+                        "Prywatne zależności: " + ", ".join(pending) + ".",
+                        "visibility",
+                    )
+                ],
+            )
+    row.visibility = visibility
+    await s.flush()
+    return await details(s, actor, kind, item_id)
+
+
+async def _grant(s: AsyncSession, kind: str, item_id: str, user_ids: list[str]) -> None:
+    have = set(
+        await s.scalars(select(ResourceShare.user_id).where(ResourceShare.resource_id == item_id))
+    )
+    for uid in user_ids:
+        if uid not in have:
+            s.add(ResourceShare(resource_id=item_id, user_id=uid, kind=kind))
+
+
+async def set_users(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, user_ids: list[str]
+) -> dict[str, Any]:
+    """Ustawia, kto poza właścicielem ma dostęp do prywatnego zasobu. Nowym osobom nadaje też dostęp do prywatnych
+    zależności tego samego właściciela (zależności publiczne są dostępne i tak)."""
+    row = await _row(s, actor, kind, item_id, edit=True)
+    wanted = list(dict.fromkeys(u for u in user_ids if u and u != row.owner_id))
+    if len(wanted) > MAX_USERS:
+        raise ValidationFailed(
+            "Za dużo osób.",
+            [Issue("sharing.too_many", f"Najwyżej {MAX_USERS} osób.", "user_ids")],
+        )
+    found = set(
+        await s.scalars(select(User.id).where(User.id.in_(wanted), User.is_active.is_(True)))
+    )
+    if found != set(wanted):
+        raise ValidationFailed(
+            "Nie ma takiego użytkownika.",
+            [
+                Issue(
+                    "sharing.unknown_user",
+                    "Wybrany użytkownik nie istnieje albo jest nieaktywny.",
+                    "user_ids",
+                )
+            ],
+        )
+    await s.execute(
+        delete(ResourceShare).where(
+            ResourceShare.resource_id == item_id,
+            ResourceShare.user_id.not_in(wanted) if wanted else ResourceShare.user_id.is_not(None),
+        )
+    )
+    await _grant(s, kind, item_id, wanted)
+    for dep in await _private_tree(s, actor, kind, item_id):
+        drow = await s.get(_MODELS[dep["kind"]][0], dep["id"])
+        if drow is not None and drow.owner_id == row.owner_id:
+            await _grant(s, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id])
+    await s.flush()
+    return await details(s, actor, kind, item_id)
+
+
+async def find_users(
+    s: AsyncSession, actor: Principal, q: str, limit: int, offset: int
+) -> dict[str, Any]:
+    """Wybór osoby do udostępnienia: aktywne konta (bez własnego i technicznych), z szukaniem i stronami."""
+    where = [User.is_active.is_(True), User.is_technical.is_(False), User.id != actor.user_id]
+    needle = q.strip().lower()
+    if needle:
+        where.append(
+            or_(
+                func.lower(User.display_name).contains(needle, autoescape=True),
+                func.lower(User.username).contains(needle, autoescape=True),
+            )
+        )
+    total = await s.scalar(select(func.count()).select_from(User).where(*where)) or 0
+    rows = await s.execute(
+        select(User.id, User.username, User.display_name)
+        .where(*where)
+        .order_by(func.lower(User.display_name))
+        .limit(limit)
+        .offset(offset)
+    )
+    return {
+        "items": [{"id": i, "username": u, "display_name": d} for i, u, d in rows.all()],
+        "total": total,
+    }
+
+
+__all__ = ["KINDS", "MAX_USERS", "details", "find_users", "set_users", "set_visibility"]

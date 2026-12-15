@@ -73,7 +73,7 @@ def trigger_tools(
                 "items": [
                     _summary(svc)
                     for svc in await triggers.list_services(s)
-                    if identity.access.can_view(actor, svc.owner_id, svc.visibility)
+                    if identity.access.can_view(actor, svc.owner_id, svc.visibility, svc.id)
                 ]
             }
 

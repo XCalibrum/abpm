@@ -26,8 +26,15 @@ def is_admin(p: Principal) -> bool:
     return p.can(Permission.USER_MANAGE)
 
 
-def can_view(p: Principal, owner_id: str, visibility: str) -> bool:
-    return is_admin(p) or owner_id == p.user_id or visibility == "public"
+def can_view(p: Principal, owner_id: str, visibility: str, resource_id: str | None = None) -> bool:
+    """Widzi właściciel, administrator, każdy (zasób publiczny) i wskazani użytkownicy (``resource_id`` na liście
+    ``p.shared_ids``)."""
+    return (
+        is_admin(p)
+        or owner_id == p.user_id
+        or visibility == "public"
+        or (resource_id is not None and resource_id in p.shared_ids)
+    )
 
 
 def can_edit(p: Principal, owner_id: str) -> bool:
@@ -38,12 +45,14 @@ def visible_clause(model: Any, p: Principal) -> ColumnElement[bool] | None:
     """Warunek SQL listy zasobów widocznych dla użytkownika (``None`` — bez ograniczeń)."""
     if is_admin(p):
         return None
-    return or_(model.owner_id == p.user_id, model.visibility == "public")
+    shared = model.id.in_(p.shared_ids) if p.shared_ids else None
+    clauses = [model.owner_id == p.user_id, model.visibility == "public"]
+    return or_(*clauses, shared) if shared is not None else or_(*clauses)
 
 
 def ensure_view(p: Principal, resource: Any, kind: str) -> None:
     """Cudzy prywatny zasób wygląda jak nieistniejący (404) — bez ujawniania, że jest."""
-    if not can_view(p, resource.owner_id, resource.visibility):
+    if not can_view(p, resource.owner_id, resource.visibility, resource.id):
         raise NotFound(kind, resource.id)
 
 
@@ -65,7 +74,7 @@ async def ensure_usable(
     widoczności nie blokuje edycji reszty), a brak zasobu zgłasza kontrola właściwa dla pola."""
     for item_id in set(ids) - set(before):
         row = await s.get(model, item_id) if item_id else None
-        if row is not None and not can_view(p, row.owner_id, row.visibility):
+        if row is not None and not can_view(p, row.owner_id, row.visibility, row.id):
             message = "Wybrany element nie istnieje albo jest prywatny. Wybierz inny."
             raise ValidationFailed(message, [Issue("access.private", message, field)])
 

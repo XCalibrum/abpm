@@ -1,0 +1,28 @@
+{
+  "id": "A30",
+  "name": "sharing",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (todo/sharing.md)",
+  "provides": [
+    "`details(session, actor, kind, id)`, `set_visibility(...)` i `set_users(...)` dla rodzajów `agent`, `skill`, `knowledge`, `process`, `service`, `mcp`, `trigger`, `credential`, `form_template`; `KINDS`",
+    "zależności prywatne zasobu (poddrzewo w kolejności od liści), publikacja zasobu tylko po upublicznieniu jego zależności",
+    "API: GET /api/sharing/{rodzaj}/{id}, PUT /api/sharing/{rodzaj}/{id}/visibility, PUT /api/sharing/{rodzaj}/{id}/users, GET /api/sharing/users (wybór użytkownika z szukaniem i stronami)"
+  ],
+  "requires": [
+    "A03",
+    "A06",
+    "A07",
+    "A08",
+    "A10",
+    "A14",
+    "A19",
+    "A24",
+    "A29",
+    "core (errors)"
+  ],
+  "api_requires": [
+    "A03 (deps: current_user)"
+  ],
+  "tests": "pytest modules/sharing"
+}

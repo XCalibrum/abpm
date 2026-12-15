@@ -35,7 +35,7 @@ async def _credentials_by_placeholder(s: AsyncSession, actor: Principal) -> dict
     return {
         placeholder_name(c.name): c
         for c in rows
-        if access.can_view(actor, c.owner_id, c.visibility)
+        if access.can_view(actor, c.owner_id, c.visibility, c.id)
     }
 
 

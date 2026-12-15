@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modules.credentials.service import KINDS
+from modules.credentials import KINDS
 from modules.transfer.packages import PACKAGE_FORMAT
 
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"

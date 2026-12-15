@@ -1,0 +1,6 @@
+# CHANGELOG: sharing
+
+## 0.1.0 — 2026-12-15
+- Dostęp wskazanych użytkowników do prywatnych zasobów (tabela `resource_shares`, migracja 0079, `Principal.shared_ids`). Widzi i używa, edytuje tylko właściciel albo administrator. Dotyczy agentów, skilli, wiedzy, procesów, usług, serwerów MCP, usług wyzwalających, poświadczeń i szablonów formularzy.
+- Publikacja zasobu dopiero po upublicznieniu jego zależności (`GET /sharing/{rodzaj}/{id}` zwraca poddrzewo prywatnych zależności od liści).
+- Dostęp nadany osobie obejmuje prywatne zależności tego samego właściciela. Wybór osoby: `GET /sharing/users` (szukanie, strony).

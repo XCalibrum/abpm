@@ -712,7 +712,7 @@ async def sample_for_event(
         )
     )
     if actor is not None:
-        rows = [r for r in rows if access.can_view(actor, r.owner_id, r.visibility)]
+        rows = [r for r in rows if access.can_view(actor, r.owner_id, r.visibility, r.id)]
     for svc in rows:
         payload = sample_payload(svc.config.get("sample"))
         if payload is not None:

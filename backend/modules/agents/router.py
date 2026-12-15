@@ -176,7 +176,7 @@ async def list_children(
     kids = [
         c
         for c in await service.children(s, agent_id)
-        if access.can_view(p, c.owner_id, c.visibility)
+        if access.can_view(p, c.owner_id, c.visibility, c.id)
     ]
     kc = await service.capability_counts(s, kids)
     return {"items": [service.summary(c, counts, kc) for c in kids]}

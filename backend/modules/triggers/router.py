@@ -118,7 +118,7 @@ async def list_services(
     rows = [
         r
         for r in await service.list_services(s)
-        if access.can_view(p, r.owner_id, r.visibility)
+        if access.can_view(p, r.owner_id, r.visibility, r.id)
         and (scope != "mine" or r.owner_id == p.user_id)
         and (scope != "public" or r.visibility == "public")
     ]

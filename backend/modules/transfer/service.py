@@ -70,7 +70,7 @@ async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, 
             if (
                 actor is not None
                 and kind in ("service", "mcp", "knowledge", "credential")
-                and not access.can_view(actor, row.owner_id, row.visibility)
+                and not access.can_view(actor, row.owner_id, row.visibility, row.id)
             ):
                 continue
             out[str(row.id)] = (kind, str(getattr(row, column)))

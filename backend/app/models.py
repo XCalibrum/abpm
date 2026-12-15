@@ -28,6 +28,7 @@ import modules.repair
 import modules.runtime
 import modules.services
 import modules.settings
+import modules.sharing
 import modules.sources
 import modules.transfer
 import modules.triggers
@@ -57,4 +58,5 @@ REGISTERED = (
     modules.mail,
     modules.form_library,
     modules.transfer,
+    modules.sharing,
 )

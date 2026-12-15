@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""A30: udostępnianie prywatnych zasobów wskazanym użytkownikom i publikowanie z zależnościami. Publiczne API modułu."""
+
+from modules.sharing.service import KINDS, details, find_users, set_users, set_visibility
+
+__all__ = ["KINDS", "details", "find_users", "set_users", "set_visibility"]

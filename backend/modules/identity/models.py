@@ -125,6 +125,21 @@ class UserRole(Base):
     role: Mapped[str] = mapped_column(String(24), primary_key=True)
 
 
+class ResourceShare(Base):
+    """Dostęp do prywatnego zasobu nadany wskazanemu użytkownikowi (oglądanie i używanie, edytuje tylko właściciel)."""
+
+    __tablename__ = "resource_shares"
+    __table_args__ = (Index("ix_resource_shares_user", "user_id"),)
+
+    resource_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: rodzaj zasobu (agent, process, skill, knowledge, service, mcp, trigger, credential, form_template)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
 class Audited:
     """Domieszka elementu konfiguracji: twórca i ostatni edytujący z datami.
 

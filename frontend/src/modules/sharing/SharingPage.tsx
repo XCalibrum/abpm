@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, FileJson, Package, PackagePlus, Upload } from "lucide-react";
+import { Download, Package, PackagePlus, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
@@ -90,12 +90,6 @@ function PackageList() {
         </TileGrid>
       )}
       {list.pager}
-      {items && items.length > 0 && (
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          <FileJson size={12} aria-hidden />
-          {t("sharing.format_note")}
-        </p>
-      )}
     </>
   );
 }

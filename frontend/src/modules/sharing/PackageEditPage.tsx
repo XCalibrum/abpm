@@ -96,13 +96,13 @@ export function PackageEditPage() {
       {error && <Alert>{error}</Alert>}
       {pkg && (
         <>
-          <Card title={t("sharing.builder.about")}>
+          <Card title={t("sharing.builder.about")} collapseKey="sharing.about">
             <div className="space-y-3">
               <TextField label={t("sharing.field.name")} value={name} onCommit={setName} />
               <TextArea label={t("sharing.field.description")} value={description} onChange={setDescription} rows={3} />
             </div>
           </Card>
-          <Card title={`${t("sharing.builder.contents")} (${pkg.items.length - removed.size})`}>
+          <Card title={`${t("sharing.builder.contents")} (${pkg.items.length - removed.size})`} collapseKey="sharing.contents">
             <ul className="divide-y divide-border">
               {pkg.items.map((it, n) => {
                 const Icon = KIND_META[it.kind].icon;
@@ -128,7 +128,7 @@ export function PackageEditPage() {
             </ul>
           </Card>
           {kinds.length > 0 && (
-            <Card title={t("sharing.edit.add")} actions={<Switch checked={withDeps} onChange={setWithDeps} label={t("sharing.builder.deps")} />}>
+            <Card title={t("sharing.edit.add")} collapseKey="sharing.add" actions={<Switch checked={withDeps} onChange={setWithDeps} label={t("sharing.builder.deps")} />}>
               <div className="space-y-3">
                 <Tabs<SharingKind> label={t("sharing.builder.kinds")} value={kind} items={tabs} onChange={setKind} />
                 <KindPicker key={kind} kind={kind} picked={picked} onToggle={toggle} />

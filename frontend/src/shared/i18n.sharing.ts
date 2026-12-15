@@ -12,7 +12,6 @@ export const SHARING_PL: Record<string, string> = {
   "sharing.empty": "Nie ma jeszcze żadnej paczki. Spakuj agentów, procesy, strony albo cokolwiek innego i przenieś to do innej instalacji.",
   "sharing.items_count": "Elementów: {count}",
   "sharing.download": "Pobierz",
-  "sharing.format_note": "Paczka to plik JSON bez sekretów. Poświadczenia trzeba mieć po stronie, do której importujesz.",
   "sharing.dependency": "zależność",
   "sharing.remove": "Usuń z paczki",
   "sharing.restore": "Przywróć",
@@ -103,8 +102,8 @@ export const SHARING_PL: Record<string, string> = {
   "access.kind.mcp": "serwer MCP",
   "access.kind.trigger": "usługa wyzwalająca",
   "access.kind.credential": "poświadczenie",
-  "access.kind.guide": "przewodnik",
   "access.kind.form_template": "szablon formularza",
+  "access.kind.guide": "przewodnik",
 };
 
 export const SHARING_EN: Record<string, string> = {
@@ -118,7 +117,6 @@ export const SHARING_EN: Record<string, string> = {
   "sharing.empty": "There are no packages yet. Pack agents, processes, pages or anything else and move it to another installation.",
   "sharing.items_count": "Items: {count}",
   "sharing.download": "Download",
-  "sharing.format_note": "A package is a JSON file without secrets. Credentials must exist on the side you import into.",
   "sharing.dependency": "dependency",
   "sharing.remove": "Remove from package",
   "sharing.restore": "Restore",
@@ -208,7 +206,7 @@ export const SHARING_EN: Record<string, string> = {
   "access.kind.service": "service",
   "access.kind.mcp": "MCP server",
   "access.kind.trigger": "trigger service",
-  "access.kind.guide": "guide",
   "access.kind.credential": "credential",
   "access.kind.form_template": "form template",
+  "access.kind.guide": "guide",
 };

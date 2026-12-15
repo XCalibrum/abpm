@@ -101,4 +101,24 @@ describe("Współdzielenie", () => {
     await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
     expect(screen.queryByTestId("dive-stage")).not.toBeInTheDocument();
   });
+  it("sekcje zwijają się i rozwijają, a stan zostaje w ciasteczku po ponownym wejściu", async () => {
+    document.cookie = "abpm_cards=; path=/; max-age=0";
+    const u = userEvent.setup();
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /transfer/packages/p1": () => ({ json: PKG }) });
+    const first = renderApp(<App />, { route: "/config/sharing/p1" });
+    const about = await screen.findByRole("region", { name: "Informacje" });
+    expect(within(about).queryByText(/Elementów: 2/)).toBeVisible();
+    await u.click(within(about).getByRole("button", { name: "Zwiń: Informacje" }));
+    expect(within(about).getByRole("button", { name: "Rozwiń: Informacje" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(about).queryByText(/Elementów: 2/)).not.toBeVisible();
+    expect(decodeURIComponent(document.cookie)).toContain('"sharing.about":true');
+    first.unmount();
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /transfer/packages/p1": () => ({ json: PKG }) });
+    renderApp(<App />, { route: "/config/sharing/p1" });
+    const again = await screen.findByRole("region", { name: "Informacje" });
+    expect(within(again).getByRole("button", { name: "Rozwiń: Informacje" })).toBeInTheDocument(); // pamięta stan
+    await u.click(within(again).getByRole("button", { name: "Rozwiń: Informacje" }));
+    expect(decodeURIComponent(document.cookie)).not.toContain("sharing.about");
+    document.cookie = "abpm_cards=; path=/; max-age=0";
+  });
 });

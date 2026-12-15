@@ -60,14 +60,14 @@ export function PackagePage() {
       {error && <Alert>{error}</Alert>}
       {pkg && (
         <>
-          <Card title={t("sharing.builder.about")}>
+          <Card title={t("sharing.builder.about")} collapseKey="sharing.about">
             {pkg.description && <div className="mb-2"><RichTextView value={pkg.description} /></div>}
             <p className="text-sm text-muted">{`${t("sharing.items_count", { count: pkg.items.length })} · ${new Date(pkg.created_at).toLocaleString()}`}</p>
           </Card>
           {KINDS.filter((k) => pkg.items.some((i) => i.kind === k)).map((k) => {
             const Icon = KIND_META[k].icon;
             return (
-              <Card key={k} title={t(`sharing.kind.${k}`)} icon={Icon}>
+              <Card key={k} title={t(`sharing.kind.${k}`)} icon={Icon} collapseKey={`sharing.kind.${k}`}>
                 <ul className="divide-y divide-border">
                   {pkg.items
                     .filter((i) => i.kind === k)

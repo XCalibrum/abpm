@@ -105,7 +105,7 @@ export function PackageBuilderPage() {
       }
     >
       {error && <Alert>{error}</Alert>}
-      <Card title={t("sharing.builder.about")}>
+      <Card title={t("sharing.builder.about")} collapseKey="sharing.about">
         <div className="space-y-3">
           <TextField label={t("sharing.field.name")} value={name} onCommit={setName} />
           <TextArea label={t("sharing.field.description")} value={description} onChange={setDescription} rows={3} />
@@ -114,7 +114,7 @@ export function PackageBuilderPage() {
       {kinds.length === 0 ? (
         <EmptyState icon={PackagePlus} text={t("sharing.builder.no_access")} />
       ) : (
-        <Card title={t("sharing.builder.pick")}>
+        <Card title={t("sharing.builder.pick")} collapseKey="sharing.pick">
           <div className="space-y-3">
             <Tabs<SharingKind> label={t("sharing.builder.kinds")} value={kind} items={tabs} onChange={setKind} />
             <KindPicker key={kind} kind={kind} picked={picked} onToggle={toggle} />
@@ -123,6 +123,7 @@ export function PackageBuilderPage() {
       )}
       <Card
         title={`${t("sharing.builder.contents")}${resolved ? ` (${resolved.items.length})` : ""}`}
+        collapseKey="sharing.contents"
         actions={<Switch checked={withDeps} onChange={setWithDeps} label={t("sharing.builder.deps")} />}
       >
         {selection.length === 0 ? (

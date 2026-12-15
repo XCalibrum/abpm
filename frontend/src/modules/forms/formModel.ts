@@ -6,7 +6,7 @@
 
 import { pruneFilter, toFilterTree, type FilterGroup } from "@/modules/design_system/filterExpr";
 
-export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file" | "record";
+export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "image" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file" | "record";
 /** Pola wyniku tylko do odczytu: status (etykieta i kolor), kwota (waluta w `unit`), dane (pary klucz i wartość), JSON. */
 export const RESULT_TYPES: FieldType[] = ["status", "amount", "data", "json"];
 
@@ -84,6 +84,10 @@ export interface FormField {
   ref_object?: string;
   api_key?: string;
   saved?: boolean;
+  /** element „Grafika”: zdjęcie z biblioteki, kadr (ułamki oryginału) i szerokość w px (0 = pełna) */
+  image_id?: string;
+  crop?: { x: number; y: number; w: number; h: number } | null;
+  width?: number;
 }
 
 export type Row = Record<string, string>;
@@ -143,7 +147,7 @@ export interface Form {
 export const FIELD_GROUPS: { id: string; types: FieldType[] }[] = [
   { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
   { id: "choice", types: ["choice", "multi"] },
-  { id: "layout", types: ["spacer", "info"] },
+  { id: "layout", types: ["spacer", "info", "image"] },
   { id: "data", types: ["table", "object", "record"] },
   { id: "result", types: ["status", "amount", "data", "json"] },
 ];
@@ -165,7 +169,7 @@ export const OPTION_TYPES: FieldType[] = ["choice", "multi"];
 /** Status ma opcje (wartość na etykietę i kolor), ale nie wymaga ich. */
 export const OPTIONAL_OPTION_TYPES: FieldType[] = ["status"];
 /** Pola bez własnej wartości: pusta linia, tekst informacyjny (Markdown w `value`) i obiekt (rekordy obsługuje silnik). */
-export const DISPLAY_TYPES: FieldType[] = ["spacer", "info", "object"];
+export const DISPLAY_TYPES: FieldType[] = ["spacer", "info", "object", "image"];
 export const isInput = (f: FormField) => !DISPLAY_TYPES.includes(f.type);
 export const MAX_FIELDS = 100;
 export const MAX_SECTIONS = 20;
@@ -207,8 +211,8 @@ const replaceAt = <T,>(list: T[], i: number, item: T) => list.map((x, j) => (j =
 
 export function newField(form: Form, type: FieldType, label: string, columnLabel = "Kolumna 1"): FormField {
   const display = DISPLAY_TYPES.includes(type);
-  const own = type === "spacer" ? "" : label;
-  const field: FormField = { key: uniqueKey(form, own || "linia"), label: own, type, required: type !== "boolean" && !display && !RESULT_TYPES.includes(type), help: "", options: OPTION_TYPES.includes(type) ? [{ key: "", label: "" }, { key: "", label: "" }] : [], ...(type === "info" ? { value: "" } : {}), ...(type === "object" ? { object_id: "", records_from: "", editable: true, save: true } : {}), ...(type === "record" ? { object_id: "" } : {}), ...(type === "table" ? { columns: [{ key: slugify(columnLabel, "kolumna"), label: columnLabel }], select: "one" as const, source: "step" as const, part: "table" as const } : {}) };
+  const own = type === "spacer" || type === "image" ? "" : label;
+  const field: FormField = { key: uniqueKey(form, own || (type === "image" ? "grafika" : "linia")), label: own, type, required: type !== "boolean" && !display && !RESULT_TYPES.includes(type), help: "", options: OPTION_TYPES.includes(type) ? [{ key: "", label: "" }, { key: "", label: "" }] : [], ...(type === "info" ? { value: "" } : {}), ...(type === "image" ? { image_id: "", crop: null, width: 0 } : {}), ...(type === "object" ? { object_id: "", records_from: "", editable: true, save: true } : {}), ...(type === "record" ? { object_id: "" } : {}), ...(type === "table" ? { columns: [{ key: slugify(columnLabel, "kolumna"), label: columnLabel }], select: "one" as const, source: "step" as const, part: "table" as const } : {}) };
   // formularz tylko do odczytu: człowiek niczego nie wpisze, więc nowe pole od razu bierze wartość z kroku procesu
   if (form.read_only && !display && !field.source) return { ...field, source: "step", part: "summary", required: false, editable: false };
   return field;
@@ -299,7 +303,7 @@ export function problems(form: Form): Problem[] {
   form.sections.forEach((sec, s) =>
     sec.fields.forEach((field, f) => {
       const pos = { s, f };
-      if (!field.label.trim() && field.type !== "spacer") out.push({ pos, code: "label" });
+      if (!field.label.trim() && field.type !== "spacer" && field.type !== "image") out.push({ pos, code: "label" });
       if (field.type === "table" && field.source !== "step" && !(field.columns ?? []).some((c) => c.label.trim())) out.push({ pos, code: "columns" });
       if ((field.type === "reference" && !field.ref_object) || (field.type === "record" && !field.object_id)) out.push({ pos, code: "ref" });
       if (lacksSource(form, field)) out.push({ pos, code: "no_source" });

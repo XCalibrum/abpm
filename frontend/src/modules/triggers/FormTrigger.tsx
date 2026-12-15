@@ -6,7 +6,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
 /** Pola, które człowiek może wypełnić na stronie publicznej (serwer odrzuca resztę). */
-export const PUBLIC_FIELDS: FieldType[] = ["text", "textarea", "number", "date", "boolean", "choice", "multi", "spacer", "info"];
+export const PUBLIC_FIELDS: FieldType[] = ["text", "textarea", "number", "date", "boolean", "choice", "multi", "spacer", "info", "image"];
 
 export interface FormTriggerState {
   form: Form;

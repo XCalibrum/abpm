@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { ReactNode } from "react";
-import { InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { ImageView, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -205,6 +205,13 @@ export function FormFill({ form, values, onChange, errors = {}, label, readOnly 
               {sec.fields.map((f) => {
                 if (f.type === "object") return <div key={f.key} className="col-span-full">{renderObject?.(f)}</div>;
                 if (!isInput(f)) {
+                  if (f.type === "image") {
+                    return (
+                      <div key={f.key} className={cn((sec.columns ?? 2) > 1 && "sm:col-span-2", selfAlignClass(sec))}>
+                        <ImageView imageId={f.image_id ?? ""} crop={f.crop} width={f.width ?? 0} alt={f.label} />
+                      </div>
+                    );
+                  }
                   return f.type === "spacer" ? (
                     <div key={f.key} aria-hidden className="hidden min-h-14 sm:block" />
                   ) : (

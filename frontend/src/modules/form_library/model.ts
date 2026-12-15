@@ -6,7 +6,7 @@ import { allFields, resolveOptions, type FieldType, type Form, type FormField, t
 /** Rodzaje pól, których wartość szablon przechowuje (jak `form_library.STORABLE` na serwerze). */
 export const STORABLE: FieldType[] = ["text", "textarea", "number", "date", "boolean", "choice", "multi"];
 /** Paleta kreatora szablonu: pola danych i układ. */
-export const PALETTE: FieldType[] = [...STORABLE, "spacer", "info"];
+export const PALETTE: FieldType[] = [...STORABLE, "spacer", "info", "image"];
 
 export interface TemplateSummary {
   id: string;

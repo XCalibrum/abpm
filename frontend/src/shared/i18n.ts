@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 import { EN } from "./i18n.en";
 import { SOURCES_EN, SOURCES_PL } from "./i18n.sources";
 import { PUBFORM_EN, PUBFORM_PL } from "./i18n.pubform";
+import { IMAGES_EN, IMAGES_PL } from "./i18n.images";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -2502,7 +2503,9 @@ Object.assign(PL, SOURCES_PL);
 Object.assign(EN, SOURCES_EN);
 Object.assign(PL, PUBFORM_PL);
 Object.assign(EN, PUBFORM_EN);
+Object.assign(PL, IMAGES_PL);
 
+Object.assign(EN, IMAGES_EN);
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
 
 const STORAGE_KEY = "abpm.locale";

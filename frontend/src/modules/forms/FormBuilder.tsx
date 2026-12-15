@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Image as ImageIcon, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button, Card, ConfirmDialog, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, InfoTip, ImageSetupField, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { FieldSourceEditor } from "./FieldSourceEditor";
@@ -59,6 +59,7 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   table: Table2,
   spacer: Space,
   info: Info,
+  image: ImageIcon,
   status: Tag,
   amount: Coins,
   data: Braces,
@@ -651,13 +652,18 @@ export function FormBuilder({
 
   const fieldSettings = (pos: Pos, field: FormField) => (
     <div className="grid gap-3 md:grid-cols-2">
-      <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
+      <InputField label={field.type === "image" ? t("image.alt") : t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer" && field.type !== "image"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
       {isInput(field) && purpose !== "params" && <InputField label={t("form.field.help")} value={field.help} onChange={(help) => onChange(updateField(form, pos, { help }))} />}
       {field.type === "record" && (
         <div className="space-y-1 md:col-span-2">
           <p className="text-sm text-muted">{t("record.object")}</p>
           <ObjectChoice value={field.object_id ?? ""} onChange={(object_id) => onChange(updateField(form, pos, { object_id }))} />
           {!field.object_id && <p className="text-xs text-danger">{t("form.problem.ref")}</p>}
+        </div>
+      )}
+      {field.type === "image" && (
+        <div className="md:col-span-2">
+          <ImageSetupField value={{ image_id: field.image_id ?? "", crop: field.crop ?? null, width: field.width ?? 0 }} alt={field.label} onChange={(v) => onChange(updateField(form, pos, v))} />
         </div>
       )}
       {field.type === "object" && object && <div className="md:col-span-2">{object.settings(field, (patch) => onChange(updateField(form, pos, patch)))}</div>}
@@ -937,7 +943,7 @@ export function FormBuilder({
                             <button type="button" aria-haspopup="dialog" onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
                               <Icon size={15} aria-hidden className="shrink-0 text-accent" />
                               <span className="min-w-0 flex-1 truncate">
-                                {f.label || (f.type === "spacer" ? <span className="text-muted">{t("form.type.spacer")}</span> : <span className="text-warning">{t("form.problem.label")}</span>)}
+                                {f.label || (f.type === "spacer" || f.type === "image" ? <span className="text-muted">{t(`form.type.${f.type}`)}</span> : <span className="text-warning">{t("form.problem.label")}</span>)}
                                 {f.required && f.type !== "boolean" && <span aria-hidden> *</span>}
                               </span>
                               {f.label && <span className="shrink-0 text-xs text-muted">{t(`form.type.${f.type}`)}</span>}

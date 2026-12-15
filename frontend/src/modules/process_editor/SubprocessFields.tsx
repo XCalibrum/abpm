@@ -112,7 +112,7 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
     const rest = (items ?? []).filter((p) => p.trigger_kind !== "process");
     return [...helpers.map((p) => ({ value: p.id, label: p.name, detail: t("process.trigger.process") })), ...rest.map((p) => ({ value: p.id, label: p.name }))];
   }, [items, t]);
-  const params = child?.spec.inputs ? allFields(child.spec.inputs).filter((f) => f.type !== "info") : [];
+  const params = child?.spec.inputs ? allFields(child.spec.inputs).filter((f) => f.type !== "info" && f.type !== "image") : [];
   const keys = new Set(params.map((f) => f.key));
   const records = params.filter((f) => f.type === "record");
   const plain = params.filter((f) => f.type !== "record");

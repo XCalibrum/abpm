@@ -35,7 +35,7 @@ export function FormPickPreview({
             {sec.fields.map((f) => {
               if (f.type === "spacer") return <li key={f.key} aria-hidden />;
               const Icon = TYPE_ICONS[f.type];
-              if (f.type === "info" || f.type === "object") {
+              if (f.type === "info" || f.type === "object" || f.type === "image") {
                 return (
                   <li key={f.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted">
                     <Icon size={14} aria-hidden className="shrink-0" />

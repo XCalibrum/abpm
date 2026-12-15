@@ -33,7 +33,7 @@ from modules.chat.router import router as chat_router
 from modules.credentials.router import router as credentials_router
 from modules.engine.router import forms_router
 from modules.engine.router import router as engine_router
-from modules.files.router import icons_router
+from modules.files.router import icons_router, images_router
 from modules.files.router import router as files_router
 from modules.form_library.router import router as form_library_router
 from modules.human.router import results_router as human_results_router
@@ -162,6 +162,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         objects_router,
         files_router,
         icons_router,
+        images_router,
         pages_router,
         form_library_router,
         transfer_router,

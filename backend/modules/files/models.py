@@ -46,3 +46,22 @@ class ElementIcon(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class ImageLibraryItem(Base):
+    """Zdjęcie z biblioteki: oryginał z wymiarami, zawsze publiczne (adres bez logowania)."""
+
+    __tablename__ = "image_library"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    height: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    owner: Mapped[str] = mapped_column(String(80), nullable=False, default="", index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )

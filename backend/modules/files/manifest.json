@@ -7,7 +7,8 @@
   "provides": [
     "`save(s, data, name, content_type)`, `get`, `content`, `ref` (opis pliku), `file_id` (id z odnośnika `{\"$file\": …}`), `is_binary`, `safe_name`; encja `StoredFile`",
     "API: POST /api/files (multipart), GET /api/files/{id} (obrazy i PDF inline, reszta jako załącznik)",
-    "ikony elementów: `icons.save_icon`, `icons.set_from_file`, `icons.delete_icon`, `icons.versions`, `icons.sniff_image`, encja `ElementIcon` (tabela `element_icons`, klucz rodzaj + id); API: GET /api/icons (mapa `rodzaj:id` → wersja), GET/PUT/DELETE /api/icons/{rodzaj}/{id}, GET …/source, GET …/meta"
+    "ikony elementów: `icons.save_icon`, `icons.set_from_file`, `icons.delete_icon`, `icons.versions`, `icons.sniff_image`, encja `ElementIcon` (tabela `element_icons`, klucz rodzaj + id); API: GET /api/icons (mapa `rodzaj:id` → wersja), GET/PUT/DELETE /api/icons/{rodzaj}/{id}, GET …/source, GET …/meta",
+    "biblioteka zdjęć: `images.add`, `images.search`, `images.get`, `images.rename`, `images.delete`, encja `ImageLibraryItem` (tabela `image_library`); API: GET/POST /api/images, PATCH/DELETE /api/images/{id}, GET /api/images/{id}/file (publiczny)"
   ],
   "requires": [
     "A03",

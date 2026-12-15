@@ -13,12 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session
 from modules.files import service
 from modules.files.icons_router import router as icons_router
+from modules.files.images_router import router as images_router
 from modules.identity import Principal
 from modules.identity.deps import current_user
 
 router = APIRouter(prefix="/files", tags=["files"])
 
-__all__ = ["icons_router", "router"]
+__all__ = ["icons_router", "images_router", "router"]
 
 
 @router.post("", status_code=201)

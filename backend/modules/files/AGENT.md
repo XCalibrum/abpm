@@ -19,6 +19,7 @@ Pliki binarne (obraz, PDF, archiwum) z nazwą i typem zawartości, wspólne dla 
 5. Ikony elementów (`icons.py`, tabela `element_icons`): para rodzaj + id elementu, mały obraz na kafelek
    (kadr i zmniejszenie robi edytor w przeglądarce), oryginał i kadr do ponownej edycji. Typ po bajtach (PNG, JPEG,
    WebP, GIF), SVG odrzucane. `GET /api/icons` zwraca mapę wersji, obraz pod `?v=` jest niezmienny (długi cache).
+6. Biblioteka zdjęć (`images.py`, tabela `image_library`): wspólne zdjęcia formularzy, obiektów i stron. Typ po bajtach (SVG odrzucane), wymiary z nagłówka, limit 10 MB. `GET /api/images/{id}/file` jest publiczny (bez logowania, długi cache z `?v=`), lista, wgranie i zmiana nazwy wymagają `form.use`, usuwa autor lub administrator (bez sprawdzania użycia). Kadr i szerokość trzyma element ze zdjęciem, oryginał zostaje.
 4. `is_binary(typ, bajty)`: o pliku decyduje typ zawartości, a bez niego bajty (NUL, niepoprawny UTF-8).
 
 ## (d) Granice

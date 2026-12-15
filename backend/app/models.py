@@ -29,6 +29,7 @@ import modules.runtime
 import modules.services
 import modules.settings
 import modules.sources
+import modules.transfer
 import modules.triggers
 
 REGISTERED = (
@@ -55,4 +56,5 @@ REGISTERED = (
     modules.sources,
     modules.mail,
     modules.form_library,
+    modules.transfer,
 )

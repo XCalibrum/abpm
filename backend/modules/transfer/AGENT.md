@@ -17,6 +17,9 @@ Przeniesienie skilla, źródła wiedzy, agenta, procesu, usługi albo serwera MC
 4. Poświadczenia występują w pliku tylko jako nazwa, bez sekretów. Poświadczenia trzeba mieć po stronie docelowej.
 5. Serwer MCP (`abpm.mcp/1`): nazwy zmiennych env bez wartości (po imporcie do uzupełnienia), folder po nazwie. Polecenie stdio nie startuje przy imporcie.
 
+6. Paczka (`abpm.package/1`, `packages.py`): lista wpisów `{kind, name, file}`, gdzie `file` to zwykły eksport elementu. Tworzenie zbiera zależności po `refs` i po `object_key` stron (`resolve`), poświadczenia i niewidoczne elementy zostają poza paczką jako `external`. Paczka jest zapisana w `transfer_packages` (właściciel albo administrator może ją pobrać ponownie i usunąć).
+7. Import paczki tworzy wpisy w kolejności `ORDER` (obiekty, usługi, MCP, wiedza, skille, agenci, procesy, strony), każdy w punkcie zapisu. Odwołania szuka po nazwie, więc trafiają w świeżo utworzone albo istniejące elementy. Istniejący element jest pominięty (`skipped`), błąd elementu (`failed`) nie zatrzymuje reszty. Obiekty, strony i procesy są publikowane.
+
 ## (d) Granice
 - Obiekty i strony mają własny eksport w swoich modułach. Wyzwalacze i poświadczenia nie są eksportowane. Zbiorczy plik `mcpServers` obsługuje moduł A08.
 

@@ -10,6 +10,7 @@ from modules.objects.models import (
     ObjectRecord,
     ObjectRelatedList,
 )
+from modules.objects.portable import export_object, import_object
 from modules.objects.records import Filter
 from modules.objects.related import RelatedListSpec
 from modules.objects.service import (
@@ -45,6 +46,8 @@ __all__ = [
     "VectorIndex",
     "abpm_data",
     "create",
+    "export_object",
+    "import_object",
     "delete",
     "get",
     "get_live",

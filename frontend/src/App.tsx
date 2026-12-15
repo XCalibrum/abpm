@@ -21,6 +21,9 @@ import { StepFormBuilderPage } from "@/modules/process_editor/StepFormBuilderPag
 import { CredentialFormPage, CredentialsPage } from "@/modules/services/CredentialsPage";
 import { McpImportPage } from "@/modules/services/McpImportPage";
 import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
+import { PackageBuilderPage } from "@/modules/sharing/PackageBuilderPage";
+import { PackagePage } from "@/modules/sharing/PackagePage";
+import { SharingPage } from "@/modules/sharing/SharingPage";
 import { OperationTryPage } from "@/modules/services/OperationTryPage";
 import { ServiceOperationFormPage } from "@/modules/services/ServiceOperationFormPage";
 import { ServiceDetailPage } from "@/modules/services/ServiceDetailPage";
@@ -121,6 +124,9 @@ export function App() {
           <Route path="config/services/:serviceId/operations/:operation" element={<OperationTryPage />} />
           <Route path="config/credentials" element={<CredentialsPage />} />
           <Route path="config/credentials/:credentialId" element={<CredentialFormPage />} />
+          <Route path="config/sharing" element={<SharingPage />} />
+          <Route path="config/sharing/new" element={<PackageBuilderPage />} />
+          <Route path="config/sharing/:packageId" element={<PackagePage />} />
           <Route path="config/users" element={<UsersPage />} />
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />

@@ -1,5 +1,9 @@
 # CHANGELOG: transfer
 
+## 0.7.0 — 2026-12-15
+- Paczki współdzielenia (`abpm.package/1`): wiele elementów w jednym pliku, zapisane w systemie (tabela `transfer_packages`, migracja 0078) i do ponownego pobrania. Rodzaje `object` i `page` dołączają do eksportu i importu pojedynczych elementów.
+- Zbieranie zależności (`POST /transfer/resolve`), lista elementów do wyboru z szukaniem i stronami (`GET /transfer/items`), podgląd importu (`/packages/inspect`) i import z wynikiem dla każdego elementu (`created`, `skipped`, `failed`). Jeden błędny element nie zatrzymuje reszty.
+
 ## 0.6.0 — 2026-12-08
 - Usunięty `GET /api/transfer/bundle/order-scenario` razem z przykładowymi danymi `seeds` modułów. `POST /bundle/import` bez zmian.
 

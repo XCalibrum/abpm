@@ -21,7 +21,7 @@ from app.core.errors import Issue, NotFound, ValidationFailed
 from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
 from modules.identity import Permission, Principal, access
 
-KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp")
+KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp", "object", "page")
 PERMISSIONS: dict[str, Permission] = {
     "skill": Permission.SKILL_MANAGE,
     "knowledge": Permission.SKILL_MANAGE,
@@ -29,6 +29,8 @@ PERMISSIONS: dict[str, Permission] = {
     "process": Permission.PROCESS_MANAGE,
     "service": Permission.SERVICE_MANAGE,
     "mcp": Permission.MCP_MANAGE,
+    "object": Permission.OBJECT_MANAGE,
+    "page": Permission.OBJECT_MANAGE,
 }
 LABELS = {
     "skill": "skilla",
@@ -39,6 +41,7 @@ LABELS = {
     "mcp": "serwera MCP",
     "credential": "poświadczenia",
     "object": "obiektu",
+    "page": "strony",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -89,6 +92,10 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
         ).model_dump()
     if kind == "mcp":
         return await mcp_gateway.export_spec(s, await mcp_gateway.get_server(s, item_id))
+    if kind == "object":
+        return objects.export_object(await objects.get(s, item_id))
+    if kind == "page":
+        return await pages.export_page(s, await pages.get(s, item_id))
     svc = await services.get(s, item_id)
     return {
         "name": svc.name,
@@ -125,7 +132,7 @@ async def export_item(
         for ref in sorted(set(UUID.findall(text)))
         if ref in known and ref != item_id
     ]
-    return {"format": format_of(kind), "refs": refs, **spec}
+    return {**spec, "format": format_of(kind), "refs": refs}
 
 
 def _bad(code: str, message: str, path: str = "") -> ValidationFailed:
@@ -191,6 +198,12 @@ async def import_item(
         if kind == "mcp":
             server = await mcp_gateway.import_spec(s, actor, body)
             return {"id": server.id, "kind": kind, "name": server.name}
+        if kind == "object":
+            obj = await objects.import_object(s, actor, {"format": "abpm.object/1", **body})
+            return {"id": obj.id, "kind": kind, "name": obj.name}
+        if kind == "page":
+            page = await pages.import_page(s, actor, {"format": "abpm.page/1", **body})
+            return {"id": page.id, "kind": kind, "name": page.name}
         svc = await services.create_service(
             s,
             actor=actor,

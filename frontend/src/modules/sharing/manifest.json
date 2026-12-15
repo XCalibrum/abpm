@@ -1,0 +1,12 @@
+{
+  "id": "F23",
+  "name": "sharing",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy (API: transfer A24)",
+  "provides": [
+    "SharingPage (/config/sharing: paczki i import), PackageBuilderPage (/config/sharing/new), PackagePage (/config/sharing/:packageId), DiveStage (scena skoków ośmiornic)"
+  ],
+  "requires": ["design_system", "shell (useCurrentUser, LoginOctopus)", "A24 (API paczek)"],
+  "tests": "vitest run src/modules/sharing"
+}

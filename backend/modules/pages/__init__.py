@@ -3,7 +3,7 @@
 
 from modules.pages.data import component_data
 from modules.pages.models import Page, PageShare, PageVersion
-from modules.pages.portable import import_page
+from modules.pages.portable import export_page, import_page
 from modules.pages.service import (
     can_view,
     create,
@@ -33,6 +33,7 @@ __all__ = [
     "create",
     "delete",
     "get",
+    "export_page",
     "import_page",
     "list_visible",
     "publish",

@@ -23,7 +23,7 @@ describe("AppShell", () => {
     const nav = await screen.findByRole("navigation", { name: "Menu główne" });
     expect(within(nav).getByText("XBPM")).toBeInTheDocument();
     const links = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(links).toEqual(["Procesy", "Agenci", "Zadania", "Formularze", "Strony", "Przebiegi", "Dziennik na żywo", "Skille", "Wiedza", "Usługi zewnętrzne", "Poświadczenia", "MCP", "Usługi wyzwalające", "Edycja stron", "Obiekty", "Ustawienia", "Użytkownicy"]);
+    expect(links).toEqual(["Procesy", "Agenci", "Zadania", "Formularze", "Strony", "Przebiegi", "Dziennik na żywo", "Skille", "Wiedza", "Usługi zewnętrzne", "Poświadczenia", "MCP", "Usługi wyzwalające", "Edycja stron", "Obiekty", "Współdzielenie", "Ustawienia", "Użytkownicy"]);
     expect(within(nav).getByRole("heading", { name: "Konfiguracja" })).toBeInTheDocument();
     expect(await screen.findByText("Nie masz jeszcze procesów.")).toBeInTheDocument();
   });

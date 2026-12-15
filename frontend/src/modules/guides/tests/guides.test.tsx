@@ -37,6 +37,7 @@ describe("model przewodnika", () => {
     expect(stepTarget(STEPS[1] as GuideStep)).toEqual({ to: "/agents/a1" });
     expect(stepTarget(STEPS[2] as GuideStep)).toEqual({ to: "/agents/a1/chat", state: { guidePrompt: "Opisz [temat] dla mnie" } });
     expect(stepTarget({ ...(STEPS[1] as GuideStep), missing: true })).toBeNull();
+    expect(stepTarget({ ...(STEPS[1] as GuideStep), show_comments: true })).toEqual({ to: "/agents/a1", state: { showComments: true } });
   });
 });
 

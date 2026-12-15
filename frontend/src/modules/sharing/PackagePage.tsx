@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Link2, Pencil, Trash2 } from "lucide-react";
+import { Download, Link2, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Page, RichTextView } from "@/modules/design_system";
@@ -74,6 +74,12 @@ export function PackagePage() {
                     .map((i, n) => (
                       <li key={n} className="flex items-center gap-3 py-2 text-sm">
                         <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                        {!!i.comments && (
+                          <span className="flex shrink-0 items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs text-muted" title={t("sharing.with_comments")}>
+                            <MessageSquare size={11} aria-hidden />
+                            {i.comments}
+                          </span>
+                        )}
                         {i.dependency && (
                           <span className="flex shrink-0 items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">
                             <Link2 size={11} aria-hidden />

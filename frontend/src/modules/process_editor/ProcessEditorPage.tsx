@@ -47,6 +47,7 @@ export function ProcessEditorPage() {
   return (
     <Page
       className="max-w-none"
+      comments={{ kind: "process", id: process.id }}
       title={process.name}
       crumbs={[{ label: t("nav.processes"), to: "/processes" }]}
       actions={

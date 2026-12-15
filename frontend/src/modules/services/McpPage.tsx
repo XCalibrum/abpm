@@ -180,6 +180,7 @@ export function McpServerFormPage() {
   return (
     <FormPage
       title={editing ? (loaded?.name ?? "") : t("mcp.add")}
+      comments={editing && loaded ? { kind: "mcp", id: loaded.id } : undefined}
       audit={loaded ?? undefined}
       crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]}
       cancelTo={back}

@@ -16,6 +16,7 @@ export { ImageSetupField, type ImageValue } from "./ImageSetupField";
 export { ImageView, imageUrl } from "./ImageView";
 export { cropPixels, dragCrop, FULL_CROP, isFull, nudgeCrop, type DragMode, type ImageCrop } from "./imageCrop";
 export { loadImage, renderIcon, type LoadedImage } from "./iconCrop";
+export { CommentEditor, CommentsPanel, type CommentTarget } from "./Comments";
 export { ExportLink, ImportButton, type TransferKind } from "./TransferButtons";
 export { FilterBar } from "./FilterBar";
 export { FieldPickerDialog, FilterBuilder, type FilterField, type FilterValueEditor } from "./FilterBuilder";

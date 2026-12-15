@@ -1,5 +1,8 @@
 # guides (frontend) — historia zmian
 
+## 0.2.0 (2026-12-15)
+- Krok Zweryfikuj ma przełącznik „Pokaż komentarze”: po przejściu do kroku kolumna komentarzy elementu jest otwarta.
+
 ## 0.1.0 (2026-12-15)
 - „Przewodnik” w menu Praca: lista w folderach, edytor kroków (Utwórz, Zweryfikuj, Rozmawiaj), wybór elementu w oknie z folderami i szukaniem.
 - Trzecia kolumna z krokami aktywnego przewodnika: kliknięcie prowadzi do ekranu, kroki zaznaczają się same, toast po wykonaniu wszystkich.

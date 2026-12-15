@@ -42,7 +42,8 @@
     "A29",
     "A30",
     "A31",
-    "A24"
+    "A24",
+    "A32"
   ],
   "api_requires": [
     "A03 (deps: current_user)"

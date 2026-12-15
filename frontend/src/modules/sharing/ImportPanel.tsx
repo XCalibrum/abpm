@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, Check, Minus, X } from "lucide-react";
+import { AlertTriangle, Check, MessageSquare, Minus, X } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Card, FileImportButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
@@ -86,6 +86,12 @@ export function ImportPanel() {
               <li key={i} className="flex items-center gap-3 py-2 text-sm">
                 <KindMark kind={it.kind} />
                 <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                {!!it.comments && (
+                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted" title={t("sharing.with_comments")}>
+                    <MessageSquare size={11} aria-hidden />
+                    {it.comments}
+                  </span>
+                )}
                 <span className={cn("shrink-0 text-xs", it.status === "new" && it.allowed ? "text-green-700" : "text-muted")}>{!it.allowed ? t("sharing.status.denied") : it.status === "new" ? t("sharing.status.new") : t("sharing.status.exists")}</span>
               </li>
             ))}

@@ -23,6 +23,8 @@ export interface GuideStep {
   prompt?: string;
   /** element albo agent już nie istnieje */
   missing?: boolean;
+  /** Zweryfikuj: po przejściu do kroku otwiera się kolumna komentarzy elementu */
+  show_comments?: boolean;
   /** ekran w aplikacji, do którego prowadzi krok (lista menu albo element) */
   route?: string;
 }
@@ -76,10 +78,11 @@ export function promptParts(text: string): { text: string; slot: boolean }[] {
 }
 
 /** Ekran, do którego prowadzi krok. Rozmowa z agentem niesie gotowe pytanie w stanie nawigacji. */
-export function stepTarget(step: GuideStep): { to: string; state?: { guidePrompt: string } } | null {
+export function stepTarget(step: GuideStep): { to: string; state?: { guidePrompt: string } | { showComments: true } } | null {
   if (step.missing) return null;
   if (step.kind === "talk") return step.agent_id ? { to: `/agents/${step.agent_id}/chat`, state: { guidePrompt: step.prompt ?? "" } } : null;
-  return step.route ? { to: step.route } : null;
+  if (!step.route) return null;
+  return step.show_comments && step.kind === "verify" ? { to: step.route, state: { showComments: true } } : { to: step.route };
 }
 
 // --- aktywny przewodnik: ten, który widać w trzeciej kolumnie -----------------------------------

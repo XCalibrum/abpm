@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.52.0 — 2026-12-15
+- Narzędzia `builder_list_comments` i `builder_add_comment` (komentarze elementów, moduł `comments`): w każdym zakresie budowania, dodają komentarz w imieniu użytkownika.
+
 ## 0.51.0 — 2026-12-15
 - `builder_set_visibility` upublicznia zasób dopiero po upublicznieniu jego zależności. Nowe narzędzie `builder_share_with_users` (loginy) nadaje prywatnemu zasobowi dostęp wskazanym osobom (moduł `sharing`).
 

@@ -25,6 +25,7 @@ const draftOf = (step: GuideStep, uid: string): DraftStep => ({
   agent_id: step.agent_id ?? null,
   agent_name: step.agent_name ?? "",
   prompt: step.prompt ?? "",
+  show_comments: step.show_comments ?? false,
 });
 
 /** Krok w postaci wysyłanej do serwera: tylko pola, których używa rodzaj kroku. */
@@ -36,6 +37,7 @@ const payload = (s: DraftStep) => ({
   ...(s.kind !== "talk" ? { menu: s.menu } : {}),
   ...(s.kind !== "talk" && s.on_record ? { on_record: true, item_id: s.item_id, item_name: s.item_name, ...(s.kind === "verify" ? { record_id: s.record_id, record_name: s.record_name } : {}) } : s.kind === "verify" ? { item_id: s.item_id, item_name: s.item_name } : {}),
   ...(s.kind === "talk" ? { agent_id: s.agent_id, prompt: s.prompt } : {}),
+  ...(s.kind === "verify" && s.show_comments ? { show_comments: true } : {}),
 });
 
 /** Czego brakuje w kroku (klucze tekstów); pusta lista, gdy krok jest kompletny. */
@@ -94,7 +96,7 @@ function Editor({ guide }: { guide: Guide | null }) {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
   }, [readOnly]);
 
-  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", on_record: false, record_id: null, record_name: "", agent_id: null, agent_name: "", prompt: "" });
+  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", on_record: false, record_id: null, record_name: "", agent_id: null, agent_name: "", prompt: "", show_comments: false });
 
   const run = async (action: () => Promise<unknown>, to: string) => {
     setBusy(true);
@@ -130,6 +132,7 @@ function Editor({ guide }: { guide: Guide | null }) {
   return (
     <Page
       className="max-w-none"
+      comments={guide ? { kind: "guide", id: guide.id } : undefined}
       title={guide ? guide.name : t("guides.new")}
       crumbs={[{ label: t("nav.guides"), to: back }]}
       actions={

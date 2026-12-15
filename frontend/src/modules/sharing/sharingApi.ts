@@ -3,6 +3,8 @@ import { BookOpen, Bot, Database, KeyRound, LayoutDashboard, Network, Plug, Spar
 
 /** Rodzaje elementów w paczce (kolejność zakładek). Serwer tworzy je w swojej kolejności zależności, poświadczenia najpierw. */
 export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page", "credential"] as const;
+/** rodzaje, do których można dołączyć komentarze (obiekty i strony ich nie mają) */
+export const COMMENTABLE: ReadonlySet<string> = new Set(["service", "mcp", "knowledge", "skill", "agent", "process", "credential"]);
 export type SharingKind = (typeof KINDS)[number];
 
 export interface KindMeta {
@@ -35,6 +37,8 @@ export interface PackageItem {
   kind: SharingKind;
   name: string;
   dependency: boolean;
+  /** ile komentarzy jedzie w paczce */
+  comments?: number;
 }
 
 export interface PackageSummary {
@@ -69,7 +73,7 @@ export interface ImportResult {
 export interface Inspected {
   name: string;
   description: string;
-  items: { kind: SharingKind; name: string; status: "new" | "exists"; allowed: boolean }[];
+  items: { kind: SharingKind; name: string; status: "new" | "exists"; allowed: boolean; comments?: number }[];
   missing: { kind: string; name: string }[];
 }
 

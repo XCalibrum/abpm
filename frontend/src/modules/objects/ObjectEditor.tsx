@@ -193,6 +193,8 @@ export function ObjectFormPage() {
       <FormPage
         title={editing ? name || "…" : t("obj.new")}
         audit={audit ?? undefined}
+        cardTitle={t("obj.basics")}
+        collapseKey="object.basics"
         crumbs={[{ label: t("nav.objects"), to: BASE }]}
         cancelTo={back}
         onSubmit={submit}

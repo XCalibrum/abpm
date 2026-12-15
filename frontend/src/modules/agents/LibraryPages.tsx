@@ -174,6 +174,7 @@ export function SkillFormPage() {
   return (
     <FormPage
       title={editing ? draft.name || "…" : t("skill.new")}
+      comments={editing && skillId ? { kind: "skill", id: skillId } : undefined}
       audit={audit ?? undefined}
       crumbs={[{ label: t("nav.skills"), to: SKILLS }]}
       cancelTo={SKILLS}
@@ -419,6 +420,7 @@ export function KnowledgeFormPage() {
   return (
     <FormPage
       title={editing ? draft.title || "…" : t("knowledge.new")}
+      comments={editing && itemId ? { kind: "knowledge", id: itemId } : undefined}
       audit={audit ?? undefined}
       crumbs={[{ label: t("nav.knowledge"), to: KNOWLEDGE }]}
       cancelTo={KNOWLEDGE}

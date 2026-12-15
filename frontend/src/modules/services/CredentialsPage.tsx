@@ -169,6 +169,7 @@ export function CredentialFormPage() {
   return (
     <FormPage
       title={title}
+      comments={editing && original ? { kind: "credential", id: original.id } : undefined}
       audit={original ?? undefined}
       crumbs={[{ label: t("nav.credentials"), to: BASE }]}
       cancelTo={back}

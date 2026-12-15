@@ -333,6 +333,7 @@ export function TriggerFormPage() {
     <>
       <FormPage
         title={editing ? name || "…" : t("trigger.new")}
+        comments={editing ? { kind: "trigger", id: serviceId } : undefined}
         audit={audit ?? undefined}
         crumbs={[{ label: t("nav.triggers"), to: BASE }]}
         cancelTo={back}

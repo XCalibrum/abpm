@@ -106,6 +106,7 @@ export function ServiceDetailPage() {
 
   return (
     <PageLayout
+      comments={{ kind: "service", id: svc.id }}
       title={svc.name}
       crumbs={[{ label: t("nav.services"), to: "/config/services" }]}
       actions={

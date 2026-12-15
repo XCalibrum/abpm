@@ -114,6 +114,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 - **Żadnych opisów** „o czym jest ekran” ani zapowiedzi („pojawi się wkrótce”) — tylko treść robocza.
 - **Przypisy i wyjaśnienia pól trafiają do ikony (i)** (`InfoTip` z `design_system`), przy nagłówku albo etykiecie pola.
   Nie wstawiamy stałego tekstu `text-muted` pod polem ani pod nagłówkiem sekcji.
+- **Ekran edycji istniejącego elementu** (agent, skill, wiedza, proces, usługa, MCP, usługa wyzwalająca, poświadczenie, szablon formularza, przewodnik) przekazuje `comments={{ kind, id }}` do `Page` albo `FormPage`: w nagłówku jest ikona komentarzy, a kolumna z nimi wysuwa się po prawej. Nowy rodzaj elementu z widocznością dostaje to samo.
 - Ekran **nie powtarza nazwy z menu** (`PageHeader` = tytuł tylko dla czytników ekranu, widoczne są akcje).
 - **Bez zbędnych okien:** dodawanie, edycja, kreatory i bloczki to podwidoki w treści (własna trasa,
   `FormPage`) z breadcrumbem powrotu (`PageHeader crumbs`); okno (`ConfirmDialog`) tylko do

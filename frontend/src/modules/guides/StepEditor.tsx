@@ -22,6 +22,7 @@ export interface DraftStep {
   agent_id: string | null;
   agent_name: string;
   prompt: string;
+  show_comments: boolean;
 }
 
 export const KIND_ICON: Record<StepKind, LucideIcon> = { create: PlusCircle, verify: ClipboardCheck, talk: MessageCircle };
@@ -91,6 +92,7 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
           {step.agent_id && <span className="min-w-0 truncate text-sm font-medium">{step.agent_name}</span>}
         </div>
       )}
+      {step.kind === "verify" && <Switch checked={!!step.show_comments} onChange={(show_comments) => set({ show_comments })} label={t("guides.step.show_comments")} />}
       <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
       {step.kind === "talk" && (
         <>

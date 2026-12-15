@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Link2, PackagePlus, X } from "lucide-react";
+import { Link2, MessageSquare, PackagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, Switch, Tabs, TextArea, TextField, type TabItem } from "@/modules/design_system";
@@ -8,7 +8,7 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { DiveStage } from "./DiveStage";
-import { BASE, KINDS, KIND_META, type PackageSummary, type PickItem, type Resolved, type SharingKind } from "./sharingApi";
+import { BASE, COMMENTABLE, KINDS, KIND_META, type PackageSummary, type PickItem, type Resolved, type SharingKind } from "./sharingApi";
 
 const keyOf = (i: { kind: string; id: string }) => `${i.kind}:${i.id}`;
 const PAGE_SIZE = 25;
@@ -24,6 +24,8 @@ export function PackageBuilderPage() {
   const [kind, setKind] = useState<SharingKind>(kinds[0] ?? "agent");
   const [picked, setPicked] = useState<Map<string, PickItem>>(new Map());
   const [withDeps, setWithDeps] = useState(true);
+  // elementy, których komentarze jadą w paczce (domyślnie żaden)
+  const [commented, setCommented] = useState<Set<string>>(new Set());
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -40,7 +42,7 @@ export function PackageBuilderPage() {
     }
     const ctrl = new AbortController();
     const id = window.setTimeout(() => {
-      api<Resolved>("/transfer/resolve", { method: "POST", body: { items: selection.map(({ kind: k, id: i }) => ({ kind: k, id: i })), with_dependencies: withDeps }, signal: ctrl.signal }).then(
+      api<Resolved>("/transfer/resolve", { method: "POST", body: { items: selection.map(({ kind: k, id: i }) => ({ kind: k, id: i, comments: commented.has(`${k}:${i}`) })), with_dependencies: withDeps }, signal: ctrl.signal }).then(
         (r) => setResolved(r),
         (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
       );
@@ -49,7 +51,7 @@ export function PackageBuilderPage() {
       window.clearTimeout(id);
       ctrl.abort();
     };
-  }, [selection, withDeps]);
+  }, [selection, withDeps, commented]);
 
   const toggle = (item: PickItem) =>
     setPicked((prev) => {
@@ -65,7 +67,7 @@ export function PackageBuilderPage() {
     if (selection.length === 0) return setError(t("sharing.error.empty"));
     setSaving(true);
     try {
-      const pkg = await api<PackageSummary>("/transfer/packages", { method: "POST", body: { name: name.trim(), description, items: selection.map(({ kind: k, id }) => ({ kind: k, id })), with_dependencies: withDeps } });
+      const pkg = await api<PackageSummary>("/transfer/packages", { method: "POST", body: { name: name.trim(), description, items: selection.map(({ kind: k, id }) => ({ kind: k, id, comments: commented.has(`${k}:${id}`) })), with_dependencies: withDeps } });
       setCreated(pkg);
     } catch (e) {
       setError(humanMessage(e));
@@ -144,9 +146,23 @@ export function PackageBuilderPage() {
                       {t("sharing.dependency")}
                     </span>
                   ) : (
-                    <button type="button" className="rounded p-1 text-muted hover:bg-raised hover:text-text" aria-label={`${t("sharing.remove")}: ${it.name}`} onClick={() => toggle(it)}>
-                      <X size={14} aria-hidden />
-                    </button>
+                    <>
+                      {COMMENTABLE.has(it.kind) && (
+                        <button
+                          type="button"
+                          aria-pressed={commented.has(keyOf(it))}
+                          title={t("sharing.with_comments")}
+                          aria-label={`${t("sharing.with_comments")}: ${it.name}`}
+                          className={cn("rounded p-1 hover:bg-raised", commented.has(keyOf(it)) ? "text-accent" : "text-muted hover:text-text")}
+                          onClick={() => setCommented((prev) => { const next = new Set(prev); if (!next.delete(keyOf(it))) next.add(keyOf(it)); return next; })}
+                        >
+                          <MessageSquare size={14} aria-hidden />
+                        </button>
+                      )}
+                      <button type="button" className="rounded p-1 text-muted hover:bg-raised hover:text-text" aria-label={`${t("sharing.remove")}: ${it.name}`} onClick={() => toggle(it)}>
+                        <X size={14} aria-hidden />
+                      </button>
+                    </>
                   )}
                 </li>
               );

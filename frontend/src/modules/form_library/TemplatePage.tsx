@@ -75,6 +75,7 @@ function Editor({ template }: { template: Template | null }) {
   return (
     <Page
       className="max-w-none"
+      comments={template ? { kind: "form_template", id: template.id } : undefined}
       title={template ? template.name : t("forms_lib.new")}
       crumbs={[{ label: t("nav.forms"), to: back }]}
       actions={

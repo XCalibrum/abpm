@@ -4,6 +4,7 @@ import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";
 import { AuditCard, type AuditInfo } from "./AuthorLine";
 import { Card } from "./Card";
+import type { CommentTarget } from "./Comments";
 import { FormErrorSummary } from "./FormErrorSummary";
 import { Page } from "./Page";
 import type { Crumb } from "./PageHeader";
@@ -25,6 +26,11 @@ export interface FormPageProps {
   below?: ReactNode;
   /** twórca i ostatnio zmieniający edytowanego elementu: karta „Informacje” na końcu strony */
   audit?: AuditInfo;
+  /** element z komentarzami (ekran edycji istniejącego elementu) */
+  comments?: CommentTarget;
+  /** tytuł karty z polami; razem z `collapseKey` karta jest zwijana */
+  cardTitle?: string;
+  collapseKey?: string;
   children: ReactNode;
 }
 
@@ -32,7 +38,7 @@ export interface FormPageProps {
  * Formularz jako podwidok (zamiast okna): breadcrumb i akcje w nagłówku — jak na każdym ekranie —
  * pola w karcie, błędy nad kartą.
  */
-export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy, errors = [], extraActions, aside, below, audit, children }: FormPageProps) {
+export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, children }: FormPageProps) {
   const t = useT();
   const formId = useId();
   const submit = (e: FormEvent) => {
@@ -43,6 +49,7 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy,
     <Page
       title={title}
       crumbs={crumbs}
+      comments={comments}
       actions={
         <>
           {extraActions}
@@ -57,7 +64,7 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy,
     >
       <FormErrorSummary messages={errors} />
       <div className={aside ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-        <Card>
+        <Card title={cardTitle} collapseKey={collapseKey}>
           <form id={formId} onSubmit={submit} noValidate className="space-y-4">
             {children}
           </form>

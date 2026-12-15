@@ -1,19 +1,52 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import * as Dialog from "@radix-ui/react-dialog";
 import { Download } from "lucide-react";
+import { useState } from "react";
 import { api, humanMessage } from "@/shared/api";
+import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { Button } from "./Button";
 import { FileImportButton } from "./FileImportButton";
+import { ModalLayer } from "./modalLayer";
 
 export type TransferKind = "skill" | "knowledge" | "agent" | "process" | "service" | "mcp" | "credential";
 
-/** Pobranie elementu jako plik JSON (`abpm.<rodzaj>/1`); odwołania do innych elementów są w pliku po nazwach. */
+/** Pobranie elementu jako plik JSON (`abpm.<rodzaj>/1`); odwołania do innych elementów są w pliku po nazwach.
+ *  Przed pobraniem pytamy, czy dołączyć komentarze elementu (importujący dostanie je razem z elementem). */
 export function ExportLink({ kind, id, name }: { kind: TransferKind; id: string; name: string }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  const file = `${name || kind}.json`;
+  const link = "inline-flex items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-raised";
   return (
-    <a href={`/api/transfer/${kind}/${id}/export`} download={`${name || kind}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
-      <Download size={14} aria-hidden />
-      {t("transfer.export")}
-    </a>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
+        <Download size={14} aria-hidden />
+        {t("transfer.export")}
+      </button>
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal>
+          <ModalLayer>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+            <Dialog.Content className="fixed left-1/2 top-[20vh] z-50 w-[min(440px,92vw)] -translate-x-1/2 rounded-xl border border-border bg-surface p-5 shadow-glow">
+              <Dialog.Title className="mb-2 text-sm font-semibold">{t("transfer.export_title")}</Dialog.Title>
+              <Dialog.Description className="mb-4 text-sm text-muted">{t("transfer.export_comments_ask")}</Dialog.Description>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Dialog.Close asChild>
+                  <Button variant="ghost">{t("common.cancel")}</Button>
+                </Dialog.Close>
+                <a href={`/api/transfer/${kind}/${id}/export`} download={file} onClick={() => setOpen(false)} className={link}>
+                  {t("transfer.export_plain")}
+                </a>
+                <a href={`/api/transfer/${kind}/${id}/export?comments=true`} download={file} onClick={() => setOpen(false)} className={cn(link, "border-accent bg-accent text-white hover:bg-accent/90")}>
+                  {t("transfer.export_with_comments")}
+                </a>
+              </div>
+            </Dialog.Content>
+          </ModalLayer>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 

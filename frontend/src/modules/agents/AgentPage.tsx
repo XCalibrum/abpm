@@ -708,6 +708,7 @@ export function AgentPage() {
 
   return (
     <Page
+      comments={{ kind: "agent", id: agent.id }}
       title={agent.name}
       crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(agent.parent_id ? [{ label: agent.parent_name ?? "…", to: `/agents/${agent.parent_id}` }] : [])]}
       actions={

@@ -43,6 +43,8 @@ class StepSpec(BaseModel):
     record_name: str = Field(default="", max_length=200)
     agent_id: str | None = Field(default=None, max_length=36)
     prompt: str = Field(default="", max_length=4000)
+    #: Zweryfikuj: po przejściu do kroku otwiera się kolumna komentarzy elementu
+    show_comments: bool = False
 
 
 class GuideSpec(BaseModel):
@@ -121,6 +123,8 @@ def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
             data.update(item_id=st.item_id, item_name=st.item_name)
         if st.kind == "talk":
             data.update(agent_id=st.agent_id, prompt=st.prompt)
+        if st.kind == "verify" and st.show_comments:
+            data["show_comments"] = True
         out.append(data)
     return out
 
@@ -456,6 +460,8 @@ async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any
             out["item_name"] = st["item_name"]
         if st["kind"] == "talk":
             out.update(agent_name=st.get("agent_name", ""), prompt=st["prompt"])
+        if st.get("show_comments"):
+            out["show_comments"] = True
         steps.append(out)
     return {"format": FORMAT, "name": item.name, "description": item.description, "steps": steps}
 
@@ -477,6 +483,7 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
             prompt=str(raw.get("prompt", "")),
             on_record=bool(raw.get("on_record")) and raw.get("menu") == "objects",
             record_name=str(raw.get("record_name", "")),
+            show_comments=bool(raw.get("show_comments")) and raw.get("kind") == "verify",
         )
         if st.on_record:
             st.item_id = await targets.id_by_name(s, me, "objects", st.item_name)

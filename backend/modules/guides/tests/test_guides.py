@@ -305,3 +305,17 @@ async def test_lenient_save_keeps_gaps_and_unmarked_step_stays_unmarked(client):
     await _agent(client, "Nowy")
     assert (await client.get(f"/api/guides/{gid}/progress")).json()["done"] == []
     assert (await client.post(f"/api/guides/{gid}/steps/{sid}/done")).json()["done"] == [sid]
+
+
+async def test_verify_step_remembers_show_comments_through_export_and_import(client):
+    agent = await _agent(client)
+    steps = _steps(agent["id"], agent["id"])
+    steps[1]["show_comments"] = True
+    steps[0]["show_comments"] = True  # tylko Zweryfikuj ma tę opcję
+    made = (await client.post("/api/guides", json={"name": "Z komentarzami", "steps": steps})).json()
+    assert made["steps"][1]["show_comments"] is True
+    assert "show_comments" not in made["steps"][0]
+    file = (await client.get(f"/api/guides/{made['id']}/export")).json()
+    assert file["steps"][1]["show_comments"] is True
+    again = (await client.post("/api/guides/import", json={"file": file})).json()
+    assert again["guide"]["steps"][1]["show_comments"] is True

@@ -24,7 +24,6 @@ export function defaults(existing = {}) {
     bridgePort: Number(existing.ABPM_BRIDGE_PORT) || 8190,
     bridgeUrl: existing.ABPM_BRIDGE_PUBLIC_URL ?? "",
     bridgeTarget: existing.ABPM_BRIDGE_TARGET && existing.XBPM_MODE === "bridge" ? existing.ABPM_BRIDGE_TARGET : "",
-    openhands: existing.XBPM_OPENHANDS === "1",
     autostart: existing.XBPM_AUTOSTART !== "0",
   };
 }
@@ -100,7 +99,6 @@ export function envFor(config) {
     XBPM_PORT: String(config.port),
     XBPM_PUBLIC_URL: config.publicUrl,
     XBPM_BRIDGE: config.bridge ? "1" : "0",
-    XBPM_OPENHANDS: config.openhands ? "1" : "0",
     XBPM_AUTOSTART: config.autostart ? "1" : "0",
     ABPM_ENV: "prod",
     ABPM_DATA_DIR: resolve(config.dataDir),

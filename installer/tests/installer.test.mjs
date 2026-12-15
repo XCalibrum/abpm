@@ -51,7 +51,8 @@ test("ponowny zapis zachowuje ręczne linie i usuwa nieaktualne", () => {
 
 test("plan instalacji zależy od wyborów", () => {
   assert.ok(!plan({ ...base(), mode: "bridge" }).includes("database"));
-  assert.ok(plan({ ...base(), openhands: true }).includes("openhands"));
+  assert.ok(plan(base()).includes("openhands"));
+  assert.ok(!plan({ ...base(), mode: "bridge" }).includes("openhands"));
   assert.ok(!plan({ ...base(), autostart: false }).includes("autostart"));
 });
 

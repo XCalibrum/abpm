@@ -54,3 +54,7 @@ todo/
 # instalator: konfiguracja i numer procesu
 xbpm.env
 .xbpm.pid
+
+# Paczka offline (npm run pack:offline)
+offline/
+dist-offline/

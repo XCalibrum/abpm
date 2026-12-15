@@ -74,7 +74,6 @@ async function questions(config, t, io) {
       await text("bridgePort");
       await text("bridgeUrl");
     }
-    await toggle("openhands");
   }
   await toggle("autostart");
 }

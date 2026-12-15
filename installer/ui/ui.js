@@ -40,7 +40,7 @@
     access: ["access", "port", "publicUrl", "bridgeTarget", "bridgePort"],
     data: ["dataDir", "database", "databaseUrl"],
     admin: ["adminPassword"],
-    extras: ["bridge", "bridgeUrl", "openhands", "autostart", "bridgePort"],
+    extras: ["bridge", "bridgeUrl", "autostart", "bridgePort"],
     summary: [],
   };
 
@@ -103,7 +103,7 @@
     extras: () =>
       config.mode === "bridge"
         ? [toggle("autostart")]
-        : [toggle("bridge"), config.bridge && field("bridgePort", "number"), config.bridge && field("bridgeUrl"), toggle("openhands"), toggle("autostart")],
+        : [toggle("bridge"), config.bridge && field("bridgePort", "number"), config.bridge && field("bridgeUrl"), toggle("autostart")],
     summary: () => {
       const yesNo = (value) => t(value ? "yes" : "no");
       const rows =
@@ -117,7 +117,6 @@
               ["dataDir", config.dataDir],
               ["database", t(`database.${config.database}`)],
               ["bridge", config.bridge ? `${t("yes")} (${config.bridgePort})` : t("no")],
-              ["openhands", yesNo(config.openhands)],
             ];
       rows.push(["autostart", yesNo(config.autostart)]);
       return [el("dl", {}, ...rows.filter(([, v]) => v !== "").flatMap(([k, v]) => [el("dt", { textContent: t(k) }), el("dd", { textContent: String(v) })]))];

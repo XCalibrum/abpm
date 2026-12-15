@@ -16,11 +16,11 @@ const HELP = `node installer/install.mjs [opcje]
   --mode app|bridge    --access network|local    --port 8100    --public-url URL
   --data-dir KATALOG   --database-url postgresql://...
   --bridge             --bridge-port 8190        --bridge-url URL   --bridge-target URL
-  --openhands          --no-autostart            --lang pl|en
+  --no-autostart       --lang pl|en
   --status | --start | --stop | --restart | --uninstall
 `;
 
-const flags = ["web", "cli", "no-open", "yes", "bridge", "openhands", "no-autostart", "status", "start", "stop", "restart", "uninstall", "help"];
+const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "status", "start", "stop", "restart", "uninstall", "help"];
 const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang"];
 
 async function main() {
@@ -69,7 +69,6 @@ async function main() {
   if (args["bridge-port"] !== undefined) config.bridgePort = Number(args["bridge-port"]);
   if (args["database-url"] !== undefined) Object.assign(config, { database: "postgres", databaseUrl: args["database-url"] });
   if (args.bridge) config.bridge = true;
-  if (args.openhands) config.openhands = true;
   if (args["no-autostart"]) config.autostart = false;
   if (args.yes) config.adminPassword = process.env.XBPM_ADMIN_PASSWORD ?? "";
 

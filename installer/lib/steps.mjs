@@ -4,7 +4,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { envFor, publicUrlOf, readEnv, writeEnv } from "./config.mjs";
 import * as service from "./service.mjs";
-import { ROOT, claudeStatus, findPython, healthy, npm, portFree, run, venvPython } from "./system.mjs";
+import { ROOT, bundleFits, claudeStatus, findPython, healthy, npm, offlineBundle, portFree, run, venvPython } from "./system.mjs";
 
 const backend = join(ROOT, "backend");
 const frontend = join(ROOT, "frontend");
@@ -14,7 +14,9 @@ const bridge = join(ROOT, "bridge");
 export function checks() {
   const python = findPython();
   const claude = claudeStatus();
+  const bundle = offlineBundle();
   return [
+    ...(bundle ? [{ id: "bundle", ok: bundleFits(bundle, python), required: true, detail: `${bundle.version}, ${bundle.platform}/${bundle.arch}, Python ${bundle.python}` }] : []),
     { id: "node", ok: true, required: true, detail: process.versions.node },
     { id: "python", ok: Boolean(python), required: true, detail: python?.version ?? "" },
     { id: "claude", ok: claude.loggedIn, required: false, detail: claude.installed ? (claude.loggedIn ? "logged_in" : "not_logged_in") : "missing" },
@@ -27,7 +29,7 @@ export function plan(config) {
     "stop",
     "venv",
     "packages",
-    ...(config.openhands ? ["openhands"] : []),
+    "openhands",
     "web",
     "config",
     "database",
@@ -51,7 +53,10 @@ export async function install(config, emit) {
   const createVenv = async (dir) => {
     if (!existsSync(venvPython(dir))) await run(python.command, [...python.args, "-m", "venv", dir], { log });
   };
-  const pip = (interpreter, args, cwd) => run(interpreter, ["-m", "pip", "install", "--disable-pip-version-check", ...args], { cwd, log });
+  // z paczki offline pip nie sięga do internetu: bierze wszystko z offline/wheels (także narzędzia budowania)
+  const bundle = offlineBundle();
+  const offlineArgs = bundle ? ["--no-index", "--find-links", join(ROOT, "offline", "wheels")] : [];
+  const pip = (interpreter, args, cwd) => run(interpreter, ["-m", "pip", "install", "--disable-pip-version-check", ...offlineArgs, ...args], { cwd, log });
 
   const actions = {
     stop: async () => {
@@ -73,6 +78,7 @@ export async function install(config, emit) {
       await pip(venvPython(dir), ["-r", "openhands_worker/requirements.txt"], backend);
     },
     web: async () => {
+      if (bundle) return; // interfejs jest już zbudowany w paczce
       await npm([existsSync(join(frontend, "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], { cwd: frontend, log });
       await npm(["run", "build"], { cwd: frontend, log });
     },

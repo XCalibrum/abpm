@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 // Środowisko komputera: ścieżki, wykrywanie narzędzi, uruchamianie poleceń.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import net from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,6 +11,19 @@ export const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 export const WINDOWS = process.platform === "win32";
 export const MAC = process.platform === "darwin";
 export const ENV_FILE = join(ROOT, "xbpm.env");
+
+/** Paczka offline (offline/manifest.json z `npm run pack`): gotowy interfejs i koła Pythona, bez internetu. */
+export function offlineBundle(root = ROOT) {
+  try {
+    return JSON.parse(readFileSync(join(root, "offline", "manifest.json"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Czy paczka offline pasuje do tego komputera (system, architektura, Python major.minor). */
+export const bundleFits = (bundle, python) =>
+  bundle.platform === process.platform && bundle.arch === process.arch && Boolean(python) && python.version.split(".").slice(0, 2).join(".") === bundle.python;
 
 export const venvPython = (venv) => join(venv, WINDOWS ? join("Scripts", "python.exe") : join("bin", "python"));
 

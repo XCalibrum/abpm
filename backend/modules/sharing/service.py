@@ -25,7 +25,7 @@ from modules import (
     transfer,
     triggers,
 )
-from modules.identity import Principal, ResourceShare, User, access
+from modules.identity import Principal, ResourceGroupShare, ResourceShare, User, UserGroup, access
 
 #: rodzaj → (model, kolumna z nazwą, etykieta do komunikatów)
 _MODELS: dict[str, tuple[Any, str, str]] = {
@@ -117,6 +117,16 @@ async def _shared_users(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
     return [{"id": i, "username": u, "display_name": d} for i, u, d in rows.all()]
 
 
+async def _shared_groups(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+    rows = await s.execute(
+        select(UserGroup.id, UserGroup.name)
+        .join(ResourceGroupShare, ResourceGroupShare.group_id == UserGroup.id)
+        .where(ResourceGroupShare.resource_id == item_id)
+        .order_by(func.lower(UserGroup.name))
+    )
+    return [{"id": i, "name": n} for i, n in rows.all()]
+
+
 async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> dict[str, Any]:
     row = await _row(s, actor, kind, item_id, edit=True)
     owner = await s.get(User, row.owner_id)
@@ -127,6 +137,7 @@ async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) ->
         "visibility": row.visibility,
         "owner": {"id": row.owner_id, "display_name": owner.display_name if owner else ""},
         "users": await _shared_users(s, item_id),
+        "groups": await _shared_groups(s, item_id),
         "dependencies": await _private_tree(s, actor, kind, item_id),
     }
 
@@ -210,6 +221,52 @@ async def set_users(
     return await details(s, actor, kind, item_id)
 
 
+async def _grant_groups(s: AsyncSession, kind: str, item_id: str, group_ids: list[str]) -> None:
+    have = set(
+        await s.scalars(
+            select(ResourceGroupShare.group_id).where(ResourceGroupShare.resource_id == item_id)
+        )
+    )
+    for gid in group_ids:
+        if gid not in have:
+            s.add(ResourceGroupShare(resource_id=item_id, group_id=gid, kind=kind))
+
+
+async def set_groups(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, group_ids: list[str]
+) -> dict[str, Any]:
+    """Ustawia, które grupy mają dostęp do prywatnego zasobu (wszyscy ich obecni członkowie). Nowym grupom nadaje
+    też dostęp do prywatnych zależności tego samego właściciela."""
+    row = await _row(s, actor, kind, item_id, edit=True)
+    wanted = list(dict.fromkeys(g for g in group_ids if g))
+    if len(wanted) > MAX_USERS:
+        raise ValidationFailed(
+            "Za dużo grup.",
+            [Issue("sharing.too_many", f"Najwyżej {MAX_USERS} grup.", "group_ids")],
+        )
+    found = set(await s.scalars(select(UserGroup.id).where(UserGroup.id.in_(wanted))))
+    if found != set(wanted):
+        raise ValidationFailed(
+            "Nie ma takiej grupy.",
+            [Issue("sharing.unknown_group", "Wybrana grupa nie istnieje.", "group_ids")],
+        )
+    await s.execute(
+        delete(ResourceGroupShare).where(
+            ResourceGroupShare.resource_id == item_id,
+            ResourceGroupShare.group_id.not_in(wanted)
+            if wanted
+            else ResourceGroupShare.group_id.is_not(None),
+        )
+    )
+    await _grant_groups(s, kind, item_id, wanted)
+    for dep in await _private_tree(s, actor, kind, item_id):
+        drow = await s.get(_MODELS[dep["kind"]][0], dep["id"])
+        if drow is not None and drow.owner_id == row.owner_id:
+            await _grant_groups(s, dep["kind"], dep["id"], wanted)
+    await s.flush()
+    return await details(s, actor, kind, item_id)
+
+
 async def find_users(
     s: AsyncSession,
     actor: Principal,
@@ -253,4 +310,12 @@ async def find_users(
     }
 
 
-__all__ = ["KINDS", "MAX_USERS", "details", "find_users", "set_users", "set_visibility"]
+__all__ = [
+    "KINDS",
+    "MAX_USERS",
+    "details",
+    "find_users",
+    "set_groups",
+    "set_users",
+    "set_visibility",
+]

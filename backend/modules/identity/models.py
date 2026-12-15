@@ -167,6 +167,20 @@ class UserGroupMember(Base):
     )
 
 
+class ResourceGroupShare(Base):
+    """Dostęp do prywatnego zasobu nadany grupie: mają go wszyscy jej obecni członkowie."""
+
+    __tablename__ = "resource_group_shares"
+    __table_args__ = (Index("ix_resource_group_shares_group", "group_id"),)
+
+    resource_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("user_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
 class Audited:
     """Domieszka elementu konfiguracji: twórca i ostatni edytujący z datami.
 

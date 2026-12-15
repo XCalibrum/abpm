@@ -22,6 +22,14 @@ export const GROUPS_PL: Record<string, string> = {
   "task.assignees_add_group": "Dodaj grupy",
   "task.assignees_only": "Tylko wskazani",
   "task.assignees_only_hint": "Zadanie widzą wyłącznie wskazane osoby i grupy oraz administrator, pozostałe osoby z dostępem do procesu nie.",
+  "access.groups": "Grupy z dostępem",
+  "access.add_group": "Dodaj grupę",
+  "access.add_group_named": "Dodaj grupę: {name}",
+  "access.pick_group_title": "Dodaj grupę",
+  "access.search_group": "Szukaj grupy",
+  "access.no_groups": "Nie ma grup do wyboru.",
+  "access.no_groups_added": "Żadna grupa nie ma dostępu.",
+  "access.groups_hint": "Dostęp mają wszyscy obecni członkowie grupy, także osoby dodane do niej później. Grupy zakłada administrator w Konfiguracji.",
 };
 
 export const GROUPS_EN: Record<string, string> = {
@@ -45,4 +53,12 @@ export const GROUPS_EN: Record<string, string> = {
   "task.assignees_add_group": "Add groups",
   "task.assignees_only": "Only the chosen ones",
   "task.assignees_only_hint": "Only the chosen people and groups and the administrator see the task. Other people with access to the process do not.",
+  "access.groups": "Groups with access",
+  "access.add_group": "Add group",
+  "access.add_group_named": "Add group: {name}",
+  "access.pick_group_title": "Add group",
+  "access.search_group": "Search group",
+  "access.no_groups": "There are no groups to choose from.",
+  "access.no_groups_added": "No group has access.",
+  "access.groups_hint": "Everyone who is currently a member of the group has access, including people added to it later. The administrator creates groups in Configuration.",
 };

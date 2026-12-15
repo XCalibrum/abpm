@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, DomainError, Forbidden, NotFound
 from modules.identity.models import (
+    ResourceGroupShare,
     ResourceShare,
     User,
     UserGroupMember,
@@ -203,13 +204,23 @@ async def permissions_of(
 async def principal_for(session: AsyncSession, user: User) -> Principal:
     roles = await roles_of(session, user.id)
     principal = Principal.from_user(user, await permissions_of(session, user, roles), roles)
-    shared = await session.scalars(
-        select(ResourceShare.resource_id).where(ResourceShare.user_id == user.id)
+    shared: list[str] = list(
+        await session.scalars(
+            select(ResourceShare.resource_id).where(ResourceShare.user_id == user.id)
+        )
     )
     groups = await session.scalars(
         select(UserGroupMember.group_id).where(UserGroupMember.user_id == user.id)
     )
-    return replace(principal, shared_ids=frozenset(shared), group_ids=frozenset(groups))
+    group_ids = frozenset(groups)
+    if group_ids:  # zasoby udostępnione grupom, do których należy konto
+        via_groups = await session.scalars(
+            select(ResourceGroupShare.resource_id).where(
+                ResourceGroupShare.group_id.in_(group_ids)
+            )
+        )
+        shared.extend(via_groups)
+    return replace(principal, shared_ids=frozenset(shared), group_ids=group_ids)
 
 
 async def resolve_principal(session: AsyncSession) -> Principal:

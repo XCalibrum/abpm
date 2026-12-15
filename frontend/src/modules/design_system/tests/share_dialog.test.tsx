@@ -62,4 +62,26 @@ describe("okno udostępniania", () => {
     await user.click(await screen.findByRole("button", { name: "Odbierz dostęp: Jan Nowak" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ user_ids: [] }));
   });
+
+  it("dodaje grupę z okna wyboru i odbiera jej dostęp", async () => {
+    const user = userEvent.setup();
+    const team = { id: "g1", name: "Księgowość" };
+    let groups: (typeof team)[] = [];
+    const info = () => ({ name: "Analityk", visibility: "private", users: [], groups, dependencies: [] });
+    const calls = mockApi({
+      "GET /sharing/agent/a1": () => ({ json: info() }),
+      "GET /sharing/groups": () => ({ json: { items: [{ ...team, description: "", member_count: 2 }], total: 1 } }),
+      "PUT /sharing/agent/a1/groups": (body) => {
+        groups = (body as { group_ids: string[] }).group_ids.map(() => team);
+        return { json: info() };
+      },
+    });
+    renderApp(<ShareButton kind="agent" id="a1" name="Analityk" visibility="private" onChanged={() => undefined} />);
+    await user.click(screen.getByRole("button", { name: "Udostępnianie: Analityk" }));
+    await user.click(await screen.findByRole("button", { name: "Dodaj grupę" }));
+    await user.click(await screen.findByRole("button", { name: "Dodaj grupę: Księgowość" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ group_ids: ["g1"] }));
+    await user.click(await screen.findByRole("button", { name: "Odbierz dostęp: Księgowość" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ group_ids: [] }));
+  });
 });

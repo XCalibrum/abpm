@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronLeft, ChevronRight, Globe, Lock, Search, UserPlus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Globe, Lock, Search, UserPlus, UsersRound, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -33,6 +33,11 @@ interface Person {
   display_name: string;
 }
 
+interface GroupRef {
+  id: string;
+  name: string;
+}
+
 interface Dependency {
   kind: ShareKind;
   id: string;
@@ -45,6 +50,7 @@ interface Details {
   name: string;
   visibility: "private" | "public";
   users: Person[];
+  groups?: GroupRef[];
   dependencies: Dependency[];
 }
 
@@ -52,11 +58,20 @@ const PAGE = 8;
 
 /** Wybór osoby: szukanie i strony, jedno kliknięcie dodaje. Osoby już z dostępem są pominięte. */
 function PersonPicker({ open, onOpenChange, taken, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; taken: Set<string>; onPick: (p: Person) => void }) {
+  return <EntityPicker<Person> open={open} onOpenChange={onOpenChange} taken={taken} onPick={onPick} path="/sharing/users" title="access.pick_title" search="access.search" empty="access.no_people" addNamed="access.add_named" nameOf={(p) => p.display_name} label={(p) => <>{p.display_name} <span className="text-muted">({p.username})</span></>} />;
+}
+
+/** Wybór grupy: tak samo jak osoby, z szukaniem i stronami. */
+function GroupPicker({ open, onOpenChange, taken, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; taken: Set<string>; onPick: (g: GroupRef) => void }) {
+  return <EntityPicker<GroupRef> open={open} onOpenChange={onOpenChange} taken={taken} onPick={onPick} path="/sharing/groups" title="access.pick_group_title" search="access.search_group" empty="access.no_groups" addNamed="access.add_group_named" nameOf={(g) => g.name} label={(g) => g.name} />;
+}
+
+function EntityPicker<T extends { id: string }>({ open, onOpenChange, taken, onPick, path, title, search, empty, addNamed, nameOf, label }: { open: boolean; onOpenChange: (o: boolean) => void; taken: Set<string>; onPick: (p: T) => void; path: string; title: string; search: string; empty: string; addNamed: string; nameOf: (item: T) => string; label: (item: T) => React.ReactNode }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(0);
-  const [data, setData] = useState<{ items: Person[]; total: number } | null>(null);
+  const [data, setData] = useState<{ items: T[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const h = setTimeout(() => {
@@ -69,28 +84,26 @@ function PersonPicker({ open, onOpenChange, taken, onPick }: { open: boolean; on
     if (!open) return;
     const ctrl = new AbortController();
     setError(null);
-    api<{ items: Person[]; total: number }>(`/sharing/users?limit=${PAGE}&offset=${page * PAGE}&q=${encodeURIComponent(debounced)}`, { signal: ctrl.signal }).then(setData, (e) => {
+    api<{ items: T[]; total: number }>(`${path}?limit=${PAGE}&offset=${page * PAGE}&q=${encodeURIComponent(debounced)}`, { signal: ctrl.signal }).then(setData, (e) => {
       if (!ctrl.signal.aborted) setError(humanMessage(e));
     });
     return () => ctrl.abort();
-  }, [open, debounced, page]);
+  }, [open, debounced, page, path]);
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE));
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t("access.pick_title")}>
+    <Modal open={open} onOpenChange={onOpenChange} title={t(title)}>
       <div className="space-y-3">
         <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
           <Search size={14} aria-hidden className="text-muted" />
-          <input aria-label={t("access.search")} placeholder={t("access.search")} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          <input aria-label={t(search)} placeholder={t(search)} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </label>
         {error && <Alert>{error}</Alert>}
-        {data && data.items.length === 0 && <p className="text-sm text-muted">{t("access.no_people")}</p>}
+        {data && data.items.length === 0 && <p className="text-sm text-muted">{t(empty)}</p>}
         <ul className="divide-y divide-border rounded-md border border-border">
           {data?.items.map((p) => (
             <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {p.display_name} <span className="text-muted">({p.username})</span>
-              </span>
-              <Button variant="secondary" aria-label={t("access.add_named", { name: p.display_name })} disabled={taken.has(p.id)} onClick={() => onPick(p)}>
+              <span className="min-w-0 flex-1 truncate">{label(p)}</span>
+              <Button variant="secondary" aria-label={t(addNamed, { name: nameOf(p) })} disabled={taken.has(p.id)} onClick={() => onPick(p)}>
                 {taken.has(p.id) ? t("access.has_access") : t("access.add")}
               </Button>
             </li>
@@ -124,6 +137,7 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [pickingGroup, setPickingGroup] = useState(false);
   const base = `/sharing/${kind}/${id}`;
 
   const load = useCallback(async () => {
@@ -158,6 +172,8 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
       return target.id === id ? out : await api<Details>(base);
     });
   const setUsers = (users: Person[]) => act(() => api<Details>(`${base}/users`, { method: "PUT", body: { user_ids: users.map((u) => u.id) } }));
+
+  const setGroups = (groups: GroupRef[]) => act(() => api<Details>(`${base}/groups`, { method: "PUT", body: { group_ids: groups.map((g) => g.id) } }));
 
   const deps = info?.dependencies ?? [];
   const onVisibility = (next: "private" | "public") => {
@@ -239,10 +255,45 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
                   <p className="text-xs text-muted">{t("access.people_hint")}</p>
                 </section>
               )}
+              {info.visibility !== "public" && (
+                <section aria-label={t("access.groups")} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="min-w-0 flex-1 text-sm font-semibold">{t("access.groups")}</h3>
+                    <Button variant="secondary" disabled={busy} onClick={() => setPickingGroup(true)}>
+                      <UsersRound size={14} aria-hidden />
+                      {t("access.add_group")}
+                    </Button>
+                  </div>
+                  {(info.groups ?? []).length === 0 ? (
+                    <p className="text-sm text-muted">{t("access.no_groups_added")}</p>
+                  ) : (
+                    <ul className="divide-y divide-border rounded-md border border-border">
+                      {(info.groups ?? []).map((g) => (
+                        <li key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                          <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                          <Button variant="ghost" className="h-7 w-7 p-0" aria-label={t("access.remove_named", { name: g.name })} title={t("access.remove")} disabled={busy} onClick={() => void setGroups((info.groups ?? []).filter((x) => x.id !== g.id))}>
+                            <X size={14} aria-hidden />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-xs text-muted">{t("access.groups_hint")}</p>
+                </section>
+              )}
             </>
           )}
         </div>
       </Modal>
+      <GroupPicker
+        open={pickingGroup}
+        onOpenChange={setPickingGroup}
+        taken={new Set(info?.groups?.map((g) => g.id))}
+        onPick={(g) => {
+          setPickingGroup(false);
+          if (info) void setGroups([...(info.groups ?? []), g]);
+        }}
+      />
       <PersonPicker
         open={picking}
         onOpenChange={setPicking}

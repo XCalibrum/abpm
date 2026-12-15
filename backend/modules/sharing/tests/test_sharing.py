@@ -157,3 +157,41 @@ async def test_deleting_resource_removes_its_shares(client, container, users):
             .where(ResourceShare.resource_id == know["id"])
         )
     assert left == 0
+
+
+async def test_group_share_gives_access_to_current_members_with_dependencies(
+    client, container, users
+):
+    ola, jan, ewa, ids = users
+    know, skill = await _chain(client, ola)
+    async with container.db.sessionmaker() as s:
+        group = await identity.groups.create(s, "Zespół", user_ids=[ids["jan"]])
+        await s.commit()
+        gid = group.id
+    path = f"/api/skills/{skill['id']}"
+    assert (await client.get(path, headers=jan)).status_code == 404
+
+    put = await client.put(
+        f"/api/sharing/skill/{skill['id']}/groups", headers=ola, json={"group_ids": [gid]}
+    )
+    assert put.status_code == 200, put.text
+    assert [g["id"] for g in put.json()["groups"]] == [gid]
+    assert (await client.get(path, headers=jan)).status_code == 200
+    assert (await client.get(f"/api/knowledge/{know['id']}", headers=jan)).status_code == 200
+    assert (await client.get(path, headers=ewa)).status_code == 404
+
+    # członkostwo jest dynamiczne: dołączona osoba dostaje dostęp, a po wyjściu go traci
+    async with container.db.sessionmaker() as s:
+        await identity.groups.update(s, gid, user_ids=[ids["ewa"]])
+        await s.commit()
+    assert (await client.get(path, headers=ewa)).status_code == 200
+    assert (await client.get(path, headers=jan)).status_code == 404
+
+    bad = await client.put(
+        f"/api/sharing/skill/{skill['id']}/groups", headers=ola, json={"group_ids": ["nie-ma"]}
+    )
+    assert bad.status_code == 422
+    await client.put(
+        f"/api/sharing/skill/{skill['id']}/groups", headers=ola, json={"group_ids": []}
+    )
+    assert (await client.get(path, headers=ewa)).status_code == 404

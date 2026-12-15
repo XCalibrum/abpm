@@ -9,7 +9,7 @@ from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
-from modules.identity.models import User, UserGroup, UserGroupMember
+from modules.identity.models import ResourceGroupShare, User, UserGroup, UserGroupMember
 
 MAX_MEMBERS = 500
 
@@ -127,6 +127,7 @@ async def update(
 async def delete_group(s: AsyncSession, group_id: str) -> UserGroup:
     group = await get(s, group_id)
     await s.execute(delete(UserGroupMember).where(UserGroupMember.group_id == group.id))
+    await s.execute(delete(ResourceGroupShare).where(ResourceGroupShare.group_id == group.id))
     await s.delete(group)
     await s.flush()
     return group

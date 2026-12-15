@@ -21,6 +21,10 @@ class VisibilityIn(BaseModel):
     visibility: str = Field(max_length=8)
 
 
+class GroupsIn(BaseModel):
+    group_ids: list[str] = Field(default_factory=list, max_length=service.MAX_USERS)
+
+
 class UsersIn(BaseModel):
     user_ids: list[str] = Field(default_factory=list, max_length=service.MAX_USERS)
 
@@ -98,5 +102,18 @@ async def set_users(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     out = await service.set_users(s, p, kind, item_id, body.user_ids)
+    await s.commit()
+    return out
+
+
+@router.put("/{kind}/{item_id}/groups")
+async def set_groups(
+    kind: str,
+    item_id: str,
+    body: GroupsIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    out = await service.set_groups(s, p, kind, item_id, body.group_ids)
     await s.commit()
     return out

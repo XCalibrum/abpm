@@ -31,6 +31,8 @@ def _check(kind: str, p: Principal) -> None:
 class PackageItem(BaseModel):
     kind: str
     id: str
+    #: dołącz do paczki komentarze elementu (domyślnie nie)
+    comments: bool = False
 
 
 class PackageIn(BaseModel):
@@ -204,11 +206,12 @@ async def import_bundle(
 async def export_item(
     kind: str,
     item_id: str,
+    comments: bool = False,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     _check(kind, p)
-    return await service.export_item(s, kind, item_id, p)
+    return await service.export_item(s, kind, item_id, p, with_comments=comments)
 
 
 @router.post("/{kind}/import", status_code=201)

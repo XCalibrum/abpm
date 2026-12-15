@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
-from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
+from modules import agents, comments, credentials, mcp_gateway, objects, pages, processes, services
 from modules.identity import Permission, Principal, access
 
 KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp", "object", "page", "credential")
@@ -119,8 +119,17 @@ _GUARDED: dict[str, Any] = {
 }
 
 
+#: rodzaje, do których można dopisać komentarze w pliku (zgodnie z rodzajami komentarzy w API)
+COMMENTABLE = {"skill", "knowledge", "agent", "process", "service", "mcp", "credential"}
+
+
 async def export_item(
-    s: AsyncSession, kind: str, item_id: str, actor: Principal | None = None
+    s: AsyncSession,
+    kind: str,
+    item_id: str,
+    actor: Principal | None = None,
+    *,
+    with_comments: bool = False,
 ) -> dict[str, Any]:
     if kind not in KINDS:
         raise NotFound("rodzaj elementu", kind)
@@ -136,7 +145,12 @@ async def export_item(
         for ref in sorted(set(UUID.findall(text)))
         if ref in known and ref != item_id
     ]
-    return {**spec, "format": format_of(kind), "refs": refs}
+    out = {**spec, "format": format_of(kind), "refs": refs}
+    if with_comments and kind in COMMENTABLE:
+        found = await comments.export_comments(s, kind, item_id)
+        if found:
+            out["comments"] = found
+    return out
 
 
 def _bad(code: str, message: str, path: str = "") -> ValidationFailed:
@@ -172,13 +186,23 @@ async def _resolve(
             )
     if issues:
         raise ValidationFailed("Nie da się zaimportować elementu.", issues)
-    body = {k: v for k, v in payload.items() if k not in ("format", "refs")}
+    body = {k: v for k, v in payload.items() if k not in ("format", "refs", "comments")}
     text = UUID.sub(lambda m: mapping.get(m.group(0), m.group(0)), json.dumps(body))
     result: dict[str, Any] = json.loads(text)
     return result
 
 
 async def import_item(
+    s: AsyncSession, actor: Principal, kind: str, payload: dict[str, Any]
+) -> dict[str, str]:
+    """Tworzy nowy element z pliku (i komentarze z klucza ``comments``, jeśli plik je ma)."""
+    made = await _create_item(s, actor, kind, payload)
+    if kind in COMMENTABLE and payload.get("comments"):
+        await comments.import_comments(s, actor, kind, made["id"], payload["comments"])
+    return made
+
+
+async def _create_item(
     s: AsyncSession, actor: Principal, kind: str, payload: dict[str, Any]
 ) -> dict[str, str]:
     """Tworzy nowy element z pliku. Element o tej samej nazwie już istnieje = konflikt (nic nie nadpisujemy)."""

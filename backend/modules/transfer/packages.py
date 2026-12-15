@@ -75,9 +75,11 @@ async def list_items(
     }
 
 
-async def _file_of(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> dict[str, Any]:
+async def _file_of(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, with_comments: bool = False
+) -> dict[str, Any]:
     _check(actor, kind)
-    return await service.export_item(s, kind, item_id, actor)
+    return await service.export_item(s, kind, item_id, actor, with_comments=with_comments)
 
 
 def _object_keys(file: dict[str, Any]) -> set[str]:
@@ -111,12 +113,13 @@ async def resolve(
         (i.get("kind", ""), i.get("id", ""), False) for i in selection
     ]
     keys_to_ids = await objects.ids_by_key(s)
+    with_comments = {(i.get("kind", ""), i.get("id", "")) for i in selection if i.get("comments")}
     while queue:
         kind, item_id, dep = queue.pop(0)
         if (kind, item_id) in entries:
             continue
         try:
-            file = await _file_of(s, actor, kind, item_id)
+            file = await _file_of(s, actor, kind, item_id, (kind, item_id) in with_comments)
         except (NotFound, Forbidden):
             if not dep:
                 raise
@@ -150,7 +153,12 @@ def _name_of(kind: str, file: dict[str, Any]) -> str:
 
 def _summary(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
-        {"kind": e["kind"], "name": e["name"], "dependency": bool(e.get("dependency"))}
+        {
+            "kind": e["kind"],
+            "name": e["name"],
+            "dependency": bool(e.get("dependency")),
+            "comments": len((e.get("file") or {}).get("comments") or []),
+        }
         for e in entries
     ]
 
@@ -228,7 +236,12 @@ async def update(
     pkg.name = name
     pkg.description = description.strip()
     pkg.items = summary
-    pkg.payload = {**pkg.payload, "name": pkg.name, "description": pkg.description, "items": entries}
+    pkg.payload = {
+        **pkg.payload,
+        "name": pkg.name,
+        "description": pkg.description,
+        "items": entries,
+    }
     await s.flush()
     return pkg, external
 
@@ -287,6 +300,7 @@ async def inspect(s: AsyncSession, actor: Principal, payload: dict[str, Any]) ->
                 "name": e["name"],
                 "status": "exists" if exists else "new",
                 "allowed": actor.can(service.PERMISSIONS[e["kind"]]),
+                "comments": len(e["file"].get("comments") or []),
             }
         )
         if exists:

@@ -1,0 +1,20 @@
+{
+  "id": "A32",
+  "name": "comments",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (todo/komentarze.md)",
+  "provides": [
+    "`list_comments`, `add`, `count`, `export_comments(session, kind, id)`, `import_comments(session, actor, kind, id, items)`; model `Comment`",
+    "API: GET/POST /api/comments/{rodzaj}/{id}, PUT/DELETE /api/comments/{rodzaj}/{id}/{komentarz}; widzi i dodaje każdy z dostępem do elementu, zmienia i usuwa tylko autor; treść to oczyszczony prosty HTML"
+  ],
+  "requires": [
+    "A03",
+    "core (errors)"
+  ],
+  "api_requires": [
+    "A03 (deps: current_user)",
+    "A30"
+  ],
+  "tests": "pytest modules/comments"
+}

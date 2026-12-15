@@ -57,6 +57,11 @@ async def _row(s: AsyncSession, actor: Principal, kind: str, item_id: str, *, ed
     return row
 
 
+async def ensure_view(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> None:
+    """Zgłasza 404, gdy użytkownik nie widzi elementu (do komentarzy i innych dodatków do elementu)."""
+    await _row(s, actor, kind, item_id, edit=False)
+
+
 def _name(kind: str, row: Any) -> str:
     return str(getattr(row, _MODELS[kind][1]))
 

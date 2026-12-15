@@ -30,6 +30,7 @@ from modules.artifacts.router import router as artifacts_router
 from modules.audit.router import router as audit_router
 from modules.builder.router import router as builder_router
 from modules.chat.router import router as chat_router
+from modules.comments.router import router as comments_router
 from modules.credentials.router import router as credentials_router
 from modules.engine.router import forms_router
 from modules.engine.router import router as engine_router
@@ -170,6 +171,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         guides_router,
         transfer_router,
         sharing_router,
+        comments_router,
         triggers_router,
         hooks_router,
         bridge_router,

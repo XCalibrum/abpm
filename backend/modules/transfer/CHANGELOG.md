@@ -1,5 +1,8 @@
 # CHANGELOG: transfer
 
+## 0.9.0 — 2026-12-15
+- Komentarze (A32) w eksporcie (`?comments=true`) i paczkach (pole `comments` elementu wyboru, licznik w podglądzie importu); import dopisuje je do nowego elementu.
+
 ## 0.8.0 — 2026-12-15
 - Rodzaj `credential` (`abpm.credential/1`, uprawnienie `credential.manage`): rodzaj i ustawienia (adresy, zakresy), bez żadnej wartości sekretu i bez adresu powrotu logowania. Import tworzy szablon bez sekretu (`has_secret` = fałsz), który użytkownik uzupełnia albo loguje. Poświadczenia jadą w paczkach i są zbierane jako zależności usług.
 - `presets.py`: gotowa paczka „Panele reklamowe i marketingowe” (Meta, Google, LinkedIn, Microsoft, Pinterest, TikTok, Mailchimp, HubSpot, SendGrid) z adresami i zakresami.

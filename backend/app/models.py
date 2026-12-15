@@ -11,12 +11,13 @@ import modules.artifacts
 import modules.audit
 import modules.builder
 import modules.chat
+import modules.comments
 import modules.credentials
 import modules.engine
 import modules.files
 import modules.form_library
-import modules.guides
 import modules.forms
+import modules.guides
 import modules.human
 import modules.identity
 import modules.knowledge
@@ -61,4 +62,5 @@ REGISTERED = (
     modules.guides,
     modules.transfer,
     modules.sharing,
+    modules.comments,
 )

@@ -495,13 +495,6 @@ export function ChatPage() {
             <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
             {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
             <div className="flex items-end gap-2">
-              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} disabled={!canRead} />
-              <Button variant="ghost" aria-label={t("chat.attach")} title={canRead ? t("chat.attach") : t("chat.attach.no_skill")} onClick={() => fileRef.current?.click()} disabled={active !== null || !canRead}>
-                <Paperclip size={16} aria-hidden />
-              </Button>
-              <Button variant="ghost" aria-label={t("record.attach")} title={t("record.attach")} onClick={() => setAttaching(true)} disabled={active !== null}>
-                <Database size={16} aria-hidden />
-              </Button>
               <label htmlFor="chat-input" className="sr-only">
                 {t("chat.input")}
               </label>
@@ -525,7 +518,19 @@ export function ChatPage() {
                 </Button>
               )}
             </div>
-            <ContextLine agent={agent} context={conv?.context} />
+            {/* ikony załączników pod polem wpisywania; informacja o kontekście wyrównana do prawej w tym samym wierszu */}
+            <div className="flex items-center gap-1">
+              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} disabled={!canRead} />
+              <Button variant="ghost" aria-label={t("chat.attach")} title={canRead ? t("chat.attach") : t("chat.attach.no_skill")} onClick={() => fileRef.current?.click()} disabled={active !== null || !canRead}>
+                <Paperclip size={16} aria-hidden />
+              </Button>
+              <Button variant="ghost" aria-label={t("record.attach")} title={t("record.attach")} onClick={() => setAttaching(true)} disabled={active !== null}>
+                <Database size={16} aria-hidden />
+              </Button>
+              <div className="min-w-0 flex-1 text-right">
+                <ContextLine agent={agent} context={conv?.context} />
+              </div>
+            </div>
           </div>
         </div>
         </div>

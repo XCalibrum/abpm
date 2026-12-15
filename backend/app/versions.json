@@ -71,6 +71,12 @@
       "date": "2026-12-15",
       "pl": "Okno wyboru usług: kliknięcie nazwy rozwija narzędzia, przejście do usługi ikoną. Dziennik zdarzeń: metoda dostarczenia przy zdarzeniu, liczniki w osobnej linii",
       "en": "Service picker: clicking the name expands tools, an icon opens the service. Event log: delivery method on each event, counters on their own line"
+    },
+    {
+      "commits": 120,
+      "date": "2026-12-15",
+      "pl": "Ikony dołączania plików i wybierania rekordów w czacie przeniesione pod pole wpisywania",
+      "en": "Chat attach-file and select-record icons moved below the prompt input"
     }
   ]
 }

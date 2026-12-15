@@ -51,7 +51,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
       role={failed ? "alert" : "status"}
       aria-live="polite"
       style={{ zIndex: LAYER_TOP }}
-      className={cn("fixed left-2 flex items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
+      className={cn("fixed left-2 flex max-w-[calc(100vw-1rem)] items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
       <LoginOctopus mood={mood} hue={hue} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
       <div
@@ -65,7 +65,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
         {status.phase === "saving" && <Loader2 size={12} className="animate-spin text-accent" aria-hidden />}
         {status.phase === "saved" && <Check size={12} className="text-green-600" aria-hidden />}
         {failed && <TriangleAlert size={12} className="shrink-0" aria-hidden />}
-        <span>{status.phase === "saving" ? t("save.saving") : status.phase === "saved" ? savedText : t("save.failed", { message: status.message })}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{status.phase === "saving" ? t("save.saving") : status.phase === "saved" ? savedText : t("save.failed", { message: status.message })}</span>
         {failed && (
           <button type="button" className="rounded p-0.5 hover:bg-red-100" aria-label={t("common.close")} onClick={dismissSaveStatus}>
             <X size={12} aria-hidden />

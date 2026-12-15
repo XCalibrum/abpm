@@ -186,7 +186,7 @@ export function CredentialFormPage() {
     >
       {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
       {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
-      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} needsLogin={needsLogin} />}
+      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />}
       {original?.kind === "oauth2_browser" && original.has_secret && (
         <div className="flex flex-col items-start gap-2">
           <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>

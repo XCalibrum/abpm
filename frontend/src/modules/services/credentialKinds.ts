@@ -27,13 +27,16 @@ export const BROWSER_ADDRESS: KindField[] = [
   { key: "url", labelKey: "cred.field.resource_url", secret: false, type: "url" },
   { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
 ];
-/** Potrzebne tylko, gdy serwer nie ujawnia adresów albo nie rejestruje aplikacji sam. */
-export const BROWSER_MANUAL: KindField[] = [
-  { key: "client_id", labelKey: "cred.field.client_id", secret: true, optional: true },
+/** Własna aplikacja zarejestrowana u dostawcy (Meta, Google i inni): bez adresu systemu, wszystko podaje użytkownik. */
+export const BROWSER_OWN: KindField[] = [
+  { key: "authorization_url", labelKey: "cred.field.authorization_url", secret: false, type: "url" },
+  { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url" },
+  { key: "client_id", labelKey: "cred.field.client_id", secret: true },
   { key: "client_secret", labelKey: "cred.field.client_secret", secret: true, type: "password", optional: true },
-  { key: "authorization_url", labelKey: "cred.field.authorization_url", secret: false, type: "url", optional: true },
-  { key: "token_url", labelKey: "cred.field.token_url", secret: false, type: "url", optional: true },
+  { key: "scope", labelKey: "cred.field.scope", secret: false, optional: true },
 ];
+/** Potrzebne tylko przy edycji szablonu bez sekretu: dane klienta do pierwszego logowania. */
+export const BROWSER_MANUAL: KindField[] = BROWSER_OWN.filter((f) => f.key === "client_id" || f.key === "client_secret");
 
 /** Zapisane logowanie w przeglądarce (też szablon z paczki): adresy i zakresy edytuje się jak zwykłe ustawienia. */
 export const BROWSER_EDIT: KindField[] = [

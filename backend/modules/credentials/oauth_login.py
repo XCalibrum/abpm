@@ -168,10 +168,11 @@ class OAuthLogin:
         folder_id: str | None = None,
     ) -> str:
         """Zwraca adres, na który przeglądarka ma przejść, żeby użytkownik się zalogował."""
-        resource_url = _web_url(url)
+        authorization_url, token_url = _web_url(authorization_url), _web_url(token_url)
+        # własna aplikacja u dostawcy: wystarczą adresy logowania i tokenu, adres systemu jest zbędny
+        resource_url = _web_url(url) or (token_url if authorization_url else "")
         if not resource_url:
             raise DomainError("credential.oauth_url", "Podaj adres zaczynający się od https://.")
-        authorization_url, token_url = _web_url(authorization_url), _web_url(token_url)
         resource = ""
         async with self.http.client(timeout=TIMEOUT) as client:
             server: dict[str, Any] = {}

@@ -3,7 +3,7 @@ import { InputField, Segmented, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import type { ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { BROWSER_ADDRESS, BROWSER_EDIT, BROWSER_MANUAL, KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
+import { BROWSER_ADDRESS, BROWSER_EDIT, BROWSER_MANUAL, BROWSER_OWN, KIND_FIELDS, KIND_ORDER, type CredentialKind } from "./credentialKinds";
 
 export interface CredentialDraft {
   name: string;
@@ -42,6 +42,7 @@ export function CredentialForm({
   originalKind,
   browserLogin = false,
   manual = false,
+  onManualChange,
   needsLogin = false,
 }: {
   draft: CredentialDraft;
@@ -55,6 +56,8 @@ export function CredentialForm({
   browserLogin?: boolean;
   /** serwer wymaga danych klienta albo adresów wpisanych ręcznie */
   manual?: boolean;
+  /** zmiana trybu na ekranie dodawania: z adresu systemu albo własna aplikacja */
+  onManualChange?: (manual: boolean) => void;
   /** zapisane logowanie bez sekretu (z paczki): w formularzu są też dane klienta aplikacji */
   needsLogin?: boolean;
 }) {
@@ -62,7 +65,7 @@ export function CredentialForm({
   const keepSecret = editing && (originalKind === undefined || originalKind === draft.kind);
   const set = (key: string, value: string) => onChange({ ...draft, values: { ...draft.values, [key]: value } });
   const browser = draft.kind === "oauth2_browser";
-  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? [...BROWSER_EDIT, ...(needsLogin ? BROWSER_MANUAL.slice(0, 2).map((f) => ({ ...f, optional: false })) : [])] : [...BROWSER_ADDRESS, ...(manual ? BROWSER_MANUAL : [])];
+  const fields = !browser ? KIND_FIELDS[draft.kind] : editing ? [...BROWSER_EDIT, ...(needsLogin ? BROWSER_MANUAL.slice(0, 2).map((f) => ({ ...f, optional: false })) : [])] : manual ? BROWSER_OWN : BROWSER_ADDRESS;
   // zapisanego logowania nie zamienia się w inny rodzaj ani odwrotnie
   const kinds = KIND_ORDER.filter((k) => k !== "oauth2_browser" || (browserLogin && !editing));
   const field = (f: (typeof fields)[number]) =>
@@ -123,6 +126,21 @@ export function CredentialForm({
         {editing && !keepSecret && <span className="text-xs text-muted">{t("cred.kind_change_hint")}</span>}
       </div>
       )}
+      {browser && !editing && onManualChange && (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("cred.oauth.mode")}</span>
+          <Segmented<"auto" | "own">
+            label={t("cred.oauth.mode")}
+            value={manual ? "own" : "auto"}
+            onChange={(v) => onManualChange(v === "own")}
+            options={[
+              { value: "auto", label: t("cred.oauth.mode.auto") },
+              { value: "own", label: t("cred.oauth.mode.own") },
+            ]}
+          />
+        </div>
+      )}
+      {browser && !editing && manual && <p className="text-xs text-muted">{t("cred.oauth.callback_hint", { url: `${window.location.origin}/api/credentials/oauth/callback` })}</p>}
       {fields.filter((f) => !f.advanced).map(field)}
       {fields.some((f) => f.advanced) && <AdvancedOnly>{fields.filter((f) => f.advanced).map(field)}</AdvancedOnly>}
     </div>

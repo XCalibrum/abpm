@@ -165,3 +165,25 @@ async def test_unknown_server_and_script_address_are_refused(client, provider):
     assert r.json()["error"]["code"] == "credential.oauth_discovery"
     r = await _start(client, origin="javascript:x")
     assert r.json()["error"]["code"] == "credential.oauth_origin"
+
+
+async def test_own_app_needs_only_urls_and_client(client, provider):
+    started = await client.post(
+        "/api/credentials/oauth/start",
+        json={
+            "origin": ORIGIN,
+            "name": "Meta Ads",
+            "authorization_url": f"{ISSUER}/authorize",
+            "token_url": f"{ISSUER}/token",
+            "client_id": "app-1",
+            "client_secret": "tajne",
+        },
+    )
+    assert started.status_code == 200, started.text
+    query = parse_qs(urlsplit(started.json()["authorize_url"]).query)
+    assert query["client_id"] == ["app-1"] and provider.registered == 0
+    without = await client.post(
+        "/api/credentials/oauth/start",
+        json={"origin": ORIGIN, "name": "Bez adresów", "client_id": "app-1"},
+    )
+    assert without.status_code == 400

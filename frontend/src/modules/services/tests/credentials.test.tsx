@@ -41,6 +41,23 @@ describe("Poświadczenia", () => {
     expect(calls.filter((c) => c.path === "/credentials/oauth/start").at(-1)?.body).toMatchObject({ name: "CRM", url: "https://crm.example", client_id: "xbpm-1" });
   });
 
+  it("logowanie w przeglądarce z własną aplikacją: bez adresu systemu, z adresem powrotu do wpisania u dostawcy", async () => {
+    const calls = api([], { "POST /credentials/oauth/start": () => ({ json: { authorize_url: "https://login.example/authorize?state=o" } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "Meta Ads");
+    await user.click(screen.getByRole("radio", { name: "Logowanie w przeglądarce" }));
+    await user.click(screen.getByRole("radio", { name: "Własna aplikacja u dostawcy" }));
+    expect(screen.queryByLabelText(/Adres systemu/)).not.toBeInTheDocument();
+    expect(screen.getByText(/\/api\/credentials\/oauth\/callback/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Adres logowania/), "https://www.facebook.com/v21.0/dialog/oauth");
+    await user.type(screen.getByLabelText(/Adres pobierania tokenu/), "https://graph.facebook.com/v21.0/oauth/access_token");
+    await user.type(screen.getByLabelText(/Identyfikator klienta/), "123");
+    await user.click(screen.getByRole("button", { name: "Zaloguj i połącz" }));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith("https://login.example/authorize?state=o"));
+    expect(calls.filter((c) => c.path === "/credentials/oauth/start").at(-1)?.body).toMatchObject({ client_id: "123", token_url: "https://graph.facebook.com/v21.0/oauth/access_token" });
+  });
+
   it("szablon z pliku bez sekretu ma na liście znak wymaganej autoryzacji, a logowanie bierze klienta z formularza", async () => {
     const template = { id: "c2", name: "Google Ads", kind: "oauth2_browser", meta: { resource_url: "https://googleads.googleapis.com", token_url: "https://oauth2.googleapis.com/token" }, has_secret: false, created_at: "2026-12-15T10:00:00Z", rotated_at: null, used_by: [] };
     const calls = api([JIRA, template], {

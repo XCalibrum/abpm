@@ -79,10 +79,10 @@ def trigger_tools(
 
     async def create_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         name, kind, event = (str(args.get(k) or "").strip() for k in ("name", "kind", "event_name"))
-        if not name or not event or kind not in triggers.KINDS:
+        if not name or (not event and kind != "form") or kind not in triggers.KINDS:
             raise DomainError(
                 "builder.bad_args",
-                f"Podaj name, kind ({', '.join(triggers.KINDS)}) i event_name.",
+                f"Podaj name, kind ({', '.join(triggers.KINDS)}) i event_name (formularz go nie wymaga).",
             )
         config = args.get("config") or {}
         if not isinstance(config, dict):
@@ -272,7 +272,13 @@ def trigger_tools(
                 "kind schedule publikuje zdarzenie event_name według harmonogramu: config {cron (5 pól, np. "
                 "0 8 * * 1-5, strefa serwera)}. Proces czeka na nie jak na każde zdarzenie (trigger.kind = event, "
                 "trigger.event = event_name). Uruchamiane są tylko procesy opublikowane, a każde uruchomienie widać "
-                "w builder_list_trigger_events."
+                "w builder_list_trigger_events. "
+                "kind form wystawia formularz pod adresem /public/form/{token} z ekranu usługi, bez logowania albo z "
+                "logowaniem, a po zatwierdzeniu uruchamia wskazany opublikowany proces (event_name niepotrzebne): "
+                "config {form: {sections: [{title, fields: [{label, type text, textarea, number, date, boolean, "
+                "choice, multi, spacer albo info, required, options}]}]}, process_id, mapping {klucz_parametru_procesu: "
+                "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
+                "login_required, intro, done_message}."
             ),
             input_schema={
                 "type": "object",

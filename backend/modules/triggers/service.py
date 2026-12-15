@@ -28,21 +28,22 @@ from app.core import crypto
 from app.core.db import UTCDateTime, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.outbound import HttpFactory
-from modules import audit, credentials, files
+from modules import audit, credentials, files, forms
 from modules.credentials import CredentialStore
 from modules.engine import Engine
+from modules.forms import Form
 from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import TokenCache, kafka_security_options
-from modules.triggers import cron, inbound
+from modules.triggers import cron, formtrigger, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
 
 log = logging.getLogger("abpm.triggers")
 
-KINDS = ("webhook", "soap", "kafka", "rabbitmq", "schedule")
+KINDS = ("webhook", "soap", "kafka", "rabbitmq", "schedule", "form")
 #: rodzaje przyjmujące żądania HTTP na adres z tokenem
-TOKEN_KINDS = ("webhook", "soap")
+TOKEN_KINDS = ("webhook", "soap", "form")
 #: rodzaje ze stałym połączeniem (konsument tylko na węźle prowadzącym pracę w tle)
 LISTENERS = ("kafka", "rabbitmq")
 MAX_ATTEMPTS = 5
@@ -133,7 +134,7 @@ async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> Trigge
 async def set_external(s: AsyncSession, service_id: str, external: bool) -> TriggerService:
     """Dostępność z zewnątrz przez most (aplikacja ``bridge``). Tylko rodzaje z adresem HTTP."""
     svc = await get(s, service_id)
-    if svc.kind not in TOKEN_KINDS:
+    if svc.kind not in TOKEN_KINDS or svc.kind == "form":
         raise DomainError(
             "triggers.kind",
             "Z zewnątrz mogą być dostępne tylko webhook i odbiornik SOAP.",
@@ -207,6 +208,8 @@ def _clean_config(kind: str, config: dict[str, Any]) -> dict[str, Any]:
         return _rabbit_config(config)
     if kind == "schedule":
         return _schedule_config(config)
+    if kind == "form":
+        return formtrigger.clean(config)
     extra = inbound.clean(config) if kind == "webhook" else {}
     if config.get("external") is True:
         extra["external"] = True
@@ -297,6 +300,16 @@ def _event_name(event_name: str) -> str:
     return event_name.strip()
 
 
+def _form_event(name: str) -> str:
+    """Formularz nie publikuje zdarzenia dla innych procesów, ale wpisy dziennika potrzebują nazwy."""
+    return f"formularz: {name}"[:120]
+
+
+async def _check_form_process(s: AsyncSession, kind: str, config: dict[str, Any]) -> None:
+    if kind == "form" and await s.get(Process, config["process_id"]) is None:
+        raise DomainError("triggers.form_process", "Wybrany proces nie istnieje.", status_code=422)
+
+
 async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
     """Port A06 ``UsageCheck``: usługi wyzwalające korzystające z poświadczenia."""
     rows = await s.scalars(select(TriggerService))
@@ -335,9 +348,10 @@ async def create(
     if kind not in KINDS:
         raise DomainError("triggers.kind", "Nieznany rodzaj usługi wyzwalającej.", status_code=422)
     await _check_name(s, name)
-    event_name = _event_name(event_name)
+    event_name = _form_event(name) if kind == "form" else _event_name(event_name)
     cfg = _clean_config(kind, config)
     await _check_credential(s, kind, cfg)
+    await _check_form_process(s, kind, cfg)
     token = None
     service_id = new_id()
     if kind in TOKEN_KINDS:
@@ -376,9 +390,10 @@ async def update_service(
 ) -> TriggerService:
     svc = await get(s, service_id)
     await _check_name(s, name, svc.id)
-    event_name = _event_name(event_name)
+    event_name = _form_event(name) if svc.kind == "form" else _event_name(event_name)
     new_cfg = _clean_config(svc.kind, config)
     await _check_credential(s, svc.kind, new_cfg)
+    await _check_form_process(s, svc.kind, new_cfg)
     if svc.kind in TOKEN_KINDS:
         new_cfg["token_hash"] = svc.config.get("token_hash", "")
         if svc.config.get("token_sealed"):
@@ -737,6 +752,12 @@ async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict
     """Procesy z bloczkiem startowym „Zdarzenie” o nazwie zdarzenia usługi (w wersji opublikowanej albo w szkicu).
     ``inactive`` mówi, dlaczego usługa procesu nie uruchomi: ``unpublished`` (brak opublikowanej wersji),
     ``draft`` (start ustawiony tylko w szkicu) albo ``None``."""
+    if svc.kind == "form":
+        process = await s.get(Process, str(svc.config.get("process_id") or ""))
+        if process is None:
+            return []
+        inactive = "unpublished" if process.published_version is None else None
+        return [{"id": process.id, "name": process.name, "inactive": inactive}]
 
     def waits(spec: dict[str, Any]) -> bool:
         trigger = spec.get("trigger") or {}
@@ -924,6 +945,17 @@ def event_params(spec: ProcessSpec, payload: dict[str, Any]) -> dict[str, Any]:
     return {**out, **_scalar_inputs(spec, payload)}
 
 
+def _form_params(
+    spec: ProcessSpec, payload: dict[str, Any], config: dict[str, Any]
+) -> dict[str, Any]:
+    """Parametry startu z odpowiedzi na formularz: mapowanie pól na parametry procesu, wartości dopasowane do rodzaju
+    parametru (np. liczba jako tekst)."""
+    kinds = {f.key: f.type for f in spec.inputs.all_fields()}
+    mapped = formtrigger.start_params(spec, payload, dict(config.get("mapping") or {}))
+    fitted = {k: _fit(v, kinds.get(k, "")) for k, v in mapped.items()}
+    return {k: v for k, v in fitted.items() if v is not _MISSING}
+
+
 def _event_text(name: str, payload: dict[str, Any]) -> str:
     body = json.dumps(payload, ensure_ascii=False, indent=2)
     if len(body) > MAX_PAYLOAD_TEXT:
@@ -1043,12 +1075,17 @@ class Triggers:
             scheduled = svc.kind == "schedule"
             private = svc.visibility != "public"
             svc_name, expr = svc.name, str(svc.config.get("cron") or "")
+            form_cfg = dict(svc.config) if svc.kind == "form" else None
             listeners = [
                 (p.id, p.name, ProcessSpec.model_validate(spec))
                 for p, spec in await published_specs(s)
-                if (not private or p.owner_id == owner)
-                and (spec.get("trigger") or {}).get("kind") == "event"
-                and (spec.get("trigger") or {}).get("event") == name
+                if (
+                    p.id == form_cfg.get("process_id")
+                    if form_cfg is not None
+                    else (not private or p.owner_id == owner)
+                    and (spec.get("trigger") or {}).get("kind") == "event"
+                    and (spec.get("trigger") or {}).get("event") == name
+                )
             ]
         if not listeners and not done:
             # brak odbiorcy to też ślad: zdarzenie zostaje w dzienniku z powodem i da się je przetworzyć ponownie
@@ -1057,7 +1094,11 @@ class Triggers:
                 if row is not None:
                     row.attempts += 1
                     row.status, row.processed_at = "unmatched", utcnow()
-                    row.error = f"Żaden opublikowany proces nie czeka na zdarzenie „{name}”."
+                    row.error = (
+                        "Proces tego formularza nie jest opublikowany."
+                        if form_cfg is not None
+                        else f"Żaden opublikowany proces nie czeka na zdarzenie „{name}”."
+                    )
                     await s.commit()
             return
         errors: list[str] = []
@@ -1067,10 +1108,18 @@ class Triggers:
         for pid, pname, spec in listeners:
             if pid in done:
                 continue
-            values = event_params(spec, payload)
-            if scheduled:
+            values = (
+                _form_params(spec, payload, form_cfg)
+                if form_cfg is not None
+                else event_params(spec, payload)
+            )
+            source: dict[str, Any]
+            if form_cfg is not None:
+                text = f"Formularz „{svc_name}”:\n{forms.summarize(Form.model_validate(form_cfg['form']), payload)}"
+                source = {"kind": "web_form", "label": svc_name, "payload": payload}
+            elif scheduled:
                 text = f"Uruchomienie z harmonogramu „{svc_name}” ({expr})."
-                source: dict[str, Any] = {"kind": "schedule", "label": svc_name, "payload": payload}
+                source = {"kind": "schedule", "label": svc_name, "payload": payload}
             else:
                 text = _event_text(name, payload)
                 source = {"kind": "event", "label": name, "payload": payload}

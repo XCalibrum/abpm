@@ -52,6 +52,14 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     `/api/bridge/…`, gdzie usługa bez tej flagi odpowiada jak nieznany adres, a token OAuth dostaje wyłącznie jej klient.
     Nowy publiczny adres wyzwalacza dopisz też w `ROUTES` w `bridge/abpm_bridge/app.py`.
 
+13. **Formularz** (`kind = form`, `formtrigger.py`): usługa trzyma `config = {form, process_id, mapping, login_required, intro, done_message}`
+    i token jak webhook. Strona `/public/form/{token}` (SPA, ścieżka `/public/` omija bramkę logowania) pobiera definicję z
+    `GET /api/public-forms/{token}`, a zatwierdzenie to `POST` z `values` i `submission_id`. Dozwolone pola: tekst, liczba, data,
+    tak/nie, wybór, informacja i pusta linia. Odpowiedź przechodzi `forms.validate_values` (422 z polami), trafia do dziennika jako
+    zdarzenie (przy `login_required` z `_submitted_by`) i uruchamia opublikowany proces `process_id` jako jego właściciel usługi.
+    Nieopublikowany proces = zdarzenie `unmatched`. Limit 20 wysłań na minutę z jednego adresu. Przez most formularz nie jest
+    dostępny.
+
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).
 - Limit 300 zdarzeń/min na odbiornik liczony w pamięci węzła; rozmiar ładunku do 256 KB.

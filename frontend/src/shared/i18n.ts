@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 
 import { EN } from "./i18n.en";
 import { SOURCES_EN, SOURCES_PL } from "./i18n.sources";
+import { PUBFORM_EN, PUBFORM_PL } from "./i18n.pubform";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -2496,6 +2497,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 
 Object.assign(PL, SOURCES_PL);
 Object.assign(EN, SOURCES_EN);
+Object.assign(PL, PUBFORM_PL);
+Object.assign(EN, PUBFORM_EN);
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
 

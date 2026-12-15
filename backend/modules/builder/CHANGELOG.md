@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.48.0 — 2026-12-15
+- `builder_create_trigger`: rodzaj `form` (formularz publiczny uruchamiający proces, `event_name` niepotrzebne).
+
 ## 0.47.0 — 2026-12-14
 - Włączenie dostępności z zewnątrz wymaga włączonego mostu w Ustawieniach (`builder.bridge_off`).
 

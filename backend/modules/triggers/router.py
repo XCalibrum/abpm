@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
-from modules import files, settings
+from modules import files, forms, settings
 from modules.credentials import Credential
 from modules.identity import (
     Permission,
@@ -29,8 +29,8 @@ from modules.identity import (
     audited_route,
     move_to_folder,
 )
-from modules.identity.deps import require, resource_guard
-from modules.triggers import inbound, oauth_server, service, soap
+from modules.identity.deps import current_user, require, resource_guard
+from modules.triggers import formtrigger, inbound, oauth_server, service, soap
 from modules.triggers.models import TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
 
@@ -63,7 +63,7 @@ _token_limiter = RateLimiter(limit=30, window=60.0)
 
 class TriggerIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    kind: Literal["webhook", "soap", "kafka", "rabbitmq", "schedule"]
+    kind: Literal["webhook", "soap", "kafka", "rabbitmq", "schedule", "form"]
     #: harmonogram nie publikuje zdarzenia (pusta nazwa), pozostałe rodzaje jej wymagają
     event_name: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -84,6 +84,8 @@ class TestEventIn(BaseModel):
 
 
 def _hook_path(token: str, kind: str = "webhook") -> str:
+    if kind == "form":
+        return f"/public/form/{token}"
     return f"/api/soap/{token}" if kind == "soap" else f"/api/hooks/{token}"
 
 
@@ -766,6 +768,85 @@ async def receive_soap(
         svc_id, payload, (key or None) and key[:200]
     )
     return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)
+
+
+#: wypełnienia formularzy na jedną usługę i adres nadawcy (ochrona przed zalaniem przez jedną osobę)
+_form_limiter = RateLimiter(limit=20, window=60.0)
+
+
+class FormSubmit(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+    #: ten sam identyfikator = to samo wysłanie (ponowione kliknięcie, ponowione żądanie)
+    submission_id: str | None = Field(default=None, max_length=100)
+
+
+async def _public_form(request: Request, s: AsyncSession, token: str) -> TriggerService:
+    svc = await service.find_by_token(s, token, "form")
+    if svc is None or _closed_for_bridge(request, svc):
+        raise NotFound("formularz", "-")
+    return svc
+
+
+async def _form_user(request: Request, s: AsyncSession, svc: TriggerService) -> Principal | None:
+    """Formularz z logowaniem wymaga sesji (``None`` = brak sesji). Bez logowania nikt nie jest identyfikowany."""
+    if svc.config.get("login_required") is not True:
+        return None
+    try:
+        return await current_user(request, s)
+    except DomainError as exc:
+        if exc.status_code in (401, 403):
+            return None
+        raise
+
+
+@public.get("/public-forms/{token}")
+async def get_public_form(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Definicja formularza dla osoby, która go wypełnia. Bez sesji, gdy formularz wymaga logowania, odpowiedź ma tylko
+    nazwę i ``needs_login``."""
+    svc = await _public_form(request, s, token)
+    login = svc.config.get("login_required") is True
+    if login and await _form_user(request, s, svc) is None:
+        return {"name": svc.name, "login_required": True, "needs_login": True}
+    return {**formtrigger.public_view(svc.name, svc.config), "needs_login": False}
+
+
+@public.post("/public-forms/{token}", status_code=202)
+async def submit_public_form(
+    token: str,
+    body: FormSubmit,
+    request: Request,
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zatwierdzenie formularza: odpowiedź jest sprawdzana jak w zadaniu manualnym, zapisana jako zdarzenie i uruchamia
+    proces w tle. Zły format = 422 z listą pól."""
+    svc = await _public_form(request, s, token)
+    who = request.client.host if request.client else "?"
+    if not _form_limiter.allow(f"{svc.id}:{who}"):
+        await _rejected(request, svc.id, "Zbyt wiele wypełnień formularza z jednego adresu.")
+        raise DomainError(
+            "triggers.rate_limited", "Zbyt wiele wysłań. Spróbuj za chwilę.", status_code=429
+        )
+    user = await _form_user(request, s, svc)
+    if svc.config.get("login_required") is True and user is None:
+        raise DomainError("auth.required", "Zaloguj się, żeby wysłać formularz.", status_code=401)
+    form = forms.Form.model_validate(svc.config["form"])
+    values, issues = forms.validate_values(form, body.values)
+    if issues:
+        raise DomainError(
+            "forms.invalid", "Formularz zawiera błędy.", issues=issues, status_code=422
+        )
+    payload: dict[str, Any] = dict(values)
+    if user is not None:
+        payload["_submitted_by"] = user.username
+    key = (body.submission_id or "").strip() or None
+    svc_id = svc.id
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        svc_id, payload, key and f"form:{key}"[:200]
+    )
+    return {"event_id": event_id, "duplicate": not fresh}
 
 
 async def _mark_bridge(request: Request, s: AsyncSession = Depends(db_session)) -> None:

@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.20.0 — 2026-12-15
+- Rodzaj `form`: formularz z polami wystawiony pod `/public/form/{token}` (bez logowania albo z logowaniem, `config.login_required`). `GET/POST /api/public-forms/{token}`: odpowiedź jest sprawdzana jak w zadaniu manualnym, zapisana jako zdarzenie (idempotencja po `submission_id`) i uruchamia proces z `config.process_id`, a pola trafiają do parametrów wg `config.mapping` (bez mapowania pole o tym samym kluczu). Przebieg ma źródło `web_form`.
+
 ## 0.19.0 — 2026-12-14
 - Most włącza się w Ustawieniach. Wyłączony: `/api/bridge/…` odpowiada 404, UI nie pokazuje opcji „z zewnątrz” (`GET /trigger-services/bridge`). Adres z Ustawień ma pierwszeństwo przed `ABPM_BRIDGE_PUBLIC_URL`.
 

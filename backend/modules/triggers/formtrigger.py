@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Wyzwalacz „Formularz”: formularz z polami wystawiony pod adresem z tokenem (bez logowania albo z logowaniem),
+którego zatwierdzenie uruchamia wskazany proces. Pola formularza mapują się na parametry wejściowe procesu."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import ValidationError
+
+from app.core.errors import DomainError
+from modules.forms import Form
+from modules.processes import ProcessSpec
+
+#: pola, które człowiek może wypełnić na stronie publicznej (bez tabel, obiektów, wyników i źródeł z procesu)
+FIELD_TYPES = frozenset(
+    {"text", "textarea", "number", "date", "boolean", "choice", "multi", "spacer", "info", "image"}
+)
+MAX_DONE = 500
+MAX_INTRO = 2000
+
+
+def _form(raw: Any) -> Form:
+    try:
+        form = Form.model_validate(raw if isinstance(raw, dict) else {})
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        raise DomainError(
+            "triggers.form",
+            f"Formularz jest niepoprawny: {first.get('msg', '')}".strip(),
+            status_code=422,
+        ) from exc
+    for field in form.all_fields():
+        if field.type not in FIELD_TYPES:
+            raise DomainError(
+                "triggers.form",
+                f"Pole „{field.label}” ma rodzaj, którego nie ma w formularzu publicznym.",
+                status_code=422,
+            )
+        field.source, field.ai, field.editable = "manual", False, True
+    if form.empty:
+        raise DomainError(
+            "triggers.form", "Dodaj do formularza co najmniej jedno pole.", status_code=422
+        )
+    return form
+
+
+def clean(config: dict[str, Any]) -> dict[str, Any]:
+    """Konfiguracja usługi „formularz”: sam formularz, proces, mapowanie pól, wymóg logowania i komunikat po wysłaniu."""
+    form = _form(config.get("form"))
+    keys = {f.key for f in form.input_fields()}
+    process_id = str(config.get("process_id") or "").strip()
+    if not process_id:
+        raise DomainError(
+            "triggers.form_process", "Wybierz proces do uruchomienia.", status_code=422
+        )
+    raw_map = config.get("mapping")
+    mapping = (
+        {
+            str(param): str(field)
+            for param, field in raw_map.items()
+            if isinstance(param, str) and field in keys
+        }
+        if isinstance(raw_map, dict)
+        else {}
+    )
+    return {
+        "form": form.model_dump(exclude_defaults=False),
+        "process_id": process_id,
+        "mapping": mapping,
+        "login_required": config.get("login_required") is True,
+        "intro": str(config.get("intro") or "").strip()[:MAX_INTRO],
+        "done_message": str(config.get("done_message") or "").strip()[:MAX_DONE],
+    }
+
+
+def public_view(name: str, config: dict[str, Any]) -> dict[str, Any]:
+    """To, co widzi osoba wypełniająca: nazwa, wstęp, pola i komunikat po wysłaniu (bez procesu i mapowania)."""
+    return {
+        "name": name,
+        "intro": config.get("intro", ""),
+        "form": config.get("form", {}),
+        "done_message": config.get("done_message", ""),
+        "login_required": config.get("login_required") is True,
+    }
+
+
+def start_params(
+    spec: ProcessSpec, values: dict[str, Any], mapping: dict[str, str]
+) -> dict[str, Any]:
+    """Parametry startu procesu z odpowiedzi: pole wskazane w mapowaniu, a gdy nie ma mapowania, pole o tym samym
+    kluczu co parametr. Pusta wartość nie nadpisuje parametru."""
+    params = {f.key for f in spec.inputs.all_fields() if f.is_input}
+    out: dict[str, Any] = {}
+    for param in params:
+        field = mapping.get(param) or (param if param in values else "")
+        if field and field in values:
+            out[param] = values[field]
+    return out

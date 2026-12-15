@@ -37,6 +37,7 @@ import { ViewFormPage } from "@/modules/objects/ViewFormPage";
 import { RelatedFormPage } from "@/modules/objects/RelatedFormPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
+import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { AppShell, AuthGate, Home } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
@@ -58,6 +59,7 @@ export function App() {
       <ErrorBoundary>
       <Routes>
         <Route path="public/password" element={<SetPasswordPage />} />
+        <Route path="public/form/:token" element={<PublicFormPage />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="processes" element={<ProcessesPage />} />

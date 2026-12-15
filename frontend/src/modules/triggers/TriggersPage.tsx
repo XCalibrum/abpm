@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { AlertTriangle, CalendarClock, FileCode2, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Trash2, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
@@ -9,6 +9,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
+import { formConfig, FormTriggerBuilder, FormTriggerFields, formState, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
@@ -33,14 +34,16 @@ function CredentialChoice({ creds, value, onChange }: { creds: { id: string; nam
 
 const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq";
 
-export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule";
-const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock };
+export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form";
+const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList };
 /** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
 type ServiceProcess = { id: string; name: string; inactive?: "unpublished" | "draft" | null };
 /** Harmonogram nie publikuje zdarzenia: uruchamia wskazane procesy z zapisanymi parametrami. */
 const scheduled = (k: TriggerKind) => k === "schedule";
 /** Rodzaje przyjmujące żądania HTTP na adres z tokenem. */
 const hasAddress = (k: TriggerKind) => k === "webhook" || k === "soap";
+/** Formularz publiczny: adres strony z tokenem, zatwierdzenie uruchamia wskazany proces. */
+const isForm = (k: TriggerKind) => k === "form";
 type AuthMode = "token" | "oauth_external" | "oauth_internal";
 interface OAuthConfig {
   mode?: AuthMode;
@@ -58,7 +61,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string } & WebhookConfig;
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string } & WebhookConfig & Partial<FormTriggerState>;
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -176,7 +179,7 @@ export function TriggersPage() {
           to={`${BASE}/${s.id}`}
           mark={<TileIcon icon={KIND_ICON[s.kind] ?? Radio} of={{ kind: "trigger", id: s.id }} />}
           title={s.name}
-          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : `${t("trigger.event")}: ${s.event_name}`}
+          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
           action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
@@ -235,6 +238,7 @@ export function TriggerFormPage() {
   });
   const [authMode, setAuthMode] = useState<AuthMode>("token");
   const [webhook, setWebhook] = useState(() => webhookState());
+  const [formTrigger, setFormTrigger] = useState(() => formState());
   /** Zapisany wybór zostaje także przy wyłączonym moście, wtedy tylko go nie widać. */
   const [external, setExternal] = useState(false);
   const bridge = useBridge();
@@ -265,6 +269,7 @@ export function TriggerFormPage() {
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
         setWebhook(webhookState(s.config));
+        if (s.kind === "form") setFormTrigger(formState(s.config));
         setExternal(s.config.external ?? false);
         const a = s.config.auth;
         setAuthMode(a?.mode ?? "token");
@@ -292,12 +297,12 @@ export function TriggerFormPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? formConfig(formTrigger) : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
-        await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: eventName, enabled, config } });
+        await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         navigate(back, { replace: true });
       } else {
-        const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: eventName, enabled, config } });
+        const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
         navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external: outside } });
@@ -331,10 +336,11 @@ export function TriggerFormPage() {
         busy={busy}
         errors={errors}
         below={
-          editing && audit ? (
+          isForm(kind) || (editing && audit) ? (
             <div className="space-y-4">
-              {!scheduled(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind)} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
-              <RelatedList
+              {isForm(kind) && <FormTriggerBuilder value={formTrigger} onChange={setFormTrigger} />}
+              {editing && audit && !scheduled(kind) && !isForm(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind)} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
+              {editing && audit && <RelatedList
                 label={t("trigger.used_by")}
                 detailLabel={t("trigger.process_state")}
                 empty={t("trigger.processes_empty")}
@@ -344,7 +350,7 @@ export function TriggerFormPage() {
                   to: `/processes/${p.id}`,
                   detail: p.inactive ? <span className="text-warning">{t(`trigger.process_state.${p.inactive}`)}</span> : t("trigger.process_state.active"),
                 }))}
-              />
+              />}
             </div>
           ) : undefined
         }
@@ -374,12 +380,14 @@ export function TriggerFormPage() {
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
         <InputField label={t("trigger.name")} value={name} onChange={setName} required error={field("name")} />
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
-        {!editing && <Segmented<TriggerKind> label={t("trigger.kind")} value={kind} onChange={setKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }]} />}
+        {!editing && <Segmented<TriggerKind> label={t("trigger.kind")} value={kind} onChange={setKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }]} />}
         {scheduled(kind) ? (
           <>
             <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />
             <CronField value={cron} onChange={setCron} error={field("config.cron")} />
           </>
+        ) : isForm(kind) ? (
+          <FormTriggerFields value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} />
         ) : (
           <>
             <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />
@@ -456,7 +464,7 @@ export function TriggerFormPage() {
             <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
           </AdvancedOnly>
         )}
-        {hasAddress(kind) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} external={outside} />}
+        {(hasAddress(kind) || isForm(kind)) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} form={isForm(kind)} external={outside} />}
         {!(editing && listens(kind)) && (
           <div className="flex flex-wrap gap-x-8 gap-y-2">
             <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
@@ -588,11 +596,11 @@ function AddressField({ label, url, action }: { label: string; url: string; acti
 }
 
 /** Adres w sieci wewnętrznej, a dla usługi dostępnej z zewnątrz także adres mostu. */
-function Addresses({ path, soap, external, publicBase, action }: { path: string; soap: boolean; external: boolean; publicBase: string | null; action?: ReactNode }) {
+function Addresses({ path, soap, form = false, external, publicBase, action }: { path: string; soap: boolean; form?: boolean; external: boolean; publicBase: string | null; action?: ReactNode }) {
   const t = useT();
   return (
     <>
-      <AddressField label={t(soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} action={action} />
+      <AddressField label={t(form ? "trigger.form.url" : soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} action={action} />
       {external && publicBase && <AddressField label={t("trigger.external.url")} url={`${publicBase}${path}`} />}
       {external && !publicBase && <p className="text-xs text-warning">{t("trigger.external.no_url")}</p>}
     </>
@@ -600,7 +608,7 @@ function Addresses({ path, soap, external, publicBase, action }: { path: string;
 }
 
 /** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
-function WebhookToken({ serviceId, oauth, soap, external }: { serviceId: string; oauth: boolean; soap: boolean; external: boolean }) {
+function WebhookToken({ serviceId, oauth, soap, form = false, external }: { serviceId: string; oauth: boolean; soap: boolean; form?: boolean; external: boolean }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [path, setPath] = useState<string | null | undefined>(undefined);
@@ -638,8 +646,8 @@ function WebhookToken({ serviceId, oauth, soap, external }: { serviceId: string;
       {error && <p className="text-xs text-danger">{error}</p>}
       {path ? (
         <div className="flex flex-col gap-2">
-          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} action={renew} />
-          <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
+          <Addresses path={path} soap={soap} form={form} external={external} publicBase={publicBase} action={renew} />
+          <p className="text-xs text-muted">{t(form ? "trigger.form.usage" : soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
         </div>
       ) : (
         path === null && (
@@ -669,16 +677,17 @@ export function TriggerHookPage() {
   }, [serviceId, state?.hookPath]);
   const path = state?.hookPath ?? stored?.hook_path;
   const soap = Boolean(path?.startsWith("/api/soap/"));
+  const form = Boolean(path?.startsWith("/public/form/"));
   const bridge = useBridge();
   const external = Boolean(state?.hookPath ? state.external : stored?.external && bridge.enabled);
   const publicBase = (state?.hookPath ? state.publicBase : stored?.public_base) ?? null;
   return (
-    <Page title={t(soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>
+    <Page title={t(form ? "trigger.form.title" : soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>
       {path ? (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <p className="text-sm">{t("trigger.hook_once")}</p>
-          <Addresses path={path} soap={soap} external={external} publicBase={publicBase} />
-          <p className="text-xs text-muted">{t(soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
+          <Addresses path={path} soap={soap} form={form} external={external} publicBase={publicBase} />
+          <p className="text-xs text-muted">{t(form ? "trigger.form.usage" : soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
         </div>
       ) : (
         <Alert>{t("trigger.hook_gone")}</Alert>

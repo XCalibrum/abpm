@@ -135,3 +135,25 @@ async def test_unknown_user_and_foreign_resource_rejected(client, users):
         f"/api/sharing/knowledge/{know['id']}/users", headers=jan, json={"user_ids": []}
     )
     assert foreign.status_code == 404
+
+
+async def test_deleting_resource_removes_its_shares(client, container, users):
+    from sqlalchemy import func, select
+
+    from modules.identity import ResourceShare
+
+    ola, _jan, _ewa, ids = users
+    know, skill = await _chain(client, ola)
+    await client.put(
+        f"/api/sharing/knowledge/{know['id']}/users", headers=ola, json={"user_ids": [ids["jan"]]}
+    )
+    await client.delete(f"/api/skills/{skill['id']}", headers=ola)
+    r = await client.delete(f"/api/knowledge/{know['id']}", headers=ola)
+    assert r.status_code in (200, 204), r.text
+    async with container.db.sessionmaker() as s:
+        left = await s.scalar(
+            select(func.count())
+            .select_from(ResourceShare)
+            .where(ResourceShare.resource_id == know["id"])
+        )
+    assert left == 0

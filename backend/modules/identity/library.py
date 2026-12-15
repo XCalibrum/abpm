@@ -11,12 +11,12 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, event, func, select
+from sqlalchemy import Select, delete, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from modules.identity import access, folders
-from modules.identity.models import Audited, User
+from modules.identity.models import Audited, ResourceShare, Shared, User
 from modules.identity.service import Principal
 
 
@@ -131,6 +131,9 @@ def _stamp_audited(session: Session, _ctx: Any, _instances: Any) -> None:
                 obj.created_by = actor or getattr(obj, "owner_id", None)
             if obj.updated_by is None:
                 obj.updated_by = obj.created_by
+    gone = [getattr(o, "id") for o in session.deleted if isinstance(o, Shared)]
+    if gone:  # dostęp wskazanych osób znika razem z zasobem
+        session.execute(delete(ResourceShare).where(ResourceShare.resource_id.in_(gone)))
     if actor:
         for obj in session.dirty:
             if isinstance(obj, Audited) and session.is_modified(obj):

@@ -23,6 +23,7 @@ export function CredentialsPage() {
       emptyIcon={KeyRound}
       emptyText={t("empty.credentials")}
       searchLabel={t("cred.search")}
+      toggles={[{ id: "needs_auth", label: t("cred.filter.needs_auth"), match: (c) => !c.has_secret }]}
       newItem={{ to: `${BASE}/new`, label: t("cred.add") }}
       fetchItems={(scope) => api<Page<Credential>>(`/credentials?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}
       idOf={(c) => c.id}

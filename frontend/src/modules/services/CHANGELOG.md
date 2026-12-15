@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.13.0 — 2026-12-15
+- Lista poświadczeń: filtr „Pokaz tylko wymagające autoryzacji” (przełącznik w panelu filtrów) — zostawia kafelki bez zapisanego sekretu.
+
 ## 0.12.0 — 2026-12-14
 - Poświadczenie „Logowanie w przeglądarce”: adres systemu, przejście do dostawcy, powrót z zapisanym połączeniem, „Zaloguj ponownie”.
 

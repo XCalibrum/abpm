@@ -13,6 +13,7 @@ import { FormPage } from "./FormPage";
 import { InputField } from "./InputField";
 import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
+import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
 import { letterCounts, matchesLetter, pageCount, pageSlice, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsBar } from "./ListControls";
@@ -28,6 +29,13 @@ interface ListState {
   letter: string;
 }
 const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", letter: "" };
+
+export interface ListToggle<T> {
+  id: string;
+  label: string;
+  /** element przechodzi włączony filtr, gdy `match` zwróci true */
+  match: (item: T) => boolean;
+}
 
 export interface FolderViewProps<T> {
   /** ścieżka listy (`/agents`, `/processes`, `/config/skills`…) — podwidoki folderu to `{base}/folders/…` */
@@ -58,6 +66,8 @@ export interface FolderViewProps<T> {
   renderTile: (item: T, ctx: { dnd: TileDnd; reload: () => Promise<void>; fail: (message: string) => void }) => ReactNode;
   /** odświeżanie listy co tyle ms, póki widok jest otwarty (np. stan słuchaczy) */
   refreshMs?: number;
+  /** przełączalne filtry w panelu „Filtry” (np. „tylko wymagające autoryzacji”); filtrują kafelki zasobów, nie foldery */
+  toggles?: ListToggle<T>[];
 }
 
 const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${id}` : base);
@@ -67,7 +77,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +87,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [scope, setScope] = useState<Scope>("all");
   const [sort, setSort] = useState<"name" | "updated">("name");
   const [letter, setLetter] = useState("");
+  const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
   const [viewId, setViewId] = useState("");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<ListState>(base);
@@ -120,7 +131,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     const folder = folderOf(i) ?? null;
     return folder && known.has(folder) ? folder : null;
   };
-  const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId));
+  const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
+  const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && toggleOn.every((t) => t.match(i)));
   const updatedOf = (i: T) => (i as { updated_at?: string }).updated_at ?? "";
   const subfoldersAll = searching ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
@@ -217,9 +229,12 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>
-          <FilterBar search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : [])]}>
+          <FilterBar search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : []), ...toggleOn.map((t) => t.label)]}>
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
             <Segmented label={t("sort.label")} value={sort} onChange={changed(setSort)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+            {(toggles ?? []).map((t) => (
+              <Switch key={t.id} label={t.label} checked={Boolean(toggleState[t.id])} onChange={(on) => { setToggleState((prev) => ({ ...prev, [t.id]: on })); setPage(1); }} />
+            ))}
           </FilterBar>
           <AlphaBar letters={letters} value={letter} onChange={changed(setLetter)} />
           <SavedViewsBar

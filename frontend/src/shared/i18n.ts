@@ -1914,6 +1914,7 @@ const PL: Record<string, string> = {
   "cred.delete_confirm": "Poświadczenie „{name}” zostanie trwale usunięte.",
   "cred.name": "Nazwa",
   "cred.kind": "Rodzaj",
+  "cred.filter.needs_auth": "Pokaz tylko wymagające autoryzacji",
   "related.name": "Nazwa",
   "related.kind": "Rodzaj",
   "related.detail": "Szczegóły",

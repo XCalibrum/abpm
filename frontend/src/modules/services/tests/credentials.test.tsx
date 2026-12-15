@@ -89,6 +89,20 @@ describe("Poświadczenia", () => {
     expect(calls.filter((c) => c.path === "/credentials/c2/oauth/start").at(-1)?.body).toMatchObject({ client_id: "app-7" });
   });
 
+  it("filtr „Pokaz tylko wymagające autoryzacji” zostawia tylko poświadczenia bez sekretu", async () => {
+    const needsAuth = { ...JIRA, id: "c2", name: "Google Ads", kind: "oauth2_browser", meta: {}, has_secret: false, used_by: [] };
+    api([JIRA, needsAuth]);
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
+    expect(screen.getByText("Google Ads")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Filtry/ }));
+    await user.click(screen.getByRole("switch", { name: "Pokaz tylko wymagające autoryzacji" }));
+    expect(screen.queryByText("Jira produkcja")).not.toBeInTheDocument();
+    expect(screen.getByText("Google Ads")).toBeInTheDocument();
+    expect(screen.getByText("Wymaga autoryzacji")).toBeInTheDocument();
+  });
+
   it("pokazuje miejsca użycia na liście i w szczegółach", async () => {
     api([JIRA]);
     const user = userEvent.setup();

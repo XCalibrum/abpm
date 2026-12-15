@@ -1865,6 +1865,7 @@ export const EN: Record<string, string> = {
   "cred.delete_confirm": "Credential \"{name}\" will be permanently deleted.",
   "cred.name": "Name",
   "cred.kind": "Kind",
+  "cred.filter.needs_auth": "Show only those requiring authorization",
   "related.name": "Name",
   "related.kind": "Kind",
   "related.detail": "Details",

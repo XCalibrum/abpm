@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.37.0 — 2026-12-15
+- `FolderView`: opcjonalne `toggles` — przełączniki filtrów w panelu „Filtry” (np. „tylko wymagające autoryzacji”); aktywne filtry są podsumowane na przycisku.
+
 ## 0.36.0 — 2026-12-15
 - Komentarze elementu: `Page` i `FormPage` przyjmują `comments={{ kind, id }}` (ekran edycji istniejącego elementu). W nagłówku jest ikona z licznikiem, po kliknięciu po prawej wysuwa się kolumna z komentarzami (dodawanie, zmiana i usuwanie własnych, poszerzanie, edytor WYSIWYG `CommentEditor`). Stan otwarcia pamiętany, a stan nawigacji `showComments` (z kroku przewodnika) otwiera kolumnę.
 - `ExportLink` pyta w oknie, czy dołączyć komentarze do pliku.

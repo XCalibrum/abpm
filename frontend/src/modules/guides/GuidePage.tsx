@@ -35,7 +35,8 @@ const payload = (s: DraftStep) => ({
   ...(s.kind === "talk" ? { agent_id: s.agent_id, prompt: s.prompt } : {}),
 });
 
-const incomplete = (s: DraftStep) => !s.title.trim() || (s.kind !== "talk" && !s.menu) || (s.kind === "verify" && !s.item_id) || (s.kind === "talk" && !s.agent_id);
+/** Czego brakuje w kroku (klucz tekstu) albo `null`, gdy krok jest kompletny. */
+const gap = (s: DraftStep): string | null => (!s.title.trim() ? "guides.gap.title" : s.kind !== "talk" && !s.menu ? "guides.gap.menu" : s.kind === "verify" && !s.item_id ? "guides.gap.item" : s.kind === "talk" && !s.agent_id ? "guides.gap.agent" : null);
 
 function ReadOnlySteps({ guide }: { guide: Guide }) {
   const t = useT();
@@ -75,7 +76,10 @@ function Editor({ guide }: { guide: Guide | null }) {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const readOnly = guide ? !guide.can_edit : false;
-  const invalid = !name.trim() || steps.some(incomplete);
+  const firstGap = steps.map((s, i) => ({ i, key: gap(s) })).find((x) => x.key);
+  // powód wyłączonego „Zapisz”: pokazany pod nagłówkiem, żeby nie zgadywać
+  const reason = !name.trim() ? t("guides.gap.name") : firstGap?.key ? t("guides.gap.step", { n: firstGap.i + 1, what: t(firstGap.key) }) : null;
+  const invalid = reason !== null;
 
   useEffect(() => {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
@@ -150,6 +154,7 @@ function Editor({ guide }: { guide: Guide | null }) {
       }
     >
       {error && <Alert>{error}</Alert>}
+      {!readOnly && reason && <p role="status" className="text-sm text-muted">{t("guides.gap.save", { reason })}</p>}
       {readOnly && guide ? (
         <>
           {guide.description && <p className="text-sm text-muted">{guide.description}</p>}

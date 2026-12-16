@@ -4,6 +4,9 @@
 export const PUBFORM_PL: Record<string, string> = {
   "trigger.kind.form": "Formularz",
   "trigger.form.process": "Proces do uruchomienia",
+  "trigger.form.open_process": "Otwórz proces",
+  "trigger.form.sharing": "Udostępnianie",
+  "trigger.form.addresses": "Adresy",
   "trigger.form.mapping": "Parametry procesu",
   "trigger.form.mapping_hint": "Wybierz pole formularza, z którego pochodzi każdy parametr procesu. Gdy nic nie wybierzesz, parametr dostanie wartość z pola o tym samym kluczu, o ile takie jest.",
   "trigger.form.param_field": "Pole dla parametru: {name}",
@@ -46,6 +49,9 @@ export const PUBFORM_PL: Record<string, string> = {
 export const PUBFORM_EN: Record<string, string> = {
   "trigger.kind.form": "Form",
   "trigger.form.process": "Process to start",
+  "trigger.form.open_process": "Open process",
+  "trigger.form.sharing": "Sharing",
+  "trigger.form.addresses": "Addresses",
   "trigger.form.mapping": "Process parameters",
   "trigger.form.mapping_hint": "Choose the form field that supplies each process parameter. If you choose nothing, the parameter takes the value of the field with the same key, when there is one.",
   "trigger.form.param_field": "Field for parameter: {name}",

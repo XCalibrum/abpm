@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
-import { ChoiceField, InfoTip, InputField, PickerChoiceField, Segmented, type PickerSource } from "@/modules/design_system";
+import { Link } from "react-router-dom";
+import { Card, ChoiceField, InputField, PickerChoiceField, Segmented, type PickerSource } from "@/modules/design_system";
 import { allFields, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -72,32 +73,27 @@ function useProcessInputs(processId: string) {
   return state?.id === processId ? state : null;
 }
 
-/** Ustawienia wyzwalacza „Formularz”: proces do uruchomienia, mapowanie pól na jego parametry, logowanie, teksty. */
-export function FormTriggerFields({ value, onChange, error }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; error?: string }) {
+/** Proces, który uruchamia formularz (wyróżniony, z odnośnikiem), i mapowanie pól na jego parametry. `warning` mówi,
+ *  dlaczego zapisany proces teraz nie wystartuje. */
+export function FormTriggerProcess({ value, onChange, error, warning }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; error?: string; warning?: string }) {
   const t = useT();
   const process = useProcessInputs(value.process_id);
   const fields = allFields(value.form).filter(isInput);
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-4">
-      <Segmented<FormChannels>
-        label={t("trigger.form.channels")}
-        value={value.channels}
-        onChange={(channels) => set({ channels })}
-        options={[
-          { value: "both", label: t("trigger.form.channels.both") },
-          { value: "form", label: t("trigger.form.channels.form") },
-          { value: "api", label: t("trigger.form.channels.api") },
-        ]}
-      />
-      <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
-      {error && <p className="text-xs text-danger">{error}</p>}
+    <>
+      <div className="space-y-2 rounded-lg border-2 border-accent p-4">
+        <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
+        {process && (
+          <Link className="link inline-block text-sm" to={`/processes/${process.id}`}>
+            {t("trigger.form.open_process")}
+          </Link>
+        )}
+        {warning && <p className="text-sm text-warning">{warning}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
+      </div>
       {process && process.inputs.length > 0 && (
-        <fieldset className="space-y-2">
-          <legend className="flex items-center gap-1 text-sm text-muted">
-            {t("trigger.form.mapping")}
-            <InfoTip text={t("trigger.form.mapping_hint")} label={`${t("info.more")}: ${t("trigger.form.mapping")}`} />
-          </legend>
+        <Card title={t("trigger.form.mapping")} info={t("trigger.form.mapping_hint")} collapseKey="trigger.form.mapping">
           {process.inputs.map((param) => {
             const same = fields.find((f) => f.key === param.key)?.label;
             const choices = [{ value: "", label: same ? t("trigger.form.same_key", { name: same }) : t("trigger.form.not_filled") }, ...fields.map((f) => ({ value: f.key, label: f.label }))];
@@ -114,8 +110,28 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
               />
             );
           })}
-        </fieldset>
+        </Card>
       )}
+    </>
+  );
+}
+
+/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS i komunikat po wysłaniu. */
+export function FormTriggerFields({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
+  const t = useT();
+  const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
+  return (
+    <div className="space-y-4">
+      <Segmented<FormChannels>
+        label={t("trigger.form.channels")}
+        value={value.channels}
+        onChange={(channels) => set({ channels })}
+        options={[
+          { value: "both", label: t("trigger.form.channels.both") },
+          { value: "form", label: t("trigger.form.channels.form") },
+          { value: "api", label: t("trigger.form.channels.api") },
+        ]}
+      />
       {value.channels !== "api" && <Segmented<"open" | "login">
         label={t("trigger.form.access")}
         value={value.login_required ? "login" : "open"}

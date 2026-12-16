@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.23.0 — 2026-12-16
+- Ekran usługi „Formularz”: proces do uruchomienia w wyróżnionym polu z odnośnikiem i powodem, dla którego nie wystartuje. „Parametry procesu”, „Udostępnianie” i „Adresy” to zwijane karty. Bez listy „Procesy ze zdarzeniem”.
+
 ## 0.22.0 — 2026-12-16
 - API formularza można wołać ze skryptu na innej stronie (CORS): `config.origins` to lista stron (`schemat://host[:port]`, najwyżej 20). Tylko one dostają zgodę przeglądarki, także w odpowiedzi na `OPTIONS` i przy błędach pól. Most przepuszcza `OPTIONS` i nagłówki `Access-Control-*`, a ogólny CORS aplikacji nie dotyczy `/api/form-api` ani `/api/bridge/form-api`.
 

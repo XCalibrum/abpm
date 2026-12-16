@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.21.0 (2026-12-16)
+- `ServerGuard`: gdy API nie odpowiada (potwierdzone na `/api/health`), całą aplikację zasłania widok „Przerwa techniczna”. Znika sam po powrocie serwera. Adres i wpisane dane zostają, a ekran bez zmian użytkownika wczytuje się od nowa.
+
 ## 0.20.0 (2026-12-15)
 - `OceanBackdrop` dostaje prop `ships` (domyślnie `true`): `ships={false}` chowuje statki na horyzoncie — korzysta z tego strona hasła w module users. `OceanBackdrop` i `LoginOctopus` (z typem `OctoMood`) są teraz częścią publicznego API modułu (`index.ts`), więc inne moduły importują je bez deep importów.
 

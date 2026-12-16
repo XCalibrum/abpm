@@ -45,7 +45,7 @@ import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
 import { GuidesPage } from "@/modules/guides/GuidesPage";
-import { AppShell, AuthGate, Home, useAccess } from "@/modules/shell";
+import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
 import { GroupPage } from "@/modules/users/GroupPages";
@@ -68,6 +68,7 @@ function GuidesRoute() {
 
 export function App() {
   return (
+    <ServerGuard>
     <AuthGate>
       <ErrorBoundary>
       <Routes>
@@ -192,5 +193,6 @@ export function App() {
       </Routes>
       </ErrorBoundary>
     </AuthGate>
+    </ServerGuard>
   );
 }

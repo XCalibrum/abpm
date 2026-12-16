@@ -9,3 +9,4 @@ export { NAV_GROUPS, type NavGroup, type NavItem, type Requirement } from "./nav
 export { OceanBackdrop } from "./OceanBackdrop";
 export { readLoginShips, saveLoginShips } from "./loginShips";
 export { Home } from "./NoAccess";
+export { ServerGuard } from "./ServerGuard";

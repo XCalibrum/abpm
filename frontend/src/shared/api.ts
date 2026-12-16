@@ -29,6 +29,9 @@ export class ApiError extends Error {
 /** Zdarzenie okna: serwer odpowiedział 401 `auth.required` (brak albo koniec sesji). */
 export const UNAUTHORIZED_EVENT = "abpm:unauthorized";
 
+/** Zdarzenie okna: żądanie nie dotarło do naszego API (`detail.write` = próbowało coś zapisać). Słucha `ServerGuard`. */
+export const UNREACHABLE_EVENT = "abpm:unreachable";
+
 export interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -58,6 +61,11 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   }
 }
 
+function unreachable(status: number, method: string | undefined): ApiError {
+  window.dispatchEvent(new CustomEvent(UNREACHABLE_EVENT, { detail: { write: (method ?? "GET") !== "GET" } }));
+  return new ApiError(status, "network", "errors.network");
+}
+
 async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -72,15 +80,15 @@ async function request<T>(path: string, opts: RequestOptions): Promise<T> {
     res = await fetch(`/api${path}`, { method: opts.method ?? "GET", headers, body, signal: opts.signal });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
-    throw new ApiError(0, "network", "errors.network");
+    throw unreachable(0, opts.method);
   }
   if (res.status === 204) return undefined as T;
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     // brak JSON-a z błędem = nie odpowiada nasze API (np. proxy deweloperskie przy zatrzymanym serwerze)
-    if (data === null && (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504)) {
-      throw new ApiError(res.status, "network", "errors.network");
-    }
+    // `api_unavailable` to odpowiedź proxy węzłów (scripts/proxy.mjs), gdy żaden węzeł nie działa
+    const down = data === null ? res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504 : (data as { error?: { code?: string } }).error?.code === "api_unavailable";
+    if (down) throw unreachable(res.status, opts.method);
     const e = (data as { error?: Partial<ApiError> & { issues?: ApiIssue[] } } | null)?.error;
     // sesja wygasła albo jej brak: shell pokazuje logowanie (samo logowanie błędne zostaje błędem formularza)
     if (res.status === 401 && e?.code === "auth.required" && path !== "/auth/login") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));

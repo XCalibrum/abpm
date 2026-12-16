@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.38.0 — 2026-12-16
+- `PickerChoiceField`: opcjonalne `labelHidden` — etykieta tylko dla czytników, gdy pole siedzi w karcie o tym samym tytule (jak `RichTextField`).
+
 ## 0.37.0 — 2026-12-15
 - `FolderView`: opcjonalne `toggles` — przełączniki filtrów w panelu „Filtry” (np. „tylko wymagające autoryzacji”); aktywne filtry są podsumowane na przycisku.
 

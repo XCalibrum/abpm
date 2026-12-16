@@ -73,7 +73,7 @@ function useProcessInputs(processId: string) {
   return state?.id === processId ? state : null;
 }
 
-/** Proces, który uruchamia formularz (wyróżniony, z odnośnikiem), i mapowanie pól na jego parametry. `warning` mówi,
+/** Proces, który uruchamia formularz (osobna sekcja bez zwijania, z odnośnikiem), i mapowanie pól na jego parametry. `warning` mówi,
  *  dlaczego zapisany proces teraz nie wystartuje. */
 export function FormTriggerProcess({ value, onChange, error, warning }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; error?: string; warning?: string }) {
   const t = useT();
@@ -82,8 +82,8 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
     <>
-      <div className="space-y-2 rounded-lg border-2 border-accent p-4">
-        <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
+      <Card title={t("trigger.form.process")}>
+        <PickerChoiceField label={t("trigger.form.process")} labelHidden source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
         {process && (
           <Link className="link inline-block text-sm" to={`/processes/${process.id}`}>
             {t("trigger.form.open_process")}
@@ -91,7 +91,7 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
         )}
         {warning && <p className="text-sm text-warning">{warning}</p>}
         {error && <p className="text-xs text-danger">{error}</p>}
-      </div>
+      </Card>
       {process && process.inputs.length > 0 && (
         <Card title={t("trigger.form.mapping")} info={t("trigger.form.mapping_hint")} collapseKey="trigger.form.mapping">
           {process.inputs.map((param) => {

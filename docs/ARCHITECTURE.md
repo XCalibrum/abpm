@@ -47,7 +47,7 @@ Runtime publikuje globalny strumień metadanych uruchomień (`GET /api/live/stre
 ## Wyzwalacze z internetu
 
 `bridge/` to osobna, bezstanowa aplikacja przed XBPM w sieci wewnętrznej (np. w strefie DMZ). Przekazuje webhooki,
-SOAP i tokeny OAuth wyłącznie na `/api/bridge/…`, a tam XBPM wpuszcza tylko usługi wyzwalające z `config.external`.
+SOAP, tokeny OAuth i formularze (z własną stroną formularza) wyłącznie na `/api/bridge/…`, a tam XBPM wpuszcza tylko usługi wyzwalające z `config.external`.
 Uwierzytelnienie nadawcy sprawdza XBPM, most nie zna tokenów ani sekretów ([README](../bridge/README.md)).
 
 ## Mapa modułów

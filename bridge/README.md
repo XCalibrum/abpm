@@ -1,7 +1,7 @@
 # XBPM Bridge
 
 XBPM zwykle działa w sieci wewnętrznej, a usługi z chmury muszą jakoś wywołać jego webhooki. Bridge to mała,
-osobna aplikacja (samo API, bez interfejsu i bez bazy), którą wystawiasz na świat pod jednym adresem. Przekazuje
+osobna aplikacja (bez bazy, z interfejsem tylko dla publicznego formularza), którą wystawiasz na świat pod jednym adresem. Przekazuje
 wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z włączoną opcją „Dostępna z zewnątrz”.
 
 ## Co jest dostępne przez most
@@ -12,6 +12,9 @@ wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z wł�
 | `POST /api/soap/{token}` | odbiornik SOAP |
 | `POST /api/oauth/token` | token dla klientów OAuth usług dostępnych z zewnątrz |
 | `GET /api/oauth/jwks` | klucze publiczne tokenów |
+| `GET /public/form/{token}` | publiczna strona formularza (serwowana przez most, bez reszty aplikacji) |
+| `GET`, `POST /api/public-forms/{token}` | pola formularza i ich wysłanie |
+| `POST /api/form-api/{token}`, `GET …/openapi.json` | API formularza i jego opis OpenAPI |
 | `GET /health` | czy most żyje |
 
 Ścieżki są takie same jak w XBPM, więc u nadawcy zmienia się tylko host. Uwierzytelnienie działa jak bez mostu:

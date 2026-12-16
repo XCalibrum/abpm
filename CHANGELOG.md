@@ -10,6 +10,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
   serwuje jeden proces na jednym porcie (`ABPM_WEB_DIR`), bez Dockera i nginx. `ABPM_COOKIE_SECURE=false` pozwala
   na logowanie po HTTP w sieci wewnętrznej.
 
+- Wyzwalacz „Formularz” udostępnia też API (REST z opisem OpenAPI) i może być dostępny z internetu przez most.
 - Wyzwalacze z internetu: mała aplikacja `bridge/` (samo API) przekazuje webhooki, SOAP i tokeny OAuth do XBPM
   w sieci wewnętrznej. Przez most widać tylko usługi z włączoną opcją „Dostępna z zewnątrz”.
 

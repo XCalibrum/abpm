@@ -8,7 +8,11 @@ import { useT } from "@/shared/i18n";
 /** Pola, które człowiek może wypełnić na stronie publicznej (serwer odrzuca resztę). */
 export const PUBLIC_FIELDS: FieldType[] = ["text", "textarea", "number", "date", "boolean", "choice", "multi", "spacer", "info", "image"];
 
+/** Pod czym usługa jest wystawiona: strona z formularzem, API (REST z opisem OpenAPI) albo oba. */
+export type FormChannels = "form" | "api" | "both";
+
 export interface FormTriggerState {
+  channels: FormChannels;
   form: Form;
   process_id: string;
   mapping: Record<string, string>;
@@ -18,6 +22,8 @@ export interface FormTriggerState {
 }
 
 export const formState = (config?: Partial<FormTriggerState> | null): FormTriggerState => ({
+  // nowa usługa od razu ma oba, zapisana wcześniej bez wyboru to sam formularz
+  channels: config ? (config.channels ?? "form") : "both",
   form: config?.form ?? emptyForm(),
   process_id: config?.process_id ?? "",
   mapping: config?.mapping ?? {},
@@ -29,7 +35,7 @@ export const formState = (config?: Partial<FormTriggerState> | null): FormTrigge
 /** Konfiguracja do zapisu: mapowanie tylko dla pól, które nadal są w formularzu. */
 export function formConfig(state: FormTriggerState): FormTriggerState {
   const keys = new Set(allFields(state.form).filter(isInput).map((f) => f.key));
-  return { ...state, mapping: Object.fromEntries(Object.entries(state.mapping).filter(([, field]) => keys.has(field))) };
+  return { ...state, login_required: state.channels !== "api" && state.login_required, mapping: Object.fromEntries(Object.entries(state.mapping).filter(([, field]) => keys.has(field))) };
 }
 
 interface ProcessItem {
@@ -71,6 +77,16 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
     <div className="space-y-4">
+      <Segmented<FormChannels>
+        label={t("trigger.form.channels")}
+        value={value.channels}
+        onChange={(channels) => set({ channels })}
+        options={[
+          { value: "both", label: t("trigger.form.channels.both") },
+          { value: "form", label: t("trigger.form.channels.form") },
+          { value: "api", label: t("trigger.form.channels.api") },
+        ]}
+      />
       <PickerChoiceField label={t("trigger.form.process")} source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
       {error && <p className="text-xs text-danger">{error}</p>}
       {process && process.inputs.length > 0 && (
@@ -97,7 +113,7 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
           })}
         </fieldset>
       )}
-      <Segmented<"open" | "login">
+      {value.channels !== "api" && <Segmented<"open" | "login">
         label={t("trigger.form.access")}
         value={value.login_required ? "login" : "open"}
         onChange={(v) => set({ login_required: v === "login" })}
@@ -105,8 +121,8 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
           { value: "open", label: t("trigger.form.access.open") },
           { value: "login", label: t("trigger.form.access.login") },
         ]}
-      />
-      <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />
+      />}
+      {value.channels !== "api" && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>
   );
 }

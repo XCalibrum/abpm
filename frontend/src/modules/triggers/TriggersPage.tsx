@@ -9,7 +9,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
-import { formConfig, FormTriggerBuilder, FormTriggerFields, formState, type FormTriggerState } from "./FormTrigger";
+import { formConfig, FormTriggerBuilder, FormTriggerFields, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
@@ -247,6 +247,9 @@ export function TriggerFormPage() {
   const [external, setExternal] = useState(false);
   const bridge = useBridge();
   const outside = bridge.enabled && external;
+  const formApi = isForm(kind) && formTrigger.channels !== "form";
+  /** Autoryzację nadawcy wybiera się dla webhooka, SOAP i API formularza. */
+  const withAuth = hasAddress(kind) || formApi;
   const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
@@ -301,7 +304,7 @@ export function TriggerFormPage() {
   const submit = async () => {
     setBusy(true);
     try {
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? formConfig(formTrigger) : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         navigate(back, { replace: true });
@@ -309,7 +312,7 @@ export function TriggerFormPage() {
         const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
-        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external: outside } });
+        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external: outside, channels: formTrigger.channels } });
       }
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -436,10 +439,10 @@ export function TriggerFormPage() {
             </details>
           </>
         )}
-        {hasAddress(kind) && (
+        {withAuth && (
           <>
             <Segmented<AuthMode>
-              label={t("trigger.auth")}
+              label={t(formApi ? "trigger.form.api_auth" : "trigger.auth")}
               value={authMode}
               onChange={setAuthMode}
               options={[
@@ -463,17 +466,17 @@ export function TriggerFormPage() {
             )}
           </>
         )}
-        {hasAddress(kind) && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+        {withAuth && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
         {kind === "webhook" && (
           <AdvancedOnly>
             <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
           </AdvancedOnly>
         )}
-        {(hasAddress(kind) || isForm(kind)) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} form={isForm(kind)} external={outside} />}
+        {(hasAddress(kind) || isForm(kind)) && editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} form={isForm(kind)} channels={formTrigger.channels} external={outside} />}
         {!(editing && listens(kind)) && (
           <div className="flex flex-wrap gap-x-8 gap-y-2">
             <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
-            {hasAddress(kind) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+            {(hasAddress(kind) || isForm(kind)) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
           </div>
         )}
       </FormPage>
@@ -601,19 +604,35 @@ function AddressField({ label, url, action }: { label: string; url: string; acti
 }
 
 /** Adres w sieci wewnętrznej, a dla usługi dostępnej z zewnątrz także adres mostu. */
-function Addresses({ path, soap, form = false, external, publicBase, action }: { path: string; soap: boolean; form?: boolean; external: boolean; publicBase: string | null; action?: ReactNode }) {
+function Addresses({ path, soap, form = false, channels = "form", external, publicBase, action }: { path: string; soap: boolean; form?: boolean; channels?: FormChannels; external: boolean; publicBase: string | null; action?: ReactNode }) {
   const t = useT();
+  const apiPath = path.replace("/public/form/", "/api/form-api/");
+  const list = !form
+    ? [{ label: t(soap ? "trigger.soap_url" : "trigger.hook_url"), path }]
+    : [
+        ...(channels !== "api" ? [{ label: t("trigger.form.url"), path }] : []),
+        ...(channels !== "form"
+          ? [
+              { label: t("trigger.form.api_url"), path: apiPath },
+              { label: t("trigger.form.openapi_url"), path: `${apiPath}/openapi.json` },
+            ]
+          : []),
+      ];
   return (
     <>
-      <AddressField label={t(form ? "trigger.form.url" : soap ? "trigger.soap_url" : "trigger.hook_url")} url={`${window.location.origin}${path}`} action={action} />
-      {external && publicBase && <AddressField label={t("trigger.external.url")} url={`${publicBase}${path}`} />}
+      {list.map((a, i) => (
+        <AddressField key={a.path} label={a.label} url={`${window.location.origin}${a.path}`} action={i === 0 ? action : undefined} />
+      ))}
+      {external && publicBase && list.map((a) => <AddressField key={a.path} label={form ? `${a.label} (${t("trigger.external.tile")})` : t("trigger.external.url")} url={`${publicBase}${a.path}`} />)}
       {external && !publicBase && <p className="text-xs text-warning">{t("trigger.external.no_url")}</p>}
     </>
   );
 }
 
+const usageKey = (channels: FormChannels) => (channels === "form" ? "trigger.form.usage" : channels === "api" ? "trigger.form.api_usage" : "trigger.form.both_usage");
+
 /** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
-function WebhookToken({ serviceId, oauth, soap, form = false, external }: { serviceId: string; oauth: boolean; soap: boolean; form?: boolean; external: boolean }) {
+function WebhookToken({ serviceId, oauth, soap, form = false, channels, external }: { serviceId: string; oauth: boolean; soap: boolean; form?: boolean; channels: FormChannels; external: boolean }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [path, setPath] = useState<string | null | undefined>(undefined);
@@ -651,8 +670,8 @@ function WebhookToken({ serviceId, oauth, soap, form = false, external }: { serv
       {error && <p className="text-xs text-danger">{error}</p>}
       {path ? (
         <div className="flex flex-col gap-2">
-          <Addresses path={path} soap={soap} form={form} external={external} publicBase={publicBase} action={renew} />
-          <p className="text-xs text-muted">{t(form ? "trigger.form.usage" : soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
+          <Addresses path={path} soap={soap} form={form} channels={channels} external={external} publicBase={publicBase} action={renew} />
+          <p className="text-xs text-muted">{t(form ? usageKey(channels) : soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
         </div>
       ) : (
         path === null && (
@@ -671,11 +690,11 @@ function WebhookToken({ serviceId, oauth, soap, form = false, external }: { serv
 export function TriggerHookPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
-  const { state } = useLocation() as { state: { hookPath?: string; publicBase?: string | null; external?: boolean } | null };
-  const [stored, setStored] = useState<{ hook_path: string | null; public_base?: string | null; external?: boolean } | null>(null);
+  const { state } = useLocation() as { state: { hookPath?: string; publicBase?: string | null; external?: boolean; channels?: FormChannels } | null };
+  const [stored, setStored] = useState<{ hook_path: string | null; public_base?: string | null; external?: boolean; channels?: FormChannels } | null>(null);
   useEffect(() => {
     if (state?.hookPath) return;
-    api<{ hook_path: string | null; public_base?: string | null; external?: boolean }>(`/trigger-services/${serviceId}/token`).then(
+    api<{ hook_path: string | null; public_base?: string | null; external?: boolean; channels?: FormChannels }>(`/trigger-services/${serviceId}/token`).then(
       (r) => setStored(r),
       () => setStored(null),
     );
@@ -686,13 +705,14 @@ export function TriggerHookPage() {
   const bridge = useBridge();
   const external = Boolean(state?.hookPath ? state.external : stored?.external && bridge.enabled);
   const publicBase = (state?.hookPath ? state.publicBase : stored?.public_base) ?? null;
+  const channels = (state?.hookPath ? state.channels : stored?.channels) ?? "form";
   return (
     <Page title={t(form ? "trigger.form.title" : soap ? "trigger.soap_title" : "trigger.hook_title")} crumbs={[{ label: t("nav.triggers"), to: BASE }]} actions={<LinkButton to={`${BASE}/${serviceId}`}>{t("trigger.hook_done")}</LinkButton>}>
       {path ? (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <p className="text-sm">{t("trigger.hook_once")}</p>
-          <Addresses path={path} soap={soap} form={form} external={external} publicBase={publicBase} />
-          <p className="text-xs text-muted">{t(form ? "trigger.form.usage" : soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
+          <Addresses path={path} soap={soap} form={form} channels={channels} external={external} publicBase={publicBase} />
+          <p className="text-xs text-muted">{t(form ? usageKey(channels) : soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
         </div>
       ) : (
         <Alert>{t("trigger.hook_gone")}</Alert>

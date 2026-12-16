@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from http.cookiejar import DefaultCookiePolicy
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -34,6 +35,9 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/soap/{token}", ("POST",)),
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
+    ("/api/public-forms/{token}", ("GET", "POST")),
+    ("/api/form-api/{token}", ("POST",)),
+    ("/api/form-api/{token}/openapi.json", ("GET",)),
 )
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{1,200}")
 #: nagłówki, które nie przechodzą dalej: dotyczą jednego połączenia, niosą sesję przeglądarki albo udają
@@ -59,6 +63,23 @@ _DROP_REQUEST = frozenset(
 )
 _KEEP_RESPONSE = ("content-type", "www-authenticate", "retry-after", "cache-control")
 _SAFE_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+
+
+_STATIC = Path(__file__).parent / "static"
+_ASSETS = {
+    name: ((_STATIC / name).read_bytes(), media)
+    for name, media in (
+        ("form.html", "text/html"),
+        ("form.js", "text/javascript"),
+        ("form.css", "text/css"),
+    )
+}
+#: strona formularza ładuje tylko własne pliki, a adres z tokenem nie wycieka w ``Referer``
+_PAGE_HEADERS = {
+    **_SAFE_HEADERS,
+    "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "Referrer-Policy": "no-referrer",
+}
 
 
 @dataclass(frozen=True)
@@ -198,7 +219,7 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
             url = url.copy_with(query=query)
         client: httpx.AsyncClient = request.app.state.client
         # w logu bez tokena: adres webhooka jest sekretem
-        shown = request.scope["path"].rsplit("/", 1)[0] + "/***" if token else request.scope["path"]
+        shown = request.scope["path"].replace(token, "***") if token else request.scope["path"]
         try:
             upstream = await client.request(
                 request.method, url, headers=_forward_headers(request), content=body
@@ -223,6 +244,20 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
     async def health(_: Request) -> Response:
         return JSONResponse({"ok": True}, headers=_SAFE_HEADERS)
 
+    async def form_page(request: Request) -> Response:
+        # sama strona, bez danych: definicję pól pobiera z /api/public-forms/{token}
+        if not _TOKEN.fullmatch(request.path_params["token"]):
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        name = request.path_params.get("asset", "form.html")
+        body, media = _ASSETS[name]
+        return Response(body, media_type=media, headers=_PAGE_HEADERS)
+
+    async def asset(request: Request) -> Response:
+        found = _ASSETS.get(request.path_params["asset"])
+        if found is None:
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        return Response(found[0], media_type=found[1], headers=_PAGE_HEADERS)
+
     async def http_error(_: Request, exc: Exception) -> Response:
         status = exc.status_code if isinstance(exc, HTTPException) else 500
         if status == 405:
@@ -232,6 +267,8 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
     return Starlette(
         routes=[
             Route("/health", health, methods=["GET"]),
+            Route("/public/form/{token}", form_page, methods=["GET"]),
+            Route("/public/assets/{asset}", asset, methods=["GET"]),
             *(Route(path, forward, methods=list(methods)) for path, methods in ROUTES),
         ],
         exception_handlers={HTTPException: http_error},

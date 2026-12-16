@@ -1,0 +1,20 @@
+:root { color-scheme: light dark; --bg: #f5f6f8; --card: #fff; --text: #1a1d21; --muted: #5d6673; --line: #c9ced6; --accent: #1f5fbf; --on-accent: #fff; --danger: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14161a; --card: #1d2025; --text: #e8eaed; --muted: #a2abb8; --line: #3a404a; --accent: #8ab4f8; --on-accent: #10233f; --danger: #f2a59f; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; }
+h1 { font-size: 1.25rem; margin: 0 0 1rem; }
+h2 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
+.grid { display: grid; gap: .9rem; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
+@media (max-width: 36rem) { .grid { grid-template-columns: 1fr; } }
+.field { display: flex; flex-direction: column; gap: .25rem; min-width: 0; border: 0; margin: 0; padding: 0; }
+.field > label, legend { color: var(--muted); font-size: .9rem; padding: 0; }
+input:not([type="checkbox"]):not([type="radio"]), textarea, select { width: 100%; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+textarea { min-height: 6rem; resize: vertical; }
+.check { display: flex; gap: .5rem; align-items: center; }
+.info { white-space: pre-wrap; margin: 0; }
+.help { color: var(--muted); font-size: .8rem; }
+.error { color: var(--danger); font-size: .85rem; }
+button { margin-top: 1.25rem; padding: .55rem 1.2rem; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }

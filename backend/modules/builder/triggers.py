@@ -211,7 +211,14 @@ def trigger_tools(
                         "type": "array",
                         "items": {
                             "type": "string",
-                            "enum": ["pending", "done", "failed", "unmatched", "rejected", "verified"],
+                            "enum": [
+                                "pending",
+                                "done",
+                                "failed",
+                                "unmatched",
+                                "rejected",
+                                "verified",
+                            ],
                         },
                     },
                     "limit": {"type": "integer", "minimum": 1, "maximum": 100},
@@ -278,7 +285,10 @@ def trigger_tools(
                 "config {form: {sections: [{title, fields: [{label, type text, textarea, number, date, boolean, "
                 "choice, multi, spacer, info albo image (zob. schemat form), required, options}]}]}, process_id, mapping {klucz_parametru_procesu: "
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
-                "login_required, intro, done_message}."
+                "login_required, intro, done_message, channels form (tylko strona), api (tylko REST) albo both (oba, "
+                "zwykle najlepszy wybór dla nowej usługi), auth jak w webhooku dla API (token albo OAuth, przy logowaniu na "
+                "stronie i channels both wymagany OAuth)}. API: POST /api/form-api/{token} z obiektem JSON {klucz_pola: "
+                "wartość}, opis OpenAPI pod /api/form-api/{token}/openapi.json."
             ),
             input_schema={
                 "type": "object",
@@ -319,7 +329,7 @@ def trigger_tools(
         "builder_set_trigger_external": mcp_gateway.BuiltinTool(
             name="builder_set_trigger_external",
             description=(
-                "Dostępność webhooka lub odbiornika SOAP z zewnątrz, czyli z internetu przez most XBPM "
+                "Dostępność webhooka, odbiornika SOAP albo formularza (strona i API) z zewnątrz, czyli z internetu przez most XBPM "
                 "(external true albo false). Włączaj tylko na wyraźną prośbę człowieka, np. gdy zdarzenia wysyła "
                 "usługa w chmurze."
             ),

@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.core.errors import DomainError
 from modules.forms import Form
 from modules.processes import ProcessSpec
+from modules.triggers.oauth import clean_auth
 
 #: pola, które człowiek może wypełnić na stronie publicznej (bez tabel, obiektów, wyników i źródeł z procesu)
 FIELD_TYPES = frozenset(
@@ -18,6 +19,44 @@ FIELD_TYPES = frozenset(
 )
 MAX_DONE = 500
 MAX_INTRO = 2000
+#: pod czym usługa jest wystawiona: strona z formularzem, API (REST z opisem OpenAPI) albo oba
+CHANNELS = ("form", "api", "both")
+
+
+def has_page(config: dict[str, Any]) -> bool:
+    return str(config.get("channels", "form")) != "api"
+
+
+def has_api(config: dict[str, Any]) -> bool:
+    return str(config.get("channels", "form")) != "form"
+
+
+def _access(config: dict[str, Any]) -> dict[str, Any]:
+    """Kanały, logowanie na stronie, autoryzacja API i dostępność z zewnątrz (sprzeczne ustawienia = błąd)."""
+    channels = str(config.get("channels") or "form")
+    if channels not in CHANNELS:
+        raise DomainError(
+            "triggers.form_channels", "Wybierz formularz, API albo oba.", status_code=422
+        )
+    login = channels != "api" and config.get("login_required") is True
+    auth = clean_auth(config.get("auth") if channels != "form" else None)
+    if login and channels == "both" and auth["mode"] == "token":
+        raise DomainError(
+            "triggers.form_access",
+            "Formularz wymaga logowania, więc API z samym adresem by to omijało. Wybierz dla API autoryzację OAuth.",
+            status_code=422,
+        )
+    external = config.get("external") is True
+    if external and login:
+        raise DomainError(
+            "triggers.form_access",
+            "Formularz z logowaniem działa tylko w sieci wewnętrznej. Wyłącz logowanie albo dostęp z zewnątrz.",
+            status_code=422,
+        )
+    out: dict[str, Any] = {"channels": channels, "login_required": login, "auth": auth}
+    if external:
+        out["external"] = True
+    return out
 
 
 def _form(raw: Any) -> Form:
@@ -68,7 +107,7 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
         "form": form.model_dump(exclude_defaults=False),
         "process_id": process_id,
         "mapping": mapping,
-        "login_required": config.get("login_required") is True,
+        **_access(config),
         "intro": str(config.get("intro") or "").strip()[:MAX_INTRO],
         "done_message": str(config.get("done_message") or "").strip()[:MAX_DONE],
     }

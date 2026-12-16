@@ -30,7 +30,7 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import current_user, require, resource_guard
-from modules.triggers import formtrigger, inbound, oauth_server, service, soap
+from modules.triggers import formapi, formtrigger, inbound, oauth_server, service, soap
 from modules.triggers.models import TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
 
@@ -395,6 +395,7 @@ async def show_token(
         "hook_path": _hook_path(token, svc.kind) if token else None,
         "public_base": await _public_base(request, s),
         "external": svc.config.get("external") is True,
+        "channels": svc.config.get("channels", "form"),
     }
 
 
@@ -655,8 +656,12 @@ async def verify_webhook(
     challenge = query.get(verify["challenge_param"])
     if challenge is None:
         raise DomainError("triggers.no_challenge", "Brak parametru do odesłania.", status_code=400)
-    if _reject_log.allow(svc.id):  # ten sam limit co dla odrzuconych, żeby odpytywanie nie zapchało bazy
-        shown = {k: v[:200] for k, v in query.items() if k != verify.get("token_param")}  # bez tokenu
+    if _reject_log.allow(
+        svc.id
+    ):  # ten sam limit co dla odrzuconych, żeby odpytywanie nie zapchało bazy
+        shown = {
+            k: v[:200] for k, v in query.items() if k != verify.get("token_param")
+        }  # bez tokenu
         await get_container(request).triggers.record_verified(svc.id, shown, request.method)
     return PlainTextResponse(challenge[:2000], headers={"X-Content-Type-Options": "nosniff"})
 
@@ -792,6 +797,20 @@ async def _public_form(request: Request, s: AsyncSession, token: str) -> Trigger
     return svc
 
 
+async def _public_form_page(request: Request, s: AsyncSession, token: str) -> TriggerService:
+    svc = await _public_form(request, s, token)
+    if not formtrigger.has_page(svc.config):
+        raise NotFound("formularz", "-")
+    return svc
+
+
+async def _public_form_api(request: Request, s: AsyncSession, token: str) -> TriggerService:
+    svc = await _public_form(request, s, token)
+    if not formtrigger.has_api(svc.config):
+        raise NotFound("formularz", "-")
+    return svc
+
+
 async def _form_user(request: Request, s: AsyncSession, svc: TriggerService) -> Principal | None:
     """Formularz z logowaniem wymaga sesji (``None`` = brak sesji). Bez logowania nikt nie jest identyfikowany."""
     if svc.config.get("login_required") is not True:
@@ -810,7 +829,7 @@ async def get_public_form(
 ) -> dict[str, Any]:
     """Definicja formularza dla osoby, która go wypełnia. Bez sesji, gdy formularz wymaga logowania, odpowiedź ma tylko
     nazwę i ``needs_login``."""
-    svc = await _public_form(request, s, token)
+    svc = await _public_form_page(request, s, token)
     login = svc.config.get("login_required") is True
     if login and await _form_user(request, s, svc) is None:
         return {"name": svc.name, "login_required": True, "needs_login": True}
@@ -826,7 +845,7 @@ async def submit_public_form(
 ) -> dict[str, Any]:
     """Zatwierdzenie formularza: odpowiedź jest sprawdzana jak w zadaniu manualnym, zapisana jako zdarzenie i uruchamia
     proces w tle. Zły format = 422 z listą pól."""
-    svc = await _public_form(request, s, token)
+    svc = await _public_form_page(request, s, token)
     who = request.client.host if request.client else "?"
     if not _form_limiter.allow(f"{svc.id}:{who}"):
         await _rejected(request, svc.id, "Zbyt wiele wypełnień formularza z jednego adresu.")
@@ -850,6 +869,56 @@ async def submit_public_form(
     await s.close()
     event_id, fresh = await get_container(request).triggers.receive(
         svc_id, payload, key and f"form:{key}"[:200], request.method
+    )
+    return {"event_id": event_id, "duplicate": not fresh}
+
+
+@public.get("/form-api/{token}/openapi.json")
+async def form_openapi(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Opis OpenAPI formularza z włączonym API: pola, ich typy i sposób autoryzacji."""
+    svc = await _public_form_api(request, s, token)
+    return formapi.openapi(svc.name, token, svc.config)
+
+
+@public.post("/form-api/{token}", status_code=202)
+async def submit_form_api(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """API formularza: body to obiekt JSON z polami (klucz pola → wartość). Sprawdzane jak na stronie, uruchamia ten
+    sam proces. ``Idempotency-Key`` chroni przed podwójnym wysłaniem."""
+    body = await request.body()
+    svc = await _public_form_api(request, s, token)
+    if len(body) > service.MAX_PAYLOAD:
+        await _rejected(request, svc.id, f"Zbyt duży ładunek ({len(body)} B).")
+        raise DomainError("triggers.too_large", "Zbyt duży ładunek.", status_code=413)
+    if not _limiter.allow(svc.id):
+        await _rejected(request, svc.id, "Zbyt wiele zdarzeń na minutę (limit 300).")
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    try:
+        await _authorize(request, s, svc)
+    except DomainError:
+        await _rejected(request, svc.id, "Brak autoryzacji (Bearer).")
+        raise
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        raise DomainError(
+            "forms.invalid", "Body musi być obiektem JSON z polami formularza.", status_code=422
+        )
+    values, issues = forms.validate_values(forms.Form.model_validate(svc.config["form"]), data)
+    if issues:
+        raise DomainError(
+            "forms.invalid", "Formularz zawiera błędy.", issues=issues, status_code=422
+        )
+    key = (request.headers.get("idempotency-key") or "").strip()
+    svc_id = svc.id
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        svc_id, values, f"api:{key}"[:200] if key else None, request.method
     )
     return {"event_id": event_id, "duplicate": not fresh}
 

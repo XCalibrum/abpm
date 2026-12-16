@@ -134,13 +134,15 @@ async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> Trigge
 async def set_external(s: AsyncSession, service_id: str, external: bool) -> TriggerService:
     """Dostępność z zewnątrz przez most (aplikacja ``bridge``). Tylko rodzaje z adresem HTTP."""
     svc = await get(s, service_id)
-    if svc.kind not in TOKEN_KINDS or svc.kind == "form":
+    if svc.kind not in TOKEN_KINDS:
         raise DomainError(
             "triggers.kind",
-            "Z zewnątrz mogą być dostępne tylko webhook i odbiornik SOAP.",
+            "Z zewnątrz mogą być dostępne tylko webhook, odbiornik SOAP i formularz.",
             status_code=422,
         )
     rest = {k: v for k, v in svc.config.items() if k != "external"}
+    if svc.kind == "form":
+        formtrigger.clean({**rest, "external": external})  # logowanie wyklucza dostęp z zewnątrz
     svc.config = {**rest, "external": True} if external else rest
     await s.flush()
     return svc
@@ -548,7 +550,10 @@ async def delete_service(s: AsyncSession, service_id: str) -> None:
 async def last_payload(s: AsyncSession, service_id: str) -> dict[str, Any] | None:
     event = await s.scalar(
         select(TriggerEvent)
-        .where(TriggerEvent.service_id == service_id, TriggerEvent.status.notin_(("rejected", "verified")))
+        .where(
+            TriggerEvent.service_id == service_id,
+            TriggerEvent.status.notin_(("rejected", "verified")),
+        )
         .order_by(TriggerEvent.received_at.desc(), TriggerEvent.id.desc())
         .limit(1)
     )
@@ -1289,7 +1294,9 @@ class Triggers:
             )
             await s.commit()
 
-    async def record_verified(self, svc_id: str, params: dict[str, Any], method: str = "GET") -> None:
+    async def record_verified(
+        self, svc_id: str, params: dict[str, Any], method: str = "GET"
+    ) -> None:
         """Udane potwierdzenie adresu (GET od dostawcy) zostaje w dzienniku jako zdarzenie „potwierdzone”.
         Proces z niego nie startuje, a jego treść nie służy za próbkę danych."""
         async with self.sessionmaker() as s:

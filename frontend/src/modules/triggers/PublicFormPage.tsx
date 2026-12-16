@@ -18,6 +18,9 @@ interface PublicForm {
   needs_login: boolean;
 }
 
+// ``crypto.randomUUID`` działa tylko przez HTTPS, a XBPM w sieci wewnętrznej bywa pod zwykłym HTTP
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 type Load = { state: "loading" } | { state: "missing" } | { state: "ready"; def: PublicForm };
 
 /**
@@ -35,7 +38,7 @@ export function PublicFormPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   // to samo wysłanie ponowione (np. po błędzie sieci) nie uruchomi procesu drugi raz
-  const submission = useRef(crypto.randomUUID());
+  const submission = useRef(newId());
 
   const fetchForm = useCallback(() => {
     api<PublicForm>(`/public-forms/${token}`).then(
@@ -79,7 +82,7 @@ export function PublicFormPage() {
     }
   };
   const again = () => {
-    submission.current = crypto.randomUUID();
+    submission.current = newId();
     setValues(initialValues(form));
     setDone(false);
   };

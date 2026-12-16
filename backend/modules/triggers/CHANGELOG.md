@@ -1,5 +1,9 @@
 # CHANGELOG — A19 triggers
 
+## 0.21.0 — 2026-12-16
+- Formularz można udostępnić jako stronę, API albo oba (`config.channels`: `form`, `api`, `both`, bez wyboru `form`). `POST /api/form-api/{token}` przyjmuje obiekt JSON z polami (nagłówek `Idempotency-Key`), `GET …/openapi.json` opisuje je w OpenAPI 3.1. Autoryzacja API jak w webhooku (`config.auth`). Formularz z logowaniem i API wymaga OAuth.
+- Formularz może być dostępny z zewnątrz (`config.external`, tylko bez logowania na stronie). Most serwuje własną stronę `/public/form/{token}` i przekazuje `/api/public-forms` oraz `/api/form-api`.
+
 ## 0.20.0 — 2026-12-15
 - Rodzaj `form`: formularz z polami wystawiony pod `/public/form/{token}` (bez logowania albo z logowaniem, `config.login_required`). `GET/POST /api/public-forms/{token}`: odpowiedź jest sprawdzana jak w zadaniu manualnym, zapisana jako zdarzenie (idempotencja po `submission_id`) i uruchamia proces z `config.process_id`, a pola trafiają do parametrów wg `config.mapping` (bez mapowania pole o tym samym kluczu). Przebieg ma źródło `web_form`.
 

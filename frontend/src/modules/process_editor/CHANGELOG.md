@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.46.0 — 2026-12-16
+- Bloczek startowy: rodzaj „Z formularza” z odnośnikiem do nowej usługi wyzwalającej „Formularz”.
+
 ## 0.45.0 — 2026-12-15
 - Krok „Wywołaj usługę”: wybór usługi i operacji (okno z szukaniem), argumenty z definicji operacji (parametry i pola ciała, wymagane z gwiazdką) ze źródłem z procesu.
 

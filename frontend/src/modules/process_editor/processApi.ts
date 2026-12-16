@@ -136,7 +136,7 @@ export type ErrorHandling = "default" | "process" | "none";
 
 /** Zadanie manualne: dane obiektu do sprawdzenia i poprawy przez człowieka */
 /** Harmonogram to zwykłe zdarzenie. `object`: proces dla rekordu obiektu. */
-export type TriggerKind = "manual" | "event" | "object" | "process";
+export type TriggerKind = "manual" | "form" | "event" | "object" | "process";
 export interface Trigger {
   kind: TriggerKind;
   /** nazwa zdarzenia (`event`) */
@@ -146,7 +146,7 @@ export interface Trigger {
   /** wartości parametrów wejściowych przekazywane przy uruchomieniu ze zdarzenia */
   params?: Record<string, unknown>;
 }
-export const TRIGGER_KINDS: TriggerKind[] = ["manual", "event", "object", "process"];
+export const TRIGGER_KINDS: TriggerKind[] = ["manual", "form", "event", "object", "process"];
 export const triggerOf = (spec: ProcessSpec): Trigger => spec.trigger ?? { kind: "manual", event: "" };
 
 export interface PoolOut {

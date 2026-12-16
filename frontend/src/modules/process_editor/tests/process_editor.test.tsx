@@ -483,6 +483,16 @@ describe("Procesy", () => {
     expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ type: "record", object_id: "o1", label: "Klient" });
   });
 
+  it("start z formularza: podpowiedź z odnośnikiem do usługi i zapis rodzaju", async () => {
+    const calls = api();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/start" });
+    await user.click(await screen.findByRole("radio", { name: "Z formularza" }));
+    expect(screen.getByRole("link", { name: /Nowa usługa wyzwalająca/ })).toHaveAttribute("href", "/config/triggers/new?kind=form");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "form" }));
+  });
+
   it("bloczek startowy: klik otwiera ustawienia startu, bez osobnego harmonogramu (to zwykłe zdarzenie)", async () => {
     const calls = api();
     const user = userEvent.setup();

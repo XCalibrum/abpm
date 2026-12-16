@@ -219,7 +219,7 @@ export function TriggerFormPage() {
   const [params] = useSearchParams();
   const editing = serviceId !== "new";
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<TriggerKind>(params.get("kind") === "schedule" ? "schedule" : "webhook");
+  const [kind, setKind] = useState<TriggerKind>((["schedule", "form"] as const).find((k) => k === params.get("kind")) ?? "webhook");
   const [cron, setCron] = useState("0 8 * * 1-5");
   const [eventName, setEventName] = useState("");
   const [enabled, setEnabled] = useState(true);

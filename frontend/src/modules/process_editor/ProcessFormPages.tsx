@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { PenLine, Workflow, Zap } from "lucide-react";
 import {
   Alert,
@@ -454,6 +454,14 @@ function TriggerFields({
       </div>
       {trigger.kind === "manual" && (
         <p className="text-sm text-muted">{t("process.trigger.manual_hint")}</p>
+      )}
+      {trigger.kind === "form" && (
+        <div className="space-y-1">
+          <p className="text-sm text-muted">{t("process.trigger.form_hint")}</p>
+          <Link className="text-sm link" to="/config/triggers/new?kind=form">
+            {t("process.trigger.form_new")}
+          </Link>
+        </div>
       )}
       {trigger.kind === "object" && (
         <div className="space-y-3">

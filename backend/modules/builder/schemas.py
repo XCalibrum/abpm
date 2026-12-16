@@ -298,10 +298,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obsluga_bledow": "error_handling: default (proces z Ustawień, domyślnie), process (wtedy error_process_id: id "
         "innego, opublikowanego procesu) albo none (po błędzie nic się nie uruchamia). Proces obsługi dostaje parametry "
         "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
-        "harmonogram": "Start procesu to trigger.kind manual, event, object albo process. Harmonogram to zwykłe "
+        "harmonogram": "Start procesu to trigger.kind manual, form, event, object albo process. Harmonogram to zwykłe "
         "zdarzenie: utwórz usługę builder_create_trigger z kind schedule (event_name i config {cron}), a w procesie "
         "ustaw trigger.kind = event i trigger.event = event_name tej usługi. Stałe wartości parametrów leżą w "
         "trigger.params.",
+        "start_z_formularza": "Proces uruchamiany usługą wyzwalającą kind form dostaje trigger {kind: form}. Sam "
+        "formularz i wskazanie procesu (config.process_id) leżą w usłudze.",
         "start_z_obiektu": "Proces dla rekordu obiektu: trigger {kind: object, object_id}. Parametr z rekordem (inputs, "
         "type record) dodaje się sam. Przy starcie i w kroku subprocess parametr record przyjmuje id rekordu albo "
         "pola nowego rekordu (obiekt {klucz_pola: wartość}, co najmniej wymagane), wtedy rekord powstaje przy starcie. "

@@ -1,7 +1,7 @@
 {
   "id": "F06",
   "name": "process_editor",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/editor/canvas (layout.ts, PoolNode, BlockNode, WiresNode, canvas.css, pointerDnd.ts, DragLayer, tests/flow-polyfills) — @xyflow/react do przesuwania i powiększania",
   "provides": [

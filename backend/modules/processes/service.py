@@ -553,7 +553,7 @@ async def accepting_record(
         if process.id not in visible:
             continue
         spec = ProcessSpec.model_validate(raw)
-        if spec.trigger.kind not in ("manual", "event", "object"):
+        if spec.trigger.kind not in ("manual", "form", "event", "object"):
             continue
         fields = spec.inputs.input_fields()
         target = next((f for f in fields if f.type == "record" and f.object_id == object_id), None)

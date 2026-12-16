@@ -37,8 +37,9 @@ StepKind = Literal[
 ]
 EdgeKind = Literal["next", "rework", "error"]
 #: ``process``: proces pomocniczy, uruchamia go tylko inny proces (krok „Uruchom proces”),
+#: ``form``: proces wypełniany z formularza (usługa wyzwalająca „Formularz”), poza tym jak ``manual``,
 #: ``object``: proces dla rekordu obiektu (parametr „Rekord obiektu”). Harmonogram to zwykłe zdarzenie.
-TriggerKind = Literal["manual", "event", "object", "process"]
+TriggerKind = Literal["manual", "form", "event", "object", "process"]
 #: przedrostek wartości parametru podprocesu, którą buduje AI według opisu (``ask:opis``)
 ASK_PREFIX = "ask:"
 #: obsługa błędu przebiegu: ustawienie systemowe, własny proces albo nic
@@ -322,7 +323,7 @@ class Edge(_Strict):
 
 class Trigger(_Strict):
     """Bloczek startowy: co uruchamia proces. ``manual`` człowiek z czatu (po rozmowie), ``event`` zdarzenie
-    o nazwie ``event`` (też z harmonogramu), ``object`` rekord obiektu ``object_id``, ``process`` tylko inny
+    o nazwie ``event`` (też z harmonogramu), ``form`` formularz z usługi wyzwalającej, ``object`` rekord obiektu ``object_id``, ``process`` tylko inny
     proces. Kompletność (nazwa zdarzenia, obiekt) sprawdza ``validation.py``."""
 
     kind: TriggerKind = "manual"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX, ShieldCheck, Wrench } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, EmptyState, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
@@ -8,7 +8,7 @@ import { useT } from "@/shared/i18n";
 
 const BASE = "/config/triggers";
 
-export type TriggerEventStatus = "pending" | "done" | "failed" | "unmatched" | "rejected" | "verified";
+export type TriggerEventStatus = "pending" | "done" | "failed" | "unmatched" | "rejected" | "repair" | "verified";
 export interface TriggerEvent {
   id: string;
   status: TriggerEventStatus;
@@ -36,15 +36,16 @@ export const STATUS_LOOK: Record<TriggerEventStatus, { icon: typeof Hourglass; t
   failed: { icon: AlertTriangle, tone: "text-danger" },
   unmatched: { icon: SearchX, tone: "text-warning" },
   rejected: { icon: Ban, tone: "text-danger" },
+  repair: { icon: Wrench, tone: "text-warning" },
   verified: { icon: ShieldCheck, tone: "text-success" },
 };
 const REPLAYABLE: TriggerEventStatus[] = ["failed", "unmatched"];
 
 export const formatTime = (iso: string) => new Date(iso).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "medium" });
 
-type Filter = "all" | "done" | "failed" | "unmatched" | "rejected" | "pending" | "verified";
-const FILTER_STATUS: Record<Filter, string> = { all: "", done: "done", failed: "failed", unmatched: "unmatched", rejected: "rejected", pending: "pending", verified: "verified" };
-const FILTERS: Filter[] = ["all", "done", "failed", "unmatched", "rejected", "pending", "verified"];
+type Filter = "all" | "done" | "failed" | "unmatched" | "rejected" | "repair" | "pending" | "verified";
+const FILTER_STATUS: Record<Filter, string> = { all: "", done: "done", failed: "failed", unmatched: "unmatched", rejected: "rejected", repair: "repair", pending: "pending", verified: "verified" };
+const FILTERS: Filter[] = ["all", "done", "failed", "unmatched", "rejected", "repair", "pending", "verified"];
 /** Dziennik odświeża się sam: konsument zapisuje zdarzenia na innym węźle, więc to odpytywanie, nie strumień. */
 export const EVENTS_REFRESH_MS = 3000;
 
@@ -143,7 +144,7 @@ function EventRow({ e, serviceId, onReplayed, schedule = false }: { e: TriggerEv
           </Button>
         )}
       </div>
-      {e.error && <p className={`text-xs ${e.status === "unmatched" ? "text-warning" : "text-danger"}`}>{e.error}</p>}
+      {e.error && <p className={`text-xs ${e.status === "unmatched" || e.status === "repair" ? "text-warning" : "text-danger"}`}>{e.error}</p>}
       {error && <p className="text-xs text-danger">{error}</p>}
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex max-w-full items-center gap-1 text-left text-xs text-muted hover:text-text">
         {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}

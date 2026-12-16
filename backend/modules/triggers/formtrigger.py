@@ -4,6 +4,7 @@ którego zatwierdzenie uruchamia wskazany proces. Pola formularza mapują się n
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from pydantic import ValidationError
@@ -31,6 +32,51 @@ def has_api(config: dict[str, Any]) -> bool:
     return str(config.get("channels", "form")) != "form"
 
 
+#: najwięcej stron, z których przeglądarka może wołać API formularza
+MAX_ORIGINS = 20
+_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:\d{1,5})?")
+
+
+def _origins(raw: Any) -> list[str]:
+    """Strony (``schemat://host[:port]``), których skrypty w przeglądarce mogą wysyłać do API formularza (CORS)."""
+    items = (
+        re.split(r"[\s,]+", raw) if isinstance(raw, str) else raw if isinstance(raw, list) else []
+    )
+    out: list[str] = []
+    for item in items:
+        origin = str(item).strip().rstrip("/").lower()
+        if not origin:
+            continue
+        if not _ORIGIN.fullmatch(origin):
+            raise DomainError(
+                "triggers.form_origins",
+                f"„{origin}” nie jest adresem strony. Wpisz np. https://portal.firma.pl, bez ścieżki.",
+                status_code=422,
+            )
+        if origin not in out:
+            out.append(origin)
+    if len(out) > MAX_ORIGINS:
+        raise DomainError(
+            "triggers.form_origins",
+            f"Najwyżej {MAX_ORIGINS} stron z dostępem z przeglądarki.",
+            status_code=422,
+        )
+    return out
+
+
+def cors_headers(config: dict[str, Any], origin: str | None) -> dict[str, str]:
+    """Nagłówki CORS dla strony z listy usługi. Inna strona dostaje pustą odpowiedź, więc przeglądarka ją blokuje."""
+    if not origin or not has_api(config) or origin.lower() not in config.get("origins", []):
+        return {}
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "POST, GET",
+        "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, Authorization",
+        "Access-Control-Max-Age": "600",
+        "Vary": "Origin",
+    }
+
+
 def _access(config: dict[str, Any]) -> dict[str, Any]:
     """Kanały, logowanie na stronie, autoryzacja API i dostępność z zewnątrz (sprzeczne ustawienia = błąd)."""
     channels = str(config.get("channels") or "form")
@@ -54,6 +100,9 @@ def _access(config: dict[str, Any]) -> dict[str, Any]:
             status_code=422,
         )
     out: dict[str, Any] = {"channels": channels, "login_required": login, "auth": auth}
+    origins = _origins(config.get("origins")) if channels != "form" else []
+    if origins:
+        out["origins"] = origins
     if external:
         out["external"] = True
     return out

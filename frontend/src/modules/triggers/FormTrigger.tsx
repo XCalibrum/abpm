@@ -17,17 +17,20 @@ export interface FormTriggerState {
   process_id: string;
   mapping: Record<string, string>;
   login_required: boolean;
+  /** strony (schemat://host), których skrypty mogą wołać API formularza z przeglądarki (CORS) */
+  origins: string;
   intro: string;
   done_message: string;
 }
 
-export const formState = (config?: Partial<FormTriggerState> | null): FormTriggerState => ({
+export const formState = (config?: Partial<Omit<FormTriggerState, "origins">> & { origins?: string | string[] } | null): FormTriggerState => ({
   // nowa usługa od razu ma oba, zapisana wcześniej bez wyboru to sam formularz
   channels: config ? (config.channels ?? "form") : "both",
   form: config?.form ?? emptyForm(),
   process_id: config?.process_id ?? "",
   mapping: config?.mapping ?? {},
   login_required: config?.login_required ?? false,
+  origins: Array.isArray(config?.origins) ? config.origins.join(", ") : (config?.origins ?? ""),
   intro: config?.intro ?? "",
   done_message: config?.done_message ?? "",
 });
@@ -122,6 +125,9 @@ export function FormTriggerFields({ value, onChange, error }: { value: FormTrigg
           { value: "login", label: t("trigger.form.access.login") },
         ]}
       />}
+      {value.channels !== "form" && (
+        <InputField label={t("trigger.form.origins")} value={value.origins} onChange={(origins) => set({ origins })} placeholder="https://portal.firma.pl, https://sklep.firma.pl" />
+      )}
       {value.channels !== "api" && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>
   );

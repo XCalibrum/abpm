@@ -287,8 +287,11 @@ def trigger_tools(
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
                 "login_required, intro, done_message, channels form (tylko strona), api (tylko REST) albo both (oba, "
                 "zwykle najlepszy wybór dla nowej usługi), auth jak w webhooku dla API (token albo OAuth, przy logowaniu na "
-                "stronie i channels both wymagany OAuth)}. API: POST /api/form-api/{token} z obiektem JSON {klucz_pola: "
-                "wartość}, opis OpenAPI pod /api/form-api/{token}/openapi.json."
+                "stronie i channels both wymagany OAuth), origins: lista stron (https://portal.firma.pl, bez ścieżki), "
+                "których skrypty w przeglądarce mogą wołać API (CORS), np. gdy istniejący portal ma wysyłać swój "
+                "formularz do XBPM}. API: POST /api/form-api/{token} z obiektem JSON {klucz_pola: "
+                "wartość}, opis OpenAPI pod /api/form-api/{token}/openapi.json. Z external true to samo działa przez "
+                "most pod jego adresem publicznym."
             ),
             input_schema={
                 "type": "object",

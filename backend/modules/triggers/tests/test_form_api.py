@@ -109,3 +109,36 @@ async def test_bridge_reaches_only_external_form(client, container):
     assert (await client.get(page)).status_code == 200
     assert (await client.get(f"{api}/openapi.json")).status_code == 200
     assert (await client.post(api, json={"osoba": "Ewa"})).status_code == 202
+
+
+async def test_listed_page_may_call_the_api_from_a_browser(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    created = await _form(client, pid, channels="both")
+    bad = {**created["config"], "origins": "https://portal.przyklad.pl/zgloszenia"}
+    r = await client.put(
+        f"/api/trigger-services/{created['id']}", json={"name": "Z", "config": bad}
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "triggers.form_origins"
+    cfg = {**created["config"], "origins": "https://Portal.przyklad.pl/  http://localhost:5300"}
+    r = await client.put(
+        f"/api/trigger-services/{created['id']}", json={"name": "Z", "config": cfg}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["config"]["origins"] == ["https://portal.przyklad.pl", "http://localhost:5300"]
+    api = f"/api/form-api/{_token(created)}"
+    ask = {"Origin": "https://portal.przyklad.pl", "Access-Control-Request-Method": "POST"}
+    pre = await client.options(api, headers=ask)
+    assert pre.status_code == 204
+    assert pre.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
+    assert "Idempotency-Key" in pre.headers["access-control-allow-headers"]
+    other = await client.options(api, headers={**ask, "Origin": "https://obca.przyklad.pl"})
+    assert "access-control-allow-origin" not in other.headers
+    head = {"Origin": "https://portal.przyklad.pl"}
+    sent = await client.post(api, json={"osoba": "Ewa"}, headers=head)
+    assert sent.status_code == 202
+    assert sent.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
+    wrong = await client.post(api, json={"opis": "x"}, headers=head)
+    assert wrong.status_code == 422
+    assert wrong.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
+    spec = await client.get(f"{api}/openapi.json", headers=head)
+    assert spec.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"

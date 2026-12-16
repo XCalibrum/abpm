@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.22.0 — 2026-12-16
+- API formularza można wołać ze skryptu na innej stronie (CORS): `config.origins` to lista stron (`schemat://host[:port]`, najwyżej 20). Tylko one dostają zgodę przeglądarki, także w odpowiedzi na `OPTIONS` i przy błędach pól. Most przepuszcza `OPTIONS` i nagłówki `Access-Control-*`, a ogólny CORS aplikacji nie dotyczy `/api/form-api` ani `/api/bridge/form-api`.
+
 ## 0.21.0 — 2026-12-16
 - Formularz można udostępnić jako stronę, API albo oba (`config.channels`: `form`, `api`, `both`, bez wyboru `form`). `POST /api/form-api/{token}` przyjmuje obiekt JSON z polami (nagłówek `Idempotency-Key`), `GET …/openapi.json` opisuje je w OpenAPI 3.1. Autoryzacja API jak w webhooku (`config.auth`). Formularz z logowaniem i API wymaga OAuth.
 - Formularz może być dostępny z zewnątrz (`config.external`, tylko bez logowania na stronie). Most serwuje własną stronę `/public/form/{token}` i przekazuje `/api/public-forms` oraz `/api/form-api`.

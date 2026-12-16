@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
+import httpx
+
 from tests.test_bridge import Upstream, _call
 
 
@@ -24,3 +26,23 @@ async def test_form_calls_go_to_bridge_paths():
     ):
         assert (await _call(up, method, path)).status_code == 202
         assert up.seen[-1].url.path == path.replace("/api/", "/api/bridge/", 1)
+
+
+async def test_cors_of_form_api_comes_from_xbpm():
+    up = Upstream()
+    up.reply = httpx.Response(
+        204,
+        headers={
+            "Access-Control-Allow-Origin": "https://portal.przyklad.pl",
+            "Access-Control-Allow-Headers": "Content-Type, Idempotency-Key, Authorization",
+            "Vary": "Origin",
+        },
+    )
+    head = {"Origin": "https://portal.przyklad.pl", "Access-Control-Request-Method": "POST"}
+    r = await _call(up, "OPTIONS", "/api/form-api/abc", headers=head)
+    assert r.status_code == 204
+    assert r.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
+    assert r.headers["vary"] == "Origin"
+    sent = up.seen[-1]
+    assert sent.method == "OPTIONS" and sent.headers["origin"] == "https://portal.przyklad.pl"
+    assert (await _call(up, "OPTIONS", "/api/hooks/abc")).status_code == 405

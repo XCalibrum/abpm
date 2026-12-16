@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- API wyzwalacza Formularz może wołać skrypt z istniejącego portalu (lista stron z dostępem z przeglądarki, CORS),
+  także przez most. Portal zachowuje swój front, a zamiast starego backendu uruchamia proces XBPM.
+
 - Instalator dla Windows, Linux i macOS (`install.cmd`, `install.sh`): kreator w przeglądarce albo w terminalu,
   tryb bez pytań, autostart, aktualizacja z zachowaniem danych. Może też postawić sam most. Zainstalowaną aplikację
   serwuje jeden proces na jednym porcie (`ABPM_WEB_DIR`), bez Dockera i nginx. `ABPM_COOKIE_SECURE=false` pozwala

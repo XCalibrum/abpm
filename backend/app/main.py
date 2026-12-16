@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.types import Receive, Scope, Send
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
 from app import first_admin, seed_dev
@@ -60,6 +61,20 @@ from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
 
 API_PREFIX = "/api"
+#: adresy z własną zgodą CORS (lista stron w usłudze wyzwalającej), których ogólne ustawienie nie dotyczy
+OWN_CORS = (f"{API_PREFIX}/form-api/", f"{API_PREFIX}/bridge/form-api/")
+
+
+class _AppCors(CORSMiddleware):
+    """CORS aplikacji, z pominięciem API formularzy: o tym, która strona może je wołać, decyduje usługa."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and str(scope.get("path", "")).startswith(OWN_CORS):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -116,7 +131,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.add_middleware(NulGuardMiddleware)
     app.add_middleware(CsrfGuardMiddleware, cookie=COOKIE, trusted_origins=settings.cors_origins)
     app.add_middleware(
-        CORSMiddleware,
+        _AppCors,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],

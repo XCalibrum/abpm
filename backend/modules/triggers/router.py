@@ -876,20 +876,47 @@ async def submit_public_form(
 @public.get("/form-api/{token}/openapi.json")
 async def form_openapi(
     token: str, request: Request, s: AsyncSession = Depends(db_session)
-) -> dict[str, Any]:
+) -> Response:
     """Opis OpenAPI formularza z włączonym API: pola, ich typy i sposób autoryzacji."""
     svc = await _public_form_api(request, s, token)
-    return formapi.openapi(svc.name, token, svc.config)
+    return JSONResponse(
+        formapi.openapi(svc.name, token, svc.config),
+        headers=formtrigger.cors_headers(svc.config, request.headers.get("origin")),
+    )
+
+
+@public.options("/form-api/{token}", include_in_schema=False)
+@public.options("/form-api/{token}/openapi.json", include_in_schema=False)
+async def form_api_preflight(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> Response:
+    """Zapytanie wstępne przeglądarki (CORS). Strona spoza listy usługi dostaje odpowiedź bez zgody."""
+    svc = await _public_form_api(request, s, token)
+    cors = formtrigger.cors_headers(svc.config, request.headers.get("origin"))
+    return Response(status_code=204, headers=cors)
 
 
 @public.post("/form-api/{token}", status_code=202)
 async def submit_form_api(
     token: str, request: Request, s: AsyncSession = Depends(db_session)
-) -> dict[str, Any]:
+) -> Response:
     """API formularza: body to obiekt JSON z polami (klucz pola → wartość). Sprawdzane jak na stronie, uruchamia ten
-    sam proces. ``Idempotency-Key`` chroni przed podwójnym wysłaniem."""
+    sam proces. ``Idempotency-Key`` chroni przed podwójnym wysłaniem. Strona z listy usługi (CORS) dostaje zgodę
+    przeglądarki także przy błędzie, żeby jej skrypt mógł pokazać, które pola są złe."""
     body = await request.body()
     svc = await _public_form_api(request, s, token)
+    cors = formtrigger.cors_headers(svc.config, request.headers.get("origin"))
+    try:
+        result = await _submit_form_api(request, s, svc, body)
+    except DomainError as exc:
+        exc.headers = {**(exc.headers or {}), **cors}
+        raise
+    return JSONResponse(result, status_code=202, headers=cors)
+
+
+async def _submit_form_api(
+    request: Request, s: AsyncSession, svc: TriggerService, body: bytes
+) -> dict[str, Any]:
     if len(body) > service.MAX_PAYLOAD:
         await _rejected(request, svc.id, f"Zbyt duży ładunek ({len(body)} B).")
         raise DomainError("triggers.too_large", "Zbyt duży ładunek.", status_code=413)

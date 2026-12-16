@@ -36,8 +36,8 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
     ("/api/public-forms/{token}", ("GET", "POST")),
-    ("/api/form-api/{token}", ("POST",)),
-    ("/api/form-api/{token}/openapi.json", ("GET",)),
+    ("/api/form-api/{token}", ("POST", "OPTIONS")),
+    ("/api/form-api/{token}/openapi.json", ("GET", "OPTIONS")),
 )
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{1,200}")
 #: nagłówki, które nie przechodzą dalej: dotyczą jednego połączenia, niosą sesję przeglądarki albo udają
@@ -61,7 +61,18 @@ _DROP_REQUEST = frozenset(
         "x-real-ip",
     }
 )
-_KEEP_RESPONSE = ("content-type", "www-authenticate", "retry-after", "cache-control")
+#: z odpowiedzi XBPM przechodzi też zgoda CORS: o stronach, które mogą wołać API formularza, decyduje usługa
+_KEEP_RESPONSE = (
+    "content-type",
+    "www-authenticate",
+    "retry-after",
+    "cache-control",
+    "access-control-allow-origin",
+    "access-control-allow-methods",
+    "access-control-allow-headers",
+    "access-control-max-age",
+    "vary",
+)
 _SAFE_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
 
 

@@ -7,7 +7,7 @@ Wersja 1.0 z dnia [DATA]
 
 ## § 1. Usługodawca
 
-Portal https://xbpm.pl prowadzi Calibrum Sp. z o.o., [adres], NIP [NIP],
+Portal https://xbpm.pl prowadzi Calibrum Sp. z o.o., ul. Jaworowa 5, Sady, 62-080 Tarnowo Podgórne, wpisana do rejestru przedsiębiorców przez Sąd Rejonowy Poznań – Nowe Miasto i Wilda w Poznaniu, VIII Wydział Gospodarczy KRS pod nr KRS 0001129012, NIP 7812076623, REGON 529723447, kapitał zakładowy 5 000 zł,
 e-mail office@calibrum.pl (Usługodawca).
 
 ## § 2. Usługi

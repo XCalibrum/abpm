@@ -6,12 +6,12 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 
 ## § 1. Strony i definicje
 
-1. **Licencjodawca**: Calibrum Sp. z o.o., [adres], NIP [NIP], e-mail office@calibrum.pl, twórca
+1. **Licencjodawca**: Calibrum Sp. z o.o., ul. Jaworowa 5, Sady, 62-080 Tarnowo Podgórne, wpisana do rejestru przedsiębiorców przez Sąd Rejonowy Poznań – Nowe Miasto i Wilda w Poznaniu, VIII Wydział Gospodarczy KRS pod nr KRS 0001129012, NIP 7812076623, REGON 529723447, kapitał zakładowy 5 000 zł, e-mail office@calibrum.pl, twórca
    i jedyny podmiot uprawniony z autorskich praw majątkowych do XBPM.
 2. **Licencjobiorca**: przedsiębiorca (osoba fizyczna prowadząca działalność gospodarczą, osoba prawna lub
    jednostka organizacyjna), który zgłosił korzystanie z XBPM na Portalu i zaakceptował niniejszy regulamin.
 3. **XBPM** lub **Oprogramowanie**: aplikacja XBPM w postaci kodu źródłowego i wykonywalnego, udostępniana w
-   repozytorium [ADRES REPOZYTORIUM], wraz z dokumentacją, aktualizacjami i poprawkami wydanymi w Okresie Licencji.
+   repozytorium https://github.com/XCalibrum/abpm, wraz z dokumentacją, aktualizacjami i poprawkami wydanymi w Okresie Licencji.
 4. **Portal**: serwis https://xbpm.pl służący do zgłaszania korzystania komercyjnego.
 5. **Użytek komercyjny**: każde korzystanie z XBPM, które nie jest użytkiem niekomercyjnym w rozumieniu licencji
    PolyForm Noncommercial 1.0.0, w szczególności korzystanie przez przedsiębiorcę lub na jego rzecz, w tym przez
@@ -31,8 +31,8 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
    3. zmienianie kodu źródłowego, tłumaczenie, przystosowywanie i łączenie z innym oprogramowaniem (utwory
       zależne) na własne potrzeby,
    4. wykonywanie powyższych czynności przez podwykonawców działających wyłącznie na rzecz Licencjobiorcy.
-3. Licencja obejmuje Licencjobiorcę i jego Podmioty Powiązane, o ile zostały wskazane w zgłoszeniu.
-   Każdy inny podmiot wymaga osobnej licencji.
+3. Licencja obejmuje Licencjobiorcę i nie więcej niż trzy jego Podmioty Powiązane, o ile zostały wskazane w
+   zgłoszeniu. Każdy inny podmiot, w tym każdy kolejny Podmiot Powiązany, wymaga osobnej licencji.
 4. Licencja nie obejmuje (bez osobnej pisemnej umowy z Licencjodawcą):
    1. udostępniania XBPM lub utworu zależnego osobom trzecim jako usługi (SaaS, hosting, usługa zarządzana),
       w której osoby trzecie samodzielnie korzystają z funkcji XBPM,
@@ -122,7 +122,7 @@ Wersja 1.0 z dnia [DATA WEJŚCIA W ŻYCIE]
 1. W Okresie Licencji Licencjobiorca ma prawo do korzystania ze wszystkich wydanych wersji XBPM.
 2. Opłata nie obejmuje wsparcia technicznego, wdrożeń ani zmian na zamówienie. Mogą być one przedmiotem
    osobnej umowy.
-3. Zgłoszenia błędów można przesyłać przez [ADRES ZGŁOSZEŃ, np. Issues w repozytorium]. Licencjodawca nie
+3. Zgłoszenia błędów można przesyłać przez Issues w repozytorium (https://github.com/XCalibrum/abpm/issues). Licencjodawca nie
    gwarantuje terminu ich obsługi.
 
 ## § 10. Weryfikacja

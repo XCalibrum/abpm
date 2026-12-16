@@ -34,6 +34,10 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
 
 ## Instalacja
 
+**Bez znajomości techniki:** pobierz z [najnowszego wydania](https://github.com/XCalibrum/abpm/releases/latest) plik dla
+swojego systemu (`xbpm-win32-x64.zip`, `xbpm-linux-x64.zip` albo `xbpm-darwin-arm64.zip`), rozpakuj go i uruchom
+`install.cmd` (Windows), `install.command` (macOS) albo `install.sh` (Linux).
+
 Na serwerze albo komputerze z Windows, Linux lub macOS, w katalogu z kodem:
 
 | System | Polecenie |

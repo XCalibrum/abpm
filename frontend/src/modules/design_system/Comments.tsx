@@ -45,7 +45,7 @@ export function saveCommentsOpen(open: boolean) {
 }
 
 /** Wygląd treści komentarza (HTML oczyszczony przez serwer) i pola edytora. */
-const BODY = "text-sm leading-6 [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded [&_code]:bg-raised [&_code]:px-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-raised [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 break-words";
+const BODY = "text-sm leading-6 [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted [&_code]:rounded [&_code]:bg-raised [&_code]:px-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:rounded [&_pre]:bg-raised [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 break-words";
 
 interface Tool {
   key: string;
@@ -191,7 +191,7 @@ export function CommentsPanel({ target, onClose, onCount }: { target: CommentTar
   };
 
   return (
-    <aside aria-label={t("comments.title")} className={cn("flex min-w-0 shrink-0 flex-col gap-3 rounded-xl border border-border bg-raised/40 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto", wide ? "w-full lg:w-[44rem]" : "w-full lg:w-[22rem]")}>
+    <aside aria-label={t("comments.title")} className={cn("flex min-w-0 shrink-0 flex-col gap-3 rounded-xl border border-border bg-raised/40 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overflow-x-hidden", wide ? "w-full lg:w-[44rem]" : "w-full lg:w-[22rem]")}>
       <div className="flex items-center gap-2">
         <MessageSquare size={16} className="text-accent" aria-hidden />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("comments.title")}</h2>

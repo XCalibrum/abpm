@@ -27,7 +27,8 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
 
 ## Wymagania
 
-- Python 3.12 lub nowszy, Node.js 22, npm
+- Do instalacji nic. Gdy brakuje Node.js 20+ albo Pythona 3.12+, instalator pobiera ich wersje przenośne do
+  katalogu `runtime/` (bez uprawnień administratora, z kontrolą sum SHA-256). Do pracy nad kodem: Python 3.12+, Node.js 22, npm.
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) zalogowane na Twoje konto (`claude auth status`),
   potrzebne do uruchamiania agentów. Nie jest dołączane do XBPM. Alternatywą jest API zgodne z OpenAI (niżej).
 
@@ -41,8 +42,9 @@ Na serwerze albo komputerze z Windows, Linux lub macOS, w katalogu z kodem:
 | Linux | `./install.sh` |
 | macOS | `./install.sh` (albo dwuklik na `install.command`) |
 
-Skrypt sprawdza Node.js 20+ i Pythona 3.12+, a potem otwiera kreator w przeglądarce. Na serwerze bez pulpitu kreator
-działa w terminalu. Ustawia adres i port, katalog danych, bazę (SQLite albo PostgreSQL), hasło administratora, most
+Skrypt sprawdza Node.js 20+ i Pythona 3.12+ (brakujące pobiera do `runtime/`), a potem otwiera kreator w przeglądarce.
+„Szybka instalacja” pyta tylko o hasło: XBPM działa na tym komputerze, sam dobiera wolny port i kładzie skrót na pulpicie.
+„Własne ustawienia” są dla administratorów. Na serwerze bez pulpitu kreator działa w terminalu. Ustawia adres i port, katalog danych, bazę (SQLite albo PostgreSQL), hasło administratora, most
 dla wyzwalaczy i autostart (Windows, systemd, launchd). Ponowne uruchomienie aktualizuje instalację i zachowuje dane.
 
 ```bash
@@ -132,5 +134,5 @@ See [`LICENSE.md`](LICENSE.md). The Polish [Commercial License](docs/wydanie/LIC
 Rights owner: Calibrum Sp. z o.o. The code is source-available.
 
 **Install** (Windows, Linux, macOS): run `install.cmd` or `./install.sh`. A wizard opens in the browser, or in the
-terminal on a server without a desktop. It needs Node.js 20+, Python 3.12+ and a logged-in Claude CLI (or an
-OpenAI-compatible API with OpenHands). For development: `npm run setup` and `npm run dev` (http://localhost:5180).
+terminal on a server without a desktop. Missing Node.js 20+ or Python 3.12+ are downloaded as portable versions to
+`runtime/` (no administrator rights). Agents need a logged-in Claude CLI (or an OpenAI-compatible API with OpenHands). For development: `npm run setup` and `npm run dev` (http://localhost:5180).

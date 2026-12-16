@@ -4,7 +4,16 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { envFor, publicUrlOf, readEnv, writeEnv } from "./config.mjs";
 import * as service from "./service.mjs";
+import { installShortcuts } from "./shortcut.mjs";
 import { ROOT, bundleFits, claudeStatus, findPython, healthy, npm, offlineBundle, portFree, run, venvPython } from "./system.mjs";
+
+const portIsFree = async (port) => (await portFree(port, "0.0.0.0")) && (await portFree(port));
+
+/** Pierwszy wolny port od `start` (do 100 kolejnych), inaczej `start`. */
+export async function firstFreePort(start, isFree = portIsFree) {
+  for (let port = start; port < Math.min(start + 100, 65536); port += 1) if (await isFree(port)) return port;
+  return start;
+}
 
 const backend = join(ROOT, "backend");
 const frontend = join(ROOT, "frontend");
@@ -35,11 +44,17 @@ export function plan(config) {
     "database",
     "admin",
     ...(config.autostart ? ["autostart"] : []),
+    ...(config.shortcut ? ["shortcut"] : []),
     "start",
   ];
 }
 
-export async function install(config, emit) {
+export async function install(input, emit) {
+  const config = { ...input };
+  if (config.autoPort && config.mode !== "bridge") {
+    config.port = await firstFreePort(config.port);
+    if (config.bridge && config.bridgePort === config.port) config.bridgePort = await firstFreePort(config.port + 1);
+  }
   const python = findPython();
   if (!python) throw new Error("Python 3.12+");
   const bridgeOnly = config.mode === "bridge";
@@ -64,7 +79,7 @@ export async function install(config, emit) {
       for (const port of bridgeOnly ? [config.bridgePort] : [config.port, ...(config.bridge ? [config.bridgePort] : [])]) {
         let free = false;
         for (let i = 0; i < 20 && !free; i += 1) {
-          free = await portFree(port, "0.0.0.0") && await portFree(port);
+          free = await portIsFree(port);
           if (!free) await new Promise((resolve) => setTimeout(resolve, 500));
         }
         if (!free) throw Object.assign(new Error(`port ${port}`), { code: "port_busy", port });
@@ -92,6 +107,10 @@ export async function install(config, emit) {
       const out = await run(py, ["-m", "app.first_admin"], { cwd: backend, env: adminEnv });
       const found = /^admin:(exists|set|file:(.+))$/m.exec(out);
       result.admin = found?.[2] ? { state: "file", file: found[2] } : { state: found?.[1] ?? "set" };
+    },
+    shortcut: async () => {
+      // skrót zawsze na ten komputer: adres z nazwą serwera bywa nieosiągalny z niego samego
+      installShortcuts(config.publicUrl ? result.url : `http://localhost:${config.port}`);
     },
     autostart: async () => {
       const { note } = service.installAutostart();

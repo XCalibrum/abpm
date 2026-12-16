@@ -58,3 +58,6 @@ xbpm.env
 # Paczka offline (npm run pack:offline)
 offline/
 dist-offline/
+
+# instalator: przenośne Node.js i Python (install.cmd, install.sh)
+runtime/

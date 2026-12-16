@@ -76,6 +76,8 @@ async function questions(config, t, io) {
     }
   }
   await toggle("autostart");
+  // skrót tylko tam, gdzie jest pulpit (install.mjs wyłącza go na serwerze)
+  if (config.mode === "app" && config.shortcut) await toggle("shortcut");
 }
 
 /** Zwraca kod wyjścia. */

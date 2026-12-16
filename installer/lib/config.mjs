@@ -25,6 +25,9 @@ export function defaults(existing = {}) {
     bridgeUrl: existing.ABPM_BRIDGE_PUBLIC_URL ?? "",
     bridgeTarget: existing.ABPM_BRIDGE_TARGET && existing.XBPM_MODE === "bridge" ? existing.ABPM_BRIDGE_TARGET : "",
     autostart: existing.XBPM_AUTOSTART !== "0",
+    shortcut: existing.XBPM_SHORTCUT !== "0",
+    // szybka instalacja: zajęty port nie przerywa, bierzemy następny wolny
+    autoPort: false,
   };
 }
 
@@ -100,6 +103,7 @@ export function envFor(config) {
     XBPM_PUBLIC_URL: config.publicUrl,
     XBPM_BRIDGE: config.bridge ? "1" : "0",
     XBPM_AUTOSTART: config.autostart ? "1" : "0",
+    XBPM_SHORTCUT: config.shortcut ? "1" : "0",
     ABPM_ENV: "prod",
     ABPM_DATA_DIR: resolve(config.dataDir),
     ABPM_DATABASE_URL: databaseUrlOf(config),

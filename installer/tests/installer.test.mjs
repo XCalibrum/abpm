@@ -6,9 +6,10 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { databaseUrlOf, defaults, envFor, parseEnv, validate, writeEnv } from "../lib/config.mjs";
 import { launchdPlist, systemdUnit, vbsScript } from "../lib/service.mjs";
-import { plan } from "../lib/steps.mjs";
+import { icoFromPng, shortcutFiles } from "../lib/shortcut.mjs";
+import { firstFreePort, plan } from "../lib/steps.mjs";
 import { backup, checksumOk, replaceCode, restore, sqliteFile } from "../lib/update.mjs";
-import { versionAtLeast } from "../lib/system.mjs";
+import { runtimePython, versionAtLeast } from "../lib/system.mjs";
 import { TEXTS } from "../lib/texts.mjs";
 import { createInstallerServer } from "../web.mjs";
 
@@ -55,6 +56,44 @@ test("plan instalacji zależy od wyborów", () => {
   assert.ok(plan(base()).includes("openhands"));
   assert.ok(!plan({ ...base(), mode: "bridge" }).includes("openhands"));
   assert.ok(!plan({ ...base(), autostart: false }).includes("autostart"));
+  assert.ok(plan(base()).includes("shortcut"));
+  assert.ok(!plan({ ...base(), shortcut: false }).includes("shortcut"));
+  assert.ok(!plan({ ...base(), mode: "bridge" }).includes("shortcut"));
+  assert.equal(envFor({ ...base(), shortcut: false }).XBPM_SHORTCUT, "0");
+  assert.equal(defaults({ XBPM_SHORTCUT: "0" }).shortcut, false);
+});
+
+test("szybka instalacja bierze pierwszy wolny port", async () => {
+  const busy = new Set([8100, 8101]);
+  assert.equal(await firstFreePort(8100, async (p) => !busy.has(p)), 8102);
+  assert.equal(await firstFreePort(8100, async () => false), 8100);
+});
+
+test("Python pobrany do runtime/python: najnowszy katalog z interpreterem", () => {
+  const root = mkdtempSync(join(tmpdir(), "xbpm-rt-"));
+  assert.equal(runtimePython(root, true), null);
+  for (const dir of ["cpython-3.12.9-windows-x86_64-none", "cpython-3.13.18-windows-x86_64-none", "cpython-3.14.0-pusty"]) mkdirSync(join(root, "runtime", "python", dir), { recursive: true });
+  writeFileSync(join(root, "runtime", "python", "cpython-3.12.9-windows-x86_64-none", "python.exe"), "");
+  writeFileSync(join(root, "runtime", "python", "cpython-3.13.18-windows-x86_64-none", "python.exe"), "");
+  assert.equal(runtimePython(root, true), join(root, "runtime", "python", "cpython-3.13.18-windows-x86_64-none", "python.exe"));
+  assert.equal(runtimePython(root, false), null);
+});
+
+test("skróty na pulpicie: Windows, macOS i Linux", () => {
+  const url = "http://localhost:8100";
+  const [win] = shortcutFiles(url, { platform: "win32", desktop: "D:\\Pulpit Ola", icon: "C:\\xbpm\\runtime\\xbpm.ico" });
+  assert.equal(win.path, join("D:\\Pulpit Ola", "XBPM.url"));
+  assert.match(win.content, /^\[InternetShortcut\]\r\nURL=http:\/\/localhost:8100\r\nIconFile=C:\\xbpm/);
+  const [mac] = shortcutFiles("http://a/?x=1&y=2", { platform: "darwin", desktop: "/Users/ola/Desktop" });
+  assert.ok(mac.path.endsWith("XBPM.webloc"));
+  assert.ok(mac.content.includes("<string>http://a/?x=1&amp;y=2</string>"));
+  const linux = shortcutFiles(url, { platform: "linux", desktop: "/home/ola/Pulpit", home: "/home/ola", logo: "/opt/xbpm/logo.png" });
+  assert.equal(linux.length, 2);
+  assert.ok(linux.every((f) => f.executable && f.content.includes("Exec=xdg-open http://localhost:8100") && f.content.includes("Icon=/opt/xbpm/logo.png")));
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const ico = icoFromPng(png);
+  assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4), ico.readUInt32LE(14), ico.readUInt32LE(18)], [1, 1, png.length, 22]);
+  assert.deepEqual(ico.subarray(22), png);
 });
 
 test("pliki autostartu radzą sobie ze spacjami w ścieżkach", () => {

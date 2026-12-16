@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 // Środowisko komputera: ścieżki, wykrywanie narzędzi, uruchamianie poleceń.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import net from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -87,11 +87,28 @@ export function versionAtLeast(text, major, minor = 0) {
   return a > major || (a === major && b >= minor);
 }
 
+/** Python pobrany przez install.cmd/install.sh do runtime/python (najnowszy katalog wygrywa) albo null. */
+export function runtimePython(root = ROOT, windows = WINDOWS) {
+  const dir = join(root, "runtime", "python");
+  let entries = [];
+  try {
+    entries = readdirSync(dir).sort().reverse();
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    const exe = windows ? join(dir, entry, "python.exe") : join(dir, entry, "bin", "python3");
+    if (existsSync(exe)) return exe;
+  }
+  return null;
+}
+
 /** Python 3.12+: pierwszy działający kandydat jako { command, args, version } albo null. */
 export function findPython() {
+  const own = [process.env.XBPM_PYTHON, runtimePython()].filter(Boolean).map((p) => [p, []]);
   const candidates = WINDOWS
-    ? [["py", ["-3"]], ["python", []], ["python3", []]]
-    : [["python3.14", []], ["python3.13", []], ["python3.12", []], ["python3", []], ["python", []]];
+    ? [...own, ["py", ["-3"]], ["python", []], ["python3", []]]
+    : [...own, ["python3.14", []], ["python3.13", []], ["python3.12", []], ["python3", []], ["python", []]];
   for (const [command, args] of candidates) {
     const r = capture(command, [...args, "--version"]);
     if (r.ok && versionAtLeast(r.text, 3, 12)) return { command, args, version: r.text.replace("Python ", "") };

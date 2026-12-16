@@ -63,7 +63,8 @@ OpenHands (wykonawca dla modeli przez API zgodne z OpenAI, np. lokalna Ollama) i
 
 Na komputerze z internetem zbuduj paczkę dla systemu i wersji Pythona (major.minor) serwera docelowego:
 `npm run pack:offline` tworzy `dist-offline/xbpm-<wersja>-<system>-<arch>.zip` (kod z ostatniego commita, gotowy
-interfejs, koła Pythona backendu i OpenHands, suma SHA-256 obok). Na serwerze rozpakuj ZIP i uruchom instalator. Gdy
+interfejs, koła Pythona backendu i OpenHands, suma SHA-256 obok). Do wydania na GitHubie dołącz kopię bez numeru wersji
+(`xbpm-<system>-<arch>.zip` i jej `.sha256`), do niej prowadzi strona pobierania. Na serwerze rozpakuj ZIP i uruchom instalator. Gdy
 w katalogu jest `offline/`, instalacja nie sięga do internetu i nie potrzebuje npm.
 
 ```bash

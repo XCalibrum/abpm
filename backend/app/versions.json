@@ -83,6 +83,12 @@
       "date": "2026-12-15",
       "pl": "Komentarze do elementów: backend (API, eksport i paczki z komentarzami)",
       "en": "Item comments: backend (API, export and packages with comments)"
+    },
+    {
+      "commits": 150,
+      "date": "2026-12-16",
+      "pl": "Paczka offline powstaje też pod stałą nazwą, do strony pobierania",
+      "en": "The offline bundle is also built under a fixed file name for the download page"
     }
   ]
 }

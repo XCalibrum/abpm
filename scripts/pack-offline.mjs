@@ -5,7 +5,7 @@
 // Instalacja: rozpakuj ZIP na serwerze i uruchom install.cmd / install.sh. Aktualizacja: `--update --from plik.zip`.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findPython, npm, run } from "../installer/lib/system.mjs";
@@ -61,6 +61,10 @@ await run(python.command, [...python.args, "-c", code, zip, root.replaceAll("\\"
 rmSync(list);
 const sum = createHash("sha256").update(readFileSync(zip)).digest("hex");
 writeFileSync(`${zip}.sha256`, `${sum}  ${name}.zip\n`);
+// Kopia bez numeru wersji do wydania na GitHubie: adres releases/latest/download/<nazwa> się nie zmienia.
+const latest = `xbpm-${process.platform}-${process.arch}.zip`;
+copyFileSync(zip, join(out, latest));
+writeFileSync(join(out, `${latest}.sha256`), `${sum}  ${latest}\n`);
 log(`Gotowe: ${zip}\nSHA-256: ${sum}`);
 
 function listFiles(dir) {

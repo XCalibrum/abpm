@@ -17,6 +17,7 @@ from pathlib import Path
 
 from modules.settings.claude_cli import TIMEOUT_SECONDS, CliStatus, Runner, run
 
+FUSION_MODEL = "fusion"
 TOKEN_VARS = ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")
 MODEL_LINE = re.compile(r'^\s*-\s*"([A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,99})"\s*$')
 
@@ -115,4 +116,10 @@ async def list_models(configured: str = "", *, runner: Runner = run) -> list[str
     if path is None:
         return []
     code, out = await runner([path, "help", "config"], TIMEOUT_SECONDS)
-    return parse_models(out) if code == 0 else []
+    if code != 0:
+        return []
+    models = parse_models(out)
+    # Copilot Fusion (model Auto) jest w pomocy tylko w opisie ustawień, ale CLI przyjmuje „fusion” jako --model
+    if models and FUSION_MODEL not in models and "fusion" in out.lower():
+        models.insert(0, FUSION_MODEL)
+    return models

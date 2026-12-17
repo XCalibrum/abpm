@@ -42,8 +42,8 @@ from modules.runtime.cli import (
     RunOutcome,
     RunSpec,
     remove_files,
-    write_private,
     write_mcp_config,
+    write_private,
 )
 from modules.runtime.copilot_cli import NAME as COPILOT_RUNTIME
 from modules.runtime.copilot_cli import CopilotCliRuntime

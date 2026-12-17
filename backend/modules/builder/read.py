@@ -282,8 +282,8 @@ def read_tools(
             tool("builder_get_skill", "Skill: instrukcje, narzędzia, serwery MCP.", _ID, get_skill),
             tool(
                 "builder_list_local_commands",
-                "Komendy lokalne zdefiniowane przez administratora. Wpis skill_entry (cmd:<id>) dodaj do builtin_tools skilla, "
-                "żeby agent mógł ją uruchomić. Komend nie da się tworzyć ani zmieniać narzędziami Budowniczego.",
+                "Komendy lokalne zdefiniowane przez administratora. Wpis skill_entry (cmd:<id>) dodaje do skilla tylko "
+                "administrator w UI. Komend nie da się tworzyć, zmieniać ani podpinać narzędziami Budowniczego.",
                 page,
                 list_local_commands,
             ),

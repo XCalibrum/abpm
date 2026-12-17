@@ -1,6 +1,7 @@
 # CHANGELOG — A10 agents
 
 ## Niewydane
+- Powłokę (`shell`) i komendy lokalne (`cmd:<id>`) nadaje skillowi tylko człowiek z uprawnieniem `agent.shell` albo `command.manage` (domyślnie administrator), do agenta dodaje taki skill też tylko on (audyt bezpieczeństwa pkt 9). Kolumna `library_skills.capabilities_by` (migracja `0088`): kto zatwierdził. `resolve` i widok agenta pomijają te zdolności, gdy zatwierdzający stracił uprawnienie albo skill autora bez uprawnień powstał wcześniej. Zapis skilla przez administratora zatwierdza zaznaczone zdolności.
 - `builtin_tools` skilla przyjmuje też wpisy `cmd:<id>` (komendy lokalne z modułu `local_commands`, A33). W edytorze skilla wybór komend w oknie z szukaniem i stronami.
 
 ## 0.17.0 (2026-12-13)

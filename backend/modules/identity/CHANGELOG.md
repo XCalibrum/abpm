@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## Niewydane
+- Uprawnienie `agent.shell` (powłoka w skillach agentów, grupa „admin”).
+
 ## 0.13.0 (2026-12-14)
 - Uprawnienie `form.use` (Formularze). `POST /api/users/{id}/password`: hasło nadane przez administratora. Po zalogowaniu hasłem nadanym albo tymczasowym wymagana jest zmiana (403 `auth.password_change_required`). Migracja `0075`.
 

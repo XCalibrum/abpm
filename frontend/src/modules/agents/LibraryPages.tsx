@@ -251,10 +251,10 @@ export function SkillFormPage() {
         <Card title={t("skill.xbpm.builtin")} icon={Terminal} collapseKey="skill.builtin" info={t("skill.builtin_hint")} className="bg-bg">
           <ToggleList
             label={t("skill.xbpm.builtin")}
-            items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g) }))}
+            items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g), disabled: g === "shell" && !builtin.includes(g) && !can("agent.shell") }))}
             onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinEntry] : builtin.filter((x) => x !== g) })}
           />
-          <PickerField
+          {(can("command.manage") || builtin.some((x) => x.startsWith(COMMAND_PREFIX))) && <PickerField
             label={t("skill.commands")}
             source={COMMAND_SOURCE}
             modalOnly
@@ -262,7 +262,7 @@ export function SkillFormPage() {
             onChange={(ids) => setDraft({ ...draft, builtin_tools: [...builtin.filter((x) => !x.startsWith(COMMAND_PREFIX)), ...ids.map((id) => `${COMMAND_PREFIX}${id}` as BuiltinEntry)] })}
             empty={<p className="text-sm text-muted">{t("skill.commands.empty")}</p>}
             addLabel={t("skill.commands.add")}
-          />
+          />}
         </Card>
         <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />
         <Card title={t("skill.xbpm.dev")} icon={Hammer} collapseKey="skill.builder" info={t("agent.builder.warning")} className="bg-bg">

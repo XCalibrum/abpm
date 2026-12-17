@@ -77,6 +77,9 @@ class LibrarySkill(Audited, Owned, Classified, Base):
     builtin_tools: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
+    #: kto ostatnio dodał zdolność ``shell`` albo ``cmd:<id>`` (puste = właściciel). Przebieg sprawdza, czy to konto
+    #: nadal ma uprawnienie, bez niego agent nie dostaje tych zdolności.
+    capabilities_by: Mapped[str | None] = mapped_column(String(36))
     #: zakresy Budowania w XBPM (``BUILDER_PERMISSIONS``), które agent dostaje razem ze skillem
     builder: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False

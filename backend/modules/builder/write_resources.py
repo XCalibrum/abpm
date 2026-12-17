@@ -24,6 +24,14 @@ KNOWLEDGE_TOOLS = (
 SKILL_TOOLS = (*SKILL_ONLY_TOOLS, *KNOWLEDGE_TOOLS)
 AGENT_TOOLS = ("builder_create_agent", "builder_update_agent")
 ESCALATION_SKILL = "Agent nie nadaje zakresu budowania (builder) skillom. Włącza go człowiek w UI."
+ESCALATION_CAPABILITY = (
+    "Agent nie nadaje powłoki (shell) ani komend lokalnych (cmd:<id>). Zostaw je takie jak w builder_get_skill, "
+    "nadaje je administrator w UI."
+)
+ESCALATION_AGENT_CAPABILITY = (
+    "Nie dodajesz agentowi skilla z powłoką (shell) ani komendami lokalnymi (cmd:<id>). "
+    "Taki skill dodaje administrator w UI."
+)
 ESCALATION_AGENT = (
     "Nie zmieniasz zakresu budowania agenta. Nie dodawaj ani nie usuwaj skilli z polem builder, "
     "zakres budowania nadaje człowiek w UI."
@@ -43,6 +51,12 @@ PROCESS_TOOLS = (
 
 #: wynik pracy: (rodzaj zasobu, id, odpowiedź dla agenta)
 Work = Callable[[AsyncSession, identity.Principal], Awaitable[tuple[str, str, dict[str, Any]]]]
+
+
+async def _privileged_skills(s: AsyncSession, skill_ids: list[str]) -> set[str]:
+    """Skille z powłoką albo komendami lokalnymi (bez względu na to, czy zdolność jest teraz zatwierdzona)."""
+    found = await agents.skills_by_id(s, skill_ids)
+    return {sid for sid, skill in found.items() if agents.privileged(skill.builtin_tools)}
 
 
 def _id(args: dict[str, Any]) -> str:
@@ -101,6 +115,9 @@ def write_resource_tools(
         body = parse(agents.SkillIn, args, "skill")
         if body.builder:
             raise DomainError("builder.escalation", ESCALATION_SKILL)
+        # zdolności nadaje tylko człowiek, także wtedy, gdy inicjator jest administratorem (prompt injection)
+        if agents.privileged(body.builtin_tools):
+            raise DomainError("builder.escalation", ESCALATION_CAPABILITY)
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             skill = await agents.create_skill(s, actor, body)
@@ -119,6 +136,8 @@ def write_resource_tools(
                     "builder.escalation",
                     "Nie zmieniasz zakresu budowania skilla (builder). Zostaw taki jak w builder_get_skill.",
                 )
+            if agents.privileged(body.builtin_tools) != agents.privileged(current.builtin_tools):
+                raise DomainError("builder.escalation", ESCALATION_CAPABILITY)
             skill = await agents.update_skill(s, actor, skill_id, body)
             return "skill", skill.id, {"name": skill.name}
 
@@ -193,6 +212,8 @@ def write_resource_tools(
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             if (await agents.resolve(s, spec)).builder:
                 raise DomainError("builder.escalation", ESCALATION_AGENT)
+            if await _privileged_skills(s, spec.skills):
+                raise DomainError("builder.escalation", ESCALATION_AGENT_CAPABILITY)
             agent = await agents.create_agent(s, actor, spec)
             return "agent", agent.id, {"name": agent.name, "version": agent.version}
 
@@ -207,6 +228,9 @@ def write_resource_tools(
             before = await agents.resolve(s, agents.AgentSpec.model_validate(current.spec))
             if set((await agents.resolve(s, spec)).builder) != set(before.builder):
                 raise DomainError("builder.escalation", ESCALATION_AGENT)
+            old = list(current.spec.get("skills") or [])
+            if not await _privileged_skills(s, spec.skills) <= await _privileged_skills(s, old):
+                raise DomainError("builder.escalation", ESCALATION_AGENT_CAPABILITY)
             agent = await agents.update_agent(s, actor, agent_id, spec)
             return "agent", agent.id, {"name": agent.name, "version": agent.version}
 
@@ -282,8 +306,9 @@ def write_resource_tools(
             "type": "array",
             "items": {"type": "string"},
             "description": (
-                "narzędzia wbudowane: files_read, files_write, shell, web, mail, graphics albo cmd:<id> "
-                "(komenda lokalna z listy administratora), agent z tym skillem dostaje je automatycznie"
+                "narzędzia wbudowane: files_read, files_write, web, mail, graphics, agent z tym skillem dostaje je "
+                "automatycznie. shell i cmd:<id> nadaje tylko administrator w UI: przy zmianie skilla przepisz je "
+                "bez zmian z builder_get_skill, nie dodawaj ich ani nie usuwaj"
             ),
         },
         "builder": {

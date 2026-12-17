@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Budowniczy nigdy nie nadaje powłoki ani komend lokalnych (audyt bezpieczeństwa pkt 11): `builder_create_skill` odrzuca `shell` i `cmd:<id>`, `builder_update_skill` nie zmienia tych wpisów, `builder_create|update_agent` nie dodaje skilla z nimi (zabrać wolno). Dotyczy także przepustki administratora.
 - Narzędzia `builder_list_quick_actions` i `builder_save_quick_action` (zakres `objects`, moduł `quick_actions`): szybkie akcje obiektu z procesem, danymi wejściowymi z rekordu i regułą widoczności.
 - Narzędzie `builder_list_local_commands` (zakres `skills`): komendy lokalne administratora jako wpisy `cmd:<id>` do `builtin_tools` skilla (bez programu i argumentów, Budowniczy ich nie tworzy ani nie zmienia).
 - Narzędzie `builder_user_access` (zakres `packages`, wymaga zarządzania użytkownikami): do czego użytkownik ma dostęp i dlaczego, ze stronami i szukaniem.

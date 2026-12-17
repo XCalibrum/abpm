@@ -21,9 +21,11 @@ from modules.agents.spec import (
     KnowledgeIn,
     SkillIn,
     ToolRefIn,
+    capability_permission,
+    privileged,
 )
 from modules.credentials import Credential
-from modules.identity import Permission, Principal, Role, User, access
+from modules.identity import Permission, Principal, Role, User, access, principal_for
 from modules.identity import library as shared
 from modules.services import Service
 
@@ -239,12 +241,57 @@ def check_builder(actor: Principal, scopes: list[str], before: list[str] | None 
         raise ValidationFailed("Brak uprawnień do zakresu budowania.", issues)
 
 
+def check_capabilities(
+    actor: Principal, entries: list[str], before: list[str] | None = None
+) -> bool:
+    """Powłokę (``shell``) i komendy lokalne (``cmd:<id>``) nadaje tylko człowiek z uprawnieniem (domyślnie
+    administrator). Dotyczy tylko wpisów nowych dla skilla. Zwraca, czy dodano taki wpis."""
+    added = [e for e in entries if capability_permission(e) and e not in (before or [])]
+    issues = [
+        Issue(
+            "agents.capability_forbidden",
+            "Powłokę (shell) nadaje skillowi tylko administrator."
+            if e == "shell"
+            else f"Komendę lokalną „{e[4:]}” nadaje skillowi tylko administrator.",
+            f"builtin_tools.{entries.index(e)}",
+        )
+        for e in added
+        if not actor.can(capability_permission(e) or "")
+    ]
+    if issues:
+        raise ValidationFailed("Brak uprawnień do zdolności skilla.", issues)
+    return bool(added)
+
+
+async def capability_holders(s: AsyncSession, skills: list[LibrarySkill]) -> dict[str, Principal]:
+    """Konta, które nadały skillom zdolności ``shell``/``cmd:`` (``capabilities_by``, puste = właściciel)."""
+    ids = {k.capabilities_by or k.owner_id for k in skills if privileged(k.builtin_tools)}
+    out: dict[str, Principal] = {}
+    for user in await s.scalars(select(User).where(User.id.in_(ids))) if ids else []:
+        out[user.id] = await principal_for(s, user)
+    return out
+
+
+def granted_builtins(skill: LibrarySkill, holders: dict[str, Principal]) -> list[str]:
+    """Narzędzia wbudowane skilla, które działają teraz: ``shell`` i ``cmd:<id>`` tylko wtedy, gdy konto, które je
+    nadało, nadal ma uprawnienie (odebrana rola, wyłączone konto, stary skill autora bez uprawnień = bez nich)."""
+    holder = holders.get(skill.capabilities_by or skill.owner_id)
+    return [
+        e
+        for e in skill.builtin_tools or []
+        if not (perm := capability_permission(e)) or (holder is not None and holder.can(perm))
+    ]
+
+
 async def create_skill(s: AsyncSession, actor: Principal, body: SkillIn) -> LibrarySkill:
     check_builder(actor, list(body.builder))
+    granted = check_capabilities(actor, list(body.builtin_tools))
     await _check_skill(s, body)
     await _check_skill_access(s, actor, body)
     data = body.model_dump()
-    skill = LibrarySkill(**data, owner_id=actor.user_id)
+    skill = LibrarySkill(
+        **data, owner_id=actor.user_id, capabilities_by=actor.user_id if granted else None
+    )
     s.add(skill)
     await s.flush()
     _audit(s, actor, "skill.create", "skill", skill.id, skill.name)
@@ -256,10 +303,17 @@ async def update_skill(
 ) -> LibrarySkill:
     skill = await get_skill(s, skill_id)
     check_builder(actor, list(body.builder), list(skill.builder or []))
+    granted = check_capabilities(actor, list(body.builtin_tools), list(skill.builtin_tools or []))
     await _check_skill(s, body, skill.id)
     await _check_skill_access(s, actor, body, as_skill_in(skill))
     for key, value in body.model_dump().items():
         setattr(skill, key, value)
+    held = privileged(skill.builtin_tools)
+    if not held:
+        skill.capabilities_by = None
+    elif granted or all(actor.can(capability_permission(e) or "") for e in held):
+        # zapis przez uprawnionego = zatwierdzenie (też starego skilla autora bez uprawnień)
+        skill.capabilities_by = actor.user_id
     _audit(s, actor, "skill.update", "skill", skill.id, skill.name)
     return skill
 

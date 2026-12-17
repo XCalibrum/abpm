@@ -14,6 +14,7 @@ from modules.agents.library import (
     list_skills,
     mcp_server_usage,
     skill_for,
+    skills_by_id,
     update_knowledge,
     update_skill,
 )
@@ -42,6 +43,7 @@ from modules.agents.spec import (
     BUILDER_PERMISSIONS,
     BUILTIN_TOOLS,
     INDEXED_KINDS,
+    SHELL_PERMISSION,
     AgentSpec,
     BuilderScope,
     KnowledgeConfig,
@@ -51,12 +53,14 @@ from modules.agents.spec import (
     SkillIn,
     SubAgentRef,
     ToolRefIn,
+    privileged,
 )
 
 __all__ = [
     "BUILDER_PERMISSIONS",
     "BUILTIN_TOOLS",
     "INDEXED_KINDS",
+    "SHELL_PERMISSION",
     "Agent",
     "AgentSpec",
     "AgentVersion",
@@ -94,8 +98,10 @@ __all__ = [
     "list_agents",
     "list_skills",
     "mcp_server_usage",
+    "privileged",
     "resolve",
     "skill_for",
+    "skills_by_id",
     "sub_agent_usage",
     "summary",
     "system_prompt",

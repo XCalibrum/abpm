@@ -52,6 +52,8 @@ class Permission(StrEnum):
     PAGE_USE = "page.use"
     #: komendy lokalne uruchamiane przez agentów: tylko administrator (rola z "*")
     COMMAND_MANAGE = "command.manage"
+    #: zdolność powłoki (Bash) w skillach agentów: daje wykonanie poleceń na serwerze, tylko administrator
+    AGENT_SHELL = "agent.shell"
 
 
 class Role(StrEnum):
@@ -140,7 +142,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.SETTINGS_MANAGE,
     ),
     "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW),
-    "admin": (Permission.USER_MANAGE, Permission.COMMAND_MANAGE),
+    "admin": (Permission.USER_MANAGE, Permission.COMMAND_MANAGE, Permission.AGENT_SHELL),
 }
 
 

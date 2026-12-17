@@ -33,6 +33,26 @@ BuiltinEntry = Annotated[
 ]
 
 
+#: zdolności dające wykonanie kodu na serwerze: nadaje je tylko człowiek z uprawnieniem (domyślnie administrator),
+#: nigdy agent (Budowanie w XBPM). Sprawdzane przy zapisie skilla i agenta oraz ponownie przy starcie przebiegu.
+SHELL_PERMISSION = "agent.shell"
+COMMAND_PERMISSION = "command.manage"
+
+
+def capability_permission(entry: str) -> str | None:
+    """Uprawnienie potrzebne do nadania wpisu narzędzi wbudowanych (``None`` = wpis bez ograniczeń)."""
+    if entry == "shell":
+        return SHELL_PERMISSION
+    if entry.startswith("cmd:"):
+        return COMMAND_PERMISSION
+    return None
+
+
+def privileged(entries: list[str] | None) -> set[str]:
+    """Wpisy narzędzi wbudowanych, które nadaje tylko uprawniony człowiek (``shell``, ``cmd:<id>``)."""
+    return {e for e in entries or [] if capability_permission(e)}
+
+
 def _bad_builtin(value: str) -> str:
     raise ValueError(
         f"Nieznane narzędzie wbudowane „{value}”. Dozwolone: {', '.join(BUILTIN_TOOLS)} albo cmd:<id komendy>."
@@ -67,7 +87,7 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "packages": "agent.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. "
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy."
 )
 BUILDER_DESCRIPTION = (

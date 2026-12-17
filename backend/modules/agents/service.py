@@ -19,6 +19,8 @@ from modules.agents.spec import (
     McpServerRef,
     ResolvedAgentSpec,
     ToolRefIn,
+    capability_permission,
+    privileged,
 )
 from modules.identity import Principal, access
 from modules.identity import library as shared
@@ -104,8 +106,8 @@ async def _check_name(s: AsyncSession, name: str, except_id: str | None = None) 
 async def _check_builder(
     s: AsyncSession, actor: Principal, spec: AgentSpec, before: list[str] | None = None
 ) -> None:
-    """Nie wolno dodać agentowi skilla z zakresem budowania, do którego sam nie masz uprawnień.
-    Dotyczy tylko skilli nowych dla agenta (``before`` = skille przed zmianą)."""
+    """Nie wolno dodać agentowi skilla z zakresem budowania albo zdolnością (``shell``, ``cmd:<id>``), do których
+    sam nie masz uprawnień. Dotyczy tylko skilli nowych dla agenta (``before`` = skille przed zmianą)."""
     skills = await library.skills_by_id(s, spec.skills)
     issues: list[Issue] = []
     for i, sid in enumerate(spec.skills):
@@ -118,6 +120,24 @@ async def _check_builder(
                     "agents.builder_forbidden",
                     f"Skill „{skills[sid].name}” włącza zakres budowania „{denied[0]}”, "
                     f"a nie masz uprawnienia {BUILDER_PERMISSIONS[denied[0]]}.",
+                    f"skills.{i}",
+                )
+            )
+        if forbidden := sorted(
+            e
+            for e in privileged(skills[sid].builtin_tools)
+            if not actor.can(capability_permission(e) or "")
+        ):
+            issues.append(
+                Issue(
+                    "agents.capability_forbidden",
+                    f"Skill „{skills[sid].name}” daje "
+                    + (
+                        "powłokę (shell)"
+                        if "shell" in forbidden
+                        else f"komendę lokalną „{forbidden[0][4:]}”"
+                    )
+                    + ", a dodać go do agenta może tylko administrator.",
                     f"skills.{i}",
                 )
             )
@@ -511,18 +531,34 @@ async def detail(s: AsyncSession, agent: Agent) -> dict[str, Any]:
             for sid in spec.skills
         ],
         "effective_knowledge": await effective_knowledge_info(s, spec),
-        "effective_builtin": _granted(spec, skills, "builtin_tools"),
+        "effective_builtin": _granted(
+            spec,
+            skills,
+            "builtin_tools",
+            await library.capability_holders(s, list(skills.values())),
+        ),
         "effective_builder": _granted(spec, skills, "builder"),
         "resolved_sub_agents": await _resolve_sub_agents(s, spec),
     }
 
 
-def _granted(spec: AgentSpec, skills: dict[str, LibrarySkill], field: str) -> list[dict[str, Any]]:
-    """Grupy narzędzi wbudowanych albo zakresy budowania z wybranych skilli: ``{key, via}`` w kolejności skilli."""
+def _granted(
+    spec: AgentSpec,
+    skills: dict[str, LibrarySkill],
+    field: str,
+    holders: dict[str, Principal] | None = None,
+) -> list[dict[str, Any]]:
+    """Grupy narzędzi wbudowanych albo zakresy budowania z wybranych skilli: ``{key, via}`` w kolejności skilli.
+    Narzędzia wbudowane tylko zatwierdzone (``holders`` z ``library.capability_holders``)."""
     via: dict[str, list[str]] = {}
     for sid in spec.skills:
         if skill := skills.get(sid):
-            for key in getattr(skill, field) or []:
+            keys = (
+                library.granted_builtins(skill, holders or {})
+                if field == "builtin_tools"
+                else getattr(skill, field) or []
+            )
+            for key in keys:
                 via.setdefault(key, []).append(skill.name)
     return [{"key": key, "via": names} for key, names in via.items()]
 
@@ -547,11 +583,13 @@ async def resolve(s: AsyncSession, spec: AgentSpec) -> ResolvedAgentSpec:
     """Konfiguracja agenta z narzędziami wbudowanymi i zakresami Budowania w XBPM z jego skilli (do przebiegu)."""
     skills = await library.skills_by_id(s, spec.skills)
     indexed = [k.id for k in await effective_knowledge(s, spec) if k.kind in INDEXED_KINDS]
+    # powłoka i komendy lokalne tylko ze skilli, którym nadał je ktoś, kto nadal ma uprawnienie
+    holders = await library.capability_holders(s, list(skills.values()))
     return ResolvedAgentSpec.model_validate(
         {
             **spec.model_dump(),
             "knowledge_ids": indexed,
-            "builtin_tools": [g["key"] for g in _granted(spec, skills, "builtin_tools")],
+            "builtin_tools": [g["key"] for g in _granted(spec, skills, "builtin_tools", holders)],
             "builder": [g["key"] for g in _granted(spec, skills, "builder")],
             "abpm_data": _merged_abpm_data(spec, skills),
         }

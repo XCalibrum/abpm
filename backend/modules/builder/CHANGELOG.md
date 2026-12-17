@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzia `builder_list_quick_actions` i `builder_save_quick_action` (zakres `objects`, moduł `quick_actions`): szybkie akcje obiektu z procesem, danymi wejściowymi z rekordu i regułą widoczności.
 - Narzędzie `builder_list_local_commands` (zakres `skills`): komendy lokalne administratora jako wpisy `cmd:<id>` do `builtin_tools` skilla (bez programu i argumentów, Budowniczy ich nie tworzy ani nie zmienia).
 - Narzędzie `builder_user_access` (zakres `packages`, wymaga zarządzania użytkownikami): do czego użytkownik ma dostęp i dlaczego, ze stronami i szukaniem.
 

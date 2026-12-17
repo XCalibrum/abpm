@@ -27,6 +27,7 @@ import modules.mcp_gateway
 import modules.objects
 import modules.pages
 import modules.processes
+import modules.quick_actions
 import modules.repair
 import modules.runtime
 import modules.services
@@ -53,6 +54,7 @@ REGISTERED = (
     modules.knowledge,
     modules.files,
     modules.objects,
+    modules.quick_actions,
     modules.pages,
     modules.triggers,
     modules.builder,

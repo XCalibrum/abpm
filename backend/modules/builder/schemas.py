@@ -157,6 +157,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "builder_save_related_list. Obiekt podrzędny musi mieć opublikowane pole „Odwołanie” do obiektu "
         'nadrzędnego, np. spec {name: "Zamówienia", child_object_id: "<id>", field: "klient", columns: '
         '[{field: "numer", link: true}, {field: "kwota"}], run_action: true}.',
+        "szybkie_akcje": "Szybkie akcje (menu na widoku rekordu, które uruchamia proces) zapisuje "
+        'builder_save_quick_action, np. spec {label: "Wyślij powitanie", description: "Agent pisze list '
+        'powitalny", icon: "mail", process_id: "<id>", params: [{key: "klient", source: "record"}, {key: '
+        '"firma", source: "field", field: "nazwa_firmy"}, {key: "kanal", source: "value", value: "e-mail"}], '
+        'visibility: {op: "and", items: [{field: "status", op: "eq", value: "nowy"}]}}.',
     },
     "page": {
         "name": "Raport klientów",

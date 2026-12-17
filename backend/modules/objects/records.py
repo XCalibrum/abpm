@@ -527,6 +527,11 @@ def _sql(obj: ObjectDef, item: Condition | FilterGroup) -> ColumnElement[bool] |
     return and_(*found) if item.op == "and" else or_(*found)
 
 
+def matches(tree: FilterGroup, data: dict[str, Any]) -> bool:
+    """Czy dane jednego rekordu spełniają filtr (pusty filtr: zawsze). Te same reguły co lista rekordów."""
+    return _holds(tree, data)
+
+
 def _holds(item: Condition | FilterGroup, data: dict[str, Any]) -> bool:
     if isinstance(item, Condition):
         return _match(data.get(item.field), item)

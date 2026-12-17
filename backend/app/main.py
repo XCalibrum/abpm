@@ -47,6 +47,7 @@ from modules.knowledge.router import router as knowledge_router
 from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
+from modules.quick_actions.router import router as quick_actions_router
 from modules.pages.router import router as pages_router
 from modules.processes.router import router as processes_router
 from modules.repair.router import router as repair_router
@@ -180,6 +181,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         knowledge_router,
         sources_router,
         objects_router,
+        quick_actions_router,
         files_router,
         icons_router,
         images_router,

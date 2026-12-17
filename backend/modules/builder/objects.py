@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import filter_expr
 from app.core.errors import DomainError
-from modules import identity, mcp_gateway, objects
+from modules import identity, mcp_gateway, objects, quick_actions
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
 
 MAX_LIMIT = 50
@@ -25,6 +25,8 @@ OBJECT_TOOLS = (
     "builder_save_view",
     "builder_list_related_lists",
     "builder_save_related_list",
+    "builder_list_quick_actions",
+    "builder_save_quick_action",
 )
 PERMISSION = identity.Permission.OBJECT_MANAGE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -250,6 +252,34 @@ def object_tools(
             saved.pop("fields")
             return {**saved, "link": f"{link_for('object', obj.id)}/data"}
 
+    async def list_quick_actions(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            obj = await objects.get(s, object_id)
+            rows = await quick_actions.list_actions(s, object_id)
+            return {"items": [await quick_actions.describe(s, actor, obj, a) for a in rows]}
+
+    async def save_quick_action(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        spec = parse(quick_actions.QuickActionSpec, args.get("spec"), "szybka akcja")
+        action_id = args.get("action_id")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            obj = await objects.get(s, object_id)
+            try:
+                item = await quick_actions.save(
+                    s, actor, obj, spec, str(action_id) if action_id else None
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.quick_action_save", "object", obj.id)
+            await s.commit()
+            saved = await quick_actions.describe(s, actor, obj, item)
+            return {**saved, "link": f"{link_for('object', obj.id)}/quick-actions/{item.id}"}
+
     page = {
         "type": "object",
         "properties": {
@@ -383,6 +413,38 @@ def object_tools(
                     "required": ["id", "spec"],
                 },
                 handler=save_related_list,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_list_quick_actions",
+                description=(
+                    "Szybkie akcje obiektu (menu na widoku rekordu uruchamiające proces) z uwagami "
+                    "(problems), przez które akcja nie pojawia się w menu."
+                ),
+                input_schema=_ID,
+                handler=list_quick_actions,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_save_quick_action",
+                description=(
+                    "Dodaje szybką akcję obiektu albo zmienia istniejącą (podaj action_id, spec zawsze w "
+                    "całości). spec: label, description (co robi akcja), icon (" + ", ".join(quick_actions.ICONS) + "), "
+                    "process_id (opublikowany proces startowany przez człowieka), params [{key, source, field, "
+                    "value}] dla parametrów wejściowych procesu: source=field bierze pole rekordu (field), "
+                    "source=value stałą (value), source=record sam rekord (tylko parametr typu record tego "
+                    "obiektu). Wymagane parametry muszą mieć wartość. visibility: drzewo filtra na polach "
+                    "rekordu jak w builder_query_records (puste = akcja zawsze widoczna). Działa od razu."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "action_id": {"type": "string"},
+                        "spec": {"type": "object"},
+                    },
+                    "required": ["id", "spec"],
+                },
+                handler=save_quick_action,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_create_object",

@@ -31,10 +31,10 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
   katalogu `runtime/` (bez uprawnień administratora, z kontrolą sum SHA-256). Do pracy nad kodem: Python 3.12+, Node.js 22, npm.
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) (Claude Code) zalogowane na Twoje konto
   (`claude auth status`), potrzebne do uruchamiania agentów wykonawcy Claude CLI. Nie jest dołączane do XBPM.
-  Claude Code wymaga płatnego planu Claude.ai — **minimum Pro** — logujesz się na własnej subskrypcji.
+  Claude Code wymaga płatnego planu Claude.ai, **minimum Pro**. Logujesz się na własnej subskrypcji.
 - [GitHub Copilot CLI](https://docs.github.com/en/copilot) to alternatywny wykonawca: agenci mogą działać na
-  modelach GitHub Copilot, po zalogowaniu kontem GitHub (subskrypcja Copilot). Też nie jest dołączany do XBPM —
-  ścieżkę do niego ustawiasz w Ustawieniach. Alternatywą jest API zgodne z OpenAI (niżej).
+  modelach GitHub Copilot, po zalogowaniu kontem GitHub (subskrypcja Copilot). Też nie jest dołączany do XBPM.
+  Ścieżkę do niego ustawiasz w Ustawieniach. Alternatywą jest API zgodne z OpenAI (niżej).
 
 ## Instalacja
 

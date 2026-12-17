@@ -32,10 +32,10 @@ is in preparation. The code is source-available. Third-party libraries: [`THIRD-
   Node.js 22, npm.
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) (Claude Code) logged in to your own account
   (`claude auth status`), needed to run agents with the Claude CLI executor. It is not bundled with XBPM.
-  Claude Code requires a paid Claude.ai plan — **Pro or higher** — you log in with your own subscription.
+  Claude Code requires a paid Claude.ai plan, **Pro or higher**. You log in with your own subscription.
 - [GitHub Copilot CLI](https://docs.github.com/en/copilot) is an alternative executor: agents can run on GitHub
-  Copilot models, logged in with your GitHub account (Copilot subscription). It is not bundled with XBPM either;
-  set its path in Settings. An OpenAI-compatible API is the alternative (see below).
+  Copilot models, logged in with your GitHub account (Copilot subscription). It is not bundled with XBPM either.
+  Set its path in Settings. An OpenAI-compatible API is the alternative (see below).
 
 ## Installation
 

@@ -44,6 +44,7 @@ from modules.human.router import router as human_router
 from modules.identity.deps import COOKIE
 from modules.identity.router import router as identity_router
 from modules.knowledge.router import router as knowledge_router
+from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
 from modules.pages.router import router as pages_router
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         identity_router,
         audit_router,
         settings_router,
+        local_commands_router,
         credentials_router,
         services_router,
         mcp_router,

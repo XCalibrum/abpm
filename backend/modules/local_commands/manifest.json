@@ -1,0 +1,17 @@
+{
+  "id": "A33",
+  "name": "local_commands",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`CommandSpec`, `Param` (definicja komendy), `list_commands`, `get`, `save`, `parse`, `existing_ids`",
+    "`run(cmd, params) -> Result` (bez powłoki, walidacja parametrów, limit czasu i wyjścia, czyste środowisko), `build_argv`",
+    "`describe_tool(cmd)`, `tool_name`, `skill_ref`, `is_skill_ref` (wpis `cmd:<id>` w `builtin_tools` skilla, narzędzie MCP `cmd_<id>`)",
+    "encja: `LocalCommand`",
+    "API: GET /api/local-commands (wszyscy, bez szczegółów uruchomienia), POST/PUT/DELETE /api/local-commands, POST /api/local-commands/{id}/test (`command.manage`, tylko administrator)"
+  ],
+  "requires": ["A03", "A04", "core (db, errors)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/local_commands"
+}

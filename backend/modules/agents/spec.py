@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import re
-from typing import Any, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 COLORS = ("blue", "teal", "green", "amber", "orange", "red", "pink", "violet")
 VARIANTS = 6
@@ -25,6 +25,20 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "graphics": ("Write",),
 }
 BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics"]
+#: wpis ``cmd:<id>`` w narzędziach wbudowanych skilla: komenda lokalna z listy administratora (moduł local_commands)
+COMMAND_REF = re.compile(r"^cmd:[a-z][a-z0-9_]{0,39}$")
+BuiltinEntry = Annotated[
+    str,
+    AfterValidator(lambda v: v if v in BUILTIN_TOOLS or COMMAND_REF.match(v) else _bad_builtin(v)),
+]
+
+
+def _bad_builtin(value: str) -> str:
+    raise ValueError(
+        f"Nieznane narzędzie wbudowane „{value}”. Dozwolone: {', '.join(BUILTIN_TOOLS)} albo cmd:<id komendy>."
+    )
+
+
 BuilderScope = Literal[
     "services",
     "mcp",
@@ -53,7 +67,7 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "packages": "agent.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics. Agent z tym skillem dostaje je automatycznie. "
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. "
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy."
 )
 BUILDER_DESCRIPTION = (
@@ -114,8 +128,8 @@ class SkillIn(_Strict):
     #: źródła wiedzy z biblioteki wymagane przez skill
     knowledge: list[str] = Field(default_factory=list, max_length=50)
     #: narzędzia wbudowane wykonawcy (pliki, polecenia, Internet), agent z tym skillem dostaje je automatycznie
-    builtin_tools: list[BuiltinGroup] = Field(
-        default_factory=list, max_length=6, description=BUILTIN_DESCRIPTION
+    builtin_tools: list[BuiltinEntry] = Field(
+        default_factory=list, max_length=60, description=BUILTIN_DESCRIPTION
     )
     #: zakresy „Budowania w XBPM” (A21): co agent z tym skillem może tworzyć narzędziami Budowniczego
     builder: list[BuilderScope] = Field(
@@ -354,7 +368,7 @@ class ResolvedAgentSpec(AgentSpec):
 
     legacy_fields: ClassVar[tuple[str, ...]] = ("tools", "mcp_servers", "knowledge")
 
-    builtin_tools: list[BuiltinGroup] = Field(default_factory=list)
+    builtin_tools: list[BuiltinEntry] = Field(default_factory=list)
     builder: list[BuilderScope] = Field(default_factory=list)
     abpm_data: AbpmData = Field(default_factory=AbpmData)
     #: źródła wiedzy ze skilli, które mają indeks (narzędzia ``knowledge_*``)
@@ -362,4 +376,9 @@ class ResolvedAgentSpec(AgentSpec):
 
     def allowed_builtin_tools(self) -> list[str]:
         """Nazwy narzędzi Claude CLI z grup skilli (dla ``--allowedTools`` w A09)."""
-        return [name for group in self.builtin_tools for name in BUILTIN_TOOLS[group]]
+        return [
+            name
+            for group in self.builtin_tools
+            if group in BUILTIN_TOOLS
+            for name in BUILTIN_TOOLS[group]
+        ]

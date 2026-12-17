@@ -65,7 +65,10 @@ async def mcp_endpoint(request: Request, s: AsyncSession = Depends(db_session)) 
             server.error(None, server.INVALID_REQUEST, "Wsadowe żądania nie są obsługiwane."), 400
         )
     c = get_container(request)
-    ctx = server.Context(session=s, grant=grant, services=c.services, builtins=c.mcp_builtins)
+    builtins = dict(c.mcp_builtins)
+    for provider in c.mcp_dynamic:
+        builtins.update(await provider(s, grant))
+    ctx = server.Context(session=s, grant=grant, services=c.services, builtins=builtins)
     reply = await server.handle(ctx, message)
     if reply is None:
         return Response(status_code=202)

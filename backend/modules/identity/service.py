@@ -50,6 +50,8 @@ class Permission(StrEnum):
     GUIDE_USE = "guide.use"
     MONITOR_VIEW = "monitor.view"
     PAGE_USE = "page.use"
+    #: komendy lokalne uruchamiane przez agentów: tylko administrator (rola z "*")
+    COMMAND_MANAGE = "command.manage"
 
 
 class Role(StrEnum):
@@ -138,7 +140,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.SETTINGS_MANAGE,
     ),
     "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW),
-    "admin": (Permission.USER_MANAGE,),
+    "admin": (Permission.USER_MANAGE, Permission.COMMAND_MANAGE),
 }
 
 

@@ -21,6 +21,7 @@ import modules.guides
 import modules.human
 import modules.identity
 import modules.knowledge
+import modules.local_commands
 import modules.mail
 import modules.mcp_gateway
 import modules.objects

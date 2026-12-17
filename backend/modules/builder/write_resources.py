@@ -280,11 +280,11 @@ def write_resource_tools(
         "knowledge": {"type": "array", "items": text},
         "builtin_tools": {
             "type": "array",
-            "items": {
-                "type": "string",
-                "enum": ["files_read", "files_write", "shell", "web", "mail", "graphics"],
-            },
-            "description": "narzędzia wbudowane, agent z tym skillem dostaje je automatycznie",
+            "items": {"type": "string"},
+            "description": (
+                "narzędzia wbudowane: files_read, files_write, shell, web, mail, graphics albo cmd:<id> "
+                "(komenda lokalna z listy administratora), agent z tym skillem dostaje je automatycznie"
+            ),
         },
         "builder": {
             "type": "array",

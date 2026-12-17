@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app import graphics, mail_tools
+from app import command_tools, graphics, mail_tools
 from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
@@ -59,6 +59,8 @@ class Container:
     task_listeners: list[TaskListener] = field(default_factory=list)
     #: wbudowane narzędzia MCP XBPM (np. pamięć — A12), nazwa → narzędzie
     mcp_builtins: dict[str, mcp_gateway.BuiltinTool] = field(default_factory=dict)
+    #: narzędzia MCP zależne od przepustki i bazy (komendy lokalne ``cmd_<id>``)
+    mcp_dynamic: list[command_tools.Dynamic] = field(default_factory=list)
 
     async def close(self) -> None:
         # zdarzenia w tle (zapis do bazy) zatrzymane przed zamknięciem puli połączeń
@@ -131,6 +133,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
     runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
     runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
+    runs.builtin_providers.append(command_tools.tools_for)  # A33: komendy lokalne cmd_<id>
     runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z XBPM
     runs.prompt_providers.append(objects.abpm_data.prompt_for)
     vectors = objects.VectorIndex(db.sessionmaker, runs.embed, runs.embedding_model)
@@ -174,6 +177,7 @@ def build_container(settings: Settings) -> Container:
             mail_credential_usage,
         ],
         task_listeners=listeners,
+        mcp_dynamic=[command_tools.dynamic_tools(db.sessionmaker)],
         mcp_builtins=merge_builtins(
             knowledge.builtins(db.sessionmaker),
             builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources),

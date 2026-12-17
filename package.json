@@ -13,6 +13,7 @@
     "lint": "node scripts/check.mjs lint",
     "docker:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --build",
     "docker:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
+    "market:publish": "node scripts/market-publish.mjs",
     "pack:offline": "node scripts/pack-offline.mjs"
   }
 }

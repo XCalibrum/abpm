@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Paczki Free MarketPlace: każda importuje się w całości do świeżej instalacji i nie niesie sekretów.
+
+`MARKET_WRITE=1` zapisuje pliki do `docs/marketplace/<adres>/pack.json` (to one idą do rejestru licencji).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from modules.transfer.tests.market import dev
+
+ROOT = Path(__file__).resolve().parents[4]
+PACKS: dict[str, Any] = {dev.SLUG: dev}
+
+
+async def _import(client, file: dict[str, Any]):
+    """Import paczki. Gdy w tle akurat zapisuje silnik, SQLite odpowiada 503 (cały import wycofany), więc ponawiamy."""
+    for _ in range(5):
+        done = await client.post("/api/transfer/packages/import", json=file)
+        if done.status_code != 503:
+            break
+        await asyncio.sleep(0.5)
+    return done
+
+
+def _texts(value: Any):
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _texts(item)
+    elif isinstance(value, str):
+        yield value
+
+
+@pytest.mark.parametrize("slug", sorted(PACKS))
+async def test_pack_imports_completely_and_is_clean(client, slug):
+    file = PACKS[slug].build()
+    if os.environ.get("MARKET_WRITE"):
+        target = ROOT / "docs" / "marketplace" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "pack.json").write_text(
+            json.dumps(file, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    text = json.dumps(file, ensure_ascii=False)
+    assert "—" not in text and "sk-" not in text and "ghp_" not in text
+    inspected = await client.post("/api/transfer/packages/inspect", json=file)
+    assert inspected.status_code == 200, inspected.text
+    assert inspected.json()["missing"] == []
+
+    done = await _import(client, file)
+    assert done.status_code == 201, done.text
+    results = done.json()["results"]
+    failed = [r for r in results if r["status"] != "created"]
+    assert not failed, failed
+    assert len(results) == len(file["items"])
+
+    for process in (await client.get("/api/processes")).json()["items"]:
+        full = (await client.get(f"/api/processes/{process['id']}")).json()
+        assert full.get("ready", True) and not full.get("issues"), (process["name"], full)
+        assert full.get("published_version"), process["name"]
+    guides = (await client.get("/api/guides")).json()["items"]
+    assert guides, "przewodnik nie powstał"
+    for g in guides:
+        detail = (await client.get(f"/api/guides/{g['id']}")).json()
+        assert all(st.get("title") for st in detail["steps"])
+        unresolved = [
+            st["title"]
+            for st in detail["steps"]
+            if st["kind"] in ("verify", "talk") and not (st.get("item_id") or st.get("agent_id"))
+        ]
+        assert not unresolved, unresolved
+
+    again = await client.post("/api/transfer/packages/import", json=file)
+    assert {r["status"] for r in again.json()["results"]} == {"skipped"}
+
+
+async def _run_dev(client, container, agent_reply, example: str) -> tuple[list[str], dict]:
+    reply = agent_reply(
+        lambda prompt: "Zrobione. Gałąź feature/DEMO-12, MR: https://github.com/x/y/pull/1"
+    )
+    imported = await _import(client, dev.build())
+    assert imported.status_code == 201, imported.text
+    assert all(r["status"] == "created" for r in imported.json()["results"]), imported.json()
+    for cred in (await client.get("/api/credentials")).json()["items"]:
+        secret = (
+            {"username": "a@b.pl", "password": "x"} if cred["kind"] == "basic" else {"token": "x"}
+        )
+        done = await client.put(f"/api/credentials/{cred['id']}/secret", json={"secret": secret})
+        assert done.status_code in (200, 204), done.text
+    service = (await client.get("/api/services")).json()["items"][0]
+    detail = (await client.get(f"/api/services/{service['id']}")).json()
+    saved = await client.patch(
+        f"/api/services/{service['id']}",
+        json={
+            "settings": {**detail["settings"], "mock": True, "mock_active": {"next_issue": example}}
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    process = (await client.get("/api/processes")).json()["items"][0]
+    run = await client.post("/api/process-runs", json={"process_id": process["id"], "input": ""})
+    assert run.status_code == 201, run.text
+    await container.engine.wait(run.json()["id"])
+    state = (await client.get(f"/api/process-runs/{run.json()['id']}")).json()
+    return reply.prompts, state
+
+
+async def test_dev_process_stops_cheaply_when_jira_has_nothing(client, container, agent_reply):
+    prompts, state = await _run_dev(client, container, agent_reply, "Brak zgłoszeń")
+    assert state["status"] == "succeeded", state
+    assert prompts == []  # agent (tokeny) nie ruszył
+    done = {s["step_id"] for s in state["steps"] if s["status"] == "done"}
+    assert "brak" in done and "praca" not in done
+
+
+async def test_dev_process_hands_issue_to_agent_and_records_result(client, container, agent_reply):
+    prompts, state = await _run_dev(client, container, agent_reply, "Jest zgłoszenie")
+    assert state["status"] == "succeeded", state
+    assert len(prompts) == 1 and "DEMO-12" in prompts[0]
+    objects = (await client.get("/api/objects")).json()["items"]
+    records = (await client.get(f"/api/objects/{objects[0]['id']}/records")).json()["items"]
+    [record] = records
+    assert record["data"]["klucz_jiry"] == "DEMO-12"
+    assert record["data"]["status"] == "gotowe" and "pull/1" in record["data"]["opis_pracy"]

@@ -1,0 +1,13 @@
+{
+  "slug": "paczka-developerska",
+  "kind": "package",
+  "category": "dev",
+  "version": "1.0",
+  "featured": true,
+  "sort": 10,
+  "name": { "pl": "Paczka developerska: z Jiry do merge requesta", "en": "Developer package: from Jira to merge request" },
+  "summary": {
+    "pl": "Zgłoszenia z Jiry same trafiają do kodu: agent robi zmianę na osobnej gałęzi i wystawia merge request na GitHubie.",
+    "en": "Jira issues turn into code on their own: the agent makes the change on a separate branch and opens a GitHub merge request."
+  }
+}

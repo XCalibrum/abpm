@@ -1,0 +1,576 @@
+{
+  "format": "abpm.package/1",
+  "name": "Paczka developerska",
+  "description": "Gotowa linia produkcyjna od zgłoszenia w Jirze do merge requesta na GitHubie: serwery MCP, skill, agent Senior developer, proces, wyzwalacz co 5 minut i przewodnik uruchomienia.",
+  "items": [
+    {
+      "kind": "credential",
+      "name": "Jira MCP (token)",
+      "file": {
+        "format": "abpm.credential/1",
+        "refs": [],
+        "name": "Jira MCP (token)",
+        "kind": "bearer",
+        "meta": {},
+        "secret_fields": []
+      }
+    },
+    {
+      "kind": "credential",
+      "name": "GitHub MCP (token)",
+      "file": {
+        "format": "abpm.credential/1",
+        "refs": [],
+        "name": "GitHub MCP (token)",
+        "kind": "bearer",
+        "meta": {},
+        "secret_fields": []
+      }
+    },
+    {
+      "kind": "credential",
+      "name": "Jira REST (e-mail i token API)",
+      "file": {
+        "format": "abpm.credential/1",
+        "refs": [],
+        "name": "Jira REST (e-mail i token API)",
+        "kind": "basic",
+        "meta": {},
+        "secret_fields": []
+      }
+    },
+    {
+      "kind": "object",
+      "name": "Zadanie developerskie",
+      "file": {
+        "format": "abpm.object/1",
+        "refs": [],
+        "key": "zadanie_deweloperskie",
+        "name": "Zadanie developerskie",
+        "description": "Zadania z Jiry przejęte przez agenta: co zrobiono i jak, ze statusem i linkiem do pracy.",
+        "fields": [
+          {
+            "key": "klucz_jiry",
+            "label": "Klucz Jiry",
+            "type": "text",
+            "required": true,
+            "unique": true
+          },
+          {
+            "key": "tytul",
+            "label": "Tytuł",
+            "type": "text"
+          },
+          {
+            "key": "status",
+            "label": "Status",
+            "type": "choice",
+            "filterable": true,
+            "options": [
+              {
+                "key": "w_realizacji",
+                "label": "W realizacji"
+              },
+              {
+                "key": "gotowe",
+                "label": "Agent zakończył pracę"
+              },
+              {
+                "key": "blad",
+                "label": "Błąd"
+              }
+            ]
+          },
+          {
+            "key": "opis_pracy",
+            "label": "Co i jak zrobiono",
+            "type": "textarea"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "service",
+      "name": "Jira REST: następne zadanie",
+      "file": {
+        "format": "abpm.service/1",
+        "refs": [
+          {
+            "id": "7c51e4ce-6c44-5973-a1a8-855fc2483cd9",
+            "kind": "credential",
+            "name": "Jira REST (e-mail i token API)"
+          }
+        ],
+        "name": "Jira REST: następne zadanie",
+        "base_url": "https://twoja-firma.atlassian.net",
+        "source_format": "manual",
+        "credential_id": "7c51e4ce-6c44-5973-a1a8-855fc2483cd9",
+        "operations": {
+          "next_issue": {
+            "title": "Najstarsze zgłoszenie do zrobienia",
+            "description": "Jedno zapytanie JQL bez udziału AI. Zwraca najstarsze zgłoszenie z listy.",
+            "method": "GET",
+            "path": "/rest/api/3/search/jql",
+            "params": [
+              {
+                "name": "jql",
+                "location": "query",
+                "required": true
+              },
+              {
+                "name": "maxResults",
+                "location": "query",
+                "required": false
+              },
+              {
+                "name": "fields",
+                "location": "query",
+                "required": false
+              }
+            ],
+            "mock_examples": [
+              {
+                "name": "Jest zgłoszenie",
+                "status": 200,
+                "body": {
+                  "issues": [
+                    {
+                      "key": "DEMO-12",
+                      "fields": {
+                        "summary": "Dodaj walidację numeru telefonu",
+                        "status": {
+                          "name": "To Do"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "Brak zgłoszeń",
+                "status": 200,
+                "body": {
+                  "issues": []
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "mcp",
+      "name": "Jira (Atlassian MCP)",
+      "file": {
+        "format": "abpm.mcp/1",
+        "refs": [
+          {
+            "id": "798821b0-af07-508f-b3bf-d07e2f797353",
+            "kind": "credential",
+            "name": "Jira MCP (token)"
+          }
+        ],
+        "name": "Jira (Atlassian MCP)",
+        "transport": "http",
+        "command": null,
+        "args": [],
+        "env_names": [],
+        "url": "https://mcp.atlassian.com/v2/mcp",
+        "credential_id": "798821b0-af07-508f-b3bf-d07e2f797353",
+        "folder": null
+      }
+    },
+    {
+      "kind": "mcp",
+      "name": "GitHub (Copilot MCP)",
+      "file": {
+        "format": "abpm.mcp/1",
+        "refs": [
+          {
+            "id": "9e946823-59f6-53e2-9b96-5f71dc414b03",
+            "kind": "credential",
+            "name": "GitHub MCP (token)"
+          }
+        ],
+        "name": "GitHub (Copilot MCP)",
+        "transport": "http",
+        "command": null,
+        "args": [],
+        "env_names": [],
+        "url": "https://api.githubcopilot.com/mcp",
+        "credential_id": "9e946823-59f6-53e2-9b96-5f71dc414b03",
+        "folder": null
+      }
+    },
+    {
+      "kind": "knowledge",
+      "name": "Repozytorium projektu",
+      "file": {
+        "format": "abpm.knowledge/1",
+        "refs": [],
+        "kind": "dir",
+        "title": "Repozytorium projektu",
+        "value": "C:\\sciezka\\do\\twojego\\repozytorium",
+        "credential_id": null
+      }
+    },
+    {
+      "kind": "skill",
+      "name": "Zadanie z Jiry do merge requesta",
+      "file": {
+        "format": "abpm.skill/1",
+        "refs": [
+          {
+            "id": "3a6e391b-e32b-5714-b4b2-221ad7ac9d50",
+            "kind": "mcp",
+            "name": "Jira (Atlassian MCP)"
+          },
+          {
+            "id": "73649b64-81aa-502d-bb11-7be1e5f04993",
+            "kind": "mcp",
+            "name": "GitHub (Copilot MCP)"
+          },
+          {
+            "id": "f55ab45e-a0b6-5dfe-93b7-78524c319259",
+            "kind": "knowledge",
+            "name": "Repozytorium projektu"
+          }
+        ],
+        "name": "Zadanie z Jiry do merge requesta",
+        "instructions": "Pracujesz na lokalnym repozytorium Git ze źródła wiedzy „Repozytorium projektu” (katalog na dysku) i masz dostęp do Jiry i GitHuba przez serwery MCP. Twoim zadaniem jest zrobić jedno zgłoszenie z Jiry od początku do merge requesta.\n\nKolejność pracy:\n1. Ustal zgłoszenie. Klucz (np. ABC-123) jest w poleceniu albo w wynikach wcześniejszych kroków (odpowiedź Jiry). Przez MCP Jiry pobierz pełny opis, kryteria akceptacji i komentarze.\n2. Przenieś zgłoszenie do statusu „In Progress” albo jego odpowiednika, żeby nikt inny go nie podjął.\n3. W katalogu repozytorium sprawdź, czy drzewo robocze jest czyste (git status). Jeśli nie jest, przerwij i opisz problem.\n4. Odbij się od aktualnego main: git checkout main, git pull, git checkout -b feature/<KLUCZ>, na przykład feature/ABC-123.\n5. Zaimplementuj zadanie. Najpierw przeczytaj kod, który zmieniasz, i trzymaj się konwencji projektu. Zmieniaj tylko to, co jest potrzebne do zadania.\n6. Uruchom testy i linter projektu (poszukaj ich w README, package.json, pyproject.toml, Makefile). Napraw to, co zepsułeś. Dla nowej logiki dopisz testy.\n7. Zrób commit ze wszystkimi zmianami. Wiadomość: „<KLUCZ>: krótki opis zmiany”.\n8. Wypchnij gałąź: git push -u origin feature/<KLUCZ>. Właściciela i nazwę repozytorium weź z git remote get-url origin.\n9. Przez MCP GitHuba wystaw merge request (pull request) z gałęzi feature/<KLUCZ> do main. Tytuł: „<KLUCZ> tytuł zgłoszenia”. W opisie: co i dlaczego zmieniono, jak to sprawdzić, jakie testy przeszły, link do zgłoszenia.\n10. Dodaj w Jirze komentarz z linkiem do merge requesta i przenieś zgłoszenie do „In Review” albo odpowiednika.\n11. Zakończ krótkim podsumowaniem: klucz, gałąź, link do merge requesta, co zrobiono i jak, wynik testów.\n\nZasady, od których nie ma wyjątków:\n- Nigdy nie pracuj bezpośrednio na main i nigdy nie używaj force-push.\n- Nie commituj haseł, tokenów ani kluczy. Jeśli zadanie wymaga sekretu, użyj zmiennej środowiskowej albo konfiguracji.\n- Jeśli zadanie jest niejasne albo sprzeczne z kodem, nie zgaduj. Dodaj w Jirze komentarz z konkretnym pytaniem, nie zmieniaj repozytorium i zakończ odpowiedzią zaczynającą się od „NIE PODJĘTO:” z powodem.\n- Jeśli testy nie przechodzą i nie umiesz tego naprawić, nie wystawiaj merge requesta. Opisz problem i zakończ odpowiedzią zaczynającą się od „NIE UKOŃCZONO:”.\n",
+        "tools": [],
+        "mcp_servers": [
+          "3a6e391b-e32b-5714-b4b2-221ad7ac9d50",
+          "73649b64-81aa-502d-bb11-7be1e5f04993"
+        ],
+        "mcp_tool_filter": {},
+        "knowledge": [
+          "f55ab45e-a0b6-5dfe-93b7-78524c319259"
+        ],
+        "builtin_tools": [
+          "files_read",
+          "files_write",
+          "shell"
+        ],
+        "builder": [],
+        "output_template": ""
+      }
+    },
+    {
+      "kind": "agent",
+      "name": "Senior developer",
+      "file": {
+        "format": "abpm.agent/1",
+        "refs": [
+          {
+            "id": "0725b3f6-1c64-5c90-bce6-b0f01a4854b7",
+            "kind": "skill",
+            "name": "Zadanie z Jiry do merge requesta"
+          }
+        ],
+        "name": "Senior developer",
+        "role": "Senior developer dbający o jakość i bezpieczeństwo kodu",
+        "description": "Doświadczony programista. Bierze zgłoszenie z Jiry, robi je w lokalnym repozytorium na osobnej gałęzi i wystawia merge request. Dba o czytelny kod, testy i bezpieczeństwo.",
+        "goal": "Przygotować rozwiązanie zgłoszenia, które da się bez poprawek zrecenzować i wdrożyć: małe, zrozumiałe zmiany, przechodzące testy, brak podatności.",
+        "skills": [
+          "0725b3f6-1c64-5c90-bce6-b0f01a4854b7"
+        ],
+        "rules": [
+          {
+            "kind": "focus",
+            "text": "Jakość kodu: czytelność, spójność z konwencjami projektu, brak zbędnych zmian."
+          },
+          {
+            "kind": "principle",
+            "text": "Bezpieczeństwo: waliduj dane wejściowe, nie buduj zapytań z sklejanych tekstów, nie loguj sekretów, nie dodawaj zależności bez powodu. Sprawdź swoją zmianę pod kątem OWASP Top 10."
+          },
+          {
+            "kind": "principle",
+            "text": "Przed merge requestem przeczytaj własny diff tak, jak zrobiłby to recenzent."
+          },
+          {
+            "kind": "on_error",
+            "text": "Przy błędzie nie zgaduj: opisz, co się stało, i zostaw repozytorium w czystym stanie."
+          }
+        ]
+      }
+    },
+    {
+      "kind": "process",
+      "name": "Zadania z Jiry",
+      "file": {
+        "format": "abpm.process/1",
+        "refs": [
+          {
+            "id": "6069a4a6-cb4c-5679-af4b-5d12dd306cd5",
+            "kind": "agent",
+            "name": "Senior developer"
+          },
+          {
+            "id": "4bbe2896-5786-5ca2-a4e5-8c7dbcb1e502",
+            "kind": "service",
+            "name": "Jira REST: następne zadanie"
+          },
+          {
+            "id": "a462c441-9b00-50ac-bc1e-879d9557800d",
+            "kind": "object",
+            "name": "Zadanie developerskie"
+          }
+        ],
+        "name": "Zadania z Jiry",
+        "description": "Sprawdza Jirę usługą bez AI. Gdy jest zgłoszenie do zrobienia, zakłada zadanie w XBPM, oddaje je agentowi, a po pracy zapisuje w zadaniu, co i jak zrobiono.",
+        "pools": [
+          {
+            "id": "dev",
+            "name": "Senior developer",
+            "agent_id": "6069a4a6-cb4c-5679-af4b-5d12dd306cd5"
+          },
+          {
+            "id": "system",
+            "name": "System",
+            "system": true
+          }
+        ],
+        "steps": [
+          {
+            "id": "sprawdz",
+            "pool": "system",
+            "kind": "service_call",
+            "title": "Sprawdź Jirę",
+            "service_id": "4bbe2896-5786-5ca2-a4e5-8c7dbcb1e502",
+            "service_operation": "next_issue",
+            "call_params": {
+              "jql": "const:project = TWOJ_KLUCZ AND statusCategory = \"To Do\" ORDER BY created ASC",
+              "maxResults": "const:1",
+              "fields": "const:summary,description,status"
+            }
+          },
+          {
+            "id": "jest",
+            "pool": "dev",
+            "kind": "gate",
+            "title": "Czy jest zgłoszenie?",
+            "instructions": "Czy Jira zwróciła zgłoszenie do zrobienia?"
+          },
+          {
+            "id": "brak",
+            "pool": "dev",
+            "kind": "end",
+            "title": "Brak nowych zgłoszeń"
+          },
+          {
+            "id": "zapis",
+            "pool": "system",
+            "kind": "object_save",
+            "title": "Załóż zadanie",
+            "object_id": "a462c441-9b00-50ac-bc1e-879d9557800d",
+            "record_mode": "upsert",
+            "record_key": "klucz_jiry",
+            "record_map": {
+              "klucz_jiry": "tool:sprawdz.next_issue.issues.0.key",
+              "tytul": "tool:sprawdz.next_issue.issues.0.fields.summary",
+              "status": "const:w_realizacji"
+            }
+          },
+          {
+            "id": "praca",
+            "pool": "dev",
+            "kind": "task",
+            "title": "Zrealizuj zgłoszenie",
+            "instructions": "Zgłoszenie do zrobienia jest w wynikach wcześniejszych kroków (odpowiedź Jiry, pierwszy element listy issues). Zrealizuj je zgodnie ze skillem: gałąź feature/<klucz> od main, implementacja, testy, commit, push i merge request do main. Na końcu opisz dokładnie, co i jak zrobiłeś. To podsumowanie trafi do opisu zadania w XBPM."
+          },
+          {
+            "id": "aktualizacja",
+            "pool": "system",
+            "kind": "object_save",
+            "title": "Zapisz, co zrobiono",
+            "object_id": "a462c441-9b00-50ac-bc1e-879d9557800d",
+            "record_mode": "upsert",
+            "record_key": "klucz_jiry",
+            "record_map": {
+              "klucz_jiry": "tool:sprawdz.next_issue.issues.0.key",
+              "status": "const:gotowe",
+              "opis_pracy": "step:praca"
+            }
+          },
+          {
+            "id": "koniec",
+            "pool": "dev",
+            "kind": "end",
+            "title": "Koniec"
+          },
+          {
+            "id": "zapis_bledu",
+            "pool": "system",
+            "kind": "object_save",
+            "title": "Zapisz błąd",
+            "object_id": "a462c441-9b00-50ac-bc1e-879d9557800d",
+            "record_mode": "upsert",
+            "record_key": "klucz_jiry",
+            "record_map": {
+              "klucz_jiry": "tool:sprawdz.next_issue.issues.0.key",
+              "status": "const:blad",
+              "opis_pracy": "const:Agent nie dokończył zadania. Sprawdź przebieg procesu."
+            }
+          },
+          {
+            "id": "koniec_bledu",
+            "pool": "dev",
+            "kind": "end",
+            "title": "Koniec z błędem"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "sprawdz",
+            "target": "jest"
+          },
+          {
+            "id": "e2",
+            "source": "jest",
+            "target": "zapis",
+            "when": {
+              "source": "tool:sprawdz.next_issue.issues.0.key",
+              "op": "contains",
+              "value": "-"
+            }
+          },
+          {
+            "id": "e3",
+            "source": "jest",
+            "target": "brak"
+          },
+          {
+            "id": "e4",
+            "source": "zapis",
+            "target": "praca"
+          },
+          {
+            "id": "e5",
+            "source": "praca",
+            "target": "aktualizacja"
+          },
+          {
+            "id": "e6",
+            "source": "aktualizacja",
+            "target": "koniec"
+          },
+          {
+            "id": "e7",
+            "source": "praca",
+            "target": "zapis_bledu",
+            "kind": "error"
+          },
+          {
+            "id": "e8",
+            "source": "zapis_bledu",
+            "target": "koniec_bledu"
+          }
+        ],
+        "start": "sprawdz",
+        "trigger": {
+          "kind": "event",
+          "event": "jira-nowe-zadania",
+          "params": {}
+        }
+      }
+    },
+    {
+      "kind": "trigger",
+      "name": "Jira co 5 minut",
+      "file": {
+        "format": "abpm.trigger/1",
+        "refs": [],
+        "name": "Jira co 5 minut",
+        "kind": "schedule",
+        "event_name": "jira-nowe-zadania",
+        "config": {
+          "cron": "*/5 * * * *"
+        }
+      }
+    },
+    {
+      "kind": "guide",
+      "name": "Uruchom pracę developera",
+      "file": {
+        "format": "abpm.guide/1",
+        "refs": [],
+        "name": "Uruchom pracę developera",
+        "description": "Ustaw wszystko po kolei i niech zgłoszenia z Jiry same zamieniają się w merge requesty.",
+        "steps": [
+          {
+            "kind": "verify",
+            "title": "Poświadczenie do Jiry MCP",
+            "text": "Wklej klucz API konta Atlassian (token osobisty albo konta usługowego z dostępem do Jiry). Serwer MCP używa go jako tokenu typu Bearer.",
+            "menu": "credentials",
+            "item_name": "Jira MCP (token)"
+          },
+          {
+            "kind": "verify",
+            "title": "Poświadczenie do GitHuba MCP",
+            "text": "Wklej osobisty token dostępu GitHuba (PAT) z prawem do odczytu i zapisu repozytorium oraz pull requestów.",
+            "menu": "credentials",
+            "item_name": "GitHub MCP (token)"
+          },
+          {
+            "kind": "verify",
+            "title": "Poświadczenie do Jiry REST",
+            "text": "To drugie, osobne poświadczenie: dla usługi, która co 5 minut tanio pyta Jirę o nowe zgłoszenia, bez AI i bez zużycia tokenów. Wpisz adres e-mail konta Atlassian i token API.",
+            "menu": "credentials",
+            "item_name": "Jira REST (e-mail i token API)"
+          },
+          {
+            "kind": "verify",
+            "title": "Serwer MCP Jiry",
+            "text": "Sprawdź połączenie i odkryj narzędzia. Jeśli firma używa OAuth zamiast tokenu, zmień rodzaj poświadczenia.",
+            "menu": "mcp",
+            "item_name": "Jira (Atlassian MCP)"
+          },
+          {
+            "kind": "verify",
+            "title": "Serwer MCP GitHuba",
+            "text": "Sprawdź połączenie i odkryj narzędzia.",
+            "menu": "mcp",
+            "item_name": "GitHub (Copilot MCP)"
+          },
+          {
+            "kind": "verify",
+            "title": "Wiedza: repozytorium projektu",
+            "text": "Wpisz pełną ścieżkę do lokalnego repozytorium Git, nad którym ma pracować agent. Repozytorium musi mieć gałąź main i ustawiony zdalny origin na GitHubie.",
+            "menu": "knowledge",
+            "item_name": "Repozytorium projektu"
+          },
+          {
+            "kind": "verify",
+            "title": "Usługa Jira REST",
+            "text": "Ustaw adres swojej Jiry (np. https://twoja-firma.atlassian.net) i sprawdź połączenie testem.",
+            "menu": "services",
+            "item_name": "Jira REST: następne zadanie"
+          },
+          {
+            "kind": "verify",
+            "title": "Proces: ustaw zapytanie JQL",
+            "text": "W kroku „Sprawdź Jirę” zamień TWOJ_KLUCZ na klucz swojego projektu. Zapytanie wybiera, które zgłoszenia agent ma brać. Opublikuj proces.",
+            "menu": "processes",
+            "item_name": "Zadania z Jiry"
+          },
+          {
+            "kind": "talk",
+            "title": "Próba na jednym zgłoszeniu",
+            "text": "Zanim włączysz wyzwalacz, sprawdź agenta na wybranym zgłoszeniu.",
+            "agent_name": "Senior developer",
+            "prompt": "Zrealizuj zgłoszenie [KLUCZ-123] zgodnie ze swoim skillem. Na końcu podaj link do merge requesta."
+          },
+          {
+            "kind": "verify",
+            "title": "Włącz wyzwalacz",
+            "text": "Wyzwalacz co 5 minut uruchamia proces. Większość przebiegów kończy się od razu, bo Jira nie ma nic nowego, a to nic nie kosztuje. Włącz go, gdy próba się udała.",
+            "menu": "triggers",
+            "item_name": "Jira co 5 minut"
+          }
+        ]
+      }
+    }
+  ]
+}

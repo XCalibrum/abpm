@@ -1,0 +1,46 @@
+# Paczki XBPM do wydania na każdy system. Uruchamia się po opublikowaniu wydania (albo ręcznie z nazwą tagu)
+# i dokłada do niego pliki xbpm[-offline]-<system>-<arch>.zip z sumami SHA-256, tak jak robi to
+# `npm run pack:offline` na komputerze z Windows. Pliki bez numeru wersji (xbpm-linux-x64.zip itd.) obsługuje
+# adres releases/latest/download/<nazwa> ze strony pobierania.
+name: Release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag wydania, do którego dołożyć paczki (np. v0.1.8)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, system: linux-x64 }
+          - { os: ubuntu-24.04-arm, system: linux-arm64 }
+          - { os: macos-14, system: darwin-arm64 }
+          - { os: macos-13, system: darwin-x64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0 # numer wersji liczy się z liczby commitów
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Paczka zwykła i offline
+        run: node scripts/pack-offline.mjs
+      - name: Pliki w dist-offline
+        run: ls -l dist-offline
+      - name: Dołożenie do wydania
+        run: gh release upload "$TAG" dist-offline/*-${{ matrix.system }}.zip dist-offline/*-${{ matrix.system }}.zip.sha256 --clobber

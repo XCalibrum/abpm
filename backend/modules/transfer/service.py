@@ -81,7 +81,7 @@ def format_of(kind: str) -> str:
 
 async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, tuple[str, str]]:
     """Elementy, do których coś może się odwoływać: id → (rodzaj, nazwa). Z ``actor`` bez cudzych prywatnych
-    usług, serwerów MCP, wiedzy i poświadczeń."""
+    elementów rodzajów z ``_GUARDED``."""
     out: dict[str, tuple[str, str]] = {}
     tables: tuple[tuple[str, Any, str], ...] = (
         ("agent", agents.Agent, "name"),
@@ -99,7 +99,7 @@ async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, 
         for row in await s.scalars(select(model)):
             if (
                 actor is not None
-                and kind in ("service", "mcp", "knowledge", "credential", "trigger", "guide")
+                and kind in _GUARDED
                 and not access.can_view(actor, row.owner_id, row.visibility, row.id)
             ):
                 continue
@@ -171,6 +171,9 @@ async def _trigger_spec(s: AsyncSession, item_id: str) -> dict[str, Any]:
 
 #: rodzaje, których eksport sprawdza widoczność elementu
 _GUARDED: dict[str, Any] = {
+    "agent": agents.Agent,
+    "skill": agents.LibrarySkill,
+    "process": processes.Process,
     "trigger": triggers.TriggerService,
     "guide": guides.Guide,
     "knowledge": agents.LibraryKnowledge,
@@ -208,7 +211,8 @@ async def export_item(
             "refs": [],
         }
     spec = await _spec_of(s, kind, item_id)
-    known = await catalog(s)
+    # odwołania bez nazw cudzych prywatnych elementów (sam identyfikator zostaje w treści)
+    known = await catalog(s, actor)
     text = json.dumps(spec, ensure_ascii=False)
     refs = [
         {"id": ref, "kind": known[ref][0], "name": known[ref][1]}

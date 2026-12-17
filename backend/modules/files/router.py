@@ -44,10 +44,10 @@ async def upload(
 async def download(
     file_id: str,
     download: bool = False,
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
-    f, data = await service.content(s, file_id)
+    f, data = await service.content_for(s, p, file_id)
     inline = f.content_type in service.INLINE_TYPES and not download
     disposition = "inline" if inline else "attachment"
     return Response(

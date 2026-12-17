@@ -60,7 +60,17 @@ _MODELS: dict[str, tuple[Any, str]] = {
     "trigger": (triggers.TriggerService, "name"),
     "guide": (guides.Guide, "name"),
 }
-_GUARDED = ("service", "mcp", "knowledge", "credential", "trigger", "guide")
+_GUARDED = (
+    "service",
+    "mcp",
+    "knowledge",
+    "credential",
+    "trigger",
+    "guide",
+    "skill",
+    "agent",
+    "process",
+)
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 

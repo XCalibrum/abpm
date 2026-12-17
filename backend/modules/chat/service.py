@@ -50,7 +50,8 @@ def workdir(runs: RunManager, conv: Conversation) -> Path:
 async def create(
     s: AsyncSession, actor: Principal, agent_id: str, title: str | None
 ) -> Conversation:
-    await agents.get(s, agent_id)
+    # cudzy prywatny agent wygląda jak nieistniejący: nie wolno go uruchomić z jego narzędziami i poświadczeniami
+    await agents.get_for(s, actor, agent_id)
     conv = Conversation(
         agent_id=agent_id,
         title=(title or "").strip()[:200] or DEFAULT_TITLE,
@@ -68,17 +69,27 @@ async def get(s: AsyncSession, conv_id: str) -> Conversation:
     return conv
 
 
+async def get_own(s: AsyncSession, actor: Principal, conv_id: str) -> Conversation:
+    """Rozmowa tej osoby. Cudza (także dla administratora) wygląda jak nieistniejąca: historia rozmowy i jej sesja
+    CLI z załącznikami należą tylko do właściciela."""
+    conv = await get(s, conv_id)
+    if conv.owner_id != actor.user_id:
+        raise NotFound("rozmowa", conv_id)
+    return conv
+
+
 async def list_for_agent(
     s: AsyncSession,
     agent_id: str,
     *,
+    owner_id: str,
     limit: int | None = None,
     offset: int = 0,
     favorite: bool | None = None,
     query: str = "",
 ) -> tuple[list[Conversation], int]:
     """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących."""
-    where = [Conversation.agent_id == agent_id]
+    where = [Conversation.agent_id == agent_id, Conversation.owner_id == owner_id]
     if favorite is not None:
         where.append(Conversation.favorite.is_(favorite))
     if query.strip():
@@ -334,6 +345,9 @@ async def send(
 ) -> AgentRun:
     if not text.strip() and not attachment_ids and not record_refs:
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
+    if conv.task_id is None:
+        # agent mógł od założenia rozmowy stać się prywatny (asystenta zadania wybiera autor procesu)
+        await agents.get_for(s, actor, conv.agent_id)
     busy = await s.scalar(
         select(exists().where(AgentRun.conversation_id == conv.id, AgentRun.status.in_(ACTIVE)))
     )

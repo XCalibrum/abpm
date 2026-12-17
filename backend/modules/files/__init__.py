@@ -6,6 +6,8 @@ from modules.files.models import ElementIcon, ImageLibraryItem, StoredFile
 from modules.files.service import (
     INLINE_TYPES,
     MAX_FILE_BYTES,
+    READERS,
+    can_read,
     content,
     file_id,
     get,
@@ -18,9 +20,11 @@ from modules.files.service import (
 __all__ = [
     "INLINE_TYPES",
     "MAX_FILE_BYTES",
+    "READERS",
     "ElementIcon",
     "ImageLibraryItem",
     "StoredFile",
+    "can_read",
     "content",
     "file_id",
     "get",

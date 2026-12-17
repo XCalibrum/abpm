@@ -8,6 +8,8 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core import safe_regex
+
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]{0,31})\}")
 PARAM_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -52,11 +54,8 @@ class Param(_Strict):
     @field_validator("pattern")
     @classmethod
     def _pattern(cls, v: str) -> str:
-        if v:
-            try:
-                re.compile(v)
-            except re.error as exc:
-                raise ValueError(f"Niepoprawny wzorzec: {exc}") from exc
+        if v and (issue := safe_regex.problem(v)):
+            raise ValueError(issue)
         return v
 
     @model_validator(mode="after")
@@ -74,6 +73,10 @@ class Param(_Strict):
         if value.startswith("-"):
             return "Wartość nie może zaczynać się od myślnika."
         if self.pattern:
+            if not safe_regex.is_safe(self.pattern):
+                return (
+                    "Wzorzec parametru może działać bardzo wolno. Popraw go w definicji polecenia."
+                )
             return None if re.fullmatch(self.pattern, value) else "Wartość nie pasuje do wzorca."
         return (
             None

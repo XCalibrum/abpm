@@ -11,12 +11,19 @@ import hashlib
 import json
 import mimetypes
 import re
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
 from modules.files.models import StoredFile
+from modules.identity import Permission, Principal, access
+
+#: kto poza autorem pliku może go pobrać: moduły, w których plik się pojawia (np. zadanie z formularzem rekordu),
+#: dopisują tu sprawdzenie (``app.wiring``), żeby moduł plików nie zależał od nich
+FileReader = Callable[[AsyncSession, Principal, str], Awaitable[bool]]
+READERS: list[FileReader] = []
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 #: typy pokazywane w przeglądarce (podgląd), reszta tylko do pobrania; SVG celowo poza listą (może zawierać skrypt)
@@ -141,6 +148,28 @@ async def get(s: AsyncSession, file_id_: str) -> StoredFile:
     if f is None:
         raise NotFound("plik", file_id_)
     return f
+
+
+async def can_read(s: AsyncSession, actor: Principal, f: StoredFile) -> bool:
+    """Plik pobiera autor, administrator, osoba z dostępem do danych obiektów (rekordy z plikami) i ten, komu
+    pokazuje go inny moduł (``READERS``). Sam identyfikator pliku nie daje dostępu."""
+    if f.created_by == actor.user_id or access.is_admin(actor):
+        return True
+    if actor.can(Permission.OBJECT_MANAGE):
+        return True
+    for reader in READERS:
+        if await reader(s, actor, f.id):
+            return True
+    return False
+
+
+async def content_for(s: AsyncSession, actor: Principal, file_id_: str) -> tuple[StoredFile, bytes]:
+    """Bajty pliku dla tej osoby. Plik bez dostępu wygląda jak nieistniejący (404)."""
+    f = await get(s, file_id_)
+    if not await can_read(s, actor, f):
+        raise NotFound("plik", file_id_)
+    await s.refresh(f, ["data"])
+    return f, f.data
 
 
 async def content(s: AsyncSession, file_id_: str) -> tuple[StoredFile, bytes]:

@@ -224,9 +224,9 @@ async def list_versions(
 
 @router.get("/agents/{agent_id}/prompt")
 async def preview_prompt(
-    agent_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    agent = await service.get(s, agent_id)
+    agent = await service.get_for(s, p, agent_id)
     return {"prompt": await service.system_prompt(s, AgentSpec.model_validate(agent.spec))}
 
 

@@ -7,6 +7,7 @@ import json
 import re
 from typing import Any
 
+from app.core import safe_regex
 from app.core.errors import Issue
 from modules.forms.spec import MAX_TABLE_ROWS, Form, FormField, parse_date_value
 
@@ -35,7 +36,11 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
             return bad("wpisz tekst")
         text = raw.strip()
         limit = f.max_length or (MAX_TEXT if f.type == "text" else MAX_TEXTAREA)
-        if f.pattern and not re.search(f.pattern, text):
+        if len(text) > limit:
+            # długość przed wzorcem: dopasowanie długiego tekstu kosztuje, a formularz bywa publiczny
+            return bad(f"najwyżej {limit} znaków")
+        # wzorzec zapisany przed kontrolą przy zapisie mógłby zawiesić serwer: wtedy go pomijamy
+        if f.pattern and safe_regex.is_safe(f.pattern) and not re.search(f.pattern, text):
             return bad("wartość ma niewłaściwy format")
         if not text:
             return None, (
@@ -43,7 +48,7 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
                 if f.required
                 else None
             )
-        return (text, None) if len(text) <= limit else bad(f"najwyżej {limit} znaków")
+        return text, None
     if f.type == "record":
         if not isinstance(raw, str) or len(raw) > 36:
             return bad("wskaż rekord")

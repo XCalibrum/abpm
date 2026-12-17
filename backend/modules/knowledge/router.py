@@ -30,10 +30,11 @@ async def list_memory(
     q: str = "",
     limit: int = 30,
     cursor: str | None = None,
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    await agents.get(s, agent_id)
+    # pamięć widzi ten, kto widzi agenta, a zmienia tylko ten, kto może go edytować
+    await agents.get_for(s, p, agent_id)
     items, total, nxt = await service.list_items(s, agent_id, query=q, limit=limit, cursor=cursor)
     return {"items": [service.to_dict(i) for i in items], "total": total, "next_cursor": nxt}
 
@@ -45,7 +46,7 @@ async def add_note(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    agent = await agents.get(s, agent_id)
+    agent = await agents.get_for(s, p, agent_id, edit=True)
     spec = agents.AgentSpec.model_validate(agent.spec)
     item = await service.remember(
         s,
@@ -63,17 +64,18 @@ async def add_note(
 async def delete_memory_item(
     agent_id: str,
     item_id: str,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> None:
+    await agents.get_for(s, p, agent_id, edit=True)
     await service.delete_item(s, agent_id, item_id)
     await s.commit()
 
 
 @router.delete("/agents/{agent_id}/memory", status_code=204)
 async def clear_memory(
-    agent_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    agent_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> None:
-    await agents.get(s, agent_id)
+    await agents.get_for(s, p, agent_id, edit=True)
     await service.clear(s, agent_id)
     await s.commit()

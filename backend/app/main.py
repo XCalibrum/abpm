@@ -19,6 +19,7 @@ from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
 from app.api.update import router as update_router
+from app.core.bodylimit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
@@ -131,6 +132,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     )
     install_error_handlers(app)
     app.add_middleware(NulGuardMiddleware)
+    # paczka aktualizacji ma własny limit liczony w trakcie odbioru (app.updates.MAX_UPLOAD_BYTES)
+    app.add_middleware(BodyLimitMiddleware, exempt=(f"{API_PREFIX}/update/archive",))
     app.add_middleware(CsrfGuardMiddleware, cookie=COOKIE, trusted_origins=settings.cors_origins)
     app.add_middleware(
         _AppCors,

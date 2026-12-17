@@ -1,5 +1,8 @@
 # CHANGELOG — A25 files
 
+## 0.4.0 — 2026-12-17
+- `GET /api/files/{id}` sprawdza dostęp: autor, administrator, osoba z `object.manage` albo ten, komu plik pokazuje inny moduł (`READERS`, np. zadanie z formularzem rekordu). Reszta dostaje 404. Nowe `can_read` i `content_for`.
+
 ## 0.3.0 — 2026-12-15
 - Biblioteka zdjęć (`/api/images`): wgrywanie, szukanie ze stronami, zmiana nazwy, usuwanie przez autora lub administratora, publiczny adres obrazu. Migracja `0076`.
 

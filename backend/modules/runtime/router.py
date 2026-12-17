@@ -43,8 +43,13 @@ class RunIn(BaseModel):
 
 @router.post("", status_code=201)
 async def start_run(
-    body: RunIn, request: Request, p: Principal = Depends(run_perm)
+    body: RunIn,
+    request: Request,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    # cudzy prywatny agent = 404: inaczej każdy z jego id uruchomiłby go z cudzymi narzędziami i poświadczeniami
+    await agents.get_for(s, p, body.agent_id)
     run = await get_container(request).runs.start(
         agent_id=body.agent_id, prompt=body.prompt, owner_id=p.user_id
     )
@@ -112,10 +117,11 @@ async def list_runs(
 async def agent_metrics(
     agent_id: str,
     since: str | None = None,
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Suma metryk wykonania agenta (czas, tokeny, koszt, narzędzia) po jego uruchomieniach."""
+    await agents.get_for(s, p, agent_id)
     try:
         start = datetime.fromisoformat(since) if since else None
     except ValueError:

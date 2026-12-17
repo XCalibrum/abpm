@@ -16,7 +16,7 @@ from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
-from modules import agents, artifacts, builder, human, knowledge, mail, mcp_gateway, objects
+from modules import agents, artifacts, builder, files, human, knowledge, mail, mcp_gateway, objects
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
@@ -153,6 +153,8 @@ def build_container(settings: Settings) -> Container:
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
     human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
+    # plik z formularza zadania pobiera ten, kto widzi zadanie
+    files.READERS[:] = [human.file_reader]
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     return Container(
         settings=settings,

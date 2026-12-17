@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import String, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -133,6 +133,17 @@ async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) ->
     if task is None or task.id not in await visible_set(s, [task], viewer):
         raise NotFound("zadanie", task_id)
     return task
+
+
+async def file_reader(s: AsyncSession, viewer: Principal, file_id: str) -> bool:
+    """Plik z formularza zadania (np. pole „Plik” rekordu do sprawdzenia) pobiera ten, kto widzi zadanie."""
+    pattern = f"%{file_id}%"
+    data = [
+        func.cast(col, String).like(pattern)
+        for col in (HumanTask.prefill, HumanTask.draft, HumanTask.response)
+    ]
+    tasks = list(await s.scalars(select(HumanTask).where(or_(*data)).limit(50)))
+    return bool(tasks) and bool(await visible_set(s, tasks, viewer))
 
 
 async def list_tasks(

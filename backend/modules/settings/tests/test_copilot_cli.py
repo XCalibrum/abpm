@@ -55,7 +55,10 @@ async def test_list_models_uses_the_cli(cli):
 
 
 async def test_fusion_is_added_when_help_mentions_it(cli):
-    mentions = HELP + '\n  `autoTier`: routing profile when the model is Auto (displayed as Copilot Fusion).\n'
+    mentions = (
+        HELP
+        + "\n  `autoTier`: routing profile when the model is Auto (displayed as Copilot Fusion).\n"
+    )
     assert (await copilot_cli.list_models(cli, runner=runner_for(models=mentions)))[0] == "fusion"
     assert "fusion" not in await copilot_cli.list_models(cli, runner=runner_for())
 

@@ -10,6 +10,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core import safe_regex
 from app.core.filter_expr import FilterGroup
 
 FieldType = Literal[
@@ -316,11 +317,8 @@ class FormField(_Strict):
         else:
             self.date_format, self.min_date, self.max_date = "date", "", ""
         if self.type in ("text", "textarea"):
-            if self.pattern:
-                try:
-                    re.compile(self.pattern)
-                except re.error as exc:
-                    raise ValueError(f"Wzorzec jest nieprawidłowy: {exc}") from exc
+            if self.pattern and (issue := safe_regex.problem(self.pattern)):
+                raise ValueError(issue)
         else:
             self.max_length, self.pattern = None, ""
 

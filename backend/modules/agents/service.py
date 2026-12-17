@@ -77,6 +77,10 @@ async def _check_sub_agents(s: AsyncSession, spec: AgentSpec, agent_id: str | No
     return issues
 
 
+def _sub_ids(refs: Any) -> list[str]:
+    return [r["agent_id"] if isinstance(r, dict) else r.agent_id for r in refs]
+
+
 async def _check_refs(s: AsyncSession, spec: AgentSpec, agent_id: str | None = None) -> None:
     skills = await library.skills_by_id(s, spec.skills)
     issues = [
@@ -137,6 +141,7 @@ async def create(s: AsyncSession, actor: Principal, spec: AgentSpec) -> Agent:
     await _check_name(s, spec.name)
     await _check_refs(s, spec)
     await access.ensure_usable(s, actor, LibrarySkill, spec.skills, "skills")
+    await access.ensure_usable(s, actor, Agent, _sub_ids(spec.sub_agents), "sub_agents")
     await _check_builder(s, actor, spec)
     agent = Agent(name=spec.name, spec=spec.model_dump(), owner_id=actor.user_id)
     s.add(agent)
@@ -159,6 +164,15 @@ async def update(s: AsyncSession, actor: Principal, agent_id: str, spec: AgentSp
     await _check_refs(s, spec, agent.id)
     before = list(agent.spec.get("skills") or [])
     await access.ensure_usable(s, actor, LibrarySkill, spec.skills, "skills", before)
+    # delegacja uruchamia sub-agenta z jego narzędziami: wskazać wolno tylko agenta, którego się widzi
+    await access.ensure_usable(
+        s,
+        actor,
+        Agent,
+        _sub_ids(spec.sub_agents),
+        "sub_agents",
+        _sub_ids(agent.spec.get("sub_agents") or []),
+    )
     await _check_builder(s, actor, spec, before)
     data = spec.model_dump()
     if agent.parent_id:

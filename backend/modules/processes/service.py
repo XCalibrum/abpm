@@ -371,14 +371,44 @@ def _audit(s: AsyncSession, actor: Principal, action: str, p: Process, **data: A
     )
 
 
+async def _check_access(
+    s: AsyncSession, actor: Principal, spec: ProcessSpec, before: ProcessSpec | None = None
+) -> None:
+    """Agenci pooli, usługi kroków i wołane procesy działają z narzędziami i poświadczeniami właściciela: przy
+    zapisie wolno wskazać tylko to, co się widzi. Wskazania zapisane wcześniej zostają."""
+    old = before or ProcessSpec(name=spec.name)
+    await access.ensure_usable(s, actor, agents.Agent, spec.agent_ids(), "pools", old.agent_ids())
+    await access.ensure_usable(
+        s, actor, services.Service, _service_ids(spec), "steps", _service_ids(old)
+    )
+    await access.ensure_usable(s, actor, Process, _process_ids(spec), "steps", _process_ids(old))
+
+
+def _service_ids(spec: ProcessSpec) -> list[str]:
+    return [st.service_id for st in spec.steps if st.kind == "service_call" and st.service_id]
+
+
+def _process_ids(spec: ProcessSpec) -> list[str]:
+    ids = [st.process_id for st in spec.steps if st.kind == "subprocess" and st.process_id]
+    return [*ids, spec.error_process_id] if spec.error_process_id else ids
+
+
 async def create(s: AsyncSession, actor: Principal, spec: ProcessSpec) -> Process:
     """Nowy proces to szkic bez wersji: dopiero „Opublikuj” tworzy wersję, według której działają przebiegi."""
     await _check_name(s, spec.name)
+    await _check_access(s, actor, spec)
     process = Process(name=spec.name, spec=spec.model_dump(), owner_id=actor.user_id, version=0)
     s.add(process)
     await s.flush()
     _audit(s, actor, "process.create", process)
     return process
+
+
+def _stored_spec(process: Process) -> ProcessSpec | None:
+    try:
+        return ProcessSpec.model_validate(process.spec)
+    except ValueError:
+        return None  # zapis sprzed zmiany schematu: kontrolujemy wtedy wszystkie wskazania
 
 
 async def get(s: AsyncSession, process_id: str) -> Process:
@@ -395,6 +425,7 @@ async def update(s: AsyncSession, actor: Principal, process_id: str, spec: Proce
     data = spec.model_dump()
     if data == process.spec:
         return process  # bez zmian
+    await _check_access(s, actor, spec, _stored_spec(process))
     process.name, process.spec = spec.name, data
     _audit(s, actor, "process.update", process)
     return process

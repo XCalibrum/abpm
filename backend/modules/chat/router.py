@@ -48,12 +48,12 @@ async def list_conversations(
     offset: int = Query(default=0, ge=0),
     favorite: bool | None = None,
     q: str = Query(default="", max_length=100),
-    _: Principal = Depends(current_user),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Bez ``limit`` wszystkie rozmowy. Z ``limit`` strona, ``favorite`` i ``q`` (po tytule) zawężają."""
+    """Rozmowy tej osoby z agentem. Bez ``limit`` wszystkie, z ``limit`` strona, ``favorite`` i ``q`` zawężają."""
     rows, total = await service.list_for_agent(
-        s, agent_id, limit=limit, offset=offset, favorite=favorite, query=q
+        s, agent_id, owner_id=p.user_id, limit=limit, offset=offset, favorite=favorite, query=q
     )
     return {"items": [service.to_dict_conv(c) for c in rows], "total": total}
 
@@ -85,19 +85,19 @@ async def task_conversation(
 
 @router.get("/conversations/{conv_id}")
 async def get_conversation(
-    conv_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    conv_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return await service.detail(s, await service.get(s, conv_id))
+    return await service.detail(s, await service.get_own(s, p, conv_id))
 
 
 @router.patch("/conversations/{conv_id}")
 async def update_conversation(
     conv_id: str,
     body: ConversationPatch,
-    _: Principal = Depends(run_perm),
+    p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    conv = await service.update(s, await service.get(s, conv_id), body.title, body.favorite)
+    conv = await service.update(s, await service.get_own(s, p, conv_id), body.title, body.favorite)
     await s.commit()
     return service.to_dict_conv(conv)
 
@@ -110,7 +110,7 @@ async def send_message(
     p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    conv = await service.get(s, conv_id)
+    conv = await service.get_own(s, p, conv_id)
     if body.records:
         # treść rekordu widzi tylko ten, kto widzi dane obiektów
         p.require(Permission.OBJECT_MANAGE)
@@ -131,10 +131,10 @@ async def upload_attachment(
     conv_id: str,
     file: UploadFile,
     request: Request,
-    _: Principal = Depends(run_perm),
+    p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    conv = await service.get(s, conv_id)
+    conv = await service.get_own(s, p, conv_id)
     data = await file.read(service.MAX_ATTACHMENT_BYTES + 1)
     if not file.filename:
         raise DomainError("chat.attachment_name", "Plik nie ma nazwy.", status_code=422)
@@ -155,10 +155,10 @@ async def delete_attachment(
     conv_id: str,
     att_id: str,
     request: Request,
-    _: Principal = Depends(run_perm),
+    p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> None:
-    conv = await service.get(s, conv_id)
+    conv = await service.get_own(s, p, conv_id)
     await service.remove_attachment(s, get_container(request).runs, conv, att_id)
     await s.commit()
 
@@ -170,6 +170,6 @@ async def delete_conversation(
     p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> None:
-    conv = await service.get(s, conv_id)
+    conv = await service.get_own(s, p, conv_id)
     await service.delete(s, get_container(request).runs, p, conv)
     await s.commit()

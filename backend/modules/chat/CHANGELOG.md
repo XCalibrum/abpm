@@ -1,5 +1,9 @@
 # CHANGELOG — A11 chat
 
+## 0.5.0 — 2026-12-17
+- Rozmowa należy tylko do właściciela: cudza daje 404 (podgląd, zmiana, wiadomość, załączniki, usunięcie). Lista rozmów agenta pokazuje tylko własne (`list_for_agent` wymaga `owner_id`), nowa funkcja `get_own`.
+- Założenie rozmowy i wiadomość wymagają widoczności agenta (cudzy prywatny = 404), poza asystentem zadania.
+
 ## 0.4.0 — 2026-12-14
 - Asystent zadania manualnego: rozmowa przy zadaniu, narzędzia `task_get` i `task_propose` (zmiany tylko za zgodą człowieka).
 

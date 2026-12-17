@@ -500,6 +500,12 @@
         "description": "Ustaw wszystko po kolei i niech zgłoszenia z Jiry same zamieniają się w merge requesty.",
         "steps": [
           {
+            "kind": "present",
+            "title": "Trzy poświadczenia, nie jedno",
+            "text": "<p>Serwery MCP (Jira i GitHub) używają własnych tokenów, a usługa REST do Jiry, która co 5 minut sprawdza, czy są nowe zgłoszenia, ma <b>osobne</b> poświadczenie. Dzięki temu możesz jej dać węższe uprawnienia niż agentowi, a samo sprawdzanie nie zużywa tokenów AI.</p>",
+            "route": "/config/credentials"
+          },
+          {
             "kind": "verify",
             "title": "Poświadczenie do Jiry MCP",
             "text": "Wklej klucz API konta Atlassian (token osobisty albo konta usługowego z dostępem do Jiry). Serwer MCP używa go jako tokenu typu Bearer.",

@@ -1,0 +1,13 @@
+{
+  "slug": "notowania-nbp",
+  "kind": "package",
+  "category": "finance",
+  "version": "1.0",
+  "featured": false,
+  "sort": 10,
+  "name": { "pl": "Notowania NBP w tabeli i na e-mail", "en": "NBP exchange rates in a table and by email" },
+  "summary": {
+    "pl": "Codziennie aktualne kursy walut z NBP: czytelna tabela w wyniku zadania i wiadomość e-mail na wskazany adres.",
+    "en": "Current NBP exchange rates every day: a clear table in the task result and an email to the address you choose."
+  }
+}

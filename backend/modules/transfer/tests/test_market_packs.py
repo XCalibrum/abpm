@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 
-from modules.transfer.tests.market import dev
+from modules.transfer.tests.market import dev, nbp
 
 ROOT = Path(__file__).resolve().parents[4]
-PACKS: dict[str, Any] = {dev.SLUG: dev}
+PACKS: dict[str, Any] = {dev.SLUG: dev, nbp.SLUG: nbp}
 
 
 async def _import(client, file: dict[str, Any]):
@@ -130,3 +130,35 @@ async def test_dev_process_hands_issue_to_agent_and_records_result(client, conta
     [record] = records
     assert record["data"]["klucz_jiry"] == "DEMO-12"
     assert record["data"]["status"] == "gotowe" and "pull/1" in record["data"]["opis_pracy"]
+
+
+async def test_nbp_process_feeds_table_data_and_address_to_the_agent(
+    client, container, agent_reply
+):
+    reply = agent_reply(
+        lambda prompt: "| Kod | Waluta | Kurs |\n| USD | dolar | 3,6123 |\nWysłano na a@b.pl"
+    )
+    imported = await _import(client, nbp.build())
+    assert imported.status_code == 201 and all(
+        r["status"] == "created" for r in imported.json()["results"]
+    )
+    service = (await client.get("/api/services")).json()["items"][0]
+    detail = (await client.get(f"/api/services/{service['id']}")).json()
+    saved = await client.patch(
+        f"/api/services/{service['id']}", json={"settings": {**detail["settings"], "mock": True}}
+    )
+    assert saved.status_code == 200, saved.text
+    process = (await client.get("/api/processes")).json()["items"][0]
+    run = await client.post(
+        "/api/process-runs",
+        json={"process_id": process["id"], "values": {"adres_email": "a@b.pl"}},
+    )
+    assert run.status_code == 201, run.text
+    await container.engine.wait(run.json()["id"])
+    state = (await client.get(f"/api/process-runs/{run.json()['id']}")).json()
+    assert state["status"] == "succeeded", state
+    [prompt] = reply.prompts
+    assert "USD" in prompt and "3.6123" in prompt and "a@b.pl" in prompt
+    assert (
+        "mail" in " ".join(str(t) for spec in reply.specs for t in spec.__dict__.values()).lower()
+    )

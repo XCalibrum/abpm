@@ -10,6 +10,7 @@ from modules.transfer.tests.market.common import (
     entry,
     guide,
     package,
+    present,
     ref,
     step,
     uid,
@@ -384,6 +385,13 @@ def build() -> dict[str, Any]:
             GUIDE,
             "Ustaw wszystko po kolei i niech zgłoszenia z Jiry same zamieniają się w merge requesty.",
             [
+                present(
+                    "Trzy poświadczenia, nie jedno",
+                    "<p>Serwery MCP (Jira i GitHub) używają własnych tokenów, a usługa REST do Jiry, która co 5 minut "
+                    "sprawdza, czy są nowe zgłoszenia, ma <b>osobne</b> poświadczenie. Dzięki temu możesz jej dać węższe "
+                    "uprawnienia niż agentowi, a samo sprawdzanie nie zużywa tokenów AI.</p>",
+                    route="/config/credentials",
+                ),
                 step(
                     "verify",
                     "Poświadczenie do Jiry MCP",

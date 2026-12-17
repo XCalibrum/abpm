@@ -64,3 +64,8 @@ def step(kind: str, title: str, text: str, **extra: Any) -> dict[str, Any]:
 
 def guide(name: str, description: str, steps: list[dict[str, Any]]) -> dict[str, Any]:
     return entry("guide", name, {"name": name, "description": description, "steps": steps})
+
+
+def present(title: str, text: str, **where: str) -> dict[str, Any]:
+    """Krok „Prezentuj”: dymek ośmiornicy z tekstem (HTML) na wskazanym ekranie (`route` albo `menu` i `item_name`)."""
+    return step("present", title, text, **where)

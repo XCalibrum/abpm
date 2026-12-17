@@ -84,6 +84,7 @@ async function publish({ meta, text, file }, known) {
   const form = new URLSearchParams({
     version: meta.version,
     category: meta.category,
+    content_lang: meta.lang === "en" ? "en" : "pl",
     sort: String(meta.sort ?? 100),
     name_pl: meta.name.pl,
     name_en: meta.name.en,

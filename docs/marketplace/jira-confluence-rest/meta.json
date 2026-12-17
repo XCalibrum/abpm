@@ -2,6 +2,7 @@
   "slug": "jira-confluence-rest",
   "kind": "package",
   "category": "connectors",
+  "lang": "pl",
   "version": "1.0",
   "featured": true,
   "sort": 10,

@@ -2,6 +2,7 @@
   "slug": "agent-xbpm",
   "kind": "package",
   "category": "xbpm",
+  "lang": "pl",
   "version": "1.0",
   "featured": true,
   "sort": 10,

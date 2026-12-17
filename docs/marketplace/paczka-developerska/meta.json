@@ -2,6 +2,7 @@
   "slug": "paczka-developerska",
   "kind": "package",
   "category": "dev",
+  "lang": "pl",
   "version": "1.0",
   "featured": true,
   "sort": 10,

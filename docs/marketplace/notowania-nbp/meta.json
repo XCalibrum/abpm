@@ -2,6 +2,7 @@
   "slug": "notowania-nbp",
   "kind": "package",
   "category": "finance",
+  "lang": "pl",
   "version": "1.0",
   "featured": false,
   "sort": 10,

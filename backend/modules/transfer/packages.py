@@ -16,14 +16,36 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, Forbidden, Issue, NotFound, ValidationFailed
-from modules import agents, credentials, mcp_gateway, objects, pages, processes, services
+from modules import (
+    agents,
+    credentials,
+    guides,
+    mcp_gateway,
+    objects,
+    pages,
+    processes,
+    services,
+    triggers,
+)
 from modules.identity import Principal, access
 from modules.transfer import service
 from modules.transfer.models import TransferPackage
 
 PACKAGE_FORMAT = "abpm.package/1"
 #: kolejność tworzenia: najpierw to, na co wskazują inne elementy
-ORDER = ("credential", "object", "service", "mcp", "knowledge", "skill", "agent", "process", "page")
+ORDER = (
+    "credential",
+    "object",
+    "service",
+    "mcp",
+    "knowledge",
+    "skill",
+    "agent",
+    "process",
+    "trigger",
+    "page",
+    "guide",
+)
 MAX_ITEMS = 200
 _MODELS: dict[str, tuple[Any, str]] = {
     "skill": (agents.LibrarySkill, "name"),
@@ -35,8 +57,10 @@ _MODELS: dict[str, tuple[Any, str]] = {
     "object": (objects.ObjectDef, "name"),
     "page": (pages.Page, "name"),
     "credential": (credentials.Credential, "name"),
+    "trigger": (triggers.TriggerService, "name"),
+    "guide": (guides.Guide, "name"),
 }
-_GUARDED = ("service", "mcp", "knowledge", "credential")
+_GUARDED = ("service", "mcp", "knowledge", "credential", "trigger", "guide")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 

@@ -1,5 +1,8 @@
 # CHANGELOG: transfer
 
+## 0.10.0 — 2026-12-17
+- Rodzaje `trigger` (harmonogram i webhook, bez tokenu i poświadczeń, po imporcie wyłączony) oraz `guide` (przewodnik, kroki po nazwach) w eksporcie i paczkach; kolejność tworzenia: wyzwalacze po procesach, przewodniki na końcu.
+
 ## 0.9.0 — 2026-12-15
 - Komentarze (A32) w eksporcie (`?comments=true`) i paczkach (pole `comments` elementu wyboru, licznik w podglądzie importu); import dopisuje je do nowego elementu.
 

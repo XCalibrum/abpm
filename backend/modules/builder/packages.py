@@ -127,7 +127,7 @@ def package_tools(
                 name="builder_create_package",
                 description=(
                     "Tworzy paczkę współdzielenia z wybranych elementów (skille, agenci, procesy, usługi, obiekty, "
-                    "strony i inne). Domyślnie dokłada wszystko, na co wskazują (with_dependencies). W odpowiedzi "
+                    "strony, wyzwalacze typu harmonogram i webhook (po imporcie wyłączone), przewodniki i inne). Domyślnie dokłada wszystko, na co wskazują (with_dependencies). W odpowiedzi "
                     "external to zależności, których nie da się spakować i trzeba je mieć po stronie docelowej. "
                     "Pobranie i import paczki robi człowiek w UI."
                 ),

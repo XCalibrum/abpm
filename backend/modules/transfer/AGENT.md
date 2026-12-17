@@ -21,7 +21,7 @@ Przeniesienie skilla, źródła wiedzy, agenta, procesu, usługi albo serwera MC
 7. Import paczki tworzy wpisy w kolejności `ORDER` (obiekty, usługi, MCP, wiedza, skille, agenci, procesy, strony), każdy w punkcie zapisu. Odwołania szuka po nazwie, więc trafiają w świeżo utworzone albo istniejące elementy. Istniejący element jest pominięty (`skipped`), błąd elementu (`failed`) nie zatrzymuje reszty. Obiekty, strony i procesy są publikowane.
 
 ## (d) Granice
-- Obiekty i strony mają własny eksport w swoich modułach. Wyzwalacze nie są eksportowane. Zbiorczy plik `mcpServers` obsługuje moduł A08.
+- Obiekty i strony mają własny eksport w swoich modułach. Wyzwalacze: tylko harmonogram i webhook (`abpm.trigger/1`, bez tokenu, po imporcie wyłączone, bez poświadczeń). Przewodnik (`abpm.guide/1`) jedzie w paczce na końcu, jego kroki szukają elementów po nazwie. Zbiorczy plik `mcpServers` obsługuje moduł A08.
 
 ## (e) Testy
 - `cd backend && .venv/Scripts/python -m pytest modules/transfer`

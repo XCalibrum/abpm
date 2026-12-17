@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, Database, KeyRound, LayoutDashboard, Network, Plug, Sparkles, Workflow, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, CalendarClock, Compass, Database, KeyRound, LayoutDashboard, Network, Plug, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 
 /** Rodzaje elementów w paczce (kolejność zakładek). Serwer tworzy je w swojej kolejności zależności, poświadczenia najpierw. */
-export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page", "credential"] as const;
+export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page", "trigger", "guide", "credential"] as const;
 /** rodzaje, do których można dołączyć komentarze (obiekty i strony ich nie mają) */
 export const COMMENTABLE: ReadonlySet<string> = new Set(["service", "mcp", "knowledge", "skill", "agent", "process", "credential"]);
 export type SharingKind = (typeof KINDS)[number];
@@ -27,6 +27,8 @@ export const KIND_META: Record<SharingKind, KindMeta> = {
   agent: { icon: Bot, permission: "agent.manage", hue: 12, jump: "arc" },
   process: { icon: Workflow, permission: "process.manage", hue: 225, jump: "slide" },
   page: { icon: LayoutDashboard, permission: "object.manage", hue: 95, jump: "flop" },
+  trigger: { icon: CalendarClock, permission: "service.manage", hue: 175, jump: "arc" },
+  guide: { icon: Compass, permission: "guide.manage", hue: 290, jump: "spin" },
 };
 
 export const isKind = (value: string): value is SharingKind => (KINDS as readonly string[]).includes(value);

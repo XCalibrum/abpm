@@ -18,10 +18,34 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
-from modules import agents, comments, credentials, mcp_gateway, objects, pages, processes, services
+from modules import (
+    agents,
+    comments,
+    credentials,
+    guides,
+    mcp_gateway,
+    objects,
+    pages,
+    processes,
+    services,
+    triggers,
+)
+from modules.guides import service as guides_service
 from modules.identity import Permission, Principal, access
 
-KINDS = ("skill", "knowledge", "agent", "process", "service", "mcp", "object", "page", "credential")
+KINDS = (
+    "skill",
+    "knowledge",
+    "agent",
+    "process",
+    "service",
+    "mcp",
+    "object",
+    "page",
+    "credential",
+    "trigger",
+    "guide",
+)
 PERMISSIONS: dict[str, Permission] = {
     "credential": Permission.CREDENTIAL_MANAGE,
     "skill": Permission.SKILL_MANAGE,
@@ -32,6 +56,8 @@ PERMISSIONS: dict[str, Permission] = {
     "mcp": Permission.MCP_MANAGE,
     "object": Permission.OBJECT_MANAGE,
     "page": Permission.OBJECT_MANAGE,
+    "trigger": Permission.SERVICE_MANAGE,
+    "guide": Permission.GUIDE_MANAGE,
 }
 LABELS = {
     "skill": "skilla",
@@ -43,6 +69,8 @@ LABELS = {
     "credential": "poświadczenia",
     "object": "obiektu",
     "page": "strony",
+    "trigger": "wyzwalacza",
+    "guide": "przewodnika",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -64,12 +92,14 @@ async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, 
         ("credential", credentials.Credential, "name"),
         ("object", objects.ObjectDef, "name"),
         ("process", processes.Process, "name"),
+        ("trigger", triggers.TriggerService, "name"),
+        ("guide", guides.Guide, "name"),
     )
     for kind, model, column in tables:
         for row in await s.scalars(select(model)):
             if (
                 actor is not None
-                and kind in ("service", "mcp", "knowledge", "credential")
+                and kind in ("service", "mcp", "knowledge", "credential", "trigger", "guide")
                 and not access.can_view(actor, row.owner_id, row.visibility, row.id)
             ):
                 continue
@@ -99,6 +129,8 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
         return await pages.export_page(s, await pages.get(s, item_id))
     if kind == "credential":
         return credentials.export_spec(await credentials.get(s, item_id))
+    if kind == "trigger":
+        return await _trigger_spec(s, item_id)
     svc = await services.get(s, item_id)
     return {
         "name": svc.name,
@@ -110,8 +142,37 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
     }
 
 
+#: rodzaje wyzwalaczy, które da się przenieść (reszta zależy od brokerów i poświadczeń środowiska)
+TRIGGER_KINDS = ("schedule", "webhook")
+_TOKEN_KEYS = ("token_hash", "token_sealed")
+
+
+async def _trigger_spec(s: AsyncSession, item_id: str) -> dict[str, Any]:
+    """Harmonogram (cron) albo webhook: nazwa, nazwa zdarzenia i ustawienia bez tokenu. Po imporcie jest wyłączony."""
+    svc = await triggers.get(s, item_id)
+    if svc.kind not in TRIGGER_KINDS:
+        raise ValidationFailed(
+            "Tego wyzwalacza nie da się wyeksportować.",
+            [Issue("transfer.trigger_kind", "Eksport obsługuje harmonogram i webhook.", "kind")],
+        )
+    config = {k: v for k, v in svc.config.items() if k not in _TOKEN_KEYS}
+    if triggers.credential_ids(config):
+        raise ValidationFailed(
+            "Tego wyzwalacza nie da się wyeksportować.",
+            [Issue("transfer.trigger_credential", "Wyzwalacz używa poświadczenia.", "config")],
+        )
+    return {
+        "name": svc.name,
+        "kind": svc.kind,
+        "event_name": svc.event_name,
+        "config": config,
+    }
+
+
 #: rodzaje, których eksport sprawdza widoczność elementu
 _GUARDED: dict[str, Any] = {
+    "trigger": triggers.TriggerService,
+    "guide": guides.Guide,
     "knowledge": agents.LibraryKnowledge,
     "service": services.Service,
     "mcp": mcp_gateway.McpServer,
@@ -137,6 +198,15 @@ async def export_item(
         row = await s.get(_GUARDED[kind], item_id)
         if row is not None:
             access.ensure_view(actor, row, LABELS[kind])
+    if kind == "guide":
+        if actor is None:
+            raise NotFound("przewodnik", item_id)
+        file = await guides_service.export(s, actor, item_id)
+        return {
+            **{k: v for k, v in file.items() if k != "format"},
+            "format": format_of(kind),
+            "refs": [],
+        }
     spec = await _spec_of(s, kind, item_id)
     known = await catalog(s)
     text = json.dumps(spec, ensure_ascii=False)
@@ -241,6 +311,20 @@ async def _create_item(
                 actor=actor,
             )
             return {"id": cred.id, "kind": kind, "name": cred.name}
+        if kind == "trigger":
+            made, _ = await triggers.create(
+                s,
+                actor,
+                name=str(body.get("name", "")),
+                kind=str(body.get("kind", "")),
+                event_name=str(body.get("event_name", "")),
+                config=body.get("config") or {},
+                enabled=False,
+            )
+            return {"id": made.id, "kind": kind, "name": made.name}
+        if kind == "guide":
+            done = await guides_service.import_guide(s, actor, {"format": format_of(kind), **body})
+            return {"id": done["guide"]["id"], "kind": kind, "name": done["guide"]["name"]}
         svc = await services.create_service(
             s,
             actor=actor,

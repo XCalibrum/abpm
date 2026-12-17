@@ -76,6 +76,8 @@ class OpenHandsParser(LineParser):
 class OpenHandsRuntime(ClaudeCliRuntime):
     name = "openai-compatible"
     label = LABEL
+    #: klucz modelu idzie w pliku zadania, ze środowiska serwera tylko ustawienia samego OpenHands
+    env_prefixes = ("OPENHANDS_", "LITELLM_")
 
     def __init__(
         self,
@@ -144,6 +146,8 @@ class OpenHandsRuntime(ClaudeCliRuntime):
     async def run(self, spec: RunSpec, on_event: EventSink, cancel: asyncio.Event) -> RunOutcome:
         path = await asyncio.to_thread(self._write_job, spec)
         self._jobs[spec.session_id] = path
+        # klucz API i przepustka w pliku zadania: proces roboczy czyta go przy starcie, potem plik znika
+        spec.startup_files = [*spec.startup_files, path]
         try:
             return await super().run(spec, on_event, cancel)
         finally:

@@ -55,7 +55,7 @@ async def test_remembering_agent_saves_task_summary_and_gets_memory_tools(
     allowed = argv[argv.index("--allowedTools") + 1 :]
     joined = " ".join(allowed)
     assert "mcp__abpm__memory_search" in joined and "mcp__abpm__memory_save" in joined
-    assert "memory_search" in argv[argv.index("--append-system-prompt") + 1]
+    assert "memory_search" in call["system_prompt"]
     token = call["mcp"]["mcpServers"]["abpm"]["headers"]["Authorization"].split()[1]
     async with container.db.sessionmaker() as s:
         grant = await verify(s, token)

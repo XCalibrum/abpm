@@ -2,6 +2,7 @@
 """A05 — ustawienia systemowe i status Claude CLI. Publiczne API."""
 
 from modules.settings.claude_cli import CliStatus, detect, locate
+from modules.settings.copilot_cli import copilot_home
 from modules.settings.copilot_cli import detect as detect_copilot
 from modules.settings.copilot_cli import list_models as list_copilot_models
 from modules.settings.copilot_cli import locate as locate_copilot
@@ -87,6 +88,7 @@ __all__ = [
     "CliStatus",
     "SettingDef",
     "SystemSetting",
+    "copilot_home",
     "detect",
     "detect_copilot",
     "detect_openhands",

@@ -1,7 +1,7 @@
 {
   "id": "A09",
   "name": "runtime",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "status": "DONE",
   "source": "nowy (wzór limitów: xbpm ai/transport.py)",
   "provides": [

@@ -60,4 +60,4 @@ offline/
 dist-offline/
 
 # instalator: przenośne Node.js i Python (install.cmd, install.sh)
-runtime/
+/runtime/

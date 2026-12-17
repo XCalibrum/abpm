@@ -41,7 +41,8 @@ def locate(configured: str = "") -> str | None:
     return next((str(p) for p in _candidates() if p.is_file()), None)
 
 
-def _copilot_home() -> Path:
+def copilot_home() -> Path:
+    """Katalog Copilot CLI użytkownika serwera (konto zalogowane poleceniem copilot login)."""
     return Path(os.environ.get("COPILOT_HOME") or Path.home() / ".copilot")
 
 
@@ -50,7 +51,7 @@ def _logged_in(env: dict[str, str] | None = None, home: Path | None = None) -> b
     if any(env.get(v, "").strip() for v in TOKEN_VARS):
         return True
     try:
-        text = ((home or _copilot_home()) / "config.json").read_text(encoding="utf-8")
+        text = ((home or copilot_home()) / "config.json").read_text(encoding="utf-8")
         # plik ma komentarze „//” na początku wierszy — zwykły JSON z nich nie powstaje
         data = json.loads(
             "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("//"))

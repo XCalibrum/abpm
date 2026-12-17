@@ -25,7 +25,8 @@ def test_argv_denies_tool_groups_the_agent_does_not_have(tmp_path):
     argv = build_argv(
         ["copilot"], spec(tmp_path, model="gpt-6.1-sol", builtin_tools=["Read", "Grep"]), "zrób to"
     )
-    assert argv[:3] == ["copilot", "-p", "zrób to"]
+    assert argv[:2] == ["copilot", "--prompt=zrób to"]
+    assert "--disallow-temp-dir" in argv
     assert "--allow-all-tools" in argv and "--session-id=sid-1" in argv
     assert argv[argv.index("--model") + 1] == "gpt-6.1-sol"
     assert "--deny-tool=shell" in argv and "--deny-tool=write" in argv and "--deny-tool=url" in argv

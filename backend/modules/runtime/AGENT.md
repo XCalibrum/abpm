@@ -18,11 +18,14 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI albo
 2. Przygotowanie: prompt systemowy z bloczków, model (agent albo domyślny), przepustka MCP
    z narzędziami agenta,    serwery zewnętrzne (`client_config`; także wymagane przez wybrane skille), `--allowedTools` =
    wbudowane + `mcp__abpm__<narzędzie>` + `mcp__<serwer>[__<narzędzie>]`. Konfiguracja MCP
-   (token, sekrety env) w `<data_dir>/run-secrets/<run>.json` — poza katalogiem roboczym, który
-   agent może czytać; plik usuwany po uruchomieniu.
-3. CLI: `-p`, prompt na stdin, `--restricted` (pliki tylko w katalogu roboczym + `--add-dir`
-   z wiedzy), `--tools` = tylko wybrane grupy, `--strict-mcp-config`, `--permission-prompts none`;
-   rozmowa: `--session-id` przy pierwszej wiadomości, potem `--resume`.
+   (token, sekrety env) i prompt systemowy w `<data_dir>/run-secrets/<run>.json|.prompt.md`, poza katalogiem
+   roboczym. Pliki znikają po pierwszym wierszu wyjścia CLI (`startup_files`), przepustka żyje tyle, co limit czasu
+   przebiegu plus 10 minut, `recover()` unieważnia przepustki przerwanych przebiegów.
+3. CLI: `-p`, prompt na stdin, prompt systemowy z pliku, `--restricted` (pliki tylko w katalogu roboczym + `--add-dir`
+   z wiedzy, wiedza z regułą zakazu zapisu w `--settings`), `--tools` = tylko wybrane grupy, `--strict-mcp-config`,
+   `--permission-prompts none`; rozmowa: `--session-id` przy pierwszej wiadomości, potem `--resume`.
+   Środowisko z listy dozwolonych (`app.core.child_env`), nakładka `.cmd` zamieniana na `node <skrypt>` (`app.core.launcher`).
+   Copilot: własny `COPILOT_HOME` w `<data_dir>/copilot` (`prepare_home`).
 4. Zdarzenia: `session`, `tool_use`, `tool_result`, `text`, `result` zapisywane (`RunEvent`,
    przez `redact`), `text_delta` tylko na żywo; SSE `GET /runs/{id}/stream` = zapisane + na żywo + `status`.
 5. Koniec zawsze: unieważnienie przepustki, wynik/koszt/tury, audyt `agent.run`, haki `post_run`.

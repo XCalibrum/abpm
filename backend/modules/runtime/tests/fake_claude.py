@@ -26,11 +26,20 @@ def arg(name):
 
 cfg_path = arg("--mcp-config")
 cfg = json.loads(pathlib.Path(cfg_path).read_text(encoding="utf-8")) if cfg_path else None
+prompt_file = arg("--append-system-prompt-file")
+system_prompt = (
+    pathlib.Path(prompt_file).read_text(encoding="utf-8")
+    if prompt_file
+    else arg("--append-system-prompt")
+)
 (cwd / ".fake_call.json").write_text(
     json.dumps(
         {
             "argv": argv,
             "prompt": prompt,
+            "system_prompt": system_prompt,
+            "env": sorted(os.environ),
+            "settings": json.loads(arg("--settings")) if arg("--settings") else None,
             "mcp_config_outside_workdir": bool(cfg_path)
             and cwd not in pathlib.Path(cfg_path).resolve().parents,
             "mcp": cfg,

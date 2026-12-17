@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from modules import mcp_gateway
 from modules.audit import AuditLog
 from modules.mcp_gateway import external, verify
 from modules.runtime import AgentRun, ClaudeCliRuntime, RunSpec
@@ -88,7 +89,12 @@ async def test_run_succeeds_with_isolated_cli_and_mcp_grant(client, container, f
     assert argv[argv.index("--allowedTools") + 1] == (
         "Read,Glob,Grep,mcp__abpm__demo__get_uuid,mcp__abpm__memory_search,mcp__abpm__memory_save,mcp__abpm__agent_runs_search"
     )
-    assert "Jesteś agentem „Tester”" in argv[argv.index("--append-system-prompt") + 1]
+    assert "Jesteś agentem „Tester”" in call["system_prompt"]
+    assert "--append-system-prompt" not in argv  # prompt systemowy z pliku, nie w wierszu poleceń
+    # sekrety serwera nie trafiają do CLI, pliki z przepustką i promptem znikają po starcie
+    assert not [k for k in call["env"] if k.upper().startswith("ABPM_")]
+    assert "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB" in call["env"]
+    assert not list((Path(container.settings.data_dir) / "run-secrets").glob(f"{run['id']}*"))
     server = call["mcp"]["mcpServers"]["abpm"]
     assert server["url"].endswith("/api/mcp")
     token = server["headers"]["Authorization"].removeprefix("Bearer ")
@@ -233,10 +239,8 @@ async def test_timeout_stops_process(tmp_path):
     assert outcome.status == "timeout" and seen == ["session"]
 
 
-async def test_live_stream_has_text_deltas_then_final_status(
-    client, container, fake_cli, monkeypatch
-):
-    monkeypatch.setenv("FAKE_DELAY", "0.02")
+async def test_live_stream_has_text_deltas_then_final_status(client, container, fake_cli):
+    fake_cli.runtime.env = {"FAKE_DELAY": "0.02"}  # środowisko serwera nie przechodzi do CLI
     agent = await _agent(client)
     me = (await client.get("/api/me")).json()["id"]
     run = await fake_cli.start(agent_id=agent, prompt="Zrób", owner_id=me)
@@ -284,10 +288,21 @@ async def test_recover_marks_interrupted_runs(client, container, fake_cli):
             )
         )
         await s.commit()
+        row = await s.scalar(select(AgentRun))
+        token = await mcp_gateway.issue(s, tools=[], run_id=row.id)
+        await s.commit()
+    secrets = Path(container.settings.data_dir) / "run-secrets"
+    secrets.mkdir(parents=True, exist_ok=True)
+    left = [secrets / f"{row.id}.json", secrets / f"{row.id}.prompt.md"]
+    for f in left:
+        f.write_text("{}", encoding="utf-8")
     assert await container.runs.recover() == 1
     async with container.db.sessionmaker() as s:
         row = await s.scalar(select(AgentRun))
+        # przepustka przerwanego przebiegu przestaje działać, pliki z sekretami znikają
+        assert await mcp_gateway.verify(s, token) is None
     assert row.status == "failed" and "ponownie uruchomiony" in row.error
+    assert not any(f.exists() for f in left)
 
 
 async def test_empty_prompt_and_unknown_agent(client, fake_cli):
@@ -378,10 +393,11 @@ async def test_agent_gets_persistent_home_shared_between_runs(client, container,
     )
     (home / "wiedza" / "notatka.md").write_text("zapamiętane", encoding="utf-8")
     for run in (first, second):
-        argv = _call(container, run)["argv"]
+        call = _call(container, run)
+        argv = call["argv"]
         dirs = [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"]
         assert str(home) in dirs
-        prompt = argv[argv.index("--append-system-prompt") + 1]
+        prompt = call["system_prompt"]
         assert "# Twój katalog" in prompt and str(home) in prompt
         assert "Skrypt, który może się znów przydać" not in prompt  # agent tylko czyta
     assert (home / "wiedza" / "notatka.md").read_text(encoding="utf-8") == "zapamiętane"

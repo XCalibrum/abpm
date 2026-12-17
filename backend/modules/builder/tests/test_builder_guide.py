@@ -407,8 +407,8 @@ async def _chat_prompt(client, container, builder_scopes):
     assert sent.status_code == 201, sent.text
     await container.runs.wait(sent.json()["id"])
     path = Path(container.settings.data_dir) / "runs" / conv["id"] / ".fake_call.json"
-    argv = json.loads(path.read_text(encoding="utf-8"))["argv"]
-    return argv[argv.index("--append-system-prompt") + 1], argv
+    call = json.loads(path.read_text(encoding="utf-8"))
+    return call["system_prompt"], call["argv"]
 
 
 async def test_cli_prompt_contains_guide_only_for_full_scope(client, container):

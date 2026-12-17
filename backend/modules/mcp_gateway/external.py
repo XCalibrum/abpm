@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import queue
 import re
 import shutil
@@ -27,6 +26,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto
+from app.core.child_env import child_env
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
@@ -258,7 +258,7 @@ async def call_tool(
         result = await asyncio.to_thread(
             _stdio_exchange,
             [shutil.which(command) or command, *server.args],
-            {**os.environ, **open_env(server)},
+            child_env(extra=open_env(server)),
             DISCOVER_TIMEOUT,
             "tools/call",
             params,
@@ -339,7 +339,7 @@ async def discover_stdio(
     command: str, args: list[str], env: dict[str, str], timeout: float = DISCOVER_TIMEOUT
 ) -> list[dict[str, Any]]:
     exe = shutil.which(command) or command  # Windows: ``npx`` → ``npx.cmd``
-    full_env = {**os.environ, **env}
+    full_env = child_env(extra=env)  # bez sekretów XBPM ze środowiska serwera
     result = await asyncio.to_thread(
         _stdio_exchange, [exe, *args], full_env, timeout, "tools/list", {}
     )

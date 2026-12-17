@@ -1,5 +1,13 @@
 # CHANGELOG — A09 runtime
 
+## 0.23.0 — 2026-12-17
+- CLI i serwery MCP stdio dostają środowisko z listy dozwolonych (`app.core.child_env`): bez `ABPM_*` i obcych tokenów. Claude CLI z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`.
+- Nakładka npm `.cmd` jest zamieniana na `node <skrypt.js>` (`app.core.launcher`), inny skrypt wsadowy = błąd `runs.cli_launcher`. Prompt nigdy nie przechodzi przez cmd.exe.
+- Prompt systemowy Claude z pliku (`--append-system-prompt-file`). Copilot: `--prompt=`, `--disallow-temp-dir`.
+- Pliki z sekretami (konfiguracja MCP, prompt, zadanie OpenHands) znikają po pierwszym wierszu wyjścia CLI (`RunSpec.startup_files`). Przepustka MCP żyje tyle, co limit czasu przebiegu plus 10 minut. `recover()` unieważnia przepustki przerwanych przebiegów i kasuje ich pliki.
+- Copilot CLI z własnym `COPILOT_HOME` (`<data_dir>/copilot`): konto z `config.json` użytkownika serwera, reszta (MCP, haki, wtyczki) usuwana przed każdym przebiegiem. Wcześniejsze rozmowy Copilota zaczynają nową sesję.
+- Katalogi wiedzy tylko do odczytu (`RunSpec.readonly_dirs`): Claude przez `--settings` z regułą `Edit(//…/**)`, Copilot przez `--deny-tool=write(…/**)`. Zapis tylko w domu agenta.
+
 ## 0.22.1 (2026-12-14)
 - Agent z serwerem MCP, który wymaga poświadczenia, startuje na SQLite. Konfiguracja serwerów zewnętrznych powstaje przed przepustką, więc audyt użycia poświadczenia nie czeka na blokadę zapisu.
 

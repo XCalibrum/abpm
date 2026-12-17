@@ -20,7 +20,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -28,7 +28,7 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import local_dirs
+from app.core import launcher, local_dirs
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
@@ -41,6 +41,8 @@ from modules.runtime.cli import (
     ClaudeCliRuntime,
     RunOutcome,
     RunSpec,
+    remove_files,
+    write_private,
     write_mcp_config,
 )
 from modules.runtime.copilot_cli import NAME as COPILOT_RUNTIME
@@ -56,6 +58,10 @@ from modules.services import ServiceGateway
 log = logging.getLogger("abpm.runtime")
 ABPM_SERVER = "abpm"
 DETECT_TTL = 60.0
+#: przepustka MCP przebiegu wygasa po limicie czasu przebiegu z tym zapasem
+GRANT_MARGIN_MINUTES = 10
+#: pliki przebiegu w ``run-secrets`` (konfiguracja MCP, prompt systemowy)
+SECRET_SUFFIXES = (".json", ".prompt.md")
 FINAL = "status"
 
 STATUS_MESSAGES = {
@@ -210,6 +216,10 @@ class RunManager:
     @property
     def runs_dir(self) -> Path:
         return self.data_dir / "runs"
+
+    @property
+    def secrets_dir(self) -> Path:
+        return self.data_dir / "run-secrets"
 
     # ---------------------------------------------------------------- API publiczne
 
@@ -472,15 +482,23 @@ class RunManager:
             await task
 
     async def recover(self) -> int:
-        """Po restarcie: uruchomienia w toku nie mają już procesu — oznacz jako przerwane."""
+        """Po restarcie: uruchomienia w toku nie mają już procesu, więc są przerwane. Ich przepustki MCP
+        tracą ważność, a pliki z sekretami (konfiguracja MCP, prompt) znikają z dysku."""
         async with self.sessionmaker() as s:
-            result = await s.execute(
+            ids = list(await s.scalars(select(AgentRun.id).where(AgentRun.status.in_(ACTIVE))))
+            if not ids:
+                return 0
+            await s.execute(
                 update(AgentRun)
-                .where(AgentRun.status.in_(ACTIVE))
+                .where(AgentRun.id.in_(ids))
                 .values(status="failed", error=STATUS_MESSAGES["restart"], finished_at=utcnow())
             )
+            for run_id in ids:
+                await mcp_gateway.revoke_run(s, run_id)
             await s.commit()
-            return int(getattr(result, "rowcount", 0) or 0)
+        files = [self.secrets_dir / f"{i}{suffix}" for i in ids for suffix in SECRET_SUFFIXES]
+        await asyncio.to_thread(remove_files, files)
+        return len(ids)
 
     async def get(self, s: AsyncSession, run_id: str) -> AgentRun:
         run = await s.get(AgentRun, run_id)
@@ -626,15 +644,22 @@ class RunManager:
                 settings.OPENHANDS_WORKER,
                 base_url=base_url,
                 headers=headers,
-                secrets_dir=self.data_dir / "run-secrets",
+                secrets_dir=self.secrets_dir,
                 sessions_dir=self.data_dir / "sessions" / "openhands",
                 max_iterations=int(await settings.get_value(s, settings.OPENHANDS_MAX_ITERATIONS)),
             ), f"OpenHands {status.version or '?'}"
         status = await self._detect(s, kind)
         assert status.path is not None
+        try:
+            # nakładka npm ``.cmd`` przepuściłaby prompt przez cmd.exe: uruchamiamy node ze skryptem CLI
+            executable = launcher.resolve(status.path)
+        except launcher.LauncherError as exc:
+            raise DomainError("runs.cli_launcher", str(exc)) from exc
         if kind == COPILOT_RUNTIME:
-            return CopilotCliRuntime([status.path]), status.version or "?"
-        return ClaudeCliRuntime([status.path]), status.version or "?"
+            return CopilotCliRuntime(
+                executable, home=self.data_dir / "copilot", user_home=settings.copilot_home()
+            ), status.version or "?"
+        return ClaudeCliRuntime(executable), status.version or "?"
 
     async def _prepare(self, s: AsyncSession, run: AgentRun) -> tuple[RunSpec, str, list[str]]:
         """Specyfikacja uruchomienia; zwraca też token przepustki i nazwy narzędzi (do audytu)."""
@@ -685,6 +710,8 @@ class RunManager:
             run_id=run.id,
             agent_id=run.agent_id,
             user_id=run.owner_id,
+            # przepustka żyje tyle, co przebieg (z zapasem), a nie stałe 4 godziny
+            ttl=timedelta(minutes=minutes + GRANT_MARGIN_MINUTES),
         )
         servers: dict[str, Any] = {}
         builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
@@ -709,11 +736,13 @@ class RunManager:
                 whole = f"mcp__{key}" in allowed
                 cfg["tools"] = ["*"] if whole or not names else names
         if servers:
-            config = write_mcp_config(self.data_dir / "run-secrets" / f"{run.id}.json", servers)
+            config = write_mcp_config(self.secrets_dir / f"{run.id}.json", servers)
         # katalog danych (klucz, baza, cudze przebiegi) nie trafia do agenta nawet ze starszego źródła wiedzy
         add_dirs = [
             d for d in await agents.knowledge_dirs(s, spec) if not local_dirs.touches_data_dir(d)
         ]
+        # wspólne katalogi wiedzy firmy tylko do odczytu, zapis wolno tylko w domu agenta
+        readonly_dirs = list(add_dirs)
         home_hint = ""
         write_dirs: list[str] = []
         if agent_home.applies(builtin):
@@ -730,6 +759,9 @@ class RunManager:
             system_prompt += await delegation.prompt_hint(s, spec)
         for provider in self.prompt_providers:
             system_prompt += await provider(s, spec, run.id)
+        prompt_file = None
+        if system_prompt and spec.runtime not in (COPILOT_RUNTIME, OPENAI_RUNTIME):
+            prompt_file = write_private(self.secrets_dir / f"{run.id}.prompt.md", system_prompt)
         run_spec = RunSpec(
             prompt=run.prompt,
             workdir=workdir,
@@ -744,6 +776,9 @@ class RunManager:
             mcp_config_file=config,
             add_dirs=add_dirs,
             write_dirs=write_dirs,
+            readonly_dirs=readonly_dirs,
+            system_prompt_file=prompt_file,
+            startup_files=[f for f in (config, prompt_file) if f is not None],
             timeout_seconds=minutes * 60,
             state_dir=self.data_dir / "sessions",
         )
@@ -793,7 +828,7 @@ class RunManager:
     async def _execute(self, run_id: str) -> None:
         outcome: RunOutcome | None = None
         error: str | None = None
-        config_file: Path | None = None
+        secret_files: list[Path] = []
         started = utcnow()
         minutes = 0
         try:
@@ -804,7 +839,7 @@ class RunManager:
                     agent_spec = await agents.get_version(s, run.agent_id, run.agent_version)
                     runtime, version = await self._runtime(s, agent_spec.runtime)
                     spec, model, _ = await self._prepare(s, run)
-                    config_file = spec.mcp_config_file
+                    secret_files = list(spec.startup_files)
                     minutes = int(spec.timeout_seconds // 60)
                     run.status, run.started_at, run.model = "running", started, model
                     run.runtime, run.runtime_version = runtime.name, version
@@ -823,7 +858,7 @@ class RunManager:
             log.exception("Uruchomienie %s zakończyło się błędem", run_id)
             error = STATUS_MESSAGES["failed"]
         finally:
-            await self._finish(run_id, outcome, error, minutes, config_file, started)
+            await self._finish(run_id, outcome, error, minutes, secret_files, started)
 
     async def _finish(
         self,
@@ -831,11 +866,11 @@ class RunManager:
         outcome: RunOutcome | None,
         error: str | None,
         minutes: int,
-        config_file: Path | None,
+        secret_files: list[Path],
         started: datetime,
     ) -> None:
-        if config_file is not None:
-            await asyncio.to_thread(config_file.unlink, missing_ok=True)
+        if secret_files:
+            await asyncio.to_thread(remove_files, secret_files)
         result = outcome.result if outcome else None
         status = outcome.status if outcome else "failed"
         if error is None and outcome is not None and status != "succeeded":

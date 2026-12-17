@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from app.core.child_env import CLAUDE_PREFIXES, child_env
 from modules.runtime.stream import RuntimeEvent, parse_line
 
 STDERR_TAIL = 2000
@@ -53,6 +54,13 @@ class RunSpec:
     add_dirs: list[str] = field(default_factory=list)
     #: katalogi poza katalogiem przebiegu, do których wolno też zapisywać (tylko ``openai-compatible``, reszta ma ``--add-dir``)
     write_dirs: list[str] = field(default_factory=list)
+    #: katalogi z ``add_dirs`` tylko do odczytu (wspólne źródła wiedzy): CLI dostaje regułę zakazu zapisu
+    readonly_dirs: list[str] = field(default_factory=list)
+    #: prompt systemowy w pliku (``--append-system-prompt-file``), nie w wierszu poleceń
+    system_prompt_file: Path | None = None
+    #: pliki z sekretami czytane przez CLI tylko przy starcie: kasowane po pierwszym wierszu wyjścia, żeby agent
+    #: z dostępem do dysku nie odczytał przepustek (swoich ani cudzych przebiegów)
+    startup_files: list[Path] = field(default_factory=list)
     timeout_seconds: float = 1800.0
     #: katalog historii rozmów wykonawców bez własnych sesji (``openai-compatible``)
     state_dir: Path | None = None
@@ -96,7 +104,9 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
         argv += ["--model", spec.model]
     if spec.effort:
         argv += ["--effort", spec.effort]
-    if spec.system_prompt:
+    if spec.system_prompt_file is not None:
+        argv += ["--append-system-prompt-file", str(spec.system_prompt_file)]
+    elif spec.system_prompt:
         argv += ["--append-system-prompt", spec.system_prompt]
     if spec.mcp_config_file is not None:
         argv += ["--mcp-config", str(spec.mcp_config_file)]
@@ -104,8 +114,28 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
         argv += ["--allowedTools", ",".join(spec.allowed_tools)]
     for directory in spec.add_dirs:
         argv += ["--add-dir", directory]
+    if spec.readonly_dirs:
+        # ``--settings`` działa też pod ``--restricted``, reguła Edit obejmuje wszystkie narzędzia zapisu
+        deny = [f"Edit(/{posix_path(d)}/**)" for d in spec.readonly_dirs]
+        argv += ["--settings", json.dumps({"permissions": {"deny": deny}})]
     argv += ["--resume", spec.session_id] if spec.resume else ["--session-id", spec.session_id]
     return argv
+
+
+def posix_path(directory: str) -> str:
+    """Ścieżka bezwzględna w zapisie reguł CLI: ``C:\\a\\b`` → ``/c/a/b``, ``/srv/a/`` → ``/srv/a``."""
+    text = directory.replace("\\", "/").rstrip("/")
+    if len(text) >= 2 and text[1] == ":" and text[0].isalpha():
+        text = f"/{text[0].lower()}{text[2:]}"
+    return text if text.startswith("/") else "/" + text
+
+
+def remove_files(paths: list[Path]) -> None:
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _kill_tree(proc: subprocess.Popen[str]) -> None:
@@ -150,10 +180,24 @@ class LineParser:
 class ClaudeCliRuntime:
     name = "claude-cli"
     label = "Claude CLI"
+    #: zmienne środowiska serwera, które CLI dostaje oprócz systemowych (własne logowanie)
+    env_prefixes: tuple[str, ...] = CLAUDE_PREFIXES
 
     def __init__(self, executable: list[str], env: dict[str, str] | None = None) -> None:
         self.executable = executable
         self.env = env
+
+    def environment(self, spec: RunSpec) -> dict[str, str]:
+        return child_env(
+            self.env_prefixes,
+            {
+                # wywołanie narzędzia MCP (np. delegacja do sub-agenta) może trwać tyle, co całe uruchomienie
+                "MCP_TOOL_TIMEOUT": str(int(spec.timeout_seconds * 1000)),
+                # Claude CLI usuwa swoje poświadczenia ze środowiska powłoki agenta i serwerów MCP stdio
+                "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
+                **(self.env or {}),
+            },
+        )
 
     def argv(self, spec: RunSpec) -> list[str]:
         return build_argv(self.executable, spec)
@@ -172,17 +216,7 @@ class ClaudeCliRuntime:
         argv = self.argv(spec)
         parser = self.parser(spec)
         try:
-            proc = await asyncio.to_thread(
-                _spawn,
-                argv,
-                spec.workdir,
-                # wywołanie narzędzia MCP (np. delegacja do sub-agenta) może trwać tyle, co całe uruchomienie
-                {
-                    **os.environ,
-                    "MCP_TOOL_TIMEOUT": str(int(spec.timeout_seconds * 1000)),
-                    **(self.env or {}),
-                },
-            )
+            proc = await asyncio.to_thread(_spawn, argv, spec.workdir, self.environment(spec))
         except OSError as exc:
             return RunOutcome(
                 "failed", None, f"Nie udało się uruchomić {self.label}: {type(exc).__name__}"
@@ -215,6 +249,7 @@ class ClaudeCliRuntime:
         status: Outcome | None = None
         result: dict[str, Any] | None = None
         deadline = loop.time() + spec.timeout_seconds
+        pending_files = list(spec.startup_files)
         cancel_wait = asyncio.ensure_future(cancel.wait())
         try:
             while True:
@@ -236,6 +271,10 @@ class ClaudeCliRuntime:
                 line = getter.result()
                 if line is None:
                     break
+                if pending_files:
+                    # CLI już wczytało konfigurację (MCP, prompt systemowy): sekrety znikają z dysku
+                    await asyncio.to_thread(remove_files, pending_files)
+                    pending_files = []
                 for event in parser.feed(line):
                     if event.kind == "result":
                         result = event.data
@@ -257,10 +296,15 @@ class ClaudeCliRuntime:
         return RunOutcome(status, code, tail, result)
 
 
-def write_mcp_config(path: Path, servers: dict[str, Any]) -> Path:
-    """Konfiguracja MCP dla CLI — plik tylko dla właściciela, usuwany po uruchomieniu."""
+def write_private(path: Path, text: str) -> Path:
+    """Plik tylko dla właściciela (poza katalogiem roboczym agenta), kasowany zaraz po starcie CLI."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump({"mcpServers": servers}, fh)
+        fh.write(text)
     return path
+
+
+def write_mcp_config(path: Path, servers: dict[str, Any]) -> Path:
+    """Konfiguracja MCP dla CLI (przepustka, sekrety serwerów)."""
+    return write_private(path, json.dumps({"mcpServers": servers}))

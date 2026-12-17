@@ -8,6 +8,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { QuickActionsCard } from "./QuickActionsCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
 import { fromForm, toForm } from "./builder";
 import type { ObjectSection } from "./layout";
@@ -210,6 +211,7 @@ export function ObjectFormPage() {
                 record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
+              {editing && <QuickActionsCard objectId={objectId} />}
             </>
           )
         }

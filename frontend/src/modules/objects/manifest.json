@@ -1,13 +1,14 @@
 {
   "id": "F11",
   "name": "objects",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
     "ObjectsPage (lista obiektów), ObjectFormPage (nazwa i pola obiektu)",
-    "ObjectDataPage (rekordy w widokach list, strony), ViewFormPage (kolumny, filtry i akcja widoku)"
+    "ObjectDataPage (rekordy w widokach list, strony), ViewFormPage (kolumny, filtry i akcja widoku)",
+    "QuickActionFormPage (szybka akcja: proces, dane wejściowe z rekordu, reguła widoczności), QuickActionsCard (lista w edytorze obiektu), QuickActionsMenu (menu na widoku rekordu)"
   ],
-  "requires": ["design_system", "A22 (API /objects)"],
+  "requires": ["design_system", "A22 (API /objects)", "A34 (API /objects/{id}/quick-actions)"],
   "tests": "vitest run src/modules/objects"
 }

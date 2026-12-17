@@ -16,5 +16,9 @@ Lista kafelków (`/config/objects`), edycja jako podwidok z breadcrumbem (`/conf
 Rekordy pokazuje wspólny `RecordTable` (hiperłącza, zaznaczanie, „Uruchom proces”). Pod rekordem są listy
 powiązane (`RelatedRecords`), ich konfiguracja to podwidok `RelatedFormPage`. Start zbiorczy: `BulkBar`.
 
+Szybkie akcje (API A34): `QuickActionsCard` pod kreatorem zapisanego obiektu, podwidok `QuickActionFormPage`
+(`/config/objects/:id/quick-actions/:actionId`), menu `QuickActionsMenu` przy rekordzie. Menu pokazuje tylko akcje,
+które serwer uznał za widoczne dla rekordu, i znika, gdy nie ma żadnej. Ikony: `quickActions.ts` (ten sam zestaw co serwer).
+
 ## (e) Testy
 - `cd frontend && npx vitest run src/modules/objects`

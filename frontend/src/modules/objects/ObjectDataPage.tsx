@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
+import { QuickActionsMenu } from "./QuickActionsMenu";
 import { RecordRuns } from "./RecordRuns";
 import { recordPath, RecordTable, useSelection, type RecordItem } from "./RecordTable";
 import { RelatedRecords } from "./RelatedRecords";
@@ -303,6 +304,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
         extraActions={
           editing ? (
             <>
+              <QuickActionsMenu objectId={objectId} recordId={recordId} />
               <RunForRecord objectId={objectId} recordId={recordId} />
               <Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
                 <Trash2 size={14} aria-hidden />

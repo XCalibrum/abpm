@@ -36,7 +36,7 @@ describe("dostęp do widoków", () => {
     expect(await screen.findByText("Nie masz uprawnień do tego widoku.")).toBeInTheDocument();
     expect(screen.queryByText("Ekran wyzwalaczy")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Usługi wyzwalające" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Formularze" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Szablony" })).not.toBeInTheDocument();
   });
 
   it("start prowadzi do pierwszej dostępnej pozycji menu", async () => {

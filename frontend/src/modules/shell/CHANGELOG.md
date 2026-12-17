@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.21.1 (2026-12-17)
+- Menu „Praca”: pozycja „Formularze” nazywa się teraz „Szablony” (EN „Templates”), bo trzyma szablony z danymi do wypełniania zadań. Teksty listy szablonów zmienione tak samo.
+
 ## 0.21.0 (2026-12-16)
 - `ServerGuard`: gdy API nie odpowiada (potwierdzone na `/api/health`), całą aplikację zasłania widok „Przerwa techniczna”. Znika sam po powrocie serwera. Adres i wpisane dane zostają, a ekran bez zmian użytkownika wczytuje się od nowa.
 

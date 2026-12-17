@@ -5,7 +5,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { TemplateSummary } from "./model";
 
-/** „Formularze” w „Pracy”: szablony (formularz z danymi) w folderach, moje i publiczne. */
+/** „Szablony” w „Pracy”: szablony (formularz z danymi) w folderach, moje i publiczne. */
 export function TemplatesPage() {
   const t = useT();
   return (

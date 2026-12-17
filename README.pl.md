@@ -47,7 +47,7 @@ Na serwerze albo komputerze z Windows, Linux lub macOS, w katalogu z kodem:
 | macOS | `./install.sh` (albo dwuklik na `install.command`) |
 
 Skrypt sprawdza Node.js 20+ i Pythona 3.12+ (brakujące pobiera do `runtime/`), a potem otwiera kreator w przeglądarce.
-„Szybka instalacja” pyta tylko o hasło: XBPM działa na tym komputerze, sam dobiera wolny port i kładzie skrót na pulpicie.
+„Szybka instalacja” pyta tylko o hasło (login to `admin`): XBPM działa na tym komputerze, sam dobiera wolny port i kładzie skrót na pulpicie.
 „Własne ustawienia” są dla administratorów. Na serwerze bez pulpitu kreator działa w terminalu. Ustawia adres i port, katalog danych, bazę (SQLite albo PostgreSQL), hasło administratora, most
 dla wyzwalaczy i autostart (Windows, systemd, launchd). Ponowne uruchomienie aktualizuje instalację i zachowuje dane.
 

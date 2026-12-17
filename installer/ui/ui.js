@@ -108,10 +108,13 @@
     toggle.addEventListener("click", () => {
       reveal = !reveal;
       render();
-      byId("page").querySelector("input")?.focus();
+      byId("page").querySelector("input[name=adminPassword]")?.focus();
     });
     paint();
+    // login jest stały, pokazany obok hasła (menedżer haseł zapisze oba)
+    const login = el("input", { type: "text", name: "username", value: "admin", readOnly: true, autocomplete: "username" });
     return [
+      el("label", { className: "field" }, el("span", { textContent: t("adminLogin") }), login),
       el("label", { className: "field" }, el("span", { textContent: t("adminPassword") }), el("div", { className: "with-button" }, first, toggle), el("div", { className: "strength" }, meter, label), fieldError("adminPassword")),
       el("label", { className: "field" }, el("span", { textContent: t("adminPassword2") }), second, fieldError("adminPassword2")),
     ];
@@ -253,6 +256,7 @@
           ? [["mode", t("mode.bridge")], ["bridgeTarget", config.bridgeTarget], ["bridgePort", config.bridgePort]]
           : [
               ["mode", t("mode.app")],
+              ["adminLogin", "admin"],
               ["access", t(`access.${config.access}`)],
               ["port", config.port],
               ["publicUrl", config.publicUrl],
@@ -440,7 +444,7 @@
     }
     page = all[all.indexOf(page) + 1];
     render();
-    byId("page").querySelector("input:not([type=radio]):not([type=checkbox])")?.focus();
+    byId("page").querySelector("input:not([type=radio]):not([type=checkbox]):not([readonly])")?.focus();
   }
 
   byId("next").addEventListener("click", () => forward());

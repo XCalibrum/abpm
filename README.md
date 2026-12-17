@@ -48,7 +48,7 @@ On a server or a Windows, Linux or macOS computer, in the source directory:
 | macOS | `./install.sh` (or double-click `install.command`) |
 
 The script checks for Node.js 20+ and Python 3.12+ (downloading anything missing into `runtime/`) and then opens
-a wizard in the browser. "Quick installation" asks only for a password: XBPM runs on this computer, picks a free port
+a wizard in the browser. "Quick installation" asks only for a password (the login is `admin`): XBPM runs on this computer, picks a free port
 and puts a shortcut on the desktop. "Custom settings" is meant for administrators. On a server without a desktop
 the wizard runs in the terminal. It sets the address and port, data directory, database (SQLite or PostgreSQL),
 administrator password, the trigger bridge and autostart (Windows, systemd, launchd). Running it again updates

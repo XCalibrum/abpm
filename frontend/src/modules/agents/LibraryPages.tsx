@@ -14,7 +14,7 @@ import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { EmptyLibrary, McpServersPicker } from "./AgentPage";
 import { SkillAbpmDataCard } from "./SkillAbpmDataCard";
 import { ServiceToolsPicker } from "./ServiceToolsPicker";
-import { BUILDER_SCOPES, BUILTIN_GROUPS, isGuideMode, sameRef, type BuilderScope, type BuiltinGroup, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
+import { BUILDER_SCOPES, BUILTIN_GROUPS, COMMAND_PREFIX, isGuideMode, sameRef, type BuilderScope, type BuiltinEntry, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
 
 const SKILLS = "/config/skills";
 const KNOWLEDGE = "/config/knowledge";
@@ -102,6 +102,7 @@ function DeleteAction({ label, title, message, path, back, onError }: { label: s
 }
 
 /** Nowy skill (`/config/skills/new`) albo jego zmiana — zmiana działa od razu u wszystkich agentów. */
+const COMMAND_SOURCE: PickerSource<{ id: string; name: string; description: string }> = { path: "/local-commands", toItem: (c) => ({ id: c.id, label: c.name, detail: c.id }) };
 const KNOWLEDGE_SOURCE: PickerSource<LibraryKnowledge> = { path: "/knowledge", folderScope: "knowledge", toItem: (k) => ({ id: k.id, label: k.title, detail: k.kind, folder_id: k.folder_id, to: `/config/knowledge/${k.id}` }) };
 
 export function SkillFormPage() {
@@ -251,7 +252,15 @@ export function SkillFormPage() {
           <ToggleList
             label={t("skill.xbpm.builtin")}
             items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g) }))}
-            onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinGroup] : builtin.filter((x) => x !== g) })}
+            onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinEntry] : builtin.filter((x) => x !== g) })}
+          />
+          <PickerField
+            label={t("skill.commands")}
+            source={COMMAND_SOURCE}
+            value={builtin.filter((x) => x.startsWith(COMMAND_PREFIX)).map((x) => x.slice(COMMAND_PREFIX.length))}
+            onChange={(ids) => setDraft({ ...draft, builtin_tools: [...builtin.filter((x) => !x.startsWith(COMMAND_PREFIX)), ...ids.map((id) => `${COMMAND_PREFIX}${id}` as BuiltinEntry)] })}
+            empty={<p className="text-sm text-muted">{t("skill.commands.empty")}</p>}
+            addLabel={t("skill.commands.add")}
           />
         </Card>
         <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />

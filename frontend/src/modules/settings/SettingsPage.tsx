@@ -15,6 +15,7 @@ import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
+import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { MailCard } from "./MailCard";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -86,6 +87,7 @@ export function SettingsPage() {
   const manageUsers = can("user.manage");
   const requested = params.get("tab");
   const tab: Tab = TABS.includes(requested as Tab) && ((requested !== "login" && requested !== "mail") || manageUsers) ? (requested as Tab) : "general";
+  const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const tabs: TabItem<Tab>[] = [
     { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
     { value: "claude", label: t("settings.cli"), icon: Terminal },
@@ -104,6 +106,8 @@ export function SettingsPage() {
   const pane = { items, errors, save };
   const num = (key: string) => String(items[key]?.value ?? "");
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
+
+  if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
 
   return (
     <Page title={t("nav.settings")}>
@@ -180,6 +184,7 @@ export function SettingsPage() {
               </>
             )}
           </Card>
+          {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
           <AboutCard />
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
           <AdvancedOnly>

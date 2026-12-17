@@ -10,6 +10,11 @@ export type Effort = (typeof EFFORTS)[number];
 export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS.includes(m as ModelAlias);
 export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail", "graphics"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
+/** grupa narzędzi wbudowanych albo komenda lokalna z listy administratora (`cmd:<id>`) */
+export type BuiltinEntry = BuiltinGroup | `cmd:${string}`;
+export const COMMAND_PREFIX = "cmd:";
+/** nazwa pozycji narzędzi wbudowanych dla człowieka: grupy są tłumaczone, komenda pokazuje swój identyfikator */
+export const builtinLabel = (t: (key: string) => string, key: string): string => (key.startsWith(COMMAND_PREFIX) ? key.slice(COMMAND_PREFIX.length) : t(`agent.builtin.${key}`));
 /** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
 export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "service.manage", pages: "object.manage", objects: "object.manage", guides: "guide.manage", packages: "agent.manage" } as const;
 export type BuilderScope = keyof typeof BUILDER_SCOPES;
@@ -40,7 +45,7 @@ export interface SkillInput {
   /** źródła wiedzy wymagane przez skill — agent dostaje je razem ze skillem */
   knowledge: string[];
   /** narzędzia wbudowane wykonawcy, agent z tym skillem dostaje je automatycznie */
-  builtin_tools?: BuiltinGroup[];
+  builtin_tools?: BuiltinEntry[];
   /** zakresy Budowniczego XBPM, agent z tym skillem tworzy wskazane zasoby */
   builder?: BuilderScope[];
   /** „Dane z XBPM”: narzędzia objects_search i objects_get; objects puste = wszystkie obiekty */
@@ -178,7 +183,7 @@ export interface AgentDetail extends AgentSummary {
   /** serwery MCP z jego skilli (`tools` = zawężenie, null = cały serwer) */
   effective_mcp?: { server_id: string; name: string | null; tools: string[] | null; missing: boolean; via: string[] }[];
   /** narzędzia wbudowane ze skilli agenta (`via` = nazwy skilli) */
-  effective_builtin?: Granted<BuiltinGroup>[];
+  effective_builtin?: Granted<BuiltinEntry>[];
   /** zakresy Budowania w XBPM ze skilli agenta */
   effective_builder?: Granted<BuilderScope>[];
   resolved_sub_agents?: { agent_id: string; name: string | null; role: string; hint: string; missing: boolean }[];

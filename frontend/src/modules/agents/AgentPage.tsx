@@ -10,7 +10,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { AgentAvatar, AVATAR_HEX } from "./AgentAvatar";
-import { COLORS, EFFORTS, isAlias, isGuideMode, markdownToRules, MODELS, rulesToMarkdown, type AgentDetail, type AgentSpec, type AgentSummary, type Granted, type LibrarySkill, type McpRef, type Effort, type ModelAlias, type RuleKind } from "./agentsApi";
+import { builtinLabel, COLORS, EFFORTS, isAlias, isGuideMode, markdownToRules, MODELS, rulesToMarkdown, type AgentDetail, type AgentSpec, type AgentSummary, type Granted, type LibrarySkill, type McpRef, type Effort, type ModelAlias, type RuleKind } from "./agentsApi";
 import { HistoryCard } from "@/modules/memory/HistoryCard";
 import { MemoryCard } from "@/modules/memory/MemoryCard";
 import { Octopus } from "./Octopus";
@@ -484,7 +484,7 @@ function ToolsCard({ agent, spec }: { agent: AgentDetail; spec: AgentSpec }) {
       )}
       {builtin.length > 0 && (
         <ToolSection title={t("agent.tools.builtin")}>
-          <GrantedList label={t("agent.tools.builtin")} items={builtin} name={(g) => t(`agent.builtin.${g}`)} icon={<Terminal size={12} className="shrink-0 text-muted" aria-hidden />} />
+          <GrantedList label={t("agent.tools.builtin")} items={builtin} name={(g) => builtinLabel(t, g)} icon={<Terminal size={12} className="shrink-0 text-muted" aria-hidden />} />
         </ToolSection>
       )}
       {builder.length > 0 && (

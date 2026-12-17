@@ -5,7 +5,7 @@ import { LinkButton, Modal, RichTextView } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { AgentAvatar } from "./AgentAvatar";
-import { isAlias, rulesToMarkdown, type AgentDetail, type RuleKind } from "./agentsApi";
+import { builtinLabel, isAlias, rulesToMarkdown, type AgentDetail, type RuleKind } from "./agentsApi";
 
 const RULE_KINDS: RuleKind[] = ["focus", "principle", "on_error"];
 
@@ -46,7 +46,7 @@ function toolNames(agent: AgentDetail, t: ReturnType<typeof useT>) {
   return [
     ...(agent.effective_tools ?? []).filter((x) => !x.missing).map((x) => x.title),
     ...(agent.effective_mcp ?? []).filter((x) => !x.missing).map((x) => x.name ?? ""),
-    ...(agent.effective_builtin ?? []).map((g) => t(`agent.builtin.${g.key}`)),
+    ...(agent.effective_builtin ?? []).map((g) => builtinLabel(t, g.key)),
   ].filter(Boolean);
 }
 

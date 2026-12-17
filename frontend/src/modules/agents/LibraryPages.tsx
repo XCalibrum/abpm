@@ -257,6 +257,7 @@ export function SkillFormPage() {
           <PickerField
             label={t("skill.commands")}
             source={COMMAND_SOURCE}
+            modalOnly
             value={builtin.filter((x) => x.startsWith(COMMAND_PREFIX)).map((x) => x.slice(COMMAND_PREFIX.length))}
             onChange={(ids) => setDraft({ ...draft, builtin_tools: [...builtin.filter((x) => !x.startsWith(COMMAND_PREFIX)), ...ids.map((id) => `${COMMAND_PREFIX}${id}` as BuiltinEntry)] })}
             empty={<p className="text-sm text-muted">{t("skill.commands.empty")}</p>}

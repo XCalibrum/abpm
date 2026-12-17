@@ -22,6 +22,8 @@ const python = findPython();
 if (!python) throw new Error("Python 3.12+ jest potrzebny do zbudowania paczki");
 const commits = Number.parseInt(spawnSync("git", ["rev-list", "--count", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim(), 10);
 const version = versionFor(commits);
+// XBPM_PLAIN_FOR=darwin-arm64: tylko zwykła paczka dla innego systemu (bez kół Pythona, więc nie zależy od tego komputera)
+const plainFor = process.env.XBPM_PLAIN_FOR || "";
 const pythonTag = python.version.split(".").slice(0, 2).join(".");
 
 rmSync(offline, { recursive: true, force: true });
@@ -31,11 +33,13 @@ log("Interfejs");
 await npm([existsSync(join(root, "frontend", "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], { cwd: join(root, "frontend"), log });
 await npm(["run", "build"], { cwd: join(root, "frontend"), log });
 
-log("Koła Pythona");
+if (!plainFor) log("Koła Pythona");
 const download = (...args) => run(python.command, [...python.args, "-m", "pip", "download", "--disable-pip-version-check", "-d", wheels, ...args], { cwd: backend, log });
-await download("setuptools>=75", "wheel", "pip"); // narzędzia budowania, bo `pip install -e .` buduje projekt
-await download(".");
-await download("-r", "openhands_worker/requirements.txt");
+if (!plainFor) {
+  await download("setuptools>=75", "wheel", "pip"); // narzędzia budowania, bo `pip install -e .` buduje projekt
+  await download(".");
+  await download("-r", "openhands_worker/requirements.txt");
+}
 const loose = readdirSync(wheels).filter((name) => !name.endsWith(".whl"));
 if (loose.length) log(`Uwaga: pakiety bez gotowego koła (instalacja offline zbuduje je ze źródeł): ${loose.join(", ")}`);
 
@@ -49,14 +53,14 @@ log("Archiwum");
 if (spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout.trim()) log("Uwaga: są niezacommitowane zmiany, paczka zawiera tylko stan z ostatniego commita.");
 const out = join(root, "dist-offline");
 mkdirSync(out, { recursive: true });
-const system = `${process.platform}-${process.arch}`;
+const system = plainFor || `${process.platform}-${process.arch}`;
 const web = listFiles(join(root, "frontend", "dist"));
 const marker = join(root, "frontend", "dist", "prebuilt.json");
 // zwykła paczka (biblioteki z internetu, do niej prowadzi strona pobierania) i offline (z OpenHands w środku)
 writeFileSync(marker, `${JSON.stringify({ version })}\n`);
 await archive(`xbpm-${version}-${system}`, `xbpm-${system}`, [...web, "frontend/dist/prebuilt.json"]);
 rmSync(marker);
-await archive(`xbpm-${version}-offline-${system}`, `xbpm-offline-${system}`, [...web, ...listFiles(offline)]);
+if (!plainFor) await archive(`xbpm-${version}-offline-${system}`, `xbpm-offline-${system}`, [...web, ...listFiles(offline)]);
 
 /** ZIP z kodem i plikami `extra`, suma SHA-256 i kopia bez numeru wersji (releases/latest/download/<nazwa>). */
 async function archive(name, latest, extra) {

@@ -44,3 +44,23 @@ jobs:
         run: ls -l dist-offline
       - name: Dołożenie do wydania
         run: gh release upload "$TAG" dist-offline/*-${{ matrix.system }}.zip dist-offline/*-${{ matrix.system }}.zip.sha256 --clobber
+
+  # Zwykła paczka nie zawiera kół Pythona, więc dla Apple Silicon wystarczy zbudować ją na Linuksie
+  # (runnery macOS arm64 bywają niedostępne). Paczkę offline dla tego systemu buduje zadanie pack na macos-latest.
+  pack-plain-darwin-arm64:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      XBPM_PLAIN_FOR: darwin-arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node scripts/pack-offline.mjs
+      - run: gh release upload "$TAG" dist-offline/*-darwin-arm64.zip dist-offline/*-darwin-arm64.zip.sha256 --clobber

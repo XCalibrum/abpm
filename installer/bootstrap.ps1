@@ -13,9 +13,13 @@ $arm = ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") -or ($env:PROCESSOR_ARCHITEW643
 function Say($pl, $en, $color = "Gray") { Write-Host ("  " + $(if ($polish) { $pl } else { $en })) -ForegroundColor $color }
 function Step($n, $pl, $en) { Write-Host ""; Say "[$n/3] $pl" "[$n/3] $en" "Cyan" }
 
+# Windows PowerShell 5.1 przy "Stop" zamienia każdy wpis programu na stderr w błąd kończący skrypt, nawet z 2>$null
+# (np. "No runtime installed that matches 3.13" z py.exe), więc sprawdzanie wersji działa przy "Continue".
 function Test-Version($command, $arguments, $major, $minor) {
+    $ErrorActionPreference = "Continue"
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { return $false }
-    $text = & $command @arguments 2>&1 | Out-String
+    try { $text = & $command @arguments 2>&1 | Out-String } catch { return $false }
+    if ($LASTEXITCODE -ne 0) { return $false }
     if ($text -notmatch "(\d+)\.(\d+)") { return $false }
     return ([int]$Matches[1] -gt $major) -or (([int]$Matches[1] -eq $major) -and ([int]$Matches[2] -ge $minor))
 }
@@ -63,9 +67,10 @@ function Find-OwnPython {
 }
 
 function Find-SystemPython($version) {
+    $ErrorActionPreference = "Continue"
     foreach ($try in @(@("py", "-$version"), @("python"))) {
         if (-not (Get-Command $try[0] -ErrorAction SilentlyContinue)) { continue }
-        $exe = & $try[0] @($try[1..9]) -c "import sys; print(sys.executable if sys.version.startswith('$version.') else '')" 2>$null
+        try { $exe = & $try[0] @($try[1..9]) -c "import sys; print(sys.executable if sys.version.startswith('$version.') else '')" 2>$null } catch { continue }
         if ($LASTEXITCODE -eq 0 -and $exe) { return "$exe".Trim() }
     }
     return $null

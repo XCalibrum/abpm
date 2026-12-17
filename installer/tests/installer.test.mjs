@@ -53,8 +53,12 @@ test("ponowny zapis zachowuje ręczne linie i usuwa nieaktualne", () => {
 
 test("plan instalacji zależy od wyborów", () => {
   assert.ok(!plan({ ...base(), mode: "bridge" }).includes("database"));
-  assert.ok(plan(base()).includes("openhands"));
-  assert.ok(!plan({ ...base(), mode: "bridge" }).includes("openhands"));
+  assert.ok(plan({ ...base(), openhands: true }).includes("openhands"));
+  assert.ok(!plan({ ...base(), openhands: false }).includes("openhands"));
+  assert.ok(!plan({ ...base(), mode: "bridge", openhands: true }).includes("openhands"));
+  assert.equal(defaults({}, { openhands: false }).openhands, false);
+  assert.equal(defaults({ XBPM_OPENHANDS: "1" }).openhands, true);
+  assert.equal(envFor({ ...base(), openhands: true }).XBPM_OPENHANDS, "1");
   assert.ok(!plan({ ...base(), autostart: false }).includes("autostart"));
   assert.ok(plan(base()).includes("shortcut"));
   assert.ok(!plan({ ...base(), shortcut: false }).includes("shortcut"));

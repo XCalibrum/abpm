@@ -5,7 +5,7 @@ import { runCli } from "./cli.mjs";
 import { defaults, readEnv } from "./lib/config.mjs";
 import * as service from "./lib/service.mjs";
 import { removeShortcuts } from "./lib/shortcut.mjs";
-import { MAC, WINDOWS, versionAtLeast } from "./lib/system.mjs";
+import { MAC, WINDOWS, offlineBundle, versionAtLeast } from "./lib/system.mjs";
 import { detectLang, translator } from "./lib/texts.mjs";
 import { detach, runUpdate } from "./lib/update.mjs";
 import { runWeb } from "./web.mjs";
@@ -19,12 +19,13 @@ const HELP = `node installer/install.mjs [opcje]
   --data-dir KATALOG   --database-url postgresql://...
   --bridge             --bridge-port 8190        --bridge-url URL   --bridge-target URL
   --no-autostart       --no-shortcut (bez skrótu na pulpicie)    --lang pl|en
+  --openhands | --no-openhands   doinstaluj OpenHands (paczka offline ma go zawsze)
   --update --from PLIK.zip|URL   aktualizacja z archiwum (kopia, podmiana, wycofanie przy błędzie)
                        --detach   uruchom w tle (dziennik: update.log w katalogu danych), np. z API
   --status | --start | --stop | --restart | --uninstall
 `;
 
-const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "no-shortcut", "status", "start", "stop", "restart", "uninstall", "update", "detach", "help"];
+const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "no-shortcut", "openhands", "no-openhands", "status", "start", "stop", "restart", "uninstall", "update", "detach", "help"];
 const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang", "from"];
 
 async function main() {
@@ -85,6 +86,8 @@ async function main() {
   if (args.bridge) config.bridge = true;
   if (args["no-autostart"]) config.autostart = false;
   if (args["no-shortcut"]) config.shortcut = false;
+  if (args.openhands) config.openhands = true;
+  if (args["no-openhands"] && !offlineBundle()) config.openhands = false;
   if (args.yes) config.adminPassword = process.env.XBPM_ADMIN_PASSWORD ?? "";
 
   const desktop = WINDOWS || MAC ? !process.env.SSH_CONNECTION : Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);

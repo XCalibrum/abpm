@@ -150,6 +150,18 @@
     return el("div", { className: "cards" }, el("label", { className: "card" }, input, el("div", {}, el("b", { textContent: t(name) }), el("span", { className: "hint", textContent: t(`${name}.hint`) }))));
   }
 
+  /** OpenHands: w paczce offline jest zawsze, w zwykłej pobierany tylko na życzenie. */
+  function openhandsChoice() {
+    if (config.mode === "bridge") return null;
+    if (state.checks.some((c) => c.id === "bundle")) return el("p", { className: "notice", textContent: t("openhands.bundled") });
+    const box = toggle("openhands");
+    // wybór zostaje po zmianie ścieżki instalacji (szybka i własna startują od `base`)
+    box.querySelector("input").addEventListener("change", () => {
+      base.openhands = config.openhands;
+    });
+    return box;
+  }
+
   function checkList() {
     return el(
       "ul",
@@ -224,6 +236,7 @@
             applyFlow();
           },
         }),
+      !blocked() && openhandsChoice(),
     ],
     what: () => [choice("mode", ["app", "bridge"])],
     access: () => (config.mode === "bridge" ? [field("bridgeTarget"), field("bridgePort", "number")] : [choice("access", ["network", "local"]), field("port", "number"), field("publicUrl")]),
@@ -247,6 +260,7 @@
               ["database", t(`database.${config.database}`)],
               ["bridge", config.bridge ? `${t("yes")} (${config.bridgePort})` : t("no")],
               ["shortcut", yesNo(config.shortcut)],
+              ["openhands", yesNo(config.openhands)],
             ];
       rows.push(["autostart", yesNo(config.autostart)]);
       return [el("dl", {}, rows.filter(([, v]) => v !== "").flatMap(([k, v]) => [el("dt", { textContent: t(k) }), el("dd", { textContent: String(v) })]))];

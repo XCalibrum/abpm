@@ -60,19 +60,24 @@ Konfiguracja leży w `xbpm.env`, dziennik w `xbpm.log` w katalogu danych. Po akt
 `--restart`. Instalacja po HTTP jest przeznaczona dla sieci wewnętrznej. Poza nią postaw przed XBPM serwer
 z certyfikatem i podaj w kreatorze adres `https://`.
 
-OpenHands (wykonawca dla modeli przez API zgodne z OpenAI, np. lokalna Ollama) instaluje się zawsze, w osobnym
-środowisku `backend/.venv-openhands`.
+OpenHands (wykonawca dla modeli przez API zgodne z OpenAI, np. lokalna Ollama) jest opcją w kreatorze (`--openhands`
+w terminalu), pobieraną z internetu do osobnego środowiska `backend/.venv-openhands`. Można go doinstalować później,
+uruchamiając instalator ponownie. Paczka offline ma go w środku i instaluje zawsze.
 
 ### Serwer bez internetu i aktualizacje
 
-Na komputerze z internetem zbuduj paczkę dla systemu i wersji Pythona (major.minor) serwera docelowego:
-`npm run pack:offline` tworzy `dist-offline/xbpm-<wersja>-<system>-<arch>.zip` (kod z ostatniego commita, gotowy
-interfejs, koła Pythona backendu i OpenHands, suma SHA-256 obok). Do wydania na GitHubie dołącz kopię bez numeru wersji
-(`xbpm-<system>-<arch>.zip` i jej `.sha256`), do niej prowadzi strona pobierania. Na serwerze rozpakuj ZIP i uruchom instalator. Gdy
-w katalogu jest `offline/`, instalacja nie sięga do internetu i nie potrzebuje npm.
+W wydaniu na GitHubie są dwie paczki:
+
+- `xbpm-<system>-<arch>.zip` (kilka MB): zwykła instalacja, biblioteki pobierane z internetu, OpenHands na życzenie.
+  Do niej prowadzi strona pobierania.
+- `xbpm-offline-<system>-<arch>.zip` (ponad 100 MB): dla serwera bez internetu, **zawiera już OpenHands** i koła
+  Pythona. Wymaga tej samej wersji Pythona (major.minor), z którą ją zbudowano. Na serwerze musi być Node.js i Python.
+
+Obie buduje `npm run pack:offline` na komputerze z internetem, na tym samym systemie co serwer docelowy. Wynik w
+`dist-offline/` (z numerem wersji i bez, suma SHA-256 obok). Na serwerze rozpakuj ZIP i uruchom instalator.
 
 ```bash
-node installer/install.mjs --update --from xbpm-0.1.0-linux-x64.zip   # też adres https, suma z pliku .sha256 obok
+node installer/install.mjs --update --from xbpm-offline-linux-x64.zip   # też adres https, suma z pliku .sha256 obok
 ```
 
 Aktualizacja zatrzymuje aplikację, kopiuje kod, `xbpm.env` i bazę SQLite do `<katalog danych>/backups/<data>`,

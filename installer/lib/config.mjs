@@ -3,11 +3,14 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import { ENV_FILE, ROOT, defaultDataDir } from "./system.mjs";
+import { ENV_FILE, ROOT, defaultDataDir, offlineBundle, openhandsInstalled } from "./system.mjs";
 
 const MIN_PASSWORD = 10;
 
-export function defaults(existing = {}) {
+// paczka offline ma OpenHands w środku i instaluje go zawsze, w pozostałych przypadkach decyduje użytkownik
+const openhandsDefault = (existing) => Boolean(offlineBundle()) || (existing.XBPM_OPENHANDS ? existing.XBPM_OPENHANDS === "1" : openhandsInstalled());
+
+export function defaults(existing = {}, { openhands = openhandsDefault(existing) } = {}) {
   const port = Number(existing.XBPM_PORT) || 8100;
   const database = existing.ABPM_DATABASE_URL ?? "";
   const postgres = database.startsWith("postgresql");
@@ -26,6 +29,7 @@ export function defaults(existing = {}) {
     bridgeTarget: existing.ABPM_BRIDGE_TARGET && existing.XBPM_MODE === "bridge" ? existing.ABPM_BRIDGE_TARGET : "",
     autostart: existing.XBPM_AUTOSTART !== "0",
     shortcut: existing.XBPM_SHORTCUT !== "0",
+    openhands,
     // szybka instalacja: zajęty port nie przerywa, bierzemy następny wolny
     autoPort: false,
   };
@@ -104,6 +108,7 @@ export function envFor(config) {
     XBPM_BRIDGE: config.bridge ? "1" : "0",
     XBPM_AUTOSTART: config.autostart ? "1" : "0",
     XBPM_SHORTCUT: config.shortcut ? "1" : "0",
+    XBPM_OPENHANDS: config.openhands ? "1" : "0",
     ABPM_ENV: "prod",
     ABPM_DATA_DIR: resolve(config.dataDir),
     ABPM_DATABASE_URL: databaseUrlOf(config),

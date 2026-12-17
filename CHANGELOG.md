@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Dwie paczki do pobrania: zwykła (kilka MB, biblioteki z internetu) i offline z OpenHands w środku. W zwykłej
+  instalacji OpenHands jest opcją kreatora, pobieraną na życzenie.
+
 ## 0.1.7 (2026-12-17)
 
 - API wyzwalacza Formularz może wołać skrypt z istniejącego portalu (lista stron z dostępem z przeglądarki, CORS),

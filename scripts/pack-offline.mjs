@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-// Paczka offline XBPM: kod z ostatniego commita, zbudowany interfejs i koła Pythona (backend i OpenHands) w jednym ZIP-ie.
+// Paczki XBPM do wydania: zwykła (kod z ostatniego commita i zbudowany interfejs) oraz offline (do tego koła Pythona
+// backendu i OpenHands).
 // Budujesz ją na komputerze z internetem, tym samym systemem i tą samą wersją Pythona (major.minor) co serwer klienta.
-//   node scripts/pack-offline.mjs            wynik: dist-offline/xbpm-<wersja>-<system>-<arch>.zip (+ .sha256)
+//   node scripts/pack-offline.mjs            wynik: dist-offline/xbpm-<wersja>[-offline]-<system>-<arch>.zip (+ .sha256)
 // Instalacja: rozpakuj ZIP na serwerze i uruchom install.cmd / install.sh. Aktualizacja: `--update --from plik.zip`.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -44,28 +45,36 @@ writeFileSync(
 );
 
 log("Archiwum");
-// kod z ostatniego commita (spójny stan), do tego zbudowany interfejs i koła
+// kod z ostatniego commita (spójny stan), do tego zbudowany interfejs, a w paczce offline także koła
 if (spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout.trim()) log("Uwaga: są niezacommitowane zmiany, paczka zawiera tylko stan z ostatniego commita.");
 const out = join(root, "dist-offline");
 mkdirSync(out, { recursive: true });
-const name = `xbpm-${version}-${process.platform}-${process.arch}`;
-const zip = join(out, `${name}.zip`);
-rmSync(zip, { force: true });
-const archived = spawnSync("git", ["archive", "--format=zip", "--prefix=xbpm/", "-o", zip, "HEAD"], { cwd: root, encoding: "utf8" });
-if (archived.status !== 0) throw new Error(archived.stderr);
-const extra = [...listFiles(join(root, "frontend", "dist")), ...listFiles(offline)];
-const list = join(out, `${name}.list`);
-writeFileSync(list, extra.join("\n"));
-const code = "import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DEFLATED)\nfor f in open(sys.argv[3],encoding='utf-8').read().split('\\n'):\n    z.write(sys.argv[2]+'/'+f,'xbpm/'+f)\nz.close()\n";
-await run(python.command, [...python.args, "-c", code, zip, root.replaceAll("\\", "/"), list], { log });
-rmSync(list);
-const sum = createHash("sha256").update(readFileSync(zip)).digest("hex");
-writeFileSync(`${zip}.sha256`, `${sum}  ${name}.zip\n`);
-// Kopia bez numeru wersji do wydania na GitHubie: adres releases/latest/download/<nazwa> się nie zmienia.
-const latest = `xbpm-${process.platform}-${process.arch}.zip`;
-copyFileSync(zip, join(out, latest));
-writeFileSync(join(out, `${latest}.sha256`), `${sum}  ${latest}\n`);
-log(`Gotowe: ${zip}\nSHA-256: ${sum}`);
+const system = `${process.platform}-${process.arch}`;
+const web = listFiles(join(root, "frontend", "dist"));
+const marker = join(root, "frontend", "dist", "prebuilt.json");
+// zwykła paczka (biblioteki z internetu, do niej prowadzi strona pobierania) i offline (z OpenHands w środku)
+writeFileSync(marker, `${JSON.stringify({ version })}\n`);
+await archive(`xbpm-${version}-${system}`, `xbpm-${system}`, [...web, "frontend/dist/prebuilt.json"]);
+rmSync(marker);
+await archive(`xbpm-${version}-offline-${system}`, `xbpm-offline-${system}`, [...web, ...listFiles(offline)]);
+
+/** ZIP z kodem i plikami `extra`, suma SHA-256 i kopia bez numeru wersji (releases/latest/download/<nazwa>). */
+async function archive(name, latest, extra) {
+  const zip = join(out, `${name}.zip`);
+  rmSync(zip, { force: true });
+  const archived = spawnSync("git", ["archive", "--format=zip", "--prefix=xbpm/", "-o", zip, "HEAD"], { cwd: root, encoding: "utf8" });
+  if (archived.status !== 0) throw new Error(archived.stderr);
+  const list = join(out, `${name}.list`);
+  writeFileSync(list, extra.join("\n"));
+  const code = "import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DEFLATED)\nfor f in open(sys.argv[3],encoding='utf-8').read().split('\\n'):\n    z.write(sys.argv[2]+'/'+f,'xbpm/'+f)\nz.close()\n";
+  await run(python.command, [...python.args, "-c", code, zip, root.replaceAll("\\", "/"), list], { log });
+  rmSync(list);
+  const sum = createHash("sha256").update(readFileSync(zip)).digest("hex");
+  writeFileSync(`${zip}.sha256`, `${sum}  ${name}.zip\n`);
+  copyFileSync(zip, join(out, `${latest}.zip`));
+  writeFileSync(join(out, `${latest}.zip.sha256`), `${sum}  ${latest}.zip\n`);
+  log(`Gotowe: ${zip}\nSHA-256: ${sum}`);
+}
 
 function listFiles(dir) {
   const found = [];

@@ -21,6 +21,13 @@ export function offlineBundle(root = ROOT) {
   }
 }
 
+/** Zwykła paczka z wydania: interfejs już zbudowany, biblioteki pobierane z internetu. Znacznik leży w dist,
+ * więc znika po ponownej budowie interfejsu. */
+export const prebuiltWeb = (root = ROOT) => existsSync(join(root, "frontend", "dist", "prebuilt.json"));
+
+/** Czy OpenHands jest już zainstalowany (wtedy kolejna instalacja go nie porzuca). */
+export const openhandsInstalled = (root = ROOT) => existsSync(venvPython(join(root, "backend", ".venv-openhands")));
+
 /** Czy paczka offline pasuje do tego komputera (system, architektura, Python major.minor). */
 export const bundleFits = (bundle, python) =>
   bundle.platform === process.platform && bundle.arch === process.arch && Boolean(python) && python.version.split(".").slice(0, 2).join(".") === bundle.python;

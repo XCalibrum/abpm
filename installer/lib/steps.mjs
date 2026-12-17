@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { envFor, publicUrlOf, readEnv, writeEnv } from "./config.mjs";
 import * as service from "./service.mjs";
 import { installShortcuts } from "./shortcut.mjs";
-import { ROOT, bundleFits, claudeStatus, findPython, healthy, npm, offlineBundle, portFree, run, venvPython } from "./system.mjs";
+import { ROOT, bundleFits, claudeStatus, findPython, healthy, npm, offlineBundle, portFree, prebuiltWeb, run, venvPython } from "./system.mjs";
 
 const portIsFree = async (port) => (await portFree(port, "0.0.0.0")) && (await portFree(port));
 
@@ -38,7 +38,7 @@ export function plan(config) {
     "stop",
     "venv",
     "packages",
-    "openhands",
+    ...(config.openhands ? ["openhands"] : []),
     "web",
     "config",
     "database",
@@ -93,7 +93,7 @@ export async function install(input, emit) {
       await pip(venvPython(dir), ["-r", "openhands_worker/requirements.txt"], backend);
     },
     web: async () => {
-      if (bundle) return; // interfejs jest już zbudowany w paczce
+      if (bundle || prebuiltWeb()) return; // interfejs jest już zbudowany w paczce
       await npm([existsSync(join(frontend, "package-lock.json")) ? "ci" : "install", "--no-audit", "--no-fund"], { cwd: frontend, log });
       await npm(["run", "build"], { cwd: frontend, log });
     },

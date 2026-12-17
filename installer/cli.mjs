@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { validate } from "./lib/config.mjs";
 import { checks, install, plan } from "./lib/steps.mjs";
+import { offlineBundle } from "./lib/system.mjs";
 import { translator } from "./lib/texts.mjs";
 
 const color = (code) => (text) => (process.stdout.isTTY && !process.env.NO_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -74,6 +75,10 @@ async function questions(config, t, io) {
       await text("bridgePort");
       await text("bridgeUrl");
     }
+  }
+  if (config.mode === "app") {
+    if (offlineBundle()) console.log(dim(`  ${t("openhands.bundled")}`));
+    else await toggle("openhands");
   }
   await toggle("autostart");
   // skrót tylko tam, gdzie jest pulpit (install.mjs wyłącza go na serwerze)

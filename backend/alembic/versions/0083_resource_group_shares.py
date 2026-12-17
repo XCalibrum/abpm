@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dostęp grup użytkowników do prywatnych zasobów (resource_group_shares).
 
 Revision ID: 0083

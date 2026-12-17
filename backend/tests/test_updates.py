@@ -182,5 +182,7 @@ async def test_github_update_goes_through_installer_when_installed(monkeypatch, 
     settings = Settings(data_dir=str(tmp_path / "data"))
     result = await updates.apply(settings)
     assert result["restarting"] is True
-    assert (tmp_path / "scripts" / "dev.mjs").read_text() == "old"  # podmienia instalator, nie ta ścieżka
+    assert (
+        tmp_path / "scripts" / "dev.mjs"
+    ).read_text() == "old"  # podmienia instalator, nie ta ścieżka
     assert started and started[0].read_bytes() == blob

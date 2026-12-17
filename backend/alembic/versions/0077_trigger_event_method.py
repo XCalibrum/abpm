@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Sposób dostarczenia zdarzenia wyzwalacza (trigger_events.method).
 
 Revision ID: 0077

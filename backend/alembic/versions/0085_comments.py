@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Komentarze do elementów (tabela comments).
 
 Revision ID: 0085

@@ -5,6 +5,8 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+## 0.1.7 (2026-12-17)
+
 - API wyzwalacza Formularz może wołać skrypt z istniejącego portalu (lista stron z dostępem z przeglądarki, CORS),
   także przez most. Portal zachowuje swój front, a zamiast starego backendu uruchamia proces XBPM.
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Dostęp wskazanych użytkowników do prywatnych zasobów (resource_shares).
 
 Revision ID: 0079

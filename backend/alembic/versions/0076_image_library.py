@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Biblioteka zdjęć (image_library).
 
 Revision ID: 0076

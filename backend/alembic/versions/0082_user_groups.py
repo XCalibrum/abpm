@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Grupy użytkowników i przypisanie zadań człowieka do osób i grup.
 
 Revision ID: 0082

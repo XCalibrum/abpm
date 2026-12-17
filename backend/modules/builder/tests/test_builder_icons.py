@@ -17,7 +17,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 def test_icon_tool_in_every_scope_and_covers_every_linked_kind():
     assert ICON_TOOL in builder.tools_for(ResolvedAgentSpec(name="Bud", builder=["pages"]))
     assert ICON_TOOL not in builder.tools_for(ResolvedAgentSpec(name="Bud"))
-    assert set(ICON_PERMS) == set(LINKS) - {"form_template"}  # szablony nie mają własnych ikon
+    assert set(ICON_PERMS) == set(LINKS) - {"form_template", "guide"}  # te nie mają własnych ikon
 
 
 async def _icon_headers(container, client):

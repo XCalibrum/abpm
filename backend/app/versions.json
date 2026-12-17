@@ -89,6 +89,12 @@
       "date": "2026-12-16",
       "pl": "Paczka offline powstaje też pod stałą nazwą, do strony pobierania",
       "en": "The offline bundle is also built under a fixed file name for the download page"
+    },
+    {
+      "commits": 160,
+      "date": "2026-12-17",
+      "pl": "API formularza można wołać ze skryptu na własnej stronie, paczka i instalator prostsze dla osób nietechnicznych, status zdarzeń czekających na naprawę, widok przerwy technicznej",
+      "en": "The form API can be called from a script on your own page, a simpler installer for non-technical users, a waiting-for-repair event status, a maintenance view"
     }
   ]
 }

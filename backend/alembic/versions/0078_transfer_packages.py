@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Paczki współdzielenia (transfer_packages).
 
 Revision ID: 0078

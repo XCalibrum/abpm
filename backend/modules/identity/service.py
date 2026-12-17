@@ -102,7 +102,13 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     ),
     Role.AUDITOR: frozenset(
         str(p)
-        for p in {Permission.AUDIT_READ, Permission.TASK_WORK, Permission.FORM_USE, Permission.GUIDE_USE, Permission.PAGE_USE}
+        for p in {
+            Permission.AUDIT_READ,
+            Permission.TASK_WORK,
+            Permission.FORM_USE,
+            Permission.GUIDE_USE,
+            Permission.PAGE_USE,
+        }
     ),
     Role.ADMINISTRATOR: frozenset({"*"}),
 }
@@ -228,9 +234,7 @@ async def principal_for(session: AsyncSession, user: User) -> Principal:
     group_ids = frozenset(groups)
     if group_ids:  # zasoby udostępnione grupom, do których należy konto
         via_groups = await session.scalars(
-            select(ResourceGroupShare.resource_id).where(
-                ResourceGroupShare.group_id.in_(group_ids)
-            )
+            select(ResourceGroupShare.resource_id).where(ResourceGroupShare.group_id.in_(group_ids))
         )
         shared.extend(via_groups)
     return replace(principal, shared_ids=frozenset(shared), group_ids=group_ids)

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Coroutine, Iterable
-from typing import Any
+from typing import Any, cast
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
@@ -131,12 +131,10 @@ def _stamp_audited(session: Session, _ctx: Any, _instances: Any) -> None:
                 obj.created_by = actor or getattr(obj, "owner_id", None)
             if obj.updated_by is None:
                 obj.updated_by = obj.created_by
-    gone = [getattr(o, "id") for o in session.deleted if isinstance(o, Shared)]
+    gone = [cast(Any, o).id for o in session.deleted if isinstance(o, Shared)]
     if gone:  # dostęp wskazanych osób znika razem z zasobem
         session.execute(delete(ResourceShare).where(ResourceShare.resource_id.in_(gone)))
-        session.execute(
-            delete(ResourceGroupShare).where(ResourceGroupShare.resource_id.in_(gone))
-        )
+        session.execute(delete(ResourceGroupShare).where(ResourceGroupShare.resource_id.in_(gone)))
     if actor:
         for obj in session.dirty:
             if isinstance(obj, Audited) and session.is_modified(obj):

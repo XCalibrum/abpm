@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-ABPM */
 :root { color-scheme: light dark; --bg: #f5f6f8; --card: #fff; --text: #1a1d21; --muted: #5d6673; --line: #c9ced6; --accent: #1f5fbf; --on-accent: #fff; --danger: #b3261e; }
 @media (prefers-color-scheme: dark) { :root { --bg: #14161a; --card: #1d2025; --text: #e8eaed; --muted: #a2abb8; --line: #3a404a; --accent: #8ab4f8; --on-accent: #10233f; --danger: #f2a59f; } }
 * { box-sizing: border-box; }

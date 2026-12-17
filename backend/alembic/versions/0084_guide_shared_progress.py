@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Przewodnik ze wspólnym stanem dla użytkowników z dostępem (guides.shared_progress).
 
 Revision ID: 0084

@@ -17,6 +17,8 @@ from modules.agents import (
 )
 from modules.audit import AuditLog
 
+DRIVE = Path.cwd().drive  # "C:" na Windows, pusto na Linuksie
+
 SPEC = {
     "openapi": "3.0.0",
     "info": {"title": "Jira"},
@@ -282,7 +284,7 @@ async def test_library_skill_is_shared_and_brings_its_tools(client, container):
     )
     assert bad.status_code == 422 and bad.json()["error"]["issues"][0]["path"] == "tools.0"
     src = await client.post(
-        "/api/knowledge", json={"kind": "dir", "title": "Repo", "value": "C:/repo"}
+        "/api/knowledge", json={"kind": "dir", "title": "Repo", "value": f"{DRIVE}/repo"}
     )
     assert src.status_code == 201, src.text
     a = (await client.post("/api/agents", json=_agent(skills=[skill["id"]]))).json()
@@ -310,7 +312,7 @@ async def test_library_skill_is_shared_and_brings_its_tools(client, container):
         spec_a = AgentSpec.model_validate(a["spec"])
         refs = await effective_tools(s, spec_a)
         assert [(r.operation) for r in refs] == ["edit_issue"]
-        assert await knowledge_dirs(s, AgentSpec.model_validate(b["spec"])) == ["C:/repo"]
+        assert await knowledge_dirs(s, AgentSpec.model_validate(b["spec"])) == [f"{DRIVE}/repo"]
 
     r = await client.delete(f"/api/skills/{skill['id']}")
     assert r.status_code == 409 and "Analityk" in r.json()["error"]["message"]

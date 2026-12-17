@@ -6,8 +6,10 @@ from pathlib import Path
 
 from modules.runtime import ClaudeCliRuntime
 
+DRIVE = Path.cwd().drive  # "C:" na Windows, pusto na Linuksie
 
-async def _know(client, title: str, kind: str = "dir", value: str = "C:/repo") -> str:
+
+async def _know(client, title: str, kind: str = "dir", value: str = f"{DRIVE}/repo") -> str:
     r = await client.post("/api/knowledge", json={"kind": kind, "title": title, "value": value})
     assert r.status_code == 201, r.text
     return r.json()["id"]
@@ -29,8 +31,8 @@ async def _agent(client, name: str, **extra) -> dict:
 
 async def test_skill_with_knowledge_gives_agent_effective_knowledge_deduplicated(client):
     k1, k2 = (
-        await _know(client, "Repo A", value="C:/a"),
-        await _know(client, "Repo B", value="C:/b"),
+        await _know(client, "Repo A", value=f"{DRIVE}/a"),
+        await _know(client, "Repo B", value=f"{DRIVE}/b"),
     )
     s1, s2 = await _skill(client, "Skill 1", [k1, k2]), await _skill(client, "Skill 2", [k2])
     assert [r["title"] for r in s1["resolved_knowledge"]] == ["Repo A", "Repo B"]
@@ -117,7 +119,7 @@ async def test_skill_update_propagates_and_child_inherits_and_recomputes(client)
 async def test_runtime_gets_dirs_from_skill_knowledge(client, container):
     fake = Path(__file__).parents[2] / "runtime" / "tests" / "fake_claude.py"
     container.runs.runtime = ClaudeCliRuntime([sys.executable, str(fake)])
-    k = await _know(client, "Katalog", value="C:/z-skilla")
+    k = await _know(client, "Katalog", value=f"{DRIVE}/z-skilla")
     skill = await _skill(client, "Skill", [k])
     agent = await _agent(client, "Agent", skills=[skill["id"]])
     r = await client.post("/api/runs", json={"agent_id": agent["id"], "prompt": "zrób"})
@@ -130,4 +132,4 @@ async def test_runtime_gets_dirs_from_skill_knowledge(client, container):
         )
     )
     argv = call["argv"]
-    assert "C:/z-skilla" in argv[argv.index("--add-dir") + 1 :]
+    assert f"{DRIVE}/z-skilla" in argv[argv.index("--add-dir") + 1 :]

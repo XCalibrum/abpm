@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 
-from modules.transfer.tests.market import dev, nbp
+from modules.transfer.tests.market import atlassian, dev, nbp
 
 ROOT = Path(__file__).resolve().parents[4]
-PACKS: dict[str, Any] = {dev.SLUG: dev, nbp.SLUG: nbp}
+PACKS: dict[str, Any] = {dev.SLUG: dev, nbp.SLUG: nbp, atlassian.SLUG: atlassian}
 
 
 async def _import(client, file: dict[str, Any]):
@@ -162,3 +162,14 @@ async def test_nbp_process_feeds_table_data_and_address_to_the_agent(
     assert (
         "mail" in " ".join(str(t) for spec in reply.specs for t in spec.__dict__.values()).lower()
     )
+
+
+async def test_jira_confluence_skill_carries_every_operation_as_a_tool(client):
+    imported = await _import(client, atlassian.build())
+    assert imported.status_code == 201, imported.text
+    [listed] = (await client.get("/api/skills")).json()["items"]
+    skill = (await client.get(f"/api/skills/{listed['id']}")).json()
+    wanted = len(atlassian.JIRA_OPERATIONS) + len(atlassian.CONF_OPERATIONS)
+    assert len(skill["tools"]) == wanted
+    services = {s["name"]: s["id"] for s in (await client.get("/api/services")).json()["items"]}
+    assert {t["service_id"] for t in skill["tools"]} == set(services.values())

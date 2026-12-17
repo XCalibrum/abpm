@@ -1,0 +1,730 @@
+{
+  "format": "abpm.package/1",
+  "name": "Jira i Confluence przez REST",
+  "description": "Własne narzędzia do Jiry i Confluence zbudowane z usług REST, bez płatnych serwerów MCP.",
+  "items": [
+    {
+      "kind": "credential",
+      "name": "Jira REST (e-mail i token API)",
+      "file": {
+        "format": "abpm.credential/1",
+        "refs": [],
+        "name": "Jira REST (e-mail i token API)",
+        "kind": "basic",
+        "meta": {},
+        "secret_fields": []
+      }
+    },
+    {
+      "kind": "credential",
+      "name": "Confluence REST (e-mail i token API)",
+      "file": {
+        "format": "abpm.credential/1",
+        "refs": [],
+        "name": "Confluence REST (e-mail i token API)",
+        "kind": "basic",
+        "meta": {},
+        "secret_fields": []
+      }
+    },
+    {
+      "kind": "service",
+      "name": "Jira REST",
+      "file": {
+        "format": "abpm.service/1",
+        "refs": [
+          {
+            "id": "7c51e4ce-6c44-5973-a1a8-855fc2483cd9",
+            "kind": "credential",
+            "name": "Jira REST (e-mail i token API)"
+          }
+        ],
+        "name": "Jira REST",
+        "base_url": "https://twoja-firma.atlassian.net",
+        "source_format": "manual",
+        "credential_id": "7c51e4ce-6c44-5973-a1a8-855fc2483cd9",
+        "operations": {
+          "search_issues": {
+            "title": "Szukaj zgłoszeń (JQL)",
+            "description": "Zwraca zgłoszenia pasujące do zapytania JQL, np. project = ABC AND status = 'To Do'. Pola: summary, status, assignee.",
+            "method": "GET",
+            "path": "/rest/api/3/search/jql",
+            "params": [
+              {
+                "name": "jql",
+                "location": "query",
+                "required": true,
+                "description": "Zapytanie JQL",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              {
+                "name": "maxResults",
+                "location": "query",
+                "required": false,
+                "description": "Ile zgłoszeń najwyżej (domyślnie 50)",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              {
+                "name": "fields",
+                "location": "query",
+                "required": false,
+                "description": "Pola po przecinku, np. summary,status,assignee",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "get_issue": {
+            "title": "Pobierz zgłoszenie",
+            "description": "Pełne dane jednego zgłoszenia: opis, status, komentarze, pola niestandardowe.",
+            "method": "GET",
+            "path": "/rest/api/2/issue/{issueKey}",
+            "params": [
+              {
+                "name": "issueKey",
+                "location": "path",
+                "required": true,
+                "description": "Klucz zgłoszenia, np. ABC-123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "create_issue": {
+            "title": "Utwórz zgłoszenie",
+            "description": "Zakłada zgłoszenie w projekcie. description to zwykły tekst.",
+            "method": "POST",
+            "path": "/rest/api/2/issue",
+            "params": [],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "fields": {
+                  "type": "object",
+                  "properties": {
+                    "project": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "Klucz projektu"
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    },
+                    "summary": {
+                      "type": "string",
+                      "description": "Tytuł"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Opis"
+                    },
+                    "issuetype": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "Typ, np. Task, Bug, Story"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "project",
+                    "summary",
+                    "issuetype"
+                  ]
+                }
+              },
+              "required": [
+                "fields"
+              ]
+            },
+            "body_required": true
+          },
+          "add_comment": {
+            "title": "Dodaj komentarz",
+            "description": "Dopisuje komentarz do zgłoszenia.",
+            "method": "POST",
+            "path": "/rest/api/2/issue/{issueKey}/comment",
+            "params": [
+              {
+                "name": "issueKey",
+                "location": "path",
+                "required": true,
+                "description": "Klucz zgłoszenia, np. ABC-123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "type": "string",
+                  "description": "Treść komentarza"
+                }
+              },
+              "required": [
+                "body"
+              ]
+            },
+            "body_required": true
+          },
+          "list_transitions": {
+            "title": "Dostępne przejścia statusu",
+            "description": "Zwraca przejścia (id i nazwa), które można wykonać na zgłoszeniu.",
+            "method": "GET",
+            "path": "/rest/api/2/issue/{issueKey}/transitions",
+            "params": [
+              {
+                "name": "issueKey",
+                "location": "path",
+                "required": true,
+                "description": "Klucz zgłoszenia, np. ABC-123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "transition_issue": {
+            "title": "Zmień status zgłoszenia",
+            "description": "Wykonuje przejście o podanym id (id z list_transitions).",
+            "method": "POST",
+            "path": "/rest/api/2/issue/{issueKey}/transitions",
+            "params": [
+              {
+                "name": "issueKey",
+                "location": "path",
+                "required": true,
+                "description": "Klucz zgłoszenia, np. ABC-123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "transition": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Id przejścia"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              },
+              "required": [
+                "transition"
+              ]
+            },
+            "body_required": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "name": "Confluence REST",
+      "file": {
+        "format": "abpm.service/1",
+        "refs": [
+          {
+            "id": "e38e89a2-c253-5d69-96af-6e23b3843831",
+            "kind": "credential",
+            "name": "Confluence REST (e-mail i token API)"
+          }
+        ],
+        "name": "Confluence REST",
+        "base_url": "https://twoja-firma.atlassian.net/wiki",
+        "source_format": "manual",
+        "credential_id": "e38e89a2-c253-5d69-96af-6e23b3843831",
+        "operations": {
+          "list_spaces": {
+            "title": "Lista przestrzeni",
+            "description": "Zwraca przestrzenie (klucz i nazwa).",
+            "method": "GET",
+            "path": "/rest/api/space",
+            "params": [
+              {
+                "name": "limit",
+                "location": "query",
+                "required": false,
+                "description": "Ile najwyżej (domyślnie 25)",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "search_content": {
+            "title": "Szukaj stron (CQL)",
+            "description": "Szuka stron zapytaniem CQL, np. space = DOC AND text ~ 'wdrożenie' AND type = page.",
+            "method": "GET",
+            "path": "/rest/api/content/search",
+            "params": [
+              {
+                "name": "cql",
+                "location": "query",
+                "required": true,
+                "description": "Zapytanie CQL",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              {
+                "name": "limit",
+                "location": "query",
+                "required": false,
+                "description": "Ile najwyżej (domyślnie 25)",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "get_page": {
+            "title": "Pobierz stronę",
+            "description": "Treść strony (body.storage) i numer wersji (version.number). Parametr expand=body.storage,version.",
+            "method": "GET",
+            "path": "/rest/api/content/{contentId}",
+            "params": [
+              {
+                "name": "contentId",
+                "location": "path",
+                "required": true,
+                "description": "Identyfikator strony Confluence",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              {
+                "name": "expand",
+                "location": "query",
+                "required": false,
+                "description": "Dołącz pola, np. body.storage,version",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "create_page": {
+            "title": "Utwórz stronę",
+            "description": "Zakłada stronę w przestrzeni. Treść w formacie storage (HTML).",
+            "method": "POST",
+            "path": "/rest/api/content",
+            "params": [],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "page"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Tytuł strony"
+                },
+                "space": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "description": "Klucz przestrzeni"
+                    }
+                  },
+                  "required": [
+                    "key"
+                  ]
+                },
+                "body": {
+                  "type": "object",
+                  "properties": {
+                    "storage": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "description": "Treść w formacie storage (HTML Confluence)"
+                        },
+                        "representation": {
+                          "type": "string",
+                          "enum": [
+                            "storage"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "representation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "storage"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "space",
+                "body"
+              ]
+            },
+            "body_required": true
+          },
+          "update_page": {
+            "title": "Zmień stronę",
+            "description": "Zmienia tytuł i treść strony. Podaj numer wersji o jeden większy niż obecny (z get_page).",
+            "method": "PUT",
+            "path": "/rest/api/content/{contentId}",
+            "params": [
+              {
+                "name": "contentId",
+                "location": "path",
+                "required": true,
+                "description": "Identyfikator strony Confluence",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "page"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Tytuł strony"
+                },
+                "version": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "description": "Nowy numer wersji"
+                    }
+                  },
+                  "required": [
+                    "number"
+                  ]
+                },
+                "body": {
+                  "type": "object",
+                  "properties": {
+                    "storage": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "description": "Treść w formacie storage (HTML Confluence)"
+                        },
+                        "representation": {
+                          "type": "string",
+                          "enum": [
+                            "storage"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "representation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "storage"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "version",
+                "body"
+              ]
+            },
+            "body_required": true
+          },
+          "add_comment": {
+            "title": "Dodaj komentarz do strony",
+            "description": "Dopisuje komentarz do strony.",
+            "method": "POST",
+            "path": "/rest/api/content",
+            "params": [],
+            "read_only": false,
+            "body_schema": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "comment"
+                  ]
+                },
+                "container": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Id strony"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "page"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ]
+                },
+                "body": {
+                  "type": "object",
+                  "properties": {
+                    "storage": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "description": "Treść w formacie storage (HTML Confluence)"
+                        },
+                        "representation": {
+                          "type": "string",
+                          "enum": [
+                            "storage"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "representation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "storage"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "container",
+                "body"
+              ]
+            },
+            "body_required": true
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "name": "Jira i Confluence przez REST",
+      "file": {
+        "format": "abpm.skill/1",
+        "refs": [
+          {
+            "id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "kind": "service",
+            "name": "Jira REST"
+          },
+          {
+            "id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "kind": "service",
+            "name": "Confluence REST"
+          }
+        ],
+        "name": "Jira i Confluence przez REST",
+        "instructions": "Masz narzędzia do Jiry i Confluence, które działają przez REST API firmy (tokenem użytkownika, bez płatnych serwerów MCP). Nazwy narzędzi zaczynają się od nazwy usługi.\n\nJira: szukaj zgłoszeń zapytaniem JQL, czytaj pełne dane zgłoszenia, zakładaj zgłoszenia, komentuj i zmieniaj status. Zmiana statusu to dwa kroki: najpierw lista przejść, potem przejście o wybranym id.\nConfluence: szukaj stron zapytaniem CQL, czytaj stronę razem z numerem wersji, zakładaj strony i dopisuj komentarze. Zmiana strony wymaga numeru wersji o jeden większego niż obecny, więc zawsze najpierw pobierz stronę.\n\nZasady: nie zakładaj ani nie zmieniaj niczego, o co użytkownik nie poprosił. Przed utworzeniem zgłoszenia albo strony powiedz, co dokładnie założysz, jeśli polecenie było niejednoznaczne. Podawaj klucze zgłoszeń i tytuły stron w odpowiedzi, żeby użytkownik mógł je otworzyć. Nie ujawniaj tokenów ani adresów wewnętrznych.",
+        "tools": [
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "search_issues"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "get_issue"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "create_issue"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "add_comment"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "list_transitions"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "transition_issue"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "list_spaces"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "search_content"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "get_page"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "create_page"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "update_page"
+          },
+          {
+            "service_id": "1db5dc17-3772-56fc-a7f1-3b1443275ed6",
+            "operation": "add_comment"
+          }
+        ],
+        "mcp_servers": [],
+        "mcp_tool_filter": {},
+        "knowledge": [],
+        "builtin_tools": [],
+        "builder": [],
+        "output_template": ""
+      }
+    },
+    {
+      "kind": "agent",
+      "name": "Asystent Jira i Confluence",
+      "file": {
+        "format": "abpm.agent/1",
+        "refs": [
+          {
+            "id": "43715b30-f861-57bd-9579-a517a7dcb38b",
+            "kind": "skill",
+            "name": "Jira i Confluence przez REST"
+          }
+        ],
+        "name": "Asystent Jira i Confluence",
+        "role": "Pomocnik do Jiry i Confluence",
+        "description": "Szuka, czyta i zakłada zgłoszenia oraz strony w Jirze i Confluence.",
+        "goal": "Załatwiać sprawy w Jirze i Confluence na polecenie użytkownika, dokładnie i bez niespodzianek.",
+        "skills": [
+          "43715b30-f861-57bd-9579-a517a7dcb38b"
+        ],
+        "rules": [
+          {
+            "kind": "principle",
+            "text": "Nie zmieniaj ani nie zakładaj niczego bez wyraźnej prośby."
+          },
+          {
+            "kind": "on_error",
+            "text": "Gdy API zwróci błąd, podaj jego treść i zaproponuj poprawkę zamiast zgadywać."
+          }
+        ]
+      }
+    },
+    {
+      "kind": "guide",
+      "name": "Własne narzędzia Jira i Confluence",
+      "file": {
+        "format": "abpm.guide/1",
+        "refs": [],
+        "name": "Własne narzędzia Jira i Confluence",
+        "description": "Płatne serwery MCP do Confluence wymagają chmury. Tu masz własne narzędzia na zwykłym REST API.",
+        "steps": [
+          {
+            "kind": "present",
+            "title": "Własny MCP z usług REST",
+            "text": "<p>W XBPM każda <b>usługa zewnętrzna</b> jest od razu zestawem narzędzi MCP dla agentów: każda operacja to jedno narzędzie. Dlatego do Jiry i Confluence nie potrzebujesz płatnego serwera MCP, wystarczy adres, poświadczenie i lista operacji REST.</p>",
+            "route": "/config/services"
+          },
+          {
+            "kind": "verify",
+            "title": "Poświadczenie do Jiry",
+            "text": "Wpisz adres e-mail konta Atlassian i token API. Dla Jiry Server albo Data Center zmień rodzaj na Bearer i wklej token osobisty.",
+            "menu": "credentials",
+            "item_name": "Jira REST (e-mail i token API)"
+          },
+          {
+            "kind": "verify",
+            "title": "Poświadczenie do Confluence",
+            "text": "Dla Atlassian Cloud to ten sam e-mail i token, ale zostaw osobne poświadczenie, żeby w razie potrzeby zawęzić uprawnienia.",
+            "menu": "credentials",
+            "item_name": "Confluence REST (e-mail i token API)"
+          },
+          {
+            "kind": "verify",
+            "title": "Usługa Jira REST",
+            "text": "Ustaw adres swojej Jiry i sprawdź połączenie testem. Operacje to gotowe narzędzia: zobacz ich listę.",
+            "menu": "services",
+            "item_name": "Jira REST"
+          },
+          {
+            "kind": "verify",
+            "title": "Usługa Confluence REST",
+            "text": "Ustaw adres Confluence. W chmurze to adres Atlassian z końcówką /wiki, w wersji własnej adres z kontekstem, np. /confluence.",
+            "menu": "services",
+            "item_name": "Confluence REST"
+          },
+          {
+            "kind": "present",
+            "title": "Skill i agent już je mają",
+            "text": "<p>Skill „Jira i Confluence przez REST” zawiera wszystkie operacje obu usług, a agent <b>Asystent Jira i Confluence</b> ma ten skill. Możesz też dodać ten skill do własnych agentów.</p>",
+            "route": "/config/skills"
+          },
+          {
+            "kind": "talk",
+            "title": "Wypróbuj",
+            "text": "Poproś agenta o coś tylko do odczytu.",
+            "agent_name": "Asystent Jira i Confluence",
+            "prompt": "Znajdź w Jirze moje otwarte zgłoszenia z projektu [KLUCZ] i znajdź w Confluence stronę o [temat]."
+          }
+        ]
+      }
+    }
+  ]
+}

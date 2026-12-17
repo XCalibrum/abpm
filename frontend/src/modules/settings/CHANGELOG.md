@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## Niewydane
+- Ustawienia, System: karta „Komendy lokalne” i podwidok edycji z próbnym uruchomieniem (tylko `command.manage`, czyli administrator).
+
 ## 0.15.0 (2026-12-14)
 - „Styl grafik i wykresów” w edytorze WYSIWYG.
 

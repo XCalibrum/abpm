@@ -100,7 +100,7 @@ def test_builtin_name_collision_fails_at_startup():
 
 READ_NAMES = {
     "services": {"builder_list_credentials", "builder_list_services", "builder_get_service"},
-    "skills": {"builder_list_skills", "builder_get_skill"},
+    "skills": {"builder_list_skills", "builder_get_skill", "builder_list_local_commands"},
     "agents": {"builder_list_agents", "builder_get_agent"},
     "processes": {"builder_list_processes", "builder_get_process"},
 }
@@ -183,6 +183,7 @@ async def test_read_tools_return_resources_without_secrets(client, container):
         ("builder_get_service", {"id": svc["id"]}),
         ("builder_list_skills", {}),
         ("builder_get_skill", {"id": skill["id"]}),
+        ("builder_list_local_commands", {}),
         ("builder_list_agents", {}),
         ("builder_get_agent", {"id": agent["id"]}),
         ("builder_list_processes", {}),
@@ -196,7 +197,7 @@ async def test_read_tools_return_resources_without_secrets(client, container):
     assert listing["items"] == [{"id": cred["id"], "name": "NBP klucz", "kind": "api_key"}]
     assert json.loads(seen[1])["items"][0]["auth_id"] == cred["id"]
     assert json.loads(seen[2])["operations"][0]["name"] == "get_rates"
-    assert json.loads(seen[8])["ready"] is False
+    assert json.loads(seen[9])["ready"] is False
 
     # paginacja: limit jest obcinany do 50, zly typ to blad dla agenta
     assert not (await _call(client, h, "builder_list_agents", limit=9999))[0]

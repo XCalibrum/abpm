@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## Niewydane
+- `builtin_tools` skilla przyjmuje też wpisy `cmd:<id>` (komendy lokalne z modułu `local_commands`, A33). W edytorze skilla wybór komend w oknie z szukaniem i stronami.
+
 ## 0.17.0 (2026-12-13)
 - Źródło wiedzy „katalog”: nigdy katalog danych XBPM ani katalog, który go zawiera. Poza katalogami z `ABPM_KNOWLEDGE_DIRS` wskazuje go tylko administrator (`settings.manage`), ścieżka musi być pełna (`app/core/local_dirs.py`).
 

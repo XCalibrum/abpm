@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzie `builder_list_local_commands` (zakres `skills`): komendy lokalne administratora jako wpisy `cmd:<id>` do `builtin_tools` skilla (bez programu i argumentów, Budowniczy ich nie tworzy ani nie zmienia).
 - Narzędzie `builder_user_access` (zakres `packages`, wymaga zarządzania użytkownikami): do czego użytkownik ma dostęp i dlaczego, ze stronami i szukaniem.
 
 ## 0.52.0 — 2026-12-15

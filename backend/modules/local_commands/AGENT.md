@@ -26,6 +26,15 @@ szczegółów uruchomienia, zmiany i próba tylko z `command.manage`, czyli admi
    (kod wyjścia i czas, bez treści).
 5. Usunięta albo wyłączona komenda znika z narzędzi, wpis `cmd:<id>` w skillu zostaje martwy.
 
+## Przykład (zmyślone dane)
+```json
+{"id": "sf_org_list", "name": "Lista organizacji Salesforce", "description": "Wypisuje zalogowane organizacje.",
+ "executable": "sf", "args": ["org", "list"], "timeout_s": 60}
+```
+Z parametrem: `"args": ["org", "display", "--target-org", "{alias}"]`, `"params": [{"name": "alias", "pattern": "[A-Za-z0-9_-]{1,40}"}]`.
+Na Windows `sf` to `sf.cmd`: dozwolone, ale tylko z prostymi argumentami (litery, cyfry, `_.:@/=,+-`). Logowanie (`sf org login`) robi administrator
+na koncie, na którym działa API: komenda dziedziczy `HOME`/`USERPROFILE`.
+
 ## (d) Granice
 - Nie definiuje komend nikt poza administratorem (też agent-konstruktor: Budowniczy tylko wybiera `cmd:<id>` w skillu).
 - Nie przyjmuje stdin ani nie uruchamia powłoki. Konto systemowe programu to konto procesu API.

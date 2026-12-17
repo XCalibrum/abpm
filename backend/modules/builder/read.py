@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
 from app.core.redaction import redact
-from modules import agents, credentials, identity, mcp_gateway, processes, services
+from modules import agents, credentials, identity, local_commands, mcp_gateway, processes, services
 from modules.builder.helpers import actor_for
 
 MAX_LIMIT = 50
@@ -17,7 +17,7 @@ MAX_LIMIT = 50
 #: zakres → narzędzia odczytu dostępne po jego włączeniu
 READ_TOOLS: dict[str, tuple[str, ...]] = {
     "services": ("builder_list_credentials", "builder_list_services", "builder_get_service"),
-    "skills": ("builder_list_skills", "builder_get_skill"),
+    "skills": ("builder_list_skills", "builder_get_skill", "builder_list_local_commands"),
     "agents": ("builder_list_agents", "builder_get_agent"),
     "processes": (
         "builder_list_processes",
@@ -128,6 +128,25 @@ def read_tools(
                 s, actor, limit=limit, offset=offset, **({"q": q} if q else {})
             )
             return _listing([{"id": r.id, "name": r.name} for r in rows], total, offset)
+
+        return await run(grant, identity.Permission.SKILL_MANAGE, work)
+
+    async def list_local_commands(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            # bez programu, argumentów i środowiska: definiuje je tylko administrator w Ustawieniach
+            rows = [
+                {
+                    "skill_entry": local_commands.skill_ref(c.id),
+                    "name": c.name,
+                    "description": c.description,
+                    "params": [p.name for p in c.params],
+                }
+                for c in await local_commands.list_commands(s, only_enabled=True)
+                if q.lower() in c.name.lower() or q.lower() in c.id
+            ]
+            return _listing(rows[offset : offset + limit], len(rows), offset)
 
         return await run(grant, identity.Permission.SKILL_MANAGE, work)
 
@@ -261,6 +280,13 @@ def read_tools(
             ),
             tool("builder_list_skills", "Lista skilli z biblioteki.", page, list_skills),
             tool("builder_get_skill", "Skill: instrukcje, narzędzia, serwery MCP.", _ID, get_skill),
+            tool(
+                "builder_list_local_commands",
+                "Komendy lokalne zdefiniowane przez administratora. Wpis skill_entry (cmd:<id>) dodaj do builtin_tools skilla, "
+                "żeby agent mógł ją uruchomić. Komend nie da się tworzyć ani zmieniać narzędziami Budowniczego.",
+                page,
+                list_local_commands,
+            ),
             tool(
                 "builder_list_agents",
                 "Lista agentów widocznych dla użytkownika.",

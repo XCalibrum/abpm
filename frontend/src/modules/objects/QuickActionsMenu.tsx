@@ -83,7 +83,7 @@ export function QuickActionsMenu({ objectId, recordId }: { objectId: string; rec
       >
         {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Zap size={15} aria-hidden className="fill-current" />}
         {t("quick.menu")}
-        <ChevronDown size={14} aria-hidden className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+        <ChevronDown size={14} aria-hidden className={open ? "rotate-180" : undefined} />
       </button>
       {open && (
         <div role="menu" tabIndex={-1} aria-label={t("quick.menu")} onKeyDown={onKey} className="absolute right-0 top-full z-30 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface p-1.5 shadow-xl">

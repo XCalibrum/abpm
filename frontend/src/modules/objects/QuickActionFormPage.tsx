@@ -18,7 +18,6 @@ import {
   pruneFilter,
   Segmented,
   Switch,
-  TextArea,
   toFilterTree,
   type FilterGroup,
   type PickerSource,
@@ -256,7 +255,7 @@ export function QuickActionFormPage() {
               </Card>
             )}
             <Card title={t("quick.visibility")} info={t("quick.visibility_hint")}>
-              <FilterBuilder label={t("quick.visibility")} fields={fields.filter((f) => f.type !== "file")} value={visibility} onChange={setVisibility} renderValue={renderValue} valueText={valueText} recentKey={objectId} />
+              <FilterBuilder label={t("quick.visibility_when")} fields={fields.filter((f) => f.type !== "file")} value={visibility} onChange={setVisibility} renderValue={renderValue} valueText={valueText} recentKey={objectId} />
             </Card>
           </>
         }
@@ -272,7 +271,7 @@ export function QuickActionFormPage() {
           </Alert>
         )}
         <InputField label={t("quick.label")} required maxLength={80} value={label} onChange={setLabel} />
-        <TextArea label={t("quick.description")} value={description} onChange={setDescription} rows={2} />
+        <InputField label={t("quick.description")} maxLength={500} value={description} onChange={setDescription} />
         <IconPicker value={icon} onChange={setIcon} />
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("quick.delete_title")} message={t("quick.delete_confirm", { name: label })} confirmLabel={t("common.delete")} onConfirm={remove} />

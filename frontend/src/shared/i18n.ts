@@ -2568,6 +2568,7 @@ const PL: Record<string, string> = {
   "process.drag.moved": "Przeniesiono krok „{name}”.",
   "process.drag.cancelled": "Przeciąganie anulowane.",
   "ui.language": "Język",
+  "user.my_settings": "Moje ustawienia",
 };
 
 export type Params = Record<string, string | number>;

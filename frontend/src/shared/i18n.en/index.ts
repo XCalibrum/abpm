@@ -2554,4 +2554,5 @@ export const EN: Record<string, string> = {
   "chat.tool.shell": "System command",
   "chat.tool.web": "Internet",
   "ui.language": "Language",
+  "user.my_settings": "My settings",
 };

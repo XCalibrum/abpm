@@ -45,6 +45,7 @@ import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
 import { GuidesPage } from "@/modules/guides/GuidesPage";
+import { MySettingsPage } from "@/modules/shell/MySettingsPage";
 import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
@@ -146,6 +147,7 @@ export function App() {
           <Route path="config/users/groups/new" element={<GroupPage />} />
           <Route path="config/users/groups/:groupId" element={<GroupPage />} />
           <Route path="config/users/:userId/password" element={<SetUserPasswordPage />} />
+          <Route path="account/settings" element={<MySettingsPage />} />
           <Route path="account/password" element={<PasswordPage />} />
           <Route path="guides" element={<GuidesRoute />} />
           <Route path="guides/new" element={<GuidePage />} />

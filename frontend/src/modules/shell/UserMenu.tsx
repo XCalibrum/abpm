@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { KeyRound, LogOut } from "lucide-react";
+import { KeyRound, LogOut, Settings } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "./CurrentUser";
-import { LocaleSwitcher } from "./LocaleSwitcher";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -55,13 +54,14 @@ export function UserMenu({ compact }: { compact: boolean }) {
             {user.display_name}
           </p>
           <p className="truncate px-2 text-xs text-muted">{user.username}</p>
-          <div className="mt-2 px-2">
-            <LocaleSwitcher inline />
-          </div>
+          <Link to="/account/settings" onClick={() => setOpen(false)} className="mt-2 flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
+            <Settings size={14} aria-hidden />
+            {t("user.my_settings")}
+          </Link>
           {user.auth_enabled && (
             <>
               {user.source !== "domain" && (
-                <Link to="/account/password" onClick={() => setOpen(false)} className="mt-2 flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
+                <Link to="/account/password" onClick={() => setOpen(false)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-muted hover:bg-raised hover:text-text">
                   <KeyRound size={14} aria-hidden />
                   {t("user.change_password")}
                 </Link>

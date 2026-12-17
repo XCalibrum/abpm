@@ -5,6 +5,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "./CurrentUser";
+import { LocaleSwitcher } from "./LocaleSwitcher";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -54,6 +55,9 @@ export function UserMenu({ compact }: { compact: boolean }) {
             {user.display_name}
           </p>
           <p className="truncate px-2 text-xs text-muted">{user.username}</p>
+          <div className="mt-2 px-2">
+            <LocaleSwitcher inline />
+          </div>
           {user.auth_enabled && (
             <>
               {user.source !== "domain" && (

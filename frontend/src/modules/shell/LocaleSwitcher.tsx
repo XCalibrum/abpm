@@ -29,13 +29,10 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * w i18n.ts dodaje opcję tutaj bez zmian w tym komponencie. Przy setkach locale
  * warto rozważyć PickerField (przewijana lista) — rejestr i negocjacja zostają te same.
  */
-export function LocaleSwitcher() {
+export function LocaleSwitcher({ inline = false }: { inline?: boolean }) {
   const locale = useLocale();
   const t = useT();
   const options: SegmentedOption<Locale>[] = AVAILABLE_LOCALES.map((l) => ({ value: l, label: titleCase(NAMES.get(l) ?? l) }));
-  return (
-    <div className="absolute right-3 top-3 z-30">
-      <Segmented value={locale} options={options} onChange={(next) => setLocale(next)} label={t("ui.language")} />
-    </div>
-  );
+  const control = <Segmented value={locale} options={options} onChange={(next) => setLocale(next)} label={t("ui.language")} />;
+  return inline ? control : <div className="absolute right-3 top-3 z-30">{control}</div>;
 }

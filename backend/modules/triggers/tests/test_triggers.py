@@ -117,6 +117,23 @@ async def test_unknown_or_disabled_token_is_404_and_rotation_invalidates_old(cli
     assert big.status_code in (404, 413)
 
 
+async def test_overlapping_dispatch_and_retry_start_the_process_once(
+    client, container, monkeypatch
+):
+    await _setup(client, container, {"kind": "event", "event": "nowe_zgloszenie"})
+    hook = await _hook(client)
+    start = container.engine.start
+
+    async def slow_start(*args, **kwargs):
+        await asyncio.sleep(0.2)  # przetwarzanie w tle wciąż trwa, gdy rusza ``retry_pending``
+        return await start(*args, **kwargs)
+
+    monkeypatch.setattr(container.engine, "start", slow_start)
+    assert (await client.post(hook["hook_path"], json={})).status_code == 202
+    await container.triggers.retry_pending()
+    assert len(await _runs(client)) == 1
+
+
 async def test_pending_event_survives_restart_and_is_not_started_twice(client, container):
     await _setup(client, container, {"kind": "event", "event": "nowe_zgloszenie"})
     hook = await _hook(client)

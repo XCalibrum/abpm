@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.23.1 — 2026-12-17
+- Zdarzenie przetwarzane w tle nie uruchamia procesu drugi raz, gdy w tym samym czasie bierze je `retry_pending` (blokada na zdarzenie w węźle).
+
 ## 0.23.0 — 2026-12-16
 - Ekran usługi „Formularz”: proces do uruchomienia w wyróżnionym polu z odnośnikiem i powodem, dla którego nie wystartuje. „Parametry procesu”, „Udostępnianie” i „Adresy” to zwijane karty. Bez listy „Procesy ze zdarzeniem”.
 

@@ -16,6 +16,7 @@ import json
 import logging
 import secrets
 import ssl
+import weakref
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any, cast
@@ -1016,6 +1017,8 @@ class Triggers:
         self.rabbit_factory: Callable[[dict[str, Any]], Any] = rabbit_factory or _aio_pika_consumer
         self._consumers: dict[str, tuple[str, asyncio.Task[None]]] = {}
         self._background: set[asyncio.Task[None]] = set()
+        #: blokada na zdarzenie: przetwarzanie w tle i ``retry_pending`` nie uruchamiają procesu dwa razy
+        self._locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
         #: pierwszy odstęp ponownego łączenia z Kafką i RabbitMQ (s), potem podwajany do 60 s
         self.retry_delay = 2.0
         #: asystent napraw: ``await hook(event_id=…, process_id=…, process_name=…, owner_id=…, payload=…, text=…,
@@ -1080,6 +1083,12 @@ class Triggers:
         return out
 
     async def dispatch(self, event_id: str) -> None:
+        """Jedno przetwarzanie zdarzenia naraz: kolejne wywołanie czeka i widzi już nowy status."""
+        lock = self._locks.setdefault(event_id, asyncio.Lock())
+        async with lock:
+            await self._dispatch(event_id)
+
+    async def _dispatch(self, event_id: str) -> None:
         """Uruchamia procesy nasłuchujące tego zdarzenia; błąd jednego nie blokuje pozostałych, a ponowienie
         pomija te, które już wystartowały."""
         async with self.sessionmaker() as s:

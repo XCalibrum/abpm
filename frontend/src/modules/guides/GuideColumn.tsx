@@ -8,7 +8,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { KIND_ICON, PromptPreview } from "./StepEditor";
-import { setActiveGuide, stepTarget, useActiveGuide, type Guide, type GuideStep, type Progress } from "./model";
+import { setActiveGuide, showPresented, stepTarget, useActiveGuide, type Guide, type GuideStep, type Progress } from "./model";
 
 /** Od tej szerokości kolumna stoi obok treści, poniżej jest zwijanym panelem przy dolnej krawędzi. */
 const WIDE_QUERY = "(min-width: 1100px)";
@@ -34,7 +34,7 @@ function Step({ step, index, done, current, onOpen, onToggle }: { step: GuideSte
           {done ? <CheckCircle2 size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
         </button>
         <div className="min-w-0 flex-1">
-          <button type="button" disabled={!target} onClick={onOpen} className="block w-full text-left enabled:hover:underline disabled:cursor-default">
+          <button type="button" disabled={!target && step.kind !== "present"} onClick={onOpen} className="block w-full text-left enabled:hover:underline disabled:cursor-default">
             <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <Icon size={12} aria-hidden />
               {`${index + 1}. ${t(`guides.kind.${step.kind}`)}`}
@@ -45,7 +45,8 @@ function Step({ step, index, done, current, onOpen, onToggle }: { step: GuideSte
           {step.kind === "verify" && step.item_name && <p className="mt-0.5 break-words text-xs text-muted">{step.item_name}</p>}
           {step.kind === "talk" && step.agent_name && <p className="mt-0.5 break-words text-xs text-muted">{step.agent_name}</p>}
           {step.missing && <p className="mt-1 text-xs text-danger">{t("guides.missing")}</p>}
-          {!done && step.text && <RichTextView value={step.text} />}
+          {step.kind === "present" && step.item_name && <p className="mt-0.5 break-words text-xs text-muted">{step.item_name}</p>}
+          {!done && step.kind !== "present" && step.text && <RichTextView value={step.text} />}
           {!done && step.kind === "talk" && step.prompt && (
             <div className="mt-1.5 space-y-1">
               <PromptPreview text={step.prompt} />
@@ -126,6 +127,7 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
             current={s.id === first}
             onOpen={() => {
               const target = stepTarget(s);
+              if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: s.title, text: s.text });
               if (!target) return;
               setOpen(false);
               navigate(target.to, target.state ? { state: target.state } : undefined);

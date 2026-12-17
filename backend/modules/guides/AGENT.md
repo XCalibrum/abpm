@@ -11,7 +11,7 @@ kolumnie.
 
 ## (c) Jak działa
 1. Krok `create`: pozycja menu (`menu`) i opis, co utworzyć. Krok `verify`: pozycja menu, element (`item_id`, foldery
-   obsługuje wybór w oknie) i opis, co sprawdzić. Krok `talk`: agent i gotowe pytanie (`prompt`) z fragmentami `[do uzupełnienia]`.
+   obsługuje wybór w oknie) i opis, co sprawdzić. Krok `talk`: agent i gotowe pytanie (`prompt`) z fragmentami `[do uzupełnienia]`. Krok `present` (Prezentuj): ekran (pozycja menu z opcjonalnym elementem albo `route`, np. `/settings`) i obowiązkowy tekst HTML dla dymka ośmiornicy, bez automatycznego zaznaczania.
 2. Pozycje menu to rejestr w `targets.py` (model, ekran listy, ekran elementu). Nowa pozycja = nowy wpis.
 3. Postęp jest per użytkownik (`GuideProgress`), brak wiersza = do wykonania. Kroki zaznaczają się same: `create` to nowy
    rekord twórcy, `verify` to edycja wskazanego elementu przez użytkownika (`updated_by`), `talk` to rozmowa z agentem,

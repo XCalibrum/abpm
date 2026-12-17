@@ -1,5 +1,8 @@
 # guides — historia zmian
 
+## 0.3.0 (2026-12-17)
+- Krok „Prezentuj” (`present`): ekran (menu z elementem albo `route`) i tekst z edytora, który pokazuje ośmiornica w dymku. Nie zaznacza się sam, tylko przyciskiem „Rozumiem”. Eksport i import po nazwach.
+
 ## 0.2.0 (2026-12-15)
 - Krok Zweryfikuj ma opcję `show_comments`: po przejściu do kroku otwiera się kolumna komentarzy elementu. Zapisywana, eksportowana i importowana.
 

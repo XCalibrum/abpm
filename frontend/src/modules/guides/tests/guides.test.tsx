@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { GuideColumn } from "../GuideColumn";
 import { GuidePage } from "../GuidePage";
-import { activeGuideId, promptParts, setActiveGuide, stepTarget, type GuideStep } from "../model";
+import { PresentOctopus } from "@/modules/shell/PresentOctopus";
+import { activeGuideId, promptParts, setActiveGuide, showPresented, stepTarget, type GuideStep } from "../model";
 
 const STEPS: GuideStep[] = [
   { id: "s1", kind: "create", title: "Utwórz agenta", text: "Dodaj **agenta**", menu: "agents", menu_label_key: "nav.agents", route: "/agents" },
@@ -38,6 +39,34 @@ describe("model przewodnika", () => {
     expect(stepTarget(STEPS[2] as GuideStep)).toEqual({ to: "/agents/a1/chat", state: { guidePrompt: "Opisz [temat] dla mnie" } });
     expect(stepTarget({ ...(STEPS[1] as GuideStep), missing: true })).toBeNull();
     expect(stepTarget({ ...(STEPS[1] as GuideStep), show_comments: true })).toEqual({ to: "/agents/a1", state: { showComments: true } });
+  });
+});
+
+describe("krok Prezentuj", () => {
+  const PRESENT: GuideStep = { id: "p1", kind: "present", title: "Ustawienia poczty", text: "Tu ustawisz **SMTP**", route: "/settings" };
+
+  it("prowadzi do ekranu, a bez ekranu nigdzie", () => {
+    expect(stepTarget(PRESENT)).toEqual({ to: "/settings" });
+    expect(stepTarget({ ...PRESENT, route: undefined })).toBeNull();
+  });
+
+  it("dymek ośmiornicy zostaje, dopóki go nie zamkniesz, a „Rozumiem” zaznacza krok", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /guides/g1/steps/p1/done": () => ({ json: { done: ["p1"] } }),
+    });
+    renderApp(<PresentOctopus lifted={false} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => showPresented({ guideId: "g1", stepId: "p1", title: PRESENT.title, text: PRESENT.text }));
+    expect(await screen.findByRole("dialog", { name: "Ustawienia poczty" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole("dialog")).toBeInTheDocument(); // nie znika sam
+    await userEvent.click(screen.getByRole("button", { name: "Rozumiem" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.some((c) => c.method === "POST" && c.path === "/guides/g1/steps/p1/done")).toBe(true);
+    act(() => showPresented({ guideId: "g1", stepId: "p1", title: "x", text: "y" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Zamknij dymek" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 

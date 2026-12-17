@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, ClipboardCheck, MessageCircle, PlusCircle, type LucideIcon } from "lucide-react";
+import { Bot, ClipboardCheck, MessageCircle, Megaphone, PlusCircle, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, ChoiceField, InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
-import { promptParts, type MenuOption, type StepKind } from "./model";
+import { SCREENS, promptParts, type MenuOption, type StepKind } from "./model";
 import { TargetPicker } from "./TargetPicker";
 
 /** Krok w edytorze: `uid` istnieje tylko po stronie przeglądarki (klucz listy), `id` nadaje serwer. */
@@ -23,9 +23,11 @@ export interface DraftStep {
   agent_name: string;
   prompt: string;
   show_comments: boolean;
+  /** Prezentuj: ekran bez pozycji menu z elementami (np. ustawienia) */
+  route: string;
 }
 
-export const KIND_ICON: Record<StepKind, LucideIcon> = { create: PlusCircle, verify: ClipboardCheck, talk: MessageCircle };
+export const KIND_ICON: Record<StepKind, LucideIcon> = { create: PlusCircle, verify: ClipboardCheck, talk: MessageCircle, present: Megaphone };
 
 /** Pytanie z kolorowymi fragmentami do uzupełnienia. */
 export function PromptPreview({ text }: { text: string }) {
@@ -54,7 +56,26 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
   return (
     <div className="space-y-3">
       <InputField label={t("guides.step.title")} value={step.title} onChange={(title) => set({ title })} required />
-      {step.kind !== "talk" && (
+      {step.kind === "present" && (
+        <ChoiceField
+          label={t("guides.step.screen")}
+          choices={SCREENS.map((s) => ({ value: s.route, label: t(s.labelKey) }))}
+          value={step.menu ? (menu?.route ?? null) : step.route || null}
+          buttonLabel={t("guides.step.screen_pick")}
+          modal
+          onChange={(route) => {
+            const found = menus.find((m) => m.route === route);
+            set({ route: found ? "" : (route ?? ""), menu: found?.key ?? "", item_id: null, item_name: "" });
+          }}
+        />
+      )}
+      {step.kind === "present" && step.menu && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => setPicking("item")}>{step.item_id ? t("guides.step.item_change") : t("guides.step.present_item_pick")}</Button>
+          {step.item_id && <span className="min-w-0 truncate text-sm font-medium">{step.item_name}</span>}
+        </div>
+      )}
+      {step.kind !== "talk" && step.kind !== "present" && (
         <ChoiceField
           label={t("guides.step.menu")}
           choices={choices}
@@ -64,7 +85,7 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
           onChange={(key) => set({ menu: key, item_id: null, item_name: "", on_record: false, record_id: null, record_name: "" })}
         />
       )}
-      {step.kind !== "talk" && step.menu === "objects" && (
+      {step.kind !== "talk" && step.kind !== "present" && step.menu === "objects" && (
         <Switch checked={step.on_record} onChange={(on_record) => set({ on_record, record_id: null, record_name: "", ...(step.kind === "create" ? { item_id: null, item_name: "" } : {}) })} label={t(step.kind === "create" ? "guides.step.on_record_create" : "guides.step.on_record_verify")} />
       )}
       {(step.kind === "verify" || (step.kind === "create" && step.on_record)) && (
@@ -93,7 +114,7 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
         </div>
       )}
       {step.kind === "verify" && <Switch checked={!!step.show_comments} onChange={(show_comments) => set({ show_comments })} label={t("guides.step.show_comments")} />}
-      <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
+      <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : step.kind === "present" ? t("guides.step.text_present") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
       {step.kind === "talk" && (
         <>
           <TextArea mono assist label={t("guides.step.prompt")} value={step.prompt} onChange={(prompt) => set({ prompt })} rows={4} placeholder={t("guides.step.prompt_placeholder")} />

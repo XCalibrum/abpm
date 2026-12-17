@@ -325,3 +325,56 @@ async def test_verify_step_remembers_show_comments_through_export_and_import(cli
     assert file["steps"][1]["show_comments"] is True
     again = (await client.post("/api/guides/import", json={"file": file})).json()
     assert again["guide"]["steps"][1]["show_comments"] is True
+
+
+async def test_present_step_points_at_screen_item_or_nothing(client):
+    agent = await _agent(client)
+    steps = [
+        {
+            "kind": "present",
+            "title": "Ustawienia poczty",
+            "text": "<p>Tu ustawisz SMTP.</p>",
+            "route": "/settings",
+        },
+        {
+            "kind": "present",
+            "title": "Agent",
+            "text": "Tak wygląda agent.",
+            "menu": "agents",
+            "item_id": agent["id"],
+        },
+        {"kind": "present", "title": "Lista agentów", "text": "Tu są agenci.", "menu": "agents"},
+        {"kind": "present", "title": "Sam dymek", "text": "Bez ekranu."},
+    ]
+    made = await client.post("/api/guides", json={"name": "Pokaz", "steps": steps})
+    assert made.status_code == 201, made.text
+    got = (await client.get(f"/api/guides/{made.json()['id']}")).json()["steps"]
+    assert got[0]["route"] == "/settings"
+    assert got[1]["route"] == f"/agents/{agent['id']}" and got[1]["item_name"] == "Pomocnik"
+    assert got[2]["route"] == "/agents" and not got[3].get("route")
+
+    bad = await client.post(
+        "/api/guides",
+        json={
+            "name": "Zły",
+            "steps": [{"kind": "present", "title": "x", "text": "t", "route": "//evil.example"}],
+        },
+    )
+    assert bad.status_code == 422
+    empty = await client.post(
+        "/api/guides",
+        json={"name": "Pusty", "steps": [{"kind": "present", "title": "x", "text": ""}]},
+    )
+    assert empty.status_code == 422
+
+    file = (await client.get(f"/api/guides/{made.json()['id']}/export")).json()
+    assert [s["kind"] for s in file["steps"]] == ["present"] * 4
+    assert file["steps"][1]["item_name"] == "Pomocnik" and file["steps"][0]["route"] == "/settings"
+    again = await client.post("/api/guides/import", json={"file": {**file, "name": "Pokaz 2"}})
+    assert again.status_code == 201, again.text
+    assert again.json()["unresolved"] == []
+
+    progress = await client.post(f"/api/guides/{made.json()['id']}/start")
+    assert progress.status_code in (200, 201)
+    synced = (await client.get(f"/api/guides/{made.json()['id']}/progress")).json()
+    assert synced["done"] == []  # prezentacja nie zaznacza się sama

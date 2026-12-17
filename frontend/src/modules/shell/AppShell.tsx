@@ -11,6 +11,7 @@ import { useAccess } from "./access";
 import { Logo, LogoMark } from "./Logo";
 import { NAV_GROUPS } from "./nav";
 import { NoAccess } from "./NoAccess";
+import { PresentOctopus } from "./PresentOctopus";
 import { SaveOctopus } from "./SaveOctopus";
 import { UserMenu } from "./UserMenu";
 
@@ -207,6 +208,7 @@ export function AppShell() {
         </main>
         <GuideColumn />
       </div>
+      <PresentOctopus lifted={wide} />
       <SaveOctopus lifted={wide} />
     </div>
   );

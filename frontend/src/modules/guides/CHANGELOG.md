@@ -1,5 +1,8 @@
 # guides (frontend) — historia zmian
 
+## 0.3.0 (2026-12-17)
+- Krok „Prezentuj”: wybór ekranu i elementu, tekst WYSIWYG, dymek ośmiornicy w lewym dolnym rogu (`PresentOctopus` w powłoce), zamykany „x” albo „Rozumiem”.
+
 ## 0.2.0 (2026-12-15)
 - Krok Zweryfikuj ma przełącznik „Pokaż komentarze”: po przejściu do kroku kolumna komentarzy elementu jest otwarta.
 

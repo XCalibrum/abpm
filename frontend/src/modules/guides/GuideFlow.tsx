@@ -5,22 +5,27 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { flowDnd, useFlowDrag, type FlowPayload } from "./flowDnd";
 import { KIND_ICON, StepFields, type DraftStep } from "./StepEditor";
-import type { MenuOption, StepKind } from "./model";
+import { SCREENS, type MenuOption, type StepKind } from "./model";
 
-const KINDS: StepKind[] = ["create", "verify", "talk"];
-const STRIP: Record<StepKind, string> = { create: "bg-emerald-500", verify: "bg-amber-500", talk: "bg-sky-500" };
-const TEXT: Record<StepKind, string> = { create: "text-emerald-500", verify: "text-amber-500", talk: "text-sky-500" };
+const KINDS: StepKind[] = ["create", "verify", "talk", "present"];
+const STRIP: Record<StepKind, string> = { create: "bg-emerald-500", verify: "bg-amber-500", talk: "bg-sky-500", present: "bg-violet-500" };
+const TEXT: Record<StepKind, string> = { create: "text-emerald-500", verify: "text-amber-500", talk: "text-sky-500", present: "text-violet-500" };
 
 /** Wskazówka pod nazwą bloczka: to, co krok wskazuje. */
 function summary(s: DraftStep, menus: MenuOption[], t: (k: string) => string): string {
   if (s.kind === "talk") return s.agent_name;
+  if (s.kind === "present") {
+    const target = menus.find((m) => m.key === s.menu);
+    const screen = SCREENS.find((x) => x.route === (target?.route ?? s.route));
+    return [screen ? t(screen.labelKey) : "", s.item_name].filter(Boolean).join(": ");
+  }
   const menu = menus.find((m) => m.key === s.menu);
   const label = menu ? t(menu.label_key) : "";
   if (s.on_record) return [label, s.item_name, s.record_name].filter(Boolean).join(": ");
   return s.kind === "verify" && s.item_name ? `${label}: ${s.item_name}` : label;
 }
 
-const incomplete = (s: DraftStep) => !s.title.trim() || (s.kind !== "talk" && !s.menu) || ((s.kind === "verify" || s.on_record) && !s.item_id) || (s.kind === "verify" && s.on_record && !s.record_id) || (s.kind === "talk" && !s.agent_id);
+const incomplete = (s: DraftStep) => !s.title.trim() || (s.kind === "present" && !s.text.replace(/<[^>]*>/g, "").trim()) || (s.kind !== "talk" && s.kind !== "present" && !s.menu) || ((s.kind === "verify" || s.on_record) && !s.item_id) || (s.kind === "verify" && s.on_record && !s.record_id) || (s.kind === "talk" && !s.agent_id);
 
 function Wire() {
   return (

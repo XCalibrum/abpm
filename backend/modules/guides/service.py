@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any, Literal
 
@@ -22,7 +23,9 @@ from modules.identity import Principal, access, new_id
 KIND = "przewodnik"
 FORMAT = "abpm.guide/1"
 MAX_STEPS = 50
-StepKind = Literal["create", "verify", "talk"]
+StepKind = Literal["create", "verify", "talk", "present"]
+#: ekran bez własnego celu w menu (np. „/settings”), do którego może prowadzić krok „Prezentuj”
+ROUTE = re.compile(r"^/[A-Za-z0-9_\-./]{0,198}$")
 
 
 class StepSpec(BaseModel):
@@ -45,6 +48,8 @@ class StepSpec(BaseModel):
     prompt: str = Field(default="", max_length=4000)
     #: Zweryfikuj: po przejściu do kroku otwiera się kolumna komentarzy elementu
     show_comments: bool = False
+    #: Prezentuj: ekran w aplikacji, gdy krok nie wskazuje pozycji menu (np. ustawienia)
+    route: str = Field(default="", max_length=200)
 
 
 class GuideSpec(BaseModel):
@@ -67,7 +72,22 @@ async def _check_steps(s: AsyncSession, steps: list[StepSpec]) -> list[Issue]:
         at = f"steps.{i}"
         if not st.title:
             issues.append(_issue("guides.title", "Wpisz tytuł kroku.", f"{at}.title"))
-        if st.kind in ("create", "verify") and targets.target_of(st.menu) is None:
+        if st.kind == "present":
+            if not st.text.strip():
+                issues.append(
+                    _issue("guides.text", "Wpisz tekst, który zobaczy użytkownik.", f"{at}.text")
+                )
+            if st.menu and targets.target_of(st.menu) is None:
+                issues.append(_issue("guides.menu", "Wybierz pozycję menu.", f"{at}.menu"))
+            elif st.item_id and await targets.name_of(s, st.menu, st.item_id) is None:
+                issues.append(
+                    _issue("guides.item_gone", "Tego elementu już nie ma.", f"{at}.item_id")
+                )
+            if st.route and (not ROUTE.match(st.route) or "//" in st.route):
+                issues.append(
+                    _issue("guides.route", "Adres ekranu jest niepoprawny.", f"{at}.route")
+                )
+        elif st.kind in ("create", "verify") and targets.target_of(st.menu) is None:
             issues.append(_issue("guides.menu", "Wybierz pozycję menu.", f"{at}.menu"))
         elif st.on_record and st.menu != "objects":
             issues.append(
@@ -121,6 +141,9 @@ def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
                 data.update(record_id=st.record_id, record_name=st.record_name)
         elif st.kind == "verify":
             data.update(item_id=st.item_id, item_name=st.item_name)
+        if st.kind == "present":
+            data.update(menu=st.menu, item_id=st.item_id if st.menu else None, route=st.route)
+            data["item_name"] = st.item_name if st.menu and st.item_id else ""
         if st.kind == "talk":
             data.update(agent_id=st.agent_id, prompt=st.prompt)
         if st.kind == "verify" and st.show_comments:
@@ -156,6 +179,15 @@ async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
             row["missing"] = name is None
             if target and st.get("item_id"):
                 row["route"] = target.item_route.format(id=st["item_id"])
+        elif st["kind"] == "present":
+            if target and st.get("item_id"):
+                name = await targets.name_of(s, st["menu"], st["item_id"])
+                row["item_name"] = name or st.get("item_name", "")
+                row["missing"] = name is None
+                if name is not None:
+                    row["route"] = target.item_route.format(id=st["item_id"])
+            elif not target and st.get("route"):
+                row["route"] = st["route"]
         elif st["kind"] == "talk":
             agent = await s.get(agents.Agent, st.get("agent_id") or "")
             row["agent_name"] = agent.name if agent else ""
@@ -320,6 +352,8 @@ async def delete(s: AsyncSession, me: Principal, guide_id: str) -> None:
 
 async def _happened(s: AsyncSession, me: Principal, step: dict[str, Any], since: datetime) -> bool:
     """Czy użytkownik zrobił to, czego wymaga krok, od chwili rozpoczęcia przewodnika."""
+    if step["kind"] == "present":
+        return False  # zaznacza ręcznie użytkownik („Rozumiem”)
     if step["kind"] == "talk":
         stmt = select(chat.Conversation.id).where(
             chat.Conversation.agent_id == step.get("agent_id"),
@@ -452,6 +486,10 @@ async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any
         out: dict[str, Any] = {"kind": st["kind"], "title": st["title"], "text": st["text"]}
         if st["kind"] in ("create", "verify"):
             out["menu"] = st["menu"]
+        if st["kind"] == "present":
+            out.update(menu=st.get("menu", ""), route=st.get("route", ""))
+            if st.get("menu") and st.get("item_id"):
+                out["item_name"] = st.get("item_name", "")
         if st.get("on_record"):
             out.update(on_record=True, item_name=st.get("item_name", ""))
             if st["kind"] == "verify":
@@ -484,7 +522,19 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
             on_record=bool(raw.get("on_record")) and raw.get("menu") == "objects",
             record_name=str(raw.get("record_name", "")),
             show_comments=bool(raw.get("show_comments")) and raw.get("kind") == "verify",
+            route=str(raw.get("route", "")),
         )
+        if st.kind == "present":
+            if st.menu and st.item_name:
+                st.item_id = await targets.id_by_name(s, me, st.menu, st.item_name)
+                if st.item_id is None:
+                    st.item_name = (
+                        ""  # element wskazany po nazwie nie istnieje: krok prowadzi do listy
+                    )
+            if st.route and not ROUTE.match(st.route):
+                st.route = ""
+        elif st.route:
+            st.route = ""
         if st.on_record:
             st.item_id = await targets.id_by_name(s, me, "objects", st.item_name)
             # rekordów nie szuka po nazwie (nie są unikalne): wskazuje się je ręcznie

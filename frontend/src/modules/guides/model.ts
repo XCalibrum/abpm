@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useSyncExternalStore } from "react";
 
-export type StepKind = "create" | "verify" | "talk";
+export type StepKind = "create" | "verify" | "talk" | "present";
 
 export interface GuideStep {
   id: string;
@@ -77,8 +77,32 @@ export function promptParts(text: string): { text: string; slot: boolean }[] {
     .map((part) => ({ text: part, slot: /^\[[^\]]+\]$/.test(part) }));
 }
 
+/** Ekrany aplikacji do wyboru w kroku „Prezentuj” (adres, klucz tekstu z menu). Pozycje menu z elementami mają też cel przez `menu`. */
+export const SCREENS: { route: string; labelKey: string }[] = [
+  { route: "/processes", labelKey: "nav.processes" },
+  { route: "/agents", labelKey: "nav.agents" },
+  { route: "/tasks", labelKey: "nav.tasks" },
+  { route: "/forms", labelKey: "nav.forms" },
+  { route: "/pages", labelKey: "nav.pages" },
+  { route: "/guides", labelKey: "nav.guides" },
+  { route: "/runs", labelKey: "nav.runs" },
+  { route: "/log", labelKey: "nav.log" },
+  { route: "/config/skills", labelKey: "nav.skills" },
+  { route: "/config/knowledge", labelKey: "nav.knowledge" },
+  { route: "/config/services", labelKey: "nav.services" },
+  { route: "/config/credentials", labelKey: "nav.credentials" },
+  { route: "/config/mcp", labelKey: "nav.mcp" },
+  { route: "/config/triggers", labelKey: "nav.triggers" },
+  { route: "/config/pages", labelKey: "nav.pages_config" },
+  { route: "/config/objects", labelKey: "nav.objects" },
+  { route: "/config/sharing", labelKey: "nav.sharing" },
+  { route: "/settings", labelKey: "nav.settings" },
+  { route: "/config/users", labelKey: "nav.users_groups" },
+];
+
 /** Ekran, do którego prowadzi krok. Rozmowa z agentem niesie gotowe pytanie w stanie nawigacji. */
 export function stepTarget(step: GuideStep): { to: string; state?: { guidePrompt: string } | { showComments: true } } | null {
+  if (step.kind === "present") return step.route ? { to: step.route } : null;
   if (step.missing) return null;
   if (step.kind === "talk") return step.agent_id ? { to: `/agents/${step.agent_id}/chat`, state: { guidePrompt: step.prompt ?? "" } } : null;
   if (!step.route) return null;
@@ -119,6 +143,36 @@ export function useActiveGuide(): string | null {
       };
     },
     activeGuideId,
+    () => null,
+  );
+}
+
+// --- „Prezentuj”: dymek od ośmiornicy w lewym dolnym rogu --------------------------------------------
+
+export interface Presented {
+  guideId: string;
+  stepId: string;
+  title: string;
+  /** treść z edytora (HTML) */
+  text: string;
+}
+
+let presented: Presented | null = null;
+const presentListeners = new Set<() => void>();
+
+/** Pokazuje dymek kroku „Prezentuj” (zostaje, aż użytkownik go zamknie). */
+export function showPresented(next: Presented | null) {
+  presented = next;
+  presentListeners.forEach((l) => l());
+}
+
+export function usePresented(): Presented | null {
+  return useSyncExternalStore(
+    (cb) => {
+      presentListeners.add(cb);
+      return () => presentListeners.delete(cb);
+    },
+    () => presented,
     () => null,
   );
 }

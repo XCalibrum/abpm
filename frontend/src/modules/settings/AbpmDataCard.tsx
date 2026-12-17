@@ -38,7 +38,7 @@ export function AbpmDataCard({ model, error, onModel }: { model: string; error?:
     }
   };
   return (
-    <Card title={t("settings.abpm_data")} icon={Database}>
+    <Card title={t("settings.abpm_data")} icon={Database} collapseKey="settings-abpm-data">
       <TextField label={t("settings.embedding_model")} value={model} placeholder="nomic-embed-text" onCommit={(v) => onModel(v.trim())} error={error} />
       <p className="text-xs text-muted">{t(model ? "settings.embedding_on" : "settings.embedding_off")}</p>
       {status && (

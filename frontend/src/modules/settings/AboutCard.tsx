@@ -127,7 +127,7 @@ export function AboutCard() {
   }, []);
   if (!about) return null;
   return (
-    <Card title={t("settings.about")} icon={Info}>
+    <Card title={t("settings.about")} icon={Info} collapseKey="settings-about">
       <p className="text-sm">{t("settings.about.version", { version: about.version, licensor: about.licensor })}</p>
       {about.history && about.history.length > 0 && (
         <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>

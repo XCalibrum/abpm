@@ -155,7 +155,7 @@ export function SettingsPage() {
 
       {tab === "system" && (
         <>
-          <Card title={t("settings.look")} icon={Palette}>
+          <Card title={t("settings.look")} icon={Palette} collapseKey="settings-look">
             <Row label={t("settings.theme")}>
               <Segmented<ThemePreference>
                 label={t("settings.theme")}
@@ -170,7 +170,7 @@ export function SettingsPage() {
             </Row>
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} />
           </Card>
-          <Card title={t("settings.bridge")} icon={Globe}>
+          <Card title={t("settings.bridge")} icon={Globe} collapseKey="settings-bridge">
             <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />
             {errors[KEYS.bridgeEnabled] && <p className="text-xs text-danger">{errors[KEYS.bridgeEnabled]}</p>}
             {items[KEYS.bridgeEnabled]?.value === true && (
@@ -183,7 +183,7 @@ export function SettingsPage() {
           <AboutCard />
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
           <AdvancedOnly>
-            <Card title={t("settings.system")} icon={Server}>
+            <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">
               <Row label={t("settings.version")}>
                 <span className="text-sm" data-testid="app-version">
                   {health?.version ?? "?"}

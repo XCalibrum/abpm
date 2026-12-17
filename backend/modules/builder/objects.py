@@ -428,7 +428,9 @@ def object_tools(
                 name="builder_save_quick_action",
                 description=(
                     "Dodaje szybką akcję obiektu albo zmienia istniejącą (podaj action_id, spec zawsze w "
-                    "całości). spec: label, description (co robi akcja), icon (" + ", ".join(quick_actions.ICONS) + "), "
+                    "całości). spec: label, description (co robi akcja), icon ("
+                    + ", ".join(quick_actions.ICONS)
+                    + "), "
                     "process_id (opublikowany proces startowany przez człowieka), params [{key, source, field, "
                     "value}] dla parametrów wejściowych procesu: source=field bierze pole rekordu (field), "
                     "source=value stałą (value), source=record sam rekord (tylko parametr typu record tego "

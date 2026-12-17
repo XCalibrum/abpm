@@ -1,0 +1,13 @@
+{
+  "slug": "xbpm-tour",
+  "kind": "guide",
+  "category": "guides",
+  "version": "1.0",
+  "featured": false,
+  "sort": 20,
+  "name": { "pl": "Przewodnik po aplikacji (po angielsku)", "en": "Application tour (English)" },
+  "summary": {
+    "pl": "To samo przejście po menu XBPM w języku angielskim, dla zespołów pracujących po angielsku.",
+    "en": "A walk through every tab of the XBPM menu in English: the octopus explains what each screen is for and what you can do there."
+  }
+}

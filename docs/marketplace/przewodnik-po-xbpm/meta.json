@@ -1,0 +1,13 @@
+{
+  "slug": "przewodnik-po-xbpm",
+  "kind": "guide",
+  "category": "guides",
+  "version": "1.0",
+  "featured": false,
+  "sort": 10,
+  "name": { "pl": "Przewodnik po aplikacji (po polsku)", "en": "Application tour (Polish)" },
+  "summary": {
+    "pl": "Przejście po każdej zakładce menu XBPM: ośmiornica tłumaczy, do czego służy ekran i co na nim zrobisz.",
+    "en": "A walk through every tab of the XBPM menu in Polish: the octopus explains what each screen is for and what you can do there."
+  }
+}

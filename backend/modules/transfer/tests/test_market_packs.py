@@ -14,10 +14,19 @@ from typing import Any
 
 import pytest
 
-from modules.transfer.tests.market import atlassian, dev, nbp
+from modules.transfer.tests.market import atlassian, dev, nbp, tour, xbpm_agent
 
 ROOT = Path(__file__).resolve().parents[4]
-PACKS: dict[str, Any] = {dev.SLUG: dev, nbp.SLUG: nbp, atlassian.SLUG: atlassian}
+PACKS: dict[str, Any] = {
+    dev.SLUG: dev,
+    nbp.SLUG: nbp,
+    atlassian.SLUG: atlassian,
+    xbpm_agent.SLUG: xbpm_agent,
+}
+GUIDES: dict[str, Any] = {
+    tour.SLUG_PL: lambda: tour.build("pl"),
+    tour.SLUG_EN: lambda: tour.build("en"),
+}
 
 
 async def _import(client, file: dict[str, Any]):
@@ -173,3 +182,26 @@ async def test_jira_confluence_skill_carries_every_operation_as_a_tool(client):
     assert len(skill["tools"]) == wanted
     services = {s["name"]: s["id"] for s in (await client.get("/api/services")).json()["items"]}
     assert {t["service_id"] for t in skill["tools"]} == set(services.values())
+
+
+def _write(slug: str, file: dict[str, Any]) -> None:
+    if os.environ.get("MARKET_WRITE"):
+        target = ROOT / "docs" / "marketplace" / slug
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "pack.json").write_text(
+            json.dumps(file, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+
+@pytest.mark.parametrize("slug", sorted(GUIDES))
+async def test_guide_item_imports_with_every_step_and_route(client, slug):
+    file = GUIDES[slug]()
+    _write(slug, file)
+    assert "—" not in json.dumps(file, ensure_ascii=False)
+    made = await client.post("/api/guides/import", json={"file": file})
+    assert made.status_code == 201, made.text
+    assert made.json()["unresolved"] == []
+    detail = made.json()["guide"]
+    assert len(detail["steps"]) == len(tour.SCREENS) + 1
+    routes = [s["route"] for s in detail["steps"] if s.get("route")]
+    assert routes == [row[0] for row in tour.SCREENS]

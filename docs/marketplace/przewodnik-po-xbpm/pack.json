@@ -1,0 +1,127 @@
+{
+  "format": "abpm.guide/1",
+  "refs": [],
+  "name": "Przewodnik po XBPM",
+  "description": "Po kolei przez każdą zakładkę aplikacji: po co jest i co tam zrobisz.",
+  "steps": [
+    {
+      "kind": "present",
+      "title": "Witaj w XBPM",
+      "text": "<p>Przejdziemy po wszystkich zakładkach menu. Przy każdej ośmiornica powie, do czego służy. Kliknij krok w kolumnie po prawej, a przeniosę Cię na ekran. Dymek zamkniesz „x” albo „Rozumiem”.</p>"
+    },
+    {
+      "kind": "present",
+      "title": "Procesy",
+      "text": "<p>Tu układasz pracę z bloczków: kroki agentów, zadania dla ludzi, bramki, wywołania usług i zapisy do obiektów. Opublikowany proces uruchomisz ręcznie, z rozmowy, wyzwalaczem albo formularzem.</p>",
+      "route": "/processes"
+    },
+    {
+      "kind": "present",
+      "title": "Agenci",
+      "text": "<p>Agent to karta z robotem: rola, cel, zasady i skille. Możesz z nim rozmawiać i dawać mu pracę w procesach. Każda zmiana zapisuje się jako wersja.</p>",
+      "route": "/agents"
+    },
+    {
+      "kind": "present",
+      "title": "Zadania",
+      "text": "<p>Tu czeka praca człowieka z procesów: formularze do wypełnienia, akceptacje i podglądy. Widzisz tylko zadania przypisane do Ciebie albo Twoich grup.</p>",
+      "route": "/tasks"
+    },
+    {
+      "kind": "present",
+      "title": "Szablony",
+      "text": "<p>Gotowe formularze do wielokrotnego użycia: raz je układasz i wstawiasz w krokach procesów albo na stronach.</p>",
+      "route": "/forms"
+    },
+    {
+      "kind": "present",
+      "title": "Strony",
+      "text": "<p>Strony robocze dla użytkowników: dane z obiektów, listy, formularze i przyciski w jednym miejscu, bez wchodzenia w konfigurację.</p>",
+      "route": "/pages"
+    },
+    {
+      "kind": "present",
+      "title": "Przewodniki",
+      "text": "<p>Przewodnik prowadzi krok po kroku przez konfigurację albo pracę. W trzeciej kolumnie widzisz kroki, a część z nich zaznacza się sama, gdy zrobisz to, o co prosi krok.</p>",
+      "route": "/guides"
+    },
+    {
+      "kind": "present",
+      "title": "Przebiegi",
+      "text": "<p>Historia uruchomień procesów: status, kroki, wyniki i błędy każdego przebiegu. Stąd sprawdzisz, co się stało i dlaczego.</p>",
+      "route": "/runs"
+    },
+    {
+      "kind": "present",
+      "title": "Dziennik na żywo",
+      "text": "<p>Strumień zdarzeń z systemu na bieżąco: uruchomienia, kroki i błędy w chwili, gdy się dzieją.</p>",
+      "route": "/log"
+    },
+    {
+      "kind": "present",
+      "title": "Skille",
+      "text": "<p>Skill to umiejętność agenta: instrukcje plus narzędzia, serwery MCP i wiedza. Raz opisany skill dodajesz wielu agentom.</p>",
+      "route": "/config/skills"
+    },
+    {
+      "kind": "present",
+      "title": "Wiedza",
+      "text": "<p>Źródła, z których agent czerpie: katalogi na dysku, adresy, repozytoria i teksty. Aplikacja sprawdza zmiany i trzyma indeks do szukania.</p>",
+      "route": "/config/knowledge"
+    },
+    {
+      "kind": "present",
+      "title": "Usługi zewnętrzne",
+      "text": "<p>Systemy, z którymi rozmawia XBPM przez REST, SOAP albo brokery. Każda operacja usługi jest od razu narzędziem MCP dla agentów. Można je zaimportować z OpenAPI lub WSDL i przetestować.</p>",
+      "route": "/config/services"
+    },
+    {
+      "kind": "present",
+      "title": "Poświadczenia",
+      "text": "<p>Sejf na hasła, tokeny i klucze. Sekrety są szyfrowane i nigdy nie wracają do przeglądarki. Usługi i serwery MCP wskazują poświadczenie, a XBPM dokłada je do zapytania.</p>",
+      "route": "/config/credentials"
+    },
+    {
+      "kind": "present",
+      "title": "MCP",
+      "text": "<p>Zewnętrzne serwery MCP, których narzędzia dostają agenci. Dodajesz je adresem albo poleceniem, a XBPM wykrywa dostępne narzędzia.</p>",
+      "route": "/config/mcp"
+    },
+    {
+      "kind": "present",
+      "title": "Usługi wyzwalające",
+      "text": "<p>To, co uruchamia procesy bez człowieka: webhook, SOAP, Kafka, RabbitMQ, harmonogram cron i formularze. Widzisz też dziennik zdarzeń i możesz je ponowić.</p>",
+      "route": "/config/triggers"
+    },
+    {
+      "kind": "present",
+      "title": "Edycja stron",
+      "text": "<p>Edytor stron z komponentów: listy i formularze obiektów, teksty, przyciski. Tu powstają widoki z menu „Strony”.</p>",
+      "route": "/config/pages"
+    },
+    {
+      "kind": "present",
+      "title": "Obiekty",
+      "text": "<p>Własne tabele danych: pola, widoki, powiązane listy i rekordy. Procesy zapisują i czytają z nich dane, a agenci mogą w nich szukać.</p>",
+      "route": "/config/objects"
+    },
+    {
+      "kind": "present",
+      "title": "Współdzielenie",
+      "text": "<p>Paczki do przenoszenia konfiguracji między instalacjami: wybierasz elementy, a XBPM dołącza zależności. Tu też importujesz paczki, na przykład z Free MarketPlace.</p>",
+      "route": "/config/sharing"
+    },
+    {
+      "kind": "present",
+      "title": "Ustawienia",
+      "text": "<p>Ustawienia systemu: wykonawcy agentów, domyślne modele, poczta, wygląd, limity i kopie. Każde ustawienie leży w zakładce tego, czego dotyczy.</p>",
+      "route": "/settings"
+    },
+    {
+      "kind": "present",
+      "title": "Użytkownicy i grupy",
+      "text": "<p>Konta, grupy i uprawnienia. Dostęp do elementów nadajesz osobom i grupom, a każdy widzi w menu tylko to, do czego ma prawo.</p>",
+      "route": "/config/users"
+    }
+  ]
+}

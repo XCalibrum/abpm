@@ -16,6 +16,7 @@
     "A06",
     "A07",
     "A08",
+    "A33 (komendy lokalne: sprawdzanie cmd:<id> przy zapisie skilla)",
     "core (db, errors)"
   ],
   "api_requires": [

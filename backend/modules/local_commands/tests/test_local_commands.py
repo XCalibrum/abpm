@@ -131,3 +131,14 @@ async def test_agent_tool_runs_only_with_skill_entry(client, container):
     out = await tools["cmd_echo"].handler(grant, {"word": "hej"})
     assert "Kod wyjścia: 0" in out and "ok hej" in out
     assert "Nie uruchomiono" in await tools["cmd_echo"].handler(grant, {"word": "ZLE!"})
+
+
+async def test_skill_save_rejects_missing_or_disabled_command(client):
+    missing = await client.post(
+        "/api/skills", json={"name": "Brak", "builtin_tools": ["cmd:nie_ma"]}
+    )
+    assert missing.status_code == 422
+    assert "nie istnieje albo jest wyłączona" in missing.text
+    await client.post("/api/local-commands", json=spec(enabled=False))
+    off = await client.post("/api/skills", json={"name": "Wyl", "builtin_tools": ["cmd:echo"]})
+    assert off.status_code == 422

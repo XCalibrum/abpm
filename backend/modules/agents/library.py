@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import local_dirs
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
-from modules import audit, mcp_gateway
+from modules import audit, local_commands, mcp_gateway
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import (
     BUILDER_PERMISSIONS,
@@ -150,8 +150,20 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
         for i, kid in enumerate(body.knowledge)
         if kid not in known
     )
+    refs = [(i, v) for i, v in enumerate(body.builtin_tools) if local_commands.is_skill_ref(v)]
+    if refs:
+        alive = await local_commands.existing_ids(s)
+        issues.extend(
+            Issue(
+                "skills.command_missing",
+                f"Komenda lokalna „{v}” nie istnieje albo jest wyłączona. Usuń ją ze skilla.",
+                f"builtin_tools.{i}",
+            )
+            for i, v in refs
+            if v.removeprefix(local_commands.SKILL_PREFIX) not in alive
+        )
     if issues:
-        raise ValidationFailed("Popraw narzędzia, serwery MCP i wiedzę skilla.", issues)
+        raise ValidationFailed("Popraw narzędzia, serwery MCP, wiedzę i komendy skilla.", issues)
 
 
 async def _check_skill_access(

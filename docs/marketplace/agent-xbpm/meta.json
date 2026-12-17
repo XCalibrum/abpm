@@ -1,0 +1,13 @@
+{
+  "slug": "agent-xbpm",
+  "kind": "package",
+  "category": "xbpm",
+  "version": "1.0",
+  "featured": true,
+  "sort": 10,
+  "name": { "pl": "Agent XBPM: konstruktor, który buduje za Ciebie", "en": "XBPM agent: a builder that sets things up for you" },
+  "summary": {
+    "pl": "Opisujesz, czego potrzebujesz, a agent tworzy w XBPM obiekty, usługi, agentów, procesy, strony i przewodniki.",
+    "en": "You describe what you need and the agent creates objects, services, agents, processes, pages and guides in XBPM."
+  }
+}

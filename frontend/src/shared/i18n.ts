@@ -1256,6 +1256,7 @@ const PL: Record<string, string> = {
   "process.form.suggest": "Zaproponuj widok z AI",
   "tasks.tab.open": "Do zrobienia",
   "tasks.tab.results": "Wyniki zadań",
+  "results.all_of_process": "Wszystkie wyniki procesu",
   "tasks.tab.results_unread": "Wyniki zadań ({count})",
   "tasks.queue": "Kolejka zadań",
   "tasks.queue.prev": "Poprzednie zadanie",

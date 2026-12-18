@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
@@ -290,10 +290,8 @@ export function ResultPage() {
   const [result, setResult] = useState<ResultDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  const location = useLocation();
-  // wraca do listy z jej filtrami i stroną (historia), a po wejściu z linku do folderu procesu albo wszystkich wyników
-  const back = () =>
-    location.key !== "default" ? navigate(-1) : navigate(result?.process_name ? `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` : RESULTS);
+  // zawsze do wyników tego procesu (bez zgadywania z historii)
+  const back = () => navigate(result?.process_name ? `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` : RESULTS);
 
   useEffect(() => {
     api<ResultDetail>(`/results/${resultId}`).then(
@@ -315,11 +313,10 @@ export function ResultPage() {
       actions={
         <button type="button" onClick={back} className="flex items-center gap-1.5 text-sm link">
           <ArrowLeft size={14} aria-hidden />
-          {t("common.back")}
+          {result?.process_name ? t("results.all_of_process") : t("common.back")}
         </button>
       }
     >
-      <TasksTabs current="results" />
       {error && <Alert>{error}</Alert>}
       {result && (() => {
         const { values, reports } = splitReports(result.form as Form, result.values as Values);
@@ -339,7 +336,7 @@ export function ResultPage() {
                 ))}
               </dl>
             )}
-            <Card>
+            <Card title={t("tasks.tab.results")}>
               <FormFill form={result.form as Form} values={values} onChange={() => undefined} label={result.title} readOnly />
             </Card>
             <AdvancedOnly>

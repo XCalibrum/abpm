@@ -1241,6 +1241,7 @@ export const EN: Record<string, string> = {
   "process.form.suggest": "Suggest a view with AI",
   "tasks.tab.open": "To do",
   "tasks.tab.results": "Task results",
+  "results.all_of_process": "All results of this process",
   "tasks.tab.results_unread": "Task results ({count})",
   "tasks.queue": "Task queue",
   "tasks.queue.prev": "Previous task",

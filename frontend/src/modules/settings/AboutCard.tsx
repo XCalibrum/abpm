@@ -2,6 +2,7 @@
 import { Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card } from "@/modules/design_system";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 
@@ -49,6 +50,7 @@ const POLL_LIMIT = 180;
 /** „O programie”: wersja z historią zmian, aktualizacja z GitHuba, właściciel praw i warunki licencji. */
 export function AboutCard() {
   const t = useT();
+  const mayInstall = useCurrentUser().can("server.execute");
   const lang = useLocale();
   const [about, setAbout] = useState<About | null>(null);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
@@ -139,7 +141,7 @@ export function AboutCard() {
         <Button onClick={() => void run(false)} disabled={busy || restarting}>
           {t("settings.about.check")}
         </Button>
-        {about.installer && (
+        {about.installer && mayInstall && (
           <>
             <input
               ref={fileRef}
@@ -158,7 +160,7 @@ export function AboutCard() {
             </Button>
           </>
         )}
-        {update?.available && (update.source_install || update.installer) && (
+        {update?.available && mayInstall && (update.source_install || update.installer) && (
           <Button variant="primary" onClick={() => void run(true)} disabled={busy || restarting}>
             {t("settings.about.update", { version: update.latest })}
           </Button>

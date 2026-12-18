@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import local_dirs
 from app.core.db import utcnow
 from app.core.errors import DomainError, Issue
 from modules import audit
@@ -67,6 +68,9 @@ async def put(
     if d is None:
         raise unknown_key(key)
     reason = d.check(value)
+    if reason is None and d.kind == "path" and value and local_dirs.touches_data_dir(value):
+        # załącznik czatu albo plik agenta nazwany claude.exe nie może stać się programem XBPM
+        reason = "Program nie może leżeć w katalogu danych XBPM."
     if reason is not None:
         raise invalid_value(d, reason)
     row = await s.get(SystemSetting, key)

@@ -32,7 +32,11 @@ async def users(client, container):
 CREATE = {
     "/api/credentials": {"name": "Klucz Oli", "kind": "bearer", "secret": {"token": "abc"}},
     "/api/services": {"name": "CRM Oli", "base_url": "https://crm.example"},
-    "/api/mcp/servers": {"name": "Serwer Oli", "transport": "stdio", "command": "nie-ma-takiego"},
+    "/api/mcp/servers": {
+        "name": "Serwer Oli",
+        "transport": "http",
+        "url": "https://127.0.0.1:9/mcp",
+    },
     "/api/trigger-services": {"name": "Hak Oli", "kind": "webhook", "event_name": "faktura"},
 }
 

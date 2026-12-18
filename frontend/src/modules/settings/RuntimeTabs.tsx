@@ -5,6 +5,7 @@ import { Octopus } from "@/modules/agents/Octopus";
 import { ACCESSORIES, EYES, lookKey, lookOf, looksFromSettings, type OctopusAccessory, type OctopusEyes, type Runtime } from "@/modules/agents/octopusLook";
 import { Button, Card, ModelField, Segmented, TextField } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api } from "@/shared/api";
 import type { Credential } from "@/modules/services/credentialKinds";
 import { CredentialPicker } from "@/modules/services/CredentialPicker";
@@ -22,6 +23,7 @@ const text = (items: PaneProps["items"], key: string) => String(items[key]?.valu
 /** Stan CLI na serwerze (wersja, logowanie) + sprawdzenie na żądanie; ścieżka pliku w widoku zaawansowanym. */
 function CliCard({ cli, title, icon, pathKey, pathLabel, children, ...pane }: PaneProps & { cli: StatusSource; title: string; icon: LucideIcon; pathKey: string; pathLabel: string; children?: ReactNode }) {
   const t = useT();
+  const mayPath = useCurrentUser().can("server.execute");
   const { status, checking, error, check } = useCliStatus(cli);
   const problem = error ?? status?.problem ?? null;
   return (
@@ -53,7 +55,7 @@ function CliCard({ cli, title, icon, pathKey, pathLabel, children, ...pane }: Pa
             <code className="break-all font-mono text-xs">{status.path}</code>
           </p>
         )}
-        <TextField label={pathLabel} value={text(pane.items, pathKey)} placeholder={t("settings.cli_path_auto")} onCommit={(v) => void pane.save(pathKey, v.trim())} error={pane.errors[pathKey]} />
+        {mayPath && <TextField label={pathLabel} value={text(pane.items, pathKey)} placeholder={t("settings.cli_path_auto")} onCommit={(v) => void pane.save(pathKey, v.trim())} error={pane.errors[pathKey]} />}
         {children}
       </AdvancedOnly>
     </Card>

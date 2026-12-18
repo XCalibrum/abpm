@@ -54,6 +54,12 @@ class Permission(StrEnum):
     COMMAND_MANAGE = "command.manage"
     #: zdolność powłoki (Bash) w skillach agentów: daje wykonanie poleceń na serwerze, tylko administrator
     AGENT_SHELL = "agent.shell"
+    #: programy uruchamiane na serwerze (serwery MCP stdio, ścieżki CLI, aktualizacja aplikacji): tylko administrator
+    SERVER_EXECUTE = "server.execute"
+    #: katalogi serwera jako źródła wiedzy (bez listy ``ABPM_KNOWLEDGE_DIRS``): tylko administrator
+    SERVER_FILES = "server.files"
+    #: klucz podpisujący tokeny OAuth wydawane przez XBPM: tylko administrator
+    SECURITY_KEYS = "security.keys"
 
 
 class Role(StrEnum):
@@ -142,7 +148,14 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.SETTINGS_MANAGE,
     ),
     "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW),
-    "admin": (Permission.USER_MANAGE, Permission.COMMAND_MANAGE, Permission.AGENT_SHELL),
+    "admin": (
+        Permission.USER_MANAGE,
+        Permission.COMMAND_MANAGE,
+        Permission.AGENT_SHELL,
+        Permission.SERVER_EXECUTE,
+        Permission.SERVER_FILES,
+        Permission.SECURITY_KEYS,
+    ),
 }
 
 

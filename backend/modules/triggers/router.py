@@ -556,7 +556,8 @@ async def delete_client(
 
 @router.post("/oauth/rotate-key")
 async def rotate_signing_key(
-    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    _: Principal = Depends(require(Permission.SECURITY_KEYS)),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Nowy klucz podpisujący tokeny XBPM. Wydane wcześniej tokeny działają do wygaśnięcia."""
     key = await oauth_server.rotate_key(s)

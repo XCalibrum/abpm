@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## Niewydane
+- Ustawienia rodzaju `path` (ścieżki CLI) zmienia tylko osoba z `server.execute`. Ścieżka w katalogu danych XBPM jest odrzucana.
+
 ## 0.13.0 — 2026-12-14
 - `triggers.bridge_enabled` i `triggers.bridge_url`: most dla wyzwalaczy z internetu (karta w zakładce System).
 

@@ -4,7 +4,7 @@
 Katalog danych XBPM (baza SQLite, plik klucza ``secret.key``, katalogi przebiegów innych osób, sekrety serwerów
 MCP) nigdy nie trafia do agenta ani do indeksu, także jako katalog nadrzędny. Gdy administrator poda
 ``ABPM_KNOWLEDGE_DIRS``, źródło musi leżeć w jednym z tych katalogów. Bez tej listy katalog na serwerze
-wskazuje tylko administrator (osoba z ``settings.manage``).
+wskazuje tylko administrator (uprawnienie ``server.files``).
 """
 
 from __future__ import annotations

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isBroker } from "./BrokerPages";
@@ -76,7 +77,9 @@ export function McpServerFormPage() {
   const editing = !!serverId && serverId !== "new";
   const [loaded, setLoaded] = useState<McpServerItem | null>(null);
   const [name, setName] = useState("");
-  const [transport, setTransport] = useState<Transport>("stdio");
+  const { can } = useCurrentUser();
+  const mayStdio = can("server.execute");
+  const [transport, setTransport] = useState<Transport>(mayStdio ? "stdio" : "http");
   const [command, setCommand] = useState("");
   const [args, setArgs] = useState("");
   const [env, setEnv] = useState("");
@@ -233,12 +236,13 @@ export function McpServerFormPage() {
         value={transport}
         onChange={setTransport}
         options={[
-          { value: "stdio", label: t("mcp.transport.stdio"), icon: Terminal },
+          ...(mayStdio || transport === "stdio" ? [{ value: "stdio" as const, label: t("mcp.transport.stdio"), icon: Terminal }] : []),
           { value: "http", label: t("mcp.transport.http"), icon: Globe },
         ]}
       />
       {transport === "stdio" ? (
         <>
+          {!mayStdio && <p className="text-sm text-muted">{t("mcp.stdio_admin")}</p>}
           <InputField label={t("mcp.command")} value={command} onChange={setCommand} placeholder="npx" required error={issue("command")} />
           <TextArea label={t("mcp.args")} value={args} onChange={setArgs} rows={3} mono placeholder={"@playwright/mcp@latest"} error={issue("args")} />
           <TextArea

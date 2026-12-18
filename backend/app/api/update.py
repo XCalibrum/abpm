@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Aktualizacja aplikacji z GitHuba: sprawdzenie wersji i pobranie nowej (tylko ``settings.manage``)."""
+"""Aktualizacja aplikacji: sprawdzenie wersji (``settings.manage``), instalacja z GitHuba albo z pliku ZIP.
+
+Instalacja uruchamia nowy kod na serwerze, więc wymaga ``server.execute`` (administrator).
+"""
 
 from __future__ import annotations
 
@@ -28,7 +31,7 @@ async def check_update(
 @router.post("")
 async def apply_update(
     request: Request,
-    p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    p: Principal = Depends(require(Permission.SERVER_EXECUTE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     result = await updates.apply(get_container(request).settings)
@@ -54,7 +57,7 @@ async def _chunks(file: UploadFile) -> AsyncIterator[bytes]:
 async def apply_archive(
     request: Request,
     file: UploadFile,
-    p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    p: Principal = Depends(require(Permission.SERVER_EXECUTE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Aktualizacja z pliku ZIP (paczka offline). Instalator zatrzyma aplikację i uruchomi nową wersję."""

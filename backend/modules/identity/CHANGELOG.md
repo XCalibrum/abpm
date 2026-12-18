@@ -2,6 +2,7 @@
 
 ## Niewydane
 - Uprawnienie `agent.shell` (powłoka w skillach agentów, grupa „admin”).
+- Uprawnienia `server.execute` (serwery MCP stdio, ścieżki CLI, aktualizacja aplikacji), `server.files` (katalogi serwera w źródłach wiedzy) i `security.keys` (klucz podpisu tokenów OAuth), grupa „admin”.
 
 ## 0.13.0 (2026-12-14)
 - Uprawnienie `form.use` (Formularze). `POST /api/users/{id}/password`: hasło nadane przez administratora. Po zalogowaniu hasłem nadanym albo tymczasowym wymagana jest zmiana (403 `auth.password_change_required`). Migracja `0075`.

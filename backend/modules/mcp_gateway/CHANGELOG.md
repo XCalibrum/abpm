@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## Niewydane
+- Serwer stdio dodaje i zmienia (transport, polecenie, argumenty, zmienne) tylko osoba z `server.execute`, także przy imporcie. `mcp.manage` wystarcza do serwerów HTTP.
+
 ## 0.5.0 (2026-12-07)
 - `call_tool(server, name, arguments, gateway)`: XBPM sam wywołuje narzędzie zewnętrznego serwera (HTTP i stdio). `McpClientError` w publicznym API.
 

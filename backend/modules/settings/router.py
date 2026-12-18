@@ -13,7 +13,12 @@ from app.deps import db_session
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.settings import claude_cli, copilot_cli, openhands, service
-from modules.settings.registry import CLAUDE_CLI_PATH, COPILOT_CLI_PATH, OPENHANDS_PYTHON
+from modules.settings.registry import (
+    CLAUDE_CLI_PATH,
+    COPILOT_CLI_PATH,
+    OPENHANDS_PYTHON,
+    REGISTRY,
+)
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -63,4 +68,8 @@ async def put_setting(
     p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    definition = REGISTRY.get(key)
+    if definition is not None and definition.kind == "path":
+        # ścieżka programu uruchamianego przez XBPM = wykonanie kodu na serwerze
+        p.require(Permission.SERVER_EXECUTE)
     return await service.put(s, key, body.value, user_id=p.user_id, username=p.username)

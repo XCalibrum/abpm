@@ -497,7 +497,7 @@ async def _check_knowledge_access(
     """Źródło wiedzy korzysta tylko z poświadczenia i serwera MCP widocznych dla zapisującego, a katalog na serwerze
     tylko z katalogów dozwolonych (``app.core.local_dirs``)."""
     if body.kind == "dir" and (before is None or before.value.strip() != body.value.strip()):
-        reason = local_dirs.problem(body.value, admin=actor.can(Permission.SETTINGS_MANAGE))
+        reason = local_dirs.problem(body.value, admin=actor.can(Permission.SERVER_FILES))
         if reason:
             raise ValidationFailed(reason, [Issue("knowledge.dir", reason, "value")])
     await access.ensure_usable(

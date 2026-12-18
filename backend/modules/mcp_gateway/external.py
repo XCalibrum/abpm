@@ -5,8 +5,8 @@
 Nowe: transport stdio (polecenie na serwerze XBPM), zaszyfrowane zmienne środowiskowe,
 ``client_config`` — wpis ``mcpServers`` do ``claude --mcp-config`` (A09).
 
-Uwaga: serwer stdio to program uruchamiany na serwerze XBPM — dodaje go tylko administrator
-(uprawnienie ``mcp.manage``), a każda zmiana i wykrycie są audytowane.
+Uwaga: serwer stdio to program uruchamiany na serwerze XBPM. Dodaje go i zmienia jego polecenie tylko osoba
+z ``server.execute`` (administrator), ``mcp.manage`` wystarcza do serwerów HTTP. Każda zmiana jest audytowana.
 """
 
 from __future__ import annotations
@@ -28,13 +28,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import crypto
 from app.core.child_env import child_env
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.errors import Conflict, DomainError, Forbidden, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.redaction import redact
 from app.version import VERSION
 from modules import audit
 from modules.credentials import Credential
-from modules.identity import Folder, Principal, access
+from modules.identity import Folder, Permission, Principal, access
 from modules.identity import library as shared
 from modules.mcp_gateway.models import McpServer
 from modules.services import ServiceGateway
@@ -414,6 +414,16 @@ def validate(
     return clean
 
 
+STDIO_DENIED = (
+    "Serwer uruchamiany poleceniem na serwerze XBPM dodaje i zmienia tylko administrator."
+)
+
+
+def _ensure_stdio(actor: Principal) -> None:
+    if not actor.can(Permission.SERVER_EXECUTE):
+        raise Forbidden(STDIO_DENIED)
+
+
 async def create(
     s: AsyncSession,
     actor: Principal,
@@ -428,6 +438,8 @@ async def create(
 ) -> McpServer:
     args, env = args or [], env or {}
     clean = validate(name=name, transport=transport, command=command, args=args, env=env, url=url)
+    if transport == "stdio":
+        _ensure_stdio(actor)
     if await s.scalar(select(McpServer.id).where(func.lower(McpServer.name) == clean.lower())):
         raise Conflict("mcp.exists", "Serwer MCP o tej nazwie już istnieje.")
     if credential_id and await s.get(Credential, credential_id) is None:
@@ -485,6 +497,13 @@ async def update(
     clean = validate(
         name=name, transport=transport, command=command, args=args, env=env or {}, url=url
     )
+    if transport == "stdio" and (
+        server.transport != "stdio"
+        or (command or "").strip() != (server.command or "")
+        or list(args) != list(server.args or [])
+        or env is not None
+    ):
+        _ensure_stdio(actor)
     taken = await s.scalar(
         select(McpServer.id).where(
             func.lower(McpServer.name) == clean.lower(), McpServer.id != server_id

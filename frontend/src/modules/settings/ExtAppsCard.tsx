@@ -6,9 +6,9 @@ import { KEYS, type SettingItem } from "./api";
 
 /** klienci, których adresy powrotu wpisuje administrator (ośmiornica na pulpicie ma adres lokalny) */
 const REDIRECTS = [
-  { key: KEYS.extRedirectsOutlook, name: "Outlook" },
-  { key: KEYS.extRedirectsGmail, name: "Gmail" },
-  { key: KEYS.extRedirectsSalesforce, name: "Salesforce" },
+  { key: KEYS.extRedirectsOutlook, name: "Outlook", kind: "mail" },
+  { key: KEYS.extRedirectsGmail, name: "Gmail", kind: "gmail" },
+  { key: KEYS.extRedirectsSalesforce, name: "Salesforce", kind: "salesforce" },
 ];
 
 /** kanały aplikacji: klucz ustawienia globalnego i jedno zdanie, co daje (tekst z i18n kanałów procesu) */
@@ -34,26 +34,37 @@ export function ExtAppsCard({ items, errors, save }: { items: Record<string, Set
       {errors[KEYS.extEnabled] && <p className="text-xs text-danger">{errors[KEYS.extEnabled]}</p>}
       {enabled && (
         <>
-          <div className="space-y-1">
-            {CHANNELS.map(({ key, kind }) => (
-              <div key={key}>
-                <Switch checked={items[key]?.value === true} onChange={(v) => void save(key, v)} ariaLabel={t("settings.ext.channel", { name: t(`process.channels.kind.${kind}`) })} />
-                <p className="ml-11 text-xs text-muted">{t(`process.channels.about.${kind}`)}</p>
-                {errors[key] && <p className="ml-11 text-xs text-danger">{errors[key]}</p>}
-              </div>
-            ))}
+          <div className="ml-11 space-y-3 border-l border-border pl-4">
+            <TextField label={t("settings.ext.web_url")} info={t("settings.ext.web_url.info")} placeholder="https://xbpm.firma.pl" value={text(KEYS.extWebUrl)} onCommit={commit(KEYS.extWebUrl)} error={errors[KEYS.extWebUrl]} />
           </div>
-          <TextField label={t("settings.ext.web_url")} info={t("settings.ext.web_url.info")} placeholder="https://xbpm.firma.pl" value={text(KEYS.extWebUrl)} onCommit={commit(KEYS.extWebUrl)} error={errors[KEYS.extWebUrl]} />
-          {REDIRECTS.map((r) => (
-            <TextField key={r.key} label={t("settings.ext.redirects", { name: r.name })} info={t("settings.ext.redirects.info")} rows={2} mono value={text(r.key)} onCommit={commit(r.key)} error={errors[r.key]} />
-          ))}
-          <TextField label={t("settings.ext.cors")} info={t("settings.ext.cors.info")} rows={2} mono value={text(KEYS.extCors)} onCommit={commit(KEYS.extCors)} error={errors[KEYS.extCors]} />
-          {items[KEYS.bridgeEnabled]?.value === true && (
-            <span className="flex items-center gap-1">
-              <Switch checked={items[KEYS.extBridge]?.value === true} onChange={(v) => void save(KEYS.extBridge, v)} label={t("settings.ext.bridge")} />
-              <InfoTip text={t("settings.ext.bridge.info")} label={t("settings.ext.bridge")} />
-            </span>
-          )}
+          {CHANNELS.map(({ key, kind }) => {
+            const on = items[key]?.value === true;
+            const redirects = REDIRECTS.filter((r) => r.kind === kind || (kind === "mail" && r.kind === "gmail"));
+            const bridge = (kind === "mail" || kind === "salesforce") && items[KEYS.bridgeEnabled]?.value === true;
+            return (
+              <section key={key} className="space-y-2 rounded-md border border-border p-3">
+                <Switch checked={on} onChange={(v) => void save(key, v)} label={t(`process.channels.kind.${kind}`)} ariaLabel={t("settings.ext.channel", { name: t(`process.channels.kind.${kind}`) })} />
+                <p className="text-xs text-muted">{t(`process.channels.about.${kind}`)}</p>
+                {errors[key] && <p className="text-xs text-danger">{errors[key]}</p>}
+                {on && (
+                  <div className="space-y-3 border-l border-border pl-4">
+                    {redirects.map((r) => (
+                      <TextField key={r.key} label={t("settings.ext.redirects", { name: r.name })} info={t("settings.ext.redirects.info")} rows={2} mono value={text(r.key)} onCommit={commit(r.key)} error={errors[r.key]} />
+                    ))}
+                    {kind === "mail" && (
+                      <TextField label={t("settings.ext.cors")} info={t("settings.ext.cors.info")} rows={2} mono value={text(KEYS.extCors)} onCommit={commit(KEYS.extCors)} error={errors[KEYS.extCors]} />
+                    )}
+                    {bridge && (
+                      <span className="flex items-center gap-1">
+                        <Switch checked={items[KEYS.extBridge]?.value === true} onChange={(v) => void save(KEYS.extBridge, v)} label={t("settings.ext.bridge")} />
+                        <InfoTip text={t("settings.ext.bridge.info")} label={t("settings.ext.bridge")} />
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </>
       )}
     </Card>

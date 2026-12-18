@@ -125,6 +125,12 @@
       "date": "2026-12-18",
       "pl": "Bezpieczeństwo: poświadczenie podpina tylko jego właściciel, import sprawdza uprawnienia do każdego rodzaju elementów",
       "en": "Security: only the owner can attach a credential, import checks permissions for every item kind"
+    },
+    {
+      "commits": 210,
+      "date": "2026-12-18",
+      "pl": "Bezpieczeństwo: wygasanie bezczynnej sesji, podpis webhooka z czasem, sprzątanie katalogów przebiegów, klucze w adresach maskowane albo odrzucane, rotacja klucza sejfu, ochrona przed podłożonymi instrukcjami CLI",
+      "en": "Security: idle session expiry, timestamped webhook signatures, run directory cleanup, keys in URLs masked or refused, vault key rotation, protection against planted CLI instructions"
     }
   ]
 }

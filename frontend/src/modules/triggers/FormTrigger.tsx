@@ -12,6 +12,9 @@ export const PUBLIC_FIELDS: FieldType[] = ["text", "textarea", "number", "date",
 /** Pod czym usługa jest wystawiona: strona z formularzem, API (REST z opisem OpenAPI) albo oba. */
 export type FormChannels = "form" | "api" | "both";
 
+/** Wygląd strony publicznej: morze z ośmiornicą albo zwykła strona. */
+export type FormTheme = "ocean" | "plain";
+
 export interface FormTriggerState {
   channels: FormChannels;
   form: Form;
@@ -22,6 +25,7 @@ export interface FormTriggerState {
   origins: string;
   intro: string;
   done_message: string;
+  theme: FormTheme;
 }
 
 export const formState = (config?: Partial<Omit<FormTriggerState, "origins">> & { origins?: string | string[] } | null): FormTriggerState => ({
@@ -34,6 +38,7 @@ export const formState = (config?: Partial<Omit<FormTriggerState, "origins">> & 
   origins: Array.isArray(config?.origins) ? config.origins.join(", ") : (config?.origins ?? ""),
   intro: config?.intro ?? "",
   done_message: config?.done_message ?? "",
+  theme: config?.theme === "plain" ? "plain" : "ocean",
 });
 
 /** Konfiguracja do zapisu: mapowanie tylko dla pól, które nadal są w formularzu. */
@@ -116,7 +121,7 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
   );
 }
 
-/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS i komunikat po wysłaniu. */
+/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS, wygląd strony i komunikat po wysłaniu. */
 export function FormTriggerFields({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
   const t = useT();
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
@@ -143,6 +148,17 @@ export function FormTriggerFields({ value, onChange }: { value: FormTriggerState
       />}
       {value.channels !== "form" && (
         <InputField label={t("trigger.form.origins")} value={value.origins} onChange={(origins) => set({ origins })} placeholder="https://portal.firma.pl, https://sklep.firma.pl" />
+      )}
+      {value.channels !== "api" && (
+        <Segmented<FormTheme>
+          label={t("trigger.form.theme")}
+          value={value.theme}
+          onChange={(theme) => set({ theme })}
+          options={[
+            { value: "ocean", label: t("trigger.form.theme.ocean") },
+            { value: "plain", label: t("trigger.form.theme.plain") },
+          ]}
+        />
       )}
       {value.channels !== "api" && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>

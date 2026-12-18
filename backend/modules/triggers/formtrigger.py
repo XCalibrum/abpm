@@ -22,6 +22,13 @@ MAX_DONE = 500
 MAX_INTRO = 2000
 #: pod czym usługa jest wystawiona: strona z formularzem, API (REST z opisem OpenAPI) albo oba
 CHANNELS = ("form", "api", "both")
+#: wygląd strony publicznej: morze z ośmiornicą (domyślny) albo zwykła strona
+THEMES = ("ocean", "plain")
+
+
+def theme_of(config: dict[str, Any]) -> str:
+    theme = str(config.get("theme") or "")
+    return theme if theme in THEMES else THEMES[0]
 
 
 def has_page(config: dict[str, Any]) -> bool:
@@ -159,6 +166,7 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
         **_access(config),
         "intro": str(config.get("intro") or "").strip()[:MAX_INTRO],
         "done_message": str(config.get("done_message") or "").strip()[:MAX_DONE],
+        "theme": theme_of(config),
     }
 
 
@@ -170,6 +178,7 @@ def public_view(name: str, config: dict[str, Any]) -> dict[str, Any]:
         "form": config.get("form", {}),
         "done_message": config.get("done_message", ""),
         "login_required": config.get("login_required") is True,
+        "theme": theme_of(config),
     }
 
 

@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import * as Dialog from "@radix-ui/react-dialog";
 import { Hourglass, Sparkles, Undo2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ModalLayer } from "./modalLayer";
+
+const Enabled = createContext(true);
+
+/** Pola wewnątrz nie mają asystenta AI (np. strona publiczna dla osób bez konta, asystent wymaga logowania). */
+export function NoAiAssist({ children }: { children: ReactNode }) {
+  return <Enabled.Provider value={false}>{children}</Enabled.Provider>;
+}
 
 /**
  * Asystent AI pola tekstowego (wyjątek od zasady „bez okien”, AGENT-COMMON §7, D2): ikona w prawym górnym rogu pola
@@ -12,7 +19,15 @@ import { ModalLayer } from "./modalLayer";
  * a ikona to klepsydra. Wynik podmienia tekst pola, „Cofnij” przywraca poprzedni.
  * `format`: `markdown` dla edytora WYSIWYG (ten sam Markdown, który edytor zapisuje), `plain` dla zwykłego pola.
  */
-export function AiAssist({ label, value, format = "plain", inline, className, onApply, children }: { label: string; value: string; format?: "plain" | "markdown"; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }) {
+export function AiAssist(props: AiAssistProps) {
+  const enabled = useContext(Enabled);
+  if (!enabled) return <div className={props.className}>{props.children(false, null)}</div>;
+  return <Assist {...props} />;
+}
+
+interface AiAssistProps { label: string; value: string; format?: "plain" | "markdown"; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }
+
+function Assist({ label, value, format = "plain", inline, className, onApply, children }: AiAssistProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");

@@ -94,10 +94,30 @@ describe("Wyzwalacz Formularz", () => {
     expect(await screen.findByLabelText("Adres formularza")).toHaveValue(`${window.location.origin}/public/form/tok`);
     await user.click(within(group).getByRole("radio", { name: "Imię i nazwisko" }));
     await user.click(screen.getByRole("radio", { name: "Tylko zalogowani" }));
+    await user.click(screen.getByRole("radio", { name: "Zwykły" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { event_name: string; config: { mapping: unknown; login_required: boolean; process_id: string } };
-    expect(body.config).toMatchObject({ process_id: "p1", mapping: { zglaszajacy: "osoba" }, login_required: true });
+    expect(body.config).toMatchObject({ process_id: "p1", mapping: { zglaszajacy: "osoba" }, login_required: true, theme: "plain" });
     expect(body.event_name).toBe("");
+  });
+
+  it("domyślnie ma wygląd „Morze” z logo i stopką, bez asystenta AI, a „Zwykły” go nie pokazuje", async () => {
+    const opis = { key: "opis", label: "Opis", type: "textarea", required: false, help: "", options: [] };
+    const withText = { ...FORM, form: { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...FORM.form.sections[0].fields, opis] }] } };
+    mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
+      "GET /public-forms/tok": () => ({ json: withText }),
+      "GET /public-forms/zwykly": () => ({ json: { ...FORM, theme: "plain" } }),
+    });
+    const { unmount } = renderApp(<App />, { route: "/public/form/tok" });
+    expect(await screen.findByText("Opisz problem.")).toBeInTheDocument();
+    expect(screen.getByTestId("pubform-ocean")).toBeInTheDocument();
+    expect(screen.getByText("Działa na XBPM")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Asystent AI/ })).not.toBeInTheDocument();
+    unmount();
+    renderApp(<App />, { route: "/public/form/zwykly" });
+    expect(await screen.findByText("Opisz problem.")).toBeInTheDocument();
+    expect(screen.queryByTestId("pubform-ocean")).not.toBeInTheDocument();
   });
 });

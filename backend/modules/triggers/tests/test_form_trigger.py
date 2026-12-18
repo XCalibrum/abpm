@@ -22,10 +22,10 @@ FORM = {
 }
 
 
-async def _form(client, pid: str, **config: Any) -> dict:
+async def _form(client, pid: str, name: str = "Zgłoszenia", **config: Any) -> dict:
     cfg = {"form": FORM, "process_id": pid, "mapping": {"klient": "osoba"}, **config}
     r = await client.post(
-        "/api/trigger-services", json={"name": "Zgłoszenia", "kind": "form", "config": cfg}
+        "/api/trigger-services", json={"name": name, "kind": "form", "config": cfg}
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -79,6 +79,15 @@ async def test_unknown_or_disabled_form_is_404(client, container):
     await client.post(f"/api/trigger-services/{created['id']}/stop")
     assert (await client.get(f"/api/public-forms/{token}")).status_code == 404
     assert (await client.post(f"/api/public-forms/{token}", json={"values": {}})).status_code == 404
+
+
+async def test_theme_defaults_to_ocean_and_unknown_falls_back(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    ocean = _token(await _form(client, pid))
+    plain = _token(await _form(client, pid, "Zwykły", theme="plain"))
+    odd = _token(await _form(client, pid, "Dziwny", theme="<script>"))
+    for token, theme in ((ocean, "ocean"), (plain, "plain"), (odd, "ocean")):
+        assert (await client.get(f"/api/public-forms/{token}")).json()["theme"] == theme
 
 
 async def test_form_config_is_validated(client, container):

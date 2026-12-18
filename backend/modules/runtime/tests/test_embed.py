@@ -31,12 +31,7 @@ async def test_embed_calls_openai_compatible_server_in_order(client, container, 
         ]
         return httpx.Response(200, json={"data": data})
 
-    real = httpx.AsyncClient
-
-    def client(*args, **kwargs):
-        return real(*args, transport=httpx.MockTransport(handler), **kwargs)
-
-    monkeypatch.setattr(httpx, "AsyncClient", client)
+    monkeypatch.setattr(container.services.http, "_transport", httpx.MockTransport(handler))
     vectors, model = await container.runs.embed(["pierwszy", "drugi"])
     assert model == "nomic-embed-text"
     assert vectors == [[0.0, 1.0], [1.0, 1.0]]  # kolejność wg index, nie wg odpowiedzi

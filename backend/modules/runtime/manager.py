@@ -25,7 +25,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -619,7 +618,7 @@ class RunManager:
             if not model or not str(await settings.get_value(s, settings.OPENAI_BASE_URL)).strip():
                 return None, ""
             base_url, headers = await self._openai_endpoint(s)
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        async with self.services.http.client(timeout=60.0, allow_local=True) as client:
             r = await client.post(
                 base_url.rstrip("/") + "/embeddings",
                 json={"model": model, "input": texts},
@@ -634,7 +633,11 @@ class RunManager:
 
     async def _api_runtime(self, s: AsyncSession) -> OpenAiRuntime:
         """Lekka pętla ``/chat/completions`` bez narzędzi: tylko ``complete()``."""
-        return OpenAiRuntime(*await self._openai_endpoint(s))
+        # adres serwera modelu ustawia administrator (może być lokalny), metadane chmury zostają zablokowane
+        return OpenAiRuntime(
+            *await self._openai_endpoint(s),
+            transport=self.services.http.transport(allow_local=True, max_seconds=900),
+        )
 
     async def _detect(self, s: AsyncSession, kind: str) -> settings.CliStatus:
         now = time.monotonic()

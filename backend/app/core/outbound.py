@@ -288,6 +288,13 @@ class HttpFactory:
         self.policy = policy or OutboundPolicy()
         self._transport = transport  # testy: MockTransport bez sprawdzania DNS
 
+    def transport(
+        self, *, allow_local: bool = False, max_seconds: float = 120.0
+    ) -> httpx.AsyncBaseTransport:
+        """Sam transport z polityką (dla kodu, który składa własnego klienta, np. strumień modelu AI)."""
+        policy = replace(self.policy, allow_loopback=True) if allow_local else self.policy
+        return self._transport or GuardedTransport(policy, max_seconds=max_seconds)
+
     def client(
         self, *, timeout: float, allow_local: bool = False, verify: ssl.SSLContext | None = None
     ) -> httpx.AsyncClient:

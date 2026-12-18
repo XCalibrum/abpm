@@ -1,6 +1,7 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- API zgodne z OpenAI (pętla agenta, osadzenia, lista modeli) łączy się przez politykę ruchu wychodzącego (`HttpFactory.transport`): adres lokalny wolno, metadane chmury i link-local nie.
 - Przed każdym przebiegiem CLI znikają z katalogu roboczego podłożone `CLAUDE.md`, `CLAUDE.local.md`, `.claude/` i `.github/hooks/` (`remove_planted`), a Claude CLI ma zakaz zapisu tych plików w `--settings`.
 - Wiersz wyjścia CLI dłuższy niż 8 MiB jest pomijany bez trzymania w pamięci (`bounded_lines`), zapisane zdarzenie przebiegu ma najwyżej 64 KiB (długie napisy ucięte, `bounded_event`).
 - Sprzątanie dysku (`app.run_retention`, co 6 godzin na węźle pracy w tle): katalogi przebiegów nieużywane od `run_retention_days` dni (domyślnie 0, czyli bez usuwania, rozmowy i trwające procesy zostają) oraz domy usuniętych agentów po dobie.

@@ -12,6 +12,7 @@ z ``server.execute`` (administrator), ``mcp.manage`` wystarcza do serwerów HTTP
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import queue
 import re
@@ -198,7 +199,7 @@ async def _http_exchange(
     params: dict[str, Any],
     timeout: float,
 ) -> Any:
-    async with http.client(timeout=timeout, allow_local=True) as client:
+    async with http.client(timeout=timeout, allow_local=is_local_url(url)) as client:
         _, init = await _rpc(client, url, "initialize", _init_params(), headers, 1)
         session = init.headers.get("mcp-session-id")
         hdrs = {**headers, "Mcp-Session-Id": session} if session else headers
@@ -419,9 +420,28 @@ STDIO_DENIED = (
 )
 
 
+LOCAL_DENIED = "Serwer MCP pod adresem lokalnym (localhost, 127.0.0.1) dodaje i zmienia tylko administrator."
+
+
 def _ensure_stdio(actor: Principal) -> None:
     if not actor.can(Permission.SERVER_EXECUTE):
         raise Forbidden(STDIO_DENIED)
+
+
+def is_local_url(url: str | None) -> bool:
+    """Adres jawnie lokalny: tylko taki serwer MCP może leżeć na hoście XBPM (inne nazwy przechodzą politykę)."""
+    host = (urlsplit(url or "").hostname or "").lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _ensure_local(actor: Principal, url: str | None) -> None:
+    if is_local_url(url) and not actor.can(Permission.SERVER_EXECUTE):
+        raise Forbidden(LOCAL_DENIED)
 
 
 async def create(
@@ -440,6 +460,8 @@ async def create(
     clean = validate(name=name, transport=transport, command=command, args=args, env=env, url=url)
     if transport == "stdio":
         _ensure_stdio(actor)
+    elif transport == "http":
+        _ensure_local(actor, url)
     if await s.scalar(select(McpServer.id).where(func.lower(McpServer.name) == clean.lower())):
         raise Conflict("mcp.exists", "Serwer MCP o tej nazwie już istnieje.")
     if credential_id and await s.get(Credential, credential_id) is None:
@@ -506,6 +528,8 @@ async def update(
         or env is not None
     ):
         _ensure_stdio(actor)
+    if transport == "http" and (url or "").strip() != (server.url or ""):
+        _ensure_local(actor, url)
     taken = await s.scalar(
         select(McpServer.id).where(
             func.lower(McpServer.name) == clean.lower(), McpServer.id != server_id

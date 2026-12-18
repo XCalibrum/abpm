@@ -18,6 +18,7 @@ from typing import Any
 
 import httpx
 
+from app.core.outbound import OutboundDenied
 from modules.runtime.cli import EventSink, RunOutcome, RunSpec
 from modules.runtime.stream import MAX_TOOL_RESULT_CHARS, RuntimeEvent
 
@@ -118,7 +119,7 @@ class _McpTools:
                     },
                 )
                 tools = (await self._rpc(server, "tools/list")).get("tools", [])
-            except (httpx.HTTPError, ApiError, ValueError):
+            except (httpx.HTTPError, OutboundDenied, ApiError, ValueError):
                 # niedostępny serwer = agent pracuje bez jego narzędzi, przebieg dostaje ostrzeżenie
                 self.unreachable.append(server)
                 continue
@@ -149,7 +150,7 @@ class _McpTools:
             result = await self._rpc(
                 route[0], "tools/call", {"name": route[1], "arguments": arguments}
             )
-        except (httpx.HTTPError, ApiError, ValueError) as exc:
+        except (httpx.HTTPError, OutboundDenied, ApiError, ValueError) as exc:
             return f"Wywołanie narzędzia nie powiodło się: {type(exc).__name__}.", True
         parts = [
             str(c.get("text", ""))
@@ -401,6 +402,9 @@ class OpenAiRuntime:
                     raise ApiError(f"Agent przekroczył limit {MAX_TURNS} kroków narzędziowych.")
             except ApiError as exc:
                 return await self._fail(on_event, str(exc), turns)
+            except OutboundDenied as exc:
+                msg = f"Adres dostawcy modelu jest zablokowany przez politykę ruchu wychodzącego: {exc}"
+                return await self._fail(on_event, msg, turns)
             except httpx.HTTPError as exc:
                 msg = f"Brak połączenia z dostawcą modelu ({type(exc).__name__}). Sprawdź adres API w Ustawieniach."
                 return await self._fail(on_event, msg, turns)

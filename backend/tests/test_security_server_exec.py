@@ -90,3 +90,16 @@ async def test_server_dir_as_knowledge_needs_administrator(client, container, tm
         "/api/knowledge", json={"kind": "dir", "title": "Dokumenty", "value": str(docs)}
     )
     assert r.status_code == 422 and "administrator" in r.text
+
+
+async def test_configurator_cannot_point_mcp_server_at_this_host(client, container):
+    """Serwer MCP pod localhost dawałby dostęp do usług hosta XBPM (polityka ruchu wychodzącego go wpuszcza)."""
+    from modules.mcp_gateway.external import is_local_url
+
+    assert is_local_url("http://127.0.0.1:8110/api") and is_local_url("http://localhost/mcp")
+    assert is_local_url("http://[::1]:9/x") and not is_local_url("https://mcp.example.com/mcp")
+    conf = await _user(client, "konfigurator", ["configurator"])
+    await _as(client, container, conf)
+    local = {"name": "Lokalny", "transport": "http", "url": "http://127.0.0.1:8110/api/mcp"}
+    refused = await client.post("/api/mcp/servers", json=local)
+    assert refused.status_code == 403 and "administrator" in refused.text

@@ -87,7 +87,8 @@ class ModelCatalog:
         try:
             headers = await self.services.credential_headers(credential_id) if credential_id else {}
             async with httpx.AsyncClient(
-                transport=self.transport, timeout=httpx.Timeout(20, connect=10)
+                transport=self.transport or self.services.http.transport(allow_local=True),
+                timeout=httpx.Timeout(20, connect=10),
             ) as client:
                 resp = await client.get(f"{base}/models", headers=headers)
             if resp.status_code in (401, 403):

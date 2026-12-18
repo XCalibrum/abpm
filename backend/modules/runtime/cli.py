@@ -17,6 +17,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -35,6 +36,11 @@ log = logging.getLogger(__name__)
 STDERR_TAIL = 2000
 #: dłuższy wiersz wyjścia CLI (np. wynik narzędzia z ogromnym plikiem) jest pomijany, a nie trzymany w pamięci
 MAX_LINE = 8 * 1024 * 1024
+#: pliki, które CLI czyta z katalogu roboczego jako instrukcje albo haki: XBPM ich nie tworzy, więc podłożone przez
+#: agenta (trwałe wstrzyknięcie poleceń w kolejne przebiegi) znikają przed każdym uruchomieniem
+PLANTED = ("CLAUDE.md", "CLAUDE.local.md", ".claude", ".github/hooks")
+#: zakaz zapisu tych plików narzędziami Claude (``--settings`` działa też pod ``--restricted``)
+PLANTED_DENY = ["Edit(**/CLAUDE.md)", "Edit(**/CLAUDE.local.md)", "Edit(**/.claude/**)"]
 Outcome = Literal["succeeded", "failed", "cancelled", "timeout"]
 EventSink = Callable[[RuntimeEvent], Awaitable[None]]
 
@@ -120,10 +126,9 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
         argv += ["--allowedTools", ",".join(spec.allowed_tools)]
     for directory in spec.add_dirs:
         argv += ["--add-dir", directory]
-    if spec.readonly_dirs:
-        # ``--settings`` działa też pod ``--restricted``, reguła Edit obejmuje wszystkie narzędzia zapisu
-        deny = [f"Edit(/{posix_path(d)}/**)" for d in spec.readonly_dirs]
-        argv += ["--settings", json.dumps({"permissions": {"deny": deny}})]
+    # ``--settings`` działa też pod ``--restricted``, reguła Edit obejmuje wszystkie narzędzia zapisu
+    deny = [*PLANTED_DENY, *(f"Edit(/{posix_path(d)}/**)" for d in spec.readonly_dirs)]
+    argv += ["--settings", json.dumps({"permissions": {"deny": deny}})]
     argv += ["--resume", spec.session_id] if spec.resume else ["--session-id", spec.session_id]
     return argv
 
@@ -171,6 +176,23 @@ def bounded_lines(stream: Any, limit: int = MAX_LINE) -> Iterator[str]:
         while (rest := stream.readline(limit)) and not rest.endswith("\n"):
             pass
         log.warning("Pominięto wiersz wyjścia CLI dłuższy niż %d znaków", limit)
+
+
+def remove_planted(workdir: Path) -> list[str]:
+    """Usuwa z katalogu roboczego instrukcje i haki CLI (``PLANTED``). Zwraca usunięte ścieżki."""
+    removed = []
+    for name in PLANTED:
+        path = workdir / name
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            continue
+        removed.append(name)
+    if removed:
+        log.warning("Usunięto z katalogu przebiegu %s podłożone pliki CLI: %s", workdir, removed)
+    return removed
 
 
 def _spawn(argv: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen[str]:
@@ -231,6 +253,7 @@ class ClaudeCliRuntime:
 
     async def run(self, spec: RunSpec, on_event: EventSink, cancel: asyncio.Event) -> RunOutcome:
         spec.workdir.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(remove_planted, spec.workdir)
         loop = asyncio.get_running_loop()
         lines: asyncio.Queue[str | None] = asyncio.Queue()
         stderr_chunks: list[str] = []

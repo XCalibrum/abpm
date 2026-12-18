@@ -18,12 +18,15 @@ services:
       ABPM_ENV: prod
       ABPM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-abpm}:${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-abpm}
       ABPM_DATA_DIR: /data
-      # api nie ma opublikowanego portu, łączy się z nim tylko nginx, który nadpisuje X-Forwarded-For adresem
-      # klienta. Dzięki temu limity prób i audyt widzą człowieka, a nie kontener frontend.
-      FORWARDED_ALLOW_IPS: "*"
+      # nagłówkom X-Forwarded-For api wierzy tylko od nginx i mostu (stałe adresy w sieciach niżej), które nadpisują
+      # je adresem klienta. Dzięki temu limity prób i audyt widzą człowieka, a nikt inny nie podszyje się pod adres.
+      FORWARDED_ALLOW_IPS: 172.30.0.10,172.31.0.10
       ABPM_CORS_ORIGINS: http://localhost:${ABPM_HTTP_PORT:-8180}
       # logowanie jest w produkcji zawsze włączone
+      # potrzebne tylko przy pierwszym starcie: potem usuń je z .env (hasło zmienia się w aplikacji)
       ABPM_ADMIN_PASSWORD: ${ABPM_ADMIN_PASSWORD:-}
+      # klucz szyfrowania sejfu poza wolumenem danych (kopia wolumenu nie zawiera wtedy klucza), np. sekret Dockera
+      ABPM_SECRET_KEY_FILE: ${ABPM_SECRET_KEY_FILE:-}
       ABPM_BRIDGE_PUBLIC_URL: ${ABPM_BRIDGE_PUBLIC_URL:-}
     volumes: [data:/data]
     networks: [default, bridge]
@@ -35,6 +38,8 @@ services:
   frontend:
     build: ../frontend
     ports: ["${ABPM_BIND_ADDR:-127.0.0.1}:${ABPM_HTTP_PORT:-8180}:8080"]
+    networks:
+      default: { ipv4_address: 172.30.0.10 }
     depends_on:
       api: { condition: service_healthy }
     logging: *logging
@@ -48,7 +53,8 @@ services:
       ABPM_BRIDGE_TARGET: http://api:8000
       ABPM_BRIDGE_FORWARDED_ALLOW_IPS: ${ABPM_BRIDGE_FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports: ["${ABPM_BRIDGE_BIND_ADDR:-127.0.0.1}:${ABPM_BRIDGE_PORT:-8190}:8080"]
-    networks: [bridge]
+    networks:
+      bridge: { ipv4_address: 172.31.0.10 }
     depends_on:
       api: { condition: service_healthy }
     logging: *logging
@@ -69,7 +75,10 @@ services:
     restart: unless-stopped
 
 networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.0.0/24 }] }
   bridge:
+    ipam: { config: [{ subnet: 172.31.0.0/24 }] }
 
 volumes:
   pgdata:

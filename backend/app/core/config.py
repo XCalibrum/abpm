@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # klucz szyfrowania sekretów (AES-GCM); brak = plik ``<data_dir>/secret.key`` tworzony
     # automatycznie przy pierwszym użyciu (w Dockerze leży na wolumenie danych)
     secret_key: SecretStr | None = None
+    # plik klucza poza katalogiem danych (kopia ``var/`` z bazą nie zawiera wtedy klucza), pusty = ``<data_dir>/secret.key``
+    secret_key_file: str = ""
     # poprzednie klucze (tylko odczyt) na czas rotacji: ABPM_SECRET_KEY_PREVIOUS="klucz1,klucz2"
     secret_key_previous: Annotated[list[SecretStr], NoDecode] = []
     # aktualizacja z GitHuba (przycisk w Ustawieniach): repozytorium, gałąź i token (tylko dla repozytorium prywatnego)
@@ -132,7 +134,9 @@ class Settings(BaseSettings):
         """Klucz z konfiguracji albo z pliku klucza (tworzonego przy pierwszym użyciu)."""
         if self.secret_key is not None:
             return self.secret_key.get_secret_value()
-        path = Path(self.data_dir) / KEY_FILE
+        path = (
+            Path(self.secret_key_file) if self.secret_key_file else Path(self.data_dir) / KEY_FILE
+        )
         if path.is_file():
             key = path.read_text(encoding="utf-8").strip()
             if len(key) >= MIN_KEY_LENGTH:

@@ -76,7 +76,7 @@ export function MailCard() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      <Card title={t("mail.server")} icon={Mail} info={t("mail.server.hint")}>
+      <Card title={t("mail.server")} icon={Mail} info={t("mail.server.hint")} collapseKey="mail-server">
         {field("host", t("mail.host"), "smtp.firma.pl")}
         <div className="flex flex-col items-start gap-1">
           <span aria-hidden className="text-sm text-muted">
@@ -103,10 +103,10 @@ export function MailCard() {
           </p>
         )}
       </Card>
-      <Card title={t("mail.agents")} info={t("mail.agents.hint")}>
+      <Card title={t("mail.agents")} info={t("mail.agents.hint")} collapseKey="mail-agents">
         {field("agent_domains", t("mail.agent_domains"), mail.from_address.split("@")[1] || "firma.pl")}
       </Card>
-      <Card title={t("mail.links")}>
+      <Card title={t("mail.links")} collapseKey="mail-links">
         {field("app_url", t("mail.app_url"), window.location.origin)}
         {!mail.can_send_links && <p className="text-xs text-warning">{t("mail.links.missing")}</p>}
         <Switch label={t("mail.self_reset")} checked={mail.self_reset} onChange={(self_reset) => void save({ self_reset })} />

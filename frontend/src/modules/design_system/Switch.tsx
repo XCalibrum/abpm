@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useId } from "react";
 import { cn } from "@/shared/cn";
+import { InfoTip } from "./InfoTip";
 
 /** Przełącznik włącz/wyłącz z etykietą (rola `switch`, obsługa klawiatury jak przycisk). */
 export function Switch({
@@ -10,6 +11,7 @@ export function Switch({
   className,
   disabled = false,
   ariaLabel,
+  info,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
@@ -18,6 +20,8 @@ export function Switch({
   disabled?: boolean;
   /** dostępowa nazwa przycisku (gdy nazwa jest osobnym odnośnikiem obok przełącznika) */
   ariaLabel?: string;
+  /** objaśnienie pod ikoną (i) obok etykiety */
+  info?: string;
 }) {
   const id = useId();
   return (
@@ -45,6 +49,7 @@ export function Switch({
           {label}
         </label>
       )}
+      {info && <InfoTip text={info} label={label} />}
     </span>
   );
 }

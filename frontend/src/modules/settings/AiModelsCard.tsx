@@ -101,7 +101,7 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
   const err = (...keys: string[]) => keys.map((k) => errors[k]).find(Boolean);
 
   return (
-    <Card title={t("settings.ai")} icon={Sparkles}>
+    <Card title={t("settings.ai")} icon={Sparkles} collapseKey="settings-ai">
       <div className="space-y-4">
         <Use id="ai-new-agents" icon={Bot} title={t("settings.ai.new_agents")} hint={t("settings.ai.new_agents.hint")} runtime={agentRuntime} model={agentModel}>
           <Labeled label={t("settings.ai.new_agents.runtime")}>

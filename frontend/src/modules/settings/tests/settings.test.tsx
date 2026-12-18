@@ -152,19 +152,19 @@ describe("Ustawienia", () => {
     await user.click(await screen.findByRole("radio", { name: "Jasny" }));
   });
 
-  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi i System", async () => {
+  it("podmenu: zakładki CLI (z podzakładkami Claude, Copilot, Cursor, API OpenAI), Procesy / Przebiegi i System", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["CLI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
     expect(screen.getByRole("tab", { name: "CLI" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("radio", { name: "Copilot" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cursor" }));
     expect(await screen.findByTestId("cursor-cli-status")).toHaveTextContent("Gotowe · wersja 2026.11.22");
-    await user.click(screen.getByRole("tab", { name: "Ogólne" }));
+    expect(screen.getByRole("radio", { name: "API zgodne z OpenAI" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "System" }));
     expect(await screen.findByRole("region", { name: "Nowi agenci" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
   });
 
   it("System: styl graficzny (morski albo neuronowy) zapisuje się jako ustawienie systemowe", async () => {
@@ -179,7 +179,7 @@ describe("Ustawienia", () => {
 
   it("Modele AI: przy nowych agentach, Asystencie AI i AI poola systemowego widać wykonawcę i model", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
-    renderApp(<App />, { route: "/settings" });
+    renderApp(<App />, { route: "/settings?tab=system" });
     expect(await screen.findByTestId("ai-new-agents-uses")).toHaveTextContent("Claude CLI · sonnet");
     expect(screen.getByTestId("ai-assist-uses")).toHaveTextContent("Claude CLI · haiku");
     expect(screen.getByTestId("ai-process-uses")).toHaveTextContent("Claude CLI · haiku");
@@ -194,7 +194,7 @@ describe("Ustawienia", () => {
       "PUT /settings/agents.default_runtime": (body) => ({ json: { ...ITEMS[1], value: (body as { value: string }).value } }),
     });
     const user = userEvent.setup();
-    renderApp(<App />, { route: "/settings" });
+    renderApp(<App />, { route: "/settings?tab=system" });
     const section = await screen.findByRole("region", { name: "Nowi agenci" });
     await user.click(within(section).getByRole("radio", { name: "Copilot CLI" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toEqual({ method: "PUT", path: "/settings/agents.default_runtime", body: { value: "copilot-cli" } }));
@@ -210,7 +210,7 @@ describe("Ustawienia", () => {
       "PUT /settings/runtime.assist_model": assist("runtime.assist_model"),
     });
     const user = userEvent.setup();
-    renderApp(<App />, { route: "/settings" });
+    renderApp(<App />, { route: "/settings?tab=system" });
     const section = await screen.findByRole("region", { name: "Asystent AI" });
     await user.click(within(section).getByRole("radio", { name: "Copilot CLI" }));
     await waitFor(() =>

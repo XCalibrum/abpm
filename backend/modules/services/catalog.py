@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
+from app.core.redaction import url_secret_params
 from app.core.text import contains
 from modules import audit, files
 from modules.credentials import Credential, CredentialStore
@@ -136,6 +137,18 @@ def _clean_base_url(url: str) -> str:
                 Issue(
                     "services.base_url",
                     "Podaj pełny adres usługi (http:// lub https://).",
+                    "base_url",
+                )
+            ],
+        )
+    if names := url_secret_params(url):
+        raise ValidationFailed(
+            "Popraw adres usługi.",
+            [
+                Issue(
+                    "services.url_secret",
+                    f"Klucz w adresie ({', '.join(names)}) trafiłby do dzienników i eksportu. Zapisz go w "
+                    "Poświadczeniach jako klucz API przekazywany w parametrze adresu.",
                     "base_url",
                 )
             ],

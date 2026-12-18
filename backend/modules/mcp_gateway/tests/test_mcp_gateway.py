@@ -456,3 +456,23 @@ def test_auth_error_names_status_headers_and_challenge() -> None:
     assert "tajne" not in msg and 'Bearer realm="X"' in msg and "brak dostępu" in msg
     assert "wybierz poświadczenie" in external._auth_message(resp, {}, "tools/list")
     assert "ważność" in external._auth_message(resp, {"Authorization": "Bearer t"}, "tools/list")
+
+
+async def test_key_in_mcp_url_is_masked_and_kept_on_save(client, container, remote):
+    """Klucz w parametrze adresu nie wraca do UI ani eksportu, a zapis zamaskowanego adresu go nie gubi."""
+    from modules.mcp_gateway.models import McpServer
+
+    url = "https://mcp.example.com/mcp?api_key=tajne-123&region=eu"
+    made = await client.post(
+        "/api/mcp/servers", json={"name": "Z kluczem", "transport": "http", "url": url}
+    )
+    assert made.status_code == 201, made.text
+    shown = made.json()["url"]
+    assert "tajne" not in shown and "region=eu" in shown
+    saved = await client.put(
+        f"/api/mcp/servers/{made.json()['id']}",
+        json={"name": "Z kluczem 2", "transport": "http", "url": shown},
+    )
+    assert saved.status_code == 200, saved.text
+    async with container.db.sessionmaker() as s:
+        assert (await s.get(McpServer, made.json()["id"])).url == url

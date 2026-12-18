@@ -30,7 +30,7 @@ from app.core.child_env import child_env
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Forbidden, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
-from app.core.redaction import redact
+from app.core.redaction import mask_url, redact
 from app.version import VERSION
 from modules import audit
 from modules.credentials import Credential
@@ -368,7 +368,7 @@ def to_dict(server: McpServer) -> dict[str, Any]:
         "command": server.command,
         "args": server.args,
         "env_names": sorted(server.env_sealed),  # wartości nigdy nie wychodzą z API
-        "url": server.url,
+        "url": mask_url(server.url),  # klucz w parametrze adresu nie wraca do UI
         "credential_id": server.credential_id,
         "folder_id": server.folder_id,
         **access.sharing(server),
@@ -472,7 +472,7 @@ async def create(
             "transport": transport,
             "command": server.command,
             "args": args,
-            "url": server.url,
+            "url": mask_url(server.url),
         },
     )
     return server
@@ -494,6 +494,8 @@ async def update(
     """Zmiana serwera. ``env=None`` zostawia zapisane zmienne (wartości nie wracają do UI)."""
     server = await get(s, server_id)
     args = args or []
+    if url and server.url and url.strip() == mask_url(server.url) != server.url:
+        url = server.url  # adres z UI ma zamaskowany klucz: bez zmiany zostaje zapisany
     clean = validate(
         name=name, transport=transport, command=command, args=args, env=env or {}, url=url
     )
@@ -547,7 +549,7 @@ async def update(
             "transport": transport,
             "command": server.command,
             "args": server.args,
-            "url": server.url,
+            "url": mask_url(server.url),
             "credential": bool(server.credential_id),
             "env_changed": env is not None,
         },
@@ -663,7 +665,7 @@ async def export_spec(s: AsyncSession, server: McpServer) -> dict[str, Any]:
         "command": server.command,
         "args": list(server.args),
         "env_names": sorted(server.env_sealed),
-        "url": server.url,
+        "url": mask_url(server.url),
         "credential_id": server.credential_id,
         "folder": folder.name if folder else None,
     }

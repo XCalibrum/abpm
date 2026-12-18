@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 MASK = "***"
 _SECRET_KEY = re.compile(
@@ -64,6 +65,24 @@ def redact_message(value: Any, limit: int = 300) -> str:
 
 def is_secret_key(key: str) -> bool:
     return bool(_SECRET_KEY.search(key))
+
+
+def url_secret_params(url: str) -> list[str]:
+    """Nazwy parametrów adresu z niepustą wartością o nazwie sekretu (``?api_key=…``, ``?token=…``)."""
+    query = urlsplit(url).query
+    return [k for k, v in parse_qsl(query, keep_blank_values=True) if v and is_secret_key(k)]
+
+
+def mask_url(url: str | None) -> str | None:
+    """Adres z zamaskowanymi wartościami parametrów o nazwach sekretów (do pokazania i eksportu)."""
+    if not url or not url_secret_params(url):
+        return url
+    parts = urlsplit(url)
+    pairs = [
+        (k, MASK if v and is_secret_key(k) else v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+    ]
+    return urlunsplit(parts._replace(query=urlencode(pairs, safe="*")))
 
 
 def redact(value: Any, *, text: bool = False, _depth: int = 0) -> Any:

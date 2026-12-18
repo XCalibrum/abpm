@@ -1,6 +1,7 @@
 # CHANGELOG — A08 mcp_gateway
 
 ## Niewydane
+- Klucz w parametrze adresu serwera HTTP jest maskowany w API, eksporcie i audycie (`mask_url`), zapis zamaskowanego adresu zostawia zapisany klucz.
 - Poświadczenie serwera HTTP podpina tylko jego właściciel, także po zmianie adresu.
 - Serwer stdio dodaje i zmienia (transport, polecenie, argumenty, zmienne) tylko osoba z `server.execute`, także przy imporcie. `mcp.manage` wystarcza do serwerów HTTP.
 

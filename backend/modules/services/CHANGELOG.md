@@ -1,6 +1,7 @@
 # CHANGELOG — A07 services
 
 ## Niewydane
+- Adres usługi z kluczem w parametrze (`?api_key=`, `?token=`) jest odrzucany (`services.url_secret`): klucz zapisuje się w Poświadczeniach jako parametr adresu.
 - Adresy brokerów Kafka i RabbitMQ podlegają `OutboundPolicy` przed połączeniem (`check_broker_targets`).
 - Poświadczenie usługi podpina tylko jego właściciel, także po zmianie adresu środowiska. Operację zapisującą cudzej usługi wywołuje z UI i podpina do skilla tylko właściciel usługi (`may_write`).
 

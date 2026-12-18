@@ -11,12 +11,12 @@ export { glowRgb };
 export function drawNeuroSea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
   const hy = HORIZON_Y * h;
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#050914");
-  bg.addColorStop(HORIZON_Y, "#0a1630");
-  bg.addColorStop(1, "#081a33");
+  bg.addColorStop(0, "#14244a");
+  bg.addColorStop(HORIZON_Y, "#1f3a73");
+  bg.addColorStop(1, "#1a4a7e");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(120,170,255,0.14)";
+  ctx.fillStyle = "rgba(150,195,255,0.22)";
   const step = compact ? 18 : 26;
   for (let x = step / 2; x < w; x += step) for (let y = step / 2; y < h; y += step) ctx.fillRect(x, y, 1.2, 1.2);
   const glow = ctx.createLinearGradient(0, hy - 24, 0, hy + 30);
@@ -30,7 +30,7 @@ export function drawNeuroSea(ctx: CanvasRenderingContext2D, w: number, h: number
   for (let i = 0; i < lines; i += 1) {
     const k = (i + 1) / (lines + 1);
     const y0 = hy + k * (h - hy);
-    ctx.strokeStyle = `rgba(90,150,255,${0.08 + k * 0.16})`;
+    ctx.strokeStyle = `rgba(120,175,255,${0.12 + k * 0.2})`;
     ctx.beginPath();
     for (let x = 0; x <= w; x += 8) {
       const y = y0 + Math.sin(x * 0.012 + time * (0.6 + k) + i) * (2 + k * 5);

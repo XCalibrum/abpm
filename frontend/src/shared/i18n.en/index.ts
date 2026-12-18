@@ -735,6 +735,7 @@ export const EN: Record<string, string> = {
   "settings.login_style": "Sign-in screen look",
   "settings.login_style.sea": "Sea (ships, fish, octopus)",
   "settings.login_style.classic": "Classic (professional card)",
+  "auth.classic.show": "Show characters",
   "auth.classic.by": "by Calibrum",
   "auth.classic.tagline.work": "Agents work.",
   "auth.classic.tagline.decide": "You decide.",

@@ -750,6 +750,7 @@ const PL: Record<string, string> = {
   "settings.login_style": "Wygląd ekranu logowania",
   "settings.login_style.sea": "Morze (statki, rybki, ośmiornica)",
   "settings.login_style.classic": "Klasyczny (profesjonalna karta)",
+  "auth.classic.show": "Pokaż znaki",
   "auth.classic.by": "by Calibrum",
   "auth.classic.tagline.work": "Agenci pracują.",
   "auth.classic.tagline.decide": "Ty decydujesz.",

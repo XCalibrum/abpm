@@ -1,14 +1,33 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Info } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Info, Loader2, Lock, User, type LucideIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, InputField, Segmented } from "@/modules/design_system";
+import { Alert, Segmented } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
 import { NeuralOctopus } from "./NeuralOctopus";
+
+/** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
+function Field({ label, icon: Icon, value, onChange, type = "text", autoComplete }: { label: string; icon: LucideIcon; value: string; onChange: (v: string) => void; type?: "text" | "password"; autoComplete: string }) {
+  const t = useT();
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="lc-field">
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} type={type === "password" && shown ? "text" : type} autoComplete={autoComplete} placeholder=" " required />
+      <label htmlFor={id}>{label}</label>
+      <Icon size={18} aria-hidden className="lc-icon" />
+      {type === "password" && (
+        <button type="button" onClick={() => setShown((v) => !v)} aria-label={t("auth.classic.show")} aria-pressed={shown} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:text-text">
+          {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** Lewy panel: płynące kolory, neuronowa ośmiornica z biegnącymi impulsami i jedno hasło. */
 function Hero() {
@@ -69,10 +88,13 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
     <main className="relative flex min-h-screen bg-bg" data-testid="login-classic">
       <LocaleSwitcher />
       <Hero />
-      <div className="grid w-full place-items-center p-4 lg:w-[34rem] lg:shrink-0 lg:p-10">
-        <form onSubmit={submit} noValidate aria-labelledby={titleId} className="lc-rise w-full max-w-sm space-y-5">
-          <div className="flex items-center gap-3 lg:hidden">
-            <LogoMark size={40} />
+      <div className="relative grid w-full place-items-center overflow-hidden p-4 lg:w-[34rem] lg:shrink-0 lg:p-10">
+        <span aria-hidden className="lc-blob -right-32 top-10 h-72 w-72 bg-accent" style={{ opacity: 0.18 }} />
+        <form onSubmit={submit} noValidate aria-labelledby={titleId} className="lc-rise relative w-full max-w-sm">
+          <span aria-hidden className="lc-glow" />
+          <div className="lc-card space-y-5 p-8">
+          <div className="flex justify-center">
+            <LogoMark size={56} className="drop-shadow-lg" />
           </div>
           <h1 id={titleId} className="sr-only">
             {domain && onDomain ? t("auth.domain_title", { domain }) : t("app.name")}
@@ -92,8 +114,8 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
             />
           )}
           <div className="space-y-3">
-            <InputField label={t(onDomain ? "auth.username" : "auth.username_or_email")} value={username} onChange={setUsername} autoComplete="username" required />
-            <InputField label={t("auth.password")} value={password} onChange={setPassword} type="password" autoComplete="current-password" required />
+            <Field label={t(onDomain ? "auth.username" : "auth.username_or_email")} icon={User} value={username} onChange={setUsername} autoComplete="username" />
+            <Field label={t("auth.password")} icon={Lock} value={password} onChange={setPassword} type="password" autoComplete="current-password" />
           </div>
           {!onDomain && (
             <div className="text-right text-sm">
@@ -120,9 +142,11 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
               {error && <Alert>{error}</Alert>}
             </div>
           )}
-          <Button type="submit" variant="primary" busy={busy} className="w-full py-2.5 text-base">
+          <button type="submit" disabled={busy} aria-busy={busy || undefined} className="lc-go flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold disabled:opacity-70">
             {t("auth.login")}
-          </Button>
+            {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <ArrowRight size={18} aria-hidden className="lc-arrow" />}
+          </button>
+          </div>
         </form>
       </div>
     </main>

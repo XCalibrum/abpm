@@ -315,7 +315,7 @@ export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
   const look = useLook();
   const { resolved } = useTheme();
   if (look !== "neuro") return <SvgOctopus {...props} />;
-  const { color, load, state = "idle", strike, className } = props;
+  const { color, load, state = "idle", strike, accessory = "none", eyes = "normal", className } = props;
   const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
   return (
     <NeuralOctopus
@@ -324,6 +324,8 @@ export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
       energy={energy}
       tone={state === "hit" ? "hit" : "normal"}
       burst={strike?.key ?? 0}
+      accessory={accessory}
+      eyes={eyes}
     />
   );
 }

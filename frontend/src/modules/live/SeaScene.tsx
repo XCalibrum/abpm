@@ -100,7 +100,7 @@ const OctoCell = memo(
       >
         {look === "neuro" ? (
           <div className={dying ? "opacity-60 transition-opacity duration-700" : undefined} style={{ width: octoW * 1.7, height: octoW * 1.7, marginLeft: -octoW * 0.35, marginTop: -octoW * 0.25, marginBottom: -octoW * 0.45 }}>
-            <NeuralOctopus className="h-full w-full" fit={1} oy={0.42} rgb={glowRgb(agentColor(o.avatar))} energy={o.state === "aiming" ? 0.7 : o.state === "hit" ? 0.9 : 0.14} tone={dying ? "dead" : o.state === "hit" ? "hit" : "normal"} burst={o.strike?.key ?? 0} />
+            <NeuralOctopus className="h-full w-full" fit={1} oy={0.42} rgb={glowRgb(agentColor(o.avatar))} energy={o.state === "aiming" ? 0.7 : o.state === "hit" ? 0.9 : 0.14} tone={dying ? "dead" : o.state === "hit" ? "hit" : "normal"} burst={o.strike?.key ?? 0} accessory={tr.accessory} eyes={tr.eyes} />
           </div>
         ) : (
           <div className={dying ? undefined : "sea-octo-bob"} style={{ animationDelay: `${(o.slot % 7) * -0.53}s` }}>

@@ -123,13 +123,115 @@ export interface NeuroState {
   tone?: "normal" | "hit" | "dead";
   /** zmiana wartości wyzwala serię impulsów (np. uderzenie macką) */
   burst?: number;
+  /** dodatek wykonawcy (jak w stylu morskim) */
+  accessory?: NeuroAccessory;
+  /** wygląd oczu wykonawcy */
+  eyes?: NeuroEyes;
+}
+
+export type NeuroAccessory = "none" | "glasses" | "hat" | "headphones" | "bowtie";
+export type NeuroEyes = "normal" | "sleepy" | "star";
+
+/** Dodatek rysowany na siatce (współrzędne w jednostkach sceny, `k` skaluje grubości). */
+function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (u: number) => number, Y: (u: number) => number, s: number, k: number) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (kind === "glasses") {
+    ctx.strokeStyle = "#eceff1";
+    ctx.lineWidth = Math.max(2, 3 * k);
+    for (const dx of [-0.08, 0.08]) {
+      ctx.beginPath();
+      ctx.arc(X(dx), Y(-0.15), 0.06 * s, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(X(-0.02), Y(-0.16));
+    ctx.quadraticCurveTo(X(0), Y(-0.19), X(0.02), Y(-0.16));
+    ctx.moveTo(X(-0.14), Y(-0.17));
+    ctx.lineTo(X(-0.22), Y(-0.2));
+    ctx.moveTo(X(0.14), Y(-0.17));
+    ctx.lineTo(X(0.22), Y(-0.2));
+    ctx.stroke();
+  } else if (kind === "hat") {
+    ctx.save();
+    ctx.translate(X(-0.1), Y(-0.45));
+    ctx.rotate(-0.3);
+    const w = 0.09 * s;
+    const h = 0.24 * s;
+    ctx.fillStyle = "#7e57c2";
+    ctx.strokeStyle = "#d1c4e9";
+    ctx.lineWidth = Math.max(1.5, 2 * k);
+    ctx.beginPath();
+    ctx.moveTo(-w, 0);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd54f";
+    ctx.lineWidth = Math.max(2, 3 * k);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.6, -h * 0.25);
+    ctx.lineTo(w * 0.6, -h * 0.25);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd54f";
+    ctx.beginPath();
+    ctx.arc(0, -h, Math.max(3, 0.02 * s), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } else if (kind === "headphones") {
+    ctx.strokeStyle = "#90a4ae";
+    ctx.lineWidth = Math.max(3, 5 * k);
+    ctx.beginPath();
+    ctx.ellipse(X(0), Y(-0.2), 0.26 * s, 0.32 * s, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#546e7a";
+    ctx.strokeStyle = "#cfd8dc";
+    ctx.lineWidth = Math.max(1.5, 2 * k);
+    for (const dx of [-0.26, 0.26]) {
+      ctx.beginPath();
+      ctx.roundRect(X(dx) - 0.02 * s, Y(-0.2) - 0.055 * s, 0.04 * s, 0.11 * s, 0.02 * s);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (kind === "bowtie") {
+    ctx.fillStyle = "#e53935";
+    ctx.strokeStyle = "#ffcdd2";
+    ctx.lineWidth = Math.max(1.5, 2 * k);
+    ctx.beginPath();
+    ctx.moveTo(X(0), Y(0.01));
+    ctx.lineTo(X(-0.07), Y(-0.03));
+    ctx.lineTo(X(-0.07), Y(0.05));
+    ctx.closePath();
+    ctx.moveTo(X(0), Y(0.01));
+    ctx.lineTo(X(0.07), Y(-0.03));
+    ctx.lineTo(X(0.07), Y(0.05));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#b71c1c";
+    ctx.beginPath();
+    ctx.arc(X(0), Y(0.01), Math.max(2.5, 0.014 * s), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Gwiazdka zamiast źrenicy. */
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
 }
 
 /** Siatka neuronowa w kształcie ośmiornicy. W scenie (`fit` > 1, `oy` ułamek wysokości) kolor i tempo zależą od stanu agenta. */
-export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", burst = 0, fit = 1, oy: oyFrac = 0.42 }: NeuroState & { className?: string; fit?: number; oy?: number }) {
+export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", burst = 0, accessory = "none", eyes = "normal", fit = 1, oy: oyFrac = 0.42 }: NeuroState & { className?: string; fit?: number; oy?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ rgb, energy, tone, burst });
-  live.current = { rgb, energy, tone, burst };
+  const live = useRef({ rgb, energy, tone, burst, accessory, eyes });
+  live.current = { rgb, energy, tone, burst, accessory, eyes };
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext?.("2d");
@@ -229,12 +331,39 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
         ctx.arc(px(n), py(n), r, 0, Math.PI * 2);
         ctx.fill();
         if (n.r > 5) {
-          // oczy: jasne źrenice
-          ctx.fillStyle = `rgba(${palette.text},0.9)`;
-          ctx.beginPath();
-          ctx.arc(px(n) + 1, py(n) + 1, r * 0.4, 0, Math.PI * 2);
-          ctx.fill();
+          const ex = px(n);
+          const ey = py(n);
+          if (cur.eyes === "star") {
+            ctx.fillStyle = `rgba(255,179,0,${mult})`;
+            star(ctx, ex, ey, r * 1.5);
+            ctx.fill();
+          } else {
+            // oczy: jasne źrenice
+            ctx.fillStyle = `rgba(${palette.text},0.9)`;
+            ctx.beginPath();
+            ctx.arc(ex + 1, ey + 1, r * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            if (cur.eyes === "sleepy") {
+              // opuszczona powieka: górna połowa oka zakryta, kreska na środku
+              ctx.fillStyle = `rgba(${accent},1)`;
+              ctx.beginPath();
+              ctx.arc(ex, ey, r * 1.05, Math.PI, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = `rgba(${palette.text},0.95)`;
+              ctx.lineWidth = Math.max(1.5, r * 0.3);
+              ctx.beginPath();
+              ctx.moveTo(ex - r, ey);
+              ctx.lineTo(ex + r, ey);
+              ctx.stroke();
+            }
+          }
         }
+      }
+      if (cur.accessory !== "none") {
+        ctx.save();
+        ctx.globalAlpha = mult;
+        drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, Math.max(0.6, s / 560));
+        ctx.restore();
       }
       if (!calm) frame = requestAnimationFrame(draw);
     };

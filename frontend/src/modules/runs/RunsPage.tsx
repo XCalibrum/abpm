@@ -68,7 +68,7 @@ const FILTER_STATUS: Record<Filter, string> = {
   done: "succeeded",
 };
 /** źródła startu z krótkim opisem na liście (ręczny start i rozmowa bez dopisku) */
-const SOURCE_SHORT = ["event", "schedule", "subprocess", "error", "web_form"];
+const SOURCE_SHORT = ["event", "schedule", "subprocess", "error", "web_form", "app"];
 
 /**
  * Przebiegi procesów jako zwarta lista (może być ich tysiące): filtr statusu, szukanie po nazwie, filtr procesu

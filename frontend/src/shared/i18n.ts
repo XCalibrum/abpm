@@ -14,6 +14,7 @@ import { IMAGES_EN, IMAGES_PL } from "./i18n.images";
 import { SHARING_EN, SHARING_PL } from "./i18n.sharing";
 import { GUIDES_EN, GUIDES_PL } from "./i18n.guides";
 import { GROUPS_EN, GROUPS_PL } from "./i18n.groups";
+import { EXTAPPS_EN, EXTAPPS_PL } from "./i18n.extapps";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -2673,6 +2674,8 @@ Object.assign(PL, GUIDES_PL);
 Object.assign(EN, GUIDES_EN);
 Object.assign(PL, GROUPS_PL);
 Object.assign(EN, GROUPS_EN);
+Object.assign(PL, EXTAPPS_PL);
+Object.assign(EN, EXTAPPS_EN);
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
 

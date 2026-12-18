@@ -9,6 +9,7 @@ import { ConversationsRoute } from "@/modules/chat/ChatHistory";
 import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
 import { PoolFormPage } from "@/modules/process_editor/PoolFormPage";
 import { ProcessEditorPage } from "@/modules/process_editor/ProcessEditorPage";
+import { ProcessChannelsPage } from "@/modules/process_editor/ProcessChannelsPage";
 import { ProcessCreatePage, ProcessesPage } from "@/modules/process_editor/ProcessesPage";
 import { ProcessInputsPage, ProcessPropertiesPage, ProcessStartPage } from "@/modules/process_editor/ProcessFormPages";
 import { LiveDetailPage } from "@/modules/live";
@@ -46,6 +47,7 @@ import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
 import { GuidesPage } from "@/modules/guides/GuidesPage";
+import { ConsentPage } from "@/modules/ext_apps";
 import { MySettingsPage } from "@/modules/shell/MySettingsPage";
 import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
@@ -76,6 +78,7 @@ export function App() {
       <Routes>
         <Route path="public/password" element={<SetPasswordPage />} />
         <Route path="public/form/:token" element={<PublicFormPage />} />
+        <Route path="oauth/authorize" element={<ConsentPage />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="processes" element={<ProcessesPage />} />
@@ -87,6 +90,7 @@ export function App() {
           <Route path="processes/:processId/properties" element={<ProcessPropertiesPage />} />
           <Route path="processes/:processId/start" element={<ProcessStartPage />} />
           <Route path="processes/:processId/inputs" element={<ProcessInputsPage />} />
+          <Route path="processes/:processId/channels" element={<ProcessChannelsPage />} />
           <Route path="processes/:processId/pools/:poolId" element={<PoolFormPage />} />
           <Route path="processes/:processId/steps/:stepId" element={<StepFormPage />} />
           <Route path="processes/:processId/steps/:stepId/form" element={<StepFormBuilderPage />} />

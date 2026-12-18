@@ -1,6 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## Niewydane
+- Ustawienia, System: karta „Aplikacje zewnętrzne” (włączenie API, adres strony zgody, adresy powrotu Outlook, Gmail, Salesforce, CORS, most).
 - Ustawienia, System: karta „Komendy lokalne” i podwidok edycji z próbnym uruchomieniem (tylko `command.manage`, czyli administrator).
 
 ## 0.15.0 (2026-12-14)

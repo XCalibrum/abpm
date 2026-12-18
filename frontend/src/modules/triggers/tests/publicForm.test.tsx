@@ -104,7 +104,7 @@ describe("Wyzwalacz Formularz", () => {
 
   it("domyślnie ma wygląd „Morze” z logo i stopką, bez asystenta AI, a „Zwykły” go nie pokazuje", async () => {
     const opis = { key: "opis", label: "Opis", type: "textarea", required: false, help: "", options: [] };
-    const withText = { ...FORM, form: { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...FORM.form.sections[0].fields, opis] }] } };
+    const withText = { ...FORM, form: { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...(FORM.form.sections[0]?.fields ?? []), opis] }] } };
     mockApi({
       "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
       "GET /public-forms/tok": () => ({ json: withText }),

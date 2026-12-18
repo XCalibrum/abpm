@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
+import { InfoTip } from "./InfoTip";
 import { useEffect, useId, useState } from "react";
 import { cn } from "@/shared/cn";
 
@@ -17,10 +18,13 @@ function TextFieldBase({
   error,
   placeholder,
   className,
+  info,
 }: {
   label: string;
   value: string;
   onCommit: (next: string) => void;
+  /** wyjaśnienie pola w ikonie (i) przy etykiecie */
+  info?: string;
   type?: "text" | "number" | "password";
   rows?: number;
   mono?: boolean;
@@ -46,9 +50,12 @@ function TextFieldBase({
   } as const;
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-sm text-muted">
-        {label}
-      </label>
+      <span className="flex items-center gap-1">
+        <label htmlFor={id} className="text-sm text-muted">
+          {label}
+        </label>
+        {info && <InfoTip text={info} label={label} />}
+      </span>
       {rows > 1 ? (
         <textarea
           {...common}

@@ -1,0 +1,13 @@
+{
+  "id": "F24",
+  "name": "ext_apps",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
+  "provides": [
+    "ConsentPage (/oauth/authorize, ekran zgody OAuth z PKCE, poza AppShell, po zalogowaniu)",
+    "ConnectedAppsCard (Moje ustawienia: połączone aplikacje i odebranie dostępu)"
+  ],
+  "requires": ["design_system", "shell", "A35 (API)"],
+  "tests": "vitest run src/modules/ext_apps"
+}

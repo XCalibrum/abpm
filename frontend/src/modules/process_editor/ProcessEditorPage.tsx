@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow } from "lucide-react";
+import { AppWindow, History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
@@ -54,6 +54,9 @@ export function ProcessEditorPage() {
         <>
           <LinkButton to={`${base}/properties`} variant="ghost" aria-label={t("process.edit")} title={t("process.edit")}>
             <Pencil size={14} aria-hidden />
+          </LinkButton>
+          <LinkButton to={`${base}/channels`} variant="ghost" aria-label={t("process.channels")} title={t("process.channels")}>
+            <AppWindow size={14} aria-hidden />
           </LinkButton>
           <ExportLink kind="process" id={process.id} name={process.name} />
           <Button variant="ghost" aria-label={t("process.delete")} onClick={() => setDeleting(true)}>

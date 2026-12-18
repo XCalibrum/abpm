@@ -38,7 +38,7 @@ import { TRIGGER_ICONS } from "./triggerIcons";
 import { useProcess } from "./useProcess";
 
 /** Podwidok procesu z formularzem zapisującym całą definicję; po zapisie wraca do kanwy. */
-function ProcessForm({
+export function ProcessForm({
   title,
   build,
   children,

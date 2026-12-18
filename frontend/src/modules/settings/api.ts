@@ -54,6 +54,13 @@ export const KEYS = {
   graphicsStyle: "agents.graphics_style",
   assistEffort: "runtime.assist_effort",
   processEffort: "processes.system_effort",
+  extEnabled: "external_api.enabled",
+  extBridge: "external_api.bridge",
+  extWebUrl: "external_api.web_url",
+  extCors: "external_api.cors_origins",
+  extRedirectsOutlook: "external_api.redirects.xbpm-outlook",
+  extRedirectsGmail: "external_api.redirects.xbpm-gmail",
+  extRedirectsSalesforce: "external_api.redirects.xbpm-salesforce",
 } as const;
 
 /** Ustawienia systemowe: wczytanie, zapis jednej wartości, błędy per klucz. */

@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## Niewydane
+- Moje ustawienia: karta „Połączone aplikacje” (`ext_apps`).
+
 ## 0.21.1 (2026-12-17)
 - Menu „Praca”: pozycja „Formularze” nazywa się teraz „Szablony” (EN „Templates”), bo trzyma szablony z danymi do wypełniania zadań. Teksty listy szablonów zmienione tak samo.
 

@@ -115,6 +115,21 @@ export interface Edge {
   when?: Rule | null;
 }
 
+export const CHANNEL_KINDS = ["desktop", "mail", "salesforce"] as const;
+export type ChannelKind = (typeof CHANNEL_KINDS)[number];
+export const MAIL_PARTS = ["subject", "body", "sender", "attachments"] as const;
+export type MailPart = (typeof MAIL_PARTS)[number];
+
+/** Proces dostępny w aplikacji zewnętrznej: gdzie trafia tekst albo części wiadomości i czy wynik wraca od razu. */
+export interface Channel {
+  kind: ChannelKind;
+  input_key: string;
+  mail: Record<MailPart, string>;
+  show_result: boolean;
+}
+
+export const newChannel = (kind: ChannelKind): Channel => ({ kind, input_key: "", mail: { subject: "", body: "", sender: "", attachments: "" }, show_result: false });
+
 export interface ProcessSpec {
   name: string;
   description: string;
@@ -130,6 +145,8 @@ export interface ProcessSpec {
   /** obsługa błędu przebiegu: proces z Ustawień, własny proces albo nic */
   error_handling?: ErrorHandling;
   error_process_id?: string | null;
+  /** „Dostępny w”: aplikacje zewnętrzne, z których można uruchomić proces */
+  channels?: Channel[];
 }
 
 export type ErrorHandling = "default" | "process" | "none";

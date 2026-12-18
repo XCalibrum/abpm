@@ -29,6 +29,8 @@ export default defineConfig({
           });
         },
       },
+      // metadane OAuth dla aplikacji zewnętrznych (RFC 8414): aplikacja zna tylko adres XBPM
+      "/.well-known/oauth-authorization-server": { target: `http://127.0.0.1:${process.env.ABPM_API_PORT ?? 8100}` },
     },
   },
   test: {

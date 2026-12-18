@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## Niewydane
+- Podwidok „Dostępny w aplikacjach” (`/processes/:id/channels`, ikona w nagłówku edytora): pulpit, poczta, Salesforce, parametr na tekst, mapowanie poczty, wynik od razu.
+
 ## 0.46.0 — 2026-12-16
 - Bloczek startowy: rodzaj „Z formularza” z odnośnikiem do nowej usługi wyzwalającej „Formularz”.
 

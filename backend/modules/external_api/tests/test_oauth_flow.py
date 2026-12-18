@@ -333,3 +333,31 @@ async def test_disabled_channel_switch_hides_processes_from_app(client):
 async def test_redirect_for_desktop_is_exact_loopback(client):
     await enable(client)
     assert (await code_for(client, redirect_uri=REDIRECT.replace("53111", "8"))) != ""
+
+
+async def test_token_accepts_client_in_basic_header_and_ignores_secret(client):
+    """Salesforce (Auth Provider) może wysłać klienta w nagłówku Basic, zawsze z jakimś sekretem."""
+    import base64
+
+    from modules.external_api.tests.helpers import code_for
+
+    await enable(client)
+    code = await code_for(client)
+    basic = base64.b64encode(f"{DESKTOP}:dowolny-sekret".encode()).decode()
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": "http://127.0.0.1:53111/callback",
+        "code_verifier": "weryfikator-pkce-" + "x" * 40,
+        "client_secret": "dowolny-sekret",
+    }
+    r = await client.post(
+        "/api/ext/oauth/token", data=data, headers={"Authorization": f"Basic {basic}"}
+    )
+    assert r.status_code == 200, r.text
+    bad = await client.post(
+        "/api/ext/oauth/token",
+        data={"grant_type": "refresh_token", "refresh_token": r.json()["refresh_token"]},
+        headers={"Authorization": "Basic !!!"},
+    )
+    assert bad.status_code == 401 and bad.json() == {"error": "invalid_client"}

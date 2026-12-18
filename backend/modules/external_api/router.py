@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -137,6 +139,19 @@ def _token_error(error: str, status: int = 400) -> JSONResponse:
     )
 
 
+def _basic_client(request: Request) -> str:
+    """Identyfikator klienta z nagłówka Basic (RFC 6749 §2.3.1, np. Auth Provider w Salesforce z opcją wysyłania
+    poświadczeń w nagłówku). Klient jest publiczny, więc dołączony sekret niczego nie zmienia i jest pomijany."""
+    kind, _, value = (request.headers.get("authorization") or "").partition(" ")
+    if kind.lower() != "basic":
+        return ""
+    try:
+        raw = base64.b64decode(value.strip(), validate=True).decode()
+    except (binascii.Error, UnicodeDecodeError):
+        return ""
+    return raw.partition(":")[0][:500]
+
+
 @public.post("/oauth/token")
 async def token(request: Request, s: AsyncSession = Depends(db_session)) -> JSONResponse:
     """Punkt tokenu (RFC 6749 §3.2): ``authorization_code`` z PKCE i ``refresh_token``. Klient publiczny, bez
@@ -144,7 +159,8 @@ async def token(request: Request, s: AsyncSession = Depends(db_session)) -> JSON
     await ensure_enabled(request, s)
     form = await request.form()
     field = {k: str(form.get(k) or "")[:500] for k in form.keys()}
-    client_id, grant = field.get("client_id", ""), field.get("grant_type", "")
+    client_id = field.get("client_id", "") or _basic_client(request)
+    grant = field.get("grant_type", "")
     if not _token_by_ip.allow(_ip(request) or "?") or not _token_by_client.allow(client_id[:60]):
         return _token_error("slow_down", 429)
     if clients.get(client_id) is None:

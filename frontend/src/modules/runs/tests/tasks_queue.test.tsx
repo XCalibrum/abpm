@@ -115,6 +115,19 @@ describe("kolejka zadań", () => {
     expect(await screen.findByText("Pytanie t2")).toBeInTheDocument();
   });
 
+  it("tryb procesu: przebieg czeka na człowieka, a zadania jeszcze nie ma, więc ośmiornica czeka zamiast mówić o kimś innym", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /tasks": () => ({ json: { items: [] } }),
+      "GET /results": () => ({ json: { items: [], unread: 0 } }),
+      "GET /process-runs/r1": () => ({ json: { id: "r1", process_id: "p1", name: "Faktury", status: "waiting_human", current_step: "s2", current_title: "Drugie pytanie", result: null, error: null, tasks: [], steps: [] } }),
+    });
+    renderApp(<App />, { route: "/tasks?run=r1" });
+    expect(await screen.findByText("Teraz: Drugie pytanie")).toBeInTheDocument();
+    expect(screen.getByText("Czekam na kolejne zadanie")).toBeInTheDocument();
+    expect(screen.queryByText("Kolejny krok wykonuje ktoś inny")).toBeNull();
+  });
+
   it("kolejność od najnowszych jest zapamiętana", async () => {
     const user = userEvent.setup();
     const calls = start();

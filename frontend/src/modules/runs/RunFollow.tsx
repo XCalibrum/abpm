@@ -10,6 +10,8 @@ import { OPEN, type RunDetail } from "./runsApi";
 
 /** Co pokazujemy co ile milisekund, gdy człowiek czeka na kolejne zadanie z procesu. */
 export const FOLLOW_POLL_MS = 1500;
+/** Po tylu odczytach przebiegu czekającego na człowieka bez zadania dla nas uznajemy, że krok ma ktoś inny. */
+export const ELSEWHERE_AFTER = 3;
 
 /**
  * Pasek trybu procesu nad zadaniem: którego przebiegu zadania widać i wyjście do wszystkich zadań. Ośmiornica
@@ -37,13 +39,19 @@ export function RunWaiting({ runId, others, onExit }: { runId: string; others: n
   const t = useT();
   const [run, setRun] = useState<RunDetail | null>(null);
   const [failed, setFailed] = useState(false);
+  // ile kolejnych odczytów przebieg czeka na człowieka: tuż po wysłaniu zadania lista zadań jeszcze nie zna nowego
+  const [human, setHuman] = useState(0);
   const finished = !!run && !OPEN.includes(run.status);
   useEffect(() => {
     if (finished) return;
     let live = true;
     const load = () =>
       api<RunDetail>(`/process-runs/${runId}`).then(
-        (r) => live && setRun(r),
+        (r) => {
+          if (!live) return;
+          setRun(r);
+          setHuman((n) => (r.status === "waiting_human" ? n + 1 : 0));
+        },
         () => live && setFailed(true),
       );
     void load();
@@ -55,9 +63,9 @@ export function RunWaiting({ runId, others, onExit }: { runId: string; others: n
   }, [runId, finished]);
 
   if (failed && !run) return <Card><p className="text-sm text-muted">{t("tasks.follow.gone")}</p></Card>;
-  // proces czeka na człowieka, ale nie na nas: krok należy do kogoś innego
-  const elsewhere = run?.status === "waiting_human";
-  const mood: OctoMood = !run || run.status === "running" ? "busy" : run.status === "succeeded" ? "happy" : run.status === "failed" ? "oops" : "look-down";
+  // proces czeka na człowieka, a naszego zadania nie ma przez kilka odczytów: krok należy do kogoś innego
+  const elsewhere = run?.status === "waiting_human" && human >= ELSEWHERE_AFTER;
+  const mood: OctoMood = !run || run.status === "running" || (run.status === "waiting_human" && !elsewhere) ? "busy" : run.status === "succeeded" ? "happy" : run.status === "failed" ? "oops" : "look-down";
   const head = !run
     ? t("tasks.follow.loading")
     : run.status === "succeeded"

@@ -7,7 +7,7 @@ from __future__ import annotations
 import hmac
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select, text
 
 from app.about import about
@@ -15,15 +15,15 @@ from app.core.errors import DomainError
 from app.deps import get_container
 from app.version import VERSION
 from modules.identity import sessions
-from modules.identity.deps import session_token
+from modules.identity.deps import current_user, session_token
 from modules.runtime import ACTIVE, AgentRun
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/about")
+@router.get("/about", dependencies=[Depends(current_user)])
 async def about_app() -> dict[str, Any]:
-    """Wersja i licencja, bez danych instalacji."""
+    """Wersja i licencja, bez danych instalacji (tylko po zalogowaniu: wersja ułatwia dobór podatności)."""
     return about()
 
 

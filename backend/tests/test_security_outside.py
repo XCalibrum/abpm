@@ -137,6 +137,7 @@ async def test_health_details_only_for_signed_in_local_or_supervisor(client, con
     async with remote:
         anonymous = (await remote.get("/api/health")).json()
         assert anonymous == {"status": "ok"}
+        assert (await remote.get("/api/about")).status_code == 401
         container.settings.node_token = SecretStr("token-nadzorcy-1234")
         node = await remote.get("/api/health", headers={"X-Node-Token": "token-nadzorcy-1234"})
         assert "active_runs" in node.json()

@@ -1,6 +1,7 @@
 # Changelog: objects (A22)
 
 ## Niewydane
+- Kontekst szyfrowania pól poufnych zawiera id rekordu (zaszyfrowanej wartości nie da się przenieść do innego rekordu w bazie), starszy zapis nadal się otwiera. `reseal_confidential` przepisuje wszystkie rekordy (rotacja klucza).
 - Eksport CSV chroni przed formułami także po spacjach, tabulatorze i końcu wiersza oraz w nagłówkach.
 
 ## 0.22.0 — 2026-12-15

@@ -11,7 +11,7 @@ from modules.objects.models import (
     ObjectRelatedList,
 )
 from modules.objects.portable import export_object, import_object
-from modules.objects.records import Filter
+from modules.objects.records import Filter, reseal_confidential
 from modules.objects.related import RelatedListSpec
 from modules.objects.service import (
     create,
@@ -57,6 +57,7 @@ __all__ = [
     "publish",
     "records",
     "related",
+    "reseal_confidential",
     "search",
     "summary",
     "to_dict",

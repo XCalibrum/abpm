@@ -16,11 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import crypto
-from modules.credentials.models import Credential
-from modules.identity.models import IdentityProvider
-from modules.mcp_gateway.models import McpServer
-from modules.objects.models import ObjectRecord
-from modules.triggers.models import OAuthKey, TriggerService
+from modules import objects
+from modules.credentials import Credential
+from modules.identity import IdentityProvider
+from modules.mcp_gateway import McpServer
+from modules.triggers import OAuthKey, TriggerService
 
 BATCH = 500
 
@@ -33,12 +33,6 @@ def _raw(text: str | None, context: str) -> str | None:
     return (
         crypto.rotate(wrapped, context)[crypto.SEALED] if crypto.needs_rotation(wrapped) else text
     )
-
-
-def _sealed_map(values: dict[str, Any], context: Callable[[str], str]) -> dict[str, Any]:
-    return {
-        k: crypto.rotate(v, context(k)) if crypto.is_sealed(v) else v for k, v in values.items()
-    }
 
 
 async def _each(s: AsyncSession, model: Any, change: Callable[[Any], bool]) -> int:
@@ -78,14 +72,6 @@ def _mcp(row: McpServer) -> bool:
     return True
 
 
-def _record(row: ObjectRecord) -> bool:
-    new = _sealed_map(row.data or {}, lambda k: f"object:{row.object_id}:{k}")
-    if new == row.data:
-        return False
-    row.data = new
-    return True
-
-
 def _oauth_key(row: OAuthKey) -> bool:
     new = _raw(row.private_sealed, f"oauth-key:{row.kid}")
     if new == row.private_sealed:
@@ -109,7 +95,6 @@ async def rotate_all(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str
         ("credentials", Credential, _credential),
         ("identity_providers", IdentityProvider, _provider),
         ("mcp_servers", McpServer, _mcp),
-        ("object_records", ObjectRecord, _record),
         ("oauth_keys", OAuthKey, _oauth_key),
         ("trigger_services", TriggerService, _trigger),
     ]
@@ -117,6 +102,7 @@ async def rotate_all(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str
     async with sessionmaker() as s:
         for name, model, change in steps:
             out[name] = await _each(s, model, change)
+        out["object_records"] = await objects.reseal_confidential(s)
     return out
 
 

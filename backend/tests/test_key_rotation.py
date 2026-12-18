@@ -35,3 +35,32 @@ def test_key_file_can_live_outside_data_dir(tmp_path: Path):
     key = settings.resolved_secret_key()
     assert key_file.read_text(encoding="utf-8") == key
     assert not (tmp_path / "dane" / "secret.key").exists()
+
+
+async def test_rotation_reseals_confidential_object_fields(client, container):
+    import json as _json
+
+    from sqlalchemy import text
+
+    crypto.configure(OLD)
+    fields = [
+        {"label": "Nazwa", "type": "text"},
+        {"label": "PESEL", "type": "text", "confidential": True},
+    ]
+    oid = (await client.post("/api/objects", json={"name": "Osoba", "fields": fields})).json()["id"]
+    await client.post(f"/api/objects/{oid}/publish", json={})
+    rid = (
+        await client.post(
+            f"/api/objects/{oid}/records", json={"data": {"nazwa": "A", "pesel": "123"}}
+        )
+    ).json()["id"]
+    crypto.configure(NEW, [OLD])
+    assert (await key_rotation.rotate_all(container.db.sessionmaker))["object_records"] == 1
+    crypto.configure(NEW)
+    async with container.db.sessionmaker() as s:
+        raw = (
+            await s.execute(text("SELECT data FROM object_records WHERE id = :i"), {"i": rid})
+        ).scalar()
+    sealed = (_json.loads(raw) if isinstance(raw, str) else raw)["pesel"]
+    assert not crypto.needs_rotation(sealed)
+    assert (await client.get(f"/api/objects/{oid}/records/{rid}")).json()["data"]["pesel"] == "123"

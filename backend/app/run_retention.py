@@ -19,10 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.db import utcnow
-from modules.agents.models import Agent
-from modules.chat.models import Conversation
-from modules.engine.models import ProcessRun
-from modules.runtime.models import AgentRun
+from modules.agents import Agent
+from modules.chat import Conversation
+from modules.engine import ProcessRun
+from modules.runtime import AgentRun
 
 log = logging.getLogger(__name__)
 

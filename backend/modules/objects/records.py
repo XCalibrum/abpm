@@ -17,6 +17,7 @@ from app.core.db import utcnow
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import audit, files, forms
+from modules.identity import new_id
 from modules.objects import indexing
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
@@ -67,29 +68,42 @@ def to_form(obj: ObjectDef) -> forms.Form:
     )
 
 
-def _context(object_id: str, key: str) -> str:
-    return f"object:{object_id}:{key}"
+def _context(object_id: str, key: str, record_id: str | None = None) -> str:
+    """Kontekst szyfrowania pola: z id rekordu wartości nie da się przenieść do innego rekordu w bazie. Bez id to
+    zapis sprzed tej zmiany (odczyt go rozumie, ``reseal_records`` przepisuje na nowy)."""
+    return f"object:{object_id}:{record_id}:{key}" if record_id else f"object:{object_id}:{key}"
+
+
+def _unseal(object_id: str, key: str, value: Any, record_id: str | None) -> Any:
+    if record_id:
+        try:
+            return crypto.unseal(value, _context(object_id, key, record_id))
+        except ValueError:
+            pass  # zapis bez id rekordu
+    return crypto.unseal(value, _context(object_id, key))
 
 
 def confidential_keys(obj: ObjectDef) -> set[str]:
     return {f["key"] for f in obj.fields or [] if f.get("confidential")}
 
 
-def seal_values(obj: ObjectDef, data: dict[str, Any]) -> dict[str, Any]:
+def seal_values(obj: ObjectDef, data: dict[str, Any], record_id: str) -> dict[str, Any]:
     """Dane do zapisu w bazie: wartości pól poufnych zaszyfrowane (puste zostają puste)."""
     keys = confidential_keys(obj)
     return {
-        k: crypto.seal(v, _context(obj.id, k))
+        k: crypto.seal(v, _context(obj.id, k, record_id))
         if k in keys and v not in (None, "") and not crypto.is_sealed(v)
         else v
         for k, v in data.items()
     }
 
 
-def open_values(object_id: str, data: dict[str, Any] | None) -> dict[str, Any]:
+def open_values(
+    object_id: str, data: dict[str, Any] | None, record_id: str | None = None
+) -> dict[str, Any]:
     """Dane rekordu z odszyfrowanymi wartościami (każda zaszyfrowana wartość, także pola, które przestało być poufne)."""
     return {
-        k: crypto.unseal(v, _context(object_id, k)) if crypto.is_sealed(v) else v
+        k: _unseal(object_id, k, v, record_id) if crypto.is_sealed(v) else v
         for k, v in (data or {}).items()
     }
 
@@ -98,7 +112,9 @@ async def _persist(
     s: AsyncSession, obj: ObjectDef, rec: ObjectRecord, plain: dict[str, Any]
 ) -> None:
     """Zapis do bazy z szyfrowaniem pól poufnych. W pamięci zostaje tekst jawny (bez ponownego zapisu)."""
-    rec.data = seal_values(obj, plain)
+    if not rec.id:
+        rec.id = new_id()
+    rec.data = seal_values(obj, plain, rec.id)
     # w pamięci rekord trzyma tekst jawny, więc bez tego zmiana szyfrowania mogłaby nie trafić do bazy
     flag_modified(rec, "data")
     await s.flush()
@@ -109,7 +125,7 @@ async def _persist(
 def _opened_on_load(rec: ObjectRecord, _context_: Any) -> None:
     """Każdy odczyt rekordu z bazy dostaje odszyfrowane dane (lista, strony, silnik, eksport)."""
     if any(crypto.is_sealed(v) for v in (rec.data or {}).values()):
-        set_committed_value(rec, "data", open_values(rec.object_id, rec.data))
+        set_committed_value(rec, "data", open_values(rec.object_id, rec.data, rec.id))
 
 
 @event.listens_for(ObjectRecord, "refresh")
@@ -132,8 +148,19 @@ async def reseal_records(s: AsyncSession, obj: ObjectDef) -> int:
     """Po zmianie pól poufnych: każdy rekord zapisany na nowo (szyfrowanie albo odszyfrowanie). Liczba rekordów."""
     rows = list(await s.scalars(select(ObjectRecord).where(ObjectRecord.object_id == obj.id)))
     for rec in rows:
-        await _persist(s, obj, rec, open_values(rec.object_id, rec.data))
+        await _persist(s, obj, rec, open_values(rec.object_id, rec.data, rec.id))
     return len(rows)
+
+
+async def reseal_confidential(s: AsyncSession) -> int:
+    """Rekordy wszystkich obiektów z polami poufnymi zapisane na nowo (bieżący klucz, kontekst z id rekordu),
+    porcja na obiekt. Liczba rekordów. Używa tego rotacja klucza."""
+    changed = 0
+    for obj in list(await s.scalars(select(ObjectDef))):
+        if confidential_keys(obj):
+            changed += await reseal_records(s, obj)
+            await s.commit()
+    return changed
 
 
 def record_dict(rec: ObjectRecord) -> dict[str, Any]:
@@ -141,7 +168,7 @@ def record_dict(rec: ObjectRecord) -> dict[str, Any]:
         "id": rec.id,
         "object_id": rec.object_id,
         "def_version": rec.def_version,
-        "data": open_values(rec.object_id, rec.data),
+        "data": open_values(rec.object_id, rec.data, rec.id),
         "created_by": rec.created_by,
         "created_at": rec.created_at.isoformat(),
         "updated_at": rec.updated_at.isoformat(),

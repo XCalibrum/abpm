@@ -37,7 +37,7 @@ CREATE = {
     "/api/mcp/servers": {
         "name": "Serwer Oli",
         "transport": "http",
-        "url": "https://127.0.0.1:9/mcp",
+        "url": "https://mcp.example.com/mcp",
     },
     "/api/trigger-services": {"name": "Hak Oli", "kind": "webhook", "event_name": "faktura"},
 }

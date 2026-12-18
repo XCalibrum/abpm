@@ -108,3 +108,24 @@ async def test_agent_sees_mask_instead_of_confidential_value(client, container):
         rows, _ = await objects.records.query_records(s, obj)
         assert rows[0].data["pesel"] == "90010112345"  # odczyt dla uprawnionego
         assert objects.records.masked(obj, rows[0].data)["pesel"] == "[POUFNE]"
+
+
+async def test_sealed_value_is_bound_to_its_record_and_legacy_values_still_open(client, container):
+    """Kontekst szyfrowania ma id rekordu: zaszyfrowanej wartości nie da się przenieść do innego rekordu w bazie.
+    Wartość zapisana starszym kontekstem (bez id) nadal się otwiera."""
+    from app.core import crypto
+    from modules.objects.records import open_values
+
+    oid = await _object(client, FIELDS)
+    ids = []
+    for name, pesel in (("Ala", "11111111111"), ("Ola", "22222222222")):
+        r = await client.post(
+            f"/api/objects/{oid}/records", json={"data": {"nazwa": name, "pesel": pesel}}
+        )
+        ids.append(r.json()["id"])
+    sealed = json.loads(await _raw(container, ids[0]))["pesel"]
+    assert open_values(oid, {"pesel": sealed}, ids[0]) == {"pesel": "11111111111"}
+    with pytest.raises(ValueError):
+        open_values(oid, {"pesel": sealed}, ids[1])
+    legacy = crypto.seal("33333333333", f"object:{oid}:pesel")
+    assert open_values(oid, {"pesel": legacy}, ids[1]) == {"pesel": "33333333333"}

@@ -141,3 +141,37 @@ async def test_health_details_only_for_signed_in_local_or_supervisor(client, con
         node = await remote.get("/api/health", headers={"X-Node-Token": "token-nadzorcy-1234"})
         assert "active_runs" in node.json()
     assert "version" in (await client.get("/api/health")).json()  # ten sam komputer
+
+
+async def test_session_expires_after_idle_time_and_moves_with_use(client, container):
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.core.db import utcnow
+    from modules.identity.models import AuthSession
+
+    async with container.db.sessionmaker() as s:
+        user = await identity_service.create_user(s, "ola", "ola", ["executor"])
+        await sessions.set_password(s, user, PASSWORD)
+        await s.commit()
+    container.settings.auth_enabled = True
+    container.settings.session_idle_minutes = 30
+    body = {"username": "ola", "password": PASSWORD, "bearer": True}
+    token = (await client.post("/api/auth/login", json=body)).json()["token"]
+    client.cookies.clear()
+    headers = {"Authorization": f"Bearer {token}"}
+
+    async def set_expiry(delta: timedelta) -> None:
+        async with container.db.sessionmaker() as s:
+            row = await s.scalar(select(AuthSession))
+            row.expires_at = utcnow() + delta
+            await s.commit()
+
+    await set_expiry(timedelta(minutes=5))  # użycie przesuwa koniec o kolejne 30 minut
+    assert (await client.get("/api/me", headers=headers)).status_code == 200
+    async with container.db.sessionmaker() as s:
+        row = await s.scalar(select(AuthSession))
+        assert row.expires_at > utcnow() + timedelta(minutes=25)
+    await set_expiry(timedelta(seconds=-1))  # bezczynność przekroczona
+    assert (await client.get("/api/me", headers=headers)).status_code == 401

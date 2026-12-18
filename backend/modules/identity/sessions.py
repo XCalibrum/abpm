@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -18,6 +18,8 @@ from modules.identity import security, service
 from modules.identity.models import AuthSession, PasswordToken, User
 
 BAD_LOGIN = "Nieprawidłowy login lub hasło."
+#: przesunięcie końca sesji zapisujemy dopiero, gdy urosło o tyle sekund (nie przy każdym żądaniu)
+IDLE_WRITE_SECONDS = 60
 #: plik z losowym hasłem konta ``admin`` po pierwszym uruchomieniu (``app.first_admin``)
 INITIAL_ADMIN_FILE = "initial-admin-password.txt"
 
@@ -79,7 +81,7 @@ async def start_session(
         AuthSession(
             token_digest=_digest(settings, token),
             user_id=user.id,
-            expires_at=utcnow() + timedelta(hours=settings.session_hours),
+            expires_at=_next_expiry(settings, utcnow(), utcnow()),
             domain=domain,
         )
     )
@@ -87,12 +89,27 @@ async def start_session(
     return token
 
 
+def _next_expiry(settings: Settings, created: datetime, now: datetime) -> datetime:
+    """Koniec sesji: po bezczynności (``session_idle_minutes``), najpóźniej ``session_hours`` od logowania."""
+    hard = created + timedelta(hours=settings.session_hours)
+    if settings.session_idle_minutes <= 0:
+        return hard
+    return min(hard, now + timedelta(minutes=settings.session_idle_minutes))
+
+
 async def authenticate(s: AsyncSession, settings: Settings, token: str | None) -> service.Principal:
     if not token:
         raise AuthRequired()
     row = await s.get(AuthSession, _digest(settings, token))
-    if row is None or row.expires_at <= utcnow():
+    now = utcnow()
+    if row is None or row.expires_at <= now:
         raise AuthRequired("Sesja wygasła. Zaloguj się ponownie.")
+    later = _next_expiry(settings, row.created_at, now)
+    if (
+        later - row.expires_at
+    ).total_seconds() > IDLE_WRITE_SECONDS:  # zapis najwyżej raz na minutę
+        row.expires_at = later
+        await s.commit()
     user = await s.get(User, row.user_id)
     if user is None or not user.is_active:
         raise AuthRequired("Konto jest nieaktywne.")

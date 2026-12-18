@@ -9,7 +9,7 @@ import { useT } from "@/shared/i18n";
 /** Opcje webhooka, których wymagają dostawcy zdarzeń. Puste pole = opcja wyłączona. */
 export interface WebhookConfig {
   verify?: { challenge_param?: string; token_param?: string; token?: string };
-  signature?: { header?: string; prefix?: string; algorithm?: string; encoding?: string; credential_id?: string };
+  signature?: { header?: string; prefix?: string; algorithm?: string; encoding?: string; credential_id?: string; timestamp_header?: string; timestamp_format?: string };
   response_status?: number;
   split?: string;
   dedupe?: string;
@@ -24,6 +24,8 @@ export interface WebhookState {
   algorithm: string;
   encoding: string;
   credential_id: string;
+  timestamp_header: string;
+  timestamp_format: string;
   status: string;
   split: string;
   dedupe: string;
@@ -39,6 +41,8 @@ export function webhookState(cfg: WebhookConfig = {}): WebhookState {
     algorithm: cfg.signature?.algorithm ?? "sha256",
     encoding: cfg.signature?.encoding ?? "hex",
     credential_id: cfg.signature?.credential_id ?? "",
+    timestamp_header: cfg.signature?.timestamp_header ?? "",
+    timestamp_format: cfg.signature?.timestamp_format ?? "dot",
     status: String(cfg.response_status ?? 202),
     split: cfg.split ?? "",
     dedupe: cfg.dedupe ?? "",
@@ -48,7 +52,7 @@ export function webhookState(cfg: WebhookConfig = {}): WebhookState {
 /** Do zapisu idą tylko włączone opcje. */
 export function webhookConfig(s: WebhookState): WebhookConfig {
   const verify = { challenge_param: s.challenge_param.trim(), token_param: s.token_param.trim(), token: s.token.trim() };
-  const signature = { header: s.header.trim(), prefix: s.prefix.trim(), algorithm: s.algorithm, encoding: s.encoding, credential_id: s.credential_id };
+  const signature = { header: s.header.trim(), prefix: s.prefix.trim(), algorithm: s.algorithm, encoding: s.encoding, credential_id: s.credential_id, ...(s.timestamp_header.trim() ? { timestamp_header: s.timestamp_header.trim(), timestamp_format: s.timestamp_format } : {}) };
   return {
     ...(verify.challenge_param || verify.token_param || verify.token ? { verify } : {}),
     ...(signature.header || signature.credential_id ? { signature } : {}),
@@ -98,7 +102,7 @@ export function WebhookOptions({ value, onChange, error }: { value: WebhookState
   };
   const toggleSignature = (on: boolean) => {
     setSignatureOn(on);
-    if (!on) set({ header: "", prefix: "", algorithm: "sha256", encoding: "hex", credential_id: "" });
+    if (!on) set({ header: "", prefix: "", algorithm: "sha256", encoding: "hex", credential_id: "", timestamp_header: "", timestamp_format: "dot" });
   };
   return (
     <details className="rounded-md border border-border" open={open || used} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -139,6 +143,11 @@ export function WebhookOptions({ value, onChange, error }: { value: WebhookState
               <div className="flex flex-wrap gap-3">
                 <Segmented<string> label={t("trigger.webhook.algorithm")} value={value.algorithm} onChange={(v) => set({ algorithm: v })} options={[{ value: "sha256", label: "SHA-256" }, { value: "sha1", label: "SHA-1" }, { value: "sha512", label: "SHA-512" }]} />
                 <Segmented<string> label={t("trigger.webhook.encoding")} value={value.encoding} onChange={(v) => set({ encoding: v })} options={[{ value: "hex", label: "hex" }, { value: "base64", label: "base64" }]} />
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <InputField label={t("trigger.webhook.timestamp_header")} value={value.timestamp_header} onChange={(v) => set({ timestamp_header: v })} placeholder="X-Slack-Request-Timestamp" />
+                {value.timestamp_header.trim() && <p className="w-full text-xs text-muted">{t("trigger.webhook.timestamp_hint")}</p>}
+                {value.timestamp_header.trim() && <Segmented<string> label={t("trigger.webhook.timestamp_format")} value={value.timestamp_format} onChange={(v) => set({ timestamp_format: v })} options={[{ value: "dot", label: "{czas}.{treść}" }, { value: "slack", label: "v0:{czas}:{treść}" }]} />}
               </div>
               <CredentialPicker label={t("trigger.webhook.secret")} value={value.credential_id || null} creds={creds} onChange={(id) => set({ credential_id: id ?? "" })} error={error ?? missingSecret} />
             </>

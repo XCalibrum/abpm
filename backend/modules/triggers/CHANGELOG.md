@@ -1,6 +1,7 @@
 # CHANGELOG — A19 triggers
 
 ## Niewydane
+- Podpis webhooka z czasem (`signature.timestamp_header`, `timestamp_format` `dot` albo `slack`): HMAC obejmuje czas z nagłówka, żądanie spoza 5 minut odpada, więc nagranego żądania nie da się powtórzyć. Usługa po tokenie szukana w SQL, bez wczytywania wszystkich usług.
 - `sign_jwt` i `verify_jwt` (klucze ES256 XBPM dla innych odbiorców, np. API zewnętrzne z `aud` = `xbpm-ext`) oraz `AuthRejected` w publicznym API.
 - Konsumenci Kafki i RabbitMQ oraz test połączenia sprawdzają adres brokera według `OutboundPolicy`.
 - Formularz publiczny: wygląd strony `config.theme`, `ocean` (domyślny: morze, nagłówek z logo XBPM, ośmiornica w rogu, stopka „Działa na XBPM”) albo `plain`. Na stronie publicznej pola tekstowe nie mają asystenta AI (wymaga logowania).

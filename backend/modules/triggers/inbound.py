@@ -8,12 +8,17 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import time
 from typing import Any
 
 from app.core.errors import DomainError
 
 ALGORITHMS = ("sha256", "sha1", "sha512")
 ENCODINGS = ("hex", "base64")
+#: co obejmuje podpis przy nagłówku czasu: ``{czas}.{treść}`` albo jak Slack ``v0:{czas}:{treść}``
+TIMESTAMP_FORMATS = ("dot", "slack")
+#: podpisane żądanie starsze (albo nowsze) o tyle sekund jest odrzucane: nagranego żądania nie da się powtórzyć
+TIMESTAMP_TOLERANCE = 300
 STATUSES = (200, 202, 204)
 DEFAULT_STATUS = 202
 #: tyle elementów najwyżej ma jedna paczka po rozbiciu
@@ -59,13 +64,19 @@ def _signature(raw: Any) -> dict[str, str] | None:
     encoding = _text(raw, "encoding") or "hex"
     if algorithm not in ALGORITHMS or encoding not in ENCODINGS:
         raise _fail("Nieznany algorytm albo zapis podpisu.")
-    return {
+    out = {
         "header": header,
         "prefix": _text(raw, "prefix", 40),
         "algorithm": algorithm,
         "encoding": encoding,
         "credential_id": credential_id,
     }
+    if timestamp_header := _text(raw, "timestamp_header"):
+        timestamp_format = _text(raw, "timestamp_format") or "dot"
+        if timestamp_format not in TIMESTAMP_FORMATS:
+            raise _fail("Nieznany zapis podpisu z czasem.")
+        out |= {"timestamp_header": timestamp_header, "timestamp_format": timestamp_format}
+    return out
 
 
 def clean(config: dict[str, Any]) -> dict[str, Any]:
@@ -86,11 +97,25 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def signature_ok(signature: dict[str, str], secret: str, body: bytes, header: str) -> bool:
-    """Czy nagłówek niesie HMAC treści żądania policzony sekretem (porównanie w stałym czasie)."""
+def signature_ok(
+    signature: dict[str, str],
+    secret: str,
+    body: bytes,
+    header: str,
+    timestamp: str = "",
+    now: float | None = None,
+) -> bool:
+    """Czy nagłówek niesie HMAC treści żądania policzony sekretem (porównanie w stałym czasie). Z
+    ``timestamp_header`` podpis obejmuje też czas z nagłówka, a żądanie spoza okna ``TIMESTAMP_TOLERANCE`` odpada."""
     prefix = signature.get("prefix", "")
     if not secret or not header.startswith(prefix):
         return False
+    if signature.get("timestamp_header"):
+        stamp = timestamp.strip()
+        if not stamp.isdigit() or abs((now or time.time()) - int(stamp)) > TIMESTAMP_TOLERANCE:
+            return False
+        lead = f"v0:{stamp}:" if signature.get("timestamp_format") == "slack" else f"{stamp}."
+        body = lead.encode() + body
     given = header[len(prefix) :].strip()
     digest = hmac.new(secret.encode(), body, getattr(hashlib, signature["algorithm"])).digest()
     if signature["encoding"] == "base64":

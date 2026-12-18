@@ -665,7 +665,8 @@ async def _check_signature(request: Request, svc: TriggerService, body: bytes) -
     credential = await store.resolve(signature["credential_id"])
     secret = credential.secret.get("value") or credential.secret.get("token") or ""
     header = request.headers.get(signature["header"], "")
-    if not inbound.signature_ok(signature, secret, body, header):
+    stamp = request.headers.get(signature.get("timestamp_header") or "x-abpm-none", "")
+    if not inbound.signature_ok(signature, secret, body, header, stamp):
         log.warning("Webhook %s odrzucony: zły podpis", svc.id)
         raise DomainError("triggers.unauthorized", "Brak autoryzacji.", status_code=401)
 

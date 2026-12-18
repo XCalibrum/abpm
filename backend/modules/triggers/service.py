@@ -815,9 +815,15 @@ async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict
 async def find_by_token(
     s: AsyncSession, token: str, kind: str = "webhook"
 ) -> TriggerService | None:
+    """Usługa po skrócie tokenu wprost w SQL (bez wczytywania wszystkich usług). Skrót losowego tokenu niczego nie
+    zdradza przy porównaniu w bazie, a ostateczne porównanie i tak jest w stałym czasie."""
     wanted = hash_token(token)
     rows = await s.scalars(
-        select(TriggerService).where(TriggerService.kind == kind, TriggerService.enabled.is_(True))
+        select(TriggerService).where(
+            TriggerService.kind == kind,
+            TriggerService.enabled.is_(True),
+            TriggerService.config["token_hash"].as_string() == wanted,
+        )
     )
     return next(
         (r for r in rows if hmac.compare_digest(str(r.config.get("token_hash", "")), wanted)), None

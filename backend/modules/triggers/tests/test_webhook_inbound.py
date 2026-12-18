@@ -145,3 +145,21 @@ def test_split_and_signature_helpers():
     base = {"algorithm": "sha1", "encoding": "base64", "prefix": ""}
     assert not inbound.signature_ok(base, "", b"x", "cokolwiek")
     assert not inbound.signature_ok(base, "s", b"x", "zażółć")
+
+
+def test_signature_with_timestamp_rejects_old_requests():
+    """Podpis z czasem (jak Stripe albo Slack): nagranego żądania nie da się powtórzyć po 5 minutach."""
+    import hashlib
+    import hmac as hm
+
+    sig = inbound.clean(
+        {"signature": {"header": "X-Sig", "credential_id": "c" * 36, "timestamp_header": "X-Ts"}}
+    )["signature"]
+    body, now = b'{"a":1}', 1_800_000_000
+    good = hm.new(b"s", f"{now}.".encode() + body, hashlib.sha256).hexdigest()
+    assert inbound.signature_ok(sig, "s", body, good, str(now), now=now + 10)
+    assert not inbound.signature_ok(sig, "s", body, good, str(now), now=now + 301)
+    assert not inbound.signature_ok(sig, "s", body, good, "", now=now)
+    slack = {**sig, "timestamp_format": "slack", "prefix": "v0="}
+    mac = hm.new(b"s", f"v0:{now}:".encode() + body, hashlib.sha256).hexdigest()
+    assert inbound.signature_ok(slack, "s", body, f"v0={mac}", str(now), now=now)

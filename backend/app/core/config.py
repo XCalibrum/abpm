@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     # hasło konta ``admin`` przy pierwszym uruchomieniu z logowaniem (brak = losowe w pliku, ``app.first_admin``)
     admin_password: SecretStr | None = None
     session_hours: int = 12
+    # sesja bez żadnego żądania przez tyle minut wygasa (0 = tylko ``session_hours``)
+    session_idle_minutes: int = 120
     login_max_failures: int = 5
     login_lock_minutes: int = 15
     # publiczny adres mostu (aplikacja ``bridge``), np. https://hooks.firma.pl: pokazywany przy usługach

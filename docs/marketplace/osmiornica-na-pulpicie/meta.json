@@ -1,0 +1,14 @@
+{
+  "slug": "osmiornica-na-pulpicie",
+  "kind": "package",
+  "category": "automation",
+  "lang": "pl",
+  "version": "1.0",
+  "featured": true,
+  "sort": 20,
+  "name": { "pl": "Ośmiornica na pulpicie: procesy dla XBPM Desktop", "en": "Octopus on the desktop: processes for XBPM Desktop" },
+  "summary": {
+    "pl": "Zaznacz tekst w dowolnej aplikacji i odbierz odpowiedź z wiedzy firmy albo poprawiony angielski, gotowy do wklejenia.",
+    "en": "Select text in any app and get an answer from company knowledge or corrected English, ready to paste."
+  }
+}

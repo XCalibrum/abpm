@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from modules.transfer.tests.market import atlassian, dev, nbp, tour, xbpm_agent
+from modules.transfer.tests.market import atlassian, desktop, dev, nbp, tour, xbpm_agent
 
 ROOT = Path(__file__).resolve().parents[4]
 PACKS: dict[str, Any] = {
@@ -22,6 +22,7 @@ PACKS: dict[str, Any] = {
     nbp.SLUG: nbp,
     atlassian.SLUG: atlassian,
     xbpm_agent.SLUG: xbpm_agent,
+    desktop.SLUG: desktop,
 }
 GUIDES: dict[str, Any] = {
     tour.SLUG_PL: lambda: tour.build("pl"),
@@ -182,6 +183,24 @@ async def test_jira_confluence_skill_carries_every_operation_as_a_tool(client):
     assert len(skill["tools"]) == wanted
     services = {s["name"]: s["id"] for s in (await client.get("/api/services")).json()["items"]}
     assert {t["service_id"] for t in skill["tools"]} == set(services.values())
+
+
+async def test_desktop_processes_keep_their_channel_after_import(client):
+    imported = await _import(client, desktop.build())
+    assert imported.status_code == 201, imported.text
+    names = set()
+    for process in (await client.get("/api/processes")).json()["items"]:
+        full = (await client.get(f"/api/processes/{process['id']}")).json()
+        spec = full.get("spec") or full.get("draft") or full
+        [channel] = spec["channels"]
+        assert channel == {
+            "kind": "desktop",
+            "input_key": "tekst",
+            "show_result": True,
+            "mail": channel["mail"],
+        }
+        names.add(process["name"])
+    assert names == {desktop.ANSWER, desktop.ENGLISH}
 
 
 def _write(slug: str, file: dict[str, Any]) -> None:

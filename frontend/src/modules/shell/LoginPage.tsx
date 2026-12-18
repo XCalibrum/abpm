@@ -11,6 +11,8 @@ import { OceanBackdrop } from "./OceanBackdrop";
 import { readLoginShips } from "./loginShips";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
+import { ClassicLogin } from "./LoginClassic";
+import { readLoginStyle } from "./loginStyle";
 import { SinkingShips, makeSunkShip, type SunkShip } from "./SinkingShip";
 
 /** Tonące statki po błędnym haśle (morze rysuje `OceanBackdrop`). */
@@ -292,8 +294,34 @@ function savePage(page: "local" | "domain") {
   document.cookie = `${PAGE_COOKIE}=${page}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
 }
 
-/** Ekran logowania. Gdy administrator włączył logowanie domenowe, cały widok przewija się na drugą stronę. */
+/** Pobiera z serwera domenę logowania i możliwość odzyskania hasła (`undefined` = jeszcze nie wiadomo). */
+function useAuthStatus() {
+  const [domain, setDomain] = useState<string | null | undefined>(undefined);
+  const [canReset, setCanReset] = useState(false);
+  useEffect(() => {
+    api<{ domain?: string; password_reset?: boolean }>("/auth/status").then(
+      (r) => {
+        setDomain(r.domain ?? null);
+        setCanReset(!!r.password_reset);
+      },
+      () => setDomain(null),
+    );
+  }, []);
+  return { domain, canReset };
+}
+
+function ClassicLoginPage() {
+  const { domain, canReset } = useAuthStatus();
+  return <ClassicLogin domain={domain ?? null} canReset={canReset} />;
+}
+
+/** Ekran logowania: wrak na dnie morza albo klasyczna karta (Ustawienia, Logowanie). */
 export function LoginPage() {
+  return readLoginStyle() === "classic" ? <ClassicLoginPage /> : <SeaLoginPage />;
+}
+
+/** Wrak na dnie morza. Gdy administrator włączył logowanie domenowe, cały widok przewija się na drugą stronę. */
+function SeaLoginPage() {
   const t = useT();
   const { expired } = useCurrentUser();
   // undefined: jeszcze nie wiadomo, czy jest logowanie domenowe

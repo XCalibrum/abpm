@@ -4,14 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { LoginPage } from "../LoginPage";
-import { saveLook } from "@/shared/look";
+import { setLook } from "@/shared/look";
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  setLook("sea");
+  localStorage.clear();
+});
 
 const UNAUTHORIZED = { status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } };
 
 it("styl klasyczny: karta bez morza, przełącznik konta domenowego i logowanie z flagą domeny", async () => {
-  saveLook("neuro");
+  setLook("neuro");
   const calls = mockApi({
     "GET /me": () => UNAUTHORIZED,
     "GET /auth/status": () => ({ json: { auth_enabled: true, domain: "firma.test" } }),
@@ -29,14 +32,14 @@ it("styl klasyczny: karta bez morza, przełącznik konta domenowego i logowanie 
 });
 
 it("domyślnie zostaje morze", async () => {
-  mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true } }) });
+  mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true } }), "GET /settings/public": () => ({ json: { look: "sea" } }) });
   renderApp(<LoginPage />);
   await waitFor(() => expect(screen.getAllByTestId("login-ocean")).toHaveLength(1));
   expect(screen.queryByTestId("login-classic")).toBeNull();
 });
 
 it("styl klasyczny: „Nie pamiętasz hasła?” jest zawsze, bez poczty pokazuje wskazówkę, z pocztą prowadzi do resetu", async () => {
-  saveLook("neuro");
+  setLook("neuro");
   mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true } }) });
   const first = renderApp(<LoginPage />);
   await userEvent.click(await screen.findByRole("button", { name: "Nie pamiętasz hasła?" }));

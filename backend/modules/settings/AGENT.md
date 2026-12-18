@@ -18,7 +18,7 @@ Ustawienia systemu (domyślny model, limity uruchomień, ścieżka CLI) i wykryc
 - `locate(configured) -> str | None`, `detect(configured, runner=…) -> CliStatus`
 - encja `SystemSetting`
 - `detect_copilot`, `locate_copilot`, `list_copilot_models`; `detect_cursor`, `locate_cursor`, `list_cursor_models`, `cursor_executable`, `CURSOR_CLI_PATH`, `CURSOR_DEFAULT_MODEL`; klucze `COPILOT_CLI_PATH`, `COPILOT_DEFAULT_MODEL`, `DEFAULT_RUNTIME`, `RUNTIMES`
-- API: `GET /api/settings`, `PUT /api/settings/{key}` (`settings.manage`), `GET /api/settings/claude-cli`, `GET /api/settings/copilot-cli`, `GET /api/settings/cursor-cli`
+- API: `GET /api/settings`, `PUT /api/settings/{key}` (`settings.manage`), `GET /api/settings/claude-cli`, `GET /api/settings/copilot-cli`, `GET /api/settings/cursor-cli`, `GET /api/settings/public` (bez logowania: styl graficzny `ui.look`)
 
 **requires:** core (db, errors), A04 audit · **api_requires:** A03
 

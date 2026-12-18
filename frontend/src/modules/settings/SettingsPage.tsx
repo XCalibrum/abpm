@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { saveLook, useLook, type Look } from "@/shared/look";
+import { LOOK_KEY, setLook, type Look } from "@/shared/look";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
@@ -77,11 +77,11 @@ export function SettingsPage() {
   const { advanced, setAdvanced } = useAdvancedView();
   const [octopus, setOctopus] = useState(readOctopusVariant);
   const [loginShips, setLoginShips] = useState(readLoginShips);
-  const look = useLook();
   const userId = useCurrentUser().user?.id;
   const [chatSea, setChatSea] = useState(() => readChatSea(userId));
   const [liveEffects, setLiveEffects] = useState(readEffects);
   const { items, loadError, errors, save } = useSettings();
+  const look: Look = items[LOOK_KEY]?.value === "neuro" ? "neuro" : "sea";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -199,7 +199,7 @@ export function SettingsPage() {
               <Segmented<Look>
                 label={t("settings.look.style")}
                 value={look}
-                onChange={saveLook}
+                onChange={(v) => void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
                 options={[
                   { value: "sea", label: t("settings.look.style.sea") },
                   { value: "neuro", label: t("settings.look.style.neuro") },

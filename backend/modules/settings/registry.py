@@ -120,6 +120,9 @@ MAX_DELEGATION_DEPTH = "runtime.max_delegation_depth"
 MAX_DELEGATIONS = "runtime.max_delegations_per_run"
 CLAUDE_CLI_PATH = "runtime.claude_cli_path"
 LIVE_AGENT_LOG = "ui.live_agent_log"
+#: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski albo neuronowy; widoczny też przed zalogowaniem
+LOOK = "ui.look"
+LOOKS = ("sea", "neuro")
 OPENAI_BASE_URL = "runtime.openai_base_url"
 OPENAI_CREDENTIAL = "runtime.openai_credential_id"
 OPENAI_DEFAULT_MODEL = "runtime.openai_default_model"
@@ -213,6 +216,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(MAX_DELEGATIONS, "int", 20, minimum=1, maximum=100, advanced=True),
         SettingDef(CLAUDE_CLI_PATH, "path", "", advanced=True),
         SettingDef(LIVE_AGENT_LOG, "bool", True),
+        SettingDef(LOOK, "choice", "sea", choices=LOOKS),
         SettingDef(OPENAI_BASE_URL, "url", ""),
         SettingDef(OPENAI_CREDENTIAL, "text", ""),
         SettingDef(OPENAI_DEFAULT_MODEL, "text", ""),

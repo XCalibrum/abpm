@@ -735,7 +735,7 @@ export const EN: Record<string, string> = {
   "settings.look.style": "Visual style",
   "settings.look.style.sea": "Sea (ships, fish, octopus)",
   "settings.look.style.neuro": "Neural (professional)",
-  "settings.look.style.hint": "Applies to the sign-in screen, the Bay and the scene in agent chat (this browser only).",
+  "settings.look.style.hint": "Applies to the sign-in screen, the Bay and the scene in agent chat, for all users.",
   "auth.classic.show": "Show characters",
   "auth.classic.by": "by Calibrum",
   "auth.classic.tagline.work": "Agents work.",

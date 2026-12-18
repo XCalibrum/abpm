@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
+import { setLook } from "@/shared/look";
 import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
 
 const ITEMS = [
@@ -138,15 +139,14 @@ describe("Ustawienia", () => {
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
   });
 
-  it("System: styl graficzny (morski albo neuronowy) zapisuje się w przeglądarce", async () => {
-    api();
-    localStorage.removeItem("abpm.look");
+  it("System: styl graficzny (morski albo neuronowy) zapisuje się jako ustawienie systemowe", async () => {
+    const calls = api({ "PUT /settings/ui.look": (body) => ({ json: { key: "ui.look", kind: "choice", value: (body as { value: string }).value, default: "sea", advanced: false, choices: ["sea", "neuro"] } }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=system" });
     await user.click(await screen.findByRole("radio", { name: "Neuronowy (profesjonalny)" }));
-    expect(localStorage.getItem("abpm.look")).toBe("neuro");
-    expect(screen.getByRole("radio", { name: "Neuronowy (profesjonalny)" })).toBeChecked();
-    localStorage.removeItem("abpm.look");
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toEqual({ method: "PUT", path: "/settings/ui.look", body: { value: "neuro" } }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Neuronowy (profesjonalny)" })).toBeChecked());
+    setLook("sea");
   });
 
   it("Modele AI: przy nowych agentach, Asystencie AI i AI poola systemowego widać wykonawcę i model", async () => {

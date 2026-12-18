@@ -750,7 +750,7 @@ const PL: Record<string, string> = {
   "settings.look.style": "Styl graficzny",
   "settings.look.style.sea": "Morski (statki, rybki, ośmiornica)",
   "settings.look.style.neuro": "Neuronowy (profesjonalny)",
-  "settings.look.style.hint": "Dotyczy ekranu logowania, Zatoki i sceny w rozmowie z agentem (ustawienie tej przeglądarki).",
+  "settings.look.style.hint": "Dotyczy ekranu logowania, Zatoki i sceny w rozmowie z agentem, u wszystkich użytkowników.",
   "auth.classic.show": "Pokaż znaki",
   "auth.classic.by": "by Calibrum",
   "auth.classic.tagline.work": "Agenci pracują.",

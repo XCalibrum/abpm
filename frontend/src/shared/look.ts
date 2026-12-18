@@ -1,43 +1,70 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { api } from "./api";
 
 /**
  * Styl graficzny ekranu logowania, Zatoki i sceny w czacie: `sea` (morze, statki, ośmiornica z rysunku) albo
- * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów). Preferencja przeglądarki.
+ * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów).
+ * To ustawienie systemowe (`ui.look`, Ustawienia, System), wspólne dla wszystkich. Serwer podaje je też przed
+ * zalogowaniem (`GET /settings/public`), a ostatnią znaną wartość pamiętamy w przeglądarce, żeby ekran nie mrugał.
  */
 export type Look = "sea" | "neuro";
 
-const KEY = "abpm.look";
-const LEGACY_LOGIN_KEY = "abpm.login.style";
-const EVENT = "abpm:look";
+export const LOOK_KEY = "ui.look";
+const CACHE = "abpm.look.cache";
 
-export const readLook = (): Look => {
+const valid = (v: unknown): v is Look => v === "sea" || v === "neuro";
+
+function cached(): Look {
   try {
-    const v = localStorage.getItem(KEY);
-    if (v === "neuro" || v === "sea") return v;
-    return localStorage.getItem(LEGACY_LOGIN_KEY) === "classic" ? "neuro" : "sea";
+    const v = localStorage.getItem(CACHE);
+    return valid(v) ? v : "sea";
   } catch {
     return "sea";
   }
-};
+}
 
-export const saveLook = (look: Look) => {
+let current: Look = cached();
+const listeners = new Set<() => void>();
+
+export const readLook = (): Look => current;
+
+/** Przyjmuje wartość z serwera (albo świeżo zapisaną w Ustawieniach) i odświeża otwarte sceny. */
+export function setLook(look: Look): void {
+  if (look === current) return;
+  current = look;
   try {
-    localStorage.setItem(KEY, look);
+    localStorage.setItem(CACHE, look);
   } catch {
-    /* preferencja tylko na tę sesję */
+    /* tylko na tę sesję */
   }
-  window.dispatchEvent(new Event(EVENT));
-};
+  listeners.forEach((cb) => cb());
+}
+
+let loading: Promise<void> | null = null;
+
+/** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
+export function syncLook(force = false): Promise<void> {
+  if (loading && !force) return loading;
+  loading = api<{ look?: string }>("/settings/public").then(
+    (r) => {
+      if (valid(r.look)) setLook(r.look);
+    },
+    () => undefined,
+  );
+  return loading;
+}
 
 const subscribe = (cb: () => void) => {
-  window.addEventListener(EVENT, cb);
-  window.addEventListener("storage", cb);
+  listeners.add(cb);
   return () => {
-    window.removeEventListener(EVENT, cb);
-    window.removeEventListener("storage", cb);
+    listeners.delete(cb);
   };
 };
 
-/** Aktualny styl; zmiana w Ustawieniach odświeża otwarte sceny bez przeładowania. */
-export const useLook = (): Look => useSyncExternalStore(subscribe, readLook, () => "sea");
+export function useLook(): Look {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, readLook, () => "sea");
+}

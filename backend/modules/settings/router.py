@@ -17,6 +17,7 @@ from modules.settings.registry import (
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
     CURSOR_CLI_PATH,
+    LOOK,
     OPENHANDS_PYTHON,
     REGISTRY,
 )
@@ -33,6 +34,12 @@ async def list_settings(
     _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return {"items": await service.list_items(s)}
+
+
+@router.get("/public")
+async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
+    """Bez logowania: ustawienia potrzebne ekranowi logowania (styl graficzny)."""
+    return {"look": str(await service.get_value(s, LOOK))}
 
 
 @router.get("/claude-cli")

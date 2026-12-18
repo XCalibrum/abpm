@@ -153,6 +153,27 @@ class OutboundPolicy:
             raise OutboundDenied("Nie udało się znaleźć adresu serwera.", target[0]) from exc
         self._check_infos(target[0], infos)
 
+    async def acheck_host(self, host: str, port: int) -> None:
+        """Serwer spoza HTTP (broker Kafka, RabbitMQ): te same zasady co dla adresów http (lista dozwolonych,
+        literał IP, każdy adres z DNS). Bez przypinania IP, bo biblioteki brokerów łączą się same."""
+        host = host.strip().strip("[]").lower()
+        if not host:
+            raise OutboundDenied("Podaj adres serwera.", "")
+        if host in {h.lower() for h in self.allow_hosts}:
+            return
+        try:
+            self._check_ip(ipaddress.ip_address(host), host)
+            return
+        except ValueError:
+            pass
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(
+                host, port, proto=socket.IPPROTO_TCP
+            )
+        except socket.gaierror as exc:
+            raise OutboundDenied("Nie udało się znaleźć adresu serwera.", host) from exc
+        self._check_infos(host, infos)
+
     async def aresolve(self, url: str) -> list[str] | None:
         """Rozwiązuje host RAZ i sprawdza politykę; zwraca adresy, pod które wolno się połączyć.
 

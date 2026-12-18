@@ -788,7 +788,7 @@ class ServiceGateway:
         self.credentials = credentials
         self.tokens = TokenCache()
         #: połączenia z brokerami dla operacji publikacji (Kafka, RabbitMQ)
-        self.brokers = brokers.BrokerPublisher()
+        self.brokers = brokers.BrokerPublisher(policy=http.policy)
 
     async def credential_headers(self, cred_id: str) -> dict[str, str]:
         """Nagłówki z poświadczenia (np. dla serwera MCP przekazywanego do Claude CLI)."""

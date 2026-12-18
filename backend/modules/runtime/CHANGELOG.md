@@ -1,5 +1,9 @@
 # CHANGELOG — A09 runtime
 
+## Niewydane
+- Procesy zostawione w tle przez agenta giną z przebiegiem: Windows Job Object z `KILL_ON_JOB_CLOSE` (także po awarii API), inne systemy `killpg` po końcu (`runtime.jobs`).
+- Działający sub-agenci jednego właściciela mają limit równy puli przebiegów (`runs.delegate_busy`), sprawdzanie limitów delegacji i start pod blokadą.
+
 ## 0.23.0 — 2026-12-17
 - CLI i serwery MCP stdio dostają środowisko z listy dozwolonych (`app.core.child_env`): bez `ABPM_*` i obcych tokenów. Claude CLI z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`.
 - Nakładka npm `.cmd` jest zamieniana na `node <skrypt.js>` (`app.core.launcher`), inny skrypt wsadowy = błąd `runs.cli_launcher`. Prompt nigdy nie przechodzi przez cmd.exe.

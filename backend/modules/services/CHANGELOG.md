@@ -1,6 +1,7 @@
 # CHANGELOG — A07 services
 
 ## Niewydane
+- Adresy brokerów Kafka i RabbitMQ podlegają `OutboundPolicy` przed połączeniem (`check_broker_targets`).
 - Poświadczenie usługi podpina tylko jego właściciel, także po zmianie adresu środowiska. Operację zapisującą cudzej usługi wywołuje z UI i podpina do skilla tylko właściciel usługi (`may_write`).
 
 ## 0.11.1 — 2026-12-14

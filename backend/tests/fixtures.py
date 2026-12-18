@@ -45,6 +45,8 @@ def settings(tmp_path: Path) -> Settings:
         env="test",
         database_url=PG_URL or f"sqlite+aiosqlite:///{(tmp_path / 'app.db').as_posix()}",
         data_dir=str(tmp_path / "var"),
+        # zmyślone nazwy brokerów z testów (bez DNS), sprawdzanie adresów działa dla reszty
+        outbound_allow_hosts=["k", "k1", "k2", "rabbit", "mq", "mq.example.com"],
     )
 
 

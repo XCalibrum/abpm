@@ -3,7 +3,8 @@
 
 Dostaje je agent, którego skill ma grupę narzędzi wbudowanych ``mail``. Nadawca i serwer są z konfiguracji systemu,
 agent podaje tylko odbiorców, DW, UDW, temat i treść. Limit wysyłek na przebieg i wpis w audycie chronią przed
-zalaniem skrzynek. Treść i adresy nie trafiają do audytu (tylko liczby i temat).
+zalaniem skrzynek. Odbiorcy tylko z domen dozwolonych w Ustawieniach (domyślnie domena nadawcy), żeby agent po
+prompt injection nie wysłał danych na zewnątrz. Treść i adresy nie trafiają do audytu (liczby, domeny i temat).
 """
 
 from __future__ import annotations
@@ -70,6 +71,13 @@ def builtins(
             if not cfg.can_send:
                 return "Poczta nie jest skonfigurowana. Administrator uzupełnia ją w Ustawieniach, w zakładce Poczta."
             to, cc, bcc = _list(args.get("to")), _list(args.get("cc")), _list(args.get("bcc"))
+            outside = sorted({a.strip() for a in [*to, *cc, *bcc] if not cfg.agent_may_write_to(a)})
+            if outside:
+                allowed_domains = ", ".join(cfg.agent_domain_list) or "brak"
+                return (
+                    f"Nie wysłano: agent pisze tylko do domen {allowed_domains}. Poza nimi: "
+                    f"{', '.join(outside[:5])}. Administrator zmienia listę w Ustawieniach, w zakładce Poczta."
+                )
             try:
                 mailbox = (
                     await auth.resolve(cfg.credential_id, cfg.mailbox)
@@ -105,6 +113,7 @@ def builtins(
                     "to": len(to),
                     "cc": len(cc),
                     "bcc": len(bcc),
+                    "domains": sorted({a.rsplit("@", 1)[-1].lower() for a in [*to, *cc, *bcc]}),
                 },
             )
             await s.commit()

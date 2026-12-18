@@ -8,6 +8,7 @@ kosztem i audytem. Wynik wraca do rodzica jako wynik narzędzia, a w strumieniu 
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
@@ -16,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError
 from app.core.redaction import redact_message
 from modules import agents, mcp_gateway, settings
-from modules.runtime.models import AgentRun
+from modules.runtime.models import ACTIVE, AgentRun
 
 if TYPE_CHECKING:
     from modules.runtime.manager import RunManager
@@ -26,6 +27,8 @@ LIST = "list_sub_agents"
 EVENT = "delegation"
 MAX_TASK = 50_000
 MAX_RESULT = 50_000
+#: sprawdzenie limitów i start sub-agenta razem, żeby równoległe wywołania nie przekroczyły limitu
+_start_lock = asyncio.Lock()
 
 
 def tools_for(spec: agents.AgentSpec) -> list[str]:
@@ -83,7 +86,7 @@ def builtins(manager: RunManager) -> dict[str, mcp_gateway.BuiltinTool]:
         task = str(args.get("task", "")).strip()
         if not task:
             raise DomainError("runs.delegate_empty", "Opisz zadanie dla sub-agenta (pole `task`).")
-        async with sessionmaker() as s:
+        async with _start_lock, sessionmaker() as s:
             parent = await _parent(s, grant)
             spec = await agents.get_version(s, parent.agent_id, parent.agent_version)
             targets = await _targets(s, spec)
@@ -111,14 +114,33 @@ def builtins(manager: RunManager) -> dict[str, mcp_gateway.BuiltinTool]:
                     "runs.delegate_limit",
                     f"Przekroczono limit delegacji w jednym przebiegu ({max_count}). Wykonaj resztę sam.",
                 )
+            # sub-agenci omijają pulę przebiegów (rodzic czeka na nich, trzymając miejsce), więc ich liczba u jednego
+            # właściciela ma własny limit równy puli, niezależnie od kształtu drzewa delegacji
+            busy = await s.scalar(
+                select(func.count())
+                .select_from(AgentRun)
+                .where(
+                    AgentRun.owner_id == parent.owner_id,
+                    AgentRun.kind == "delegation",
+                    AgentRun.status.in_(ACTIVE),
+                )
+            )
+            limit = int(await settings.get_value(s, settings.MAX_PARALLEL_RUNS))
+            if (busy or 0) >= limit:
+                raise DomainError(
+                    "runs.delegate_busy",
+                    f"Pracuje już {busy} sub-agentów (limit {limit}). Poczekaj na ich wyniki albo wykonaj "
+                    "zadanie sam.",
+                )
             parent_id, owner_id = parent.id, parent.owner_id
-        child = await manager.start(
-            agent_id=target["id"],
-            prompt=task[:MAX_TASK],
-            owner_id=owner_id,
-            parent_run_id=parent_id,
-            delegation_task=task[:MAX_TASK],
-        )
+            await s.close()  # bez otwartej transakcji przy zapisie nowego przebiegu
+            child = await manager.start(
+                agent_id=target["id"],
+                prompt=task[:MAX_TASK],
+                owner_id=owner_id,
+                parent_run_id=parent_id,
+                delegation_task=task[:MAX_TASK],
+            )
         base = {
             "child_run_id": child.id,
             "agent_id": target["id"],

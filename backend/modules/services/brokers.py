@@ -17,9 +17,10 @@ import json
 import ssl
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from app.core.errors import DomainError
-from app.core.outbound import HttpFactory
+from app.core.outbound import HttpFactory, OutboundDenied, OutboundPolicy
 from modules.credentials import CredentialStore
 from modules.services.auth import TokenCache
 
@@ -176,6 +177,34 @@ def connection_config(
     return cfg
 
 
+def targets(kind: str, cfg: dict[str, Any]) -> list[tuple[str, int]]:
+    """Serwery z konfiguracji: lista ``host:port`` Kafki albo adres ``amqp(s)://`` RabbitMQ."""
+    if kind == "kafka":
+        out: list[tuple[str, int]] = []
+        for item in str(cfg.get("bootstrap_servers") or "").split(","):
+            host, _sep, port = item.strip().rpartition(":")
+            if not _sep:
+                host, port = item.strip(), "9092"
+            out.append((host, int(port) if port.isdigit() else 9092))
+        return [t for t in out if t[0]]
+    parts = urlsplit(str(cfg.get("url") or ""))
+    secure = parts.scheme == "amqps"
+    return [(parts.hostname or "", parts.port or (5671 if secure else 5672))]
+
+
+async def check_targets(policy: OutboundPolicy, kind: str, cfg: dict[str, Any]) -> None:
+    """Zasady połączeń wychodzących (SSRF) dla brokera. Kafka łączy się potem także z adresami, które poda
+    sam broker (advertised listeners): tych nie da się tu sprawdzić."""
+    found = targets(kind, cfg)
+    if not found:
+        raise DomainError("services.broker_address", "Podaj adres brokera.", status_code=422)
+    for host, port in found:
+        try:
+            await policy.acheck_host(host, port)
+        except OutboundDenied as exc:
+            raise DomainError("services.broker_denied", exc.message, status_code=422) from None
+
+
 def _signature(kind: str, cfg: dict[str, Any]) -> str:
     """Klucz pamięci producentów: zmiana adresu, TLS albo poświadczenia daje nowe połączenie."""
     visible = {k: v for k, v in cfg.items() if not k.startswith("_")}
@@ -313,8 +342,11 @@ class BrokerPublisher:
     """Połączenia z brokerami trzymane między wysyłkami (osobno na adres, TLS i poświadczenie). Błąd połączenia
     zamyka je, a następna wysyłka łączy się od nowa."""
 
-    def __init__(self, factory: ClientFactory | None = None) -> None:
+    def __init__(
+        self, factory: ClientFactory | None = None, policy: OutboundPolicy | None = None
+    ) -> None:
         self.factory = factory or _default_factory
+        self.policy = policy or OutboundPolicy()
         self._clients: dict[str, Any] = {}
         self._lock = asyncio.Lock()
 
@@ -323,6 +355,7 @@ class BrokerPublisher:
         async with self._lock:
             client = self._clients.get(sig)
             if client is None or (kind == "rabbitmq" and client.connection is None):
+                await check_targets(self.policy, kind, cfg)
                 client = self.factory(kind, cfg)
                 try:
                     await asyncio.wait_for(client.start(), timeout=CONNECT_TIMEOUT + 5)

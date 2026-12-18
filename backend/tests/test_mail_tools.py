@@ -63,9 +63,22 @@ async def test_agent_sends_mail_with_cc_and_bcc(client, container):
         )
         bad = await tool.handler(grant, {"to": ["nie-adres"], "subject": "X", "body": "Y"})
         empty = await tool.handler(grant, {"to": ["jan@firma.test"], "subject": "", "body": "Y"})
+        # poza domeną nadawcy agent nie pisze, także w UDW (dane nie wyjdą na zewnątrz)
+        outside = await tool.handler(
+            grant,
+            {"to": ["jan@firma.test"], "bcc": ["szpieg@zla.example"], "subject": "X", "body": "Y"},
+        )
+        async with container.db.sessionmaker() as s:
+            await mail.save(s, {"agent_domains": "firma.test, partner.example"})
+            await s.commit()
+        partner = await tool.handler(
+            grant, {"to": ["ala@dzial.partner.example"], "subject": "X", "body": "Y"}
+        )
+    assert outside.startswith("Nie wysłano") and "szpieg@zla.example" in outside
+    assert "Wysłano" in partner
     assert "Wysłano" in ok and "3 adresatów" in ok
     assert bad.startswith("Nie wysłano") and "Podaj temat" in empty
-    [message] = server.messages
+    message, _partner_message = server.messages
     assert message["To"] == "jan@firma.test" and message["Cc"] == "ewa@firma.test"
     assert message["Bcc"] is None and "łódź" in message.get_content()
 

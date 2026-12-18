@@ -177,3 +177,16 @@ async def test_tools_are_visible_only_with_sub_agents():
     with_sub = agents.AgentSpec(name="Szef", sub_agents=[agents.SubAgentRef(agent_id="x")])
     assert delegation.tools_for(plain) == []
     assert delegation.tools_for(with_sub) == [delegation.DELEGATE, delegation.LIST]
+
+
+async def test_sub_agents_of_one_owner_are_limited_by_the_pool(client, container):
+    """Sub-agenci omijają pulę, więc całe drzewo delegacji ma limit działających sub-agentów równy puli."""
+    rt = _setup(container)
+    assert (
+        await client.put(f"/api/settings/{MAX_PARALLEL_RUNS}", json={"value": 1})
+    ).status_code == 200
+    leaf = await _agent(client, "Liść")
+    middle = await _agent(client, "Środek", [leaf])
+    boss = await _agent(client, "Szef", [middle])
+    run = await asyncio.wait_for(_run(client, rt, boss, "DELEGATE Środek|DELEGATE Liść|x"), 20)
+    assert "Pracuje już 1 sub-agentów (limit 1)" in run["result_text"]

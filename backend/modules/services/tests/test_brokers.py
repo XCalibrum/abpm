@@ -73,7 +73,7 @@ class _FakeClient:
 def _fake(container) -> None:
     _FakeClient.sent, _FakeClient.configs, _FakeClient.starts = [], [], 0
     _FakeClient.known, _FakeClient.fail_next = {"orders"}, False
-    container.services.brokers = BrokerPublisher(factory=_FakeClient)
+    container.services.brokers = BrokerPublisher(factory=_FakeClient, policy=container.http.policy)
 
 
 async def _kafka_service(client, **extra) -> dict:
@@ -323,3 +323,20 @@ async def test_rabbit_publishes_to_exchange_with_message_id_and_login_credential
     assert _FakeClient.configs[0]["sasl_plain_username"] == "abpm"
     assert _FakeClient.configs[0]["url"] == "amqp://mq.example.com/"
     assert (await client.post(f"/api/services/{svc['id']}/test")).json()["ok"] is True
+
+
+async def test_broker_address_follows_outbound_policy(client, container):
+    """Adres brokera podlega tym samym zasadom co adresy http (SSRF): loopback jest zablokowany."""
+    _fake(container)
+    svc = await _kafka_service(client, base_url="127.0.0.1:9092")
+    added = await client.post(
+        f"/api/services/{svc['id']}/operations",
+        json={"name": "send_order", "operation": _publish_op()},
+    )
+    assert added.status_code == 201, added.text
+    r = await client.post(
+        f"/api/services/{svc['id']}/operations/send_order/call",
+        json={"args": {"body": {"id": "Z-1", "items": [1]}}},
+    )
+    assert r.status_code == 422 and "zablokowany" in r.json()["error"]["message"]
+    assert _FakeClient.starts == 0

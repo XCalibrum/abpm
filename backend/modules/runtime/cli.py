@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from app.core.child_env import CLAUDE_PREFIXES, child_env
+from modules.runtime.jobs import ProcessJob
 from modules.runtime.stream import RuntimeEvent, parse_line
 
 STDERR_TAIL = 2000
@@ -221,6 +222,7 @@ class ClaudeCliRuntime:
             return RunOutcome(
                 "failed", None, f"Nie udało się uruchomić {self.label}: {type(exc).__name__}"
             )
+        job = ProcessJob(proc)  # procesy w tle zostawione przez agenta giną razem z przebiegiem
 
         def feed() -> None:
             try:
@@ -284,6 +286,7 @@ class ClaudeCliRuntime:
             if status in ("cancelled", "timeout"):
                 await asyncio.to_thread(_kill_tree, proc)
         code = await asyncio.to_thread(proc.wait)
+        await asyncio.to_thread(job.close)
         tail = "".join(stderr_chunks)[-STDERR_TAIL:]
         if status is None and result is None and code == 0:
             closing = parser.final()

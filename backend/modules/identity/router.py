@@ -329,6 +329,7 @@ class MailIn(BaseModel):
     from_address: str | None = Field(default=None, max_length=254)
     from_name: str | None = Field(default=None, max_length=120)
     app_url: str | None = Field(default=None, max_length=300)
+    agent_domains: str | None = Field(default=None, max_length=1000)
     ca_cert: str | None = Field(default=None, max_length=20000)
     self_reset: bool | None = None
 

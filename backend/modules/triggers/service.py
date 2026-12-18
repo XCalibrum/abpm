@@ -36,6 +36,7 @@ from modules.forms import Form
 from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import TokenCache, kafka_security_options
+from modules.services import check_broker_targets as check_targets
 from modules.triggers import cron, formtrigger, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
@@ -1515,6 +1516,7 @@ class Triggers:
     async def check_rabbit(self, config: dict[str, Any]) -> None:
         """Test połączenia z formularza: łączy się i sprawdza kolejkę (bez pobierania wiadomości)."""
         cfg = await self._with_credentials(_rabbit_config(config))
+        await check_targets(self.http.policy, "rabbitmq", cfg)
         try:
             await asyncio.wait_for(self.rabbit_factory(cfg).check(), timeout=10)
         except TimeoutError:
@@ -1541,6 +1543,7 @@ class Triggers:
             try:
                 if failures < FAIL_LIMIT:
                     await self._set_state(svc_id, "connecting", None)
+                await check_targets(self.http.policy, "rabbitmq", cfg)
                 await consumer.start()
                 await self._set_state(svc_id, "connected", None)
                 delay, failures = self.retry_delay, 0
@@ -1610,6 +1613,7 @@ class Triggers:
             try:
                 if failures < FAIL_LIMIT:
                     await self._set_state(svc_id, "connecting", None)
+                await check_targets(self.http.policy, "kafka", cfg)
                 await consumer.start()
                 await _check_topic(consumer, cfg["topic"])
                 await self._set_state(svc_id, "connected", None)

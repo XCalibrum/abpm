@@ -3,6 +3,7 @@
 
 from modules.services.auth import TokenCache
 from modules.services.brokers import BROKER_FORMATS, kafka_security_options
+from modules.services.brokers import check_targets as check_broker_targets
 from modules.services.catalog import (
     ServiceGateway,
     add_operation,
@@ -34,6 +35,7 @@ __all__ = [
     "ServiceGateway",
     "TokenCache",
     "add_operation",
+    "check_broker_targets",
     "create_service",
     "credential_usage",
     "delete_operation",

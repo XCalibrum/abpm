@@ -18,6 +18,7 @@ interface MailSettings {
   from_name: string;
   app_url: string;
   ca_cert: string;
+  agent_domains: string;
   self_reset: boolean;
   /** poświadczenie, którym skrzynka się loguje (bez sekretu) */
   credential: Pick<Credential, "id" | "name" | "kind"> | null;
@@ -67,7 +68,7 @@ export function MailCard() {
   };
 
   if (!mail) return error ? <Alert>{error}</Alert> : null;
-  const field = (key: "host" | "username" | "from_address" | "from_name" | "app_url", label: string, placeholder?: string) => (
+  const field = (key: "host" | "username" | "from_address" | "from_name" | "app_url" | "agent_domains", label: string, placeholder?: string) => (
     <TextField label={label} value={mail[key]} placeholder={placeholder} onCommit={(v) => void save({ [key]: v.trim() })} />
   );
   const security = (next: Security) => void save({ security: next, ...(mail.port === PORTS[mail.security] ? { port: PORTS[next] } : {}) });
@@ -101,6 +102,9 @@ export function MailCard() {
             {t("mail.tested")}
           </p>
         )}
+      </Card>
+      <Card title={t("mail.agents")} info={t("mail.agents.hint")}>
+        {field("agent_domains", t("mail.agent_domains"), mail.from_address.split("@")[1] || "firma.pl")}
       </Card>
       <Card title={t("mail.links")}>
         {field("app_url", t("mail.app_url"), window.location.origin)}

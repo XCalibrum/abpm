@@ -441,7 +441,7 @@ async def test_kafka_messages_become_deduplicated_events_and_commit_after_storin
         _FakeMsg(6, b"zwykly tekst"),
     ]
     container.triggers.consumer_factory = lambda cfg: _FakeConsumer(msgs)
-    cfg = {"bootstrap_servers": "localhost:9092", "topic": "t1", "group_id": "abpm"}
+    cfg = {"bootstrap_servers": "k:9092", "topic": "t1", "group_id": "abpm"}
     r = await client.post(
         "/api/trigger-services",
         json={"name": "Kafka", "kind": "kafka", "event_name": "z_kafki", "config": cfg},

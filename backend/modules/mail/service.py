@@ -39,6 +39,7 @@ TEXT_KEYS = (
     "app_url",
     "ca_cert",
     "credential_id",
+    "agent_domains",
 )
 #: po zmianie któregoś z nich poświadczenie trzeba wskazać ponownie
 DESTINATION_KEYS = ("host", "port", "security", "ca_cert")
@@ -47,6 +48,7 @@ _ADDRESS = re.compile(
     r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+"
 )
 _HOST = re.compile(r"[A-Za-z0-9._:-]+")
+_DOMAIN = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+")
 
 
 def _invalid(reason: str) -> DomainError:
@@ -94,6 +96,23 @@ class MailConfig:
     app_url: str = ""
     ca_cert: str = ""
     self_reset: bool = False
+    #: domeny, do których agent może wysłać e-mail (po przecinku, ``*`` = wszystkie, puste = domena nadawcy)
+    agent_domains: str = ""
+
+    @property
+    def agent_domain_list(self) -> list[str]:
+        found = [d.strip().lower().lstrip("@") for d in self.agent_domains.split(",") if d.strip()]
+        if found:
+            return found
+        return [self.from_address.rsplit("@", 1)[-1].lower()] if "@" in self.from_address else []
+
+    def agent_may_write_to(self, address: str) -> bool:
+        """Agent pisze tylko do adresów z dozwolonych domen (także subdomen), żeby nie wysyłał danych na zewnątrz."""
+        domains = self.agent_domain_list
+        if "*" in domains:
+            return True
+        host = address.strip().lower().rsplit("@", 1)[-1]
+        return any(host == d or host.endswith(f".{d}") for d in domains)
 
     @property
     def mailbox(self) -> str:
@@ -180,6 +199,11 @@ def _validate(cfg: MailConfig) -> None:
             raise _invalid("Adres aplikacji nie może zawierać znaków ? ani #.")
         if url.scheme == "http" and not _is_loopback(url.hostname):
             raise _invalid("Adres aplikacji musi zaczynać się od https://.")
+    for domain in cfg.agent_domain_list if cfg.agent_domains.strip() else []:
+        if domain != "*" and not _DOMAIN.fullmatch(domain):
+            raise _invalid(
+                f"Popraw domenę „{domain}”, np. firma.pl (kilka po przecinku, * = wszystkie)."
+            )
     _tls(cfg.ca_cert)
 
 

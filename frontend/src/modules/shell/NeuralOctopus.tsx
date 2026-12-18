@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { useEffect, useRef } from "react";
+
+interface Node {
+  x: number;
+  y: number;
+  /** punkt spoczynkowy w jednostkach sceny (głowa) albo parametry czułka */
+  bx: number;
+  by: number;
+  tentacle: number;
+  level: number;
+  r: number;
+  glow: number;
+}
+
+interface Pulse {
+  edge: number;
+  from: number;
+  t: number;
+  speed: number;
+}
+
+const TENTACLES = 8;
+const LEVELS = 9;
+
+/** Siatka neuronowa w kształcie ośmiornicy: głowa z oczami i osiem falujących czułków, po połączeniach biegną impulsy. */
+function build() {
+  const nodes: Node[] = [];
+  const edges: [number, number][] = [];
+  const add = (bx: number, by: number, tentacle: number, level: number, r: number) => nodes.push({ x: bx, y: by, bx, by, tentacle, level, r, glow: 0 });
+  // głowa: pierścienie elipsy i środek
+  const head: number[][] = [];
+  for (const [k, count] of [[1, 16], [0.68, 10], [0.36, 5]] as const) {
+    const ring: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (k === 0.68 ? 0.2 : 0);
+      ring.push(nodes.length);
+      add(Math.cos(a) * 0.22 * k, -0.2 + Math.sin(a) * 0.28 * k, -1, 0, k === 1 ? 2.6 : 2.2);
+    }
+    head.push(ring);
+  }
+  const center = nodes.length;
+  add(0, -0.2, -1, 0, 2.4);
+  const eyes = [nodes.length, nodes.length + 1];
+  add(-0.08, -0.15, -1, 0, 5.2);
+  add(0.08, -0.15, -1, 0, 5.2);
+  const headIdx = nodes.map((_, i) => i);
+  for (const i of headIdx) {
+    for (const j of headIdx) {
+      if (j <= i) continue;
+      const a = nodes[i]!;
+      const b = nodes[j]!;
+      if (Math.hypot(a.bx - b.bx, a.by - b.by) < 0.125) edges.push([i, j]);
+    }
+  }
+  void head;
+  void center;
+  void eyes;
+  // czułki: łańcuchy węzłów od dolnej krawędzi głowy
+  const firstOf: number[][] = [];
+  for (let t = 0; t < TENTACLES; t++) {
+    const row: number[] = [];
+    const spread = t / (TENTACLES - 1) - 0.5;
+    const base = { x: spread * 0.3, y: 0.07 - Math.abs(spread) * 0.04 };
+    for (let l = 0; l < LEVELS; l++) {
+      row.push(nodes.length);
+      add(base.x, base.y, t, l + 1, Math.max(1.5, 3 - l * 0.18));
+    }
+    firstOf.push(row);
+  }
+  firstOf.forEach((row, t) => {
+    row.slice(1).forEach((n, i) => edges.push([row[i]!, n]));
+    // połączenie z głową: najbliższy węzeł głowy
+    let best = 0;
+    let dist = Infinity;
+    const first = nodes[row[0]!]!;
+    for (const i of headIdx) {
+      const d = Math.hypot(nodes[i]!.bx - first.bx, nodes[i]!.by - first.by);
+      if (d < dist) {
+        dist = d;
+        best = i;
+      }
+    }
+    edges.push([best, row[0]!]);
+    const next = firstOf[t + 1];
+    if (next) for (let l = 0; l < 3; l += 1) edges.push([row[l]!, next[l]!]);
+  });
+  return { nodes, edges };
+}
+
+function place(nodes: Node[], time: number) {
+  for (const n of nodes) {
+    if (n.tentacle < 0) {
+      const breathe = Math.sin(time * 0.9 + n.bx * 9) * 0.004;
+      n.x = n.bx + breathe;
+      n.y = n.by + Math.cos(time * 0.8 + n.by * 9) * 0.004;
+      continue;
+    }
+    const spread = n.tentacle / (TENTACLES - 1) - 0.5;
+    const t = n.level / LEVELS;
+    const len = 0.5 + (1 - Math.abs(spread) * 1.6) * 0.1;
+    const angle = spread * 2.5;
+    const wave = Math.sin(time * 1.3 - t * 5 + n.tentacle * 0.9) * 0.06 * t;
+    const curl = Math.sin(t * 3.2 + n.tentacle * 1.7) * 0.07 * t * t;
+    n.x = n.bx + Math.sin(angle) * len * t + wave + curl;
+    n.y = n.by + Math.cos(angle) * len * t * 0.8 + Math.abs(spread) * 0.06 * t * t + Math.cos(time * 1.1 + n.tentacle) * 0.012 * t;
+  }
+}
+
+export function NeuralOctopus({ className }: { className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext?.("2d");
+    if (!canvas || !ctx) return;
+    const { nodes, edges } = build();
+    const pulses: Pulse[] = [];
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    let w = 0;
+    let h = 0;
+    let frame = 0;
+    let last = 0;
+    const colors = () => {
+      const css = getComputedStyle(canvas);
+      const rgb = (name: string, fallback: string) => css.getPropertyValue(name).trim().replace(/\s+/g, ",") || fallback;
+      return { accent: rgb("--accent", "25,103,210"), text: rgb("--text", "30,30,30") };
+    };
+    let palette = colors();
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.max(1, w * dpr);
+      canvas.height = Math.max(1, h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      palette = colors();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+
+    const draw = (ms: number) => {
+      const time = ms / 1000;
+      const dt = Math.min(0.05, time - last);
+      last = time;
+      place(nodes, calm ? 2 : time);
+      const s = Math.min(w * 0.7, h * 0.68);
+      const ox = w / 2;
+      const oy = h * 0.42;
+      const px = (n: Node) => ox + n.x * s;
+      const py = (n: Node) => oy + n.y * s;
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineWidth = 1;
+      edges.forEach(([a, b]) => {
+        const na = nodes[a]!;
+        const nb = nodes[b]!;
+        ctx.strokeStyle = `rgba(${palette.accent},${0.2 + Math.min(0.5, (na.glow + nb.glow) * 0.4)})`;
+        ctx.beginPath();
+        ctx.moveTo(px(na), py(na));
+        ctx.lineTo(px(nb), py(nb));
+        ctx.stroke();
+      });
+      if (!calm) {
+        if (pulses.length < 14 && Math.random() < 0.18) {
+          const edge = Math.floor(Math.random() * edges.length);
+          pulses.push({ edge, from: Math.random() < 0.5 ? 0 : 1, t: 0, speed: 0.9 + Math.random() * 0.9 });
+        }
+        for (let i = pulses.length - 1; i >= 0; i--) {
+          const p = pulses[i]!;
+          p.t += dt * p.speed;
+          const [a, b] = edges[p.edge]!;
+          const from = nodes[p.from === 0 ? a : b]!;
+          const toIndex = p.from === 0 ? b : a;
+          const to = nodes[toIndex]!;
+          if (p.t >= 1) {
+            to.glow = 1;
+            pulses.splice(i, 1);
+            // impuls idzie dalej do losowego sąsiada
+            const next = edges.map((e, idx) => ({ e, idx })).filter(({ e }) => e[0] === toIndex || e[1] === toIndex);
+            const pick = next[Math.floor(Math.random() * next.length)];
+            if (pick && Math.random() < 0.8) pulses.push({ edge: pick.idx, from: pick.e[0] === toIndex ? 0 : 1, t: 0, speed: 0.9 + Math.random() * 0.9 });
+            continue;
+          }
+          const x = px(from) + (px(to) - px(from)) * p.t;
+          const y = py(from) + (py(to) - py(from)) * p.t;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+          g.addColorStop(0, `rgba(${palette.accent},0.95)`);
+          g.addColorStop(1, `rgba(${palette.accent},0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      for (const n of nodes) {
+        n.glow = Math.max(0, n.glow - dt * 1.6);
+        const r = n.r * (1 + n.glow * 0.8);
+        ctx.fillStyle = `rgba(${palette.accent},${0.55 + n.glow * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(px(n), py(n), r, 0, Math.PI * 2);
+        ctx.fill();
+        if (n.r > 5) {
+          // oczy: jasne źrenice
+          ctx.fillStyle = `rgba(${palette.text},0.9)`;
+          ctx.beginPath();
+          ctx.arc(px(n) + 1, py(n) + 1, r * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (!calm) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
+  return <canvas ref={ref} aria-hidden className={className} />;
+}

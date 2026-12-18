@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, GitBranch, Info, Mail, ShieldCheck, UserCheck, Workflow, type LucideIcon } from "lucide-react";
+import { Info } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, InputField, Segmented } from "@/modules/design_system";
@@ -8,58 +8,21 @@ import { useT } from "@/shared/i18n";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
+import { NeuralOctopus } from "./NeuralOctopus";
 
-/** Bloczek schematu: ikona w kolorze rodzaju kroku na kafelku z delikatnym unoszeniem się. */
-function Node({ icon: Icon, label, x, y, tone, delay }: { icon: LucideIcon; label: string; x: string; y: string; tone: string; delay: string }) {
-  return (
-    <div className="lc-node absolute flex items-center gap-2 rounded-xl border border-border bg-surface/90 px-3 py-2 shadow-lg backdrop-blur" style={{ left: x, top: y, animationDelay: delay }}>
-      <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: `rgb(var(${tone}) / 0.16)`, color: `rgb(var(${tone}))` }}>
-        <Icon size={18} aria-hidden />
-      </span>
-      <span className="text-sm font-medium text-text">{label}</span>
-    </div>
-  );
-}
-
-/** Lewy panel: płynące kolory, schemat procesu z impulsem biegnącym po połączeniach i hasło produktu. */
+/** Lewy panel: płynące kolory, neuronowa ośmiornica z biegnącymi impulsami i jedno hasło. */
 function Hero() {
   const t = useT();
   return (
-    <section aria-hidden className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
-      <span className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
-      <span className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
-      <div className="absolute left-12 top-10 flex items-center gap-3 text-text">
+    <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
+      <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
+      <span aria-hidden className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
+      <NeuralOctopus className="absolute inset-0 h-full w-full" />
+      <div aria-hidden className="absolute left-12 top-10 flex items-center gap-3 text-text">
         <LogoMark size={36} />
         <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>
       </div>
-      <div className="absolute inset-x-12 top-[22%] h-[34%] max-w-xl">
-        <svg viewBox="0 0 520 240" className="absolute inset-0 h-full w-full overflow-visible" fill="none">
-          <g strokeWidth={2} strokeLinecap="round" style={{ stroke: "rgb(var(--accent) / 0.7)" }}>
-            <path className="lc-flow" d="M 110 40 C 190 40, 170 120, 260 120" />
-            <path className="lc-flow" d="M 110 200 C 190 200, 170 120, 260 120" />
-            <path className="lc-flow" d="M 330 120 C 390 120, 380 40, 440 40" />
-            <path className="lc-flow" d="M 330 120 C 390 120, 380 200, 440 200" />
-          </g>
-          <circle r={5} style={{ fill: "rgb(var(--accent))" }}>
-            <animateMotion dur="3.2s" repeatCount="indefinite" path="M 110 40 C 190 40, 170 120, 260 120 L 330 120 C 390 120, 380 200, 440 200" />
-          </circle>
-          <circle r={4} style={{ fill: "rgb(var(--accent) / 0.7)" }}>
-            <animateMotion dur="3.2s" begin="-1.6s" repeatCount="indefinite" path="M 110 200 C 190 200, 170 120, 260 120 L 330 120 C 390 120, 380 40, 440 40" />
-          </circle>
-        </svg>
-        <Node icon={Mail} label={t("auth.classic.node.start")} x="0%" y="2%" tone="--accent" delay="0s" />
-        <Node icon={Bot} label={t("auth.classic.node.agent")} x="0%" y="76%" tone="--accent" delay="-2s" />
-        <Node icon={GitBranch} label={t("auth.classic.node.decision")} x="44%" y="38%" tone="--accent" delay="-1s" />
-        <Node icon={UserCheck} label={t("auth.classic.node.human")} x="76%" y="2%" tone="--accent" delay="-3s" />
-        <Node icon={Workflow} label={t("auth.classic.node.process")} x="76%" y="76%" tone="--accent" delay="-4s" />
-      </div>
-      <div className="absolute inset-x-12 bottom-14 max-w-xl space-y-3">
-        <p className="text-3xl font-semibold leading-tight text-text">{t("auth.classic.tagline")}</p>
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <ShieldCheck size={16} aria-hidden />
-          {t("auth.classic.trust")}
-        </p>
-      </div>
+      <p className="absolute inset-x-12 bottom-14 text-3xl font-semibold leading-tight text-text">{t("auth.classic.tagline")}</p>
     </section>
   );
 }
@@ -107,9 +70,8 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
           <div className="flex items-center gap-3 lg:hidden">
             <LogoMark size={40} />
           </div>
-          <h1 id={titleId} className="space-y-1">
-            <span className="block text-3xl font-semibold tracking-tight text-text">{t("auth.classic.welcome")}</span>
-            <span className="block text-sm font-normal text-muted">{onDomain ? t("auth.domain_title", { domain: domain ?? "" }) : t("auth.classic.sub")}</span>
+          <h1 id={titleId} className="sr-only">
+            {domain && onDomain ? t("auth.domain_title", { domain }) : t("app.name")}
           </h1>
           {domain && (
             <Segmented<"local" | "domain">

@@ -1,6 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## Niewydane
+- Styl graficzny (morski albo neuronowy) przeniesiony do Ustawień, System; dotyczy logowania, Zatoki i sceny w czacie (`shared/look.ts`).
 - Zakładka „CLI” z podzakładkami Claude, Copilot i Cursor (stare adresy `?tab=claude|copilot` działają dalej), nowa podzakładka Cursor CLI.
 - Ustawienia, System: karta „Aplikacje zewnętrzne” (włączenie API, adres strony zgody, adresy powrotu Outlook, Gmail, Salesforce, CORS, most).
 - Ustawienia, System: karta „Komendy lokalne” i podwidok edycji z próbnym uruchomieniem (tylko `command.manage`, czyli administrator).

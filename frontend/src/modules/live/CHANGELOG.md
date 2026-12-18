@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## Niewydane
+- Styl „neuro” (Ustawienia, System): Zatoka i scena w czacie rysują ciemną siatkę, ośmiornice i statki z połączonych węzłów, świetliste pociski (`scene/neuro.ts`, `shared/NeuralOctopus.tsx`).
+
 ## 0.13.0 — 2026-12-14
 - Kula czekająca na wynik narzędzia nie wisi już w miejscu z żółtą poświatą, tylko krąży wokół ośmiornicy po własnej orbicie. Przy dużym ruchu widać rój kul.
 

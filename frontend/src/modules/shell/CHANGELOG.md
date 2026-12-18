@@ -1,7 +1,7 @@
 # CHANGELOG — F01 shell
 
 ## Niewydane
-- Ekran logowania w dwóch wyglądach: morze (wrak, statki, ośmiornica) albo klasyczna karta w stylu portalu z przełącznikiem konta domenowego (Ustawienia, Logowanie; preferencja przeglądarki, `loginStyle.ts`, `LoginClassic.tsx`).
+- Ekran logowania w dwóch wyglądach: morze (wrak, statki, ośmiornica) albo klasyczna karta w stylu portalu z przełącznikiem konta domenowego (Ustawienia, Logowanie; preferencja przeglądarki, `shared/look.ts`, `LoginClassic.tsx`).
 - Moje ustawienia: karta „Połączone aplikacje” (`ext_apps`).
 
 ## 0.21.1 (2026-12-17)

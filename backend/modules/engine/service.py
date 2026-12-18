@@ -1750,12 +1750,24 @@ class Engine:
         """Dane bieżącego przejścia pętli dla dalszych kroków: ``element``, ``numer``, ``indeks`` i ``liczba``."""
         items: list[Any] = state["items"]
         index = int(state["index"])
-        return {
+        data = {
             "element": items[index] if index < len(items) else None,
             "numer": index + 1,
             "indeks": index,
             "liczba": len(items),
         }
+        if "hits" in state:
+            hits, misses = int(state["hits"]), int(state["misses"])
+            checked = hits + misses
+            data.update(
+                {
+                    "zgodne": hits,
+                    "niezgodne": misses,
+                    "procent": round(100 * hits / checked) if checked else 0,
+                    "wyniki": list(state["rows"]),
+                }
+            )
+        return data
 
     def _loop_exit(self, spec: ProcessSpec, loop: Step) -> str | None:
         end = next((x for x in spec.steps if x.kind == "loop_end" and x.loop_of == loop.id), None)
@@ -1776,6 +1788,12 @@ class Engine:
                     failure = exc.message
                 else:
                     state = {"items": items, "index": 0}
+                    loop_end = next(
+                        (x for x in spec.steps if x.kind == "loop_end" and x.loop_of == step.id),
+                        None,
+                    )
+                    if loop_end is not None and loop_end.loop_check is not None:
+                        state.update({"hits": 0, "misses": 0, "rows": []})
             else:
                 state["index"] = int(state["index"]) + 1
             if state is not None:
@@ -1811,6 +1829,36 @@ class Engine:
                 rec_id = rec.id
                 failure = "Koniec pętli bez jej początku w tym przebiegu."
             else:
+                rule = step.loop_check
+                note = None
+                if rule is not None:
+                    state.setdefault("hits", 0)
+                    state.setdefault("misses", 0)
+                    state.setdefault("rows", [])
+                    value = self._resolve(rule.source, st)
+                    expected = (
+                        _value_text(self._resolve(rule.value_from, st))
+                        if rule.value_from
+                        else rule.value
+                    )
+                    ok = structured.rule_matches(value, rule.op, expected)
+                    state["hits" if ok else "misses"] = int(state["hits" if ok else "misses"]) + 1
+                    element = state["items"][int(state["index"])]
+                    row = (
+                        {k: _value_text(v) for k, v in element.items()}
+                        if isinstance(element, dict)
+                        else {"element": _value_text(element)}
+                    )
+                    state["rows"].append(
+                        {
+                            "numer": int(state["index"]) + 1,
+                            **row,
+                            "wartosc": _value_text(value),
+                            "oczekiwana": expected,
+                            "zgodne": "tak" if ok else "nie",
+                        }
+                    )
+                    note = "zgodne" if ok else "niezgodne"
                 n = len(state["items"])
                 last = int(state["index"]) + 1 >= n
                 data = self._loop_data(state)
@@ -1823,7 +1871,9 @@ class Engine:
                     st["loops"][loop.id] = state
                     target = loop.id
                     output = f"Koniec przejścia {data['numer']} z {n}"
-                self._end_rec(rec, "done", output=output)
+                if rule is not None:
+                    output += f" Zgodne: {data['zgodne']}, niezgodne: {data['niezgodne']}."
+                self._end_rec(rec, "done", output=output, note=note)
                 _put_result(st, step, output)
                 self._go(run, st, target)
                 await s.commit()

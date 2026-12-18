@@ -721,6 +721,20 @@ def _loops(v: _V) -> None:
                 v.err(
                     "loop_start_missing", f"Krok {_name(s)} nie ma swojego początku pętli.", path, s
                 )
+            rule = s.loop_check
+            if rule is not None:
+                _loop_source(v, s, rule.source, f"{path}.loop_check", "Warunek zliczania")
+                if rule.value_from:
+                    _loop_source(
+                        v, s, rule.value_from, f"{path}.loop_check", "Wartość do porównania"
+                    )
+                elif not rule.value.strip():
+                    v.err(
+                        "loop_source",
+                        f"Warunek zliczania w kroku {_name(s)}: wpisz wartość do porównania.",
+                        f"{path}.loop_check",
+                        s,
+                    )
 
 
 def _bfs(roots: list[str], adj: dict[str, set[str]]) -> set[str]:

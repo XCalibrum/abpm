@@ -7,7 +7,7 @@ from modules.audit import AuditLog
 from modules.processes import ProcessSpec, Trigger, validate
 
 
-def test_legacy_loop_check_is_ignored_when_loading_process() -> None:
+def test_legacy_loop_check_is_preserved_when_loading_process() -> None:
     spec = ProcessSpec.model_validate(
         {
             "name": "Pętla",
@@ -26,7 +26,7 @@ def test_legacy_loop_check_is_ignored_when_loading_process() -> None:
         }
     )
     end = next(step for step in spec.steps if step.kind == "loop_end")
-    assert "loop_check" not in end.model_dump()
+    assert end.loop_check is not None
 
 
 async def _agent(client, name: str) -> str:

@@ -93,6 +93,64 @@ def _quiz(words: str, limit: int = 3) -> dict:
     }
 
 
+def _legacy_quiz_with_score(words: str, scores: str) -> dict:
+    spec = _quiz(words)
+    spec["steps"][3]["loop_check"] = {
+        "source": "field:pytanie.odpowiedz",
+        "op": "eq",
+        "value_from": "data:petla.element.angielski",
+    }
+    spec["steps"].insert(
+        4,
+        {
+            "id": "zapis",
+            "pool": "system",
+            "kind": "object_save",
+            "title": "Zapisz wynik",
+            "object_id": scores,
+            "record_map": {
+                "dobrze": "data:petla.zgodne",
+                "zle": "data:petla.niezgodne",
+                "procent": "data:petla.procent",
+            },
+        },
+    )
+    spec["edges"][-1] = _edge(4, "koniec_petli", "zapis")
+    spec["edges"].append(_edge(5, "zapis", "end"))
+    return spec
+
+
+async def test_legacy_loop_check_still_supplies_quiz_aggregates(client, container):
+    words = await _objects(client)
+    r = await client.post(
+        "/api/objects",
+        json={
+            "name": "Wynik quizu",
+            "fields": [
+                {"label": "Dobrze", "key": "dobrze", "type": "number"},
+                {"label": "Źle", "key": "zle", "type": "number"},
+                {"label": "Procent", "key": "procent", "type": "number"},
+            ],
+        },
+    )
+    assert r.status_code == 201, r.text
+    scores = r.json()["id"]
+    pid = await _process(client, _legacy_quiz_with_score(words, scores))
+    run_id = await _start(client, container, pid)
+    answers = dict(PAIRS)
+    for n in range(3):
+        [task] = [t for t in (await _run(client, run_id))["tasks"] if t["status"] == "open"]
+        word = task["prefill"]["slowo"]
+        reply = "zle" if n == 0 else answers[word].upper()
+        await _complete(client, container, task, run_id, values={"slowo": word, "odpowiedz": reply})
+    run = await _run(client, run_id)
+    assert run["status"] == "succeeded", run
+    [saved] = (await client.get(f"/api/objects/{scores}/records")).json()["items"]
+    assert saved["data"] == {"dobrze": 2, "zle": 1, "procent": 67}
+    outputs = [s["output"] or "" for s in run["steps"]]
+    assert "Pętla zakończona po 3 przejściach. Zgodne: 2, niezgodne: 1." in outputs
+
+
 async def test_quiz_loop_asks_each_word_and_completes(client, container):
     words = await _objects(client)
     pid = await _process(client, _quiz(words))

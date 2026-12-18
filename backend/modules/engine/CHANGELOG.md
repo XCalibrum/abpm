@@ -1,7 +1,7 @@
 # CHANGELOG — A15 engine
 
 ## 0.47.0 — 2026-12-18
-- Pętla udostępnia tylko bieżący element, numer, indeks i liczbę przejść. Koniec pętli nie zlicza już zgodnych wartości.
+- Nowe pętle udostępniają bieżący element, numer, indeks i liczbę przejść bez konfiguracji liczników. Istniejące pętle z `loop_check` zachowują dotychczasowe dane wynikowe.
 
 ## 0.46.0 — 2026-12-18
 - Źródło startu `app` (aplikacja zewnętrzna, etykieta = nazwa aplikacji). Eksport `visibility` w publicznym API.

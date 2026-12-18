@@ -137,6 +137,12 @@
       "date": "2026-12-18",
       "pl": "Bezpieczeństwo: API modelu i lokalne serwery MCP pod polityką ruchu wychodzącego, Kafka bez hasła otwartym tekstem, react-router 7, pola poufne związane z rekordem",
       "en": "Security: model API and local MCP servers under the outbound policy, no plaintext Kafka passwords, react-router 7, confidential fields bound to their record"
+    },
+    {
+      "commits": 230,
+      "date": "2026-12-18",
+      "pl": "Pętla w procesie (lista albo N razy) z liczeniem zgodnych przejść, prowadzenie przez proces w Moich zadaniach, styl graficzny w Ustawieniach, nowe logowanie",
+      "en": "Loop step in processes (list or N times) with matching pass count, guided mode in My tasks, visual style in Settings, new sign-in"
     }
   ]
 }

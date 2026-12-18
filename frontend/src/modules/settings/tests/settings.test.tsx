@@ -91,6 +91,31 @@ describe("Ustawienia", () => {
     expect(sent[0]?.name).toBe("xbpm.zip");
   });
 
+  it("Uruchamianie z komputerem: przełącznik pokazuje stan z systemu i go zmienia, a zwykła instalacja go nie ma", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    api({
+      "GET /autostart": () => ({ json: { supported: true, enabled: true, kind: "task", note: null } }),
+      "PUT /autostart": (body) => (sent.push(body), { json: { supported: true, enabled: false, kind: null, note: null } }),
+    });
+    const { unmount } = renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "Uruchamianie z komputerem" });
+    const toggle = within(card).getByRole("switch", { name: "Uruchamiaj XBPM po restarcie komputera" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(sent).toEqual([{ enabled: false }]));
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    unmount();
+
+    api({
+      "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 120, portal_url: "" } }),
+      "GET /autostart": () => ({ json: { supported: false, enabled: false, kind: null, note: null } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    await screen.findByRole("region", { name: "O programie" });
+    expect(screen.queryByRole("region", { name: "Uruchamianie z komputerem" })).not.toBeInTheDocument();
+  });
+
   it("domyślny proces obsługi błędów: wybór zapisuje identyfikator procesu", async () => {
     const saved: unknown[] = [];
     api({

@@ -5,6 +5,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Ustawienia, zakładka System: przełącznik „Uruchamiaj XBPM po restarcie komputera” (instalacja z kreatora). Stan czytany z systemu, więc widać też autostart dodany wcześniej. API `/api/autostart`, skrypt `installer/autostart.mjs`.
 - Bezpieczeństwo: `/api/about` (wersja i historia) tylko po zalogowaniu.
 - Interfejs: `react-router-dom` 7.18.8 (poprawki otwartego przekierowania i ReDoS w dopasowaniu ścieżek), `npm audit` bez podatności.
 - Bezpieczeństwo: rotacja klucza sejfu `python -m app.key_rotation` (przeszyfrowuje poświadczenia, zmienne MCP, pola poufne obiektów, klucze OAuth, tokeny wyzwalaczy i sekret IdP na bieżący klucz), plik klucza poza katalogiem danych (`ABPM_SECRET_KEY_FILE`). Docker: api wierzy `X-Forwarded-For` tylko od nginx i mostu (stałe adresy w sieciach), nie od każdego.

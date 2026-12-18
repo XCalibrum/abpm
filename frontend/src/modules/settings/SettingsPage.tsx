@@ -15,6 +15,7 @@ import { KEYS, useSettings } from "./api";
 import { ClaudePane, CopilotPane, CursorPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
+import { AutostartCard } from "./AutostartCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ExtAppsCard } from "./ExtAppsCard";
@@ -222,6 +223,7 @@ export function SettingsPage() {
           </Card>
           <ExtAppsCard {...pane} />
           {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
+          <AutostartCard />
           <AboutCard />
           {can("settings.manage") && <LogsCard />}
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />

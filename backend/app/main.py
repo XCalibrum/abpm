@@ -16,6 +16,7 @@ from starlette.types import Receive, Scope, Send
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
 from app import first_admin, seed_dev
+from app.api.autostart import router as autostart_router
 from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
@@ -205,6 +206,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     for r in (
         health_router,
         update_router,
+        autostart_router,
         logs_router,
         internal_router,
         identity_router,

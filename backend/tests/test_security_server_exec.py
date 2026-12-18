@@ -76,6 +76,7 @@ async def test_update_and_signing_key_need_administrator(client, container):
     conf = await _user(client, "konfigurator", ["configurator"])
     await _as(client, container, conf)
     assert (await client.post("/api/update")).status_code == 403
+    assert (await client.put("/api/autostart", json={"enabled": True})).status_code == 403
     zip_file = {"file": ("xbpm.zip", b"PK\x05\x06" + b"\x00" * 18, "application/zip")}
     assert (await client.post("/api/update/archive", files=zip_file)).status_code == 403
     assert (await client.post("/api/trigger-services/oauth/rotate-key")).status_code == 403

@@ -224,3 +224,26 @@ test("suma kontrolna archiwum", async () => {
   writeFileSync(`${file}.sha256`, "00  a.zip\n");
   assert.equal(checksumOk(file), false);
 });
+
+test("autostart: włączenie i wyłączenie zapisuje wybór w xbpm.env", async () => {
+  const { change, status } = await import("../autostart.mjs");
+  let kind = null;
+  const api = {
+    installAutostart: () => ((kind = "task"), { kind, note: null }),
+    removeAutostart: () => (kind = null),
+    installedKind: () => kind,
+  };
+  let env = { XBPM_PORT: "8100", XBPM_AUTOSTART: "0" };
+  const store = { read: () => env, write: (next) => (env = next) };
+  assert.deepEqual(status(null), { enabled: false, kind: null, note: null });
+  assert.equal(change(true, api, store).enabled, true);
+  assert.deepEqual(env, { XBPM_PORT: "8100", XBPM_AUTOSTART: "1" });
+  assert.equal(change(false, api, store).enabled, false);
+  assert.equal(env.XBPM_AUTOSTART, "0");
+  // wyłączenie, które się nie udało (zadanie zostaje), nie zmienia zapisanego wyboru
+  kind = "task";
+  api.removeAutostart = () => {};
+  env.XBPM_AUTOSTART = "1";
+  assert.equal(change(false, api, store).enabled, true);
+  assert.equal(env.XBPM_AUTOSTART, "1");
+});

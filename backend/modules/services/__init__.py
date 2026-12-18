@@ -2,7 +2,12 @@
 """A07 — usługi zewnętrzne: import OpenAPI/WSDL, katalog, wywołania z ochroną SSRF. Publiczne API."""
 
 from modules.services.auth import TokenCache
-from modules.services.brokers import BROKER_FORMATS, kafka_security_options
+from modules.services.brokers import (
+    BROKER_FORMATS,
+    PLAINTEXT_REFUSED,
+    kafka_security_options,
+    local_servers,
+)
 from modules.services.brokers import check_targets as check_broker_targets
 from modules.services.catalog import (
     ServiceGateway,
@@ -27,6 +32,7 @@ from modules.services.spec import OperationDef, ParamDef
 
 __all__ = [
     "BROKER_FORMATS",
+    "PLAINTEXT_REFUSED",
     "CallResult",
     "OperationDef",
     "ParamDef",
@@ -44,6 +50,7 @@ __all__ = [
     "import_definition",
     "kafka_security_options",
     "load_definition",
+    "local_servers",
     "may_write",
     "operations_of",
     "search",

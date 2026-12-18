@@ -7,6 +7,9 @@ from __future__ import annotations
 import asyncio
 import ssl
 
+import pytest
+
+from app.core.errors import DomainError
 from modules.triggers import service as trigger_service
 from modules.triggers.service import kafka_security_options
 
@@ -51,9 +54,9 @@ async def test_without_credential_and_tls_is_plaintext(client):
 
 async def test_credential_must_be_login_token_or_oauth(client):
     api_key = await _cred(client, kind="api_key")
-    bad = await _kafka(client, credential_id=api_key["id"])
+    bad = await _kafka(client, credential_id=api_key["id"], tls=True)
     assert bad.status_code == 422 and "OAuth2" in bad.json()["error"]["message"]
-    assert (await _kafka(client, credential_id="nie-ma")).status_code == 404
+    assert (await _kafka(client, credential_id="nie-ma", tls=True)).status_code == 404
     for kind in ("basic", "bearer", "oauth2_client_credentials"):
         cred = await _cred(client, kind=kind)
         ok = await _kafka(
@@ -70,9 +73,23 @@ async def test_rejects_unknown_mechanism_and_bad_ca(client):
     assert (await _kafka(client, tls=True, ca_pem="to nie pem")).status_code == 422
 
 
+async def test_plain_password_without_tls_is_refused_outside_this_host(client):
+    """Hasło SASL PLAIN bez TLS idzie siecią otwartym tekstem, SCRAM go nie wysyła, broker lokalny nie wychodzi z hosta."""
+    cred = (await _cred(client))["id"]
+    bad = await _kafka(client, credential_id=cred)
+    assert bad.status_code == 422 and "TLS" in bad.json()["error"]["message"]
+    scram = await _kafka(client, credential_id=cred, sasl_mechanism="SCRAM-SHA-256")
+    assert scram.status_code == 201, scram.text
+    await client.delete(f"/api/trigger-services/{scram.json()['id']}")
+    local = await _kafka(client, credential_id=cred, bootstrap_servers="localhost:9092")
+    assert local.status_code == 201, local.text
+    with pytest.raises(DomainError):
+        kafka_security_options({"bootstrap_servers": "k:9093", "auth": "token", "_token": None})
+
+
 async def test_credential_in_use_cannot_be_deleted(client):
     cred = await _cred(client)
-    assert (await _kafka(client, credential_id=cred["id"])).status_code == 201
+    assert (await _kafka(client, credential_id=cred["id"], tls=True)).status_code == 201
     gone = await client.delete(f"/api/credentials/{cred['id']}")
     assert gone.status_code == 409 and "Kafka" in gone.text
 

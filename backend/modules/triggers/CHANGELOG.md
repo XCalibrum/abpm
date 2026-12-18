@@ -1,6 +1,7 @@
 # CHANGELOG — A19 triggers
 
 ## Niewydane
+- Kafka: hasło SASL PLAIN bez TLS jest odrzucane (`triggers.kafka_plaintext`), chyba że broker jest na tym samym hoście. SCRAM bez TLS zostaje dozwolony.
 - Podpis webhooka z czasem (`signature.timestamp_header`, `timestamp_format` `dot` albo `slack`): HMAC obejmuje czas z nagłówka, żądanie spoza 5 minut odpada, więc nagranego żądania nie da się powtórzyć. Usługa po tokenie szukana w SQL, bez wczytywania wszystkich usług.
 - `sign_jwt` i `verify_jwt` (klucze ES256 XBPM dla innych odbiorców, np. API zewnętrzne z `aud` = `xbpm-ext`) oraz `AuthRejected` w publicznym API.
 - Konsumenci Kafki i RabbitMQ oraz test połączenia sprawdzają adres brokera według `OutboundPolicy`.

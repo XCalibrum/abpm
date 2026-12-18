@@ -34,6 +34,17 @@ CONNECT_TIMEOUT = 10.0
 MAX_MESSAGE = 1024 * 1024
 
 
+PLAINTEXT_REFUSED = "Hasło SASL PLAIN albo token poszłyby do brokera otwartym tekstem. Włącz TLS albo wybierz SCRAM."
+
+
+def local_servers(servers: str) -> bool:
+    """Czy wszystkie serwery Kafki leżą na tym samym hoście (tam otwarty tekst nie wychodzi do sieci)."""
+    hosts = [
+        s.strip().rsplit(":", 1)[0].strip("[]").lower() for s in servers.split(",") if s.strip()
+    ]
+    return bool(hosts) and all(h in ("localhost", "127.0.0.1", "::1") for h in hosts)
+
+
 def kafka_security_options(cfg: dict[str, Any]) -> dict[str, Any]:
     """Argumenty klienta aiokafka dla TLS i SASL (puste bez TLS i bez poświadczenia). Dawny zapis z
     ``security_protocol`` działa dalej."""
@@ -42,6 +53,14 @@ def kafka_security_options(cfg: dict[str, Any]) -> dict[str, Any]:
     auth = cfg.get("auth") or ("login" if legacy.startswith("SASL") else None)
     if not tls and not auth:
         return {}
+    plain_secret = auth == "token" or cfg.get("sasl_mechanism", "PLAIN") == "PLAIN"
+    if (
+        auth
+        and not tls
+        and plain_secret
+        and not local_servers(str(cfg.get("bootstrap_servers", "")))
+    ):
+        raise DomainError("services.broker_plaintext", PLAINTEXT_REFUSED, status_code=422)
     protocol = ("SASL_" if auth else "") + ("SSL" if tls else "PLAINTEXT")
     options: dict[str, Any] = {"security_protocol": protocol}
     if tls:

@@ -35,7 +35,7 @@ from modules.engine import Engine
 from modules.forms import Form
 from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
-from modules.services import TokenCache, kafka_security_options
+from modules.services import PLAINTEXT_REFUSED, TokenCache, kafka_security_options, local_servers
 from modules.services import check_broker_targets as check_targets
 from modules.triggers import cron, formtrigger, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
@@ -245,6 +245,8 @@ def _kafka_config(config: dict[str, Any]) -> dict[str, Any]:
             raise DomainError(
                 "triggers.kafka_security", "Nieznany mechanizm SASL.", status_code=422
             )
+        if mechanism == "PLAIN" and not out["tls"] and not local_servers(out["bootstrap_servers"]):
+            raise DomainError("triggers.kafka_plaintext", PLAINTEXT_REFUSED, status_code=422)
         out.update(credential_id=credential_id, sasl_mechanism=mechanism)
     return out
 

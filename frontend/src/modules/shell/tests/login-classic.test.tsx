@@ -34,3 +34,15 @@ it("domyślnie zostaje morze", async () => {
   await waitFor(() => expect(screen.getAllByTestId("login-ocean")).toHaveLength(1));
   expect(screen.queryByTestId("login-classic")).toBeNull();
 });
+
+it("styl klasyczny: „Nie pamiętasz hasła?” jest zawsze, bez poczty pokazuje wskazówkę, z pocztą prowadzi do resetu", async () => {
+  saveLoginStyle("classic");
+  mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true } }) });
+  const first = renderApp(<LoginPage />);
+  await userEvent.click(await screen.findByRole("button", { name: "Nie pamiętasz hasła?" }));
+  expect(screen.getByRole("note")).toHaveTextContent("Poproś administratora");
+  first.unmount();
+  mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true, password_reset: true } }) });
+  renderApp(<LoginPage />);
+  expect(await screen.findByRole("link", { name: "Nie pamiętasz hasła?" })).toHaveAttribute("href", "/public/password");
+});

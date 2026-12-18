@@ -292,3 +292,16 @@
 /* panel asystenta zadania nie zasłania formularza na szerokich ekranach */
 main { transition: padding-right 0.3s ease-out; }
 @media (min-width: 1024px) { body[data-assistant="open"] main { padding-right: 27.5rem; } }
+
+/* Klasyczny ekran logowania (LoginClassic.tsx): siatka plamek, płynący gradient i przepływ między bloczkami. */
+.lc-hero { background: radial-gradient(120% 90% at 0% 0%, rgb(var(--accent) / 0.35), transparent 60%), radial-gradient(90% 80% at 100% 100%, rgb(var(--lvl3, var(--accent)) / 0.28), transparent 60%), rgb(var(--raised)); }
+.lc-hero::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgb(var(--text) / 0.16) 1px, transparent 1px); background-size: 22px 22px; mask-image: linear-gradient(135deg, #000 0%, transparent 75%); }
+.lc-blob { position: absolute; border-radius: 9999px; filter: blur(48px); opacity: 0.55; animation: lc-drift 16s ease-in-out infinite alternate; }
+.lc-flow { stroke-dasharray: 6 8; animation: lc-dash 1.6s linear infinite; }
+.lc-node { animation: lc-float 6s ease-in-out infinite; }
+.lc-rise { animation: lc-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes lc-drift { to { transform: translate(40px, -30px) scale(1.15); } }
+@keyframes lc-dash { to { stroke-dashoffset: -28; } }
+@keyframes lc-float { 50% { transform: translateY(-6px); } }
+@keyframes lc-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .lc-blob, .lc-flow, .lc-node, .lc-rise { animation: none !important; } }

@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
+from app.version import parse
 from modules import (
     agents,
     comments,
@@ -77,6 +78,16 @@ LABELS = {
     "command": "komendy lokalnej",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+#: od której wersji aplikacji dany rodzaj elementu jest w eksporcie (brak wpisu: od początku)
+KIND_SINCE = {"trigger": "0.1.8", "guide": "0.1.8", "command": "0.2.6"}
+BASE_VERSION = "0.1.0"
+
+
+def min_version(kinds: Any) -> str:
+    """Najniższa wersja aplikacji, która przyjmie plik z takimi rodzajami elementów (pole ``min_version``)."""
+    return max((KIND_SINCE.get(k, BASE_VERSION) for k in kinds), key=parse, default=BASE_VERSION)
 
 
 def format_of(kind: str) -> str:
@@ -217,6 +228,7 @@ async def export_item(
         return {
             **{k: v for k, v in file.items() if k != "format"},
             "format": format_of(kind),
+            "min_version": min_version([kind]),
             "refs": [],
         }
     spec = await _spec_of(s, kind, item_id)
@@ -228,7 +240,7 @@ async def export_item(
         for ref in sorted(set(UUID.findall(text)))
         if ref in known and ref != item_id
     ]
-    out = {**spec, "format": format_of(kind), "refs": refs}
+    out = {**spec, "format": format_of(kind), "min_version": min_version([kind]), "refs": refs}
     if with_comments and kind in COMMENTABLE:
         found = await comments.export_comments(s, kind, item_id)
         if found:
@@ -269,7 +281,7 @@ async def _resolve(
             )
     if issues:
         raise ValidationFailed("Nie da się zaimportować elementu.", issues)
-    body = {k: v for k, v in payload.items() if k not in ("format", "refs", "comments")}
+    body = {k: v for k, v in payload.items() if k not in ("format", "refs", "comments", "min_version")}
     text = UUID.sub(lambda m: mapping.get(m.group(0), m.group(0)), json.dumps(body))
     result: dict[str, Any] = json.loads(text)
     return result

@@ -34,14 +34,9 @@ from modules.transfer import service
 from modules.transfer.models import TransferPackage
 
 PACKAGE_FORMAT = "abpm.package/1"
-#: od której wersji aplikacji dany rodzaj elementu jest w paczkach (brak wpisu: od początku)
-KIND_SINCE = {"trigger": "0.1.8", "guide": "0.1.8", "command": "0.2.6"}
-BASE_VERSION = "0.1.0"
-
-
-def min_version(kinds: Any) -> str:
-    """Najniższa wersja aplikacji, która przyjmie paczkę z takimi rodzajami elementów (pole ``min_version``)."""
-    return max((KIND_SINCE.get(k, BASE_VERSION) for k in kinds), key=parse, default=BASE_VERSION)
+KIND_SINCE = service.KIND_SINCE
+BASE_VERSION = service.BASE_VERSION
+min_version = service.min_version
 
 
 #: kolejność tworzenia: najpierw to, na co wskazują inne elementy

@@ -100,7 +100,7 @@ export function useSettings() {
   return { items, loadError, errors, save };
 }
 
-/** Które globalne integracje aplikacji są włączone (Ustawienia → Integracje): wyłączony kanał nie jest wybierany w procesie. */
+/** Które integracje aplikacji są włączone (Ustawienia → System → „Aplikacje zewnętrzne”): wyłączony kanał nie jest wybierany w procesie. */
 export function useChannelKinds(): Record<"desktop" | "mail" | "salesforce", boolean> {
   const { items } = useSettings();
   return {

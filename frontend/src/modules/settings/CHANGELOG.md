@@ -1,7 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## Niewydane
-- Ustawienia: nowa zakładka „Integracje” (tylko `settings.manage`) — trzy oddzielne karty integracji aplikacji zewnętrznych: pulpit, poczta, Salesforce — każda z jednym przełącznikiem i jednym zdaniem o tym, co daje. Wyłączona integracja chowa kanał w edytorze procesu („Dostępny w aplikacjach”) i wycina procesy tego kanału z API aplikacji.
+- Ustawienia, System: karta „Aplikacje zewnętrzne” — włączenie API dla aplikacji, trzy kanały integracji (pulpit, poczta, Salesforce) jako przełączniki z jednym zdaniem o tym, co dają, oraz adresy: strona zgody, powroty Outlook, Gmail, Salesforce, CORS, most. Wyłączony kanał chowa wybór w edytorze procesu („Dostępny w aplikacjach”) i wycina procesy tego kanału z API aplikacji. (Osobna zakładka „Integracje” z commitu `1dad7c8`/`092c7d8` została scalona z tą kartą.)
 - Styl graficzny (morski albo neuronowy) przeniesiony do Ustawień, System; dotyczy logowania, Zatoki i sceny w czacie (`shared/look.ts`).
 - Zakładka „CLI” z podzakładkami Claude, Copilot i Cursor (stare adresy `?tab=claude|copilot` działają dalej), nowa podzakładka Cursor CLI.
 - Ustawienia, System: karta „Aplikacje zewnętrzne” (włączenie API, adres strony zgody, adresy powrotu Outlook, Gmail, Salesforce, CORS, most).

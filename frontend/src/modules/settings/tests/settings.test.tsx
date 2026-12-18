@@ -152,12 +152,12 @@ describe("Ustawienia", () => {
     await user.click(await screen.findByRole("radio", { name: "Jasny" }));
   });
 
-  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi, Integracje i System", async () => {
+  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi i System", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Integracje", "Logowanie", "Poczta", "System"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
     expect(screen.getByRole("tab", { name: "CLI" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("radio", { name: "Copilot" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cursor" }));
@@ -165,23 +165,6 @@ describe("Ustawienia", () => {
     await user.click(screen.getByRole("tab", { name: "Ogólne" }));
     expect(await screen.findByRole("region", { name: "Nowi agenci" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
-  });
-
-  it("Integracje: każda integracja ma własną kartę, a przełącznik zapisuje ustawienie", async () => {
-    const calls = api({
-      "PUT /settings/external_api.channels.desktop": (body) => ({ json: { key: "external_api.channels.desktop", kind: "bool", value: (body as { value: boolean }).value, default: true, advanced: false } }),
-    });
-    const user = userEvent.setup();
-    renderApp(<App />, { route: "/settings?tab=integrations" });
-    const desktop = await screen.findByRole("region", { name: "Ośmiornica na pulpicie" });
-    expect(screen.getByRole("region", { name: "Poczta (Outlook, Gmail)" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Salesforce" })).toBeInTheDocument();
-    expect(within(desktop).queryByRole("region")).not.toBeInTheDocument(); // jedna karta = jedna integracja
-    const toggle = within(desktop).getByRole("switch", { name: "Włącz: Ośmiornica na pulpicie" });
-    expect(toggle).toBeChecked();
-    await user.click(toggle);
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ value: false }));
-    await waitFor(() => expect(toggle).not.toBeChecked());
   });
 
   it("System: styl graficzny (morski albo neuronowy) zapisuje się jako ustawienie systemowe", async () => {

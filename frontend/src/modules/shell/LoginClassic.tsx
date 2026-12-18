@@ -22,7 +22,11 @@ function Hero() {
         <LogoMark size={36} />
         <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>
       </div>
-      <p className="absolute inset-x-12 bottom-14 text-3xl font-semibold leading-tight text-text">{t("auth.classic.tagline")}</p>
+      <p className="lc-rise absolute inset-x-12 bottom-14 text-5xl font-bold leading-[1.1] tracking-tight text-text">
+        {t("auth.classic.tagline.work")}
+        <br />
+        <span className="text-accent">{t("auth.classic.tagline.decide")}</span>
+      </p>
     </section>
   );
 }

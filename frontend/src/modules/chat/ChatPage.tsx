@@ -520,10 +520,14 @@ export function ChatPage() {
             </div>
             {/* ikony załączników pod polem wpisywania; informacja o kontekście wyrównana do prawej w tym samym wierszu */}
             <div className="flex items-center gap-1">
-              <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} disabled={!canRead} />
-              <Button variant="ghost" aria-label={t("chat.attach")} title={canRead ? t("chat.attach") : t("chat.attach.no_skill")} onClick={() => fileRef.current?.click()} disabled={active !== null || !canRead}>
-                <Paperclip size={16} aria-hidden />
-              </Button>
+              {canRead && (
+                <>
+                  <input ref={fileRef} type="file" multiple className="sr-only" aria-label={t("chat.attach")} onChange={(e) => void attach(e.target.files)} />
+                  <Button variant="ghost" aria-label={t("chat.attach")} title={t("chat.attach")} onClick={() => fileRef.current?.click()} disabled={active !== null}>
+                    <Paperclip size={16} aria-hidden />
+                  </Button>
+                </>
+              )}
               <Button variant="ghost" aria-label={t("record.attach")} title={t("record.attach")} onClick={() => setAttaching(true)} disabled={active !== null}>
                 <Database size={16} aria-hidden />
               </Button>

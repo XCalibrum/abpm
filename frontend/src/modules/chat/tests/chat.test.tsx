@@ -262,9 +262,8 @@ describe("Historia i ulubione rozmowy", () => {
       "GET /runs/r1": () => ({ json: { ...DONE, events: [] } }),
     });
     renderApp(<App />, { route: "/agents/a1/chat/c1" });
-    const attach = await screen.findByRole("button", { name: "Dołącz plik" });
-    expect(attach).toBeDisabled();
-    expect(attach).toHaveAttribute("title", expect.stringContaining("nie ma skilla z odczytem plików"));
+    expect(screen.queryByRole("button", { name: "Dołącz plik" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Dołącz plik", { selector: "input" })).not.toBeInTheDocument();
     expect(await screen.findByTestId("chat-context")).toHaveTextContent("Model: sonnet · kontekst 20k z 200k (10%)");
   });
 

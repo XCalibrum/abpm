@@ -150,6 +150,16 @@ def _wants_technical(request: Request) -> bool:
 def domain_response(request: Request, exc: DomainError) -> JSONResponse:
     """Odpowiedź błędu domenowego (szczegóły techniczne tylko dla kont technicznych)."""
     tech = exc.technical if _wants_technical(request) else None
+    if (
+        exc.status_code == 422 and exc.issues
+    ):  # powód odrzucenia ma być w dzienniku (Ustawienia, System)
+        log.warning(
+            "Odrzucono %s %s: %s %s",
+            request.method,
+            mask_path(request.url.path),
+            exc.message,
+            "; ".join(f"{i.path}: {i.message}" if i.path else i.message for i in exc.issues),
+        )
     return JSONResponse(
         _body(exc.code, exc.message, [i.to_dict() for i in exc.issues], tech),
         status_code=exc.status_code,

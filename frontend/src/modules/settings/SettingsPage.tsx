@@ -17,6 +17,7 @@ import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
+import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -217,6 +218,7 @@ export function SettingsPage() {
           <ExtAppsCard {...pane} />
           {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
           <AboutCard />
+          {can("settings.manage") && <LogsCard />}
           <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
           <AdvancedOnly>
             <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">

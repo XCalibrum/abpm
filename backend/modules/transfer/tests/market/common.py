@@ -49,7 +49,15 @@ def package(name: str, description: str, items: list[dict[str, Any]]) -> dict[st
         "guide",
     )
     ordered = sorted(items, key=lambda e: order.index(e["kind"]))
-    return {"format": "abpm.package/1", "name": name, "description": description, "items": ordered}
+    from modules.transfer.packages import min_version
+
+    return {
+        "format": "abpm.package/1",
+        "name": name,
+        "description": description,
+        "min_version": min_version(i["kind"] for i in ordered),
+        "items": ordered,
+    }
 
 
 def credential(name: str, kind: str, meta: dict[str, Any] | None = None) -> dict[str, Any]:

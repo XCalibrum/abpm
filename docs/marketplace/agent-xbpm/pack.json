@@ -2,6 +2,7 @@
   "format": "abpm.package/1",
   "name": "Agent XBPM",
   "description": "Agent, który na Twoje polecenie tworzy dane i konfigurację w XBPM.",
+  "min_version": "0.1.8",
   "items": [
     {
       "kind": "skill",

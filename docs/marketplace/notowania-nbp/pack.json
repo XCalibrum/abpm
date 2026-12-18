@@ -2,6 +2,7 @@
   "format": "abpm.package/1",
   "name": "Notowania NBP",
   "description": "Kursy walut z NBP w czytelnej tabeli, w wyniku zadania i w e-mailu, codziennie o stałej porze.",
+  "min_version": "0.1.8",
   "items": [
     {
       "kind": "service",

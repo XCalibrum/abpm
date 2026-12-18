@@ -2,6 +2,7 @@
   "format": "abpm.package/1",
   "name": "Paczka developerska",
   "description": "Gotowa linia produkcyjna od zgłoszenia w Jirze do merge requesta na GitHubie: serwery MCP, skill, agent Senior developer, proces, wyzwalacz co 5 minut i przewodnik uruchomienia.",
+  "min_version": "0.1.8",
   "items": [
     {
       "kind": "credential",

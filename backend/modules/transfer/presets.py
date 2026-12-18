@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from modules.credentials import KINDS
-from modules.transfer.packages import PACKAGE_FORMAT
+from modules.transfer.packages import PACKAGE_FORMAT, min_version
 
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent"
 GOOGLE_EXCHANGE = "https://oauth2.googleapis.com/token"
@@ -129,7 +129,13 @@ def credential_package(name: str, description: str, specs: list[dict[str, Any]])
                 },
             }
         )
-    return {"format": PACKAGE_FORMAT, "name": name, "description": description, "items": items}
+    return {
+        "format": PACKAGE_FORMAT,
+        "name": name,
+        "description": description,
+        "min_version": min_version(i["kind"] for i in items),
+        "items": items,
+    }
 
 
 MARKETING_NAME = "Panele reklamowe i marketingowe"

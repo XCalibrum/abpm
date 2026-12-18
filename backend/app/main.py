@@ -19,8 +19,9 @@ from app import first_admin, seed_dev
 from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
+from app.api.logs import router as logs_router
 from app.api.update import router as update_router
-from app.core import access_log
+from app.core import access_log, memlog
 from app.core.bodylimit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
     docs_public = settings.env != "prod" or settings.public_api_docs
     logging.basicConfig(level=logging.INFO)
+    memlog.install()
     access_log.install()  # tokeny webhooków i formularzy w ścieżce nie trafiają do logu
     if settings.env == "dev":
         logging.getLogger("abpm").setLevel(logging.DEBUG)
@@ -203,6 +205,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     for r in (
         health_router,
         update_router,
+        logs_router,
         internal_router,
         identity_router,
         audit_router,

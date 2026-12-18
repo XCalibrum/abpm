@@ -209,3 +209,32 @@ async def test_package_can_be_edited_after_creation(client):
         json={"name": "Nowa", "items": [], "remove": [0, 1, 2]},
     )
     assert empty.status_code == 422
+
+
+async def test_unknown_kind_names_item_and_version(client):
+    r = await client.post(
+        "/api/transfer/packages/inspect",
+        json={
+            "format": "abpm.package/1",
+            "name": "x",
+            "items": [{"kind": "hologram", "name": "Coś", "file": {}}],
+        },
+    )
+    assert r.status_code == 422
+    msg = r.json()["error"]["issues"][0]["message"]
+    assert "„Coś”" in msg and "hologram" in msg and "Zaktualizuj" in msg
+
+
+async def test_min_version_too_new_is_rejected(client):
+    r = await client.post(
+        "/api/transfer/packages/inspect",
+        json={"format": "abpm.package/1", "name": "x", "min_version": "99.0.0", "items": []},
+    )
+    assert r.json()["error"]["issues"][0]["code"] == "transfer.too_new"
+
+
+def test_min_version_by_kind():
+    from modules.transfer.packages import min_version
+
+    assert min_version(["skill", "agent"]) == "0.1.0"
+    assert min_version(["skill", "guide"]) == "0.1.8"

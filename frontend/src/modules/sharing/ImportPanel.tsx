@@ -2,13 +2,19 @@
 import { AlertTriangle, Check, MessageSquare, Minus, X } from "lucide-react";
 import { useState } from "react";
 import { Alert, Button, Card, FileImportButton } from "@/modules/design_system";
-import { api, humanMessage } from "@/shared/api";
+import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { DiveStage } from "./DiveStage";
 import { KIND_META, isKind, type ImportResult, type Inspected } from "./sharingApi";
 
 type Phase = "pick" | "preview" | "running" | "result";
+
+/** Komunikat z powodami (np. „Element „X” ma rodzaj, którego ta wersja nie zna”), nie samo „Popraw plik paczki”. */
+function reasons(e: unknown): string {
+  if (e instanceof ApiError && e.issues.length) return [humanMessage(e), ...e.issues.map((i) => i.message)].join(" ");
+  return humanMessage(e);
+}
 
 /** Import paczki: plik, podgląd tego, co powstanie, scena skoków i wynik dla każdego elementu. */
 export function ImportPanel() {
@@ -35,7 +41,7 @@ export function ImportPanel() {
       setPreview(inspected);
       setPhase("preview");
     } catch (e) {
-      setError(humanMessage(e));
+      setError(reasons(e));
     }
   };
   const run = async () => {
@@ -47,7 +53,7 @@ export function ImportPanel() {
       const r = await api<{ results: ImportResult[] }>("/transfer/packages/import", { method: "POST", body: file });
       setResults(r.results);
     } catch (e) {
-      setError(humanMessage(e));
+      setError(reasons(e));
       setPhase("preview");
     } finally {
       setBusy(false);

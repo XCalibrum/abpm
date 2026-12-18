@@ -2,6 +2,7 @@
   "format": "abpm.package/1",
   "name": "Jira i Confluence przez REST",
   "description": "Własne narzędzia do Jiry i Confluence zbudowane z usług REST, bez płatnych serwerów MCP.",
+  "min_version": "0.1.8",
   "items": [
     {
       "kind": "credential",

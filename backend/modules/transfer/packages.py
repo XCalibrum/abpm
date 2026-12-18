@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, Forbidden, Issue, NotFound, ValidationFailed
+from app.version import VERSION, parse
 from modules import (
     agents,
     credentials,
@@ -32,6 +33,16 @@ from modules.transfer import service
 from modules.transfer.models import TransferPackage
 
 PACKAGE_FORMAT = "abpm.package/1"
+#: od której wersji aplikacji dany rodzaj elementu jest w paczkach (brak wpisu: od początku)
+KIND_SINCE = {"trigger": "0.1.8", "guide": "0.1.8"}
+BASE_VERSION = "0.1.0"
+
+
+def min_version(kinds: Any) -> str:
+    """Najniższa wersja aplikacji, która przyjmie paczkę z takimi rodzajami elementów (pole ``min_version``)."""
+    return max((KIND_SINCE.get(k, BASE_VERSION) for k in kinds), key=parse, default=BASE_VERSION)
+
+
 #: kolejność tworzenia: najpierw to, na co wskazują inne elementy
 ORDER = (
     "credential",
@@ -224,6 +235,7 @@ async def create(
         "format": PACKAGE_FORMAT,
         "name": name,
         "description": description.strip(),
+        "min_version": min_version(e["kind"] for e in found["items"]),
         "items": [
             {"kind": e["kind"], "name": e["name"], "file": e["file"]} for e in found["items"]
         ],
@@ -274,6 +286,7 @@ async def update(
         **pkg.payload,
         "name": pkg.name,
         "description": pkg.description,
+        "min_version": min_version(e["kind"] for e in entries),
         "items": entries,
     }
     await s.flush()
@@ -297,6 +310,14 @@ async def list_packages(s: AsyncSession, actor: Principal) -> list[TransferPacka
 def _entries(payload: dict[str, Any]) -> list[dict[str, Any]]:
     if payload.get("format") != PACKAGE_FORMAT:
         raise _bad("transfer.bad_format", f"Oczekiwano formatu {PACKAGE_FORMAT}.", "format")
+    needed = str(payload.get("min_version") or "")
+    if parse(needed) and parse(needed) > parse(VERSION):
+        raise _bad(
+            "transfer.too_new",
+            f"Paczka wymaga XBPM w wersji {needed} lub nowszej, a tu działa {VERSION}."
+            " Zaktualizuj XBPM i wgraj paczkę ponownie.",
+            "min_version",
+        )
     raw = payload.get("items")
     if not isinstance(raw, list) or not raw:
         raise _bad("transfer.empty", "Paczka jest pusta.", "items")
@@ -306,13 +327,25 @@ def _entries(payload: dict[str, Any]) -> list[dict[str, Any]]:
         )
     out: list[dict[str, Any]] = []
     for n, e in enumerate(raw):
-        if (
-            not isinstance(e, dict)
-            or e.get("kind") not in service.KINDS
-            or not isinstance(e.get("file"), dict)
-            or not str(e.get("name", "")).strip()
-        ):
-            raise _bad("transfer.bad_item", "Element paczki jest niepoprawny.", f"items.{n}")
+        if not isinstance(e, dict):
+            raise _bad(
+                "transfer.bad_item", f"Element {n + 1} paczki jest niepoprawny.", f"items.{n}"
+            )
+        name = str(e.get("name", "")).strip()
+        label = f"„{name}”" if name else f"numer {n + 1}"
+        if e.get("kind") not in service.KINDS:
+            raise _bad(
+                "transfer.unknown_kind",
+                f"Element {label} ma rodzaj „{e.get('kind')}”, którego ta wersja XBPM ({VERSION})"
+                " nie zna. Zaktualizuj XBPM do nowszej wersji i wgraj paczkę ponownie.",
+                f"items.{n}.kind",
+            )
+        if not isinstance(e.get("file"), dict) or not name:
+            raise _bad(
+                "transfer.bad_item",
+                f"Element {label} paczki jest niepoprawny: brakuje nazwy albo treści („file”).",
+                f"items.{n}",
+            )
         out.append({"kind": e["kind"], "name": str(e["name"]), "file": e["file"]})
     return sorted(out, key=lambda e: ORDER.index(e["kind"]))
 

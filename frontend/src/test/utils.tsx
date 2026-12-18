@@ -43,7 +43,7 @@ export const ADMIN: Me = {
 /** Render z routerem, użytkownikiem i widokiem zaawansowanym (jak `main.tsx`). */
 export function renderApp(ui: ReactElement, { route = "/" } = {}): RenderResult {
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter initialEntries={[route]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[route]}>
       <CurrentUserProvider>
         <AdvancedViewProvider>{children}</AdvancedViewProvider>
       </CurrentUserProvider>

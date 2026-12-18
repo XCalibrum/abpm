@@ -14,7 +14,7 @@ if (!root) throw new Error("Brak elementu #root");
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <CurrentUserProvider>
         <AdvancedViewProvider>
           <App />

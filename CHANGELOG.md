@@ -5,6 +5,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Interfejs: `react-router-dom` 7.18.8 (poprawki otwartego przekierowania i ReDoS w dopasowaniu ścieżek), `npm audit` bez podatności.
 - Bezpieczeństwo: rotacja klucza sejfu `python -m app.key_rotation` (przeszyfrowuje poświadczenia, zmienne MCP, pola poufne obiektów, klucze OAuth, tokeny wyzwalaczy i sekret IdP na bieżący klucz), plik klucza poza katalogiem danych (`ABPM_SECRET_KEY_FILE`). Docker: api wierzy `X-Forwarded-For` tylko od nginx i mostu (stałe adresy w sieciach), nie od każdego.
 - Bezpieczeństwo (drobne): `/api/health` pokazuje wersję i liczbę przebiegów tylko zalogowanym, nadzorcy węzłów i z
   tego komputera. Zdarzenia przebiegów i audyt maskują `klucz=wartość` i `X-API-Key:` w każdym tekście. Sieć

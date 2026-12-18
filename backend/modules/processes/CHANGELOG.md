@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.34.0 — 2026-12-18
+- Krok `loop_end` nie konfiguruje liczenia zgodnych przejść. Stare definicje z `loop_check` wczytują się bez tej opcji.
+
 ## 0.33.0 — 2026-12-18
 - Pole `channels` w `ProcessSpec` („Dostępny w”): `desktop`, `mail`, `salesforce`, z `input_key`, mapowaniem poczty `mail` i `show_result`. Uwagi `channel_param` i `channel_process_only`. Eksport `Channel`, `MailMap`, `CHANNEL_KINDS`.
 

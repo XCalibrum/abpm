@@ -126,7 +126,7 @@ function readStepOf(spec: ProcessSpec, step: Step): Step | undefined {
 
 /**
  * Dane, które krok daje zawsze, także bez próbki z przebiegu: odczyt obiektu (`rekordy` z polami obiektu, `liczba`)
- * i pętla (bieżący `element`, numer przejścia i liczniki zgodnych). `null` = krok nie ma takich danych.
+ * i pętla (bieżący `element`, numer, indeks i liczba przejść). `null` = krok nie ma takich danych.
  */
 function useShapeSample(spec: ProcessSpec, step: Step): unknown {
   const objectId = readStepOf(spec, step)?.object_id ?? "";
@@ -145,7 +145,7 @@ function useShapeSample(spec: ProcessSpec, step: Step): unknown {
   if (step.kind !== "object_read" && step.kind !== "loop") return null;
   const row: Record<string, string> = Object.fromEntries([...keys, "id"].map((k) => [k, ""]));
   if (step.kind === "object_read") return { rekordy: [row], liczba: 0 };
-  return { element: step.loop_mode === "count" ? 1 : row, numer: 1, indeks: 0, liczba: 0, zgodne: 0, niezgodne: 0, procent: 0, wyniki: [] };
+  return { element: step.loop_mode === "count" ? 1 : row, numer: 1, indeks: 0, liczba: 0 };
 }
 
 /**

@@ -270,7 +270,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold leading-tight text-text">{folded ? `${t(`process.kind.${step.kind}`)} ×${group.items.length}` : step.title}</span>
           <span className="block truncate text-[11px] leading-tight text-muted">
-            {step.kind === "loop" ? loopSummary(step, t) : step.kind === "loop_end" ? (step.loop_check ? t("process.loop.end_counts") : t("process.kind.loop_end")) : step.kind === "wait" ? `${t("process.kind.wait")} · ${formatMinutes(step.wait_minutes ?? 5)}` : step.kind === "manual" || step.kind === "review" || step.kind === "publish" ? `${t(`process.kind.${step.kind}`)} · ${t("process.manual.fields", { count: inputCount(formOf(step.form)) })}` : folded ? group.items.map((x) => x.title).join(", ") : startAgent ? t("process.sub.starts", { name: startAgent.name }) : t(`process.kind.${step.kind}`)}
+            {step.kind === "loop" ? loopSummary(step, t) : step.kind === "wait" ? `${t("process.kind.wait")} · ${formatMinutes(step.wait_minutes ?? 5)}` : step.kind === "manual" || step.kind === "review" || step.kind === "publish" ? `${t(`process.kind.${step.kind}`)} · ${t("process.manual.fields", { count: inputCount(formOf(step.form)) })}` : folded ? group.items.map((x) => x.title).join(", ") : startAgent ? t("process.sub.starts", { name: startAgent.name }) : t(`process.kind.${step.kind}`)}
           </span>
         </span>
         {startAgent && !folded && (

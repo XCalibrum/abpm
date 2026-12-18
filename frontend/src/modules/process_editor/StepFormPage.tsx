@@ -93,30 +93,9 @@ function LoopFields({ draft, setDraft }: { draft: LoopDraft; setDraft: (d: LoopD
   );
 }
 
-/** Koniec pętli: opcjonalny warunek liczący zgodne przejścia (np. dobre odpowiedzi w quizie). */
-function LoopEndFields({ loopTitle, check, setCheck }: { loopTitle: string; check: Rule | null; setCheck: (r: Rule | null) => void }) {
+function LoopEndInfo({ loopTitle }: { loopTitle: string }) {
   const t = useT();
-  const expected = check ? (check.value_from ? check.value_from : check.value ? `const:${check.value}` : "") : "";
-  return (
-    <>
-      <p className="text-sm text-muted">{t("process.loop.end_of", { name: loopTitle })}</p>
-      <div className="space-y-1">
-        <Switch checked={!!check} onChange={(on) => setCheck(on ? { source: "", op: "eq", value: "", value_from: "" } : null)} label={t("process.loop.check")} />
-        <p className="pl-11 text-xs text-muted">{t("process.loop.check_hint", { name: loopTitle })}</p>
-      </div>
-      {check && (
-        <div className="space-y-2">
-          <SourceButton label={t("process.loop.check_value")} value={check.source} allowConst={false} onChange={(source) => setCheck({ ...check, source })} />
-          <Segmented label={t("process.loop.check_op")} value={check.op} onChange={(op) => setCheck({ ...check, op })} options={RULE_OPS.map((op) => ({ value: op, label: opLabel(op, t) }))} />
-          <SourceButton
-            label={t("process.loop.check_expected")}
-            value={expected}
-            onChange={(v) => setCheck(v.startsWith("const:") ? { ...check, value: v.slice(6), value_from: "" } : { ...check, value: "", value_from: v })}
-          />
-        </div>
-      )}
-    </>
-  );
+  return <p className="text-sm text-muted">{t("process.loop.end_of", { name: loopTitle })}</p>;
 }
 
 interface Branch {
@@ -225,7 +204,6 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
   );
   const [byData, setByData] = useState(() => nextOf(spec, existing.id).some((e) => e.when));
   const [loopDraft, setLoopDraft] = useState<LoopDraft>(() => ({ mode: existing.loop_mode ?? "list", items: existing.loop_items ?? "", count: String(existing.loop_count ?? 3), countFrom: existing.loop_count_from ?? "", max: String(existing.loop_max ?? 100) }));
-  const [check, setCheck] = useState<Rule | null>(existing.loop_check ?? null);
   const loopStart = kind === "loop_end" ? spec.steps.find((s) => s.id === existing.loop_of) : undefined;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -241,7 +219,6 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
       ...(kind === "wait" ? { wait_minutes: Math.max(1, Number(minutes) || 5) } : {}),
       ...(kind === "loop" ? { loop_mode: loopDraft.mode, loop_items: loopDraft.mode === "list" ? loopDraft.items : "", loop_count: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.count) || 1))), loop_count_from: loopDraft.mode === "count" ? loopDraft.countFrom : "", loop_max: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.max) || 100))) } : {}),
-      ...(kind === "loop_end" ? { loop_check: check && check.source ? { ...check, value: check.value.trim() } : null } : {}),
       ...(kind === "subprocess" ? { process_id: sub.processId || null, timeout_minutes: Number(sub.minutes) >= 1 ? Math.floor(Number(sub.minutes)) : null, param_prompt: sub.prompt.trim(), param_map: Object.fromEntries(Object.entries(sub.map).filter(([, v]) => v.trim() && v !== "ask:")) } : {}),
     };
     // pierwszy wybór podprocesu: bloczek staje w torze agenta, który zaczyna podproces (tylko układ, użytkownik może go przenieść)
@@ -287,7 +264,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}
       {kind === "service_call" && <ServiceCallFields draft={serviceDraft} setDraft={setServiceDraft} />}
       {kind === "loop" && <LoopFields draft={loopDraft} setDraft={setLoopDraft} />}
-      {kind === "loop_end" && <LoopEndFields loopTitle={loopStart?.title ?? ""} check={check} setCheck={setCheck} />}
+      {kind === "loop_end" && <LoopEndInfo loopTitle={loopStart?.title ?? ""} />}
       {kind === "wait" && <WaitFields minutes={minutes} setMinutes={setMinutes} retries={hasRework} rounds={maxRounds} setRounds={setMaxRounds} />}
       {kind === "task" && (
         <fieldset className="space-y-2">

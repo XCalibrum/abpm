@@ -103,8 +103,6 @@ export interface Step {
   loop_max?: number;
   /** koniec pętli: id kroku „Pętla”, który ją otwiera */
   loop_of?: string;
-  /** koniec pętli: warunek liczący przejścia zgodne (np. dobre odpowiedzi) */
-  loop_check?: Rule | null;
 }
 
 export const RULE_OPS = ["eq", "ne", "gt", "gte", "lt", "lte", "contains"] as const;

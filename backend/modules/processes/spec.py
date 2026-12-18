@@ -179,7 +179,7 @@ class Assignees(_Strict):
 class Rule(_Strict):
     """Warunek gałęzi bramki liczony z danych przebiegu, bez agenta. Wygrywa pierwsza pasująca gałąź w kolejności
     przejść. Brak wartości nie spełnia żadnego warunku, wtedy proces idzie drogą „w pozostałych przypadkach”.
-    Ten sam warunek liczy trafienia na końcu pętli (``Step.loop_check``)."""
+    """
 
     source: str = Field(
         min_length=1,
@@ -270,8 +270,6 @@ class Step(_Strict):
     loop_max: int = Field(default=100, ge=1, le=LOOP_HARD_MAX)
     #: koniec pętli (``loop_end``): id kroku, który otwiera pętlę
     loop_of: str = Field(default="", max_length=40)
-    #: koniec pętli: warunek sprawdzany po każdym przejściu, liczy przejścia zgodne i niezgodne (np. dobre odpowiedzi)
-    loop_check: Rule | None = None
     #: wywołanie usługi (A07) bez agenta: usługa, nazwa jej operacji i skąd brać wartości argumentów. Klucz to nazwa
     #: parametru operacji, ``body`` (całe ciało, źródło zwraca obiekt) albo ``body.pole.podpole`` (jedno pole ciała);
     #: wartość to źródło jak w ``record_map`` (``input:``, ``step:``, ``field:``, ``data:``, ``tool:``, ``const:``, ``tpl:``)
@@ -328,6 +326,16 @@ class Step(_Strict):
             sections[0] = {**sections[0], "fields": [field, *(sections[0].get("fields") or [])]}
             out["form"] = {**form, "sections": sections}
             out["result_status"] = ""
+        return out
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_loop_check(cls, data: Any) -> Any:
+        """Stare kroki końca pętli mogły liczyć trafienia; zachowaj ich wczytywanie bez tej funkcji."""
+        if not isinstance(data, dict) or data.get("kind") != "loop_end" or "loop_check" not in data:
+            return data
+        out = dict(data)
+        out.pop("loop_check")
         return out
 
 

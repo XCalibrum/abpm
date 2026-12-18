@@ -1,6 +1,7 @@
 # CHANGELOG — F06 process_editor
 
 ## Niewydane
+- Krok „Koniec pętli” tylko zamyka pętlę, bez opcji „Licz zgodne przejścia”.
 - Podwidok „Dostępny w aplikacjach” (`/processes/:id/channels`, ikona w nagłówku edytora): pulpit, poczta, Salesforce, parametr na tekst, mapowanie poczty, wynik od razu.
 
 ## 0.46.0 — 2026-12-16

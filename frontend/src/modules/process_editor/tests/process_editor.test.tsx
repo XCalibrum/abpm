@@ -293,6 +293,20 @@ describe("Procesy", () => {
     ]);
   });
 
+  it("koniec pętli tylko ją zamyka, bez liczenia zgodnych przejść", async () => {
+    const loop = { id: "l", pool: "p1", kind: "loop" as const, title: "Dla każdego", instructions: "", max_rounds: 3 };
+    const loopEnd = { id: "le", pool: "p1", kind: "loop_end" as const, title: "Następny", instructions: "", max_rounds: 3, loop_of: "l" };
+    const spec = { ...SPEC, steps: [...SPEC.steps, loop, loopEnd] };
+    const calls = api({ "GET /processes/w1": () => ({ json: { ...PROCESS, spec } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/le" });
+    expect(await screen.findByText("Kroki między pętlą „Dla każdego” a tym krokiem powtarzają się. Po ostatnim przejściu proces idzie dalej.")).toBeInTheDocument();
+    expect(screen.queryByText("Licz zgodne przejścia")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await screen.findByRole("group", { name: "Przebieg" });
+    expect(lastPut(calls).steps.find((step) => step.id === "le")).not.toHaveProperty("loop_check");
+  });
+
   it("bramka z warunkami z danych: porównanie i wartość zamiast słów, jeden rodzaj warunków w zapisie", async () => {
     const gate = { id: "g", pool: "p2", kind: "gate" as const, title: "Wynik", instructions: "", max_rounds: 3 };
     const when = { source: "data:s1.decyzja", op: "eq" as const, value: "odmowa" };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Puzzle, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -19,6 +19,7 @@ import { AutostartCard } from "./AutostartCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ExtAppsCard } from "./ExtAppsCard";
+import { IntegrationsCard } from "./IntegrationsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
@@ -68,8 +69,8 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "general" | "cli" | "openai" | "processes" | "login" | "mail" | "system";
-const TABS: Tab[] = ["general", "cli", "openai", "processes", "login", "mail", "system"];
+type Tab = "general" | "cli" | "openai" | "processes" | "integrations" | "login" | "mail" | "system";
+const TABS: Tab[] = ["general", "cli", "openai", "processes", "integrations", "login", "mail", "system"];
 type CliTab = "claude" | "copilot" | "cursor";
 const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor"];
 
@@ -91,19 +92,25 @@ export function SettingsPage() {
   }, []);
 
   const { can, user } = useCurrentUser();
-  // logowanie i poczta (linki do haseł) decydują, kto dostaje konto: tylko dla zarządzających użytkownikami
+  // logowanie i poczta (linki do haseł) decydują, kto dostaje konto: tylko dla zarządzających użytkownikami;
+  // globalne przełączniki integracji aplikacji: tylko dla zarządzających ustawieniami
   const manageUsers = can("user.manage");
+  const manageSettings = can("settings.manage");
   // stare adresy ?tab=claude|copilot|cursor wskazują podzakładkę zakładki CLI
   const legacy = CLI_TABS.find((c) => c === params.get("tab"));
   const requested = legacy ? "cli" : params.get("tab");
   const cliTab: CliTab = legacy ?? CLI_TABS.find((c) => c === params.get("cli")) ?? "claude";
-  const tab: Tab = TABS.includes(requested as Tab) && ((requested !== "login" && requested !== "mail") || manageUsers) ? (requested as Tab) : "general";
+  const gated: Partial<Record<Tab, boolean>> = { integrations: manageSettings, login: manageUsers, mail: manageUsers };
+  const tab: Tab = TABS.includes(requested as Tab) && gated[requested as Tab] !== false ? (requested as Tab) : "general";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const tabs: TabItem<Tab>[] = [
     { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
     { value: "cli", label: t("settings.tab.cli"), icon: Terminal },
     { value: "openai", label: t("settings.openai"), icon: Cloud },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
+    ...(manageSettings
+      ? [{ value: "integrations" as const, label: t("settings.tab.integrations"), icon: Puzzle }]
+      : []),
     ...(manageUsers
       ? [
           { value: "login" as const, label: t("settings.tab.login"), icon: LogIn },
@@ -151,6 +158,8 @@ export function SettingsPage() {
           <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
         </>
       )}
+
+      {tab === "integrations" && <IntegrationsCard {...pane} />}
 
       {tab === "login" && (
         <>

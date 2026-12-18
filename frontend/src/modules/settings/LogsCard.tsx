@@ -47,7 +47,7 @@ export function LogsCard() {
       {error && <Alert>{error}</Alert>}
       {rows && rows.length === 0 && <p className="mt-2 text-sm text-muted">{t("settings.logs.empty")}</p>}
       {rows && rows.length > 0 && (
-        <ul className="mt-2 max-h-96 space-y-1 overflow-auto font-mono text-xs">
+        <ul className="mt-2 max-h-96 space-y-1 overflow-y-auto overflow-x-hidden font-mono text-xs">
           {rows.map((r, i) => (
             <li key={i} className={r.level === "ERROR" || r.level === "CRITICAL" ? "text-danger" : r.level === "WARNING" ? "text-warning" : "text-muted"}>
               <span className="text-muted">{r.time.replace("T", " ").slice(0, 19)}</span> {r.level} {r.logger}: <span className="break-words text-text">{r.message}</span>

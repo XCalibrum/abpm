@@ -180,6 +180,11 @@ EXT_CORS = "external_api.cors_origins"
 EXT_REDIRECTS_OUTLOOK = "external_api.redirects.xbpm-outlook"
 EXT_REDIRECTS_GMAIL = "external_api.redirects.xbpm-gmail"
 EXT_REDIRECTS_SALESFORCE = "external_api.redirects.xbpm-salesforce"
+#: globalne przełączniki integracji aplikacji: wyłączona integracja chowa kanał w edytorze procesu
+#: („Dostępny w aplikacjach”) i wycina procesy tego kanału z API aplikacji
+EXT_CHANNELS_DESKTOP = "external_api.channels.desktop"
+EXT_CHANNELS_MAIL = "external_api.channels.mail"
+EXT_CHANNELS_SALESFORCE = "external_api.channels.salesforce"
 
 #: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, Cursor CLI, API zgodne z OpenAI
 RUNTIMES = ("claude-cli", "copilot-cli", "cursor-cli", "openai-compatible")
@@ -245,6 +250,9 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(BRIDGE_URL, "url", ""),
         SettingDef(EXT_ENABLED, "bool", False),
         SettingDef(EXT_BRIDGE, "bool", False),
+        SettingDef(EXT_CHANNELS_DESKTOP, "bool", True),
+        SettingDef(EXT_CHANNELS_MAIL, "bool", True),
+        SettingDef(EXT_CHANNELS_SALESFORCE, "bool", True),
         SettingDef(EXT_WEB_URL, "url", ""),
         SettingDef(EXT_CORS, "urls", ""),
         SettingDef(EXT_REDIRECTS_OUTLOOK, "urls", ""),

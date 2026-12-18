@@ -58,6 +58,9 @@ export const KEYS = {
   processEffort: "processes.system_effort",
   extEnabled: "external_api.enabled",
   extBridge: "external_api.bridge",
+  extChannelsDesktop: "external_api.channels.desktop",
+  extChannelsMail: "external_api.channels.mail",
+  extChannelsSalesforce: "external_api.channels.salesforce",
   extWebUrl: "external_api.web_url",
   extCors: "external_api.cors_origins",
   extRedirectsOutlook: "external_api.redirects.xbpm-outlook",
@@ -95,6 +98,16 @@ export function useSettings() {
   }, []);
 
   return { items, loadError, errors, save };
+}
+
+/** Które globalne integracje aplikacji są włączone (Ustawienia → Integracje): wyłączony kanał nie jest wybierany w procesie. */
+export function useChannelKinds(): Record<"desktop" | "mail" | "salesforce", boolean> {
+  const { items } = useSettings();
+  return {
+    desktop: items[KEYS.extChannelsDesktop]?.value === true,
+    mail: items[KEYS.extChannelsMail]?.value === true,
+    salesforce: items[KEYS.extChannelsSalesforce]?.value === true,
+  };
 }
 
 /** Stan CLI na serwerze (`/settings/<claude-cli|copilot-cli|cursor-cli>`). */

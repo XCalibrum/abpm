@@ -3,6 +3,7 @@ import { AppWindow, History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
+import { useChannelKinds } from "@/modules/settings/api";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
@@ -18,6 +19,7 @@ export function ProcessEditorPage() {
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const kinds = useChannelKinds();
   const base = `/processes/${processId}`;
 
   const remove = async () => {
@@ -55,9 +57,11 @@ export function ProcessEditorPage() {
           <LinkButton to={`${base}/properties`} variant="ghost" aria-label={t("process.edit")} title={t("process.edit")}>
             <Pencil size={14} aria-hidden />
           </LinkButton>
-          <LinkButton to={`${base}/channels`} variant="ghost" aria-label={t("process.channels")} title={t("process.channels")}>
-            <AppWindow size={14} aria-hidden />
-          </LinkButton>
+          {(kinds.desktop || kinds.mail || kinds.salesforce) && (
+            <LinkButton to={`${base}/channels`} variant="ghost" aria-label={t("process.channels")} title={t("process.channels")}>
+              <AppWindow size={14} aria-hidden />
+            </LinkButton>
+          )}
           <ExportLink kind="process" id={process.id} name={process.name} />
           <Button variant="ghost" aria-label={t("process.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />

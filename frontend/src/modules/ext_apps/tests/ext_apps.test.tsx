@@ -118,6 +118,7 @@ describe("Dostępny w aplikacjach", () => {
     let saved: ProcessSpec | undefined;
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
+      "GET /settings": () => ({ json: { items: ["external_api.channels.desktop", "external_api.channels.mail", "external_api.channels.salesforce"].map((key) => ({ key, kind: "bool", value: true, default: true, advanced: false })) } }),
       "GET /processes/w1": () => ({ json: detail(SPEC) }),
       "PUT /processes/w1": (body) => ((saved = body as ProcessSpec), { json: detail(saved) }),
     });

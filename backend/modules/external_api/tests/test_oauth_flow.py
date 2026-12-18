@@ -308,6 +308,28 @@ async def test_channel_with_unknown_input_is_an_issue(client):
     assert twice.status_code == 422
 
 
+async def test_disabled_channel_switch_hides_processes_from_app(client):
+    await enable(client)
+    pid = await process(client, "Odpowiedz z wiedzy", [{"kind": "desktop", "input_key": "tekst"}])
+    tokens = await login(client)
+    listed = (await client.get("/api/ext/v1/processes", headers=bearer(tokens))).json()["items"]
+    assert [p["name"] for p in listed] == ["Odpowiedz z wiedzy"]
+    assert (
+        await client.put("/api/settings/external_api.channels.desktop", json={"value": False})
+    ).status_code == 200
+    assert (await client.get("/api/ext/v1/processes", headers=bearer(tokens))).json()["items"] == []
+    r = await client.post(
+        "/api/ext/v1/runs", json={"process_id": pid, "text": "x"}, headers=bearer(tokens)
+    )
+    assert r.status_code == 404
+    # po włączeniu integracji proces wraca do aplikacji
+    assert (
+        await client.put("/api/settings/external_api.channels.desktop", json={"value": True})
+    ).status_code == 200
+    listed = (await client.get("/api/ext/v1/processes", headers=bearer(tokens))).json()["items"]
+    assert [p["name"] for p in listed] == ["Odpowiedz z wiedzy"]
+
+
 async def test_redirect_for_desktop_is_exact_loopback(client):
     await enable(client)
     assert (await code_for(client, redirect_uri=REDIRECT.replace("53111", "8"))) != ""

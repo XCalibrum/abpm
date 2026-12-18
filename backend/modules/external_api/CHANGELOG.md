@@ -1,5 +1,9 @@
 # CHANGELOG A35 external_api
 
+## Niewydane
+- Globalne przełączniki integracji kanałów (`external_api.channels.desktop|mail|salesforce`, Ustawienia,
+  Integracje): wyłączony kanał wycina procesy z listy `/api/ext/v1/processes` i blokuje start (404).
+
 ## 0.1.1 (2026-12-18)
 - Kod autoryzacji i token odświeżający zużywane warunkowym zapisem: z dwóch równoczesnych wymian (dwa węzły,
   PostgreSQL, także SQLite) tokeny dostaje jedna, przy kodzie zgoda wydana nim przepada.

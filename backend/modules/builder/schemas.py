@@ -327,7 +327,8 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce). input_key: klucz parametru z inputs, "
         "do którego trafia tekst (pusty = dane wejściowe przebiegu). mail (tylko kind mail): {subject, body, sender, "
         "attachments} z kluczami parametrów, część bez klucza trafia do danych wejściowych. show_result: true = wynik "
-        "wraca od razu do aplikacji. Aplikacja widzi proces tylko wtedy, gdy osoba widzi go w XBPM i jest opublikowany. "
+        "wraca od razu do aplikacji. Aplikacja widzi proces tylko wtedy, gdy osoba widzi go w XBPM, jest opublikowany, a "
+        "globalny przełącznik integracji kanału (Ustawienia, Integracje) jest włączony. "
         "Zmiana samych kanałów: builder_set_process_channels.",
         "harmonogram": "Start procesu to trigger.kind manual, form, event, object albo process. Harmonogram to zwykłe "
         "zdarzenie: utwórz usługę builder_create_trigger z kind schedule (event_name i config {cron}), a w procesie "

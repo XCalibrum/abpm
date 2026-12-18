@@ -22,6 +22,9 @@ const ITEMS = [
   { key: "processes.system_runtime", kind: "choice", value: "", default: "", advanced: false, choices: ["", "claude-cli", "copilot-cli", "openai-compatible"] },
   { key: "processes.system_model", kind: "text", value: "", default: "", advanced: false },
   { key: "processes.default_error_process_id", kind: "text", value: "", default: "", advanced: false },
+  { key: "external_api.channels.desktop", kind: "bool", value: true, default: true, advanced: false },
+  { key: "external_api.channels.mail", kind: "bool", value: true, default: true, advanced: false },
+  { key: "external_api.channels.salesforce", kind: "bool", value: true, default: true, advanced: false },
 ];
 const READY = { installed: true, ready: true, path: "C:/u/.local/bin/claude.exe", version: "2.1.330", logged_in: true, auth_method: "claude.ai", subscription: "max", problem: null };
 const CLAUDE_MODELS = ["sonnet", "opus", "haiku"].map((id) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), detail: "" }));
@@ -149,12 +152,12 @@ describe("Ustawienia", () => {
     await user.click(await screen.findByRole("radio", { name: "Jasny" }));
   });
 
-  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi i System", async () => {
+  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi, Integracje i System", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Integracje", "Logowanie", "Poczta", "System"]);
     expect(screen.getByRole("tab", { name: "CLI" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("radio", { name: "Copilot" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cursor" }));
@@ -162,6 +165,20 @@ describe("Ustawienia", () => {
     await user.click(screen.getByRole("tab", { name: "Ogólne" }));
     expect(await screen.findByRole("region", { name: "Nowi agenci" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
+  });
+
+  it("Integracje: przełącznik kanału aplikacji zewnętrznej zapisuje ustawienie", async () => {
+    const calls = api({
+      "PUT /settings/external_api.channels.desktop": (body) => ({ json: { key: "external_api.channels.desktop", kind: "bool", value: (body as { value: boolean }).value, default: true, advanced: false } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=integrations" });
+    const card = await screen.findByRole("region", { name: "Integracje" });
+    const toggle = within(card).getByRole("switch", { name: "Ośmiornica na pulpicie" });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ value: false }));
+    await waitFor(() => expect(toggle).not.toBeChecked());
   });
 
   it("System: styl graficzny (morski albo neuronowy) zapisuje się jako ustawienie systemowe", async () => {

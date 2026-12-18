@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Logika API ``/api/ext/v1``: te same funkcje widoczności i uprawnień co UI, żadnej osobnej logiki dostępu.
 
-Proces widzi aplikacja tylko wtedy, gdy osoba widzi go w XBPM, proces jest opublikowany i ma kanał aplikacji
-(„Dostępny w”). Start idzie przez silnik (``Engine.start``), który sam sprawdza widoczność i wersję.
+Proces widzi aplikacja tylko wtedy, gdy osoba widzi go w XBPM, proces jest opublikowany, ma kanał aplikacji
+(„Dostępny w”) i globalny przełącznik integracji tego kanału jest włączony (Ustawienia, Integracje). Start idzie
+przez silnik (``Engine.start``), który sam sprawdza widoczność i wersję.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from modules import audit, engine, objects, processes
+from modules import audit, engine, objects, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
 from modules.identity import Permission, Principal
@@ -26,6 +27,20 @@ FILLABLE = frozenset(
 )
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 MAX_TEXT = 20_000
+
+#: globalny przełącznik integracji kanału (Ustawienia, zakładka „Integracje”): wyłączona integracja
+#: chowa procesy tego kanału przed aplikacją (lista pusta, start 404)
+CHANNEL_SWITCH = {
+    "desktop": settings.EXT_CHANNELS_DESKTOP,
+    "mail": settings.EXT_CHANNELS_MAIL,
+    "salesforce": settings.EXT_CHANNELS_SALESFORCE,
+}
+
+
+async def _integration_off(s: AsyncSession, channel: str) -> bool:
+    """Czy globalny przełącznik integracji dla tego kanału jest wyłączony w Ustawieniach."""
+    key = CHANNEL_SWITCH.get(channel)
+    return key is not None and not bool(await settings.get_value(s, key))
 
 
 class MailIn(BaseModel):
@@ -64,6 +79,8 @@ def _field(f: Any) -> dict[str, Any]:
 async def _channel_specs(
     s: AsyncSession, p: Principal, channel: str
 ) -> list[tuple[Any, ProcessSpec]]:
+    if await _integration_off(s, channel):
+        return []
     visible = {x.id for x in await processes.list_processes(s, p)}
     out = []
     for process, raw in await processes.published_specs(s):
@@ -137,7 +154,7 @@ async def start(
     p.require(Permission.PROCESS_RUN)
     process = await processes.get_for(s, p, body.process_id)  # cudzy prywatny = 404
     spec = await processes.published_spec(s, process)
-    if spec.channel(client.channel) is None:
+    if spec.channel(client.channel) is None or await _integration_off(s, client.channel):
         raise DomainError(
             "ext.channel",
             f"Proces „{spec.name}” nie jest dostępny w aplikacji {client.name}.",

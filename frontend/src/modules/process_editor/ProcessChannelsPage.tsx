@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Cloud, Mail, Monitor, type LucideIcon } from "lucide-react";
 import { Card, ChoiceField, Switch } from "@/modules/design_system";
 import { allFields, formOf } from "@/modules/forms";
+import { useChannelKinds } from "@/modules/settings/api";
 import { useT } from "@/shared/i18n";
 import { CHANNEL_KINDS, MAIL_PARTS, newChannel, type Channel, type ChannelKind, type ProcessDetail } from "./processApi";
 import { ProcessForm } from "./ProcessFormPages";
@@ -46,6 +47,7 @@ function ChannelCard({ kind, process, value, onChange }: { kind: ChannelKind; pr
 }
 
 function ChannelsFields({ process, onChange }: { process: ProcessDetail; onChange: (channels: Channel[]) => void }) {
+  const kinds = useChannelKinds();
   const [channels, setChannels] = useState<Channel[]>(process.spec.channels ?? []);
   const set = (kind: ChannelKind, next: Channel | null) => {
     const rest = channels.filter((c) => c.kind !== kind);
@@ -56,7 +58,7 @@ function ChannelsFields({ process, onChange }: { process: ProcessDetail; onChang
   };
   return (
     <>
-      {CHANNEL_KINDS.map((kind) => (
+      {CHANNEL_KINDS.filter((kind) => kinds[kind]).map((kind) => (
         <ChannelCard key={kind} kind={kind} process={process} value={channels.find((c) => c.kind === kind) ?? null} onChange={(next) => set(kind, next)} />
       ))}
     </>

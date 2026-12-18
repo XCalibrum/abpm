@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Trasy API zewnętrznego.
+
+- ``/api/ext/oauth/request`` i ``/authorize``: strona zgody w UI XBPM (sesja zalogowanej osoby),
+- ``/api/ext/oauth/token`` i ``/revoke``: wołane przez aplikację (bez sesji, limit prób),
+- ``/api/ext/grants``: „Połączone aplikacje” na koncie,
+- ``/api/ext/v1/*``: stabilne API dla aplikacji (token Bearer z zakresem),
+- ``/.well-known/oauth-authorization-server``: metadane serwera (RFC 8414).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections.abc import AsyncIterator
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import DomainError, NotFound
+from app.core.ratelimit import RateLimiter
+from app.deps import db_session, get_container
+from app.version import VERSION
+from app.wiring import Container
+from modules import settings
+from modules.external_api import api, clients, oauth
+from modules.external_api.cors import ExtCorsMiddleware
+from modules.external_api.deps import Caller, ensure_enabled, scope
+from modules.identity import Principal
+from modules.identity.deps import current_user
+
+log = logging.getLogger("abpm.ext")
+
+__all__ = ["ExtCorsMiddleware", "bridge", "public", "router", "well_known"]
+
+#: trasy dla UI XBPM (sesja): ekran zgody i „Połączone aplikacje”. Nigdy przez most.
+router = APIRouter(prefix="/ext", tags=["external_api"])
+#: trasy wołane przez aplikacje (token, API v1), także przez most, gdy włączony
+public = APIRouter(prefix="/ext", tags=["external_api"])
+v1 = APIRouter(prefix="/v1", tags=["external_api"])
+well_known = APIRouter(tags=["external_api"])
+
+#: próby na punkcie tokenu: z jednego adresu i dla jednego klienta (kod i token odświeżający to 256 bitów, limit
+#: chroni bazę i dziennik przed zalewaniem)
+_token_by_ip = RateLimiter(60)
+_token_by_client = RateLimiter(600)
+#: najdłużej trzymany strumień zdarzeń przebiegu (aplikacja łączy się ponownie)
+SSE_SECONDS = 600
+SSE_POLL = 1.0
+
+
+def _ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+async def web_base(request: Request, s: AsyncSession) -> str:
+    """Adres XBPM w przeglądarce użytkownika (Ustawienia), a gdy pusty adres żądania."""
+    configured = str(await settings.get_value(s, settings.EXT_WEB_URL)).strip().rstrip("/")
+    return configured or str(request.base_url).rstrip("/")
+
+
+async def api_base(request: Request, s: AsyncSession) -> str:
+    """Adres, pod którym aplikacja woła API: przez most jego publiczny adres, inaczej adres żądania."""
+    if getattr(request.state, "via_bridge", False):
+        configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
+        public_url = configured or get_container(request).settings.bridge_public_url
+        if public_url:
+            return public_url.rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+class AuthorizeIn(BaseModel):
+    client_id: str = Field(default="", max_length=60)
+    redirect_uri: str = Field(default="", max_length=500)
+    response_type: str = Field(default="", max_length=20)
+    scope: str = Field(default="", max_length=200)
+    state: str = Field(default="", max_length=500)
+    code_challenge: str = Field(default="", max_length=200)
+    code_challenge_method: str = Field(default="", max_length=10)
+    approve: bool = False
+
+
+def _query(body: AuthorizeIn) -> dict[str, str]:
+    return body.model_dump(exclude={"approve"})
+
+
+@router.post("/oauth/request")
+async def authorize_request(
+    body: AuthorizeIn,
+    request: Request,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Co pokazać na ekranie zgody: nazwa aplikacji i zakresy. Błąd, który wolno odesłać aplikacji, wraca jako
+    ``redirect`` (strona przekierowuje bez pytania)."""
+    await ensure_enabled(request, s)
+    try:
+        req = await oauth.check_request(s, _query(body))
+    except oauth.RedirectError as exc:
+        return {"redirect": exc.redirect}
+    return {
+        "client": {"id": req.client.id, "name": req.client.name},
+        "scopes": [{"key": k, "label": clients.SCOPES[k]} for k in req.scopes],
+        "user": {"username": me.username, "display_name": me.display_name},
+        "redirect_host": req.redirect_uri.split("/")[2],
+    }
+
+
+@router.post("/oauth/authorize")
+async def authorize(
+    body: AuthorizeIn,
+    request: Request,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Zgoda albo odmowa. Zwraca adres powrotu do aplikacji (z kodem albo z ``error=access_denied``)."""
+    await ensure_enabled(request, s)
+    try:
+        req = await oauth.check_request(s, _query(body))
+    except oauth.RedirectError as exc:
+        return {"redirect": exc.redirect}
+    if not body.approve:
+        return {"redirect": req.back(error="access_denied")}
+    return {"redirect": await oauth.approve(s, me.user_id, req, _ip(request))}
+
+
+def _token_error(error: str, status: int = 400) -> JSONResponse:
+    return JSONResponse(
+        {"error": error},
+        status_code=status,
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
+
+
+@public.post("/oauth/token")
+async def token(request: Request, s: AsyncSession = Depends(db_session)) -> JSONResponse:
+    """Punkt tokenu (RFC 6749 §3.2): ``authorization_code`` z PKCE i ``refresh_token``. Klient publiczny, bez
+    sekretu. Odpowiedź bez ciasteczek i z ``no-store``."""
+    await ensure_enabled(request, s)
+    form = await request.form()
+    field = {k: str(form.get(k) or "")[:500] for k in form.keys()}
+    client_id, grant = field.get("client_id", ""), field.get("grant_type", "")
+    if not _token_by_ip.allow(_ip(request) or "?") or not _token_by_client.allow(client_id[:60]):
+        return _token_error("slow_down", 429)
+    if clients.get(client_id) is None:
+        return _token_error("invalid_client", 401)
+    try:
+        if grant == "authorization_code":
+            device = (request.headers.get("user-agent") or "")[:120]
+            result = await oauth.exchange_code(
+                s,
+                client_id,
+                field.get("code", ""),
+                field.get("redirect_uri", ""),
+                field.get("code_verifier", ""),
+                {"device": device, "ip": _ip(request) or ""},
+            )
+        elif grant == "refresh_token":
+            result = await oauth.refresh(s, client_id, field.get("refresh_token", ""))
+        else:
+            return _token_error("unsupported_grant_type")
+    except oauth.TokenError as exc:
+        log.info("Token aplikacji %s odrzucony: %s", client_id, exc.error)
+        return _token_error(exc.error, exc.status)
+    return JSONResponse(result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+
+
+@public.post("/oauth/revoke")
+async def revoke(request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    """Odebranie tokenu odświeżającego przez aplikację (wylogowanie, RFC 7009). Zawsze 200."""
+    await ensure_enabled(request, s)
+    form = await request.form()
+    if not _token_by_ip.allow(_ip(request) or "?"):
+        return _token_error("slow_down", 429)
+    await oauth.revoke(s, str(form.get("client_id") or ""), str(form.get("token") or ""))
+    return Response(status_code=200, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/grants")
+async def list_grants(
+    me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return {"items": await oauth.list_grants(s, me.user_id)}
+
+
+@router.delete("/grants/{grant_id}", status_code=204)
+async def delete_grant(
+    grant_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> None:
+    """Odebranie dostępu: aplikacja traci dostęp od razu (także ważny jeszcze token dostępu)."""
+    if not await oauth.delete_grant(s, me.user_id, grant_id):
+        raise NotFound("połączona aplikacja", grant_id)
+
+
+# --- API v1 -------------------------------------------------------------------------------------
+
+
+@v1.get("/me")
+async def me(caller: Caller = Depends(scope("processes.read"))) -> dict[str, Any]:
+    p = caller.principal
+    return {
+        "username": p.username,
+        "display_name": p.display_name,
+        "client": caller.client.id,
+        "scopes": sorted(caller.access.scopes),
+    }
+
+
+@v1.get("/processes")
+async def processes(
+    caller: Caller = Depends(scope("processes.read")), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Procesy kanału aplikacji, które osoba widzi w XBPM (opublikowane, z „Dostępny w”)."""
+    return {"items": await api.list_processes(s, caller.principal, caller.client)}
+
+
+@v1.post("/runs", status_code=201)
+async def start_run(
+    body: api.StartIn,
+    request: Request,
+    caller: Caller = Depends(scope("runs.start")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    run = await api.start(s, c.engine, caller.principal, caller.client, body, _ip(request))
+    return api.brief(run, await web_base(request, s))
+
+
+@v1.get("/runs")
+async def recent_runs(
+    request: Request,
+    limit: int = 20,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Ostatnie przebiegi uruchomione przez osobę (z XBPM i z aplikacji)."""
+    web = await web_base(request, s)
+    return {"items": await api.recent_runs(s, caller.principal, web, limit)}
+
+
+@v1.get("/runs/{run_id}")
+async def get_run(
+    run_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    run = await api.get_run(s, caller.principal, run_id)
+    return await api.run_detail(s, run, await web_base(request, s))
+
+
+def _sse(event: str, data: dict[str, Any]) -> bytes:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
+
+
+@v1.get("/runs/{run_id}/events")
+async def run_events(
+    run_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> StreamingResponse:
+    """Strumień SSE: ``status`` przy każdej zmianie stanu (w tym oczekiwanie na człowieka), na końcu ``done``
+    ze szczegółami i wynikiem. Po ``SSE_SECONDS`` strumień się zamyka (aplikacja łączy się ponownie)."""
+    await api.get_run(s, caller.principal, run_id)
+    web = await web_base(request, s)
+    principal = caller.principal
+    await s.close()
+
+    async def stream() -> AsyncIterator[bytes]:
+        last = ""
+        loop = asyncio.get_running_loop()
+        until = loop.time() + SSE_SECONDS
+        while loop.time() < until:
+            if await request.is_disconnected():
+                return
+            async with c.db.sessionmaker() as ss:
+                run = await api.get_run(ss, principal, run_id)
+                if run.status in api.TERMINAL:
+                    yield _sse("done", await api.run_detail(ss, run, web))
+                    return
+                if run.status != last:
+                    last = run.status
+                    yield _sse("status", api.brief(run, web))
+            await asyncio.sleep(SSE_POLL)
+        yield _sse("timeout", {"id": run_id})
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@v1.get("/objects/{object_id}/records/{record_id}")
+async def read_record(
+    object_id: str,
+    record_id: str,
+    caller: Caller = Depends(scope("data.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await api.read_record(s, caller.principal, object_id, record_id)
+
+
+@v1.get("/openapi.json", include_in_schema=False)
+async def openapi(request: Request, s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
+    """Opis OpenAPI samego API zewnętrznego (stabilne trasy ``v1``)."""
+    await ensure_enabled(request, s)
+    doc = get_openapi(
+        title="XBPM External API",
+        version=f"1 ({VERSION})",
+        routes=[r for r in v1.routes if getattr(r, "include_in_schema", True)],
+        servers=[{"url": f"{await api_base(request, s)}/api/ext"}],
+    )
+    doc.setdefault("components", {})["securitySchemes"] = {
+        "xbpm": {
+            "type": "oauth2",
+            "flows": {
+                "authorizationCode": {
+                    "authorizationUrl": f"{await web_base(request, s)}/oauth/authorize",
+                    "tokenUrl": f"{await api_base(request, s)}/api/ext/oauth/token",
+                    "scopes": clients.SCOPES,
+                }
+            },
+        }
+    }
+    doc["security"] = [{"xbpm": []}]
+    return doc
+
+
+public.include_router(v1)
+
+
+@well_known.get("/.well-known/oauth-authorization-server", include_in_schema=False)
+async def metadata(request: Request, s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
+    """Metadane serwera autoryzacji (RFC 8414): aplikacja zna tylko adres XBPM, resztę czyta stąd."""
+    await ensure_enabled(request, s)
+    base = await api_base(request, s)
+    return {
+        "issuer": base,
+        "authorization_endpoint": f"{await web_base(request, s)}/oauth/authorize",
+        "token_endpoint": f"{base}/api/ext/oauth/token",
+        "revocation_endpoint": f"{base}/api/ext/oauth/revoke",
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "code_challenge_methods_supported": ["S256"],
+        "token_endpoint_auth_methods_supported": ["none"],
+        "scopes_supported": list(clients.SCOPES),
+        "service_documentation": f"{base}/api/ext/v1/openapi.json",
+    }
+
+
+async def _mark_bridge(request: Request, s: AsyncSession = Depends(db_session)) -> None:
+    """Żądanie przyszło przez most: most musi być włączony, a API zewnętrzne dopuszczone do mostu
+    (``ensure_enabled``). Inaczej adres nie istnieje."""
+    if not await settings.get_value(s, settings.BRIDGE_ENABLED):
+        raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
+    request.state.via_bridge = True
+
+
+#: te same publiczne trasy przez most (``/api/bridge/ext/...`` i metadane). Strumień SSE przez most nie działa
+#: (most buforuje odpowiedź), więc aplikacje z chmury odpytują stan przebiegu.
+bridge = APIRouter(prefix="/bridge", dependencies=[Depends(_mark_bridge)])
+bridge.include_router(public)
+bridge.add_api_route(
+    "/.well-known/oauth-authorization-server", metadata, methods=["GET"], include_in_schema=False
+)

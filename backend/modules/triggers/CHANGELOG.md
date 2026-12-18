@@ -1,6 +1,7 @@
 # CHANGELOG — A19 triggers
 
 ## Niewydane
+- `sign_jwt` i `verify_jwt` (klucze ES256 XBPM dla innych odbiorców, np. API zewnętrzne z `aud` = `xbpm-ext`) oraz `AuthRejected` w publicznym API.
 - Konsumenci Kafki i RabbitMQ oraz test połączenia sprawdzają adres brokera według `OutboundPolicy`.
 - Formularz publiczny: wygląd strony `config.theme`, `ocean` (domyślny: morze, nagłówek z logo XBPM, ośmiornica w rogu, stopka „Działa na XBPM”) albo `plain`. Na stronie publicznej pola tekstowe nie mają asystenta AI (wymaga logowania).
 - Formularz publiczny: limit wypełnień na cały formularz (60 na minutę, 600 na godzinę) obok limitu z jednego adresu.

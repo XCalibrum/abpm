@@ -116,6 +116,20 @@ def _trigger(v: _V) -> None:
             "Wybierz proces, który obsłuży błąd, albo zostaw obsługę domyślną.",
             "error_process_id",
         )
+    for ch in v.spec.channels:
+        used = [ch.input_key, *ch.mail.keys().values()] if ch.kind == "mail" else [ch.input_key]
+        for key in (k for k in used if k and k not in keys):
+            v.err(
+                "channel_param",
+                f"Parametr „{key}” kanału aplikacji nie istnieje wśród parametrów procesu.",
+                "channels",
+            )
+    if v.spec.channels and t.kind == "process":
+        v.err(
+            "channel_process_only",
+            "Proces uruchamiany tylko przez inny proces nie może być dostępny w aplikacjach.",
+            "channels",
+        )
     if t.kind == "event" and not t.event:
         v.err("trigger_event", "Podaj zdarzenie, które uruchamia proces.", "trigger.event")
     if t.kind == "object" and not t.object_id:

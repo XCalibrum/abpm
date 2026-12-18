@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Klienci wbudowani (publiczni, bez sekretu) i zakresy dostępu.
+
+Aplikacja na pulpicie odbiera kod na adresie loopback z dowolnym portem (RFC 8252 §7.3). Pozostali klienci mają
+adresy zwrotne zależne od organizacji (Microsoft 365, Google, Salesforce), więc wpisuje je administrator
+w Ustawieniach. Adres zwrotny porównujemy dokładnie, znak po znaku.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from modules import settings
+
+
+@dataclass(frozen=True)
+class Client:
+    id: str
+    name: str
+    #: klucz ustawienia z adresami zwrotnymi (pusty = loopback)
+    redirects_key: str = ""
+    #: kanał procesu, który aplikacja pokazuje
+    channel: str = ""
+
+
+CLIENTS: dict[str, Client] = {
+    c.id: c
+    for c in (
+        Client("xbpm-desktop", "XBPM na pulpicie", channel="desktop"),
+        Client("xbpm-outlook", "XBPM w Outlooku", settings.EXT_REDIRECTS_OUTLOOK, "mail"),
+        Client("xbpm-gmail", "XBPM w Gmailu", settings.EXT_REDIRECTS_GMAIL, "mail"),
+        Client(
+            "xbpm-salesforce", "XBPM w Salesforce", settings.EXT_REDIRECTS_SALESFORCE, "salesforce"
+        ),
+    )
+}
+
+#: zakres → opis na ekranie zgody (co aplikacja będzie mogła zrobić w imieniu osoby)
+SCOPES: dict[str, str] = {
+    "processes.read": "Widzieć procesy, które możesz uruchomić w tej aplikacji",
+    "runs.start": "Uruchamiać procesy w Twoim imieniu",
+    "runs.read": "Widzieć stan i wyniki procesów uruchomionych przez Ciebie",
+    "data.read": "Czytać rekordy obiektów, do których masz dostęp",
+}
+DEFAULT_SCOPES = ("processes.read", "runs.start", "runs.read")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})
+LOOPBACK_PATH = "/callback"
+
+
+def get(client_id: str) -> Client | None:
+    return CLIENTS.get(client_id)
+
+
+def _loopback(uri: str) -> bool:
+    """``http://127.0.0.1:{port}/callback`` (albo ``[::1]``), bez zapytania i fragmentu. Nazwa ``localhost`` nie,
+    bo może wskazywać inny adres (RFC 8252 §8.3)."""
+    try:
+        parts = urlsplit(uri)
+        port = parts.port
+    except ValueError:
+        return False
+    host = parts.netloc.rsplit(":", 1)[0] if port else parts.netloc
+    return (
+        parts.scheme == "http"
+        and host in LOOPBACK_HOSTS
+        and port is not None
+        and parts.path == LOOPBACK_PATH
+        and not parts.query
+        and not parts.fragment
+        and "@" not in parts.netloc
+    )
+
+
+async def redirect_allowed(s: AsyncSession, client: Client, uri: str) -> bool:
+    if len(uri) > 500:
+        return False
+    if not client.redirects_key:
+        return _loopback(uri)
+    return uri in settings.url_lines(await settings.get_value(s, client.redirects_key))
+
+
+def parse_scopes(raw: str) -> list[str] | None:
+    """Zakresy z parametru ``scope`` (pusty = domyślne). ``None``, gdy któryś jest nieznany."""
+    wanted = list(dict.fromkeys(raw.split())) or list(DEFAULT_SCOPES)
+    return wanted if all(x in SCOPES for x in wanted) else None

@@ -2,6 +2,8 @@
 """A19 — usługi wyzwalające (webhook, Kafka) i harmonogram procesów. Publiczne API modułu."""
 
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
+from modules.triggers.oauth import AuthRejected
+from modules.triggers.oauth_server import sign_jwt, verify_jwt
 from modules.triggers.service import (
     KINDS,
     Triggers,
@@ -24,6 +26,7 @@ from modules.triggers.service import (
 
 __all__ = [
     "KINDS",
+    "AuthRejected",
     "ScheduleState",
     "TriggerEvent",
     "TriggerService",
@@ -41,6 +44,8 @@ __all__ = [
     "set_enabled",
     "set_external",
     "set_sample",
+    "sign_jwt",
     "to_dict",
     "update_service",
+    "verify_jwt",
 ]

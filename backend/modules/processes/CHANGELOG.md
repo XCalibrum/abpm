@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.33.0 — 2026-12-18
+- Pole `channels` w `ProcessSpec` („Dostępny w”): `desktop`, `mail`, `salesforce`, z `input_key`, mapowaniem poczty `mail` i `show_result`. Uwagi `channel_param` i `channel_process_only`. Eksport `Channel`, `MailMap`, `CHANNEL_KINDS`.
+
 ## 0.32.0 — 2026-12-15
 - Rodzaj kroku `service_call` (pool systemowy): `service_id`, `service_operation`, `call_params`. Uwagi `service_missing`, `service_source`, `service_gone`, `service_operation_gone`, `service_operation_off`, `service_params_changed`, `service_params_missing`.
 

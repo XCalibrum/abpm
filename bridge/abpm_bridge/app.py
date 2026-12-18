@@ -38,6 +38,17 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/public-forms/{token}", ("GET", "POST")),
     ("/api/form-api/{token}", ("POST", "OPTIONS")),
     ("/api/form-api/{token}/openapi.json", ("GET", "OPTIONS")),
+    # API zewnętrzne dla aplikacji (Gmail, Salesforce): token, wylogowanie, API v1, metadane OAuth. Ekranu zgody
+    # tu nie ma (otwiera się w przeglądarce osoby, w sieci firmy). Strumień SSE nie przechodzi (most buforuje).
+    ("/api/ext/oauth/token", ("POST", "OPTIONS")),
+    ("/api/ext/oauth/revoke", ("POST", "OPTIONS")),
+    ("/api/ext/v1/me", ("GET", "OPTIONS")),
+    ("/api/ext/v1/processes", ("GET", "OPTIONS")),
+    ("/api/ext/v1/runs", ("GET", "POST", "OPTIONS")),
+    ("/api/ext/v1/runs/{token}", ("GET", "OPTIONS")),
+    ("/api/ext/v1/objects/{object_id}/records/{token}", ("GET", "OPTIONS")),
+    ("/api/ext/v1/openapi.json", ("GET",)),
+    ("/.well-known/oauth-authorization-server", ("GET",)),
 )
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{1,200}")
 #: nagłówki, które nie przechodzą dalej: dotyczą jednego połączenia, niosą sesję przeglądarki albo udają
@@ -216,7 +227,7 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         if not limiter.allow(request.client.host if request.client else ""):
             return _error(429, "bridge.rate_limited", "Zbyt wiele żądań. Zwolnij.")
         token = request.path_params.get("token")
-        if token is not None and not _TOKEN.fullmatch(token):
+        if not all(_TOKEN.fullmatch(str(v)) for v in request.path_params.values()):
             return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
         try:
             body = await _read(request, config.max_body)
@@ -224,7 +235,7 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
             return Response(status_code=400)
         if body is None:
             return _error(413, "bridge.too_large", "Zbyt duży ładunek.")
-        path = request.scope["path"].removeprefix("/api/")
+        path = request.scope["path"].removeprefix("/api/").lstrip("/")
         url = httpx.URL(f"{config.target}/api/bridge/{path}")
         if query := request.scope["query_string"]:
             url = url.copy_with(query=query)

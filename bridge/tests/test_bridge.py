@@ -115,6 +115,39 @@ async def test_soap_oauth_and_jwks_are_forwarded():
     assert r.status_code == 405 and len(up.seen) == 3
 
 
+async def test_app_api_routes_are_forwarded_but_not_consent():
+    up = Upstream()
+    for method, path in (
+        ("POST", "/api/ext/oauth/token"),
+        ("POST", "/api/ext/oauth/revoke"),
+        ("GET", "/api/ext/v1/processes"),
+        ("POST", "/api/ext/v1/runs"),
+        ("GET", "/api/ext/v1/runs/0f6c-run_1"),
+        ("GET", "/api/ext/v1/objects/o1/records/r1"),
+        ("GET", "/.well-known/oauth-authorization-server"),
+    ):
+        await _call(up, method, path)
+    assert [r.url.path for r in up.seen] == [
+        "/api/bridge/ext/oauth/token",
+        "/api/bridge/ext/oauth/revoke",
+        "/api/bridge/ext/v1/processes",
+        "/api/bridge/ext/v1/runs",
+        "/api/bridge/ext/v1/runs/0f6c-run_1",
+        "/api/bridge/ext/v1/objects/o1/records/r1",
+        "/api/bridge/.well-known/oauth-authorization-server",
+    ]
+    for method, path in (
+        ("POST", "/api/ext/oauth/authorize"),
+        ("POST", "/api/ext/oauth/request"),
+        ("GET", "/api/ext/grants"),
+        ("GET", "/api/ext/v1/runs/abc/events"),
+        ("GET", "/api/ext/v1/objects/o%201/records/r1"),
+    ):
+        r = await _call(up, method, path)
+        assert r.status_code == 404, path
+    assert len(up.seen) == 7
+
+
 async def test_target_with_path_prefix():
     up = Upstream()
     await _call(up, "POST", "/api/hooks/abc", Config(target="https://firma.lan/xbpm"))

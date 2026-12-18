@@ -25,10 +25,13 @@ from modules.processes.service import (
 )
 from modules.processes.spec import (
     ASK_PREFIX,
+    CHANNEL_KINDS,
     REWORK_SOURCES,
     SYSTEM_KINDS,
     SYSTEM_POOL,
+    Channel,
     Edge,
+    MailMap,
     MatchRule,
     Pool,
     ProcessSpec,
@@ -40,11 +43,14 @@ from modules.processes.validation import KIND_LABELS, validate
 
 __all__ = [
     "ASK_PREFIX",
+    "CHANNEL_KINDS",
     "KIND_LABELS",
     "REWORK_SOURCES",
     "SYSTEM_KINDS",
     "SYSTEM_POOL",
+    "Channel",
     "Edge",
+    "MailMap",
     "MatchRule",
     "Pool",
     "Process",

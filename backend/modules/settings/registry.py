@@ -10,8 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
-Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext"]
+Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext", "urls"]
 
 #: nazwy pliku wykonywalnego Claude CLI, które wolno wskazać ścieżką (ochrona przed uruchomieniem
 #: dowolnego programu przez ustawienie)
@@ -20,6 +21,28 @@ COPILOT_NAMES = ("copilot", "copilot.exe", "copilot.cmd")
 PYTHON_NAMES = ("python", "python.exe", "python3")
 MAX_PATH = 400
 MAX_LONGTEXT = 4000
+#: najwięcej adresów w ustawieniu rodzaju ``urls`` (po jednym w wierszu)
+MAX_URLS = 20
+
+
+def url_lines(value: Any) -> list[str]:
+    """Niepuste wiersze ustawienia rodzaju ``urls``."""
+    return [line.strip() for line in str(value or "").splitlines() if line.strip()]
+
+
+def _urls_problem(value: Any) -> str | None:
+    if not isinstance(value, str) or len(value) > MAX_LONGTEXT:
+        return f"Podaj adresy (do {MAX_LONGTEXT} znaków)."
+    lines = url_lines(value)
+    if len(lines) > MAX_URLS:
+        return f"Podaj najwyżej {MAX_URLS} adresów."
+    for line in lines:
+        parts = urlsplit(line)
+        if parts.scheme not in ("http", "https") or not parts.netloc or parts.fragment:
+            return f"„{line[:80]}” nie jest pełnym adresem http:// albo https:// (bez #)."
+        if any(ch.isspace() for ch in line):
+            return f"„{line[:80]}” zawiera spację."
+    return None
 
 
 @dataclass(frozen=True)
@@ -55,6 +78,8 @@ class SettingDef:
             if not isinstance(value, str) or len(value) > MAX_LONGTEXT:
                 return f"Podaj tekst (do {MAX_LONGTEXT} znaków)."
             return None
+        if self.kind == "urls":
+            return _urls_problem(value)
         if self.kind in ("url", "text"):
             if not isinstance(value, str) or len(value) > MAX_PATH:
                 return "Podaj tekst (do 400 znaków)."
@@ -132,6 +157,17 @@ EMBEDDING_MODEL = "objects.embedding_model"
 BRIDGE_ENABLED = "triggers.bridge_enabled"
 BRIDGE_URL = "triggers.bridge_url"
 
+#: API zewnętrzne dla aplikacji (ośmiornica na pulpicie, poczta, Salesforce, moduł ``external_api``): włączenie,
+#: przepuszczanie przez most, adres XBPM w przeglądarce użytkownika (strona zgody, pusty = adres żądania),
+#: dozwolone źródła CORS i adresy zwrotne klientów (po jednym w wierszu)
+EXT_ENABLED = "external_api.enabled"
+EXT_BRIDGE = "external_api.bridge"
+EXT_WEB_URL = "external_api.web_url"
+EXT_CORS = "external_api.cors_origins"
+EXT_REDIRECTS_OUTLOOK = "external_api.redirects.xbpm-outlook"
+EXT_REDIRECTS_GMAIL = "external_api.redirects.xbpm-gmail"
+EXT_REDIRECTS_SALESFORCE = "external_api.redirects.xbpm-salesforce"
+
 #: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, API zgodne z OpenAI
 RUNTIMES = ("claude-cli", "copilot-cli", "openai-compatible")
 
@@ -191,6 +227,13 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(EMBEDDING_MODEL, "text", ""),
         SettingDef(BRIDGE_ENABLED, "bool", False),
         SettingDef(BRIDGE_URL, "url", ""),
+        SettingDef(EXT_ENABLED, "bool", False),
+        SettingDef(EXT_BRIDGE, "bool", False),
+        SettingDef(EXT_WEB_URL, "url", ""),
+        SettingDef(EXT_CORS, "urls", ""),
+        SettingDef(EXT_REDIRECTS_OUTLOOK, "urls", ""),
+        SettingDef(EXT_REDIRECTS_GMAIL, "urls", ""),
+        SettingDef(EXT_REDIRECTS_SALESFORCE, "urls", ""),
     )
 }
 

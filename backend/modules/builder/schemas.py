@@ -312,6 +312,13 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obsluga_bledow": "error_handling: default (proces z Ustawień, domyślnie), process (wtedy error_process_id: id "
         "innego, opublikowanego procesu) albo none (po błędzie nic się nie uruchamia). Proces obsługi dostaje parametry "
         "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
+        "kanaly_aplikacji": "channels (Dostępny w): lista aplikacji zewnętrznych, z których osoba uruchomi proces, "
+        "każdy rodzaj najwyżej raz. kind: desktop (ośmiornica na pulpicie, tekst zaznaczony w dowolnej aplikacji), "
+        "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce). input_key: klucz parametru z inputs, "
+        "do którego trafia tekst (pusty = dane wejściowe przebiegu). mail (tylko kind mail): {subject, body, sender, "
+        "attachments} z kluczami parametrów, część bez klucza trafia do danych wejściowych. show_result: true = wynik "
+        "wraca od razu do aplikacji. Aplikacja widzi proces tylko wtedy, gdy osoba widzi go w XBPM i jest opublikowany. "
+        "Zmiana samych kanałów: builder_set_process_channels.",
         "harmonogram": "Start procesu to trigger.kind manual, form, event, object albo process. Harmonogram to zwykłe "
         "zdarzenie: utwórz usługę builder_create_trigger z kind schedule (event_name i config {cron}), a w procesie "
         "ustaw trigger.kind = event i trigger.event = event_name tej usługi. Stałe wartości parametrów leżą w "

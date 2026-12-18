@@ -23,6 +23,13 @@ from modules.settings.registry import (
     DEFAULT_MODEL,
     DEFAULT_RUNTIME,
     EMBEDDING_MODEL,
+    EXT_BRIDGE,
+    EXT_CORS,
+    EXT_ENABLED,
+    EXT_REDIRECTS_GMAIL,
+    EXT_REDIRECTS_OUTLOOK,
+    EXT_REDIRECTS_SALESFORCE,
+    EXT_WEB_URL,
     GRAPHICS_STYLE,
     LIVE_AGENT_LOG,
     MAX_DELEGATION_DEPTH,
@@ -46,6 +53,7 @@ from modules.settings.registry import (
     RUNTIMES,
     SettingDef,
     get_def,
+    url_lines,
 )
 from modules.settings.service import get_value, list_items, put
 
@@ -63,6 +71,13 @@ __all__ = [
     "DEFAULT_MODEL",
     "DEFAULT_RUNTIME",
     "EMBEDDING_MODEL",
+    "EXT_BRIDGE",
+    "EXT_CORS",
+    "EXT_ENABLED",
+    "EXT_REDIRECTS_GMAIL",
+    "EXT_REDIRECTS_OUTLOOK",
+    "EXT_REDIRECTS_SALESFORCE",
+    "EXT_WEB_URL",
     "GRAPHICS_STYLE",
     "LIVE_AGENT_LOG",
     "MAX_DELEGATIONS",
@@ -99,4 +114,5 @@ __all__ = [
     "locate",
     "locate_copilot",
     "put",
+    "url_lines",
 ]

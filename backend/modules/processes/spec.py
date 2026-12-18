@@ -345,6 +345,35 @@ class Trigger(_Strict):
         return {k: v for k, v in data.items() if k not in ("schedule", "service_id")}
 
 
+#: aplikacje zewnętrzne, z których można uruchomić proces (``external_api``): ośmiornica na pulpicie, poczta, Salesforce
+ChannelKind = Literal["desktop", "mail", "salesforce"]
+CHANNEL_KINDS: tuple[ChannelKind, ...] = ("desktop", "mail", "salesforce")
+
+
+class MailMap(_Strict):
+    """Do których parametrów wejściowych trafiają części otwartej wiadomości (pusty klucz = nigdzie)."""
+
+    subject: str = Field(default="", max_length=40)
+    body: str = Field(default="", max_length=40)
+    sender: str = Field(default="", max_length=40)
+    attachments: str = Field(default="", max_length=40)
+
+    def keys(self) -> dict[str, str]:
+        return {k: v for k, v in self.model_dump().items() if v}
+
+
+class Channel(_Strict):
+    """Proces dostępny w aplikacji zewnętrznej. Widzi go tylko ten, kto widzi proces w XBPM."""
+
+    kind: ChannelKind
+    #: parametr wejściowy, do którego trafia tekst (zaznaczenie na pulpicie, opis z Salesforce); pusty = dane wejściowe
+    input_key: str = Field(default="", max_length=40)
+    #: mapowanie poczty (tylko ``mail``)
+    mail: MailMap = Field(default_factory=MailMap)
+    #: wynik wraca od razu do aplikacji (dymek z wynikiem), bez przechodzenia do XBPM
+    show_result: bool = False
+
+
 class ProcessSpec(_Strict):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -361,6 +390,11 @@ class ProcessSpec(_Strict):
     #: ``error_process_id``, ``none`` nic
     error_handling: ErrorHandling = "default"
     error_process_id: str | None = Field(default=None, max_length=36)
+    #: „Dostępny w”: aplikacje zewnętrzne, z których można uruchomić proces (każdy rodzaj najwyżej raz)
+    channels: list[Channel] = Field(default_factory=list, max_length=len(CHANNEL_KINDS))
+
+    def channel(self, kind: str) -> Channel | None:
+        return next((c for c in self.channels if c.kind == kind), None)
 
     @model_validator(mode="before")
     @classmethod
@@ -385,6 +419,9 @@ class ProcessSpec(_Strict):
 
     @model_validator(mode="after")
     def _unique_ids(self) -> Self:
+        kinds = [c.kind for c in self.channels]
+        if len(kinds) != len(set(kinds)):
+            raise ValueError("Kanał aplikacji występuje dwa razy")
         for what, ids in (
             ("poola", [p.id for p in self.pools]),
             ("kroku", [s.id for s in self.steps]),

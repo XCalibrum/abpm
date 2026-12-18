@@ -38,6 +38,11 @@ from modules.comments.router import router as comments_router
 from modules.credentials.router import router as credentials_router
 from modules.engine.router import forms_router
 from modules.engine.router import router as engine_router
+from modules.external_api.router import ExtCorsMiddleware
+from modules.external_api.router import bridge as ext_bridge_router
+from modules.external_api.router import public as ext_public_router
+from modules.external_api.router import router as ext_router
+from modules.external_api.router import well_known as ext_well_known_router
 from modules.files.router import icons_router, images_router
 from modules.files.router import router as files_router
 from modules.form_library.router import router as form_library_router
@@ -67,9 +72,23 @@ from modules.triggers.router import router as triggers_router
 
 API_PREFIX = "/api"
 #: trasy bez logowania, które same sprawdzają token (webhooki, formularze publiczne, OAuth, most)
-PUBLIC_PATHS = ("/hooks/", "/soap/", "/public-forms/", "/form-api/", "/oauth/", "/bridge/")
+PUBLIC_PATHS = (
+    "/hooks/",
+    "/soap/",
+    "/public-forms/",
+    "/form-api/",
+    "/oauth/",
+    "/bridge/",
+    "/ext/oauth/token",
+    "/ext/oauth/revoke",
+    "/ext/v1/",
+)
 #: adresy z własną zgodą CORS (lista stron w usłudze wyzwalającej), których ogólne ustawienie nie dotyczy
-OWN_CORS = (f"{API_PREFIX}/form-api/", f"{API_PREFIX}/bridge/form-api/")
+OWN_CORS = (
+    f"{API_PREFIX}/form-api/",
+    f"{API_PREFIX}/bridge/form-api/",
+    *ExtCorsMiddleware.prefixes(),
+)
 
 
 class _AppCors(CORSMiddleware):
@@ -159,6 +178,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             else None
         ),
     )
+    app.add_middleware(ExtCorsMiddleware)
     app.add_middleware(
         _AppCors,
         allow_origins=settings.cors_origins,
@@ -221,8 +241,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         triggers_router,
         hooks_router,
         bridge_router,
+        ext_router,
+        ext_public_router,
+        ext_bridge_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
+    app.include_router(ext_well_known_router)
     if settings.web_dir:
         mount_web(app, Path(settings.web_dir))
     return app

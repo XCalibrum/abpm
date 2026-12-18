@@ -1,6 +1,7 @@
 # CHANGELOG — A05 settings
 
 ## Niewydane
+- Rodzaj `urls` (adresy po jednym w wierszu, walidacja przy zapisie, `url_lines`). Ustawienia API zewnętrznego `external_api.enabled`, `.bridge`, `.web_url`, `.cors_origins`, `.redirects.xbpm-outlook|xbpm-gmail|xbpm-salesforce`.
 - Ustawienia rodzaju `path` (ścieżki CLI) zmienia tylko osoba z `server.execute`. Ścieżka w katalogu danych XBPM jest odrzucana.
 
 ## 0.13.0 — 2026-12-14

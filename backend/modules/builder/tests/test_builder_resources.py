@@ -20,6 +20,7 @@ TOOLS = [
     "builder_update_agent",
     "builder_create_process",
     "builder_update_process",
+    "builder_set_process_channels",
     "builder_get_agent",
     "builder_list_objects",
     "builder_get_object",
@@ -426,3 +427,36 @@ async def test_agent_can_attach_sub_agents_and_cycles_are_refused(client, contai
         spec=agent_spec("Pracownik", sub_agents=[{"agent_id": boss["id"], "hint": ""}]),
     )
     assert err and "sub_agents.0" in text
+
+
+async def test_set_process_channels_changes_only_channels(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_agent", spec=agent_spec("Pomocnik"))
+    agent = json.loads(text)["id"]
+    inputs = {"sections": [{"fields": [{"key": "pytanie", "label": "Pytanie"}]}]}
+    err, text = await _call(
+        client, h, "builder_create_process", spec=process_spec(agent, inputs=inputs)
+    )
+    proc = json.loads(text)["id"]
+    channels = [{"kind": "desktop", "input_key": "pytanie", "show_result": True}]
+    err, text = await _call(client, h, "builder_set_process_channels", id=proc, channels=channels)
+    assert not err, text
+    assert json.loads(text)["ready"] is True
+    spec = (await client.get(f"/api/processes/{proc}")).json()["spec"]
+    assert spec["channels"][0]["kind"] == "desktop" and spec["steps"][0]["id"] == "t1"
+    err, text = await _call(
+        client, h, "builder_set_process_channels", id=proc, channels=[{"kind": "fax"}]
+    )
+    assert err
+    err, text = await _call(
+        client,
+        h,
+        "builder_set_process_channels",
+        id=proc,
+        channels=[{"kind": "desktop", "input_key": "brak"}],
+    )
+    issues = json.loads(text)["issues"]
+    assert not err and any(i["code"] == "processes.channel_param" for i in issues)
+    from modules.builder.schemas import schema_for
+
+    assert "builder_set_process_channels" in json.dumps(schema_for("process"), ensure_ascii=False)

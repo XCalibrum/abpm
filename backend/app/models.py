@@ -14,6 +14,7 @@ import modules.chat
 import modules.comments
 import modules.credentials
 import modules.engine
+import modules.external_api
 import modules.files
 import modules.form_library
 import modules.forms

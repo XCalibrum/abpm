@@ -160,8 +160,18 @@ async def issue_token(s: AsyncSession, client_id: str, secret: str) -> dict[str,
     return {"access_token": token, "token_type": "Bearer", "expires_in": TOKEN_TTL}
 
 
-async def verify_token(s: AsyncSession, service_id: str, token: str) -> dict[str, Any]:
-    """Token wydany przez XBPM dla tej usługi, od klienta, który nadal istnieje."""
+async def sign_jwt(s: AsyncSession, claims: dict[str, Any]) -> str:
+    """Podpisuje dowolne roszczenia aktywnym kluczem XBPM (``iss`` dopisany). Dla innych odbiorców niż usługi
+    wyzwalające (np. API zewnętrzne z własnym ``aud``)."""
+    key = await active_key(s)
+    pem = crypto.unseal({crypto.SEALED: key.private_sealed}, f"oauth-key:{key.kid}")
+    return jwt.encode(
+        {**claims, "iss": ISSUER}, str(pem), algorithm=ALGORITHM, headers={"kid": key.kid}
+    )
+
+
+async def verify_jwt(s: AsyncSession, token: str, audience: str) -> dict[str, Any]:
+    """Sprawdza podpis, ``alg``, ``kid``, wydawcę, odbiorcę i czas. Błąd = ``AuthRejected``."""
     try:
         header = jwt.get_unverified_header(token)
     except jwt.PyJWTError as exc:
@@ -176,13 +186,19 @@ async def verify_token(s: AsyncSession, service_id: str, token: str) -> dict[str
             token,
             jwt.PyJWK(key.public_jwk).key,
             algorithms=[ALGORITHM],
-            audience=service_id,
+            audience=audience,
             issuer=ISSUER,
             leeway=LEEWAY,
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
     except jwt.PyJWTError as exc:
         raise AuthRejected(f"{exc.__class__.__name__}: {exc}") from exc
+    return claims
+
+
+async def verify_token(s: AsyncSession, service_id: str, token: str) -> dict[str, Any]:
+    """Token wydany przez XBPM dla tej usługi, od klienta, który nadal istnieje."""
+    claims = await verify_jwt(s, token, service_id)
     client = await s.scalar(
         select(OAuthClient).where(
             OAuthClient.client_id == claims["sub"], OAuthClient.service_id == service_id

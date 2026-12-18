@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.46.0 — 2026-12-18
+- Źródło startu `app` (aplikacja zewnętrzna, etykieta = nazwa aplikacji). Eksport `visibility` w publicznym API.
+
 ## 0.45.0 — 2026-12-18
 - Kroki agenta i usługi przy wykonaniu sprawdzają, czy właściciel procesu nadal widzi agenta i usługę (zmiana widoczności po zapisie procesu). `GET /api/process-runs/by-record`: tylko przebiegi własne i procesów, które oglądający widzi.
 

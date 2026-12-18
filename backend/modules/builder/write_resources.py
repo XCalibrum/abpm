@@ -46,6 +46,7 @@ ESCALATION_KNOWLEDGE = (
 PROCESS_TOOLS = (
     "builder_create_process",
     "builder_update_process",
+    "builder_set_process_channels",
     "builder_publish_process",
 )
 
@@ -270,6 +271,22 @@ def write_resource_tools(
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
 
+    async def set_process_channels(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        """„Dostępny w”: zmienia tylko kanały aplikacji w szkicu, reszta specyfikacji zostaje."""
+        process_id = _id(args)
+        channels = args.get("channels")
+        if not isinstance(channels, list):
+            raise DomainError(
+                "builder.bad_args", "Podaj channels jako listę (pusta = żadna aplikacja)."
+            )
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await processes.get_for(s, actor, process_id, edit=True)
+            spec = parse(processes.ProcessSpec, {**current.spec, "channels": channels}, "proces")
+            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+
+        return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
+
     async def publish_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         process_id = _id(args)
         note = str(args.get("note", ""))
@@ -394,6 +411,22 @@ def write_resource_tools(
                 {"id": text, "spec": spec_arg},
                 ["id", "spec"],
                 update_process,
+            ),
+            tool(
+                "builder_set_process_channels",
+                "Ustawia, w których aplikacjach zewnętrznych proces jest dostępny (szkic, potem publikacja): "
+                "desktop (ośmiornica na pulpicie, zaznaczony tekst), mail (Outlook, Gmail), salesforce. "
+                "Schemat: builder_get_schema process, pole kanaly_aplikacji.",
+                {
+                    "id": text,
+                    "channels": {
+                        "type": "array",
+                        "description": "[{kind, input_key, mail: {subject, body, sender, attachments}, "
+                        "show_result}], pusta lista = żadna aplikacja",
+                    },
+                },
+                ["id", "channels"],
+                set_process_channels,
             ),
             tool(
                 "builder_publish_process",

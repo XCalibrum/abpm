@@ -256,7 +256,10 @@ def system_actor(user_id: str) -> Principal:
     )
 
 
-SOURCE_KINDS = frozenset({"manual", "chat", "event", "schedule", "web_form", "subprocess", "error"})
+#: ``app``: aplikacja zewnętrzna (``external_api``), etykieta = nazwa aplikacji
+SOURCE_KINDS = frozenset(
+    {"manual", "chat", "event", "schedule", "web_form", "subprocess", "error", "app"}
+)
 
 
 def _clean_source(source: dict[str, Any] | None) -> dict[str, Any]:

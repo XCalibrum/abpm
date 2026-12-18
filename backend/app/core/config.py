@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5180"]
     # katalog danych lokalnych (baza SQLite, plik klucza, katalogi robocze uruchomień agentów)
     data_dir: str = "./var"
+    # katalogi przebiegów (``runs/``) nieużywane od tylu dni są usuwane, razem z plikami wyników (0 = bez usuwania)
+    run_retention_days: int = 0
     public_api_docs: bool = False
     # katalog zbudowanego UI (instalacja bez Dockera i nginx): API serwuje wtedy też aplikację w przeglądarce
     web_dir: str = ""

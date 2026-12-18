@@ -1,6 +1,8 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Wiersz wyjścia CLI dłuższy niż 8 MiB jest pomijany bez trzymania w pamięci (`bounded_lines`), zapisane zdarzenie przebiegu ma najwyżej 64 KiB (długie napisy ucięte, `bounded_event`).
+- Sprzątanie dysku (`app.run_retention`, co 6 godzin na węźle pracy w tle): katalogi przebiegów nieużywane od `run_retention_days` dni (domyślnie 0, czyli bez usuwania, rozmowy i trwające procesy zostają) oraz domy usuniętych agentów po dobie.
 - Procesy zostawione w tle przez agenta giną z przebiegiem: Windows Job Object z `KILL_ON_JOB_CLOSE` (także po awarii API), inne systemy `killpg` po końcu (`runtime.jobs`).
 - Działający sub-agenci jednego właściciela mają limit równy puli przebiegów (`runs.delegate_busy`), sprawdzanie limitów delegacji i start pod blokadą.
 

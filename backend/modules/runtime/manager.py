@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 import uuid
@@ -63,6 +64,9 @@ GRANT_MARGIN_MINUTES = 10
 #: pliki przebiegu w ``run-secrets`` (konfiguracja MCP, prompt systemowy)
 SECRET_SUFFIXES = (".json", ".prompt.md")
 FINAL = "status"
+#: zapisane zdarzenie przebiegu (wynik narzędzia, treść) najwyżej tyle bajtów JSON, dłuższe napisy są ucinane
+EVENT_MAX = 64 * 1024
+EVENT_TEXT_MAX = 8000
 
 STATUS_MESSAGES = {
     "cancelled": "Przerwano na prośbę użytkownika.",
@@ -172,6 +176,28 @@ def to_dict(run: AgentRun) -> dict[str, Any]:
         "started_at": iso(run.started_at),
         "finished_at": iso(run.finished_at),
     }
+
+
+def _cut(value: Any, size: int) -> Any:
+    if isinstance(value, str) and len(value) > size:
+        return value[:size] + f"\n[ucięto {len(value) - size} znaków]"
+    if isinstance(value, dict):
+        return {k: _cut(v, size) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_cut(v, size) for v in value]
+    return value
+
+
+def bounded_event(data: dict[str, Any]) -> dict[str, Any]:
+    """Dane zdarzenia do zapisu w bazie bez wielomegabajtowych wyników narzędzi: najpierw ucina długie napisy,
+    a gdy to nie wystarcza, zostawia tylko informację o rozmiarze."""
+    size = len(json.dumps(data, default=str, ensure_ascii=False))
+    if size <= EVENT_MAX:
+        return data
+    cut: dict[str, Any] = _cut(data, EVENT_TEXT_MAX)
+    if len(json.dumps(cut, default=str, ensure_ascii=False)) <= EVENT_MAX:
+        return cut
+    return {"truncated": True, "size": size}
 
 
 class RunManager:
@@ -807,7 +833,7 @@ class RunManager:
                 self._live(self.live.speak, run_id, len(str(data.get("text", ""))))
             return
         seq = self._seq[run_id] = self._seq.get(run_id, 0) + 1
-        clean = redact(data, text=True)
+        clean = bounded_event(redact(data, text=True))
         async with self.sessionmaker() as es:
             es.add(RunEvent(run_id=run_id, seq=seq, kind=kind, data=clean))
             if kind == "tool_use" and agent_id:

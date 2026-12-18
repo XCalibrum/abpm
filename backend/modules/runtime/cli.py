@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -29,7 +30,11 @@ from app.core.child_env import CLAUDE_PREFIXES, child_env
 from modules.runtime.jobs import ProcessJob
 from modules.runtime.stream import RuntimeEvent, parse_line
 
+log = logging.getLogger(__name__)
+
 STDERR_TAIL = 2000
+#: dłuższy wiersz wyjścia CLI (np. wynik narzędzia z ogromnym plikiem) jest pomijany, a nie trzymany w pamięci
+MAX_LINE = 8 * 1024 * 1024
 Outcome = Literal["succeeded", "failed", "cancelled", "timeout"]
 EventSink = Callable[[RuntimeEvent], Awaitable[None]]
 
@@ -153,6 +158,21 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
             pass
 
 
+def bounded_lines(stream: Any, limit: int = MAX_LINE) -> Iterator[str]:
+    """Wiersze strumienia najwyżej po ``limit`` znaków: reszta za długiego wiersza jest czytana i odrzucana
+    kawałkami, więc pamięć nie rośnie razem z wierszem."""
+    while True:
+        line = stream.readline(limit)
+        if not line:
+            return
+        if len(line) < limit or line.endswith("\n"):
+            yield line
+            continue
+        while (rest := stream.readline(limit)) and not rest.endswith("\n"):
+            pass
+        log.warning("Pominięto wiersz wyjścia CLI dłuższy niż %d znaków", limit)
+
+
 def _spawn(argv: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen[str]:
     return subprocess.Popen(  # noqa: S603 — argv z konfiguracji XBPM, bez powłoki
         argv,
@@ -234,7 +254,7 @@ class ClaudeCliRuntime:
 
         def pump() -> None:
             assert proc.stdout is not None
-            for line in proc.stdout:
+            for line in bounded_lines(proc.stdout):
                 loop.call_soon_threadsafe(lines.put_nowait, line)
             loop.call_soon_threadsafe(lines.put_nowait, None)
 

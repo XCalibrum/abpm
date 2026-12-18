@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Header, Request
 
+from app import run_retention
 from app.core.errors import DomainError
 from app.deps import get_container
 from modules import chat
@@ -44,13 +45,24 @@ async def start_background(app_state: Any) -> None:
     app_state.source_ticker = asyncio.create_task(c.sources.loop())
     # czyszczenie rozmów starszych niż miesiąc (poza ulubionymi)
     app_state.chat_ticker = asyncio.create_task(chat.purge_loop(c.db.sessionmaker, c.runs))
+    # stare katalogi przebiegów i domy usuniętych agentów
+    app_state.prune_ticker = asyncio.create_task(
+        run_retention.prune_loop(c.db.sessionmaker, c.settings)
+    )
 
 
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
     """Zatrzymuje pętle pracy w tle. Zwraca przerwane zadania, żeby zamknięcie aplikacji mogło na nie poczekać
     (pętla przerwana w połowie zapytania do bazy po zamknięciu puli połączeń czekałaby w nieskończoność)."""
     stopped: list[asyncio.Task[Any]] = []
-    for attr in ("ticker", "vector_ticker", "trigger_ticker", "source_ticker", "chat_ticker"):
+    for attr in (
+        "ticker",
+        "vector_ticker",
+        "trigger_ticker",
+        "source_ticker",
+        "chat_ticker",
+        "prune_ticker",
+    ):
         task = getattr(app_state, attr, None)
         if task is not None:
             task.cancel()

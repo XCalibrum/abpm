@@ -6,6 +6,7 @@ import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
 import { DAY, drawFishShadow, drawOpenSea, drawShip as drawOceanShip, drawSky, seeded } from "@/shared/ocean";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
+import { drawNeuroBall, drawNeuroFar, drawNeuroShip, drawNeuroSea, glowRgb } from "./neuro";
 import { drawRipples, drawSwells, drawWash, ride } from "./water";
 
 /** Odcień skóry ośmiornicy dla koloru agenta. */
@@ -86,7 +87,7 @@ export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: n
   return front;
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }): void {
+function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }, neuro: boolean): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
   const size = shipSize(s, w, h, compact);
   const L = size * 0.95;
@@ -94,8 +95,11 @@ function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, 
   ctx.globalAlpha = s.alpha;
   ctx.translate(s.x * w, s.y * h + size * 0.06 + wave.lift);
   ctx.rotate(s.tilt + wave.roll);
-  wake(ctx, L, dir, s.phase === "sail" || s.phase === "leave", time);
-  drawOceanShip(ctx, "schooner", 0, 0, L, { dir, accent: color, lamp: time < s.aimUntil, roll: Math.sin(time * 1.1 + s.bornAt) * 0.025, time });
+  if (neuro) drawNeuroShip(ctx, L, dir, glowRgb(color), time, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
+  else {
+    wake(ctx, L, dir, s.phase === "sail" || s.phase === "leave", time);
+    drawOceanShip(ctx, "schooner", 0, 0, L, { dir, accent: color, lamp: time < s.aimUntil, roll: Math.sin(time * 1.1 + s.bornAt) * 0.025, time });
+  }
   if (s.phase === "burn") {
     const g = ctx.createRadialGradient(0, -L * 0.25, 0, 0, -L * 0.25, L * 0.45);
     g.addColorStop(0, "rgba(255,170,60,0.75)");
@@ -136,14 +140,18 @@ export function orbit(p: Projectile, waited: number, w: number, h: number, octoW
   };
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, neuro = false): void {
+  if (neuro) {
+    drawNeuroBall(ctx, x, y, r);
+    return;
+  }
   ctx.fillStyle = "#1c1c20";
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number): void {
+function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number, neuro: boolean): void {
   const k = p.state === "flying" ? Math.min(1, p.t / p.dur) : 1;
   const x = (p.sx + (p.ex - p.sx) * k) * w;
   const y = (p.sy + (p.ey - p.sy) * k - Math.sin(k * Math.PI) * p.arc) * h;
@@ -151,7 +159,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
     const k2 = Math.max(0, k - 0.06);
     const tx = (p.sx + (p.ex - p.sx) * k2) * w;
     const ty = (p.sy + (p.ey - p.sy) * k2 - Math.sin(k2 * Math.PI) * p.arc) * h;
-    ctx.strokeStyle = "#f4ead0";
+    ctx.strokeStyle = neuro ? "rgba(140,220,255,0.9)" : "#f4ead0";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(tx, ty);
@@ -161,7 +169,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   }
   const r = Math.max(3, w * 0.0055);
   if (p.state !== "pending") {
-    drawBall(ctx, x, y, r);
+    drawBall(ctx, x, y, r, neuro);
     return;
   }
   const waited = p.t - p.dur;
@@ -177,8 +185,24 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
     ctx.fill();
   }
   ctx.globalAlpha = alpha;
-  drawBall(ctx, at.x, at.y, size);
+  drawBall(ctx, at.x, at.y, size, neuro);
   ctx.globalAlpha = 1;
+}
+
+function drawFarLabel(ctx: CanvasRenderingContext2D, a: { shown: number; bumpAt: number }, x: number, y: number, k: number, time: number): void {
+  if (Math.round(a.shown) < 1) return;
+  const since = time - a.bumpAt;
+  const pulse = since < 0.6 ? 1 + (0.6 - since) * 0.7 : 1;
+  ctx.save();
+  ctx.font = `700 ${Math.max(10, 11 * (0.7 + k * 0.4)) * pulse}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(8,24,44,0.85)";
+  ctx.fillStyle = since < 0.6 ? "#ffe066" : "#ffffff";
+  ctx.strokeText(`×${Math.round(a.shown)}`, x, y);
+  ctx.fillText(`×${Math.round(a.shown)}`, x, y);
+  ctx.restore();
 }
 
 /** Odległa bitwa: miniaturowa ośmiornica z mgiełką, drobne statki wokół i plakietka z liczbą statków. */
@@ -189,6 +213,11 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
     const y = a.y * h;
     const r = Math.max(5, w * 0.011) * k;
     const fog = 0.55 + 0.45 * k;
+    if (model.cfg.look === "neuro") {
+      drawNeuroFar(ctx, x, y, r, glowRgb(agentColor(a.avatar)), Math.round(a.shown), time);
+      drawFarLabel(ctx, a, x, y - r * 1.5, k, time);
+      continue;
+    }
     ctx.save();
     ctx.globalAlpha = fog;
     const skin = `hsl(${SEA_HUE[(a.avatar.color as AvatarColor) ?? "blue"] ?? SEA_HUE.blue}, 44%, 38%)`;
@@ -242,29 +271,37 @@ function fleet(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: num
   for (const s of ships) {
     const o = model.octopi.get(s.agentId);
     const dir = s.phase === "leave" ? 1 : o && o.x < s.x ? -1 : 1;
-    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, ride(model, s.x, s.y, w, h));
+    const neuro = model.cfg.look === "neuro";
+    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, neuro ? { lift: Math.sin(model.now * 1.4 + s.bornAt) * 1.5, roll: 0 } : ride(model, s.x, s.y, w, h), neuro);
   }
 }
 
 /** Warstwa pod ośmiornicami (morze, odległe bitwy, statki za nimi). */
 export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
-  sea(ctx, w, h, time, !!model.cfg.conversationId, model.cfg.effects && !model.cfg.reduced);
+  const neuro = model.cfg.look === "neuro";
+  if (neuro) drawNeuroSea(ctx, w, h, time, !!model.cfg.conversationId);
+  else sea(ctx, w, h, time, !!model.cfg.conversationId, model.cfg.effects && !model.cfg.reduced);
   if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
-  drawRipples(ctx, model, w, h, false);
+  if (!neuro) drawRipples(ctx, model, w, h, false);
   fleet(ctx, model, w, h, octoW, false);
 }
 
 /** Warstwa nad ośmiornicami: statki przed nimi, szalupy, pociski i cząstki. */
 export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
-  if (model.cfg.effects && !model.cfg.reduced) drawWash(ctx, model, w, h, octoW);
-  drawRipples(ctx, model, w, h, true);
+  const neuro = model.cfg.look === "neuro";
+  if (!neuro && model.cfg.effects && !model.cfg.reduced) drawWash(ctx, model, w, h, octoW);
+  if (!neuro) drawRipples(ctx, model, w, h, true);
   fleet(ctx, model, w, h, octoW, true);
   for (const b of model.boats) {
     const k = Math.min(1, b.t / b.dur);
     const x = (b.sx + (b.ex - b.sx) * k) * w;
     const y = (b.sy + (b.ey - b.sy) * k) * h + Math.sin(time * 6) * 1.5;
+    if (neuro) {
+      drawNeuroBall(ctx, x, y, w * 0.004);
+      continue;
+    }
     ctx.fillStyle = "#8b5a2b";
     ctx.beginPath();
     ctx.ellipse(x, y, w * 0.012, w * 0.005, 0, 0, Math.PI);
@@ -274,7 +311,7 @@ export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
     ctx.arc(x, y - w * 0.006, w * 0.003, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (const p of model.projectiles) drawProjectile(ctx, p, w, h, octoW);
+  for (const p of model.projectiles) drawProjectile(ctx, p, w, h, octoW, neuro);
   for (const p of model.particles) {
     const k = p.life / p.max;
     ctx.globalAlpha = Math.max(0, p.kind === "smoke" ? k * 0.4 : p.kind === "splash" || p.kind === "fountain" ? k * 0.75 : k);

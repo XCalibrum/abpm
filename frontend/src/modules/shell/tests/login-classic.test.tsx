@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { LoginPage } from "../LoginPage";
-import { saveLoginStyle } from "../loginStyle";
+import { saveLook } from "@/shared/look";
 
 afterEach(() => localStorage.clear());
 
 const UNAUTHORIZED = { status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } };
 
 it("styl klasyczny: karta bez morza, przełącznik konta domenowego i logowanie z flagą domeny", async () => {
-  saveLoginStyle("classic");
+  saveLook("neuro");
   const calls = mockApi({
     "GET /me": () => UNAUTHORIZED,
     "GET /auth/status": () => ({ json: { auth_enabled: true, domain: "firma.test" } }),
@@ -36,7 +36,7 @@ it("domyślnie zostaje morze", async () => {
 });
 
 it("styl klasyczny: „Nie pamiętasz hasła?” jest zawsze, bez poczty pokazuje wskazówkę, z pocztą prowadzi do resetu", async () => {
-  saveLoginStyle("classic");
+  saveLook("neuro");
   mockApi({ "GET /me": () => UNAUTHORIZED, "GET /auth/status": () => ({ json: { auth_enabled: true } }) });
   const first = renderApp(<LoginPage />);
   await userEvent.click(await screen.findByRole("button", { name: "Nie pamiętasz hasła?" }));

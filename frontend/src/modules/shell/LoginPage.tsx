@@ -12,7 +12,7 @@ import { readLoginShips } from "./loginShips";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 import { ClassicLogin } from "./LoginClassic";
-import { readLoginStyle } from "./loginStyle";
+import { readLook } from "@/shared/look";
 import { SinkingShips, makeSunkShip, type SunkShip } from "./SinkingShip";
 
 /** Tonące statki po błędnym haśle (morze rysuje `OceanBackdrop`). */
@@ -317,7 +317,7 @@ function ClassicLoginPage() {
 
 /** Ekran logowania: wrak na dnie morza albo klasyczna karta (Ustawienia, Logowanie). */
 export function LoginPage() {
-  return readLoginStyle() === "classic" ? <ClassicLoginPage /> : <SeaLoginPage />;
+  return readLook() === "neuro" ? <ClassicLoginPage /> : <SeaLoginPage />;
 }
 
 /** Wrak na dnie morza. Gdy administrator włączył logowanie domenowe, cały widok przewija się na drugą stronę. */

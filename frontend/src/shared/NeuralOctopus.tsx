@@ -107,8 +107,22 @@ function place(nodes: Node[], time: number) {
   }
 }
 
-export function NeuralOctopus({ className }: { className?: string }) {
+export interface NeuroState {
+  /** kolor siatki `r,g,b` (domyślnie akcent motywu) */
+  rgb?: string;
+  /** częstość impulsów 0..1 (0 = śpi) */
+  energy?: number;
+  /** `dead`: szarzeje i gaśnie, `hit`: czerwony błysk */
+  tone?: "normal" | "hit" | "dead";
+  /** zmiana wartości wyzwala serię impulsów (np. uderzenie macką) */
+  burst?: number;
+}
+
+/** Siatka neuronowa w kształcie ośmiornicy. W scenie (`fit` > 1, `oy` ułamek wysokości) kolor i tempo zależą od stanu agenta. */
+export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", burst = 0, fit = 1, oy: oyFrac = 0.42 }: NeuroState & { className?: string; fit?: number; oy?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const live = useRef({ rgb, energy, tone, burst });
+  live.current = { rgb, energy, tone, burst };
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext?.("2d");
@@ -126,6 +140,7 @@ export function NeuralOctopus({ className }: { className?: string }) {
       return { accent: rgb("--accent", "25,103,210"), text: rgb("--text", "30,30,30") };
     };
     let palette = colors();
+    let seenBurst = live.current.burst;
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
       w = canvas.clientWidth;
@@ -144,9 +159,16 @@ export function NeuralOctopus({ className }: { className?: string }) {
       const dt = Math.min(0.05, time - last);
       last = time;
       place(nodes, calm ? 2 : time);
-      const s = Math.min(w * 0.7, h * 0.68);
+      const s = Math.min(w * 0.7, h * 0.68) * fit;
       const ox = w / 2;
-      const oy = h * 0.42;
+      const oy = h * oyFrac;
+      const cur = live.current;
+      const accent = cur.tone === "hit" ? "255,90,80" : cur.tone === "dead" ? "130,140,150" : cur.rgb ?? palette.accent;
+      const mult = cur.tone === "dead" ? 0.45 : 1;
+      if (cur.burst !== seenBurst) {
+        seenBurst = cur.burst;
+        for (let i = 0; i < 12; i++) pulses.push({ edge: Math.floor(Math.random() * edges.length), from: Math.random() < 0.5 ? 0 : 1, t: 0, speed: 1.6 + Math.random() });
+      }
       const px = (n: Node) => ox + n.x * s;
       const py = (n: Node) => oy + n.y * s;
       ctx.clearRect(0, 0, w, h);
@@ -154,14 +176,14 @@ export function NeuralOctopus({ className }: { className?: string }) {
       edges.forEach(([a, b]) => {
         const na = nodes[a]!;
         const nb = nodes[b]!;
-        ctx.strokeStyle = `rgba(${palette.accent},${0.2 + Math.min(0.5, (na.glow + nb.glow) * 0.4)})`;
+        ctx.strokeStyle = `rgba(${accent},${(0.2 + Math.min(0.5, (na.glow + nb.glow) * 0.4)) * mult})`;
         ctx.beginPath();
         ctx.moveTo(px(na), py(na));
         ctx.lineTo(px(nb), py(nb));
         ctx.stroke();
       });
       if (!calm) {
-        if (pulses.length < 14 && Math.random() < 0.18) {
+        if (cur.tone !== "dead" && pulses.length < 14 && Math.random() < cur.energy) {
           const edge = Math.floor(Math.random() * edges.length);
           pulses.push({ edge, from: Math.random() < 0.5 ? 0 : 1, t: 0, speed: 0.9 + Math.random() * 0.9 });
         }
@@ -183,19 +205,19 @@ export function NeuralOctopus({ className }: { className?: string }) {
           }
           const x = px(from) + (px(to) - px(from)) * p.t;
           const y = py(from) + (py(to) - py(from)) * p.t;
-          const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
-          g.addColorStop(0, `rgba(${palette.accent},0.95)`);
-          g.addColorStop(1, `rgba(${palette.accent},0)`);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(5, s * 0.014));
+          g.addColorStop(0, `rgba(${accent},0.95)`);
+          g.addColorStop(1, `rgba(${accent},0)`);
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(5, s * 0.014), 0, Math.PI * 2);
           ctx.fill();
         }
       }
       for (const n of nodes) {
         n.glow = Math.max(0, n.glow - dt * 1.6);
-        const r = n.r * (1 + n.glow * 0.8);
-        ctx.fillStyle = `rgba(${palette.accent},${0.55 + n.glow * 0.45})`;
+        const r = n.r * Math.max(0.6, s / 560) * (1 + n.glow * 0.8);
+        ctx.fillStyle = `rgba(${accent},${(0.55 + n.glow * 0.45) * mult})`;
         ctx.beginPath();
         ctx.arc(px(n), py(n), r, 0, Math.PI * 2);
         ctx.fill();
@@ -214,6 +236,6 @@ export function NeuralOctopus({ className }: { className?: string }) {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, []);
+  }, [fit, oyFrac]);
   return <canvas ref={ref} aria-hidden className={className} />;
 }

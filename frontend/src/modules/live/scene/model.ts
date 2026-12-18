@@ -22,6 +22,8 @@ export interface SeaConfig {
   effects: boolean;
   /** tryb kompaktowy czatu: tylko ta rozmowa, jedna ośmiornica, bez horyzontu */
   conversationId?: string;
+  /** styl graficzny: `neuro` rysuje siatkę zamiast morza (ustawiany w Ustawieniach, System) */
+  look?: "sea" | "neuro";
 }
 
 export const DEFAULT_CONFIG: SeaConfig = {

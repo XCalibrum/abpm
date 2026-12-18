@@ -3,10 +3,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { useT } from "@/shared/i18n";
+import { useLook, type Look } from "@/shared/look";
+import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type LiveClient, type LiveMessage } from "@/shared/live";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { SeaOctopus } from "./SeaOctopus";
-import { drawFront, drawScene } from "./scene/draw";
+import { drawFront, drawScene, agentColor } from "./scene/draw";
+import { glowRgb } from "./scene/neuro";
 import { SeaModel, type HorizonAgent, type Octo, type SeaConfig, type SeaCounts } from "./scene/model";
 
 /** Cechy agenta dla ośmiornicy (z konfiguracji agenta). Brak danych to wygląd domyślny. */
@@ -71,12 +74,13 @@ interface CellProps {
   slap: boolean;
   traits: AgentTraits;
   labelled: boolean;
+  look: Look;
   onPick: (agentId: string) => void;
 }
 
 /** Jedna ośmiornica w DOM. Przerysowuje się tylko przy zmianie własnego stanu (przy dużym ruchu to ważne). */
 const OctoCell = memo(
-  function OctoCell({ o, gone, dying, slap, octoW, w, h, traits: tr, labelled, onPick }: CellProps) {
+  function OctoCell({ o, gone, dying, slap, octoW, w, h, traits: tr, labelled, look, onPick }: CellProps) {
     const color = (COLORS.includes(o.avatar.color as AvatarColor) ? o.avatar.color : "blue") as AvatarColor;
     const k = 240 / octoW;
     const strike = o.strike ? { x: o.strike.x * w * k, y: o.strike.y * h * k, key: o.strike.key } : undefined;
@@ -94,14 +98,20 @@ const OctoCell = memo(
           onPick(o.agentId);
         }}
       >
-        <div className={dying ? undefined : "sea-octo-bob"} style={{ animationDelay: `${(o.slot % 7) * -0.53}s` }}>
-          <SeaOctopus color={color} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} dying={dying} slap={slap} />
-        </div>
+        {look === "neuro" ? (
+          <div className={dying ? "opacity-60 transition-opacity duration-700" : undefined} style={{ width: octoW * 1.7, height: octoW * 1.7, marginLeft: -octoW * 0.35, marginTop: -octoW * 0.25, marginBottom: -octoW * 0.45 }}>
+            <NeuralOctopus className="h-full w-full" fit={1} oy={0.42} rgb={glowRgb(agentColor(o.avatar))} energy={o.state === "aiming" ? 0.7 : o.state === "hit" ? 0.9 : 0.14} tone={dying ? "dead" : o.state === "hit" ? "hit" : "normal"} burst={o.strike?.key ?? 0} />
+          </div>
+        ) : (
+          <div className={dying ? undefined : "sea-octo-bob"} style={{ animationDelay: `${(o.slot % 7) * -0.53}s` }}>
+            <SeaOctopus color={color} accessory={tr.accessory} eyes={tr.eyes} strike={strike} state={o.state} dying={dying} slap={slap} />
+          </div>
+        )}
         {labelled && <span className="absolute left-1/2 top-full -mt-2 max-w-[10rem] -translate-x-1/2 truncate rounded bg-black/45 px-1.5 text-[11px] font-medium text-white">{o.name}</span>}
       </div>
     );
   },
-  (a, b) => a.gone === b.gone && a.dying === b.dying && a.slap === b.slap && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
+  (a, b) => a.gone === b.gone && a.dying === b.dying && a.slap === b.slap && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.look === b.look && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
 );
 
 /** Scena Zatoki: warstwa canvas (statki, łucznicy, pociski, fale) i ośmiornice jako elementy DOM w tym samym układzie. */
@@ -115,9 +125,10 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [octos, setOctos] = useState<OctoView[]>([]);
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const look = useLook();
   const compact = conversationId !== undefined;
   const cols = compact ? 1 : size.w > 0 && size.w < 640 ? 2 : 4;
-  const cfg: Partial<SeaConfig> = useMemo(() => ({ cols, reduced, effects, ...(compact ? { conversationId, maxOctopi: 1, maxShips: 24 } : {}) }), [cols, reduced, effects, compact, conversationId]);
+  const cfg: Partial<SeaConfig> = useMemo(() => ({ cols, reduced, effects, look, ...(compact ? { conversationId, maxOctopi: 1, maxShips: 24 } : {}) }), [cols, reduced, effects, look, compact, conversationId]);
   const model = useMemo(() => new SeaModel(cfg), [cfg]);
   // pętla, rysowanie i klikanie muszą patrzeć na ten sam silnik (nowy po przełączeniu rozmowy)
   const modelRef = useRef(model);
@@ -300,14 +311,14 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border bg-[#17608f] ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : "bg-[#17608f]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} />
       {octos.map(({ o, gone }) => (
-        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} dying={o.dying !== null} slap={o.slap > 0} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} onPick={(id) => select.current?.({ kind: "agent", id })} />
+        <OctoCell key={`${o.agentId}${gone ? "-out" : ""}`} o={o} gone={gone} dying={o.dying !== null} slap={o.slap > 0} octoW={octoW} w={size.w} h={size.h} traits={traits?.[o.agentId] ?? DEFAULT_TRAITS} labelled={!compact} look={look} onPick={(id) => select.current?.({ kind: "agent", id })} />
       ))}
       <canvas ref={front} className="pointer-events-none absolute inset-0 z-[200] h-full w-full" />
       {!compact && hud && (

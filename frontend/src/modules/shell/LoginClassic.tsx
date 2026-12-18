@@ -5,10 +5,11 @@ import { Link } from "react-router-dom";
 import { Alert, Segmented } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
-import { NeuralOctopus } from "./NeuralOctopus";
+
 
 /** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
 function Field({ label, icon: Icon, value, onChange, type = "text", autoComplete }: { label: string; icon: LucideIcon; value: string; onChange: (v: string) => void; type?: "text" | "password"; autoComplete: string }) {

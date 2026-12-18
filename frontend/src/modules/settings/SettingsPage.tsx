@@ -5,7 +5,8 @@ import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, MousePointer2, 
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
-import { AdvancedOnly, readLoginShips, readLoginStyle, saveLoginShips, saveLoginStyle, useAdvancedView, useCurrentUser, type LoginStyle } from "@/modules/shell";
+import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
+import { saveLook, useLook, type Look } from "@/shared/look";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
@@ -76,7 +77,7 @@ export function SettingsPage() {
   const { advanced, setAdvanced } = useAdvancedView();
   const [octopus, setOctopus] = useState(readOctopusVariant);
   const [loginShips, setLoginShips] = useState(readLoginShips);
-  const [loginStyle, setLoginStyle] = useState<LoginStyle>(readLoginStyle);
+  const look = useLook();
   const userId = useCurrentUser().user?.id;
   const [chatSea, setChatSea] = useState(() => readChatSea(userId));
   const [liveEffects, setLiveEffects] = useState(readEffects);
@@ -152,16 +153,7 @@ export function SettingsPage() {
       {tab === "login" && (
         <>
           <Card title={t("settings.login_look")} icon={Palette}>
-            <Segmented<LoginStyle>
-              label={t("settings.login_style")}
-              value={loginStyle}
-              onChange={(v) => { saveLoginStyle(v); setLoginStyle(v); }}
-              options={[
-                { value: "sea", label: t("settings.login_style.sea") },
-                { value: "classic", label: t("settings.login_style.classic") },
-              ]}
-            />
-            {loginStyle === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
+            {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
           </Card>
           <DomainLoginCard authEnabled={user?.auth_enabled ?? false} />
         </>
@@ -203,6 +195,18 @@ export function SettingsPage() {
                 ]}
               />
             </Row>
+            <Row label={t("settings.look.style")}>
+              <Segmented<Look>
+                label={t("settings.look.style")}
+                value={look}
+                onChange={saveLook}
+                options={[
+                  { value: "sea", label: t("settings.look.style.sea") },
+                  { value: "neuro", label: t("settings.look.style.neuro") },
+                ]}
+              />
+            </Row>
+            <p className="text-xs text-muted">{t("settings.look.style.hint")}</p>
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} />
           </Card>
           <Card title={t("settings.bridge")} icon={Globe} collapseKey="settings-bridge">

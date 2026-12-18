@@ -138,6 +138,17 @@ describe("Ustawienia", () => {
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
   });
 
+  it("System: styl graficzny (morski albo neuronowy) zapisuje się w przeglądarce", async () => {
+    api();
+    localStorage.removeItem("abpm.look");
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=system" });
+    await user.click(await screen.findByRole("radio", { name: "Neuronowy (profesjonalny)" }));
+    expect(localStorage.getItem("abpm.look")).toBe("neuro");
+    expect(screen.getByRole("radio", { name: "Neuronowy (profesjonalny)" })).toBeChecked();
+    localStorage.removeItem("abpm.look");
+  });
+
   it("Modele AI: przy nowych agentach, Asystencie AI i AI poola systemowego widać wykonawcę i model", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     renderApp(<App />, { route: "/settings" });

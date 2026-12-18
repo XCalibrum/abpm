@@ -131,6 +131,12 @@
       "date": "2026-12-18",
       "pl": "Bezpieczeństwo: wygasanie bezczynnej sesji, podpis webhooka z czasem, sprzątanie katalogów przebiegów, klucze w adresach maskowane albo odrzucane, rotacja klucza sejfu, ochrona przed podłożonymi instrukcjami CLI",
       "en": "Security: idle session expiry, timestamped webhook signatures, run directory cleanup, keys in URLs masked or refused, vault key rotation, protection against planted CLI instructions"
+    },
+    {
+      "commits": 220,
+      "date": "2026-12-18",
+      "pl": "Bezpieczeństwo: API modelu i lokalne serwery MCP pod polityką ruchu wychodzącego, Kafka bez hasła otwartym tekstem, react-router 7, pola poufne związane z rekordem",
+      "en": "Security: model API and local MCP servers under the outbound policy, no plaintext Kafka passwords, react-router 7, confidential fields bound to their record"
     }
   ]
 }

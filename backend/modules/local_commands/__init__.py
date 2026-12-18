@@ -6,6 +6,7 @@ from modules.local_commands.runner import Result, build_argv, run
 from modules.local_commands.service import (
     describe_tool,
     existing_ids,
+    export_spec,
     get,
     is_skill_ref,
     list_commands,
@@ -31,6 +32,7 @@ __all__ = [
     "build_argv",
     "describe_tool",
     "existing_ids",
+    "export_spec",
     "get",
     "is_skill_ref",
     "list_commands",

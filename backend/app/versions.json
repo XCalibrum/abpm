@@ -149,6 +149,12 @@
       "date": "2026-12-18",
       "pl": "Globalne przełączniki integracji aplikacji (Ustawienia, Integracje): pulpit, poczta, Salesforce — wyłączona integracja chowa kanał w edytorze procesu i wycina procesy z API aplikacji. Zadania w jednym rzędzie kolejki, ośmiornica zapisu przy poczcie i logowaniu domenowym, przełącznik uruchamiania XBPM po restarcie komputera.",
       "en": "Global integration switches for apps (Settings, Integrations): desktop, mail, Salesforce — a disabled integration hides the channel in the process editor and removes the processes from the apps API. Task queue in a single row, save octopus on mail and domain sign-in, switch to start XBPM after computer restart."
+    },
+    {
+      "commits": 250,
+      "date": "2026-12-18",
+      "pl": "Wyniki zadań z własną nazwą, opisem i komentarzami, przełączniki aplikacji zewnętrznych w Ustawieniach, paczka Ośmiornica na pulpicie, komendy lokalne w paczkach i odświeżanie tokenu Salesforce.",
+      "en": "Task results with their own name, description and comments, external app switches in Settings, the Desktop octopus package, local commands in packages and Salesforce token refresh."
     }
   ]
 }

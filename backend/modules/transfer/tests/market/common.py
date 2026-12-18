@@ -40,6 +40,7 @@ def package(name: str, description: str, items: list[dict[str, Any]]) -> dict[st
         "object",
         "service",
         "mcp",
+        "command",
         "knowledge",
         "skill",
         "agent",

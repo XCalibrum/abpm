@@ -28,6 +28,9 @@ CALLBACK_PATH = "/api/credentials/oauth/callback"
 PENDING_TTL = 600
 MAX_PENDING = 200
 TIMEOUT = 20.0
+#: serwer bez ``expires_in`` (np. Salesforce, gdzie token żyje tyle co sesja, czasem tylko 15 minut): przy tokenie
+#: odświeżania zakładamy krótki czas życia i odświeżamy zawczasu, zamiast czekać na odrzucenie
+ASSUMED_LIFETIME = 15 * 60
 
 
 @dataclass
@@ -317,6 +320,8 @@ async def request_tokens(
             secret["refresh_token"] = str(body["refresh_token"])
         if body.get("expires_in"):
             secret["expires_at"] = str(int(time.time()) + int(body["expires_in"]))
+        elif body.get("refresh_token") or data.get("grant_type") == "refresh_token":
+            secret["expires_at"] = str(int(time.time()) + ASSUMED_LIFETIME)
     except (
         httpx.HTTPError,
         OutboundDenied,

@@ -25,6 +25,8 @@ class Provider:
         self.registered = 0
         self.tokens: list[dict[str, str]] = []
         self.refuse = False
+        #: False: jak Salesforce, bez ``expires_in`` i bez nowego tokenu odświeżania przy odświeżeniu
+        self.expires = True
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -57,6 +59,11 @@ class Provider:
             if self.refuse:
                 return httpx.Response(400, json={"error": "invalid_grant"})
             number = len(self.tokens)
+            if not self.expires:
+                body = {"access_token": f"access-{number}"}
+                if form["grant_type"] == "authorization_code":
+                    body["refresh_token"] = f"refresh-{number}"
+                return httpx.Response(200, json=body)
             return httpx.Response(
                 200,
                 json={
@@ -187,3 +194,26 @@ async def test_own_app_needs_only_urls_and_client(client, provider):
         json={"origin": ORIGIN, "name": "Bez adresów", "client_id": "app-1"},
     )
     assert without.status_code == 400
+
+
+async def test_token_without_lifetime_is_refreshed_ahead_and_keeps_refresh_token(
+    client, container, provider, monkeypatch
+):
+    """Salesforce nie podaje ``expires_in``: zakładamy krótki czas życia, a odświeżenie zostawia stary token odświeżania."""
+    import time
+
+    from modules.credentials import oauth_login
+
+    provider.expires = False
+    await _login(client)
+    item = (await client.get("/api/credentials")).json()["items"][0]
+    assert (await container.credentials.resolve(item["id"])).secret["access_token"] == "access-1"
+    assert len(provider.tokens) == 1
+
+    later = time.time() + oauth_login.ASSUMED_LIFETIME + 5
+    monkeypatch.setattr(time, "time", lambda: later)
+    fresh = await container.credentials.resolve(item["id"])
+    assert fresh.secret["access_token"] == "access-2"
+    assert provider.tokens[1]["refresh_token"] == "refresh-1"
+    assert fresh.secret["refresh_token"] == "refresh-1"
+    assert int(fresh.secret["expires_at"]) > later

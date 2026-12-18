@@ -25,6 +25,7 @@ szczegółów uruchomienia, zmiany i próba tylko z `command.manage`, czyli admi
    każdym żądaniu (`mcp_dynamic` w kontenerze). Limit 30 wywołań na przebieg, audyt `local_command.agent_run`
    (kod wyjścia i czas, bez treści).
 5. Usunięta albo wyłączona komenda znika z narzędzi, wpis `cmd:<id>` w skillu zostaje martwy.
+6. Eksport i import przez moduł transfer (A24): `export_spec` bez `enabled`, `save(..., commit=False, action=...)` dla importu paczki w punkcie zapisu.
 
 ## Przykład (zmyślone dane)
 ```json

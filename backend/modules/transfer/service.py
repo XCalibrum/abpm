@@ -23,6 +23,7 @@ from modules import (
     comments,
     credentials,
     guides,
+    local_commands,
     mcp_gateway,
     objects,
     pages,
@@ -45,6 +46,7 @@ KINDS = (
     "credential",
     "trigger",
     "guide",
+    "command",
 )
 PERMISSIONS: dict[str, Permission] = {
     "credential": Permission.CREDENTIAL_MANAGE,
@@ -58,6 +60,7 @@ PERMISSIONS: dict[str, Permission] = {
     "page": Permission.OBJECT_MANAGE,
     "trigger": Permission.SERVICE_MANAGE,
     "guide": Permission.GUIDE_MANAGE,
+    "command": Permission.COMMAND_MANAGE,
 }
 LABELS = {
     "skill": "skilla",
@@ -71,6 +74,7 @@ LABELS = {
     "page": "strony",
     "trigger": "wyzwalacza",
     "guide": "przewodnika",
+    "command": "komendy lokalnej",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -104,6 +108,9 @@ async def catalog(s: AsyncSession, actor: Principal | None = None) -> dict[str, 
             ):
                 continue
             out[str(row.id)] = (kind, str(getattr(row, column)))
+    # komendę rozpoznaje jej identyfikator (to on stoi w skillu jako ``cmd:<id>``), nie nazwa
+    for command_id in await s.scalars(select(local_commands.LocalCommand.id)):
+        out[str(command_id)] = ("command", str(command_id))
     return out
 
 
@@ -131,6 +138,8 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
         return credentials.export_spec(await credentials.get(s, item_id))
     if kind == "trigger":
         return await _trigger_spec(s, item_id)
+    if kind == "command":
+        return local_commands.export_spec(await local_commands.get(s, item_id))
     svc = await services.get(s, item_id)
     return {
         "name": svc.name,
@@ -327,6 +336,18 @@ async def _create_item(
                 enabled=False,
             )
             return {"id": made.id, "kind": kind, "name": made.name}
+        if kind == "command":
+            command = local_commands.parse(body)
+            await local_commands.save(
+                s,
+                command,
+                create=True,
+                user_id=actor.user_id,
+                username=actor.username,
+                commit=False,
+                action="local_command.import",
+            )
+            return {"id": command.id, "kind": kind, "name": command.id}
         if kind == "guide":
             done = await guides_service.import_guide(s, actor, {"format": format_of(kind), **body})
             return {"id": done["guide"]["id"], "kind": kind, "name": done["guide"]["name"]}

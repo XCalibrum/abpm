@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -173,7 +174,7 @@ async def download_package(
     pkg = await packages.get(s, p, package_id)
     return JSONResponse(
         pkg.payload,
-        headers={"Content-Disposition": f'attachment; filename="{_safe_name(pkg.name)}.json"'},
+        headers={"Content-Disposition": _attachment(pkg.name)},
     )
 
 
@@ -188,6 +189,13 @@ async def delete_package(
 
 def _safe_name(name: str) -> str:
     return re.sub(r"[^\w.-]+", "-", name, flags=re.UNICODE).strip("-")[:80] or "paczka"
+
+
+def _attachment(name: str) -> str:
+    """Nagłówek pobrania: nazwa ASCII dla starych przeglądarek i pełna (UTF-8, RFC 6266) dla reszty."""
+    safe = _safe_name(name)
+    ascii_name = safe.encode("ascii", "ignore").decode() or "paczka"
+    return f"attachment; filename=\"{ascii_name}.json\"; filename*=UTF-8''{quote(safe)}.json"
 
 
 @router.post("/bundle/import", status_code=201)

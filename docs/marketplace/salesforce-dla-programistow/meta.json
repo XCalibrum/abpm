@@ -1,0 +1,14 @@
+{
+  "slug": "salesforce-dla-programistow",
+  "kind": "package",
+  "category": "dev",
+  "lang": "pl",
+  "version": "1.0",
+  "featured": false,
+  "sort": 20,
+  "name": { "pl": "Salesforce dla programistów: sf w rękach agenta", "en": "Salesforce for developers: sf in the agent's hands" },
+  "summary": {
+    "pl": "Deweloper Salesforce pobiera metadane, zmienia kod, waliduje z testami i wdraża na sandbox stałymi komendami sf.",
+    "en": "A Salesforce developer agent retrieves metadata, changes code, validates with tests and deploys to a sandbox through fixed sf commands."
+  }
+}

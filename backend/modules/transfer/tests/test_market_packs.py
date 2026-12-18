@@ -10,11 +10,22 @@ import asyncio
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from modules.transfer.tests.market import atlassian, desktop, dev, nbp, tour, xbpm_agent
+from app.core.errors import DomainError
+from modules import local_commands
+from modules.transfer.tests.market import (
+    atlassian,
+    desktop,
+    dev,
+    nbp,
+    salesforce,
+    tour,
+    xbpm_agent,
+)
 
 ROOT = Path(__file__).resolve().parents[4]
 PACKS: dict[str, Any] = {
@@ -23,6 +34,8 @@ PACKS: dict[str, Any] = {
     atlassian.SLUG: atlassian,
     xbpm_agent.SLUG: xbpm_agent,
     desktop.SLUG: desktop,
+    salesforce.DATA_SLUG: SimpleNamespace(build=salesforce.build_data),
+    salesforce.DEV_SLUG: SimpleNamespace(build=salesforce.build_dev),
 }
 GUIDES: dict[str, Any] = {
     tour.SLUG_PL: lambda: tour.build("pl"),
@@ -224,3 +237,40 @@ async def test_guide_item_imports_with_every_step_and_route(client, slug):
     assert len(detail["steps"]) == len(tour.SCREENS) + 1
     routes = [s["route"] for s in detail["steps"] if s.get("route")]
     assert routes == [row[0] for row in tour.SCREENS]
+
+
+async def test_salesforce_data_tools_only_read_and_login_is_salesforce_pkce(client):
+    imported = await _import(client, salesforce.build_data())
+    assert imported.status_code == 201, imported.text
+    assert all(o["method"] == "GET" and o["read_only"] for o in salesforce.OPERATIONS.values())
+    [service] = (await client.get("/api/services")).json()["items"]
+    detail = (await client.get(f"/api/services/{service['id']}")).json()
+    assert len(detail["operations"]) == len(salesforce.OPERATIONS)
+    [cred] = (await client.get("/api/credentials")).json()["items"]
+    assert cred["kind"] == "oauth2_browser"
+    assert cred["meta"]["token_url"] == "https://login.salesforce.com/services/oauth2/token"
+    assert "refresh_token" in cred["meta"]["scope"]
+
+
+def _command(command_id: str) -> local_commands.CommandSpec:
+    [file] = [c["file"] for c in salesforce.COMMANDS if c["name"] == command_id]
+    return local_commands.parse({k: v for k, v in file.items() if k not in ("format", "refs")})
+
+
+async def test_salesforce_dev_pack_imports_commands_and_guards_deploy(client):
+    imported = await _import(client, salesforce.build_dev())
+    assert imported.status_code == 201, imported.text
+    listed = {c["id"] for c in (await client.get("/api/local-commands")).json()["items"]}
+    assert listed == {c["name"] for c in salesforce.COMMANDS}
+
+    deploy = _command("sf_deploy")
+    for bad in ({"path": "force-app", "org": "prod"}, {"path": "force-app/../x", "org": "sbx_a"}):
+        with pytest.raises(DomainError):
+            local_commands.build_argv(deploy, bad)
+    argv = local_commands.build_argv(deploy, {"path": "force-app", "org": "sbx_dev"})
+    assert argv[:3] == ["project", "deploy", "start"] and "RunLocalTests" in argv
+    retrieve = _command("sf_retrieve")
+    wanted = {"metadata": "ApexClass:Konto_Obsluga", "org": "sbx_dev"}
+    assert "ApexClass:Konto_Obsluga" in local_commands.build_argv(retrieve, wanted)
+    with pytest.raises(DomainError):
+        local_commands.build_argv(retrieve, {**wanted, "metadata": "ApexClass:x y"})

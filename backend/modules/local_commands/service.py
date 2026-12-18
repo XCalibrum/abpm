@@ -69,8 +69,16 @@ async def existing_ids(s: AsyncSession, *, only_enabled: bool = True) -> set[str
 
 
 async def save(
-    s: AsyncSession, spec: CommandSpec, *, create: bool, user_id: str, username: str
+    s: AsyncSession,
+    spec: CommandSpec,
+    *,
+    create: bool,
+    user_id: str,
+    username: str,
+    commit: bool = True,
+    action: str = "",
 ) -> CommandSpec:
+    """Zapis wpisu z audytem. ``commit=False``: tylko ``flush`` (import paczki działa w punkcie zapisu)."""
     row = await s.get(LocalCommand, spec.id)
     if create and row is not None:
         raise DomainError(
@@ -87,14 +95,17 @@ async def save(
     row.updated_at, row.updated_by = utcnow(), username
     audit.record(
         s,
-        action="local_command.create" if create else "local_command.update",
+        action=action or ("local_command.create" if create else "local_command.update"),
         actor_type=audit.ActorType.USER,
         actor_id=user_id,
         target_type="local_command",
         target_id=spec.id,
         data={"executable": spec.executable, "args": spec.args, "before": before},
     )
-    await s.commit()
+    if commit:
+        await s.commit()
+    else:
+        await s.flush()
     return spec
 
 
@@ -114,6 +125,11 @@ async def delete(s: AsyncSession, command_id: str, *, user_id: str) -> None:
         data={},
     )
     await s.commit()
+
+
+def export_spec(cmd: CommandSpec) -> dict[str, Any]:
+    """Plik eksportu bez stanu włączenia. Import tworzy komendę włączoną: administrator widzi linię komendy w podglądzie."""
+    return cmd.model_dump(exclude={"enabled"})
 
 
 def describe_tool(cmd: CommandSpec) -> tuple[str, str, dict[str, Any]]:

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, CalendarClock, Compass, Database, KeyRound, LayoutDashboard, Network, Plug, Sparkles, Workflow, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, CalendarClock, Compass, Database, KeyRound, LayoutDashboard, Network, Plug, Sparkles, SquareTerminal, Workflow, type LucideIcon } from "lucide-react";
 
 /** Rodzaje elementów w paczce (kolejność zakładek). Serwer tworzy je w swojej kolejności zależności, poświadczenia najpierw. */
-export const KINDS = ["object", "service", "mcp", "knowledge", "skill", "agent", "process", "page", "trigger", "guide", "credential"] as const;
+export const KINDS = ["object", "service", "mcp", "command", "knowledge", "skill", "agent", "process", "page", "trigger", "guide", "credential"] as const;
 /** rodzaje, do których można dołączyć komentarze (obiekty i strony ich nie mają) */
 export const COMMENTABLE: ReadonlySet<string> = new Set(["service", "mcp", "knowledge", "skill", "agent", "process", "credential"]);
 export type SharingKind = (typeof KINDS)[number];
@@ -22,6 +22,7 @@ export const KIND_META: Record<SharingKind, KindMeta> = {
   object: { icon: Database, permission: "object.manage", hue: 205, jump: "bomb" },
   service: { icon: Plug, permission: "service.manage", hue: 150, jump: "slide" },
   mcp: { icon: Network, permission: "mcp.manage", hue: 265, jump: "spin" },
+  command: { icon: SquareTerminal, permission: "command.manage", hue: 0, jump: "bomb" },
   knowledge: { icon: BookOpen, permission: "skill.manage", hue: 40, jump: "flop" },
   skill: { icon: Sparkles, permission: "skill.manage", hue: 320, jump: "flip" },
   agent: { icon: Bot, permission: "agent.manage", hue: 12, jump: "arc" },

@@ -21,6 +21,7 @@ from modules import (
     agents,
     credentials,
     guides,
+    local_commands,
     mcp_gateway,
     objects,
     pages,
@@ -34,7 +35,7 @@ from modules.transfer.models import TransferPackage
 
 PACKAGE_FORMAT = "abpm.package/1"
 #: od której wersji aplikacji dany rodzaj elementu jest w paczkach (brak wpisu: od początku)
-KIND_SINCE = {"trigger": "0.1.8", "guide": "0.1.8"}
+KIND_SINCE = {"trigger": "0.1.8", "guide": "0.1.8", "command": "0.2.6"}
 BASE_VERSION = "0.1.0"
 
 
@@ -49,6 +50,7 @@ ORDER = (
     "object",
     "service",
     "mcp",
+    "command",
     "knowledge",
     "skill",
     "agent",
@@ -70,6 +72,7 @@ _MODELS: dict[str, tuple[Any, str]] = {
     "credential": (credentials.Credential, "name"),
     "trigger": (triggers.TriggerService, "name"),
     "guide": (guides.Guide, "name"),
+    "command": (local_commands.LocalCommand, "id"),
 }
 _GUARDED = (
     "service",
@@ -188,11 +191,25 @@ async def resolve(
         for key in _object_keys(file):
             if key in keys_to_ids:
                 queue.append(("object", keys_to_ids[key], True))
+        for command_id in _command_ids(file) if kind == "skill" else ():
+            if actor.can(service.PERMISSIONS["command"]):
+                queue.append(("command", command_id, True))
+            else:
+                external[("command", command_id)] = {"kind": "command", "name": command_id}
     ordered = sorted(entries.values(), key=lambda e: (ORDER.index(e["kind"]), e["name"].lower()))
     return {"items": ordered, "external": list(external.values())}
 
 
+def _command_ids(file: dict[str, Any]) -> list[str]:
+    """Komendy lokalne skilla (``cmd:<id>`` w narzędziach wbudowanych): jadą w paczce razem z nim."""
+    tools = file.get("builtin_tools") or []
+    prefix = local_commands.SKILL_PREFIX
+    return [t.removeprefix(prefix) for t in tools if isinstance(t, str) and t.startswith(prefix)]
+
+
 def _name_of(kind: str, file: dict[str, Any]) -> str:
+    if kind == "command":
+        return str(file.get("id") or "")
     return str(file.get("title") if kind == "knowledge" else file.get("name") or "")
 
 
@@ -381,6 +398,10 @@ async def inspect(s: AsyncSession, actor: Principal, payload: dict[str, Any]) ->
                 missing[pair] = {"kind": pair[0], "name": pair[1]}
         for key in _object_keys(e["file"]) - package_keys - set(object_ids):
             missing[("object", key)] = {"kind": "object", "name": key}
+        for command_id in _command_ids(e["file"]) if e["kind"] == "skill" else ():
+            pair = ("command", command_id)
+            if pair not in known and pair not in in_package:
+                missing[pair] = {"kind": "command", "name": command_id}
     return {
         "name": str(payload.get("name", "")),
         "description": str(payload.get("description", "")),
@@ -390,11 +411,16 @@ async def inspect(s: AsyncSession, actor: Principal, payload: dict[str, Any]) ->
 
 
 def _command_of(entry: dict[str, Any]) -> dict[str, str]:
-    """Serwer MCP stdio uruchomi to polecenie na serwerze: podgląd pokazuje je przed importem w całości."""
+    """Serwer MCP stdio i komenda lokalna uruchomią to polecenie na serwerze: podgląd pokazuje je przed importem
+    w całości (komenda lokalna z katalogiem roboczym, gdy go ma)."""
     file = entry["file"]
+    args = file.get("args") if isinstance(file.get("args"), list) else []
+    if entry["kind"] == "command":
+        line = " ".join([str(file.get("executable") or ""), *(str(a) for a in args)]).strip()
+        cwd = str(file.get("cwd") or "")
+        return {"command": f"{line}  ({cwd})" if cwd else line}
     if entry["kind"] != "mcp" or file.get("transport") != "stdio":
         return {}
-    args = file.get("args") if isinstance(file.get("args"), list) else []
     return {"command": " ".join([str(file.get("command") or ""), *(str(a) for a in args)]).strip()}
 
 

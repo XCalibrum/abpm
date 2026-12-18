@@ -27,6 +27,8 @@ Bezpieczne przechowywanie poświadczeń do usług zewnętrznych — sekret tylko
    źródła wiedzy — A10); lista i szczegóły pokazują `used_by`.
 5. `oauth2_browser` (`oauth_login.py`): użytkownik loguje się u dostawcy, tokeny trafiają do sejfu, `resolve` je odświeża.
    Rozpoczęte logowania są w pamięci procesu (10 minut). Stan wiąże powrót z użytkownikiem, który zaczął.
+   Serwer bez `expires_in` (Salesforce): przy tokenie odświeżania przyjmujemy 15 minut życia (`ASSUMED_LIFETIME`)
+   i odświeżamy zawczasu, a odświeżenie bez nowego tokenu odświeżania zostawia dotychczasowy.
 6. Szablon z pliku (`create_template`) ma ustawienia, ale pusty sekret. Lista pokazuje go ze znakiem „Wymaga autoryzacji”.
 7. Agent nigdy nie dostaje sekretu: używa go wywołanie narzędzia MCP po stronie XBPM (A08).
 

@@ -1,7 +1,7 @@
 {
   "id": "A24",
   "name": "transfer",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór: eksport i import obiektów A22 oraz stron A23)",
   "provides": [
@@ -9,6 +9,7 @@
     "odwołania do innych elementów jako lista `refs` (id, rodzaj, nazwa), przy imporcie szukane po nazwie; brak elementu to błąd 422 z prośbą o import go najpierw; sekretów w pliku nie ma",
     "API: GET /api/transfer/{rodzaj}/{id}/export, POST /api/transfer/{rodzaj}/import (uprawnienie zarządzania danym rodzajem)",
     "paczki `abpm.package/1`: API GET/POST /api/transfer/packages, GET /packages/{id}/download, DELETE /packages/{id}, POST /packages/inspect i /packages/import, POST /api/transfer/resolve, GET /api/transfer/items; rodzaje `object`, `page`, `credential` (szablon bez sekretu), `trigger` (harmonogram i webhook, po imporcie wyłączony) i `guide` w eksporcie pojedynczym i w paczkach",
+    "rodzaj `command` (komenda lokalna A33, `command.manage`): plik `abpm.command/1` bez stanu włączenia, w paczce rozpoznawany po identyfikatorze, dołączany do skilla z `cmd:<id>`, podgląd importu pokazuje linię komendy",
     "komentarze w eksporcie (`?comments=true`, klucz `comments` w pliku) i w paczkach (pole `comments` elementu wyboru); import dopisuje je do nowo utworzonego elementu"
   ],
   "requires": [

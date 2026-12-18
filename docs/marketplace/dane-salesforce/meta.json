@@ -1,0 +1,14 @@
+{
+  "slug": "dane-salesforce",
+  "kind": "package",
+  "category": "connectors",
+  "lang": "pl",
+  "version": "1.0",
+  "featured": true,
+  "sort": 15,
+  "name": { "pl": "Dane Salesforce: analityk tylko do odczytu", "en": "Salesforce data: a read-only analyst" },
+  "summary": {
+    "pl": "Pytaj o klientów, szanse i raporty po polsku. Agent czyta dane z Salesforce z uprawnieniami zalogowanego użytkownika.",
+    "en": "Ask about accounts, opportunities and reports in plain words. The agent reads Salesforce data with the signed-in user's permissions."
+  }
+}

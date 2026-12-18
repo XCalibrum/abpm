@@ -131,7 +131,7 @@ describe("Przebiegi", () => {
     api({ "GET /process-runs/r1": () => ({ json: { ...BASE, status: "waiting_human", tasks: [MANUAL] } }) });
     renderApp(<App />, { route: "/runs/r1" });
     const link = await screen.findByRole("link", { name: MANUAL.title });
-    expect(link).toHaveAttribute("href", `/tasks?task=${MANUAL.id}`);
+    expect(link).toHaveAttribute("href", `/tasks?run=r1&task=${MANUAL.id}`);
     expect(screen.queryByRole("region", { name: "Do zrobienia" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Wyślij" })).toBeNull();
   });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, X } from "lucide-react";
 import { useState } from "react";
-import { Button, Segmented } from "@/modules/design_system";
+import { Button, Modal } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
 import type { HumanTask } from "./runsApi";
@@ -32,6 +32,7 @@ export function TasksQueue({
   const at = items.findIndex((i) => i.id === current.id);
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
+  const [picking, setPicking] = useState(false);
   const pages = Math.ceil(items.length / PAGE);
   const shown = Math.min(page, pages - 1);
   const total = processes.reduce((sum, p) => sum + p.count, 0);
@@ -63,16 +64,17 @@ export function TasksQueue({
         </Button>
       </div>
       {processes.length > 1 && (
-        <div className="border-t border-border px-2 py-1.5">
-          <Segmented
-            label={t("tasks.queue.process")}
-            value={process === null ? "*" : `=${process}`}
-            onChange={(v) => onProcess(v === "*" ? null : v.slice(1))}
-            options={[
-              { value: "*", label: `${t("results.all")} (${total})` },
-              ...processes.map((p) => ({ value: `=${p.name}`, label: `${nameOf(p.name)} (${p.count})` })),
-            ]}
-          />
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-2 py-1.5">
+          <Button variant="ghost" onClick={() => setPicking(true)} aria-haspopup="dialog">
+            <Filter size={14} aria-hidden />
+            {process === null ? t("tasks.queue.process_all", { count: total, n: processes.length }) : t("tasks.queue.process_one", { name: nameOf(process), count: processes.find((p) => p.name === process)?.count ?? 0 })}
+          </Button>
+          {process !== null && (
+            <Button variant="ghost" aria-label={t("tasks.queue.process_clear")} title={t("tasks.queue.process_clear")} onClick={() => onProcess(null)}>
+              <X size={14} aria-hidden />
+            </Button>
+          )}
+          <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} current={process} nameOf={nameOf} onPick={onProcess} />
         </div>
       )}
       {open && (
@@ -110,5 +112,54 @@ export function TasksQueue({
         </div>
       )}
     </nav>
+  );
+}
+
+/** Wybór procesu do filtra kolejki: szukanie po nazwie i strony (procesów z zadaniami może być wiele). */
+function ProcessPicker({ open, onOpenChange, processes, total, current, nameOf, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; processes: { name: string; count: number }[]; total: number; current: string | null; nameOf: (name: string) => string; onPick: (name: string | null) => void }) {
+  const t = useT();
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const needle = query.trim().toLocaleLowerCase("pl");
+  const found = processes.filter((p) => !needle || nameOf(p.name).toLocaleLowerCase("pl").includes(needle));
+  const pages = Math.max(1, Math.ceil(found.length / PAGE));
+  const shown = Math.min(page, pages - 1);
+  const choose = (name: string | null) => {
+    onPick(name);
+    onOpenChange(false);
+    setQuery("");
+    setPage(0);
+  };
+  const row = (key: string, label: string, count: number, active: boolean, name: string | null) => (
+    <li key={key}>
+      <button type="button" aria-current={active ? "true" : undefined} onClick={() => choose(name)} className={`flex w-full items-baseline gap-3 px-3 py-2 text-left text-sm hover:bg-raised ${active ? "bg-accent/10 font-medium" : ""}`}>
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="text-xs text-muted">{count}</span>
+      </button>
+    </li>
+  );
+  return (
+    <Modal open={open} onOpenChange={onOpenChange} title={t("tasks.queue.process")}>
+      <label className="flex items-center gap-2 rounded-md border border-field px-2">
+        <Search size={14} aria-hidden className="text-muted" />
+        <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder={t("tasks.queue.process_search")} aria-label={t("tasks.queue.process_search")} className="h-9 min-w-0 flex-1 bg-transparent text-sm focus:outline-none" />
+      </label>
+      <ul aria-label={t("tasks.queue.process")} className="mt-2 divide-y divide-border rounded-md border border-border">
+        {!needle && shown === 0 && row("*", t("results.all"), total, current === null, null)}
+        {found.slice(shown * PAGE, (shown + 1) * PAGE).map((p) => row(`=${p.name}`, nameOf(p.name), p.count, current === p.name, p.name))}
+        {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">{t("tasks.queue.no_match")}</li>}
+      </ul>
+      {pages > 1 && (
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
+          <Button variant="ghost" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
+            {t("mcp.prev_page")}
+          </Button>
+          <span>{t("picker.range", { from: shown * PAGE + 1, to: Math.min(found.length, (shown + 1) * PAGE), total: found.length })}</span>
+          <Button variant="ghost" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
+            {t("mcp.next_page")}
+          </Button>
+        </div>
+      )}
+    </Modal>
   );
 }

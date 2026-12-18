@@ -88,6 +88,9 @@ function stepOfExpr(expr: string, spec: ProcessSpec): Step | undefined {
  * Czytelny opis wyboru: „Weryfikacja klienta > NIP”, „Start > Numer zamówienia”, „Stała: PL”.
  * Wyrażenie nie jest nigdzie pokazywane: wyrażenie bez opisu dostaje „Wartość z kroku X (ścieżka niestandardowa)”.
  */
+/** Nazwa danych kroku w opisie źródła: pętla, odczyt obiektu i usługa mają dane kroku, zadanie dane agenta. */
+const dataLabel = (kind?: string) => (kind === "loop" ? "src.loop_data" : kind && kind !== "task" ? "src.step_data" : "src.agent_data");
+
 export function describeSource(expr: string, spec: ProcessSpec, t: T): string {
   if (!expr) return t("src.none");
   const p = parseExpr(expr);
@@ -121,7 +124,7 @@ export function describeSource(expr: string, spec: ProcessSpec, t: T): string {
       return join([step.title, f?.label ?? p.key]);
     }
     case "data":
-      return title(p.step) ? join([title(p.step), t("src.agent_data"), ...pathLabel(p.path)]) : custom();
+      return title(p.step) ? join([title(p.step), t(dataLabel(spec.steps.find((s) => s.id === p.step)?.kind)), ...pathLabel(p.path)]) : custom();
     case "tool":
       return title(p.step) ? join([title(p.step), p.operation, ...pathLabel(p.path)]) : custom();
   }

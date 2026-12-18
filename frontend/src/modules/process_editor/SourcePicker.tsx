@@ -28,7 +28,7 @@ export const useSourceScope = (): SourceScope | null => useContext(SourceContext
 export type PickedSource = SourcePick | { kind: "part"; step: string; part: "summary" | "link" | "file" | "table" };
 
 /** Kroki bez danych do wzięcia (rozgałęzienie, oczekiwanie, koniec). */
-const NO_DATA: ReadonlySet<Step["kind"]> = new Set(["gate", "wait", "end"]);
+const NO_DATA: ReadonlySet<Step["kind"]> = new Set(["gate", "wait", "end", "loop_end"]);
 const START = "__start";
 const MIN_SPLIT = 25;
 const MAX_SPLIT = 80;
@@ -54,6 +54,8 @@ function Option({ label, detail, pressed, onClick }: { label: string; detail?: s
 function StepOffer({ process, step, value, mode, formType, onPick }: { process: ProcessDetail; step: Step; value: PickedSource | null; mode: "expr" | "form"; formType?: string; onPick: (p: PickedSource) => void }) {
   const t = useT();
   const samples = useStepSamples(process.id, step.id);
+  const shape = useShapeSample(process.spec, step);
+  const data = samples?.data ?? shape;
   const same = (p: PickedSource | null): p is PickedSource => !!p && "step" in p && p.step === step.id;
   const cur = same(value) ? value : null;
   const fields = step.form ? allFields(step.form).filter((f) => f.key && isInput(f)) : [];
@@ -62,7 +64,7 @@ function StepOffer({ process, step, value, mode, formType, onPick }: { process: 
   const only = listOnly(formType);
   const parts: { part: "summary" | "link" | "file" | "table"; label: string }[] =
     mode !== "form" ? [] : only ? [{ part: "table", label: t("form.source.part.table") }] : [{ part: "summary", label: wholeLabel }, { part: "link", label: t("form.source.part.link") }, { part: "file", label: t("form.source.part.file") }];
-  const hasSample = samples && (samples.data !== null && samples.data !== undefined ? true : samples.tools.length > 0);
+  const hasSample = (data !== null && data !== undefined) || (samples?.tools.length ?? 0) > 0;
   return (
     <div className="space-y-4" data-testid="step-offer">
       <section aria-label={t("src.result")}>
@@ -87,10 +89,10 @@ function StepOffer({ process, step, value, mode, formType, onPick }: { process: 
           <FormPickPreview form={saved} label={t("src.saved_record")} allow={only?.field} picked={cur?.kind === "field" ? cur.key : null} onPick={(f) => onPick({ kind: "field", step: step.id, key: f.key })} />
         </section>
       )}
-      {samples && samples.data !== null && samples.data !== undefined && (
-        <section aria-label={t("src.agent_data")}>
-          <p className="mb-1 text-xs font-medium text-muted">{t("src.agent_data")}</p>
-          <PathTree fill label={t("src.agent_data")} allow={only?.value} sample={samples.data} picked={cur?.kind === "data" ? cur.path : ""} onPick={(path) => onPick({ kind: "data", step: step.id, path })} />
+      {data !== null && data !== undefined && (
+        <section aria-label={t(step.kind === "loop" ? "src.loop_data" : step.kind === "task" ? "src.agent_data" : "src.step_data")}>
+          <p className="mb-1 text-xs font-medium text-muted">{t(step.kind === "loop" ? "src.loop_data" : step.kind === "task" ? "src.agent_data" : "src.step_data")}</p>
+          <PathTree fill label={t(step.kind === "loop" ? "src.loop_data" : step.kind === "task" ? "src.agent_data" : "src.step_data")} allow={only?.value} sample={data} picked={cur?.kind === "data" ? cur.path : ""} onPick={(path) => onPick({ kind: "data", step: step.id, path })} />
         </section>
       )}
       {samples?.tools.map((tool, i) => {
@@ -113,6 +115,37 @@ function StepOffer({ process, step, value, mode, formType, onPick }: { process: 
       {!hasSample && fields.length === 0 && step.kind === "task" && <p className="text-xs text-muted">{t("form.source.no_sample")}</p>}
     </div>
   );
+}
+
+/** Krok odczytu, z którego pętla bierze listę (`data:<krok>.rekordy`), żeby pokazać pola elementu. */
+function readStepOf(spec: ProcessSpec, step: Step): Step | undefined {
+  if (step.kind === "object_read") return step;
+  const m = step.kind === "loop" && step.loop_mode !== "count" ? /^(?:data|step):([a-z][a-z0-9_]*)/.exec(step.loop_items ?? "") : null;
+  return m ? spec.steps.find((s) => s.id === m[1] && s.kind === "object_read") : undefined;
+}
+
+/**
+ * Dane, które krok daje zawsze, także bez próbki z przebiegu: odczyt obiektu (`rekordy` z polami obiektu, `liczba`)
+ * i pętla (bieżący `element`, numer przejścia i liczniki zgodnych). `null` = krok nie ma takich danych.
+ */
+function useShapeSample(spec: ProcessSpec, step: Step): unknown {
+  const objectId = readStepOf(spec, step)?.object_id ?? "";
+  const [keys, setKeys] = useState<string[]>([]);
+  useEffect(() => {
+    if (!objectId) return setKeys([]);
+    let live = true;
+    api<ObjectItem>(`/objects/${objectId}`).then(
+      (o) => live && setKeys((o.fields ?? []).map((f) => f.key)),
+      () => live && setKeys([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [objectId]);
+  if (step.kind !== "object_read" && step.kind !== "loop") return null;
+  const row: Record<string, string> = Object.fromEntries([...keys, "id"].map((k) => [k, ""]));
+  if (step.kind === "object_read") return { rekordy: [row], liczba: 0 };
+  return { element: step.loop_mode === "count" ? 1 : row, numer: 1, indeks: 0, liczba: 0, zgodne: 0, niezgodne: 0, procent: 0, wyniki: [] };
 }
 
 /**

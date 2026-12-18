@@ -12,17 +12,18 @@ import { useTheme } from "@/shared/theme";
 import "./canvas.css";
 import { useFoldedPools } from "./useFoldedPools";
 import { computeLayout, type InsertPoint } from "./layout";
-import { BRANCH_COLORS, CanvasContext, DragLayer, KIND_ICONS, KIND_STRIP, KIND_TEXT, PoolNode, StartNode, StepNode, WiresNode, type CanvasApi, type PoolCanvasNode, type StartCanvasNode, type StepCanvasNode, type Wire, type WiresCanvasNode } from "./nodes";
+import { foldLoops, loopSizes } from "./loops";
+import { BRANCH_COLORS, CanvasContext, DragLayer, KIND_ICONS, KIND_STRIP, KIND_TEXT, LoopNode, PoolNode, StartNode, StepNode, WiresNode, type CanvasApi, type LoopCanvasNode, type PoolCanvasNode, type StartCanvasNode, type StepCanvasNode, type Wire, type WiresCanvasNode } from "./nodes";
 import { errorRoots } from "./muting";
 import { describeRule } from "./sourceExpr";
 import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
 import { connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
 
-const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode };
+const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode };
 const KINDS = STEP_KINDS;
 
-type CanvasNode = PoolCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode;
+type CanvasNode = PoolCanvasNode | LoopCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode;
 /** Uwagi dotyczące startu procesu — pokazywane na bloczku startowym. */
 const isStartIssue = (i: Issue) => i.path === "start" || i.path.startsWith("trigger");
 
@@ -265,7 +266,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
           <X size={13} aria-hidden />
         </button>
       </div>
-      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: SYSTEM_KINDS }].map((pool) => (
+      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: SYSTEM_KINDS.filter((k) => k !== "loop_end") }].map((pool) => (
         <div key={pool.id} className="border-t border-border py-1">
           <p className="truncate px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{poolName(pool.id)}</p>
           {pool.kinds
@@ -312,9 +313,11 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const grouping = useGroups(processId, spec);
   const autoOpen = useStore((s) => s.transform[2] >= GROUP_ZOOM);
   const collapsed = useMemo(() => collapsedOf(grouping.groups, grouping.manual, autoOpen), [grouping.groups, grouping.manual, autoOpen]);
-  const view = useMemo(() => collapseGroups(spec, collapsed), [spec, collapsed]);
   const fold = useFoldedPools(processId, spec.pools.map((p) => p.id));
-  const layout = useMemo(() => computeLayout(view, fold.folded), [view, fold.folded]);
+  // zwinięte pętle: stan widoku jak zwinięte pule (środek pętli znika ze schematu)
+  const loopFold = useFoldedPools(processId, spec.steps.filter((s) => s.kind === "loop").map((s) => s.id), "loops");
+  const view = useMemo(() => foldLoops(collapseGroups(spec, collapsed), loopFold.folded), [spec, collapsed, loopFold.folded]);
+  const layout = useMemo(() => computeLayout(view, fold.folded, loopFold.folded), [view, fold.folded, loopFold.folded]);
   const starts = useSubprocessStarts(spec);
   // łączenie strzałką: źródło, rodzaj kotwicy, początek i koniec linii (współrzędne kanwy na ekranie)
   const [link, setLink] = useState<{ source: string; mode: LinkMode; sx: number; sy: number; x: number; y: number } | null>(null);
@@ -337,7 +340,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const poolName = (id: string) => (id === SYSTEM_POOL ? t("process.pool.system") : pools.find((p) => p.id === id)?.name || t("process.pool.agent"));
 
   const insert = (slot: Slot, kind: StepKind) => {
-    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`));
+    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`), undefined, t("process.kind.loop_end"));
     setPicked(null);
     if (!out) return;
     onChange(out.spec);
@@ -558,6 +561,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       fold.toggle(id, on);
       setNotice(t(on ? "process.pool.folded_notice" : "process.pool.unfolded_notice", { name: poolName(id) }));
     },
+    foldLoop: (id, on) => {
+      loopFold.toggle(id, on);
+      setNotice(t(on ? "process.loop.folded_notice" : "process.loop.unfolded_notice", { name: title(id) }));
+    },
     foldOthers: (id) => {
       fold.foldOthers(id, spec.pools.map((p) => p.id));
       setNotice(t("process.pool.others_notice", { name: poolName(id) }));
@@ -581,7 +588,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         id: r.id,
         path: r.path,
         mid: r.label,
-        removable: !readOnly,
+        removable: !readOnly && !!e,
         removeLabel: t("process.link.remove", { a: title(e?.source), b: title(e?.target) }),
         mutable: !!e && !trail,
         dim: (trail ? !trail.edges.has(r.id) : mute.muted.edges.has(r.id)) || hidden(src?.kind) || hidden(byId.get(e?.target ?? "")?.kind),
@@ -657,7 +664,9 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
           },
         ]
       : [];
-    return [...poolNodes, wireNode, ...stepNodes, ...startNodes];
+    const sizes = loopSizes(spec);
+    const loopNodes: LoopCanvasNode[] = layout.loops.map((l) => ({ id: `loop:${l.id}`, type: "loop", position: { x: l.rect.x, y: l.rect.y }, width: l.rect.w, height: l.rect.h, data: { loopId: l.id, title: title(l.id), folded: l.folded, size: sizes.get(l.id) ?? 0, depth: l.depth, dim: hidden("loop") }, draggable: false, selectable: false, focusable: false, zIndex: 1 + l.depth }));
+    return [...poolNodes, ...loopNodes, wireNode, ...stepNodes, ...startNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` i nazwy są stabilne dla tej samej definicji
   }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail]);
 

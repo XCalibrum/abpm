@@ -113,7 +113,9 @@ export function RunStartPage() {
     setBusy(true);
     try {
       const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", summary: summary.trim(), values: inputsForm ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), input: extra.trim() ? `${input}\n\n---\n\n${extra.trim()}` : input } });
-      navigate(`/runs/${run.id}`, { replace: true });
+      // proces z zadaniami dla człowieka: od razu tryb procesu w Moich zadaniach (ośmiornica czeka na pierwsze zadanie)
+      const human = chosen?.id === processId && chosen.spec.steps.some((s) => s.kind === "manual" || s.kind === "review");
+      navigate(human ? `/tasks?run=${run.id}` : `/runs/${run.id}`, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
     } finally {

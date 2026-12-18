@@ -45,6 +45,8 @@ export interface ObjectDraft {
   record_rows: string;
   record_filters: FilterGroup;
   record_limit: string;
+  /** odczyt: kolejność rekordów, `random` = losowe spośród pasujących */
+  record_order: "default" | "random";
 }
 
 export const draftOf = (s: Step): ObjectDraft => ({
@@ -59,6 +61,7 @@ export const draftOf = (s: Step): ObjectDraft => ({
   record_rows: s.record_rows ?? "",
   record_filters: toFilterTree(s.record_filters),
   record_limit: String(s.record_limit ?? 50),
+  record_order: s.record_order ?? "default",
 });
 
 export function applyDraft(step: Step, d: ObjectDraft): Step {
@@ -67,7 +70,7 @@ export function applyDraft(step: Step, d: ObjectDraft): Step {
     const advanced = d.record_mode === "upsert" && d.match_mode === "advanced" && d.record_match.length > 0;
     return { ...step, object_id: d.object_id || null, record_mode: d.record_mode, record_key: d.record_mode === "upsert" && !advanced ? d.record_key : "", record_keys: d.record_mode === "upsert" && !advanced ? d.record_keys.filter((k) => k !== d.record_key) : [], record_match: advanced ? d.record_match.map((r) => ({ ...r, filters: pruneFilter(r.filters) })) : [], record_match_fallback: advanced ? d.record_match_fallback : "create", record_map: map, record_rows: d.record_rows };
   }
-  return { ...step, object_id: d.object_id || null, record_filters: pruneFilter(d.record_filters), record_limit: Math.min(200, Math.max(1, Number(d.record_limit) || 50)) };
+  return { ...step, object_id: d.object_id || null, record_filters: pruneFilter(d.record_filters), record_limit: Math.min(200, Math.max(1, Number(d.record_limit) || 50)), record_order: d.record_order };
 }
 
 /** Kolumny wierszy do wyboru „Kolumna wiersza”: kolumny pola typu tabela albo pola obiektu z kroku odczytu. */
@@ -319,8 +322,17 @@ export function ObjectStepFields({ spec, step, draft, setDraft }: { spec: Proces
                 renderValue={(c, setValue, name) => <SourceButton label={name} value={String(c.value ?? "")} onChange={setValue} />}
               />
             </Card>
-            <Card title={t("obj.step.sec.limit")} collapseKey={`${cardKey}.limit`} summary={t("obj.step.sum.limit", { n: draft.record_limit })}>
+            <Card title={t("obj.step.sec.limit")} collapseKey={`${cardKey}.limit`} summary={[t("obj.step.sum.limit", { n: draft.record_limit }), draft.record_order === "random" ? t("obj.step.sum.random") : ""].filter(Boolean).join(", ")}>
               <InputField className="max-w-xs" type="number" label={t("obj.step.limit")} value={draft.record_limit} onChange={(v) => set({ record_limit: v })} />
+              <Segmented<"default" | "random">
+                label={t("obj.step.order")}
+                value={draft.record_order}
+                onChange={(record_order) => set({ record_order })}
+                options={[
+                  { value: "default", label: t("obj.step.order.default") },
+                  { value: "random", label: t("obj.step.order.random") },
+                ]}
+              />
             </Card>
           </>
         )}

@@ -34,6 +34,8 @@ KIND_LABELS = {
     "object_read": "Odczytaj z obiektu",
     "service_call": "Wywołaj usługę",
     "publish": "Publikuj wynik",
+    "loop": "Pętla",
+    "loop_end": "Koniec pętli",
     "end": "Koniec",
 }
 
@@ -56,6 +58,7 @@ def validate(spec: ProcessSpec) -> list[Issue]:
     _edges(v)
     _routing(v)
     _graph(v)
+    _loops(v)
     _sources_reachable(v)
     return v.issues
 
@@ -137,8 +140,9 @@ def _trigger(v: _V) -> None:
 
 
 #: rodzaje, które mogą stać w poolu systemowym albo w torze agenta. „Uruchom proces”: tylko układ. Zadanie manualne
-#: w torze agenta nadal wykonuje człowiek, a agent toru jest jego asystentem (rozmowa i wypełnianie pól)
-ANY_POOL_KINDS = frozenset({"subprocess", "manual"})
+#: w torze agenta nadal wykonuje człowiek, a agent toru jest jego asystentem (rozmowa i wypełnianie pól).
+#: Koniec może stać też w poolu systemowym (proces bez agentów, np. quiz z samymi zadaniami manualnymi)
+ANY_POOL_KINDS = frozenset({"subprocess", "manual", "end"})
 
 
 def _pools(v: _V) -> None:
@@ -436,7 +440,9 @@ def _gate_rule(v: _V, s: Step, rule: Rule | None, n: int, path: str) -> None:
     ):
         v.err("gate_rule", f"{where}: wybierz, skąd wziąć wartość.", path, s)
         return
-    if not rule.value.strip():
+    if rule.value_from and not _SOURCE.match(rule.value_from):
+        v.err("gate_rule", f"{where}: niepoprawne źródło wartości do porównania.", path, s)
+    elif not rule.value_from and not rule.value.strip():
         v.err("gate_rule", f"{where}: wpisz wartość do porównania.", path, s)
     ref = rest.split(".")[0]
     if (
@@ -626,6 +632,109 @@ def _graph(v: _V) -> None:
                 f"steps.{i}",
                 s,
             )
+
+
+#: źródła listy elementów pętli i liczby przejść
+_LOOP_SOURCES = ("input", "step", "field", "data", "tool")
+
+
+def loop_body(spec: ProcessSpec, loop_id: str) -> set[str]:
+    """Kroki wewnątrz pętli: osiągalne z kroku ``loop`` drogami dalej i do poprawki, bez wejścia za jej koniec."""
+    end = next((s.id for s in spec.steps if s.kind == "loop_end" and s.loop_of == loop_id), None)
+    succ: dict[str, set[str]] = {}
+    for e in spec.edges:
+        if e.kind != "error":
+            succ.setdefault(e.source, set()).add(e.target)
+    seen: set[str] = set()
+    stack = list(succ.get(loop_id, ()))
+    while stack:
+        sid = stack.pop()
+        if sid in seen or sid in (loop_id, end):
+            continue
+        seen.add(sid)
+        stack.extend(succ.get(sid, ()))
+    return seen
+
+
+def _loop_source(v: _V, s: Step, expr: str, where: str, label: str) -> None:
+    kind, _, rest = expr.partition(":")
+    if not _SOURCE.match(expr) or kind not in _LOOP_SOURCES:
+        v.err("loop_source", f"{label} w kroku {_name(s)}: wybierz, skąd wziąć wartość.", where, s)
+        return
+    ref = rest.split(".")[0]
+    if (
+        kind == "input"
+        and "." not in rest
+        and ref not in {f.key for f in v.spec.inputs.all_fields()}
+    ):
+        v.err(
+            "loop_source", f"{label} w kroku {_name(s)}: parametr „{rest}” nie istnieje.", where, s
+        )
+    if kind != "input" and v.spec.step(ref) is None:
+        v.err("loop_source", f"{label} w kroku {_name(s)}: krok „{ref}” nie istnieje.", where, s)
+
+
+def _loops(v: _V) -> None:
+    """Pętla: para kroków „Pętla” i „Koniec pętli”, koniec leży za początkiem, a kroki w środku nie wychodzą
+    z pętli inaczej niż przez jej koniec."""
+    steps = v.spec.steps
+    for i, s in enumerate(steps):
+        path = f"steps.{i}"
+        if s.kind == "loop":
+            ends = [x for x in steps if x.kind == "loop_end" and x.loop_of == s.id]
+            if len(ends) != 1:
+                v.err(
+                    "loop_end_missing",
+                    f"Pętla {_name(s)} potrzebuje jednego kroku „Koniec pętli”.",
+                    path,
+                    s,
+                )
+                continue
+            if s.id not in _before(v.spec, ends[0].id):
+                v.err(
+                    "loop_order", f"Koniec pętli {_name(s)} musi leżeć za jej początkiem.", path, s
+                )
+            if s.loop_mode == "list":
+                if not s.loop_items:
+                    v.err(
+                        "loop_items",
+                        f"Wskaż listę, po której idzie pętla {_name(s)}.",
+                        f"{path}.loop_items",
+                        s,
+                    )
+                else:
+                    _loop_source(v, s, s.loop_items, f"{path}.loop_items", "Lista elementów")
+            elif s.loop_count_from:
+                _loop_source(v, s, s.loop_count_from, f"{path}.loop_count_from", "Liczba przejść")
+            body = loop_body(v.spec, s.id)
+            for x in steps:
+                if x.id in body and x.kind == "end":
+                    v.err(
+                        "loop_escape",
+                        f"Krok {_name(x)} kończy proces w środku pętli {_name(s)}. Wyjście z pętli prowadzi przez jej koniec.",
+                        path,
+                        s,
+                    )
+        elif s.kind == "loop_end":
+            start = v.spec.step(s.loop_of) if s.loop_of else None
+            if start is None or start.kind != "loop":
+                v.err(
+                    "loop_start_missing", f"Krok {_name(s)} nie ma swojego początku pętli.", path, s
+                )
+            rule = s.loop_check
+            if rule is not None:
+                _loop_source(v, s, rule.source, f"{path}.loop_check", "Warunek zliczania")
+                if rule.value_from:
+                    _loop_source(
+                        v, s, rule.value_from, f"{path}.loop_check", "Wartość do porównania"
+                    )
+                elif not rule.value.strip():
+                    v.err(
+                        "loop_source",
+                        f"Warunek zliczania w kroku {_name(s)}: wpisz wartość do porównania.",
+                        f"{path}.loop_check",
+                        s,
+                    )
 
 
 def _bfs(roots: list[str], adj: dict[str, set[str]]) -> set[str]:

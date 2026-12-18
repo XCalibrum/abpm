@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound } from "lucide-react";
+import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -23,6 +23,8 @@ export const KIND_ICONS: Record<StepKind, LucideIcon> = {
   object_read: Database,
   service_call: Plug,
   publish: Megaphone,
+  loop: Repeat,
+  loop_end: RotateCcw,
   end: Flag,
 };
 /** Kolor rodzaju bloczka (tokeny `--kind-*` w `index.css`, ≥ 4.5:1 w obu motywach): pasek i ikona, rodzaj widać bez czytania. */
@@ -37,6 +39,8 @@ const KIND_TONE: Record<StepKind, "agent" | "form" | "object" | "publish" | "sub
   object_read: "object",
   service_call: "object",
   publish: "publish",
+  loop: "gate",
+  loop_end: "gate",
   end: "end",
 };
 // pełne nazwy klas, żeby Tailwind je znalazł
@@ -69,6 +73,8 @@ export interface CanvasApi {
   /** zwinięcie puli (stan widoku): `fold` = zwiń, `others` = zwiń wszystkie poza tą */
   foldPool: (id: string, fold: boolean) => void;
   foldOthers: (id: string) => void;
+  /** zwinięcie pętli (stan widoku): kroki z jej środka znikają ze schematu */
+  foldLoop: (id: string, fold: boolean) => void;
   /** „+” kliknięty — menu rodzajów kroku */
   pick: (point: InsertPoint) => void;
   picked: string | null;
@@ -264,7 +270,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold leading-tight text-text">{folded ? `${t(`process.kind.${step.kind}`)} ×${group.items.length}` : step.title}</span>
           <span className="block truncate text-[11px] leading-tight text-muted">
-            {step.kind === "wait" ? `${t("process.kind.wait")} · ${formatMinutes(step.wait_minutes ?? 5)}` : step.kind === "manual" || step.kind === "review" || step.kind === "publish" ? `${t(`process.kind.${step.kind}`)} · ${t("process.manual.fields", { count: inputCount(formOf(step.form)) })}` : folded ? group.items.map((x) => x.title).join(", ") : startAgent ? t("process.sub.starts", { name: startAgent.name }) : t(`process.kind.${step.kind}`)}
+            {step.kind === "loop" ? loopSummary(step, t) : step.kind === "loop_end" ? (step.loop_check ? t("process.loop.end_counts") : t("process.kind.loop_end")) : step.kind === "wait" ? `${t("process.kind.wait")} · ${formatMinutes(step.wait_minutes ?? 5)}` : step.kind === "manual" || step.kind === "review" || step.kind === "publish" ? `${t(`process.kind.${step.kind}`)} · ${t("process.manual.fields", { count: inputCount(formOf(step.form)) })}` : folded ? group.items.map((x) => x.title).join(", ") : startAgent ? t("process.sub.starts", { name: startAgent.name }) : t(`process.kind.${step.kind}`)}
           </span>
         </span>
         {startAgent && !folded && (
@@ -377,6 +383,64 @@ function anchorTop(anchors: LinkMode[], mode: LinkMode): number {
   const tops = anchors.length >= 3 ? [28, 55, 82] : [38, 74];
   return tops[anchors.indexOf(mode)] ?? 50;
 }
+
+// ---------------------------------------------------------------- pętla
+
+type Translate = ReturnType<typeof useT>;
+
+/** Opis „Pętli” na karcie: „Dla każdego elementu” albo „3 razy”, z limitem przejść. */
+export function loopSummary(step: Step, t: Translate): string {
+  if (step.loop_mode === "count") return step.loop_count_from ? t("process.loop.count_source") : t("process.loop.count_n", { n: step.loop_count ?? 3 });
+  return t("process.loop.each");
+}
+
+export type LoopNodeData = { loopId: string; title: string; folded: boolean; size: number; depth: number; dim?: boolean };
+export type LoopCanvasNode = Node<LoopNodeData, "loop">;
+
+/**
+ * Pas pętli pod kartami: obejmuje kroki powtarzane we wszystkich poolach. Z prawej strzałka powrotu „następne
+ * przejście”, w lewym górnym rogu nazwa pętli i zwinięcie (wtedy pas obejmuje tylko początek i koniec pętli).
+ */
+function LoopNodeImpl({ data, width, height }: NodeProps<LoopCanvasNode>) {
+  const t = useT();
+  const canvas = useCanvas();
+  const arrowId = useId();
+  const { title, folded, size, depth, dim } = data;
+  const w = width ?? 0;
+  const h = height ?? 0;
+  const x = w - 10;
+  const label = t(folded ? "process.loop.unfold" : "process.loop.fold", { name: title });
+  return (
+    <div
+      role="group"
+      aria-label={t("process.loop.aria", { name: title, n: size })}
+      data-loop={depth}
+      className="relative h-full w-full rounded-2xl border-2 border-dashed border-kind-gate/50 bg-kind-gate/[0.04] transition-opacity"
+      style={dim ? { opacity: canvas.dimLevel } : undefined}
+    >
+      <svg aria-hidden className="pointer-events-none absolute inset-0 overflow-visible" width={w} height={h}>
+        <defs>
+          <marker id={arrowId} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" className="fill-kind-gate" />
+          </marker>
+        </defs>
+        <path d={`M ${x - 14} ${h - 22} Q ${x} ${h - 22} ${x} ${h - 36} L ${x} 36 Q ${x} 22 ${x - 14} 22`} fill="none" strokeWidth={2} className="stroke-kind-gate" markerEnd={`url(#${arrowId})`} />
+      </svg>
+      {/* zwinięcie na lewej krawędzi pasa (poza kartami i przewodami), nazwa pętli jest na jej karcie */}
+      <div className="absolute -left-3 top-3 flex flex-col items-center gap-1">
+        <button type="button" aria-label={label} title={label} aria-expanded={!folded} onClick={() => canvas.foldLoop(data.loopId, !folded)} style={{ pointerEvents: "auto" }} className="nopan grid h-6 w-6 place-items-center rounded-full border border-kind-gate/60 bg-surface text-kind-gate shadow-sm hover:text-accent">
+          {folded ? <ChevronsUpDown size={13} aria-hidden /> : <ChevronsDownUp size={13} aria-hidden />}
+        </button>
+        {folded && (
+          <span title={t("process.loop.hidden", { n: size })} className="rounded-full border border-kind-gate/60 bg-surface px-1.5 text-[11px] font-semibold text-kind-gate shadow-sm">
+            +{size}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+export const LoopNode = memo(LoopNodeImpl);
 
 // ---------------------------------------------------------------- start
 

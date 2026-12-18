@@ -51,6 +51,74 @@ function WaitFields({ minutes, setMinutes, retries, rounds, setRounds }: { minut
   );
 }
 
+/** Ustawienia „Pętli”: po elementach listy albo zadaną liczbę razy, zawsze z limitem przejść. */
+export interface LoopDraft {
+  mode: "list" | "count";
+  items: string;
+  count: string;
+  countFrom: string;
+  max: string;
+}
+
+function LoopFields({ draft, setDraft }: { draft: LoopDraft; setDraft: (d: LoopDraft) => void }) {
+  const t = useT();
+  const set = (patch: Partial<LoopDraft>) => setDraft({ ...draft, ...patch });
+  return (
+    <>
+      <Segmented
+        label={t("process.loop.mode")}
+        value={draft.mode}
+        onChange={(mode) => set({ mode })}
+        options={[
+          { value: "list", label: t("process.loop.mode_list") },
+          { value: "count", label: t("process.loop.mode_count") },
+        ]}
+      />
+      {draft.mode === "list" ? (
+        <div className="space-y-1">
+          <SourceButton label={t("process.loop.items")} value={draft.items} allowConst={false} onChange={(items) => set({ items })} />
+          <p className="text-xs text-muted">{t("process.loop.items_hint")}</p>
+        </div>
+      ) : (
+        <>
+          <InputField className="max-w-xs" type="number" label={t("process.loop.count")} value={draft.count} onChange={(count) => set({ count })} />
+          <SourceButton label={t("process.loop.count_from")} value={draft.countFrom} allowConst={false} onChange={(countFrom) => set({ countFrom })} />
+        </>
+      )}
+      <div>
+        <InputField className="max-w-xs" type="number" label={t("process.loop.max")} value={draft.max} onChange={(max) => set({ max })} />
+        <p className="mt-1 text-xs text-muted">{t("process.loop.max_hint")}</p>
+      </div>
+    </>
+  );
+}
+
+/** Koniec pętli: opcjonalny warunek liczący zgodne przejścia (np. dobre odpowiedzi w quizie). */
+function LoopEndFields({ loopTitle, check, setCheck }: { loopTitle: string; check: Rule | null; setCheck: (r: Rule | null) => void }) {
+  const t = useT();
+  const expected = check ? (check.value_from ? check.value_from : check.value ? `const:${check.value}` : "") : "";
+  return (
+    <>
+      <p className="text-sm text-muted">{t("process.loop.end_of", { name: loopTitle })}</p>
+      <div className="space-y-1">
+        <Switch checked={!!check} onChange={(on) => setCheck(on ? { source: "", op: "eq", value: "", value_from: "" } : null)} label={t("process.loop.check")} />
+        <p className="pl-11 text-xs text-muted">{t("process.loop.check_hint", { name: loopTitle })}</p>
+      </div>
+      {check && (
+        <div className="space-y-2">
+          <SourceButton label={t("process.loop.check_value")} value={check.source} allowConst={false} onChange={(source) => setCheck({ ...check, source })} />
+          <Segmented label={t("process.loop.check_op")} value={check.op} onChange={(op) => setCheck({ ...check, op })} options={RULE_OPS.map((op) => ({ value: op, label: opLabel(op, t) }))} />
+          <SourceButton
+            label={t("process.loop.check_expected")}
+            value={expected}
+            onChange={(v) => setCheck(v.startsWith("const:") ? { ...check, value: v.slice(6), value_from: "" } : { ...check, value: "", value_from: v })}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 interface Branch {
   target: string;
   condition: string;
@@ -156,6 +224,9 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     nextOf(spec, existing.id).map((e) => ({ target: spec.steps.find((s) => s.id === e.target)?.title ?? e.target, condition: e.condition, rule: e.when ?? { source: "", op: "eq", value: "" } })),
   );
   const [byData, setByData] = useState(() => nextOf(spec, existing.id).some((e) => e.when));
+  const [loopDraft, setLoopDraft] = useState<LoopDraft>(() => ({ mode: existing.loop_mode ?? "list", items: existing.loop_items ?? "", count: String(existing.loop_count ?? 3), countFrom: existing.loop_count_from ?? "", max: String(existing.loop_max ?? 100) }));
+  const [check, setCheck] = useState<Rule | null>(existing.loop_check ?? null);
+  const loopStart = kind === "loop_end" ? spec.steps.find((s) => s.id === existing.loop_of) : undefined;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -164,11 +235,13 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     const edited: Step = {
       ...existing,
       title: title.trim() || t(`process.kind.${kind}`),
-      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" ? "" : instructions,
+      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "loop" || kind === "loop_end" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
       ...(kind === "wait" ? { wait_minutes: Math.max(1, Number(minutes) || 5) } : {}),
+      ...(kind === "loop" ? { loop_mode: loopDraft.mode, loop_items: loopDraft.mode === "list" ? loopDraft.items : "", loop_count: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.count) || 1))), loop_count_from: loopDraft.mode === "count" ? loopDraft.countFrom : "", loop_max: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.max) || 100))) } : {}),
+      ...(kind === "loop_end" ? { loop_check: check && check.source ? { ...check, value: check.value.trim() } : null } : {}),
       ...(kind === "subprocess" ? { process_id: sub.processId || null, timeout_minutes: Number(sub.minutes) >= 1 ? Math.floor(Number(sub.minutes)) : null, param_prompt: sub.prompt.trim(), param_map: Object.fromEntries(Object.entries(sub.map).filter(([, v]) => v.trim() && v !== "ask:")) } : {}),
     };
     // pierwszy wybór podprocesu: bloczek staje w torze agenta, który zaczyna podproces (tylko układ, użytkownik może go przenieść)
@@ -213,6 +286,8 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}
       {kind === "service_call" && <ServiceCallFields draft={serviceDraft} setDraft={setServiceDraft} />}
+      {kind === "loop" && <LoopFields draft={loopDraft} setDraft={setLoopDraft} />}
+      {kind === "loop_end" && <LoopEndFields loopTitle={loopStart?.title ?? ""} check={check} setCheck={setCheck} />}
       {kind === "wait" && <WaitFields minutes={minutes} setMinutes={setMinutes} retries={hasRework} rounds={maxRounds} setRounds={setMaxRounds} />}
       {kind === "task" && (
         <fieldset className="space-y-2">

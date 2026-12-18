@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Route } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Card, EmptyState, FilterBar, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, FilterBar, Page, Segmented } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { TasksTabs } from "./ResultsPages";
 import type { Kept } from "./keep";
 import { repairMeta } from "./RepairTask";
+import { FOLLOW_POLL_MS, FollowBar, RunWaiting } from "./RunFollow";
 import { formatTime } from "./runsFormat";
 import { TaskForm } from "./TaskForm";
 import { TasksQueue } from "./TasksQueue";
@@ -58,6 +59,8 @@ export function TasksPage() {
   const [kept] = useState<Kept>(() => new Map());
   const [params, setParams] = useSearchParams();
   const selected = params.get("task");
+  // tryb procesu: widać tylko zadania jednego przebiegu, a między nimi ośmiornica czeka na kolejne
+  const followRun = params.get("run");
   const load = useCallback(
     () => {
       void api<{ unread: number }>("/results?limit=1").then((r) => setUnread(r.unread), () => undefined);
@@ -70,9 +73,9 @@ export function TasksPage() {
   );
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 5000);
+    const timer = setInterval(() => void load(), followRun ? FOLLOW_POLL_MS : 5000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, followRun]);
 
   const select = useCallback(
     (id: string) =>
@@ -85,11 +88,28 @@ export function TasksPage() {
       ),
     [setParams],
   );
+  const follow = useCallback(
+    (runId: string | null) =>
+      setParams(
+        (p) => {
+          if (runId) p.set("run", runId);
+          else p.delete("run");
+          p.delete("task");
+          return p;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
 
   const needle = query.trim().toLocaleLowerCase("pl");
-  const filtered = (items ?? []).filter(
-    (i) => (process === null || (i.process_name ?? "") === process) && (!needle || `${i.title} ${i.process_name ?? ""}`.toLocaleLowerCase("pl").includes(needle)),
+  const filtered = (items ?? []).filter((i) =>
+    followRun ? i.run_id === followRun : (process === null || (i.process_name ?? "") === process) && (!needle || `${i.title} ${i.process_name ?? ""}`.toLocaleLowerCase("pl").includes(needle)),
   );
+  // nazwa śledzonego procesu: z jego zadań (zapamiętana, gdy chwilowo żadnego nie ma)
+  const [followName, setFollowName] = useState("");
+  const runName = filtered[0]?.process_name ?? "";
+  if (followRun && runName && runName !== followName) setFollowName(runName);
   // po wysłaniu odpowiedzi zadanie znika, a na jego miejsce wchodzi następne z tej samej pozycji
   const [lastAt, setLastAt] = useState(0);
   const at = filtered.findIndex((i) => i.id === selected);
@@ -105,6 +125,26 @@ export function TasksPage() {
     change();
     setLastAt(0);
   };
+
+  if (followRun) {
+    const others = (items ?? []).filter((i) => i.run_id !== followRun).length;
+    return (
+      <Page title={t("nav.tasks")}>
+        <TasksTabs current="open" unread={unread} />
+        {error && <Alert>{error}</Alert>}
+        <FollowBar name={followName || t("tasks.follow.this_process")} onExit={() => follow(null)} />
+        {items && !current && <RunWaiting runId={followRun} others={others} onExit={() => follow(null)} />}
+        {current && (
+          <div key={current.id} className="animate-fade-in motion-reduce:animate-none">
+            <Card title={current.title} actions={<TaskLink task={current} />}>
+              <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
+              <TaskForm task={current} onDone={() => void load()} kept={kept} />
+            </Card>
+          </div>
+        )}
+      </Page>
+    );
+  }
 
   return (
     <Page title={t("nav.tasks")}>
@@ -135,7 +175,20 @@ export function TasksPage() {
       )}
       {items && items.length > 0 && !current && <EmptyState icon={ClipboardCheck} text={t("tasks.queue.no_match")} />}
       {current && (
-        <Card key={current.id} title={current.title} actions={<TaskLink task={current} />}>
+        <Card
+          key={current.id}
+          title={current.title}
+          actions={
+            <>
+              {current.run_id && (
+                <Button variant="ghost" aria-label={t("tasks.follow.start")} title={t("tasks.follow.start")} onClick={() => follow(current.run_id)}>
+                  <Route size={14} aria-hidden />
+                </Button>
+              )}
+              <TaskLink task={current} />
+            </>
+          }
+        >
           <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
           {sameRun.length > 0 && (
             <button

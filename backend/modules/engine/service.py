@@ -17,6 +17,7 @@ import contextlib
 import copy
 import json
 import logging
+import random
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -59,6 +60,8 @@ MAX_SUMMARY = 300
 TICK_SECONDS = 15
 #: ile razy z rzędu (bez ukończonego kroku) przebieg wznawia się sam po restarcie serwera
 MAX_AUTO_RESUMES = 10
+#: losowy odczyt rekordów: z ilu pasujących rekordów losujemy
+RANDOM_POOL = 1000
 RESUME_PROMPT = (
     "Poprzednie uruchomienie tego kroku zostało przerwane (restart serwera XBPM). Sprawdź w katalogu roboczym, "
     "co już zrobiono, i dokończ krok od miejsca, w którym przerwano — nie zaczynaj od nowa."
@@ -1025,6 +1028,10 @@ class Engine:
             return await self._at_service_call(run_id, step)
         if kind == "publish":
             return await self._at_publish(run_id, step)
+        if kind == "loop":
+            return await self._at_loop(run_id, step)
+        if kind == "loop_end":
+            return await self._at_loop_end(run_id, step)
         return await self._at_task(run_id, step)
 
     # ---------------------------------------------------------------- pomocnicze
@@ -1683,9 +1690,16 @@ class Engine:
             return Condition(field=c.field, op=c.op, value=value)
 
         filters = filter_expr.map_conditions(step.record_filters, bind)
-        rows, total = await objects.records.query_records(
-            s, obj, filters=filters, limit=step.record_limit
-        )
+        if step.record_order == "random":
+            # losowanie spośród pasujących (najwyżej RANDOM_POOL rekordów, żeby nie czytać całej tabeli)
+            found, total = await objects.records.query_records(
+                s, obj, filters=filters, limit=RANDOM_POOL
+            )
+            rows = random.sample(found, min(step.record_limit, len(found)))
+        else:
+            rows, total = await objects.records.query_records(
+                s, obj, filters=filters, limit=step.record_limit
+            )
         keys = {f["key"] for f in objects.to_dict(obj)["fields"]}
         # wynik kroku czytają agenci: pola poufne jako [POUFNE]
         table = [
@@ -1694,8 +1708,171 @@ class Engine:
         ]
         # rekordy odczytu do formularza obiektu w zadaniu manualnym (podgląd i poprawa przez człowieka)
         st.setdefault("records", {})[step.id] = [r.id for r in rows]
+        # te same wiersze jako dane (``data:<krok>.rekordy``): lista dla pętli i ścieżki do pól
+        st.setdefault("data", {})[step.id] = {
+            "rekordy": [{**row, "id": r.id} for row, r in zip(table, rows, strict=True)],
+            "liczba": len(rows),
+        }
         head = f"Obiekt „{obj.name}”: {len(rows)} z {total} rekordów."
         return f"{head}\n{forms.table_text(table)}" if table else f"{head}\nbrak"
+
+    def _loop_items(self, step: Step, st: dict[str, Any]) -> list[Any]:
+        """Elementy pętli: lista ze źródła (tabela kroku, pole tabeli, dane, parametr) albo liczby 1..N."""
+        if step.loop_mode == "count":
+            count = step.loop_count
+            if step.loop_count_from:
+                raw = self._resolve(step.loop_count_from, st)
+                try:
+                    count = int(float(str(raw).replace(",", ".").strip()))
+                except ValueError:
+                    raise DomainError(
+                        "engine.loop",
+                        f"Źródło liczby przejść nie dało liczby („{_clip_value(raw)}”).",
+                    ) from None
+            return list(range(1, max(0, min(count, step.loop_max)) + 1))
+        kind = step.loop_items.partition(":")[0]
+        found: Any
+        if kind in ("step", "field"):
+            found = self._rows(step.loop_items, st)
+        else:
+            found = self._resolve(step.loop_items, st)
+            if isinstance(found, str) and found.strip().startswith("["):
+                with contextlib.suppress(ValueError):
+                    found = json.loads(found)
+        if found in (None, ""):
+            found = []
+        if not isinstance(found, list):
+            raise DomainError("engine.loop", f"Źródło „{step.loop_items}” nie zwróciło listy.")
+        return found[: step.loop_max]
+
+    @staticmethod
+    def _loop_data(state: dict[str, Any]) -> dict[str, Any]:
+        """Dane bieżącego przejścia pętli dla dalszych kroków: ``data:<pętla>.element.<pole>``, ``numer``, wyniki."""
+        items: list[Any] = state["items"]
+        index = int(state["index"])
+        hits, misses = int(state["hits"]), int(state["misses"])
+        checked = hits + misses
+        return {
+            "element": items[index] if index < len(items) else None,
+            "numer": index + 1,
+            "indeks": index,
+            "liczba": len(items),
+            "zgodne": hits,
+            "niezgodne": misses,
+            "procent": round(100 * hits / checked) if checked else 0,
+            "wyniki": list(state["rows"]),
+        }
+
+    def _loop_exit(self, spec: ProcessSpec, loop: Step) -> str | None:
+        end = next((x for x in spec.steps if x.kind == "loop_end" and x.loop_of == loop.id), None)
+        return _next_target(spec, end) if end is not None else None
+
+    async def _at_loop(self, run_id: str, step: Step) -> bool:
+        """Początek pętli: pierwsze wejście liczy elementy, każde kolejne (powrót z końca pętli) bierze następny."""
+        failure = ""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            rec = await self._record(s, run, step)
+            loops: dict[str, Any] = st.setdefault("loops", {})
+            state = loops.get(step.id)
+            if state is None:
+                try:
+                    items = self._loop_items(step, st)
+                except DomainError as exc:
+                    failure = exc.message
+                else:
+                    state = {"items": items, "index": 0, "hits": 0, "misses": 0, "rows": []}
+            else:
+                state["index"] = int(state["index"]) + 1
+            if state is not None:
+                n = len(state["items"])
+                if int(state["index"]) >= n:  # pusta lista: od razu za pętlę
+                    loops.pop(step.id, None)
+                    st.setdefault("data", {})[step.id] = {**self._loop_data(state), "element": None}
+                    output = "Lista jest pusta, pętla nie wykonała się ani razu."
+                    target = self._loop_exit(spec, step)
+                else:
+                    loops[step.id] = state
+                    st.setdefault("data", {})[step.id] = self._loop_data(state)
+                    output = f"Przejście {int(state['index']) + 1} z {n}"
+                    target = _next_target(spec, step)
+                self._end_rec(rec, "done", output=output)
+                _put_result(st, step, output)
+                self._go(run, st, target)
+                await s.commit()
+                return True
+            await s.commit()
+            rec_id = rec.id
+        return await self._fail_step(run_id, rec_id, step, failure)
+
+    async def _at_loop_end(self, run_id: str, step: Step) -> bool:
+        """Koniec przejścia pętli: warunek zliczania, potem powrót na początek albo wyjście za pętlę."""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            rec = await self._record(s, run, step)
+            loop = spec.step(step.loop_of)
+            state = (st.get("loops") or {}).get(step.loop_of)
+            if loop is None or state is None:
+                await s.commit()
+                rec_id = rec.id
+                failure = "Koniec pętli bez jej początku w tym przebiegu."
+            else:
+                note = None
+                rule = step.loop_check
+                if rule is not None:
+                    value = self._resolve(rule.source, st)
+                    expected = (
+                        _value_text(self._resolve(rule.value_from, st))
+                        if rule.value_from
+                        else rule.value
+                    )
+                    ok = structured.rule_matches(value, rule.op, expected)
+                    state["hits" if ok else "misses"] = int(state["hits" if ok else "misses"]) + 1
+                    element = state["items"][int(state["index"])]
+                    row = (
+                        {k: _value_text(v) for k, v in element.items()}
+                        if isinstance(element, dict)
+                        else {"element": _value_text(element)}
+                    )
+                    state["rows"].append(
+                        {
+                            "numer": int(state["index"]) + 1,
+                            **row,
+                            "wartosc": _value_text(value),
+                            "oczekiwana": expected,
+                            "zgodne": "tak" if ok else "nie",
+                        }
+                    )
+                    note = "zgodne" if ok else "niezgodne"
+                n = len(state["items"])
+                last = int(state["index"]) + 1 >= n
+                data = self._loop_data(state)
+                st.setdefault("data", {})[loop.id] = data
+                if last:
+                    st["loops"].pop(loop.id, None)
+                    target = _next_target(spec, step)
+                    output = f"Pętla zakończona po {n} przejściach."
+                else:
+                    st["loops"][loop.id] = state
+                    target = loop.id
+                    output = f"Koniec przejścia {data['numer']} z {n}"
+                if rule is not None:
+                    output += f" Zgodne: {data['zgodne']}, niezgodne: {data['niezgodne']}."
+                self._end_rec(rec, "done", output=output, note=note)
+                _put_result(st, step, output)
+                self._go(run, st, target)
+                await s.commit()
+                return True
+        return await self._fail_step(run_id, rec_id, step, failure)
+
+    @staticmethod
+    def _loop_suffix(st: dict[str, Any]) -> str:
+        """„ (2/5)” dla zadania człowieka w pętli (najbardziej wewnętrzna pętla), inaczej pusty tekst."""
+        loops = st.get("loops") or {}
+        if not loops:
+            return ""
+        state = list(loops.values())[-1]
+        return f" ({int(state['index']) + 1}/{len(state['items'])})"
 
     async def _at_wait(self, run_id: str, step: Step) -> bool:
         async with self.sessionmaker() as s:
@@ -1782,7 +1959,7 @@ class Engine:
                 run_id=run.id,
                 step_id=step.id,
                 kind="manual",
-                title=step.title,
+                title=f"{step.title}{self._loop_suffix(st)}",
                 body=step.instructions,
                 form=step.form,
                 prefill=prefill,
@@ -2454,7 +2631,12 @@ class Engine:
                 value = self._resolve(edge.when.source, st)
                 name = _source_name(spec, edge.when.source)
                 seen[name] = _clip_value(value)
-                if structured.rule_matches(value, edge.when.op, edge.when.value):
+                expected = (
+                    _value_text(self._resolve(edge.when.value_from, st))
+                    if edge.when.value_from
+                    else edge.when.value
+                )
+                if structured.rule_matches(value, edge.when.op, expected):
                     chosen = edge
                     break
             chosen = chosen or next((e for e in edges if not e.when and not e.condition), None)

@@ -33,6 +33,8 @@ StepKind = Literal[
     "object_read",
     "service_call",
     "publish",
+    "loop",
+    "loop_end",
     "end",
 ]
 EdgeKind = Literal["next", "rework", "error"]
@@ -61,10 +63,17 @@ SYSTEM_KINDS = frozenset(
         "object_read",
         "service_call",
         "publish",
+        "loop",
+        "loop_end",
     }
 )
 #: kroki pracujące na obiektach (A22): zapis i odczyt rekordów
 OBJECT_KINDS = frozenset({"object_save", "object_read"})
+#: pętla: krok „loop” otwiera ją, „loop_end” (``loop_of`` = id otwierającego) zamyka. Kroki między nimi
+#: powtarzają się dla każdego elementu listy albo zadaną liczbę razy (najwyżej ``loop_max``)
+LOOP_KINDS = frozenset({"loop", "loop_end"})
+#: twardy limit przejść jednej pętli, żeby proces nie zajął serwera
+LOOP_HARD_MAX = 1000
 
 
 class _Strict(BaseModel):
@@ -167,6 +176,27 @@ class Assignees(_Strict):
     only: bool = False
 
 
+class Rule(_Strict):
+    """Warunek gałęzi bramki liczony z danych przebiegu, bez agenta. Wygrywa pierwsza pasująca gałąź w kolejności
+    przejść. Brak wartości nie spełnia żadnego warunku, wtedy proces idzie drogą „w pozostałych przypadkach”.
+    Ten sam warunek liczy trafienia na końcu pętli (``Step.loop_check``)."""
+
+    source: str = Field(
+        min_length=1,
+        max_length=300,
+        description="Źródło wartości z kroku przed bramką: data:<krok>.<ścieżka>, tool:<krok>.<operacja>.<ścieżka>, "
+        "field:<krok>.<pole>, step:<krok>, input:<parametr> albo system:<nazwa>",
+    )
+    op: Op = "eq"
+    value: str = Field(
+        default="",
+        max_length=200,
+        description="Oczekiwana wartość. Tekst porównywany bez rozróżniania wielkości liter, liczby i daty po wartości.",
+    )
+    #: oczekiwana wartość z danych przebiegu zamiast stałej (źródło jak ``source``), np. słowo z bieżącego elementu pętli
+    value_from: str = Field(default="", max_length=300)
+
+
 class Step(_Strict):
     """Krok w poolu. Położenie na kanwie wynika z grafu (autolayout F06) — nie jest zapisywane."""
 
@@ -229,6 +259,19 @@ class Step(_Strict):
     #: dawna lista z ``group`` wczytuje się jako drzewo) i największa liczba wierszy
     record_filters: FilterGroup = Field(default_factory=FilterGroup)
     record_limit: int = Field(default=50, ge=1, le=200)
+    #: odczyt: kolejność rekordów, ``random`` = losowe rekordy spośród pasujących (np. pytania quizu)
+    record_order: Literal["default", "random"] = "default"
+    #: pętla (``loop``): ``list`` = raz dla każdego elementu listy ``loop_items``, ``count`` = ``loop_count`` razy
+    #: (albo liczba ze źródła ``loop_count_from``). Zawsze najwyżej ``loop_max`` przejść
+    loop_mode: Literal["list", "count"] = "list"
+    loop_items: str = Field(default="", max_length=300)
+    loop_count: int = Field(default=3, ge=1, le=LOOP_HARD_MAX)
+    loop_count_from: str = Field(default="", max_length=300)
+    loop_max: int = Field(default=100, ge=1, le=LOOP_HARD_MAX)
+    #: koniec pętli (``loop_end``): id kroku, który otwiera pętlę
+    loop_of: str = Field(default="", max_length=40)
+    #: koniec pętli: warunek sprawdzany po każdym przejściu, liczy przejścia zgodne i niezgodne (np. dobre odpowiedzi)
+    loop_check: Rule | None = None
     #: wywołanie usługi (A07) bez agenta: usługa, nazwa jej operacji i skąd brać wartości argumentów. Klucz to nazwa
     #: parametru operacji, ``body`` (całe ciało, źródło zwraca obiekt) albo ``body.pole.podpole`` (jedno pole ciała);
     #: wartość to źródło jak w ``record_map`` (``input:``, ``step:``, ``field:``, ``data:``, ``tool:``, ``const:``, ``tpl:``)
@@ -286,24 +329,6 @@ class Step(_Strict):
             out["form"] = {**form, "sections": sections}
             out["result_status"] = ""
         return out
-
-
-class Rule(_Strict):
-    """Warunek gałęzi bramki liczony z danych przebiegu, bez agenta. Wygrywa pierwsza pasująca gałąź w kolejności
-    przejść. Brak wartości nie spełnia żadnego warunku, wtedy proces idzie drogą „w pozostałych przypadkach”."""
-
-    source: str = Field(
-        min_length=1,
-        max_length=300,
-        description="Źródło wartości z kroku przed bramką: data:<krok>.<ścieżka>, tool:<krok>.<operacja>.<ścieżka>, "
-        "field:<krok>.<pole>, step:<krok>, input:<parametr> albo system:<nazwa>",
-    )
-    op: Op = "eq"
-    value: str = Field(
-        default="",
-        max_length=200,
-        description="Oczekiwana wartość. Tekst porównywany bez rozróżniania wielkości liter, liczby i daty po wartości.",
-    )
 
 
 class Edge(_Strict):

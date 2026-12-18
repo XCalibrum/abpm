@@ -252,6 +252,16 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Status poza 2xx i błąd połączenia kończą krok błędem, więc ścieżka błędu (przejście error) go obsłuży. "
         'Przykład: {"id": "kredyt", "pool": "system", "kind": "service_call", "title": "Sprawdź limit", "service_id": '
         '"<id usługi>", "service_operation": "credit", "call_params": {"city": "input:miasto", "body.Amount": "field:dane.kwota"}}.',
+        "petla": "Pętla to para kroków w poolu systemowym: loop (początek) i loop_end (koniec, loop_of = id początku). "
+        "Kroki między nimi (dowolne poole) powtarzają się. loop: loop_mode list (loop_items = źródło listy, np. "
+        "data:<krok odczytu>.rekordy, field:<krok>.<pole tabeli>, step:<krok z tabelą>, input:<parametr>) albo count "
+        "(loop_count albo loop_count_from = źródło liczby), loop_max (najwyżej przejść, ≤1000). Krok object_read daje "
+        "data:<krok>.rekordy (lista wierszy z id) i data:<krok>.liczba, a record_order=random losuje rekordy. "
+        "W środku pętli: data:<pętla>.element (bieżący element, np. data:petla.element.angielski), numer, liczba. "
+        "loop_end.loop_check {source, op, value albo value_from} liczy przejścia zgodne: po pętli data:<pętla>.zgodne, "
+        "niezgodne, procent i wyniki (lista wierszy). Przejścia: loop next do pierwszego kroku w pętli, ostatni krok "
+        "w pętli next do loop_end, loop_end next za pętlę. Bez przejść powrotnych, krok end nie może stać w pętli. "
+        "Zadanie manualne w pętli ma w tytule numer przejścia, np. „Przetłumacz (2/5)”. Rule.value_from działa też w bramce.",
         "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
         "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
         '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '

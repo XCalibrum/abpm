@@ -9,6 +9,7 @@
  * Zmiany względem xbpm: poole z definicji (nie z typu bloku), bez pod-bloków, zwijanie puli w widoku, punkty „+” także
  * pod krokami bez drogi dalej, nad startem i w pustym poolu; bloczek startowy (wyzwalacz) nad pierwszym krokiem.
  */
+import { isFoldEdge, loopBody, loopPairs } from "./loops";
 import type { Edge, ProcessSpec, Step } from "./processApi";
 
 export const LAYOUT = {
@@ -37,6 +38,9 @@ export const LAYOUT = {
   laneMargin: 20,
   /** odstęp kolejnych kanałów powrotów na marginesie poola */
   gutterStep: 12,
+  /** pas pętli: zapas wokół jej kroków i węższy pas dla pętli zagnieżdżonej */
+  loopPad: 14,
+  loopInset: 10,
 } as const;
 
 export interface Rect {
@@ -97,8 +101,19 @@ export interface StartPlace {
   wire: string | null;
 }
 
+/** Pas pętli: od wiersza „Pętli” do wiersza jej końca, na całą szerokość procesu (kroki w środku mogą stać w wielu poolach). */
+export interface LoopPlace {
+  id: string;
+  endId: string;
+  rect: Rect;
+  /** zagnieżdżenie (0 = pętla zewnętrzna), wewnętrzne pasy są węższe */
+  depth: number;
+  folded: boolean;
+}
+
 export interface Layout {
   start: StartPlace | null;
+  loops: LoopPlace[];
   steps: Map<string, StepPlace>;
   pools: PoolPlace[];
   routes: Route[];
@@ -245,8 +260,11 @@ export const gapHeight = (n: number) => Math.max(LAYOUT.rowGap, 2 * (Math.ceil(M
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** `folded`: pule zwinięte w widoku (wąski pasek, kroki w pasku tylko jako cele przewodów). */
-export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = NONE): Layout {
+/**
+ * `folded`: pule zwinięte w widoku (wąski pasek, kroki w pasku tylko jako cele przewodów). `foldedLoops`: pętle zwinięte
+ * w widoku (definicja przychodzi już bez ich środka, zob. `foldLoops`), tu tylko znacznik na pasie.
+ */
+export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = NONE, foldedLoops: ReadonlySet<string> = NONE): Layout {
   const g = analyze(spec);
   const dfsOf = (id: string) => g.dfs.get(id) ?? 0;
   const rankOf = (id: string) => g.rank.get(id) ?? 0;
@@ -485,7 +503,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     if (!label && plus) label = { x: plus.x, y: plus.y - 22 };
     if (!isBack && label && plus && Math.abs(label.x - plus.x) < 40 && Math.abs(label.y - plus.y) < 22) label = { x: label.x, y: label.y - 22 };
     routes.push({ id: edge.id, path: roundedPath(pts), back: isBack, label });
-    if (!isBack && plus && bestV >= 24 && !isFolded(s.pool) && !isFolded(t.pool)) points.push({ key: `edge:${edge.id}`, ...plus, pool: s.pool === t.pool ? s.pool : t.pool, edge: edge.id });
+    if (!isBack && plus && bestV >= 24 && !isFolded(s.pool) && !isFolded(t.pool) && !isFoldEdge(edge.id)) points.push({ key: `edge:${edge.id}`, ...plus, pool: s.pool === t.pool ? s.pool : t.pool, edge: edge.id });
   }
 
   // ---- „+” pod krokami bez drogi dalej (bramka: kolejna gałąź), nad startem, w pustych poolach
@@ -513,7 +531,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
   for (const [id, place] of steps) {
     const kind = kindOf.get(id);
     if (isFolded(place.pool)) continue;
-    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "publish") continue;
+    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "publish" || kind === "loop" || kind === "loop_end") continue;
     for (const pool of pools) {
       // zadanie manualne wraca też do poola systemowego (bez asystenta)
       if (pool.id === place.pool || (systemPools.has(pool.id) && kind !== "manual") || pool.folded) continue;
@@ -527,7 +545,24 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     points.push({ key: `pool:${pool.id}`, x: pool.rect.x + pool.rect.w / 2, y: rowTop(0) + LAYOUT.nodeH / 2, pool: pool.id });
   }
 
-  return { start: startPlace, steps, pools, routes, points, width: Math.max(width, LAYOUT.margin * 2), height: totalH };
+  // ---- pasy pętli: od górnej krawędzi „Pętli” do dolnej krawędzi jej końca, przez wszystkie poole
+  const pairs = loopPairs(spec);
+  const bodies = new Map(pairs.map((p) => [p.loop.id, loopBody(spec, p.loop.id)]));
+  const loops: LoopPlace[] = [];
+  const left = (pools[0]?.rect.x ?? LAYOUT.margin) - LAYOUT.loopPad;
+  const rightEdge = (pools.at(-1) ? right((pools.at(-1) as PoolPlace).rect) : width - LAYOUT.margin) + LAYOUT.loopPad;
+  for (const { loop, end } of pairs) {
+    const a = steps.get(loop.id);
+    const b = steps.get(end.id);
+    if (!a || !b) continue;
+    const depth = pairs.filter((o) => o.loop.id !== loop.id && bodies.get(o.loop.id)?.has(loop.id)).length;
+    const inset = depth * LAYOUT.loopInset;
+    const top = a.rect.y - LAYOUT.loopPad + inset / 2;
+    const low = bottom(b.rect) + LAYOUT.loopPad - inset / 2;
+    loops.push({ id: loop.id, endId: end.id, depth, folded: foldedLoops.has(loop.id), rect: { x: left + inset, y: top, w: rightEdge - left - 2 * inset, h: low - top } });
+  }
+
+  return { start: startPlace, loops, steps, pools, routes, points, width: Math.max(width, LAYOUT.margin * 2), height: totalH };
 }
 
 /** Czy dwa prostokąty się nakładają — testy układu. */

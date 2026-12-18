@@ -74,7 +74,11 @@ describe("kolejka zadań", () => {
     const user = userEvent.setup();
     start();
     await screen.findByText("Pytanie t1");
-    await user.click(screen.getByRole("radio", { name: "Faktury (2)" }));
+    await user.click(screen.getByRole("button", { name: /Proces: wszystkie/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Proces" });
+    await user.type(within(dialog).getByRole("searchbox", { name: "Szukaj procesu" }), "fakt");
+    await user.click(within(dialog).getByRole("button", { name: /Faktury/ }));
+    expect(screen.getByRole("button", { name: "Proces: Faktury (2)" })).toBeInTheDocument();
     expect(within(queue()).getByText("Zadanie 1 z 2")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pokaż kolejkę" }));
     await user.click(within(screen.getByRole("list", { name: "Zadania w kolejce" })).getByRole("button", { name: /Trzecie/ }));
@@ -88,6 +92,27 @@ describe("kolejka zadań", () => {
     expect(await screen.findByText("Pytanie t3")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "W tym przebiegu czeka jeszcze: 1" }));
     expect(await screen.findByText("Pytanie t1")).toBeInTheDocument();
+  });
+
+  it("tryb procesu: tylko zadania przebiegu, po ostatnim ośmiornica czeka i pokazuje koniec procesu", async () => {
+    const user = userEvent.setup();
+    let open = [MANUAL, question("t2", "Drugie", "Wnioski")];
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /tasks": () => ({ json: { items: open } }),
+      "GET /results": () => ({ json: { items: [], unread: 0 } }),
+      "POST /tasks/t1/complete": () => ((open = open.filter((t) => t.id !== "t1")), { json: {} }),
+      "GET /process-runs/r1": () => ({ json: { id: "r1", process_id: "p1", name: "Faktury", status: "succeeded", current_step: null, current_title: null, result: "Wynik: 3 z 5", error: null, tasks: [], steps: [] } }),
+    });
+    renderApp(<App />, { route: "/tasks?run=r1" });
+    expect(await screen.findByText("Proces Faktury. Kolejne zadania pojawią się tutaj.")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Kolejka zadań" })).toBeNull();
+    await user.type(await screen.findByRole("textbox", { name: /Kwota/ }), "12");
+    await user.click(screen.getByRole("button", { name: "Wyślij" }));
+    expect(await screen.findByText("Proces „Faktury” zakończony")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Uruchom jeszcze raz/ })).toHaveAttribute("href", "/runs/new?process=p1");
+    await user.click(screen.getByRole("button", { name: "Wróć do zadań (1)" }));
+    expect(await screen.findByText("Pytanie t2")).toBeInTheDocument();
   });
 
   it("kolejność od najnowszych jest zapamiętana", async () => {

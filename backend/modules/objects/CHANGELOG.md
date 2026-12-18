@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## Niewydane
+- Eksport CSV chroni przed formułami także po spacjach, tabulatorze i końcu wiersza oraz w nagłówkach.
+
 ## 0.22.0 — 2026-12-15
 - Sekcja układu ma `images` (do 5 grafik: `image_id`, `crop`, `width`, `alt`) pokazywanych nad polami sekcji.
 

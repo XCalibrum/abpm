@@ -667,9 +667,16 @@ def _cell(value: Any) -> str:
         return ", ".join(str(v) for v in value)
     if isinstance(value, dict) and "content_type" in value:  # pole „Plik”: nazwa zamiast opisu
         value = value.get("name", "")
-    text = str(value)
-    # ochrona przed wstrzyknięciem formuł w arkuszu
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    return formula_safe(str(value))
+
+
+#: początki komórki, które arkusz czyta jako formułę (także po spacjach, tabulatorze i końcu wiersza)
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def formula_safe(text: str) -> str:
+    """Ochrona przed wstrzyknięciem formuł w arkuszu (OWASP CSV Injection)."""
+    return "'" + text if text.lstrip(" ")[:1] in _FORMULA or text[:1] in _FORMULA else text
 
 
 async def export_csv(
@@ -686,7 +693,7 @@ async def export_csv(
         fields = [by_key[k] for k in columns if k in by_key]
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow([f["label"] for f in fields])
+    w.writerow([formula_safe(str(f["label"])) for f in fields])
     for r in rows:
         w.writerow([_cell(r.data.get(f["key"])) for f in fields])
     return "﻿" + out.getvalue(), total > len(rows)

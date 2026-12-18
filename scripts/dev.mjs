@@ -132,7 +132,7 @@ if (target === "all" || target === "api") {
   };
   const health = async (port) => {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) });
+      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { "X-Node-Token": nodeToken }, signal: AbortSignal.timeout(2000) });
       return { ok: res.ok, ...(await res.json()) };
     } catch {
       return null;

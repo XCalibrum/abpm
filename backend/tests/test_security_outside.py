@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 
 import httpx
+from pydantic import SecretStr
 from starlette.responses import PlainTextResponse
 
 from app.core.access_log import RedactTokens
@@ -112,3 +113,31 @@ async def test_public_form_has_a_limit_for_the_whole_form(client, container, mon
         for n in range(3)
     ]
     assert codes == [202, 202, 429]
+
+
+async def test_login_returns_token_only_to_api_clients(client, container):
+    async with container.db.sessionmaker() as s:
+        user = await identity_service.create_user(s, "ola", "ola", ["executor"])
+        await sessions.set_password(s, user, PASSWORD)
+        await s.commit()
+    container.settings.auth_enabled = True
+    body = {"username": "ola", "password": PASSWORD}
+    browser = await client.post("/api/auth/login", json=body)
+    assert browser.status_code == 200 and "token" not in browser.json()
+    api = await client.post("/api/auth/login", json={**body, "bearer": True})
+    assert api.json()["token"]
+
+
+async def test_health_details_only_for_signed_in_local_or_supervisor(client, container):
+    container.settings.auth_enabled = True
+    app = client._transport.app
+    remote = httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=("10.1.2.3", 5000)), base_url="http://test"
+    )
+    async with remote:
+        anonymous = (await remote.get("/api/health")).json()
+        assert anonymous == {"status": "ok"}
+        container.settings.node_token = SecretStr("token-nadzorcy-1234")
+        node = await remote.get("/api/health", headers={"X-Node-Token": "token-nadzorcy-1234"})
+        assert "active_runs" in node.json()
+    assert "version" in (await client.get("/api/health")).json()  # ten sam komputer

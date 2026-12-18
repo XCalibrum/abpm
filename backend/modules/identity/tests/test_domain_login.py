@@ -150,7 +150,9 @@ async def auth(client, container):
 
 
 async def _admin(client):
-    r = await client.post("/api/auth/login", json={"username": "szef", "password": ADMIN_PW})
+    r = await client.post(
+        "/api/auth/login", json={"username": "szef", "password": ADMIN_PW, "bearer": True}
+    )
     client.cookies.clear()
     return {"Authorization": f"Bearer {r.json()['token']}"}
 
@@ -163,7 +165,8 @@ async def _configure(client, **fields):
 
 async def _domain(client, username, password=DOMAIN_PW):
     r = await client.post(
-        "/api/auth/login", json={"username": username, "password": password, "domain": True}
+        "/api/auth/login",
+        json={"username": username, "password": password, "domain": True, "bearer": True},
     )
     client.cookies.clear()
     return r
@@ -218,7 +221,9 @@ async def test_domain_account_has_no_local_password(auth, fake_ldap):
     headers = await _admin(auth)
     reset = await auth.post(f"/api/users/{created.json()['id']}/reset-password", headers=headers)
     assert reset.status_code == 400 and reset.json()["error"]["code"] == "auth.domain_account"
-    local = await auth.post("/api/auth/login", json={"username": "jan", "password": DOMAIN_PW})
+    local = await auth.post(
+        "/api/auth/login", json={"username": "jan", "password": DOMAIN_PW, "bearer": True}
+    )
     assert local.status_code == 401
 
 
@@ -259,7 +264,9 @@ async def test_provider_is_admin_only_and_validated(auth, container):
         user = await identity.service.create_user(s, "konfig", "Konfig", ["configurator"])
         await sessions.set_password(s, user, ADMIN_PW)
         await s.commit()
-    r = await auth.post("/api/auth/login", json={"username": "konfig", "password": ADMIN_PW})
+    r = await auth.post(
+        "/api/auth/login", json={"username": "konfig", "password": ADMIN_PW, "bearer": True}
+    )
     auth.cookies.clear()
     other = {"Authorization": f"Bearer {r.json()['token']}"}
     assert (await auth.get("/api/auth/provider", headers=other)).status_code == 403

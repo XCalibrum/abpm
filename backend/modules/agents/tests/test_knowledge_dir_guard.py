@@ -36,7 +36,9 @@ async def test_non_admin_needs_an_allowed_dir(client, container, settings, tmp_p
         await sessions.set_password(s, user, PASSWORD)
         await s.commit()
     container.settings.auth_enabled = True
-    r = await client.post("/api/auth/login", json={"username": "ola", "password": PASSWORD})
+    r = await client.post(
+        "/api/auth/login", json={"username": "ola", "password": PASSWORD, "bearer": True}
+    )
     ola = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
 

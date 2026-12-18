@@ -1,4 +1,7 @@
 # CHANGELOG A33 local_commands
 
+## Niewydane
+- Wartość parametru nie zaczyna się od `@`, a przy wzorcu domyślnym nie zawiera segmentu `..`. Program podany samą nazwą szukany tylko w katalogach PATH ze ścieżką pełną (bez bieżącego katalogu), ścieżka względna odrzucana.
+
 ## 0.1.0 (2026-12-17)
 - Lista komend lokalnych (migracja `0086`), wykonawca bez powłoki, API `/api/local-commands` (uprawnienie `command.manage` tylko dla administratora), narzędzia MCP `cmd_<id>` dla skilli z wpisem `cmd:<id>`.

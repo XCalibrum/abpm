@@ -26,7 +26,9 @@ async def users(client, container):
     container.settings.auth_enabled = True
     out = []
     for name in ("ola", "jan", "ewa"):
-        r = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        r = await client.post(
+            "/api/auth/login", json={"username": name, "password": PASSWORD, "bearer": True}
+        )
         out.append({"Authorization": f"Bearer {r.json()['token']}"})
     client.cookies.clear()
     return out[0], out[1], out[2], ids
@@ -206,7 +208,9 @@ async def test_access_summary_lists_reasons_with_pages(client, container, users)
         group = await identity.groups.create(s, "Zespół", user_ids=[ids["jan"]])
         await s.commit()
         gid = group.id
-    r = await client.post("/api/auth/login", json={"username": "szef", "password": PASSWORD})
+    r = await client.post(
+        "/api/auth/login", json={"username": "szef", "password": PASSWORD, "bearer": True}
+    )
     boss = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
     await client.put(

@@ -807,7 +807,7 @@ class RunManager:
                 self._live(self.live.speak, run_id, len(str(data.get("text", ""))))
             return
         seq = self._seq[run_id] = self._seq.get(run_id, 0) + 1
-        clean = redact(data)
+        clean = redact(data, text=True)
         async with self.sessionmaker() as es:
             es.add(RunEvent(run_id=run_id, seq=seq, kind=kind, data=clean))
             if kind == "tool_use" and agent_id:

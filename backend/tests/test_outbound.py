@@ -44,3 +44,11 @@ def test_only_link_local_or_a_forbidden_address_still_denies_the_host() -> None:
     ):
         with pytest.raises(OutboundDenied):
             policy._check_infos("komputer", infos)
+
+
+def test_shared_address_space_counts_as_private() -> None:
+    """100.64.0.0/10 (CGNAT, Tailscale) to sieć wewnętrzna, choć ``ipaddress`` nie uznaje jej za prywatną."""
+    ip = ipaddress.ip_address("100.64.1.2")
+    OutboundPolicy()._check_ip(ip, "wewn")
+    with pytest.raises(OutboundDenied):
+        OutboundPolicy(allow_private=False)._check_ip(ip, "wewn")

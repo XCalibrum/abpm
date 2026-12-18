@@ -23,7 +23,9 @@ async def users(client, container):
     container.settings.auth_enabled = True
     out = []
     for name in ("ola", "jan"):
-        r = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        r = await client.post(
+            "/api/auth/login", json={"username": name, "password": PASSWORD, "bearer": True}
+        )
         out.append({"Authorization": f"Bearer {r.json()['token']}"})
     client.cookies.clear()
     return out
@@ -138,7 +140,9 @@ async def test_private_skill_cannot_be_attached_to_someone_elses_agent(client, u
         await identity.service.set_permissions(s, jan_id, ["agent.manage", "skill.manage"])
         await s.commit()
     # zmiana uprawnień kończy sesje
-    r = await client.post("/api/auth/login", json={"username": "jan", "password": PASSWORD})
+    r = await client.post(
+        "/api/auth/login", json={"username": "jan", "password": PASSWORD, "bearer": True}
+    )
     jan = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
     body = {"name": "Skill Oli", "instructions": "Pomagaj."}

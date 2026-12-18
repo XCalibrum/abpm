@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Forbidden, Issue, NotFound, ValidationFailed
+from app.core.text import contains
 from modules.files.icons import sniff_image
 from modules.files.models import ImageLibraryItem
 from modules.identity import Principal, access
@@ -135,7 +136,7 @@ async def search(
 ) -> tuple[list[dict[str, Any]], int]:
     cond = []
     if q.strip():
-        cond.append(ImageLibraryItem.name.ilike(f"%{q.strip()}%"))
+        cond.append(contains(ImageLibraryItem.name, q))
     total = (
         await s.execute(select(func.count()).select_from(ImageLibraryItem).where(*cond))
     ).scalar_one()

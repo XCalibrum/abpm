@@ -60,7 +60,9 @@ async def world(client, container):
     container.settings.auth_enabled = True
     headers = {}
     for name in users:
-        r = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        r = await client.post(
+            "/api/auth/login", json={"username": name, "password": PASSWORD, "bearer": True}
+        )
         headers[name] = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
     return headers, ids

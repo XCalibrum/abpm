@@ -65,6 +65,9 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=200)
     #: true = hasło sprawdza dostawca tożsamości (logowanie domenowe)
     domain: bool = False
+    #: true = token sesji także w odpowiedzi (klient API bez ciasteczek, nagłówek ``Authorization: Bearer``).
+    #: Przeglądarka go nie potrzebuje: sesja jest w ciasteczku HttpOnly, którego skrypt strony nie przeczyta.
+    bearer: bool = False
 
 
 class PasswordIn(BaseModel):
@@ -214,7 +217,7 @@ async def login(
     principal = await service.principal_for(s, user)
     if body.domain:
         principal = replace(principal, must_change_password=False)
-    return {**_me(principal, True), "token": token}
+    return {**_me(principal, True), **({"token": token} if body.bearer else {})}
 
 
 @router.post("/auth/logout", status_code=204)

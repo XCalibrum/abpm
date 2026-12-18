@@ -35,7 +35,8 @@ async def auth(client, container):
 
 
 async def _login(client, username, password):
-    return await client.post("/api/auth/login", json={"username": username, "password": password})
+    body = {"username": username, "password": password, "bearer": True}
+    return await client.post("/api/auth/login", json=body)
 
 
 async def _bearer(client, username, password):

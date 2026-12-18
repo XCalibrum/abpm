@@ -34,12 +34,19 @@ TITLE_FROM_MESSAGE = 60
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 MAX_ATTACHMENTS = 50
 ATTACHMENTS_DIR = "attachments"
+WINDOWS_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL"} | {f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10)}
+)
 
 
 def safe_name(raw: str) -> str:
     """Nazwa pliku bez ścieżki i znaków sterujących (polskie litery zostają)."""
     base = unicodedata.normalize("NFC", Path(raw.replace("\\", "/")).name).strip()
     base = re.sub(r"[\x00-\x1f<>:\"/\\|?*]", "_", base).strip(". ")
+    if (
+        base.split(".", 1)[0].upper() in WINDOWS_RESERVED
+    ):  # CON, NUL.txt… to na Windows urządzenia, nie pliki
+        base = f"_{base}"
     return (base or "plik")[:150]
 
 

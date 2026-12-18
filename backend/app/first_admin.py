@@ -3,7 +3,8 @@
 
 Gdy żaden administrator nie ma hasła (ani nie loguje się przez domenę), konto ``admin`` dostaje hasło
 z ``ABPM_ADMIN_PASSWORD`` albo losowe hasło zapisane w pliku ``<data_dir>/initial-admin-password.txt``
-(tylko dla właściciela pliku). Hasło nie trafia do dziennika. Po pierwszym logowaniu zmień je i usuń plik.
+(tylko dla właściciela pliku). Hasło nie trafia do dziennika. Losowe hasło jest tymczasowe: pierwsze logowanie
+wymaga ustawienia własnego, a zmiana hasła konta ``admin`` usuwa plik.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from modules import identity
 from modules.identity import security, sessions
 
 log = logging.getLogger("abpm.identity")
-INITIAL_FILE = "initial-admin-password.txt"
+INITIAL_FILE = sessions.INITIAL_ADMIN_FILE
 
 
 async def _admin_can_log_in(s: AsyncSession) -> bool:
@@ -59,6 +60,8 @@ async def ensure(sessionmaker: async_sessionmaker[AsyncSession], settings: Setti
         given = settings.admin_password.get_secret_value() if settings.admin_password else ""
         password = given or security.generate_password(user.username)
         await sessions.set_password(s, user, password)
+        # losowe hasło z pliku jest tymczasowe: po pierwszym logowaniu trzeba ustawić własne (plik wtedy znika)
+        user.must_change_password = not given
         await s.commit()
     if given:
         log.warning(

@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.text import contains
 from modules import (
     agents,
     credentials,
@@ -109,7 +110,7 @@ async def browse(
     folders: list[dict[str, Any]] = []
     path: list[dict[str, str]] = []
     if q.strip():
-        stmt = stmt.where(func.lower(label).like(f"%{q.strip().lower()}%"))
+        stmt = stmt.where(contains(label, q))
     elif hasattr(t.model, "folder_id"):
         stmt = stmt.where(t.model.folder_id == here if here else t.model.folder_id.is_(None))
         scope = getattr(t.model, "folder_scope", None) or t.key

@@ -120,11 +120,16 @@ async def export_comments(s: AsyncSession, kind: str, item_id: str) -> list[dict
     ]
 
 
+def _imported_author(original: Any, importer: str) -> str:
+    name = str(original or "").strip()[:60]
+    return (f"{name} (import: {importer})" if name and name != importer else importer)[:120]
+
+
 async def import_comments(
     s: AsyncSession, actor: Principal, kind: str, item_id: str, items: Any
 ) -> int:
-    """Dodaje komentarze z pliku do nowo utworzonego elementu. Autor zostaje podpisany nazwą z pliku, a własność
-    komentarza ma importujący (to on może go potem zmienić)."""
+    """Dodaje komentarze z pliku do nowo utworzonego elementu. Podpis to nazwa z pliku z dopiskiem importującego
+    (plik nie podszyje się pod osobę z tej instalacji), a własność komentarza ma importujący."""
     if not isinstance(items, list):
         return 0
     made = 0
@@ -140,7 +145,7 @@ async def import_comments(
                 kind=kind,
                 item_id=item_id,
                 author_id=actor.user_id,
-                author_name=str(raw.get("author") or actor.display_name)[:120],
+                author_name=_imported_author(raw.get("author"), actor.display_name),
                 body=html,
             )
         )

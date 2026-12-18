@@ -15,6 +15,7 @@ from sqlalchemy import Select, delete, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core.text import contains
 from modules.identity import access, folders
 from modules.identity.models import Audited, ResourceGroupShare, ResourceShare, Shared, User
 from modules.identity.service import Principal
@@ -47,12 +48,10 @@ def apply_filters(
         stmt = stmt.where(model.folder_id == folder_id)
     if tag:
         # tagi to krótka lista JSON — dopasowanie po tekście z cudzysłowami (bez rozszerzeń bazy)
-        stmt = stmt.where(
-            func.lower(func.cast(model.tags, type_=_text())).like(f'%"{tag.lower()}"%')
-        )
+        stmt = stmt.where(contains(func.cast(model.tags, type_=_text()), f'"{tag}"'))
     if q.strip():
         label = model.name if hasattr(model, "name") else model.title
-        stmt = stmt.where(func.lower(label).like(f"%{q.strip().lower()}%"))
+        stmt = stmt.where(contains(label, q))
     return stmt
 
 

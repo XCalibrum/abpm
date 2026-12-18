@@ -39,6 +39,8 @@ METADATA_CIDRS = (
     "fd00:ec2::/32",  # AWS IMDS (IPv6)
 )
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+#: przestrzeń współdzielona operatorów (CGNAT, też Tailscale): ``is_private`` jej nie obejmuje, a to sieć wewnętrzna
+_SHARED = ipaddress.ip_network("100.64.0.0/10")
 
 
 def quiet_http_logs() -> None:
@@ -92,7 +94,7 @@ class OutboundPolicy:
 
         if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
             raise OutboundDenied("Ten adres sieciowy jest zablokowany.", f"{host}→{ip}")
-        if ip.is_private and not ip.is_loopback and not self.allow_private:
+        if (ip.is_private or ip in _SHARED) and not ip.is_loopback and not self.allow_private:
             raise OutboundDenied("Adresy sieci prywatnej są zablokowane.", f"{host}→{ip}")
         if any(ip in net for net in self._deny):
             raise OutboundDenied("Ten adres sieciowy jest zablokowany.", f"{host}→{ip}")

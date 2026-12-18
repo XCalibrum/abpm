@@ -35,7 +35,7 @@ EXPORT_COLUMNS = (
 
 
 def _bounded(data: dict[str, Any]) -> dict[str, Any]:
-    clean: dict[str, Any] = redact(data)
+    clean: dict[str, Any] = redact(data, text=True)
     text = json.dumps(clean, ensure_ascii=False, default=str)
     if len(text) > MAX_DATA_CHARS:
         return {"truncated": True, "preview": text[:MAX_DATA_CHARS]}

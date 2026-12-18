@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- `POST /api/auth/login` zwraca token tylko z `bearer: true` (klient API), przeglądarce wystarcza ciasteczko HttpOnly. Losowe hasło pierwszego administratora jest tymczasowe, zmiana hasła konta `admin` usuwa plik z hasłem. Wyszukiwanie po fragmencie i tagach bez symboli wieloznacznych LIKE.
 - Blokada logowania na parę login i adres (`login_max_failures`), konto blokuje się dopiero po dziesięciokrotności z wielu adresów. Nieistniejące konto dostaje te same odpowiedzi (429). Odblokowanie czyści też licznik w pamięci.
 - `access.ensure_bindable`: poświadczenie podpina (wysyła pod adres elementu) tylko jego właściciel albo administrator, widoczność nie wystarcza.
 - Uprawnienie `agent.shell` (powłoka w skillach agentów, grupa „admin”).

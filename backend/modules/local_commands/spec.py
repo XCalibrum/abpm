@@ -72,12 +72,16 @@ class Param(_Strict):
             return None if value in self.choices else "Dozwolone: " + ", ".join(self.choices) + "."
         if value.startswith("-"):
             return "Wartość nie może zaczynać się od myślnika."
+        if value.startswith("@"):  # wiele programów czyta wtedy argumenty albo dane z pliku (@plik)
+            return "Wartość nie może zaczynać się od @."
         if self.pattern:
             if not safe_regex.is_safe(self.pattern):
                 return (
                     "Wzorzec parametru może działać bardzo wolno. Popraw go w definicji polecenia."
                 )
             return None if re.fullmatch(self.pattern, value) else "Wartość nie pasuje do wzorca."
+        if ".." in re.split(r"[/\\]", value):
+            return "Wartość nie może wychodzić do katalogu nadrzędnego (..)."
         return (
             None
             if re.fullmatch(r"[\w@.,:/=+ \\-]*", value)

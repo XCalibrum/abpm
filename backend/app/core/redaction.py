@@ -66,18 +66,22 @@ def is_secret_key(key: str) -> bool:
     return bool(_SECRET_KEY.search(key))
 
 
-def redact(value: Any, *, _depth: int = 0) -> Any:
+def redact(value: Any, *, text: bool = False, _depth: int = 0) -> Any:
     """Zwraca kopię wartości z zamaskowanymi sekretami.
 
     Maskuje: klucze o nazwach sekretów, rekordy z ``access.secret`` prawdziwościowym (true, "true", 1, "yes"),
-    pola ``secret_ref`` oraz nagłówki ``Bearer``/``Basic`` w tekstach.
+    pola ``secret_ref`` oraz nagłówki ``Bearer``/``Basic`` w tekstach. Z ``text=True`` także ``klucz=wartość`` /
+    ``X-API-Key: wartość`` i tokeny rozpoznawalne po treści w każdym napisie (zdarzenia przebiegów i audyt, gdzie
+    trafiają polecenia powłoki agenta). Bez tego dane biznesowe, np. odpowiedzi formularzy, zostają dosłowne.
     """
     if _depth > MAX_DEPTH:
         return MASK
     if isinstance(value, dict):
         access = value.get("access")
         if isinstance(access, dict) and is_truthy_flag(access.get("secret")) and "body" in value:
-            masked = {k: redact(v, _depth=_depth + 1) for k, v in value.items() if k != "body"}
+            masked = {
+                k: redact(v, text=text, _depth=_depth + 1) for k, v in value.items() if k != "body"
+            }
             masked["body"] = MASK
             return masked
         out: dict[str, Any] = {}
@@ -86,11 +90,13 @@ def redact(value: Any, *, _depth: int = 0) -> Any:
             if is_secret_key(key) and not isinstance(v, bool) and v is not None:
                 out[key] = MASK
             else:
-                out[key] = redact(v, _depth=_depth + 1)
+                out[key] = redact(v, text=text, _depth=_depth + 1)
         return out
     if isinstance(value, list | tuple):
-        return [redact(v, _depth=_depth + 1) for v in value]
+        return [redact(v, text=text, _depth=_depth + 1) for v in value]
     if isinstance(value, str):
+        if text:
+            return TOKEN_LITERAL.sub(MASK, redact_text(value))
         return _BEARER.sub(lambda m: f"{m.group(1)} {MASK}", value)
     return value
 

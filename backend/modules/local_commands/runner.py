@@ -90,8 +90,29 @@ def build_argv(cmd: CommandSpec, values: dict[str, Any]) -> list[str]:
     return out
 
 
+def _search_path(name: str) -> str | None:
+    """Program po nazwie tylko z katalogów PATH podanych pełną ścieżką. ``shutil.which`` na Windows zagląda
+    najpierw do bieżącego katalogu, a tam agent mógłby podłożyć własny ``git.exe``."""
+    exts = [""]
+    if os.name == "nt":
+        exts += [
+            e.lower() for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e
+        ]
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if not folder or not os.path.isabs(folder):
+            continue
+        for ext in exts:
+            candidate = Path(folder) / f"{name}{ext}"
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
+    return None
+
+
 def resolve_executable(cmd: CommandSpec) -> str:
-    found = shutil.which(cmd.executable)
+    exe = cmd.executable
+    if os.path.dirname(exe) and not os.path.isabs(exe):
+        raise bad("relative_executable", "Podaj pełną ścieżkę programu albo samą nazwę z PATH.")
+    found = shutil.which(exe) if os.path.isabs(exe) else _search_path(exe)
     if found is None:
         raise bad("no_executable", f"Nie znaleziono programu „{cmd.executable}” na serwerze.", 422)
     if found.lower().endswith(FORBIDDEN_SUFFIXES):

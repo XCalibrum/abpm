@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,8 @@ from modules.identity import security, service
 from modules.identity.models import AuthSession, PasswordToken, User
 
 BAD_LOGIN = "Nieprawidłowy login lub hasło."
+#: plik z losowym hasłem konta ``admin`` po pierwszym uruchomieniu (``app.first_admin``)
+INITIAL_ADMIN_FILE = "initial-admin-password.txt"
 
 
 def _digest(settings: Settings, token: str) -> str:
@@ -141,6 +145,8 @@ async def change_password(
             "auth.same_password", "Nowe hasło musi być inne niż dotychczasowe.", status_code=422
         )
     await set_password(s, user, new)
+    if user.username == "admin":  # hasło z pliku pierwszego uruchomienia już nie działa
+        await asyncio.to_thread(Path(settings.data_dir, INITIAL_ADMIN_FILE).unlink, missing_ok=True)
     # inne sesje kończymy, bieżąca zostaje
     await s.execute(
         delete(AuthSession).where(

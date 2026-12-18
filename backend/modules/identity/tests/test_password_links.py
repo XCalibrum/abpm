@@ -38,7 +38,8 @@ async def smtp():
 
 
 async def _login(client, username, password):
-    r = await client.post("/api/auth/login", json={"username": username, "password": password})
+    body = {"username": username, "password": password, "bearer": True}
+    r = await client.post("/api/auth/login", json=body)
     client.cookies.clear()
     return r
 

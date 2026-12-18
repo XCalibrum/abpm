@@ -80,7 +80,9 @@ async def people(client, container):
     container.settings.auth_enabled = True
     headers = {}
     for name in ("ola", "jan"):
-        r = await client.post("/api/auth/login", json={"username": name, "password": PASSWORD})
+        r = await client.post(
+            "/api/auth/login", json={"username": name, "password": PASSWORD, "bearer": True}
+        )
         headers[name] = {"Authorization": f"Bearer {r.json()['token']}"}
     client.cookies.clear()
     return headers

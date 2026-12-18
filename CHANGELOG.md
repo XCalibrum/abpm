@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Bezpieczeństwo (drobne): `/api/health` pokazuje wersję i liczbę przebiegów tylko zalogowanym, nadzorcy węzłów i z
+  tego komputera. Zdarzenia przebiegów i audyt maskują `klucz=wartość` i `X-API-Key:` w każdym tekście. Sieć
+  100.64.0.0/10 liczy się jako prywatna.
 - Bezpieczeństwo: bez logowania API odrzuca żądania obcych stron i obcych adresów (DNS rebinding), serwer
   deweloperski Vite 5.4.21 bez CORS i tylko pod adresem lokalnym. Nowa instalacja słucha domyślnie tylko na tym
   komputerze. Tokeny webhooków i formularzy w ścieżce są maskowane w dzienniku dostępu (uvicorn i nginx).

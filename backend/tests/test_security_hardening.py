@@ -93,8 +93,23 @@ async def test_first_admin_gets_password_in_private_file(container, settings):
     async with container.db.sessionmaker() as s:
         user = await sessions.find_by_login(s, "admin")
         assert user is not None and security.verify_password(user.password_hash, password)
+        assert user.must_change_password  # losowe hasło jest tymczasowe
     # drugie uruchomienie niczego nie zmienia
     assert await first_admin.ensure(container.db.sessionmaker, settings) is None
+
+
+async def test_own_admin_password_removes_the_initial_file(client, container, settings):
+    path = Path(await first_admin.ensure(container.db.sessionmaker, settings))
+    password = (await asyncio.to_thread(path.read_text, encoding="utf-8")).strip()
+    container.settings.auth_enabled = True
+    r = await client.post("/api/auth/login", json={"username": "admin", "password": password})
+    assert r.status_code == 200 and r.json()["must_change_password"] is True
+    body = {"current_password": password, "new_password": "Wlasne-Haslo#2026-xyz"}
+    changed = await client.post(
+        "/api/auth/password", json=body, headers={"Sec-Fetch-Site": "same-origin"}
+    )
+    assert changed.status_code == 204, changed.text
+    assert not await asyncio.to_thread(path.exists)
 
 
 async def test_many_failed_logins_from_one_address_are_slowed(client, container, monkeypatch):

@@ -47,6 +47,8 @@ from modules.runtime.cli import (
 )
 from modules.runtime.copilot_cli import NAME as COPILOT_RUNTIME
 from modules.runtime.copilot_cli import CopilotCliRuntime
+from modules.runtime.cursor_cli import NAME as CURSOR_RUNTIME
+from modules.runtime.cursor_cli import CursorCliRuntime
 from modules.runtime.live import LiveHub
 from modules.runtime.models import ACTIVE, AgentRun, AiCall, RunEvent
 from modules.runtime.openai_compat import NAME as OPENAI_RUNTIME
@@ -409,6 +411,7 @@ class RunManager:
             key = {
                 OPENAI_RUNTIME: settings.OPENAI_DEFAULT_MODEL,
                 COPILOT_RUNTIME: settings.COPILOT_DEFAULT_MODEL,
+                CURSOR_RUNTIME: settings.CURSOR_DEFAULT_MODEL,
             }.get(runtime, settings.DEFAULT_MODEL)
             model = str(await settings.get_value(s, key)).strip()
         return runtime, model or None
@@ -646,6 +649,9 @@ class RunManager:
             if kind == COPILOT_RUNTIME:
                 configured = str(await settings.get_value(s, settings.COPILOT_CLI_PATH))
                 cached = (now, await settings.detect_copilot(configured))
+            elif kind == CURSOR_RUNTIME:
+                configured = str(await settings.get_value(s, settings.CURSOR_CLI_PATH))
+                cached = (now, await settings.detect_cursor(configured))
             elif kind == OPENAI_RUNTIME:
                 configured = str(await settings.get_value(s, settings.OPENHANDS_PYTHON))
                 cached = (now, await settings.detect_openhands(configured))
@@ -681,13 +687,19 @@ class RunManager:
         assert status.path is not None
         try:
             # nakładka npm ``.cmd`` przepuściłaby prompt przez cmd.exe: uruchamiamy node ze skryptem CLI
-            executable = launcher.resolve(status.path)
+            executable = (
+                settings.cursor_executable(status.path)
+                if kind == CURSOR_RUNTIME
+                else launcher.resolve(status.path)
+            )
         except launcher.LauncherError as exc:
             raise DomainError("runs.cli_launcher", str(exc)) from exc
         if kind == COPILOT_RUNTIME:
             return CopilotCliRuntime(
                 executable, home=self.data_dir / "copilot", user_home=settings.copilot_home()
             ), status.version or "?"
+        if kind == CURSOR_RUNTIME:
+            return CursorCliRuntime(executable, home=self.data_dir / "cursor"), status.version or "?"
         return ClaudeCliRuntime(executable), status.version or "?"
 
     async def _prepare(self, s: AsyncSession, run: AgentRun) -> tuple[RunSpec, str, list[str]]:
@@ -708,6 +720,13 @@ class RunManager:
                 raise DomainError(
                     "runs.copilot_no_model",
                     "Wybierz model agenta albo ustaw domyślny model Copilot CLI w Ustawieniach.",
+                )
+        elif spec.runtime == CURSOR_RUNTIME:
+            model = spec.model or str(await settings.get_value(s, settings.CURSOR_DEFAULT_MODEL))
+            if not model:
+                raise DomainError(
+                    "runs.cursor_no_model",
+                    "Wybierz model agenta albo ustaw domyślny model Cursor CLI w Ustawieniach.",
                 )
         else:
             model = spec.model or str(await settings.get_value(s, settings.DEFAULT_MODEL))
@@ -789,7 +808,7 @@ class RunManager:
         for provider in self.prompt_providers:
             system_prompt += await provider(s, spec, run.id)
         prompt_file = None
-        if system_prompt and spec.runtime not in (COPILOT_RUNTIME, OPENAI_RUNTIME):
+        if system_prompt and spec.runtime not in (COPILOT_RUNTIME, CURSOR_RUNTIME, OPENAI_RUNTIME):
             prompt_file = write_private(self.secrets_dir / f"{run.id}.prompt.md", system_prompt)
         run_spec = RunSpec(
             prompt=run.prompt,

@@ -12,10 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
-from modules.settings import claude_cli, copilot_cli, openhands, service
+from modules.settings import claude_cli, copilot_cli, cursor_cli, openhands, service
 from modules.settings.registry import (
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
+    CURSOR_CLI_PATH,
     OPENHANDS_PYTHON,
     REGISTRY,
 )
@@ -50,6 +51,15 @@ async def copilot_cli_status(
     configured = str(await service.get_value(s, COPILOT_CLI_PATH))
     await s.close()
     return (await copilot_cli.detect(configured)).to_dict()
+
+
+@router.get("/cursor-cli")
+async def cursor_cli_status(
+    _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    configured = str(await service.get_value(s, CURSOR_CLI_PATH))
+    await s.close()
+    return (await cursor_cli.detect(configured)).to_dict()
 
 
 @router.get("/openhands")

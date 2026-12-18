@@ -79,7 +79,7 @@ const GROUPS = {
 } as const;
 type Group = keyof typeof GROUPS;
 type Outcome = "all" | "succeeded" | "failed" | "cancelled";
-const RUNTIMES = ["claude-cli", "openai-compatible", "copilot-cli"] as const;
+const RUNTIMES = ["claude-cli", "openai-compatible", "copilot-cli", "cursor-cli"] as const;
 
 /** Gdzie prowadzi wiersz: przebieg procesu, rozmowa albo agent. Krótkie wywołania bez kontekstu nie mają linku. */
 export function linkOf(i: { kind: string; agent_id: string | null; context_ref: string | null; conversation_id: string | null }): string | null {

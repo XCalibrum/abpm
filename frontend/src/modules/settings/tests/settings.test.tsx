@@ -32,6 +32,7 @@ function api(extra: Record<string, Handler> = {}) {
     "GET /health": () => ({ json: { status: "ok", version: "0.1.0", checks: { database: "ok" } } }),
     "GET /settings": () => ({ json: { items: ITEMS } }),
     "GET /settings/claude-cli": () => ({ json: READY }),
+    "GET /settings/cursor-cli": () => ({ json: { ...READY, path: "C:/u/agent.cmd", version: "2026.11.22", subscription: null } }),
     "GET /settings/copilot-cli": () => ({ json: { ...READY, path: "C:/u/copilot.exe", version: "1.0.103", subscription: null } }),
     "GET /credentials": () => ({ json: { items: [], total: 0 } }),
     ...extra,
@@ -113,7 +114,7 @@ describe("Ustawienia", () => {
     expect(await screen.findByTestId("app-version")).toHaveTextContent("0.1.0");
     await user.click(screen.getByRole("tab", { name: "Procesy / Przebiegi" }));
     expect(await screen.findByLabelText("Równoległe uruchomienia agentów")).toHaveValue(2);
-    await user.click(screen.getByRole("tab", { name: "Claude CLI" }));
+    await user.click(screen.getByRole("tab", { name: "CLI" }));
     expect(await screen.findByLabelText("Ścieżka do Claude CLI")).toBeInTheDocument();
 
     unmount();
@@ -122,13 +123,16 @@ describe("Ustawienia", () => {
     await user.click(await screen.findByRole("radio", { name: "Jasny" }));
   });
 
-  it("podmenu: zakładki Ogólne, Claude CLI, Copilot CLI, API OpenAI, Procesy / Przebiegi i System; wybór zakładki trafia do adresu", async () => {
+  it("podmenu: zakładki Ogólne, CLI (z podzakładkami Claude, Copilot, Cursor), API OpenAI, Procesy / Przebiegi i System", async () => {
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "Claude CLI", "GitHub Copilot CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
-    expect(screen.getByRole("tab", { name: "GitHub Copilot CLI" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Ogólne", "CLI", "API zgodne z OpenAI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
+    expect(screen.getByRole("tab", { name: "CLI" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radio", { name: "Copilot" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Cursor" }));
+    expect(await screen.findByTestId("cursor-cli-status")).toHaveTextContent("Gotowe · wersja 2026.11.22");
     await user.click(screen.getByRole("tab", { name: "Ogólne" }));
     expect(await screen.findByRole("region", { name: "Nowi agenci" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();

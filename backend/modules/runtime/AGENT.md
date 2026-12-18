@@ -5,7 +5,7 @@
 **wersja kontraktu:** 0.12.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
-Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI albo OpenHands
+Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
 (modele z API zgodnego z OpenAI): strumień zdarzeń, przerwanie, limity, izolacja i audyt (ADR-001 D2–D4).
 
 ## (b) Kontrakt
@@ -52,6 +52,7 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI albo
 ## (d) Granice — czego moduł NIE robi
 - Rozmowy i załączniki (A11), artefakty (A17), procesy (A15).
 - `copilot-cli` (`copilot_cli.py`): GitHub Copilot CLI w trybie `-p --output-format json`; sesja = `--session-id`, prompt systemowy dopisany na początku wiadomości. Izolacja SŁABSZA niż w Claude CLI: `--allow-all-tools` (wymóg trybu `-p`) + `--deny-tool=shell|write|url|read` dla grup spoza wyboru agenta, `--disable-builtin-mcps`, serwery MCP z pliku XBPM (z `tools`); serwery z `~/.copilot/mcp-config.json` użytkownika serwera mogą się załadować. Parser JSONL pisany wg dokumentacji CLI 1.0.x i testowany na przykładach — nie weryfikowany na zalogowanym CLI.
+- `cursor-cli` (`cursor_cli.py`): Cursor CLI (`cursor-agent --print --output-format stream-json --force`); identyfikator czatu nadaje CLI, więc zapamiętujemy go pod sesją XBPM (`<data_dir>/cursor/chats`) i wznawiamy `--resume`; prompt systemowy dopisany na początku wiadomości. Izolacja SŁABSZA niż w Claude CLI: reguły `deny` w `.cursor/cli.json` katalogu roboczego dla grup spoza wyboru agenta (`Shell`, `Write`, `Read`, `WebFetch`), serwery MCP z `.cursor/mcp.json` (kasowany po przebiegu, zamknięty dla odczytu), globalne MCP użytkownika serwera też się ładuje. Uruchamiany jako `node index.js` z katalogu `versions/` instalatora (`settings.cursor_executable`). Parser wg dokumentacji formatu `stream-json`, niezweryfikowany na zalogowanym CLI (konto testowe bez limitu).
 - Katalog modeli (`catalog.py`, `GET /api/models`): lista do wyboru modelu agenta i domyślnego (Claude, Copilot, OpenAI).
 - `openai-compatible` przez OpenHands ma izolację SŁABSZĄ niż Claude CLI. Narzędzia plikowe pilnuje straż ścieżek
   (`openhands_worker/guard.py`: zapis tylko w katalogu roboczym i tylko z grupą zapisu, odczyt także w katalogach wiedzy),

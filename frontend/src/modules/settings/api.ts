@@ -36,6 +36,8 @@ export const KEYS = {
   openaiContext: "runtime.openai_context_size",
   copilotPath: "runtime.copilot_cli_path",
   copilotModel: "runtime.copilot_default_model",
+  cursorPath: "runtime.cursor_cli_path",
+  cursorModel: "runtime.cursor_default_model",
   openhandsPython: "runtime.openhands_python",
   openhandsMaxIterations: "runtime.openhands_max_iterations",
   defaultRuntime: "agents.default_runtime",
@@ -95,8 +97,8 @@ export function useSettings() {
   return { items, loadError, errors, save };
 }
 
-/** Stan CLI na serwerze (`/settings/<claude-cli|copilot-cli>`). */
-export type StatusSource = "claude-cli" | "copilot-cli" | "openhands";
+/** Stan CLI na serwerze (`/settings/<claude-cli|copilot-cli|cursor-cli>`). */
+export type StatusSource = "claude-cli" | "copilot-cli" | "cursor-cli" | "openhands";
 
 export function useCliStatus(cli: StatusSource = "claude-cli") {
   const [status, setStatus] = useState<CliStatus | null>(null);

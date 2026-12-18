@@ -316,11 +316,11 @@ class AgentSpec(_Strict):
     avatar: Avatar = Field(default_factory=Avatar)
     #: ``claude-cli`` (aliasy modeli Claude), ``copilot-cli`` (modele GitHub Copilot) albo
     #: ``openai-compatible`` (dowolny model z API zgodnego z OpenAI)
-    runtime: Literal["claude-cli", "copilot-cli", "openai-compatible"] = Field(
+    runtime: Literal["claude-cli", "copilot-cli", "cursor-cli", "openai-compatible"] = Field(
         default="claude-cli",
         description=(
             "Wykonawca agenta. claude-cli: modele Claude, najsilniejsza izolacja. "
-            "copilot-cli: modele GitHub Copilot. openai-compatible: dowolny model z serwera API zgodnego "
+            "copilot-cli: modele GitHub Copilot. cursor-cli: modele Cursor. openai-compatible: dowolny model z serwera API zgodnego "
             "z OpenAI (np. Ollama, vLLM, OpenAI), działania wykonuje OpenHands: pliki, polecenia "
             "systemowe, wiedza i MCP działają, Internet nie, a polecenia systemowe nie są ograniczone "
             "do katalogu roboczego. Wybierz go, gdy model ma działać lokalnie albo u innego dostawcy."

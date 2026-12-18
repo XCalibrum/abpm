@@ -6,6 +6,10 @@ from modules.settings.copilot_cli import copilot_home
 from modules.settings.copilot_cli import detect as detect_copilot
 from modules.settings.copilot_cli import list_models as list_copilot_models
 from modules.settings.copilot_cli import locate as locate_copilot
+from modules.settings.cursor_cli import detect as detect_cursor
+from modules.settings.cursor_cli import executable as cursor_executable
+from modules.settings.cursor_cli import list_models as list_cursor_models
+from modules.settings.cursor_cli import locate as locate_cursor
 from modules.settings.models import SystemSetting
 from modules.settings.openhands import WORKER as OPENHANDS_WORKER
 from modules.settings.openhands import detect as detect_openhands
@@ -18,6 +22,8 @@ from modules.settings.registry import (
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
     COPILOT_DEFAULT_MODEL,
+    CURSOR_CLI_PATH,
+    CURSOR_DEFAULT_MODEL,
     DEFAULT_EFFORT,
     DEFAULT_ERROR_PROCESS,
     DEFAULT_MODEL,
@@ -66,6 +72,8 @@ __all__ = [
     "CLAUDE_CLI_PATH",
     "COPILOT_CLI_PATH",
     "COPILOT_DEFAULT_MODEL",
+    "CURSOR_CLI_PATH",
+    "CURSOR_DEFAULT_MODEL",
     "DEFAULT_EFFORT",
     "DEFAULT_ERROR_PROCESS",
     "DEFAULT_MODEL",
@@ -104,15 +112,19 @@ __all__ = [
     "SettingDef",
     "SystemSetting",
     "copilot_home",
+    "cursor_executable",
     "detect",
     "detect_copilot",
+    "detect_cursor",
     "detect_openhands",
     "get_def",
     "get_value",
     "list_copilot_models",
+    "list_cursor_models",
     "list_items",
     "locate",
     "locate_copilot",
+    "locate_cursor",
     "put",
     "url_lines",
 ]

@@ -90,6 +90,9 @@ CLAUDE_PREFIXES = (
 #: logowanie Copilot CLI
 COPILOT_PREFIXES = ("COPILOT_", "GH_TOKEN", "GH_HOST", "GITHUB_TOKEN")
 
+#: logowanie Cursor CLI (klucz API, adres, konfiguracja)
+CURSOR_PREFIXES = ("CURSOR_",)
+
 
 def child_env(
     prefixes: Iterable[str] = (),

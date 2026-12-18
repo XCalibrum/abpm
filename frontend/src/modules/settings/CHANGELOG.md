@@ -1,6 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## Niewydane
+- Zakładka „CLI” z podzakładkami Claude, Copilot i Cursor (stare adresy `?tab=claude|copilot` działają dalej), nowa podzakładka Cursor CLI.
 - Ustawienia, System: karta „Aplikacje zewnętrzne” (włączenie API, adres strony zgody, adresy powrotu Outlook, Gmail, Salesforce, CORS, most).
 - Ustawienia, System: karta „Komendy lokalne” i podwidok edycji z próbnym uruchomieniem (tylko `command.manage`, czyli administrator).
 

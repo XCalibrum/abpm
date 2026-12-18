@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, SlidersHorizontal, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -10,7 +10,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
-import { ClaudePane, CopilotPane, OpenAiPane } from "./RuntimeTabs";
+import { ClaudePane, CopilotPane, CursorPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
 import { AiModelsCard } from "./AiModelsCard";
@@ -64,8 +64,10 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "general" | "claude" | "copilot" | "openai" | "processes" | "login" | "mail" | "system";
-const TABS: Tab[] = ["general", "claude", "copilot", "openai", "processes", "login", "mail", "system"];
+type Tab = "general" | "cli" | "openai" | "processes" | "login" | "mail" | "system";
+const TABS: Tab[] = ["general", "cli", "openai", "processes", "login", "mail", "system"];
+type CliTab = "claude" | "copilot" | "cursor";
+const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor"];
 
 export function SettingsPage() {
   const t = useT();
@@ -86,13 +88,15 @@ export function SettingsPage() {
   const { can, user } = useCurrentUser();
   // logowanie i poczta (linki do haseł) decydują, kto dostaje konto: tylko dla zarządzających użytkownikami
   const manageUsers = can("user.manage");
-  const requested = params.get("tab");
+  // stare adresy ?tab=claude|copilot|cursor wskazują podzakładkę zakładki CLI
+  const legacy = CLI_TABS.find((c) => c === params.get("tab"));
+  const requested = legacy ? "cli" : params.get("tab");
+  const cliTab: CliTab = legacy ?? CLI_TABS.find((c) => c === params.get("cli")) ?? "claude";
   const tab: Tab = TABS.includes(requested as Tab) && ((requested !== "login" && requested !== "mail") || manageUsers) ? (requested as Tab) : "general";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const tabs: TabItem<Tab>[] = [
     { value: "general", label: t("settings.tab.general"), icon: SlidersHorizontal },
-    { value: "claude", label: t("settings.cli"), icon: Terminal },
-    { value: "copilot", label: t("settings.copilot"), icon: Cpu },
+    { value: "cli", label: t("settings.tab.cli"), icon: Terminal },
     { value: "openai", label: t("settings.openai"), icon: Cloud },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
     ...(manageUsers
@@ -154,8 +158,23 @@ export function SettingsPage() {
 
       {tab === "mail" && <MailCard />}
 
-      {tab === "claude" && <ClaudePane {...pane} />}
-      {tab === "copilot" && <CopilotPane {...pane} />}
+      {tab === "cli" && (
+        <>
+          <Segmented<CliTab>
+            label={t("settings.tab.cli")}
+            value={cliTab}
+            onChange={(next) => setParams({ tab: "cli", cli: next }, { replace: true })}
+            options={[
+              { value: "claude", label: t("settings.cli.claude"), icon: Terminal },
+              { value: "copilot", label: t("settings.cli.copilot"), icon: Cpu },
+              { value: "cursor", label: t("settings.cli.cursor"), icon: MousePointer2 },
+            ]}
+          />
+          {cliTab === "claude" && <ClaudePane {...pane} />}
+          {cliTab === "copilot" && <CopilotPane {...pane} />}
+          {cliTab === "cursor" && <CursorPane {...pane} />}
+        </>
+      )}
       {tab === "openai" && <OpenAiPane {...pane} />}
 
       {tab === "system" && (

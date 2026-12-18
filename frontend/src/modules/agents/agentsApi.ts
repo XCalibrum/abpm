@@ -99,7 +99,7 @@ export interface AgentSpec {
   /** główne zadanie — co agent robi w każdym procesie */
   goal?: string;
   avatar: { color: AvatarColor; variant: number };
-  runtime: "claude-cli" | "copilot-cli" | "openai-compatible";
+  runtime: "claude-cli" | "copilot-cli" | "cursor-cli" | "openai-compatible";
   /** alias Claude (sonnet/opus/haiku) albo nazwa modelu z API zgodnego z OpenAI */
   model: string | null;
   /** poziom wysiłku modelu; null = domyślny CLI (nie dotyczy wykonawcy API zgodnego z OpenAI) */

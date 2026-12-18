@@ -1,6 +1,7 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Nowy wykonawca `cursor-cli` (Cursor CLI): `cursor_cli.py`, reguły uprawnień w `.cursor/cli.json`, pamięć czatu do wznawiania rozmów, lista modeli z `--list-models`.
 - API zgodne z OpenAI (pętla agenta, osadzenia, lista modeli) łączy się przez politykę ruchu wychodzącego (`HttpFactory.transport`): adres lokalny wolno, metadane chmury i link-local nie.
 - Przed każdym przebiegiem CLI znikają z katalogu roboczego podłożone `CLAUDE.md`, `CLAUDE.local.md`, `.claude/` i `.github/hooks/` (`remove_planted`), a Claude CLI ma zakaz zapisu tych plików w `--settings`.
 - Wiersz wyjścia CLI dłuższy niż 8 MiB jest pomijany bez trzymania w pamięci (`bounded_lines`), zapisane zdarzenie przebiegu ma najwyżej 64 KiB (długie napisy ucięte, `bounded_event`).

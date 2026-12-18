@@ -18,6 +18,14 @@ Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext", "urls
 #: dowolnego programu przez ustawienie)
 CLI_NAMES = ("claude", "claude.exe", "claude.cmd")
 COPILOT_NAMES = ("copilot", "copilot.exe", "copilot.cmd")
+CURSOR_NAMES = (
+    "cursor-agent",
+    "cursor-agent.exe",
+    "cursor-agent.cmd",
+    "agent",
+    "agent.exe",
+    "agent.cmd",
+)
 PYTHON_NAMES = ("python", "python.exe", "python3")
 MAX_PATH = 400
 MAX_LONGTEXT = 4000
@@ -119,6 +127,8 @@ OPENAI_DEFAULT_MODEL = "runtime.openai_default_model"
 OPENAI_CONTEXT_SIZE = "runtime.openai_context_size"
 COPILOT_CLI_PATH = "runtime.copilot_cli_path"
 COPILOT_DEFAULT_MODEL = "runtime.copilot_default_model"
+CURSOR_CLI_PATH = "runtime.cursor_cli_path"
+CURSOR_DEFAULT_MODEL = "runtime.cursor_default_model"
 OPENHANDS_PYTHON = "runtime.openhands_python"
 OPENHANDS_MAX_ITERATIONS = "runtime.openhands_max_iterations"
 DEFAULT_RUNTIME = "agents.default_runtime"
@@ -168,8 +178,8 @@ EXT_REDIRECTS_OUTLOOK = "external_api.redirects.xbpm-outlook"
 EXT_REDIRECTS_GMAIL = "external_api.redirects.xbpm-gmail"
 EXT_REDIRECTS_SALESFORCE = "external_api.redirects.xbpm-salesforce"
 
-#: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, API zgodne z OpenAI
-RUNTIMES = ("claude-cli", "copilot-cli", "openai-compatible")
+#: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, Cursor CLI, API zgodne z OpenAI
+RUNTIMES = ("claude-cli", "copilot-cli", "cursor-cli", "openai-compatible")
 
 #: aliasy modeli przyjmowane przez ``claude --model``
 MODELS = ("sonnet", "opus", "haiku")
@@ -209,6 +219,8 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(OPENAI_CONTEXT_SIZE, "int", 0, minimum=0, maximum=2_000_000),
         SettingDef(COPILOT_CLI_PATH, "path", "", advanced=True, exe_names=COPILOT_NAMES),
         SettingDef(COPILOT_DEFAULT_MODEL, "text", ""),
+        SettingDef(CURSOR_CLI_PATH, "path", "", advanced=True, exe_names=CURSOR_NAMES),
+        SettingDef(CURSOR_DEFAULT_MODEL, "text", ""),
         SettingDef(OPENHANDS_PYTHON, "path", "", advanced=True, exe_names=PYTHON_NAMES),
         SettingDef(OPENHANDS_MAX_ITERATIONS, "int", 50, minimum=1, maximum=500, advanced=True),
         SettingDef(DEFAULT_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, CheckCircle2, Cloud, Cpu, Palette, RefreshCw, Terminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, CheckCircle2, Cloud, Cpu, MousePointer2, Palette, RefreshCw, Terminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Octopus } from "@/modules/agents/Octopus";
 import { ACCESSORIES, EYES, lookKey, lookOf, looksFromSettings, type OctopusAccessory, type OctopusEyes, type Runtime } from "@/modules/agents/octopusLook";
@@ -133,6 +133,19 @@ export function CopilotPane(pane: PaneProps) {
         <p className="text-xs text-muted">{t("settings.copilot.note")}</p>
       </DefaultModelCard>
       <OctopusLookCard {...pane} runtime="copilot-cli" />
+    </>
+  );
+}
+
+export function CursorPane(pane: PaneProps) {
+  const t = useT();
+  return (
+    <>
+      <CliCard {...pane} cli="cursor-cli" title={t("settings.cursor")} icon={MousePointer2} pathKey={KEYS.cursorPath} pathLabel={t("settings.cursor.path")} />
+      <DefaultModelCard {...pane} runtime="cursor-cli" modelKey={KEYS.cursorModel}>
+        <p className="text-xs text-muted">{t("settings.cursor.note")}</p>
+      </DefaultModelCard>
+      <OctopusLookCard {...pane} runtime="cursor-cli" />
     </>
   );
 }

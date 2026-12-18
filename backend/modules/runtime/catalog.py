@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Katalog modeli wykonawców: Claude CLI (aliasy), Copilot CLI (z ``copilot help config``), API OpenAI (``GET /models``).
+"""Katalog modeli wykonawców: Claude CLI (aliasy), Copilot CLI (z ``copilot help config``), Cursor CLI (``--list-models``), API OpenAI (``GET /models``).
 
 Listy z sieci/CLI są krótko pamiętane w pamięci procesu (``TTL``); błąd pobrania nie przerywa pracy —
 zwracamy pustą listę z opisem problemu, a UI pozwala wpisać nazwę modelu ręcznie.
@@ -56,6 +56,11 @@ class ModelCatalog:
             return await self._cached(
                 ("copilot", configured), refresh, lambda: self._copilot(configured)
             )
+        if runtime == "cursor-cli":
+            configured = str(await settings.get_value(s, settings.CURSOR_CLI_PATH))
+            return await self._cached(
+                ("cursor", configured), refresh, lambda: self._cursor(configured)
+            )
         if runtime == "openai-compatible":
             base = str(await settings.get_value(s, settings.OPENAI_BASE_URL)).strip().rstrip("/")
             cred = str(await settings.get_value(s, settings.OPENAI_CREDENTIAL)).strip()
@@ -80,6 +85,14 @@ class ModelCatalog:
         if not names:
             return Catalog(
                 problem="Nie udało się odczytać listy modeli z Copilot CLI. Sprawdź instalację w Ustawieniach."
+            )
+        return Catalog([{"id": n, "label": n, "detail": ""} for n in names])
+
+    async def _cursor(self, configured: str) -> Catalog:
+        names = await settings.list_cursor_models(configured)
+        if not names:
+            return Catalog(
+                problem="Nie udało się odczytać listy modeli z Cursor CLI. Sprawdź instalację w Ustawieniach."
             )
         return Catalog([{"id": n, "label": n, "detail": ""} for n in names])
 

@@ -32,7 +32,7 @@ async def test_list_returns_defaults_with_advanced_flags(client):
 
 async def test_octopus_look_per_runtime_has_defaults_and_validates(client):
     items = {i["key"]: i for i in (await client.get("/api/settings")).json()["items"]}
-    for rt in ("claude-cli", "copilot-cli", "openai-compatible"):
+    for rt in ("claude-cli", "copilot-cli", "cursor-cli", "openai-compatible"):
         assert items[f"ui.octopus.{rt}.accessory"]["value"] == "none"
         assert items[f"ui.octopus.{rt}.eyes"]["value"] == "normal"
     ok = await client.put(

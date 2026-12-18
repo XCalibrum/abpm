@@ -17,7 +17,7 @@ export interface OctopusLook {
 }
 
 export const DEFAULT_LOOK: OctopusLook = { accessory: "none", eyes: "normal" };
-export const RUNTIME_LIST: Runtime[] = ["claude-cli", "copilot-cli", "openai-compatible"];
+export const RUNTIME_LIST: Runtime[] = ["claude-cli", "copilot-cli", "cursor-cli", "openai-compatible"];
 
 export type OctopusLooks = Record<Runtime, OctopusLook>;
 

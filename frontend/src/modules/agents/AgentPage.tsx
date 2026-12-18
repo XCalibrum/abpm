@@ -36,7 +36,7 @@ function useAgent(agentId: string) {
     api<{ items: { key: string; value: unknown }[] }>("/settings").then(
       (r) => {
         const v = (key: string, fallback = "") => String(r.items.find((i) => i.key === key)?.value ?? fallback);
-        setDefaults({ "claude-cli": v("agents.default_model", "sonnet"), "copilot-cli": v("runtime.copilot_default_model"), "openai-compatible": v("runtime.openai_default_model") });
+        setDefaults({ "claude-cli": v("agents.default_model", "sonnet"), "copilot-cli": v("runtime.copilot_default_model"), "cursor-cli": v("runtime.cursor_default_model"), "openai-compatible": v("runtime.openai_default_model") });
       },
       () => undefined,
     );
@@ -107,7 +107,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
 }
 
 type RuntimeDefaults = Record<AgentSpec["runtime"], string>;
-const NO_DEFAULTS: RuntimeDefaults = { "claude-cli": "sonnet", "copilot-cli": "", "openai-compatible": "" };
+const NO_DEFAULTS: RuntimeDefaults = { "claude-cli": "sonnet", "copilot-cli": "", "cursor-cli": "", "openai-compatible": "" };
 
 function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: RuntimeDefaults; save: (s: AgentSpec) => void }) {
   const activity = useAgentActivity(agent.id);
@@ -136,13 +136,14 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
                   label={t("agent.runtime.label")}
                   value={s.runtime}
                   onChange={(runtime) => set({ runtime, model: null })}
-                  options={(["claude-cli", "copilot-cli", "openai-compatible"] as const).map((r) => ({ value: r, label: t(`agent.runtime.${r}`) }))}
+                  options={(["claude-cli", "copilot-cli", "cursor-cli", "openai-compatible"] as const).map((r) => ({ value: r, label: t(`agent.runtime.${r}`) }))}
                 />
               </Labeled>
             )}
             <div className="space-y-2">
               <ModelField label={t("agent.model")} runtime={s.runtime} value={s.model} defaultLabel={defaultLabel} onChange={(model) => set({ model })} />
               {s.runtime === "copilot-cli" && <p className="text-xs text-warning">{t("agent.runtime.note.copilot-cli")}</p>}
+              {s.runtime === "cursor-cli" && <p className="text-xs text-warning">{t("agent.runtime.note.cursor-cli")}</p>}
             </div>
             <Labeled label={t("agent.effort")}>
               <Segmented<Effort | "default">

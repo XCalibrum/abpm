@@ -7,12 +7,13 @@ import { useT } from "@/shared/i18n";
 import { KEYS } from "./api";
 import type { PaneProps } from "./RuntimeTabs";
 
-const RUNTIMES = ["claude-cli", "copilot-cli", "openai-compatible"] as const;
+const RUNTIMES = ["claude-cli", "copilot-cli", "cursor-cli", "openai-compatible"] as const;
 const CLAUDE_ALIASES = ["sonnet", "opus", "haiku"];
 /** Klucz modelu domyślnego każdego wykonawcy (ten sam co w zakładce wykonawcy). */
 const DEFAULT_MODEL_KEY: Record<string, string> = {
   "claude-cli": KEYS.defaultModel,
   "copilot-cli": KEYS.copilotModel,
+  "cursor-cli": KEYS.cursorModel,
   "openai-compatible": KEYS.openaiModel,
 };
 

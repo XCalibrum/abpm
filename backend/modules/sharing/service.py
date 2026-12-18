@@ -70,6 +70,11 @@ async def ensure_view(s: AsyncSession, actor: Principal, kind: str, item_id: str
     await _row(s, actor, kind, item_id, edit=False)
 
 
+async def ensure_edit(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> None:
+    """Zgłasza 404 (nie widzi) albo 403 (widzi, ale nie edytuje), np. przed zmianą ikony elementu."""
+    await _row(s, actor, kind, item_id, edit=True)
+
+
 def _name(kind: str, row: Any) -> str:
     return str(getattr(row, _MODELS[kind][1]))
 

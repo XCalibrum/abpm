@@ -65,24 +65,52 @@ def _audit(
     )
 
 
-async def _used_by_agents(s: AsyncSession, field: str, item_id: str) -> list[dict[str, str]]:
+def _seen(viewer: Principal | None, row: Any) -> bool:
+    """Listy „używane przez” pokazują tylko elementy widoczne dla oglądającego (bez nazw cudzych prywatnych)."""
+    return viewer is None or access.can_view(viewer, row.owner_id, row.visibility, row.id)
+
+
+async def _used_by_agents(
+    s: AsyncSession, field: str, item_id: str, viewer: Principal | None = None
+) -> list[dict[str, str]]:
     """Agenci (id + nazwa), których bieżąca konfiguracja wybiera dany skill / źródło wiedzy."""
     agents = await s.scalars(select(Agent).order_by(func.lower(Agent.name)))
-    return [{"id": a.id, "name": a.name} for a in agents if item_id in (a.spec.get(field) or [])]
+    return [
+        {"id": a.id, "name": a.name}
+        for a in agents
+        if item_id in (a.spec.get(field) or []) and _seen(viewer, a)
+    ]
 
 
-async def _used_by(s: AsyncSession, field: str, item_id: str) -> list[str]:
+async def _used_by(
+    s: AsyncSession, field: str, item_id: str, viewer: Principal | None = None
+) -> list[str]:
     """Nazwy agentów, których bieżąca konfiguracja wybiera dany skill / źródło wiedzy."""
-    return [a["name"] for a in await _used_by_agents(s, field, item_id)]
+    return [a["name"] for a in await _used_by_agents(s, field, item_id, viewer)]
 
 
-async def mcp_server_skills(s: AsyncSession, server_id: str) -> list[dict[str, str]]:
+def _names(rows: list[Any], viewer: Principal, label: str = "") -> list[str]:
+    """Nazwy do komunikatu o użyciu: cudzy prywatny element bez nazwy (tylko liczba)."""
+    seen = [f"{label}„{r.name}”" if label else r.name for r in rows if _seen(viewer, r)]
+    hidden = len(rows) - len(seen)
+    return seen + ([f"prywatne elementy innych osób ({hidden})"] if hidden else [])
+
+
+async def mcp_server_skills(
+    s: AsyncSession, server_id: str, viewer: Principal | None = None
+) -> list[dict[str, str]]:
     """Skille, które wybierają serwer MCP."""
     rows = await s.scalars(select(LibrarySkill).order_by(func.lower(LibrarySkill.name)))
-    return [{"id": k.id, "name": k.name} for k in rows if server_id in (k.mcp_servers or [])]
+    return [
+        {"id": k.id, "name": k.name}
+        for k in rows
+        if server_id in (k.mcp_servers or []) and _seen(viewer, k)
+    ]
 
 
-async def mcp_server_usage(s: AsyncSession, server_id: str) -> list[dict[str, Any]]:
+async def mcp_server_usage(
+    s: AsyncSession, server_id: str, viewer: Principal | None = None
+) -> list[dict[str, Any]]:
     """Agenci, którzy wybierają serwer MCP bezpośrednio lub przez wybrany skill."""
     if await s.get(mcp_gateway.McpServer, server_id) is None:
         raise NotFound("serwer MCP", server_id)
@@ -95,7 +123,7 @@ async def mcp_server_usage(s: AsyncSession, server_id: str) -> list[dict[str, An
     used_by: list[dict[str, Any]] = []
     for agent in agents:
         spec = AgentSpec.model_validate(agent.spec)
-        if any(skill_id in skill_ids for skill_id in spec.skills):
+        if any(skill_id in skill_ids for skill_id in spec.skills) and _seen(viewer, agent):
             used_by.append({"id": agent.id, "name": agent.name, "direct": False})
     return used_by
 
@@ -188,6 +216,24 @@ async def _check_skill_access(
         (LibraryKnowledge, "knowledge", body.knowledge, before.knowledge if before else []),
     ):
         await access.ensure_usable(s, actor, model, now, field, old)
+    _check_data_access(actor, body.abpm_data, before.abpm_data if before else None)
+
+
+def _check_data_access(actor: Principal, now: AbpmData, old: AbpmData | None) -> None:
+    """Dane z XBPM daje skillowi tylko osoba z dostępem do danych obiektów (``object.manage``): agent czyta przez
+    nie rekordy, których autor skilla sam może nie widzieć. Dotyczy tylko rozszerzenia dostępu (włączenie, nowe
+    obiekty, „wszystkie obiekty”), zapis bez takiej zmiany przechodzi."""
+    if not now.enabled or actor.can(Permission.OBJECT_MANAGE):
+        return
+    was = old if old is not None and old.enabled else None
+    wider = (
+        was is None
+        or (not now.objects and bool(was.objects))
+        or bool(set(now.objects) - set(was.objects) and was.objects)
+    )
+    if wider:
+        message = "Dane z XBPM w skillu włącza osoba z dostępem do danych obiektów."
+        raise ValidationFailed(message, [Issue("agents.data_forbidden", message, "abpm_data")])
 
 
 async def list_skills(
@@ -320,7 +366,8 @@ async def update_skill(
 
 async def delete_skill(s: AsyncSession, actor: Principal, skill_id: str) -> None:
     skill = await get_skill(s, skill_id)
-    if users := await _used_by(s, "skills", skill.id):
+    rows = [a for a in await s.scalars(select(Agent)) if skill.id in (a.spec.get("skills") or [])]
+    if users := _names(rows, actor):
         raise Conflict("skills.in_use", f"Skill jest używany przez: {', '.join(users)}.")
     await s.delete(skill)
     _audit(s, actor, "skill.delete", "skill", skill.id, skill.name)
@@ -353,7 +400,9 @@ def as_skill_in(skill: LibrarySkill) -> SkillIn:
     )
 
 
-async def skill_out(s: AsyncSession, skill: LibrarySkill, index: ToolIndex) -> dict[str, Any]:
+async def skill_out(
+    s: AsyncSession, skill: LibrarySkill, index: ToolIndex, viewer: Principal | None = None
+) -> dict[str, Any]:
     spec = as_skill_in(skill)
     servers = (
         {
@@ -388,8 +437,8 @@ async def skill_out(s: AsyncSession, skill: LibrarySkill, index: ToolIndex) -> d
             }
             for server_id in spec.mcp_servers
         ],
-        "used_by": await _used_by(s, "skills", skill.id),
-        "used_by_agents": await _used_by_agents(s, "skills", skill.id),
+        "used_by": await _used_by(s, "skills", skill.id, viewer),
+        "used_by_agents": await _used_by_agents(s, "skills", skill.id, viewer),
         "updated_at": skill.updated_at.isoformat(),
     }
 
@@ -511,15 +560,20 @@ async def update_knowledge(
 
 async def delete_knowledge(s: AsyncSession, actor: Principal, item_id: str) -> None:
     item = await get_knowledge(s, item_id)
-    users = await _used_by(s, "knowledge", item.id)
-    users += [f"skill „{sk['name']}”" for sk in await knowledge_skills(s, item.id)]
+    agents = [
+        a for a in await s.scalars(select(Agent)) if item.id in (a.spec.get("knowledge") or [])
+    ]
+    skills = [k for k in await s.scalars(select(LibrarySkill)) if item.id in (k.knowledge or [])]
+    users = _names(agents, actor) + _names(skills, actor, "skill ")
     if users:
         raise Conflict("knowledge.in_use", f"Źródło jest używane przez: {', '.join(users)}.")
     await s.delete(item)
     _audit(s, actor, "knowledge.delete", "knowledge", item.id, item.title)
 
 
-async def knowledge_out(s: AsyncSession, item: LibraryKnowledge) -> dict[str, Any]:
+async def knowledge_out(
+    s: AsyncSession, item: LibraryKnowledge, viewer: Principal | None = None
+) -> dict[str, Any]:
     return {
         **access.classification(item),
         "id": item.id,
@@ -528,24 +582,34 @@ async def knowledge_out(s: AsyncSession, item: LibraryKnowledge) -> dict[str, An
         "value": item.value,
         "credential_id": item.credential_id,
         "config": KnowledgeConfig.model_validate(item.config or {}).model_dump(),
-        "used_by": await _used_by(s, "knowledge", item.id),
-        "used_by_skills": await knowledge_skills(s, item.id),
-        "used_by_agents": await knowledge_agents(s, item.id),
+        "used_by": await _used_by(s, "knowledge", item.id, viewer),
+        "used_by_skills": await knowledge_skills(s, item.id, viewer),
+        "used_by_agents": await knowledge_agents(s, item.id, viewer),
         "updated_at": item.updated_at.isoformat(),
     }
 
 
-async def knowledge_skills(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+async def knowledge_skills(
+    s: AsyncSession, item_id: str, viewer: Principal | None = None
+) -> list[dict[str, str]]:
     """Skille, które wymagają źródła wiedzy."""
     rows = await s.scalars(select(LibrarySkill).order_by(func.lower(LibrarySkill.name)))
-    return [{"id": k.id, "name": k.name} for k in rows if item_id in (k.knowledge or [])]
+    return [
+        {"id": k.id, "name": k.name}
+        for k in rows
+        if item_id in (k.knowledge or []) and _seen(viewer, k)
+    ]
 
 
-async def knowledge_agents(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
+async def knowledge_agents(
+    s: AsyncSession, item_id: str, viewer: Principal | None = None
+) -> list[dict[str, str]]:
     """Agenci używający źródła wiedzy: wprost (``via=direct``) albo przez wybrany skill (``via=skill``)."""
-    skills = {k["id"]: k["name"] for k in await knowledge_skills(s, item_id)}
+    skills = {k["id"]: k["name"] for k in await knowledge_skills(s, item_id, viewer)}
     out: list[dict[str, str]] = []
     for a in await s.scalars(select(Agent).order_by(func.lower(Agent.name))):
+        if not _seen(viewer, a):
+            continue
         for sid in a.spec.get("skills") or []:
             if sid in skills:
                 out.append({"id": a.id, "name": a.name, "via": "skill", "skill_name": skills[sid]})

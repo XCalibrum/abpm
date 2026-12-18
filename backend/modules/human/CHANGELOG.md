@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.13.0 — 2026-12-18
+- Zadanie z osobami albo grupami wskazanymi w kroku rozstrzygają tylko one i administrator (`can_decide`, `get_to_decide`). Pozostali z dostępem do procesu je widzą, `GET /api/tasks` i `GET /api/tasks/{id}` zwracają `can_decide`. Szkic, propozycje asystenta i odpowiedź dostają 403.
+
 ## Przydział zadań — 2026-12-15
 - `assignees` zadania (osoby i grupy użytkowników, `only`), widoczność przez dostęp do procesu (`RUN_ACCESS`); migracja `0082`.
 

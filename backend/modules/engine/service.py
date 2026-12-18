@@ -37,6 +37,7 @@ from modules import (
     audit,
     forms,
     human,
+    identity,
     objects,
     processes,
     services,
@@ -1209,6 +1210,23 @@ class Engine:
             await s.commit()
             return False
 
+    @staticmethod
+    async def _check_usable(s: AsyncSession, run: ProcessRun, row: Any, kind: str) -> None:
+        """Krok działa uprawnieniami właściciela procesu: agent i usługa muszą być nadal dla niego widoczne
+        (przy zapisie procesu sprawdza to moduł procesów, tu przypadek zmiany widoczności po zapisie)."""
+        process = await s.get(Process, run.process_id) if run.process_id else None
+        owner_id = process.owner_id if process is not None else run.owner_id
+        if row.owner_id == owner_id or row.visibility == "public":
+            return
+        user = await s.get(identity.User, owner_id)
+        if user is None or not access.can_view(
+            await identity.principal_for(s, user), row.owner_id, row.visibility, row.id
+        ):
+            raise DomainError(
+                "engine.private",
+                f"{kind} jest prywatny dla innej osoby. Wybierz w procesie inny albo poproś o udostępnienie.",
+            )
+
     async def _call_agent(
         self,
         run_id: str,
@@ -1223,6 +1241,10 @@ class Engine:
     ) -> tuple[AgentRun | None, str]:
         """Uruchamia agenta i czeka na koniec; zwraca uruchomienie i komunikat błędu (pusty = sukces)."""
         try:
+            async with self.sessionmaker() as s:
+                run = await s.get(ProcessRun, run_id)
+                if run is not None:
+                    await self._check_usable(s, run, await agents.get(s, agent_id), "Agent")
             started = await self.runs.start(
                 agent_id=agent_id,
                 prompt=prompt,
@@ -1318,6 +1340,7 @@ class Engine:
                 if self.gateway is None or not step.service_id or not step.service_operation:
                     raise DomainError("engine.service", "Krok nie ma wybranej usługi i operacji.")
                 svc = await services.get(s, step.service_id)
+                await self._check_usable(s, run, svc, "Usługa")
                 op = services.operations_of(svc).get(step.service_operation)
                 if op is None:
                     raise DomainError(

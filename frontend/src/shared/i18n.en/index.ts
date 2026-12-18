@@ -2127,6 +2127,7 @@ export const EN: Record<string, string> = {
   "task.next": "Next",
   "task.accept_data": "Accept",
   "task.reject_data": "Reject",
+  "task.assignees_only": "This task is decided by the people named in the process step.",
   "task.reject_notes": "Why are you rejecting the data?",
   "process.kind.subprocess": "Run process",
   "process.kind.object_save": "Save to object",

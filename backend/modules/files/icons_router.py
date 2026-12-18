@@ -80,6 +80,7 @@ async def put_icon(
     user: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any] | None:
+    await icons.ensure_can_edit(s, user, kind, element_id)
     icon_data = await icon.read(icons.MAX_ICON_BYTES + 1)
     source_data = await source.read(icons.MAX_SOURCE_BYTES + 1) if source else b""
     await icons.save_icon(
@@ -99,9 +100,10 @@ async def put_icon(
 async def delete_icon(
     kind: str,
     element_id: str,
-    _: Principal = Depends(current_user),
+    user: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
+    await icons.ensure_can_edit(s, user, kind, element_id)
     await icons.delete_icon(s, kind, element_id)
     await s.commit()
     return Response(status_code=204)

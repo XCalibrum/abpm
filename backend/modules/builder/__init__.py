@@ -2,6 +2,7 @@
 """A21 — Budowniczy XBPM: narzędzia MCP tworzące zasoby z opisu agenta. Publiczne API modułu."""
 
 from modules.builder.guide_prompt import GUIDE_PROMPT, guide_prompt_for
+from modules.builder.icons import ICON_PERMS
 from modules.builder.models import BuilderSessionItem
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.service import builtins, is_guide, tools_for
@@ -9,6 +10,7 @@ from modules.builder.session import conversation_for_run, items_of
 
 __all__ = [
     "GUIDE_PROMPT",
+    "ICON_PERMS",
     "SCHEMA_KINDS",
     "BuilderSessionItem",
     "builtins",

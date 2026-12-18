@@ -1,5 +1,8 @@
 # CHANGELOG — A26 repair
 
+## 0.5.0 — 2026-12-18
+- `GET /api/repair/cases` i `GET /api/repair/cases/{id}`: sprawy tylko procesów, które oglądający widzi (administrator wszystkie).
+
 ## 0.4.1 — 2026-12-02
 - Po odrzuceniu zadania „Wznów proces” poprawka procesu dla startu zdarzenia nadal oferuje „Uruchom” (obok „Zastosuj”). Analiza AI jest widoczna na zatoce jako „Asystent napraw”.
 

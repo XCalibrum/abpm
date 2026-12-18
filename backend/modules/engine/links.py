@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import NotFound
 from modules import mcp_gateway, objects
 from modules.engine.models import ProcessRun, RunRecord
-from modules.processes import ProcessSpec
+from modules.identity import Principal, access
+from modules.processes import Process, ProcessSpec
 
 TOOL = "record_runs"
 MAX_ITEMS = 50
@@ -70,16 +71,27 @@ async def link(
 
 
 async def for_record(
-    s: AsyncSession, object_id: str, record_id: str, *, limit: int = MAX_ITEMS
+    s: AsyncSession,
+    object_id: str,
+    record_id: str,
+    *,
+    limit: int = MAX_ITEMS,
+    viewer: Principal | None = None,
 ) -> list[dict[str, Any]]:
-    """Procesy powiązane z rekordem, najnowsze pierwsze. Stan przebiegu jest bieżący, ``snapshot`` z chwili powiązania."""
+    """Procesy powiązane z rekordem, najnowsze pierwsze. Stan przebiegu jest bieżący, ``snapshot`` z chwili powiązania.
+    Z ``viewer`` tylko przebiegi własne i procesów, które ta osoba widzi (jak lista przebiegów)."""
+    stmt = (
+        select(RunRecord, ProcessRun)
+        .join(ProcessRun, ProcessRun.id == RunRecord.run_id)
+        .where(RunRecord.object_id == object_id, RunRecord.record_id == record_id)
+    )
+    if viewer is not None and (visible := access.visible_clause(Process, viewer)) is not None:
+        stmt = stmt.outerjoin(Process, Process.id == ProcessRun.process_id).where(
+            or_(ProcessRun.owner_id == viewer.user_id, and_(Process.id.is_not(None), visible))
+        )
     rows = (
         await s.execute(
-            select(RunRecord, ProcessRun)
-            .join(ProcessRun, ProcessRun.id == RunRecord.run_id)
-            .where(RunRecord.object_id == object_id, RunRecord.record_id == record_id)
-            .order_by(RunRecord.created_at.desc())
-            .limit(max(1, min(limit, MAX_ITEMS)))
+            stmt.order_by(RunRecord.created_at.desc()).limit(max(1, min(limit, MAX_ITEMS)))
         )
     ).all()
     out: list[dict[str, Any]] = []

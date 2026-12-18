@@ -40,7 +40,14 @@ async def list_tasks(
     )
     names = await service.run_names(s, [t.run_id for t in tasks])
     return {
-        "items": [{**service.to_dict(t), "process_name": names.get(t.run_id, "")} for t in tasks]
+        "items": [
+            {
+                **service.to_dict(t),
+                "process_name": names.get(t.run_id, ""),
+                "can_decide": service.can_decide(t, p),
+            }
+            for t in tasks
+        ]
     }
 
 
@@ -101,7 +108,8 @@ async def read_result(
 async def get_task(
     task_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return service.to_dict(await service.get(s, task_id, p))
+    task = await service.get(s, task_id, p)
+    return {**service.to_dict(task), "can_decide": service.can_decide(task, p)}
 
 
 class DraftIn(BaseModel):
@@ -117,7 +125,7 @@ async def save_draft(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Tylko zmienione pola: szkic widzi asystent, a człowiek nie traci pracy po odświeżeniu."""
-    task = await service.get(s, task_id, p)
+    task = await service.get_to_decide(s, task_id, p)
     await draft.save(s, task, body.values, body.records)
     return service.to_dict(task)
 
@@ -135,7 +143,7 @@ async def decide_proposal(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Zgoda albo odmowa na zmianę zaproponowaną przez asystenta. Tylko człowiek."""
-    task = await service.get(s, task_id, p)
+    task = await service.get_to_decide(s, task_id, p)
     await draft.decide(s, task, proposal_id, body.accept)
     audit.record(
         s,

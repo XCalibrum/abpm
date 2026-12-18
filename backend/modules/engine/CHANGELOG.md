@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.45.0 — 2026-12-18
+- Kroki agenta i usługi przy wykonaniu sprawdzają, czy właściciel procesu nadal widzi agenta i usługę (zmiana widoczności po zapisie procesu). `GET /api/process-runs/by-record`: tylko przebiegi własne i procesów, które oglądający widzi.
+
 ## 0.44.0 — 2026-12-15
 - Krok `service_call` („Wywołaj usługę”): silnik wywołuje operację usługi (A07) bez agenta, argumenty ze źródeł kroku (`call_params`), odpowiedź w `tool:` i `data:`. Status poza 2xx i błąd połączenia idą ścieżką błędu. Przykładowa odpowiedź operacji w podglądzie kroku (`step-samples`).
 

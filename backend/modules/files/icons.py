@@ -10,13 +10,20 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Issue, NotFound, ValidationFailed
+from app.core.errors import Forbidden, Issue, NotFound, ValidationFailed
 from modules.files.models import ElementIcon, StoredFile
+from modules.identity import Principal, access
+
+#: kto zmienia ikonę elementu: strażnik zna rodzaje elementów i ich właścicieli, więc dopisuje go ``app.wiring``
+#: (moduł plików nie zależy od modułów elementów). Zgłasza 404 albo 403, gdy osoba nie może edytować elementu.
+IconGuard = Callable[[AsyncSession, Principal, str, str], Awaitable[None]]
+GUARDS: list[IconGuard] = []
 
 #: gotowa ikona (np. 128x128 WebP ma kilka KB), ikona z narzędzia bez edytora może być większa
 MAX_ICON_BYTES = 256 * 1024
@@ -48,6 +55,17 @@ def _fail(code: str, message: str, path: str) -> ValidationFailed:
 def check_target(kind: str, element_id: str) -> None:
     if not _KIND.fullmatch(kind) or not _ELEMENT_ID.fullmatch(element_id):
         raise NotFound("ikona", f"{kind}/{element_id}")
+
+
+async def ensure_can_edit(s: AsyncSession, actor: Principal, kind: str, element_id: str) -> None:
+    """Ikonę zmienia ten, kto może edytować element. Bez strażnika tylko administrator."""
+    check_target(kind, element_id)
+    if not GUARDS:
+        if not access.is_admin(actor):
+            raise Forbidden()
+        return
+    for guard in GUARDS:
+        await guard(s, actor, kind, element_id)
 
 
 def _image(data: bytes, limit: int, path: str) -> str:

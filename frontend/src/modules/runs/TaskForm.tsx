@@ -19,7 +19,19 @@ import type { CompleteBody, HumanTask } from "./runsApi";
  * albo zadanie manualne (formularz). Po sukcesie woła `onDone` — widok odświeża się i pokazuje dalszy ciąg.
  */
 export function TaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
+  if (task.can_decide === false) return <WatchOnly task={task} />;
   return isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />;
+}
+
+/** Zadanie z osobami wskazanymi w kroku oglądane przez kogoś spoza nich: treść bez formularza decyzji. */
+function WatchOnly({ task }: { task: HumanTask }) {
+  const t = useT();
+  return (
+    <div className="space-y-3">
+      {task.body && <Markdown text={task.body} />}
+      <p className="text-sm text-muted">{t("task.assignees_only")}</p>
+    </div>
+  );
 }
 
 function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {

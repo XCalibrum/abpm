@@ -37,19 +37,19 @@ async def list_agents(
     found = await service.list_agents(s, p, scope=scope, folder_id=folder_id, tag=tag, q=q)
     counts = await service.counts(s)
     kc = await service.capability_counts(s, found)
-    usage = await service.sub_agent_usage(s)
+    usage = await service.sub_agent_usage(s, p)
     return {"items": [service.summary(a, counts, kc, usage) for a in found]}
 
 
 @router.get("/agents/mcp-servers/{server_id}/usage")
 async def mcp_server_usage(
-    server_id: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    server_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    agents = await library.mcp_server_usage(s, server_id)
+    agents = await library.mcp_server_usage(s, server_id, p)
     return {
         "used_by": [a["name"] for a in agents],
         "used_by_agents": agents,
-        "used_by_skills": await library.mcp_server_skills(s, server_id),
+        "used_by_skills": await library.mcp_server_skills(s, server_id, p),
     }
 
 
@@ -73,14 +73,14 @@ async def create_agent(
 ) -> dict[str, Any]:
     agent = await service.create(s, p, body)
     await s.commit()
-    return await service.detail(s, agent)
+    return await service.detail(s, agent, p)
 
 
 @router.get("/agents/{agent_id}")
 async def get_agent(
     agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return await service.detail(s, await service.get_for(s, p, agent_id))
+    return await service.detail(s, await service.get_for(s, p, agent_id), p)
 
 
 @router.put("/agents/{agent_id}")
@@ -93,7 +93,7 @@ async def update_agent(
     await service.get_for(s, p, agent_id, edit=True)
     agent = await service.update(s, p, agent_id, body)
     await s.commit()
-    return await service.detail(s, agent)
+    return await service.detail(s, agent, p)
 
 
 @router.delete("/agents/{agent_id}", status_code=204)
@@ -114,7 +114,7 @@ async def duplicate_agent(
     )  # kopię może zrobić każdy, kto agenta widzi (nowy właściciel, prywatna)
     agent = await service.duplicate(s, p, agent_id)
     await s.commit()
-    return await service.detail(s, agent)
+    return await service.detail(s, agent, p)
 
 
 class MetaIn(BaseModel):
@@ -142,7 +142,7 @@ async def agent_meta(
         tags=body.tags,
     )
     await s.commit()
-    return await service.detail(s, agent)
+    return await service.detail(s, agent, p)
 
 
 class ChildIn(BaseModel):
@@ -164,7 +164,7 @@ async def create_child(
     """Child agent: dziedziczy konfigurację tego agenta, nadpisuje tylko podane pola."""
     child = await service.create_child(s, p, agent_id, body.name.strip(), body.overrides)
     await s.commit()
-    return await service.detail(s, child)
+    return await service.detail(s, child, p)
 
 
 @router.get("/agents/{agent_id}/children")
@@ -201,7 +201,7 @@ async def set_parent(
     """Zmiana parenta (``null`` — odłączenie: agent staje się pełnym, niezależnym)."""
     agent = await service.set_parent(s, p, agent_id, body.parent_id)
     await s.commit()
-    return await service.detail(s, agent)
+    return await service.detail(s, agent, p)
 
 
 @router.get("/agents/{agent_id}/versions")
@@ -264,7 +264,7 @@ async def list_skills(
         ids=_ids(ids),
     )
     index = await library.tool_index(s)
-    return {"items": [await library.skill_out(s, k, index) for k in rows], "total": total}
+    return {"items": [await library.skill_out(s, k, index, p) for k in rows], "total": total}
 
 
 @router.post("/skills", status_code=201)
@@ -273,7 +273,7 @@ async def create_skill(
 ) -> dict[str, Any]:
     skill = await library.create_skill(s, p, body)
     await s.commit()
-    return await library.skill_out(s, skill, await library.tool_index(s))
+    return await library.skill_out(s, skill, await library.tool_index(s), p)
 
 
 @router.get("/skills/{skill_id}")
@@ -281,7 +281,7 @@ async def get_skill(
     skill_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     skill = await library.skill_for(s, p, skill_id)
-    return await library.skill_out(s, skill, await library.tool_index(s))
+    return await library.skill_out(s, skill, await library.tool_index(s), p)
 
 
 @router.put("/skills/{skill_id}")
@@ -294,7 +294,7 @@ async def update_skill(
     await library.skill_for(s, p, skill_id, edit=True)
     skill = await library.update_skill(s, p, skill_id, body)
     await s.commit()
-    return await library.skill_out(s, skill, await library.tool_index(s))
+    return await library.skill_out(s, skill, await library.tool_index(s), p)
 
 
 @router.delete("/skills/{skill_id}/links/{field}/{item_id}", status_code=204)
@@ -347,7 +347,7 @@ async def list_knowledge(
         q=q,
         ids=_ids(ids),
     )
-    return {"items": [await library.knowledge_out(s, k) for k in rows], "total": total}
+    return {"items": [await library.knowledge_out(s, k, p) for k in rows], "total": total}
 
 
 @router.post("/knowledge", status_code=201)
@@ -356,14 +356,14 @@ async def create_knowledge(
 ) -> dict[str, Any]:
     item = await library.create_knowledge(s, p, body)
     await s.commit()
-    return await library.knowledge_out(s, item)
+    return await library.knowledge_out(s, item, p)
 
 
 @router.get("/knowledge/{item_id}")
 async def get_knowledge(
     item_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return await library.knowledge_out(s, await library.knowledge_for(s, p, item_id))
+    return await library.knowledge_out(s, await library.knowledge_for(s, p, item_id), p)
 
 
 @router.put("/knowledge/{item_id}")
@@ -376,7 +376,7 @@ async def update_knowledge(
     await library.knowledge_for(s, p, item_id, edit=True)
     item = await library.update_knowledge(s, p, item_id, body)
     await s.commit()
-    return await library.knowledge_out(s, item)
+    return await library.knowledge_out(s, item, p)
 
 
 @router.delete("/knowledge/{item_id}", status_code=204)
@@ -406,7 +406,7 @@ async def skill_meta(
         tags=body.tags,
     )
     await s.commit()
-    return await library.skill_out(s, skill, await library.tool_index(s))
+    return await library.skill_out(s, skill, await library.tool_index(s), p)
 
 
 @router.patch("/knowledge/{item_id}/meta")
@@ -427,4 +427,4 @@ async def knowledge_meta(
         tags=body.tags,
     )
     await s.commit()
-    return await library.knowledge_out(s, item)
+    return await library.knowledge_out(s, item, p)

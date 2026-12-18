@@ -144,6 +144,8 @@ export interface HumanTask {
   created_at: string;
   /** nazwa procesu (tylko lista zadań), pusta dla zadania bez przebiegu */
   process_name?: string;
+  /** false: zadanie rozstrzygają osoby wskazane w kroku, ta osoba tylko je widzi */
+  can_decide?: boolean;
 }
 
 export interface RunDetail extends RunSummary {

@@ -14,7 +14,7 @@ from sqlalchemy import String, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError, Issue, NotFound
+from app.core.errors import Conflict, DomainError, Forbidden, Issue, NotFound
 from app.core.redaction import redact
 from modules import audit
 from modules.forms import Form, validate_values
@@ -135,6 +135,23 @@ async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) ->
     return task
 
 
+def can_decide(task: HumanTask, actor: Principal) -> bool:
+    """Rozstrzyga administrator i wskazani w zadaniu. Gdy krok nikogo nie wskazał, każdy, kto widzi zadanie.
+    Pozostali z dostępem do procesu widzą zadanie, ale go nie zatwierdzają."""
+    if task.kind in REPAIR_KINDS or access.is_admin(actor) or is_assignee(task, actor):
+        return True
+    given = task.assignees or {}
+    return not (given.get("user_ids") or given.get("group_ids"))
+
+
+async def get_to_decide(s: AsyncSession, task_id: str, actor: Principal) -> HumanTask:
+    """Zadanie do pracy (szkic, propozycje, odpowiedź): widoczne i rozstrzygane przez tę osobę."""
+    task = await get(s, task_id, actor)
+    if not can_decide(task, actor):
+        raise Forbidden("To zadanie rozstrzygają osoby wskazane w kroku procesu.")
+    return task
+
+
 async def file_reader(s: AsyncSession, viewer: Principal, file_id: str) -> bool:
     """Plik z formularza zadania (np. pole „Plik” rekordu do sprawdzenia) pobiera ten, kto widzi zadanie."""
     pattern = f"%{file_id}%"
@@ -219,7 +236,7 @@ async def complete(
     values: dict[str, Any] | None = None,
 ) -> HumanTask:
     """Zapisuje odpowiedź (bez commita — robi to wołający, potem wywołuje nasłuchiwaczy)."""
-    task = await get(s, task_id, actor)
+    task = await get_to_decide(s, task_id, actor)
     if task.status != "open":
         raise Conflict("human.closed", "To zadanie zostało już zamknięte.")
     text = text.strip()

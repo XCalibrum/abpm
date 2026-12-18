@@ -22,7 +22,7 @@ from app.core.errors import DomainError, NotFound
 from modules import anonymizer, audit, engine, human, processes, settings
 from modules.engine import Engine, ProcessRun
 from modules.forms import Form, FormField, FormSection
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, access
 from modules.repair import analysis, patch
 from modules.repair.models import OPEN_STATUSES, RepairCase
 from modules.runtime import AgentRun, RunManager
@@ -1045,10 +1045,19 @@ class Repair:
 
     # ------------------------------------------------------------------ odczyt
 
-    async def get(self, s: AsyncSession, case_id: str) -> RepairCase:
+    async def get(
+        self, s: AsyncSession, case_id: str, viewer: Principal | None = None
+    ) -> RepairCase:
+        """Sprawę widzi ten, kto widzi jej proces (dane zdarzeń i błędy pochodzą z przebiegów procesu)."""
         case = await s.get(RepairCase, case_id)
         if case is None:
             raise NotFound("sprawa naprawy", case_id)
+        if viewer is not None and not access.is_admin(viewer):
+            process = await s.get(processes.Process, case.process_id) if case.process_id else None
+            if process is None or not access.can_view(
+                viewer, process.owner_id, process.visibility, process.id
+            ):
+                raise NotFound("sprawa naprawy", case_id)
         return case
 
     async def list(
@@ -1067,6 +1076,11 @@ class Repair:
             stmt = stmt.where(RepairCase.run_id.is_(None))
         if open_only:
             stmt = stmt.where(RepairCase.status.in_(OPEN_STATUSES))
+        visible = access.visible_clause(processes.Process, viewer) if viewer is not None else None
+        if visible is not None:
+            stmt = stmt.where(
+                RepairCase.process_id.in_(select(processes.Process.id).where(visible))
+            )
         return list(await s.scalars(stmt))
 
 

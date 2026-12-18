@@ -264,7 +264,7 @@ export function SkillFormPage() {
             addLabel={t("skill.commands.add")}
           />}
         </Card>
-        <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />
+        {(can("object.manage") || draft.abpm_data?.enabled) && <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />}
         <Card title={t("skill.xbpm.dev")} icon={Hammer} collapseKey="skill.builder" info={t("agent.builder.warning")} className="bg-bg">
           {isGuideMode(scopes) &&<p className="text-xs text-muted">{t("agent.builder.guide")}</p>}
           <ToggleList

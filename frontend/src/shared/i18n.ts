@@ -2176,6 +2176,7 @@ const PL: Record<string, string> = {
   "task.next": "Dalej",
   "task.accept_data": "Akceptuję",
   "task.reject_data": "Odrzucam",
+  "task.assignees_only": "To zadanie rozstrzygają osoby wskazane w kroku procesu.",
   "task.reject_notes": "Dlaczego odrzucasz dane?",
   "process.kind.subprocess": "Uruchom proces",
   "process.kind.object_save": "Zapisz do obiektu",

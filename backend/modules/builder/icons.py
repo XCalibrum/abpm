@@ -53,6 +53,7 @@ def icon_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gateway.Bui
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, ICON_PERMS[kind])
             await session.require_owned(s, grant, kind, item_id, link)
+            await files.icons.ensure_can_edit(s, actor, kind, item_id)
             await ensure_quota(s, grant)
             if fid:
                 try:

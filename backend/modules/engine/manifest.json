@@ -1,7 +1,7 @@
 {
   "id": "A15",
   "name": "engine",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "status": "DONE",
   "source": "adaptacja: xbpm engine (tokeny→jeden krok bieżący, stan w bazie, wznowienie po zdarzeniu, ścieżka błędu) — bez lease/kolejki arq/bramek AND; agent jako wykonawca kroku (A09)",
   "provides": [

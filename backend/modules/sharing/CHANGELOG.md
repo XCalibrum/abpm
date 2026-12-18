@@ -1,6 +1,7 @@
 # CHANGELOG: sharing
 
 ## Niewydane
+- `ensure_edit` (404 albo 403) do sprawdzeń przed zmianą dodatków elementu, np. ikony.
 - `GET /sharing/access/{rodzaj}?user_id=…` (uprawnienie do zarządzania użytkownikami): elementy jednego rodzaju, do których ma dostęp użytkownik, z powodem (właściciel, wprost, grupa z nazwami, opcjonalnie publiczny), z szukaniem i stronami.
 
 ## 0.1.0 — 2026-12-15

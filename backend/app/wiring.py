@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app import command_tools, graphics, mail_tools
+from app import command_tools, graphics, icon_access, mail_tools
 from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
@@ -155,6 +155,7 @@ def build_container(settings: Settings) -> Container:
     human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
     # plik z formularza zadania pobiera ten, kto widzi zadanie
     files.READERS[:] = [human.file_reader]
+    files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     return Container(
         settings=settings,

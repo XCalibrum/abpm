@@ -369,7 +369,8 @@ async def delete(s: AsyncSession, actor: Principal, agent_id: str) -> None:
         )
     users = (await sub_agent_usage(s)).get(agent.id, [])
     if users:
-        names = ", ".join(u["name"] for u in users[:3])
+        seen = (await sub_agent_usage(s, actor)).get(agent.id, [])
+        names = ", ".join(u["name"] for u in seen[:3]) or "prywatni agenci innych osób"
         raise Conflict(
             "agents.used_as_sub_agent",
             f"Agent jest sub-agentem innych agentów ({names}). Odepnij go najpierw.",
@@ -378,13 +379,20 @@ async def delete(s: AsyncSession, actor: Principal, agent_id: str) -> None:
     _audit(s, actor, "agent.delete", agent)
 
 
-async def sub_agent_usage(s: AsyncSession) -> dict[str, list[dict[str, str]]]:
-    """Agent → lista agentów, którzy mają go jako sub-agenta (``{"id", "name"}``)."""
+async def sub_agent_usage(
+    s: AsyncSession, viewer: Principal | None = None
+) -> dict[str, list[dict[str, str]]]:
+    """Agent → lista agentów, którzy mają go jako sub-agenta (``{"id", "name"}``). Z ``viewer`` bez cudzych
+    prywatnych agentów (ich nazwy nie wychodzą poza właściciela)."""
     rows = await s.execute(
-        select(Agent.id, Agent.name, Agent.spec).order_by(func.lower(Agent.name))
+        select(Agent.id, Agent.name, Agent.spec, Agent.owner_id, Agent.visibility).order_by(
+            func.lower(Agent.name)
+        )
     )
     out: dict[str, list[dict[str, str]]] = {}
-    for agent_id, name, spec in rows:
+    for agent_id, name, spec, owner_id, visibility in rows:
+        if viewer is not None and not access.can_view(viewer, owner_id, visibility, agent_id):
+            continue
         for ref in spec.get("sub_agents") or []:
             out.setdefault(ref["agent_id"], []).append({"id": agent_id, "name": name})
     return out
@@ -481,7 +489,7 @@ async def _inheritance(s: AsyncSession, agent: Agent) -> dict[str, Any]:
     }
 
 
-async def detail(s: AsyncSession, agent: Agent) -> dict[str, Any]:
+async def detail(s: AsyncSession, agent: Agent, viewer: Principal | None = None) -> dict[str, Any]:
     """Pełna konfiguracja + to, co agent dostaje przez skille (narzędzia, serwery MCP, wiedza)."""
     spec = AgentSpec.model_validate(agent.spec)
     index = await library.tool_index(s)
@@ -509,7 +517,10 @@ async def detail(s: AsyncSession, agent: Agent) -> dict[str, Any]:
     ]
     return {
         **summary(
-            agent, await counts(s), await capability_counts(s, [agent]), await sub_agent_usage(s)
+            agent,
+            await counts(s),
+            await capability_counts(s, [agent]),
+            await sub_agent_usage(s, viewer),
         ),
         **await shared.audit_of(s, agent),
         **await _inheritance(s, agent),

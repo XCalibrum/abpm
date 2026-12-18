@@ -79,6 +79,12 @@
       "en": "Chat attach-file and select-record icons moved below the prompt input"
     },
     {
+      "commits": 130,
+      "date": "2026-12-15",
+      "pl": "Grupy użytkowników: przydział zadań człowieka osobom i grupom, udostępnianie zasobów grupom, przewodnik z krokami dotyczącymi rekordów.",
+      "en": "User groups: human tasks assigned to people and groups, sharing resources with groups, guides with steps about records."
+    },
+    {
       "commits": 140,
       "date": "2026-12-15",
       "pl": "Komentarze do elementów: backend (API, eksport i paczki z komentarzami)",
@@ -95,6 +101,12 @@
       "date": "2026-12-17",
       "pl": "API formularza można wołać ze skryptu na własnej stronie, paczka i instalator prostsze dla osób nietechnicznych, status zdarzeń czekających na naprawę, widok przerwy technicznej",
       "en": "The form API can be called from a script on your own page, a simpler installer for non-technical users, a waiting-for-repair event status, a maintenance view"
+    },
+    {
+      "commits": 170,
+      "date": "2026-12-17",
+      "pl": "Dwie paczki instalacyjne (zwykła i offline z OpenHands), README po angielsku, przełącznik języka PL/EN w menu użytkownika.",
+      "en": "Two install packages (regular and offline with OpenHands), README in English, PL/EN language switch in the user menu."
     },
     {
       "commits": 180,

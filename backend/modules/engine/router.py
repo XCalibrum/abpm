@@ -64,11 +64,11 @@ async def runs_by_record(
     object_id: str,
     record_id: str,
     limit: int = 50,
-    _: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Lista powiązana rekordu: procesy uruchomione z jego kontekstem (stan przebiegu i migawka rekordu z chwili startu)."""
-    return {"items": await links.for_record(s, object_id, record_id, limit=limit)}
+    return {"items": await links.for_record(s, object_id, record_id, limit=limit, viewer=p)}
 
 
 @router.get("/step-samples")

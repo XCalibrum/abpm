@@ -18,7 +18,8 @@ A05 (`/api/settings`, `/api/settings/claude-cli`).
 2. Limity uruchomień i ścieżka CLI tylko w widoku zaawansowanym.
 3. Pola liczbowe zapisują się po wyjściu z pola / Enter; błąd walidacji z serwera przy polu.
 4. Niegotowe CLI: `role="alert"` z poleceniem z backendu (np. `claude login`).
-5. Zakładka „Integracje” (`settings.manage`): globalne przełączniki integracji aplikacji (`external_api.channels.*`) — wyłączona integracja chowa kanał w edytorze procesu.
+5. Zakładka „Integracje” (`settings.manage`): trzy oddzielne karty integracji (`external_api.channels.*`) — pulpit,
+   poczta, Salesforce — każda z jednym przełącznikiem i jednym zdaniem o tym, co daje; wyłączona integracja chowa kanał w edytorze procesu.
 
 ## (d) Granice — czego moduł NIE robi
 - Bez opisów sekcji; bez logowania CLI z przeglądarki.
@@ -27,7 +28,7 @@ A05 (`/api/settings`, `/api/settings/claude-cli`).
 - [x] motyw i widok zaawansowany działają z Ustawień; widok zaawansowany zapamiętany
 - [x] zmiana modelu = PUT; błąd walidacji przy polu
 - [x] stan CLI: gotowe z wersją / niezalogowane z instrukcją; „Sprawdź” odpytuje ponownie
-- [x] Integracje: przełącznik kanału = PUT; wyłączony kanał znika z edytora procesu
+- [x] Integracje: trzy oddzielne karty (pulpit, poczta, Salesforce); przełącznik = PUT; wyłączony kanał znika z edytora procesu
 - Komenda: `cd frontend && npx vitest run src/modules/settings`
 
 ## (f) Referencje

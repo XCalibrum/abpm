@@ -1559,6 +1559,7 @@ const PL: Record<string, string> = {
   "settings.tab.processes": "Procesy / Przebiegi",
   "settings.tab.integrations": "Integracje",
   "settings.integrations.info": "Wyłączenie integracji chowa wybór kanału w edytorze procesu, a aplikacja nie widzi procesów tego kanału.",
+  "settings.integration.toggle": "Włącz: {name}",
   "model.search": "Szukaj modelu",
   "model.choose": "Wybierz",
   "model.refresh": "Odśwież listę modeli",

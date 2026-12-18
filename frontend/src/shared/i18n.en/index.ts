@@ -1543,6 +1543,7 @@ export const EN: Record<string, string> = {
   "settings.tab.processes": "Processes / Runs",
   "settings.tab.integrations": "Integrations",
   "settings.integrations.info": "A disabled integration hides the channel choice in the process editor, and the app sees no processes for that channel.",
+  "settings.integration.toggle": "Enable: {name}",
   "model.search": "Search models",
   "model.choose": "Choose",
   "model.refresh": "Refresh model list",

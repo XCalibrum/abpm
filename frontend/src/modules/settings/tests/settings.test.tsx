@@ -167,14 +167,17 @@ describe("Ustawienia", () => {
     expect(screen.queryByRole("region", { name: "Wygląd" })).not.toBeInTheDocument();
   });
 
-  it("Integracje: przełącznik kanału aplikacji zewnętrznej zapisuje ustawienie", async () => {
+  it("Integracje: każda integracja ma własną kartę, a przełącznik zapisuje ustawienie", async () => {
     const calls = api({
       "PUT /settings/external_api.channels.desktop": (body) => ({ json: { key: "external_api.channels.desktop", kind: "bool", value: (body as { value: boolean }).value, default: true, advanced: false } }),
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=integrations" });
-    const card = await screen.findByRole("region", { name: "Integracje" });
-    const toggle = within(card).getByRole("switch", { name: "Ośmiornica na pulpicie" });
+    const desktop = await screen.findByRole("region", { name: "Ośmiornica na pulpicie" });
+    expect(screen.getByRole("region", { name: "Poczta (Outlook, Gmail)" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Salesforce" })).toBeInTheDocument();
+    expect(within(desktop).queryByRole("region")).not.toBeInTheDocument(); // jedna karta = jedna integracja
+    const toggle = within(desktop).getByRole("switch", { name: "Włącz: Ośmiornica na pulpicie" });
     expect(toggle).toBeChecked();
     await user.click(toggle);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ value: false }));

@@ -4,6 +4,7 @@ import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { LAYER_TOP } from "@/modules/design_system/modalLayer";
 import { cn } from "@/shared/cn";
 import { hasKey, useT } from "@/shared/i18n";
+import { useLook } from "@/shared/look";
 import { dismissSaveStatus, useSaveStatus } from "@/shared/saveStatus";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
@@ -20,6 +21,7 @@ const nextHue = () => (lastHue = (lastHue + 137 + Math.floor(Math.random() * 20)
 
 export function SaveOctopus({ lifted }: { lifted: boolean }) {
   const t = useT();
+  const neuro = useLook() === "neuro";
   const live = useSaveStatus();
   // ostatni widoczny stan zostaje na czas odpływania, potem ośmiornica znika z drzewa
   const [shown, setShown] = useState(live);
@@ -53,7 +55,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
       style={{ zIndex: LAYER_TOP }}
       className={cn("fixed left-2 flex max-w-[calc(100vw-1rem)] items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
-      <LoginOctopus mood={mood} hue={hue} className="pointer-events-none h-9 w-14 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
+      <LoginOctopus mood={mood} hue={hue} className={cn("pointer-events-none shrink-0 [&_.login-octo-clickable]:pointer-events-none", neuro ? "h-20 w-28" : "h-9 w-14")} />
       <div
         key={status.phase}
         className={cn(

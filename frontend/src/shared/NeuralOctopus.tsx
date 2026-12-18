@@ -278,6 +278,9 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
         seenBurst = cur.burst;
         for (let i = 0; i < 12; i++) pulses.push({ edge: Math.floor(Math.random() * edges.length), from: Math.random() < 0.5 ? 0 : 1, t: 0, speed: 1.6 + Math.random() });
       }
+      // przy małych rozmiarach (dymek zapisu) węzły i impulsy maleją razem z rysunkiem
+      const k = Math.max(0.3, Math.min(0.6, s / 250), s / 560);
+      const pulseR = Math.min(5, Math.max(1.6, s * 0.014));
       const px = (n: Node) => ox + n.x * s;
       const py = (n: Node) => oy + n.y * s;
       ctx.clearRect(0, 0, w, h);
@@ -314,18 +317,18 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
           }
           const x = px(from) + (px(to) - px(from)) * p.t;
           const y = py(from) + (py(to) - py(from)) * p.t;
-          const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(5, s * 0.014));
+          const g = ctx.createRadialGradient(x, y, 0, x, y, pulseR);
           g.addColorStop(0, `rgba(${accent},0.95)`);
           g.addColorStop(1, `rgba(${accent},0)`);
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(x, y, Math.max(5, s * 0.014), 0, Math.PI * 2);
+          ctx.arc(x, y, pulseR, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       for (const n of nodes) {
         n.glow = Math.max(0, n.glow - dt * 1.6);
-        const r = n.r * Math.max(0.6, s / 560) * (1 + n.glow * 0.8);
+        const r = n.r * k * (1 + n.glow * 0.8);
         ctx.fillStyle = `rgba(${accent},${(0.55 + n.glow * 0.45) * mult})`;
         ctx.beginPath();
         ctx.arc(px(n), py(n), r, 0, Math.PI * 2);
@@ -362,7 +365,7 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
       if (cur.accessory !== "none") {
         ctx.save();
         ctx.globalAlpha = mult;
-        drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, Math.max(0.6, s / 560));
+        drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, k);
         ctx.restore();
       }
       if (!calm) frame = requestAnimationFrame(draw);

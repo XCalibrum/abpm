@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
@@ -311,10 +311,10 @@ export function ResultPage() {
         ...(result?.process_name ? [{ label: result.process_name, to: `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` }] : []),
       ]}
       actions={
-        <button type="button" onClick={back} className="flex items-center gap-1.5 text-sm link">
+        <Button onClick={back}>
           <ArrowLeft size={14} aria-hidden />
           {result?.process_name ? t("results.all_of_process") : t("common.back")}
-        </button>
+        </Button>
       }
     >
       {error && <Alert>{error}</Alert>}
@@ -322,6 +322,7 @@ export function ResultPage() {
         const { values, reports } = splitReports(result.form as Form, result.values as Values);
         return (
           <>
+            <Card title={t("tasks.tab.results")}>
             <p className="text-xs text-muted">
               {result.process_name} · {formatTime(result.created_at)}
             </p>
@@ -336,8 +337,7 @@ export function ResultPage() {
                 ))}
               </dl>
             )}
-            <Card title={t("tasks.tab.results")}>
-              <FormFill form={result.form as Form} values={values} onChange={() => undefined} label={result.title} readOnly />
+            <FormFill form={result.form as Form} values={values} onChange={() => undefined} label={result.title} readOnly />
             </Card>
             <AdvancedOnly>
               {reports.length > 0 && <Reports reports={reports} />}

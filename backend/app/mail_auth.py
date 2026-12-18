@@ -26,7 +26,7 @@ class CredentialMailAuth:
     async def check(self, s: AsyncSession, p: identity.Principal, credential_id: str) -> None:
         """Wybór poświadczenia to wysłanie jego sekretu na serwer poczty, stąd dodatkowe uprawnienie."""
         p.require(identity.Permission.CREDENTIAL_MANAGE)
-        await identity.access.ensure_usable(
+        await identity.access.ensure_bindable(
             s, p, credentials.Credential, [credential_id], "credential_id"
         )
         cred = await credentials.get(s, credential_id)

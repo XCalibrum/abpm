@@ -93,7 +93,10 @@ async def test_cannot_point_at_someone_elses_private_credential(client, users):
     await client.patch(
         f"/api/credentials/{cred['id']}/meta", headers=ola, json={"visibility": "public"}
     )
-    assert (await client.post("/api/services", headers=jan, json=body)).status_code == 201
+    # widoczne cudze poświadczenie nadal nie trafi pod adres wybrany przez Jana (audyt pkt 22)
+    public = await client.post("/api/services", headers=jan, json=body)
+    assert public.status_code == 422 and "access.credential_owner" in public.text
+    assert (await client.post("/api/services", headers=ola, json=body)).status_code == 201
     # nazwy miejsc użycia widzi tylko właściciel
     seen = (await client.get(f"/api/credentials/{cred['id']}", headers=jan)).json()
     assert seen["used_by"] == []

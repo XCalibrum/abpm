@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFound
+from app.core.errors import Forbidden, NotFound
 from app.deps import db_session, get_container, page_params
 from modules.identity import (
     Permission,
@@ -331,8 +331,12 @@ async def call_operation(
     body: CallIn,
     request: Request,
     p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Próbne wywołanie operacji z UI (widok zaawansowany) — tak samo jak zrobi to agent."""
+    if not catalog.may_write(p, await catalog.get(s, svc_id), op_name):
+        raise Forbidden("Operację zapisującą wywołuje tylko właściciel usługi.")
+    await s.close()
     return await get_container(request).services.call(
         svc_id, op_name, body.args, actor_type="user", actor_id=p.user_id
     )

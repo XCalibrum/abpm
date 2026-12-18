@@ -20,7 +20,6 @@ from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
 from modules import files, forms, settings
-from modules.credentials import Credential
 from modules.identity import (
     Permission,
     Principal,
@@ -139,9 +138,7 @@ async def create_service(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    await access.ensure_usable(
-        s, p, Credential, service.credential_ids(body.config), "config.credential_id"
-    )
+    await service.check_credentials(s, p, body.config)
     svc, token = await service.create(
         s,
         p,
@@ -173,9 +170,7 @@ async def check_rabbitmq(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Test połączenia z formularza usługi RabbitMQ (adres, poświadczenie, kolejka i powiązanie)."""
-    await access.ensure_usable(
-        s, p, Credential, [body.config.get("credential_id")], "config.credential_id"
-    )
+    await service.check_credentials(s, p, body.config)
     await get_container(request).triggers.check_rabbit(body.config)
     return {"ok": True}
 
@@ -298,14 +293,7 @@ async def update_service(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     current = await service.get(s, service_id)
-    await access.ensure_usable(
-        s,
-        p,
-        Credential,
-        service.credential_ids(body.config),
-        "config.credential_id",
-        service.credential_ids(current.config),
-    )
+    await service.check_credentials(s, p, body.config, current.config)
     svc = await service.update_service(
         s,
         service_id,

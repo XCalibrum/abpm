@@ -447,7 +447,7 @@ async def create(
             "Wybrane poświadczenie nie istnieje.",
             [Issue("mcp.credential", "Wybierz poświadczenie z listy.", "credential_id")],
         )
-    await access.ensure_usable(s, actor, Credential, [credential_id], "credential_id")
+    await access.ensure_bindable(s, actor, Credential, [credential_id], "credential_id")
     server = McpServer(
         name=clean,
         transport=transport,
@@ -516,8 +516,14 @@ async def update(
             "Wybrane poświadczenie nie istnieje.",
             [Issue("mcp.credential", "Wybierz poświadczenie z listy.", "credential_id")],
         )
-    await access.ensure_usable(
-        s, actor, Credential, [credential_id], "credential_id", [server.credential_id]
+    same_place = server.transport == transport and (server.url or "") == (url or "").strip()
+    await access.ensure_bindable(
+        s,
+        actor,
+        Credential,
+        [credential_id],
+        "credential_id",
+        [server.credential_id] if same_place else [],
     )
     server.name = clean
     server.transport = transport

@@ -27,7 +27,7 @@ from modules import (
     services,
     triggers,
 )
-from modules.identity import Principal, access
+from modules.identity import Permission, Principal, access
 from modules.transfer import service
 from modules.transfer.models import TransferPackage
 
@@ -335,6 +335,7 @@ async def inspect(s: AsyncSession, actor: Principal, payload: dict[str, Any]) ->
                 "status": "exists" if exists else "new",
                 "allowed": actor.can(service.PERMISSIONS[e["kind"]]),
                 "comments": len(e["file"].get("comments") or []),
+                **_command_of(e),
             }
         )
         if exists:
@@ -353,6 +354,15 @@ async def inspect(s: AsyncSession, actor: Principal, payload: dict[str, Any]) ->
         "items": items,
         "missing": list(missing.values()),
     }
+
+
+def _command_of(entry: dict[str, Any]) -> dict[str, str]:
+    """Serwer MCP stdio uruchomi to polecenie na serwerze: podgląd pokazuje je przed importem w całości."""
+    file = entry["file"]
+    if entry["kind"] != "mcp" or file.get("transport") != "stdio":
+        return {}
+    args = file.get("args") if isinstance(file.get("args"), list) else []
+    return {"command": " ".join([str(file.get("command") or ""), *(str(a) for a in args)]).strip()}
 
 
 def _key_of(entry: dict[str, Any]) -> str:
@@ -394,7 +404,7 @@ async def import_package(
                     await objects.publish(s, actor, made["id"], "Import paczki")
                 elif kind == "page":
                     await pages.publish(s, actor, made["id"], "Import paczki")
-                elif kind == "process":
+                elif kind == "process" and actor.can(Permission.PROCESS_PUBLISH):
                     await processes.publish_process(s, actor, made["id"], "Import paczki")
         except DomainError as exc:  # jeden element nie zatrzymuje reszty
             results.append({**row, "status": "failed", "message": _why(exc)})

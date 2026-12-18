@@ -83,7 +83,7 @@ export function ImportPanel() {
           {!preview.items.some((i) => i.status === "new" && i.allowed) && <p className="mb-3 text-sm text-muted">{t("sharing.import.nothing")}</p>}
           <ul className="divide-y divide-border">
             {preview.items.map((it, i) => (
-              <li key={i} className="flex items-center gap-3 py-2 text-sm">
+              <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <KindMark kind={it.kind} />
                 <span className="min-w-0 flex-1 truncate">{it.name}</span>
                 {!!it.comments && (
@@ -93,6 +93,14 @@ export function ImportPanel() {
                   </span>
                 )}
                 <span className={cn("shrink-0 text-xs", it.status === "new" && it.allowed ? "text-green-700" : "text-muted")}>{!it.allowed ? t("sharing.status.denied") : it.status === "new" ? t("sharing.status.new") : t("sharing.status.exists")}</span>
+                {it.command && (
+                  <p className="flex basis-full items-start gap-2 text-xs text-warning">
+                    <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden />
+                    <span className="min-w-0">
+                      {t("sharing.import.command")} <code className="break-all font-mono text-text">{it.command}</code>
+                    </span>
+                  </p>
+                )}
               </li>
             ))}
           </ul>

@@ -78,7 +78,7 @@ export interface ImportResult {
 export interface Inspected {
   name: string;
   description: string;
-  items: { kind: SharingKind; name: string; status: "new" | "exists"; allowed: boolean; comments?: number }[];
+  items: { kind: SharingKind; name: string; status: "new" | "exists"; allowed: boolean; comments?: number; command?: string }[];
   missing: { kind: string; name: string }[];
 }
 

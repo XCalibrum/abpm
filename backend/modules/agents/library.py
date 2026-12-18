@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import local_dirs
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
-from modules import audit, local_commands, mcp_gateway
+from modules import audit, local_commands, mcp_gateway, services
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import (
     BUILDER_PERMISSIONS,
@@ -216,7 +216,25 @@ async def _check_skill_access(
         (LibraryKnowledge, "knowledge", body.knowledge, before.knowledge if before else []),
     ):
         await access.ensure_usable(s, actor, model, now, field, old)
+    await _check_write_tools(s, actor, body, before)
     _check_data_access(actor, body.abpm_data, before.abpm_data if before else None)
+
+
+async def _check_write_tools(
+    s: AsyncSession, actor: Principal, body: SkillIn, before: SkillIn | None
+) -> None:
+    """Nowe operacje zapisujące cudzej usługi podpina tylko jej właściciel (``services.may_write``)."""
+    old = {(t.service_id, t.operation) for t in before.tools} if before else set()
+    issues: list[Issue] = []
+    for i, tool in enumerate(body.tools):
+        if (tool.service_id, tool.operation) in old:
+            continue
+        svc = await s.get(Service, tool.service_id)
+        if svc is not None and not services.may_write(actor, svc, tool.operation):
+            message = "Operację zapisującą cudzej usługi podpina tylko jej właściciel."
+            issues.append(Issue("skill.tool_write", message, f"tools.{i}"))
+    if issues:
+        raise ValidationFailed("Popraw narzędzia skilla.", issues)
 
 
 def _check_data_access(actor: Principal, now: AbpmData, old: AbpmData | None) -> None:
@@ -500,13 +518,20 @@ async def _check_knowledge_access(
         reason = local_dirs.problem(body.value, admin=actor.can(Permission.SERVER_FILES))
         if reason:
             raise ValidationFailed(reason, [Issue("knowledge.dir", reason, "value")])
-    await access.ensure_usable(
+    same_place = (
+        before is not None
+        and before.kind == body.kind
+        and before.value.strip() == body.value.strip()
+        and (before.config or {}).get("mcp_server_id")
+        == (body.config.mcp_server_id if body.config else None)
+    )
+    await access.ensure_bindable(
         s,
         actor,
         Credential,
         [body.credential_id],
         "credential_id",
-        [before.credential_id] if before else [],
+        [before.credential_id] if before is not None and same_place else [],
     )
     await access.ensure_usable(
         s,

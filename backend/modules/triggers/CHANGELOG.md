@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## Niewydane
+- `check_credentials`: poświadczenie brokera podpina tylko jego właściciel, także po zmianie adresu brokera (`bootstrap_servers`, `url`).
+
 ## 0.23.1 — 2026-12-17
 - Zdarzenie przetwarzane w tle nie uruchamia procesu drugi raz, gdy w tym samym czasie bierze je `retry_pending` (blokada na zdarzenie w węźle).
 

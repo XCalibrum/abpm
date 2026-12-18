@@ -5,6 +5,7 @@ from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.service import (
     KINDS,
     Triggers,
+    check_credentials,
     create,
     credential_ids,
     credential_usage,
@@ -27,6 +28,7 @@ __all__ = [
     "TriggerEvent",
     "TriggerService",
     "Triggers",
+    "check_credentials",
     "create",
     "credential_ids",
     "credential_usage",

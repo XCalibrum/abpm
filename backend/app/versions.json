@@ -119,6 +119,12 @@
       "date": "2026-12-17",
       "pl": "Szybkie akcje obiektów: menu na widoku rekordu uruchamia proces z danymi rekordu, z regułą widoczności",
       "en": "Object quick actions: a menu on the record view starts a process with the record data, with a visibility rule"
+    },
+    {
+      "commits": 200,
+      "date": "2026-12-18",
+      "pl": "Bezpieczeństwo: poświadczenie podpina tylko jego właściciel, import sprawdza uprawnienia do każdego rodzaju elementów",
+      "en": "Security: only the owner can attach a credential, import checks permissions for every item kind"
     }
   ]
 }

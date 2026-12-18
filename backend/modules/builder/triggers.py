@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import DomainError
 from modules import identity, mcp_gateway, settings, triggers
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
-from modules.credentials import Credential
 
 TRIGGER_TOOLS = (
     "builder_list_triggers",
@@ -93,9 +92,7 @@ def trigger_tools(
             try:
                 if config.get("external"):
                     await _need_bridge(s)
-                await identity.access.ensure_usable(
-                    s, actor, Credential, triggers.credential_ids(config), "config.credential_id"
-                )
+                await triggers.check_credentials(s, actor, config)
                 svc, _token = await triggers.create(
                     s, actor, name=name, kind=kind, event_name=event, config=config, enabled=True
                 )

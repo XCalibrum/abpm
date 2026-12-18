@@ -79,6 +79,28 @@ async def ensure_usable(
             raise ValidationFailed(message, [Issue("access.private", message, field)])
 
 
+async def ensure_bindable(
+    s: AsyncSession,
+    p: Principal,
+    model: Any,
+    ids: Iterable[str | None],
+    field: str,
+    before: Iterable[str | None] = (),
+) -> None:
+    """Poświadczenie wysyła sekret pod adres elementu (usługi, serwera MCP, źródła wiedzy, brokera), więc podpina je
+    tylko ten, kto może je edytować (właściciel, administrator). Widoczność i udostępnienie wystarczą do wyboru w
+    elementach właściciela, nie do wysłania sekretu pod własny adres. Wskazania z ``before`` zostają bez sprawdzania:
+    wywołujący podaje je tylko wtedy, gdy adres elementu się nie zmienił."""
+    await ensure_usable(s, p, model, ids, field, before)
+    for item_id in set(ids) - set(before):
+        row = await s.get(model, item_id) if item_id else None
+        if row is not None and not can_edit(p, row.owner_id):
+            message = (
+                "To poświadczenie podpina tylko jego właściciel. Wybierz własne poświadczenie."
+            )
+            raise ValidationFailed(message, [Issue("access.credential_owner", message, field)])
+
+
 def sharing(resource: Any) -> dict[str, str]:
     return {"owner_id": resource.owner_id, "visibility": resource.visibility}
 

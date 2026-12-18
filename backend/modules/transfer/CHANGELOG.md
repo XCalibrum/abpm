@@ -1,5 +1,9 @@
 # CHANGELOG: transfer
 
+## Niewydane
+- Import pakietu (`bundle`) wymaga uprawnienia do każdego rodzaju elementów w pliku. Proces z pakietu i z paczki jest publikowany tylko z `process.publish`, inaczej zostaje szkicem.
+- Import wyzwalacza sprawdza poświadczenia jak zapis z formularza. Podgląd paczki pokazuje polecenie serwera MCP stdio (`command`).
+
 ## 0.10.0 — 2026-12-17
 - Rodzaje `trigger` (harmonogram i webhook, bez tokenu i poświadczeń, po imporcie wyłączony) oraz `guide` (przewodnik, kroki po nazwach) w eksporcie i paczkach; kolejność tworzenia: wyzwalacze po procesach, przewodniki na końcu.
 

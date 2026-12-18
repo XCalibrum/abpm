@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFound
 from app.deps import db_session, get_container
 from modules import mcp_gateway
-from modules.identity import Permission, Principal
+from modules.identity import Principal
 from modules.identity.deps import current_user
 from modules.transfer import packages, service
 
@@ -196,7 +196,6 @@ async def import_bundle(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, list[str]]:
-    p.require(Permission.OBJECT_MANAGE)
     result = await service.import_bundle(s, p, body)
     await s.commit()
     return result

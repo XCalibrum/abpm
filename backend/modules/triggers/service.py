@@ -329,6 +329,32 @@ def credential_ids(config: dict[str, Any]) -> list[str]:
     return [str(x) for x in found if x]
 
 
+#: pola konfiguracji, które mówią, dokąd idzie sekret poświadczenia brokera
+DESTINATION_KEYS = ("bootstrap_servers", "url")
+
+
+async def check_credentials(
+    s: AsyncSession,
+    actor: Principal,
+    config: dict[str, Any],
+    current: dict[str, Any] | None = None,
+) -> None:
+    """Poświadczenia konfiguracji podpina ich właściciel (``access.ensure_bindable``). Zapisane wcześniej zostają bez
+    sprawdzania tylko przy niezmienionym adresie brokera."""
+    same_place = current is not None and all(
+        str(config.get(k) or "").strip() == str(current.get(k) or "").strip()
+        for k in DESTINATION_KEYS
+    )
+    await access.ensure_bindable(
+        s,
+        actor,
+        credentials.Credential,
+        credential_ids(config),
+        "config.credential_id",
+        credential_ids(current) if current is not None and same_place else [],
+    )
+
+
 async def _check_name(s: AsyncSession, name: str, except_id: str | None = None) -> None:
     stmt = select(TriggerService.id).where(TriggerService.name == name)
     if except_id:

@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## Niewydane
+- Poświadczenie usługi podpina tylko jego właściciel, także po zmianie adresu środowiska. Operację zapisującą cudzej usługi wywołuje z UI i podpina do skilla tylko właściciel usługi (`may_write`).
+
 ## 0.11.1 — 2026-12-14
 - Usługi i MCP używają tokenu poświadczenia `oauth2_browser`.
 

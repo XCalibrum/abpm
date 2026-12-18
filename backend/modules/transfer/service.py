@@ -316,6 +316,7 @@ async def _create_item(
             )
             return {"id": cred.id, "kind": kind, "name": cred.name}
         if kind == "trigger":
+            await triggers.check_credentials(s, actor, body.get("config") or {})
             made, _ = await triggers.create(
                 s,
                 actor,
@@ -373,6 +374,13 @@ async def import_bundle(
     kluczu, strona po nazwie), więc import można powtarzać. Zwraca nazwy ``created`` i ``skipped``."""
     if payload.get("format") != BUNDLE_FORMAT:
         raise _bad("transfer.bad_format", f"Oczekiwano formatu {BUNDLE_FORMAT}.", "format")
+    # każdy rodzaj elementów pakietu wymaga tego samego uprawnienia co jego pojedynczy import
+    needed = {Permission.OBJECT_MANAGE} | {
+        PERMISSIONS[kind] for key, kind in BUNDLE_ITEMS if payload.get(key)
+    }
+    for perm in sorted(needed):
+        actor.require(perm)
+    publish = actor.can(Permission.PROCESS_PUBLISH)
     created: list[str] = []
     skipped: list[str] = []
     try:
@@ -416,7 +424,7 @@ async def import_bundle(
                 made = await import_item(
                     s, actor, kind, {"format": format_of(kind), "refs": [], **raw}
                 )
-                if kind == "process":
+                if kind == "process" and publish:  # bez prawa publikacji proces zostaje szkicem
                     await processes.publish_process(s, actor, made["id"], "Import pakietu")
                 created.append(made["name"])
     except ValidationError as exc:

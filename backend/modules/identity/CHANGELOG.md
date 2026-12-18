@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- `access.ensure_bindable`: poświadczenie podpina (wysyła pod adres elementu) tylko jego właściciel albo administrator, widoczność nie wystarcza.
 - Uprawnienie `agent.shell` (powłoka w skillach agentów, grupa „admin”).
 - Uprawnienia `server.execute` (serwery MCP stdio, ścieżki CLI, aktualizacja aplikacji), `server.files` (katalogi serwera w źródłach wiedzy) i `security.keys` (klucz podpisu tokenów OAuth), grupa „admin”.
 

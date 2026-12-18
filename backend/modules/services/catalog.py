@@ -394,8 +394,25 @@ def operations_of(svc: Service) -> dict[str, OperationDef]:
     return {name: OperationDef.model_validate(op) for name, op in svc.operations.items()}
 
 
+def may_write(actor: Principal, svc: Service, op_name: str) -> bool:
+    """Operację zapisującą (bez znacznika „tylko odczyt”) wywołuje i podpina do skilla tylko ten, kto edytuje usługę:
+    idzie z poświadczeniem właściciela. Odczyty wystarczy widzieć."""
+    raw = svc.operations.get(op_name)
+    return raw is None or bool(raw.get("read_only")) or access.can_edit(actor, svc.owner_id)
+
+
 def _credential_ids(settings: dict[str, Any], active: str | None) -> set[str | None]:
     return {active} | {e.get("credential_id") for e in settings["environments"].values()}
+
+
+def _bindings(
+    settings: dict[str, Any], url: str | None, active: str | None
+) -> set[tuple[str | None, str | None]]:
+    """Pary (adres, poświadczenie) wszystkich środowisk usługi."""
+    pairs = {(url, active)}
+    for env in settings["environments"].values():
+        pairs.add((env.get("base_url"), env.get("credential_id")))
+    return {pair for pair in pairs if pair[1]}
 
 
 def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
@@ -551,7 +568,7 @@ async def create(
         fmt=service_format,
         fallback_broker=broker_settings,
     )
-    await access.ensure_usable(
+    await access.ensure_bindable(
         s, actor, Credential, _credential_ids(normalized, active_credential), "credential_id"
     )
     svc = Service(
@@ -593,7 +610,7 @@ async def update(
     settings: Any = UNSET,
 ) -> Service:
     svc = await get(s, svc_id)
-    before = _credential_ids(settings_of(svc), svc.credential_id)
+    before = _bindings(settings_of(svc), svc.base_url, svc.credential_id)
     changed: list[str] = []
     if name is not None:
         clean = _clean_name(name)
@@ -644,14 +661,9 @@ async def update(
                 **{k: bool(v) for k, v in flags.items() if k in ("enabled", "read_only")},
             }
         svc.operations, changed = ops, [*changed, "operations"]
-    await access.ensure_usable(
-        s,
-        actor,
-        Credential,
-        _credential_ids(settings_of(svc), svc.credential_id),
-        "credential_id",
-        before,
-    )
+    # poświadczenie zostaje bez sprawdzania tylko przy tym samym adresie, pod nowy wysyła je jego właściciel
+    moved = _bindings(settings_of(svc), svc.base_url, svc.credential_id) - before
+    await access.ensure_bindable(s, actor, Credential, [c for _u, c in moved], "credential_id")
     _audit(s, actor, "service.update", svc, changed=changed)
     return svc
 

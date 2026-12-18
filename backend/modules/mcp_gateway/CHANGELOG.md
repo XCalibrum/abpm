@@ -1,6 +1,7 @@
 # CHANGELOG — A08 mcp_gateway
 
 ## Niewydane
+- Poświadczenie serwera HTTP podpina tylko jego właściciel, także po zmianie adresu.
 - Serwer stdio dodaje i zmienia (transport, polecenie, argumenty, zmienne) tylko osoba z `server.execute`, także przy imporcie. `mcp.manage` wystarcza do serwerów HTTP.
 
 ## 0.5.0 (2026-12-07)

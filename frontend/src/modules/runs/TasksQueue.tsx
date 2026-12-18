@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
-import { Button, Modal } from "@/modules/design_system";
+import { Button, Modal, Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
 import type { HumanTask } from "./runsApi";
@@ -19,7 +19,15 @@ export function TasksQueue({
   processes,
   process,
   onProcess,
+  query,
+  onQuery,
+  order,
+  onOrder,
 }: {
+  query: string;
+  onQuery: (v: string) => void;
+  order: "oldest" | "newest";
+  onOrder: (v: "oldest" | "newest") => void;
   /** zadania po filtrach, w wybranej kolejności */
   items: HumanTask[];
   current: HumanTask;
@@ -33,6 +41,7 @@ export function TasksQueue({
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [picking, setPicking] = useState(false);
+  const [tools, setTools] = useState(false);
   const pages = Math.ceil(items.length / PAGE);
   const shown = Math.min(page, pages - 1);
   const total = processes.reduce((sum, p) => sum + p.count, 0);
@@ -64,9 +73,13 @@ export function TasksQueue({
             <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} current={process} nameOf={nameOf} onPick={onProcess} />
           </>
         )}
+        <Button variant="ghost" className="ml-auto" aria-expanded={tools} onClick={() => setTools(!tools)}>
+          <SlidersHorizontal size={14} aria-hidden />
+          {query.trim() ? `${t("filters.title")}: ${query.trim()}` : t("filters.title")}
+        </Button>
         <Button
           variant="ghost"
-          className="ml-auto"
+         
           aria-expanded={open}
           onClick={() => {
             setPage(Math.floor(at / PAGE));
@@ -77,6 +90,16 @@ export function TasksQueue({
           {t(open ? "tasks.queue.hide" : "tasks.queue.show")}
         </Button>
       </div>
+      {tools && (
+        <div role="group" aria-label={t("filters.title")} className="flex flex-wrap items-center gap-2 border-t border-border px-2 py-1.5">
+          <label className="relative block min-w-48 flex-1">
+            <span className="sr-only">{t("tasks.queue.search")}</span>
+            <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t("tasks.queue.search")} className="w-full rounded-md border border-field bg-surface py-1.5 pl-8 pr-2.5 text-sm" />
+          </label>
+          <Segmented label={t("tasks.queue.order")} value={order} onChange={onOrder} options={(["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) }))} />
+        </div>
+      )}
       {open && (
         <div className="border-t border-border">
           <ul aria-label={t("tasks.queue.list")} className="divide-y divide-border">

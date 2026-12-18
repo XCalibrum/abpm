@@ -2,7 +2,7 @@
 import { ClipboardCheck, Route } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, Page, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, FilterBar, Page } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -152,28 +152,11 @@ export function TasksPage() {
       <TasksTabs current="open" unread={unread} />
       {error && <Alert>{error}</Alert>}
       {items && items.length === 0 && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
-      {items && items.length > 1 && (
-        <FilterBar
-          search={query}
-          onSearch={(v) => filter(() => setQuery(v))}
-          searchLabel={t("tasks.queue.search")}
-          label={t("filters.title")}
-          active={[t(`tasks.queue.order.${order}`)]}
-        >
-          <Segmented
-            label={t("tasks.queue.order")}
-            value={order}
-            onChange={(v) => {
-              localStorage.setItem(ORDER_KEY, v);
-              savedLocally();
-              filter(() => setOrder(v));
-            }}
-            options={(["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) }))}
-          />
-        </FilterBar>
-      )}
       {items && items.length > 1 && current && (
-        <TasksQueue items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+        <TasksQueue query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+      )}
+      {items && items.length > 1 && !current && (
+        <FilterBar search={query} onSearch={(v) => filter(() => setQuery(v))} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />
       )}
       {items && items.length > 0 && !current && <EmptyState icon={ClipboardCheck} text={t("tasks.queue.no_match")} />}
       {current && (

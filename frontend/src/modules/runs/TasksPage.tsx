@@ -149,11 +149,11 @@ export function TasksPage() {
 
   return (
     <Page title={t("nav.tasks")}>
-      <TasksTabs current="open" unread={unread} />
+      {!(items && items.length > 1 && current) && <TasksTabs current="open" unread={unread} />}
       {error && <Alert>{error}</Alert>}
       {items && items.length === 0 && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
       {items && items.length > 1 && current && (
-        <TasksQueue query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+        <TasksQueue lead={<TasksTabs current="open" unread={unread} />} query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
       )}
       {items && items.length > 1 && !current && (
         <FilterBar search={query} onSearch={(v) => filter(() => setQuery(v))} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />

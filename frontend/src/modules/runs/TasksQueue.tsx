@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Modal, Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
@@ -23,7 +23,10 @@ export function TasksQueue({
   onQuery,
   order,
   onOrder,
+  lead,
 }: {
+  /** zakładki ekranu, wstawione na początku rzędu */
+  lead?: ReactNode;
   query: string;
   onQuery: (v: string) => void;
   order: "oldest" | "newest";
@@ -50,6 +53,7 @@ export function TasksQueue({
   return (
     <nav aria-label={t("tasks.queue")} className="rounded-lg border border-border bg-surface">
       <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+        {lead && <div className="-my-1.5 mr-2 self-stretch [&>div]:h-full [&>div]:border-b-0">{lead}</div>}
         <Button variant="ghost" aria-label={t("tasks.queue.prev")} disabled={at <= 0} onClick={() => onSelect(items[at - 1]!.id)}>
           <ChevronLeft size={16} aria-hidden />
         </Button>

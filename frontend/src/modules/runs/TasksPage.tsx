@@ -191,20 +191,22 @@ export function TasksPage() {
             </>
           }
         >
-          <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
-          {sameRun.length > 0 && (
-            <button
-              type="button"
-              className="self-start text-xs link"
-              onClick={() => {
-                setQuery("");
-                setProcess(null);
-                select(sameRun[0]!.id);
-              }}
-            >
-              {t("tasks.queue.same_run", { count: sameRun.length })}
-            </button>
-          )}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted">
+            <span>{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</span>
+            {sameRun.length > 0 && (
+              <button
+                type="button"
+                className="text-xs link"
+                onClick={() => {
+                  setQuery("");
+                  setProcess(null);
+                  select(sameRun[0]!.id);
+                }}
+              >
+                {t("tasks.queue.same_run", { count: sameRun.length })}
+              </button>
+            )}
+          </div>
           <TaskForm task={current} onDone={() => void load()} kept={kept} />
         </Card>
       )}

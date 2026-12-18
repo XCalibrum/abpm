@@ -50,6 +50,20 @@ export function TasksQueue({
         <Button variant="ghost" aria-label={t("tasks.queue.next")} disabled={at >= items.length - 1} onClick={() => onSelect(items[at + 1]!.id)}>
           <ChevronRight size={16} aria-hidden />
         </Button>
+        {processes.length > 1 && (
+          <>
+            <Button variant="ghost" onClick={() => setPicking(true)} aria-haspopup="dialog">
+              <Filter size={14} aria-hidden />
+              {process === null ? t("tasks.queue.process_all", { count: total, n: processes.length }) : t("tasks.queue.process_one", { name: nameOf(process), count: processes.find((p) => p.name === process)?.count ?? 0 })}
+            </Button>
+            {process !== null && (
+              <Button variant="ghost" aria-label={t("tasks.queue.process_clear")} title={t("tasks.queue.process_clear")} onClick={() => onProcess(null)}>
+                <X size={14} aria-hidden />
+              </Button>
+            )}
+            <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} current={process} nameOf={nameOf} onPick={onProcess} />
+          </>
+        )}
         <Button
           variant="ghost"
           className="ml-auto"
@@ -63,20 +77,6 @@ export function TasksQueue({
           {t(open ? "tasks.queue.hide" : "tasks.queue.show")}
         </Button>
       </div>
-      {processes.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border px-2 py-1.5">
-          <Button variant="ghost" onClick={() => setPicking(true)} aria-haspopup="dialog">
-            <Filter size={14} aria-hidden />
-            {process === null ? t("tasks.queue.process_all", { count: total, n: processes.length }) : t("tasks.queue.process_one", { name: nameOf(process), count: processes.find((p) => p.name === process)?.count ?? 0 })}
-          </Button>
-          {process !== null && (
-            <Button variant="ghost" aria-label={t("tasks.queue.process_clear")} title={t("tasks.queue.process_clear")} onClick={() => onProcess(null)}>
-              <X size={14} aria-hidden />
-            </Button>
-          )}
-          <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} current={process} nameOf={nameOf} onPick={onProcess} />
-        </div>
-      )}
       {open && (
         <div className="border-t border-border">
           <ul aria-label={t("tasks.queue.list")} className="divide-y divide-border">

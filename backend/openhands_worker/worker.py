@@ -202,7 +202,23 @@ def friendly_code(code: str, detail: str) -> str:
         return "Agent przekroczył limit kroków. Zwiększ limit w Ustawieniach albo uprość zadanie."
     if code == "LLMAuthenticationError":
         return "Dostawca odrzucił klucz API. Sprawdź poświadczenie w Ustawieniach."
+    if code == "LLMBadRequestError":
+        return bad_request_message(detail)
     return f"Rozmowa z modelem zakończyła się błędem ({code})."
+
+
+def bad_request_message(detail: str) -> str:
+    """Odrzucone zapytanie (400): powód od dostawcy, a dla modelu bez narzędzi także wskazówka."""
+    match = re.search(r'"message"\s*:\s*"([^"]{1,300})', detail) or re.search(
+        r"([^\n:]{0,120}does not support tools[^\n\"]{0,40})", detail
+    )
+    reason = (match.group(1) if match else "").strip()
+    if "does not support tools" in detail:
+        return (
+            "Ten model nie obsługuje narzędzi, a agent ich potrzebuje. "
+            "Wybierz model z obsługą narzędzi albo wyłącz narzędzia agenta."
+        )
+    return f"Dostawca odrzucił zapytanie. {reason}".strip()
 
 
 def friendly_error(exc: BaseException) -> str:

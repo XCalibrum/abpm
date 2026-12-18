@@ -14,7 +14,7 @@ from sqlalchemy import select
 from modules import settings
 from modules.audit import AuditLog
 from modules.mcp_gateway import verify
-from modules.runtime.cli import RunSpec
+from modules.runtime.cli import RunOutcome, RunSpec
 from modules.runtime.openhands import (
     OpenHandsParser,
     OpenHandsRuntime,
@@ -187,3 +187,39 @@ def test_tool_groups_and_credentials_map():
         "terminal",
     ]
     assert api_key_and_headers({"api-key": "k"}) == ("", {"api-key": "k"})
+
+
+class _PlainRuntime:
+    name = "openai-compatible"
+
+    def __init__(self) -> None:
+        self.specs: list = []
+
+    async def run(self, spec, on_event, cancel):
+        self.specs.append(spec)
+        return RunOutcome("succeeded", None)
+
+
+async def test_agent_without_tools_uses_plain_chat(client, container, openhands, monkeypatch):
+    plain = _PlainRuntime()
+
+    async def api_runtime(_s):
+        return plain
+
+    monkeypatch.setattr(container.runs, "_api_runtime", api_runtime)
+    agent = (
+        await client.post(
+            "/api/agents",
+            json={"name": "Tłumacz", "runtime": "openai-compatible", "memory_mode": "forget"},
+        )
+    ).json()["id"]
+    run_id = await _start(client, agent)
+    await openhands.wait(run_id)
+    run = await _get(client, run_id)
+    assert run["runtime_version"] == "API zgodne z OpenAI", run
+    assert len(plain.specs) == 1 and not plain.specs[0].builtin_tools
+    # agent z narzędziami nadal idzie przez OpenHands
+    run_id = await _start(client, await _agent(client))
+    await openhands.wait(run_id)
+    assert (await _get(client, run_id))["runtime_version"] == "OpenHands 1.64.1"
+    assert len(plain.specs) == 1

@@ -7,9 +7,11 @@ zwracamy pustą listę z opisem problemu, a UI pozwala wpisać nazwę modelu rę
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,11 +20,25 @@ from modules import settings
 from modules.services import ServiceGateway
 
 TTL = 300.0
+NO_TOOLS = "bez obsługi narzędzi"
+NO_CHAT = "nie jest modelem czatu"
 CLAUDE_DETAIL = {
     "sonnet": "szybki, uniwersalny",
     "opus": "najmocniejszy",
     "haiku": "najtańszy i najszybszy",
 }
+
+
+def _is_local(url: str) -> bool:
+    """Serwer we własnej sieci (Ollama). Chmurowych dostawców nie pytamy o ścieżki, których nie znają."""
+    host = (urlsplit(url).hostname or "").lower()
+    if host == "localhost" or host.endswith(".local") or "." not in host:
+        return bool(host)
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback
 
 
 @dataclass
@@ -124,7 +140,43 @@ class ModelCatalog:
                 problem=str(getattr(exc, "message", "Nie udało się użyć poświadczenia."))
             )
         ids = sorted({str(r.get("id")) for r in rows if isinstance(r, dict) and r.get("id")})
-        return Catalog([{"id": i, "label": i, "detail": ""} for i in ids])
+        caps = await self._ollama_capabilities(base, credential_id)
+        items = []
+        for i in ids:
+            item = {"id": i, "label": i, "detail": ""}
+            known = caps.get(i)
+            if known is not None and "tools" not in known:
+                item["detail"] = NO_TOOLS
+                item["blocked"] = NO_TOOLS
+            elif known is not None and "completion" not in known:
+                item["detail"] = NO_CHAT
+                item["blocked"] = NO_CHAT
+            items.append(item)
+        return Catalog(items)
+
+    async def _ollama_capabilities(self, base: str, credential_id: str) -> dict[str, set[str]]:
+        """Możliwości modeli z natywnego API Ollamy (``/api/tags``), puste dla innych dostawców.
+
+        Serwery bez tego endpointu (OpenAI, LM Studio) dają pustą mapę: wtedy niczego nie blokujemy.
+        """
+        root = base.removesuffix("/v1")
+        if root == base or not _is_local(root):
+            return {}
+        try:
+            headers = await self.services.credential_headers(credential_id) if credential_id else {}
+            async with httpx.AsyncClient(
+                transport=self.transport or self.services.http.transport(allow_local=True),
+                timeout=httpx.Timeout(20, connect=10),
+            ) as client:
+                resp = await client.get(f"{root}/api/tags", headers=headers)
+            rows = resp.json().get("models") or [] if resp.status_code < 400 else []
+        except Exception:  # to tylko ulepszenie listy, jej brak nie może jej psuć
+            return {}
+        out: dict[str, set[str]] = {}
+        for r in rows:
+            if isinstance(r, dict) and isinstance(r.get("capabilities"), list):
+                out[str(r.get("name") or r.get("model"))] = {str(c) for c in r["capabilities"]}
+        return out
 
 
 def page(items: list[dict[str, str]], q: str, limit: int, offset: int) -> dict[str, Any]:

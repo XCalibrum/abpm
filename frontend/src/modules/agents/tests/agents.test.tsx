@@ -211,6 +211,28 @@ describe("Agenci", () => {
     await waitFor(() => expect(lastPut(calls)).toMatchObject({ runtime: "copilot-cli", model: "claude-opus-5" }));
   });
 
+  it("model bez obsługi narzędzi jest w oknie wyboru wyszarzony i nie da się go wybrać", async () => {
+    const list = [
+      { id: "qwen3", label: "qwen3", detail: "" },
+      { id: "translategemma", label: "translategemma", detail: "bez obsługi narzędzi", blocked: "bez obsługi narzędzi" },
+      { id: "m3", label: "m3", detail: "" },
+      { id: "m4", label: "m4", detail: "" },
+      { id: "m5", label: "m5", detail: "" },
+    ];
+    api({
+      "GET /models?runtime=openai-compatible&limit=5": () => ({ json: { items: list, total: 5, problem: null } }),
+      "GET /models?runtime=openai-compatible&limit=50": () => ({ json: { items: list, total: 5, problem: null } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1" });
+    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    await user.click(within(details).getByRole("radio", { name: "API zgodne z OpenAI" }));
+    await user.click(await within(details).findByRole("button", { name: "Wybierz: Model" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("radio", { name: /translategemma/ })).toBeDisabled();
+    expect(within(dialog).getByRole("radio", { name: "qwen3" })).toBeEnabled();
+  });
+
   it("główne zadanie, zasady i forma wyniku mają pełną szerokość; główne zadanie zapisuje się po wyjściu z pola", async () => {
     const calls = api();
     const user = userEvent.setup();

@@ -699,7 +699,9 @@ class RunManager:
                 executable, home=self.data_dir / "copilot", user_home=settings.copilot_home()
             ), status.version or "?"
         if kind == CURSOR_RUNTIME:
-            return CursorCliRuntime(executable, home=self.data_dir / "cursor"), status.version or "?"
+            return CursorCliRuntime(
+                executable, home=self.data_dir / "cursor"
+            ), status.version or "?"
         return ClaudeCliRuntime(executable), status.version or "?"
 
     async def _prepare(self, s: AsyncSession, run: AgentRun) -> tuple[RunSpec, str, list[str]]:
@@ -887,6 +889,15 @@ class RunManager:
                     agent_spec = await agents.get_version(s, run.agent_id, run.agent_version)
                     runtime, version = await self._runtime(s, agent_spec.runtime)
                     spec, model, _ = await self._prepare(s, run)
+                    if (
+                        self.runtime is None
+                        and agent_spec.runtime == OPENAI_RUNTIME
+                        and not spec.builtin_tools
+                        and spec.mcp_config_file is None
+                    ):
+                        # agent bez narzędzi (np. tłumacz): zwykły czat, bo część modeli (translategemma)
+                        # odrzuca definicje narzędzi, które OpenHands zawsze dokłada
+                        runtime, version = await self._api_runtime(s), "API zgodne z OpenAI"
                     secret_files = list(spec.startup_files)
                     minutes = int(spec.timeout_seconds // 60)
                     run.status, run.started_at, run.model = "running", started, model

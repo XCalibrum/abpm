@@ -290,3 +290,10 @@ def test_context_size_switches_to_native_ollama_api():
         "base_url": "http://host:11434",
         "litellm_extra_body": {"think": "low"},
     }
+
+
+def test_bad_request_explains_missing_tool_support():
+    detail = '{"error":{"message":"translategemma:27b does not support tools"}}'
+    assert "nie obsługuje narzędzi" in worker.friendly_code("LLMBadRequestError", detail)
+    other = worker.friendly_code("LLMBadRequestError", '{"error":{"message":"context too long"}}')
+    assert "context too long" in other

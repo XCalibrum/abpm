@@ -20,6 +20,8 @@ export interface ModelRow {
   id: string;
   label: string;
   detail: string;
+  /** powód, dla którego modelu nie da się użyć w agencie (np. brak obsługi narzędzi); wiersz jest wtedy wyszarzony */
+  blocked?: string;
 }
 
 interface ModelPage {
@@ -88,7 +90,7 @@ function ModelDialog({ open, onOpenChange, runtime, value, defaultLabel, onPick,
         <div role="radiogroup" aria-label={title} className="divide-y divide-border rounded-md border border-border">
           {defaultLabel && !typed && <Row selected={value === null} tone={tone} onClick={() => pick(null)} label={defaultLabel} />}
           {page === null && !error && <p className="px-3 py-2 text-sm text-muted">{t("common.loading")}</p>}
-          {page?.items.map((m) => <Row key={m.id} selected={value === m.id} tone={tone} onClick={() => pick(m.id)} label={m.label || m.id} detail={m.detail} />)}
+          {page?.items.map((m) => <Row key={m.id} selected={value === m.id} tone={tone} onClick={() => pick(m.id)} label={m.label || m.id} detail={m.detail} disabled={!!m.blocked} />)}
           {page && page.items.length === 0 && !typed && <p className="px-3 py-2 text-sm text-muted">{t("model.empty")}</p>}
           {typed && !exact && <Row selected={false} tone={tone} onClick={() => pick(typed)} label={t("model.use_typed", { name: typed })} />}
         </div>
@@ -103,9 +105,9 @@ function ModelDialog({ open, onOpenChange, runtime, value, defaultLabel, onPick,
   );
 }
 
-function Row({ selected, onClick, label, detail, tone = "success" }: { selected: boolean; onClick: () => void; label: string; detail?: string; tone?: Tone }) {
+function Row({ selected, onClick, label, detail, tone = "success", disabled = false }: { selected: boolean; onClick: () => void; label: string; detail?: string; tone?: Tone; disabled?: boolean }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} onClick={onClick} className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-raised", selected && TONE_BG[tone])}>
+    <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onClick} className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-raised", selected && TONE_BG[tone], disabled && "cursor-not-allowed opacity-50 hover:bg-transparent")}>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {detail && <span className="truncate text-xs text-muted">{detail}</span>}
       {selected && <Check size={14} aria-hidden className="shrink-0 text-text" />}
@@ -135,7 +137,7 @@ export function ModelField({ label, runtime, value, onChange, defaultLabel, erro
             tone={tone}
             value={value ?? "__default"}
             onChange={(v) => onChange(v === "__default" ? null : v)}
-            options={[...(defaultLabel ? [{ value: "__default", label: defaultLabel }] : []), ...probe.page.items.map((m) => ({ value: m.id, label: m.label || m.id }))]}
+            options={[...(defaultLabel ? [{ value: "__default", label: defaultLabel }] : []), ...probe.page.items.filter((m) => !m.blocked).map((m) => ({ value: m.id, label: m.label || m.id }))]}
           />
         </div>
       ) : (

@@ -180,3 +180,45 @@ async def test_claude_models_are_aliases(monkeypatch):
         monkeypatch, {}, lambda r: httpx.Response(500), runtime="claude-cli"
     )
     assert [m["id"] for m in result.items] == ["sonnet", "opus", "haiku"]
+
+
+async def test_ollama_models_without_tools_are_blocked(monkeypatch):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200,
+                json={
+                    "models": [
+                        {"name": "qwen", "capabilities": ["completion", "tools"]},
+                        {"name": "gemma", "capabilities": ["completion", "vision"]},
+                        {"name": "emb", "capabilities": ["embedding", "tools"]},
+                    ]
+                },
+            )
+        return httpx.Response(
+            200, json={"data": [{"id": "qwen"}, {"id": "gemma"}, {"id": "emb"}, {"id": "nowy"}]}
+        )
+
+    values = {**OPENAI, "runtime.openai_base_url": "http://localhost:11434/v1"}
+    _, result = await models_for(monkeypatch, values, handler)
+    by_id = {m["id"]: m for m in result.items}
+    assert "blocked" not in by_id["qwen"] and "blocked" not in by_id["nowy"]
+    assert "narzędzi" in by_id["gemma"]["blocked"]
+    assert "czatu" in by_id["emb"]["blocked"]
+    assert "http://localhost:11434/api/tags" in seen
+
+
+async def test_other_providers_are_never_blocked(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/api/tags"):
+            return httpx.Response(404)
+        return httpx.Response(200, json={"data": [{"id": "gpt-a"}]})
+
+    _, result = await models_for(monkeypatch, OPENAI, handler)  # adres bez /v1 na końcu? ma /v1/
+    assert [m.get("blocked") for m in result.items] == [None]
+    values = {**OPENAI, "runtime.openai_base_url": "http://localhost:11434/v1"}
+    _, broken = await models_for(monkeypatch, values, handler)  # /api/tags = 404 → bez blokad
+    assert [m.get("blocked") for m in broken.items] == [None]

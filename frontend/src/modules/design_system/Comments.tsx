@@ -12,7 +12,8 @@ import type { ShareKind } from "./ShareDialog";
 
 /** Element, do którego są komentarze (rodzaje jak w udostępnianiu). */
 export interface CommentTarget {
-  kind: ShareKind;
+  /** rodzaj elementu; `result` to wynik zadania (widzi go tylko właściciel) */
+  kind: ShareKind | "result";
   id: string;
 }
 

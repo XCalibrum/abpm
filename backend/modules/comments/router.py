@@ -10,12 +10,20 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import db_session
-from modules import sharing
+from modules import human, sharing
 from modules.comments import service
 from modules.identity import Principal
 from modules.identity.deps import current_user
 
 router = APIRouter(prefix="/comments", tags=["comments"])
+
+
+async def _ensure_view(s: AsyncSession, p: Principal, kind: str, item_id: str) -> None:
+    """Wynik zadania nie jest udostępnianym elementem: widzi go właściciel albo administrator (inaczej 404)."""
+    if kind == "result":
+        await human.get_result(s, p, item_id)
+        return
+    await sharing.ensure_view(s, p, kind, item_id)
 
 
 class BodyIn(BaseModel):
@@ -29,7 +37,7 @@ async def list_comments(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> list[dict[str, Any]]:
-    await sharing.ensure_view(s, p, kind, item_id)
+    await _ensure_view(s, p, kind, item_id)
     return await service.list_comments(s, p, kind, item_id)
 
 
@@ -41,7 +49,7 @@ async def add_comment(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    await sharing.ensure_view(s, p, kind, item_id)
+    await _ensure_view(s, p, kind, item_id)
     made = await service.add(s, p, kind, item_id, body.body)
     await s.commit()
     return made
@@ -56,7 +64,7 @@ async def edit_comment(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    await sharing.ensure_view(s, p, kind, item_id)
+    await _ensure_view(s, p, kind, item_id)
     made = await service.edit(s, p, kind, item_id, comment_id, body.body)
     await s.commit()
     return made
@@ -70,7 +78,7 @@ async def delete_comment(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
-    await sharing.ensure_view(s, p, kind, item_id)
+    await _ensure_view(s, p, kind, item_id)
     await service.remove(s, p, kind, item_id, comment_id)
     await s.commit()
     return Response(status_code=204)

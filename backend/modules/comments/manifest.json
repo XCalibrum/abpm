@@ -14,7 +14,8 @@
   ],
   "api_requires": [
     "A03 (deps: current_user)",
-    "A30"
+    "A30",
+    "A16"
   ],
   "tests": "pytest modules/comments"
 }

@@ -100,5 +100,10 @@ class TaskResult(Owned, Base):
     highlights: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
+    #: nazwa i opis nadane przez człowieka, żeby wiedzieć co jest co (mają pierwszeństwo przed opisem od AI)
+    custom_name: Mapped[str] = mapped_column(
+        String(200), default="", server_default="", nullable=False
+    )
+    custom_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

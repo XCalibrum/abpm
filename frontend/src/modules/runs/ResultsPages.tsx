@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
@@ -172,8 +172,8 @@ export function ResultsPage() {
               key={r.id}
               to={`${RESULTS}/${r.id}`}
               mark={<TileIcon icon={FileText} />}
-              title={r.headline || r.title}
-              subtitle={r.summary || [process ? "" : r.process_name, r.subject ? `${r.subject.object} ${r.subject.value}` : ""].filter(Boolean).join(" · ")}
+              title={r.custom_name || r.headline || r.title}
+              subtitle={r.custom_note || r.summary || [process ? "" : r.process_name, r.subject ? `${r.subject.object} ${r.subject.value}` : ""].filter(Boolean).join(" · ")}
               meta={[
                 r.status || null,
                 ...(r.highlights ?? []).slice(0, 3).map((h) => `${h.label}: ${h.value}`),
@@ -303,9 +303,24 @@ export function ResultPage() {
     );
   }, [resultId]);
 
+  const rename = async (change: { name?: string; note?: string }) => {
+    if (!result) return;
+    try {
+      const saved = await api<ResultDetail>(`/results/${resultId}`, {
+        method: "PUT",
+        body: { name: result.custom_name ?? "", note: result.custom_note ?? "", ...change },
+        note: "save.saved",
+      });
+      setResult(saved);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
   return (
     <Page
-      title={result?.headline || result?.title || ""}
+      title={result?.custom_name || result?.headline || result?.title || ""}
+      comments={resultId ? { kind: "result", id: resultId } : undefined}
       crumbs={[
         { label: t("tasks.tab.results"), to: RESULTS },
         ...(result?.process_name ? [{ label: result.process_name, to: `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` }] : []),
@@ -326,7 +341,9 @@ export function ResultPage() {
             <p className="text-xs text-muted">
               {result.process_name} · {formatTime(result.created_at)}
             </p>
-            {result.summary && <p className="text-sm">{result.summary}</p>}
+            <TextField label={t("results.name")} value={result.custom_name ?? ""} placeholder={result.headline || result.title} onCommit={(v) => void rename({ name: v })} />
+            <TextField label={t("results.note")} value={result.custom_note ?? ""} rows={3} placeholder={result.summary} onCommit={(v) => void rename({ note: v })} />
+            {result.summary && !result.custom_note && <p className="text-sm">{result.summary}</p>}
             {result.highlights && result.highlights.length > 0 && (
               <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                 {result.highlights.map((h) => (

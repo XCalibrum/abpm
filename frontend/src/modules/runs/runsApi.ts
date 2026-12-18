@@ -11,6 +11,9 @@ export interface ResultItem {
   title: string;
   /** opis od AI: tytuł rozpoznawczy, krótki opis i najważniejsze informacje (puste, gdy AI jeszcze nie skończyła) */
   headline?: string;
+  /** nazwa i opis nadane przez człowieka (mają pierwszeństwo przed opisem od AI) */
+  custom_name?: string;
+  custom_note?: string;
   summary?: string;
   highlights?: { label: string; value: string }[];
   created_at: string;

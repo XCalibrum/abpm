@@ -140,3 +140,36 @@ async def test_package_carries_comments_only_when_asked(client, users):
     assert inspected["items"][0]["comments"] == 1
     res = await client.post("/api/transfer/packages/import", headers=ola, json=dl)
     assert res.json()["results"][0]["status"] == "created"
+
+
+async def test_result_name_note_and_comments_are_for_the_owner_only(client, container, users):
+    from modules.human import TaskResult
+
+    ola, jan, _ewa, ids = users
+    async with container.db.sessionmaker() as s:
+        row = TaskResult(owner_id=ids["ola"], run_id="r1", step_id="s1", title="Akceptacja")
+        s.add(row)
+        await s.commit()
+        rid = row.id
+
+    r = await client.put(
+        f"/api/results/{rid}",
+        headers=ola,
+        json={"name": "  Zamówienie   Kowalski ", "note": "Do sprawdzenia w piątek"},
+    )
+    assert r.status_code == 200
+    assert r.json()["custom_name"] == "Zamówienie Kowalski"
+    assert r.json()["custom_note"] == "Do sprawdzenia w piątek"
+    listed = (await client.get("/api/results?q=kowalski", headers=ola)).json()
+    assert [i["id"] for i in listed["items"]] == [rid]
+
+    made = await client.post(
+        f"/api/comments/result/{rid}", headers=ola, json={"body": "<p>Uwaga</p>"}
+    )
+    assert made.status_code == 201
+    assert len((await client.get(f"/api/comments/result/{rid}", headers=ola)).json()) == 1
+
+    assert (
+        await client.put(f"/api/results/{rid}", headers=jan, json={"name": "x"})
+    ).status_code == 404
+    assert (await client.get(f"/api/comments/result/{rid}", headers=jan)).status_code == 404

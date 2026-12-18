@@ -96,6 +96,23 @@ async def get_result(
     return service.result_to_dict(await service.get_result(s, p, result_id), full=True)
 
 
+class ResultNameIn(BaseModel):
+    name: str = Field(default="", max_length=200)
+    note: str = Field(default="", max_length=2000)
+
+
+@results_router.put("/{result_id}")
+async def rename_result(
+    result_id: str,
+    body: ResultNameIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    result = await service.rename_result(s, p, result_id, name=body.name, note=body.note)
+    await s.commit()
+    return service.result_to_dict(result, full=True)
+
+
 @results_router.post("/{result_id}/read", status_code=204)
 async def read_result(
     result_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)

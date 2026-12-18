@@ -1281,6 +1281,8 @@ export const EN: Record<string, string> = {
   "results.all": "All",
   "results.unread": "New",
   "results.new": "New",
+  "results.name": "Result name",
+  "results.note": "Result description",
   "results.empty": "There are no task results yet.",
   "results.provenance": "Where this data comes from",
   "results.provenance_show": "Show where the data comes from",

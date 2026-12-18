@@ -550,6 +550,8 @@ async def list_results(
         like = f"%{q.strip().lower()}%"
         stmt = stmt.where(
             func.lower(TaskResult.title).like(like)
+            | func.lower(TaskResult.custom_name).like(like)
+            | func.lower(TaskResult.custom_note).like(like)
             | func.lower(TaskResult.headline).like(like)
             | func.lower(TaskResult.summary).like(like)
             | func.lower(TaskResult.process_name).like(like)
@@ -596,6 +598,16 @@ async def get_result(s: AsyncSession, actor: Principal, result_id: str) -> TaskR
     result = await s.get(TaskResult, result_id)
     if result is None or (not actor.can("*") and result.owner_id != actor.user_id):
         raise NotFound("wynik zadania", result_id)
+    return result
+
+
+async def rename_result(
+    s: AsyncSession, actor: Principal, result_id: str, *, name: str, note: str
+) -> TaskResult:
+    """Własna nazwa i opis wyniku (puste wracają do opisu od AI). Zmienia właściciel albo administrator."""
+    result = await get_result(s, actor, result_id)
+    result.custom_name = " ".join(name.split())[:200]
+    result.custom_note = note.strip()[:2000]
     return result
 
 
@@ -659,6 +671,8 @@ def result_to_dict(result: TaskResult, *, full: bool = False) -> dict[str, Any]:
         "process_name": result.process_name,
         "title": result.title,
         "headline": result.headline,
+        "custom_name": result.custom_name,
+        "custom_note": result.custom_note,
         "summary": result.summary,
         "highlights": result.highlights,
         "created_at": result.created_at.isoformat(),

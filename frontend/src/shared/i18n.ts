@@ -1296,6 +1296,8 @@ const PL: Record<string, string> = {
   "results.all": "Wszystkie",
   "results.unread": "Nowe",
   "results.new": "Nowy",
+  "results.name": "Nazwa wyniku",
+  "results.note": "Opis wyniku",
   "results.empty": "Nie ma jeszcze wyników zadań.",
   "results.provenance": "Skąd te dane",
   "results.provenance_show": "Pokaż, skąd pochodzą dane",

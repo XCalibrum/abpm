@@ -8,9 +8,15 @@ Przez most przechodzą tylko trasy aplikacji, nigdy ekran zgody.
 
 from __future__ import annotations
 
+import asyncio
 import time
 
+from sqlalchemy import delete, select
+
 from modules import triggers
+from modules.external_api import api as ext_api
+from modules.external_api import router as ext_router
+from modules.external_api.models import ExtGrant
 from modules.external_api.tests.helpers import (
     DESKTOP,
     REDIRECT,
@@ -208,3 +214,60 @@ async def test_token_endpoint_rejects_unknown_client_without_detail(client):
     )
     assert r.status_code == 401 and r.json() == {"error": "invalid_client"}
     assert DESKTOP not in r.text
+
+
+async def test_parallel_exchange_of_one_code_gives_tokens_once(client, container):
+    """Dwie równoczesne wymiany tego samego kodu (dwa węzły, PostgreSQL): tokeny dostaje najwyżej jedna, a zgoda
+    wydana kodem przepada jak przy powtórnym użyciu."""
+    await enable(client)
+    code = await code_for(client)
+    results = await asyncio.gather(exchange(client, code), exchange(client, code))
+    assert sorted(r.status_code for r in results) == [200, 400]
+    async with container.db.sessionmaker() as s:
+        assert list(await s.scalars(select(ExtGrant))) == []
+
+
+async def test_parallel_refresh_with_one_token_rotates_once(client):
+    await enable(client)
+    tokens = await login(client)
+    data = {
+        "grant_type": "refresh_token",
+        "client_id": DESKTOP,
+        "refresh_token": tokens["refresh_token"],
+    }
+    results = await asyncio.gather(
+        client.post("/api/ext/oauth/token", data=data),
+        client.post("/api/ext/oauth/token", data=data),
+    )
+    assert sorted(r.status_code for r in results) == [200, 400]
+
+
+async def test_revoked_grant_ends_open_event_stream(client, container, monkeypatch):
+    _ann, _bob, pid = await _ann_process_and_bob(client, container)
+    container.runs.runtime = Echo()
+    tokens = await login(client)
+    run = (
+        await client.post(
+            "/api/ext/v1/runs", json={"process_id": pid, "text": "x"}, headers=bearer(tokens)
+        )
+    ).json()
+    await container.engine.wait(run["id"])
+    monkeypatch.setattr(ext_api, "TERMINAL", frozenset())
+    monkeypatch.setattr(ext_router, "SSE_POLL", 0.01)
+    real_get = ext_api.get_run
+    calls = {"n": 0}
+
+    async def get_and_revoke(s, p, run_id):
+        calls["n"] += 1
+        if calls["n"] == 3:  # strumień już działa: osoba odbiera dostęp w XBPM
+            async with container.db.sessionmaker() as ss:
+                await ss.execute(delete(ExtGrant))
+                await ss.commit()
+        return await real_get(s, p, run_id)
+
+    monkeypatch.setattr(ext_api, "get_run", get_and_revoke)
+    async with client.stream(
+        "GET", f"/api/ext/v1/runs/{run['id']}/events", headers=bearer(tokens)
+    ) as r:
+        body = (await r.aread()).decode()
+    assert "event: revoked" in body and "event: done" not in body

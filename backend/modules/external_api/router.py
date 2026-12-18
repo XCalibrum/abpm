@@ -270,7 +270,7 @@ async def run_events(
     ze szczegółami i wynikiem. Po ``SSE_SECONDS`` strumień się zamyka (aplikacja łączy się ponownie)."""
     await api.get_run(s, caller.principal, run_id)
     web = await web_base(request, s)
-    principal = caller.principal
+    principal, grant_id = caller.principal, caller.access.grant.id
     await s.close()
 
     async def stream() -> AsyncIterator[bytes]:
@@ -281,6 +281,10 @@ async def run_events(
             if await request.is_disconnected():
                 return
             async with c.db.sessionmaker() as ss:
+                # odebrany dostęp, zmienione hasło albo wyłączone konto kończą też otwarty strumień
+                if not await oauth.grant_alive(ss, grant_id):
+                    yield _sse("revoked", {"id": run_id})
+                    return
                 run = await api.get_run(ss, principal, run_id)
                 if run.status in api.TERMINAL:
                     yield _sse("done", await api.run_detail(ss, run, web))

@@ -17,10 +17,10 @@ import secrets
 import time
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import urlencode
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -47,6 +47,10 @@ def digest(token: str) -> str:
 def password_tag(user: User) -> str:
     """Odcisk hasła: zmiana hasła (także reset przez administratora) daje inny odcisk i unieważnia zgody."""
     return digest(f"{user.id}:{user.password_hash or ''}")
+
+
+def _rowcount(result: Any) -> int:
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def s256(verifier: str) -> str:
@@ -163,11 +167,29 @@ async def _access_token(s: AsyncSession, grant: ExtGrant) -> str:
 async def _tokens(s: AsyncSession, grant: ExtGrant) -> dict[str, Any]:
     refresh = f"xr_{secrets.token_urlsafe(32)}"
     if grant.refresh_digest:
-        grant.previous_digest = grant.refresh_digest
-    grant.refresh_digest = digest(refresh)
-    grant.refresh_expires_at = utcnow() + REFRESH_IDLE
-    grant.last_used_at = utcnow()
-    await s.flush()
+        # rotacja warunkowa: dwa równoczesne odświeżenia tym samym tokenem (także na dwóch węzłach albo na
+        # PostgreSQL) nie dostaną obu nowych tokenów, przegrany dostaje ``invalid_grant``
+        old = grant.refresh_digest
+        done = await s.execute(
+            update(ExtGrant)
+            .where(ExtGrant.id == grant.id, ExtGrant.refresh_digest == old)
+            .values(
+                refresh_digest=digest(refresh),
+                previous_digest=old,
+                refresh_expires_at=utcnow() + REFRESH_IDLE,
+                last_used_at=utcnow(),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if _rowcount(done) != 1:
+            await s.rollback()
+            raise TokenError("invalid_grant")
+        await s.refresh(grant)
+    else:
+        grant.refresh_digest = digest(refresh)
+        grant.refresh_expires_at = utcnow() + REFRESH_IDLE
+        grant.last_used_at = utcnow()
+        await s.flush()
     access = await _access_token(s, grant)
     await s.commit()
     return {
@@ -177,6 +199,15 @@ async def _tokens(s: AsyncSession, grant: ExtGrant) -> dict[str, Any]:
         "refresh_token": refresh,
         "scope": " ".join(grant.scopes),
     }
+
+
+async def _burn(s: AsyncSession, code_digest: str) -> NoReturn:
+    """Kod przechwycony i użyty drugi raz: zgoda wydana nim przepada (RFC 6749 §4.1.2)."""
+    row = await s.get(ExtAuthCode, code_digest, populate_existing=True)
+    if row is not None and row.grant_id:
+        await s.execute(delete(ExtGrant).where(ExtGrant.id == row.grant_id))
+    await s.commit()
+    raise TokenError("invalid_grant")
 
 
 async def exchange_code(
@@ -191,11 +222,7 @@ async def exchange_code(
     if row is None or row.client_id != client_id:
         raise TokenError("invalid_grant")
     if row.used:
-        # kod przechwycony i użyty drugi raz: zgoda wydana nim przepada
-        if row.grant_id:
-            await s.execute(delete(ExtGrant).where(ExtGrant.id == row.grant_id))
-        await s.commit()
-        raise TokenError("invalid_grant")
+        await _burn(s, row.code_digest)
     if row.expires_at <= utcnow() or row.redirect_uri != redirect_uri:
         raise TokenError("invalid_grant")
     if not _PKCE.fullmatch(verifier) or not secrets.compare_digest(s256(verifier), row.challenge):
@@ -203,9 +230,22 @@ async def exchange_code(
     user = await s.get(User, row.user_id)
     if user is None or not user.is_active:
         raise TokenError("invalid_grant")
+    gid = new_id()
+    # zużycie kodu warunkowe: z dwóch równoczesnych wymian tego samego kodu wygrywa jedna
+    done = await s.execute(
+        update(ExtAuthCode)
+        .where(ExtAuthCode.code_digest == row.code_digest, ExtAuthCode.used.is_(False))
+        .values(used=True, grant_id=gid)
+        .execution_options(synchronize_session=False)
+    )
+    if _rowcount(done) != 1:
+        # równoczesna wymiana: jedna z nich to kopia kodu, więc jak przy powtórnym użyciu zgoda przepada
+        code_digest = row.code_digest
+        await s.rollback()
+        await _burn(s, code_digest)
     # bez zapisu przed nadaniem tokenu: skrót tokenu odświeżającego jest unikalny i nie może być pusty
     grant = ExtGrant(
-        id=new_id(),
+        id=gid,
         user_id=user.id,
         client_id=client_id,
         scopes=list(row.scopes),
@@ -215,7 +255,6 @@ async def exchange_code(
         refresh_expires_at=utcnow() + REFRESH_IDLE,
     )
     s.add(grant)
-    row.used, row.grant_id = True, grant.id
     return await _tokens(s, grant)
 
 
@@ -305,6 +344,13 @@ class Access:
     user: User
     grant: ExtGrant
     scopes: frozenset[str]
+
+
+async def grant_alive(s: AsyncSession, grant_id: str) -> bool:
+    """Zgoda nadal istnieje, konto aktywne i hasło bez zmian (otwarty strumień sprawdza to co chwilę)."""
+    grant = await s.get(ExtGrant, grant_id)
+    user = await s.get(User, grant.user_id) if grant else None
+    return bool(grant and user and user.is_active and grant.password_tag == password_tag(user))
 
 
 async def verify_access(s: AsyncSession, token: str) -> Access:

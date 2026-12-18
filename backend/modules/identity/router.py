@@ -30,6 +30,8 @@ log = logging.getLogger("abpm.identity")
 _LIMITS = {"link": (30, 60.0), "forgot": (5, 600.0)}
 #: nieudane logowania z jednego adresu IP (zgadywanie haseł wielu kont naraz): (limit, okno w sekundach)
 IP_FAILURES = (50, 600.0)
+#: blokada konta (z wielu adresów naraz) dopiero po tylu seriach błędów, ile wynosi ``login_max_failures`` z jednego
+ACCOUNT_FACTOR = 10
 
 
 def _me(p: Principal, auth_enabled: bool) -> dict[str, Any]:
@@ -150,14 +152,34 @@ async def login(
             "Za dużo nieudanych logowań z tego adresu. Spróbuj za kilka minut.",
             status_code=429,
         )
+    # login z jednego adresu ma własny limit: obcy adres nie zablokuje konta, a nieistniejące konto dostaje tę samą
+    # odpowiedź co istniejące (bez wyliczania kont)
+    name = body.username.strip().lower()[:200]
+    window = settings.login_lock_minutes * 60
+    keys = (
+        (f"login:{name}|{ip_key}", settings.login_max_failures),
+        (f"login:{name}", settings.login_max_failures * ACCOUNT_FACTOR),
+    )
+    if not body.domain and any(_throttle(request).blocked(k, n, window) for k, n in keys):
+        _throttle(request).failure(ip_key, IP_FAILURES[1])
+        raise DomainError(
+            "auth.locked",
+            f"Za dużo błędnych prób. Spróbuj za {settings.login_lock_minutes} minut.",
+            status_code=429,
+        )
     try:
         if body.domain:
             token, user = await _domain_login(request, s, body)
         else:
-            token, user = await sessions.login(s, settings, body.username, body.password)
+            token, user = await sessions.login(
+                s, settings, body.username, body.password, account_factor=ACCOUNT_FACTOR
+            )
     except DomainError as exc:
-        if exc.code == "auth.required":
+        if exc.code in ("auth.required", "auth.locked"):
             _throttle(request).failure(ip_key, IP_FAILURES[1])
+        if exc.code == "auth.required" and not body.domain:
+            for key, _limit in keys:
+                _throttle(request).failure(key, window)
         audit.record(
             s,
             action="user.login_failed",
@@ -748,11 +770,16 @@ async def update_user(
 
 @router.post("/users/{user_id}/unlock", status_code=204)
 async def unlock_user(
-    user_id: str, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    user_id: str,
+    request: Request,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
 ) -> None:
     user = await _get_user(s, user_id)
     user.failed_logins = 0
     user.locked_until = None
+    for name in {user.username, user.email or ""} - {""}:
+        _throttle(request).clear_prefix(f"login:{name.lower()}")
     _audit(s, p, "user.unlock", user)
     await s.commit()
 

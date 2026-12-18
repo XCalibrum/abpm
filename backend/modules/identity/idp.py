@@ -540,3 +540,8 @@ class Throttle:
 
     def clear(self, key: str) -> None:
         self._failures.pop(key, None)
+
+    def clear_prefix(self, prefix: str) -> None:
+        """Usuwa licznik ``prefix`` i liczniki ``prefix|…`` (login z każdego adresu)."""
+        for key in [k for k in self._failures if k == prefix or k.startswith(f"{prefix}|")]:
+            del self._failures[key]

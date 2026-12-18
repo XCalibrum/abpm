@@ -16,7 +16,8 @@ export function defaults(existing = {}, { openhands = openhandsDefault(existing)
   const postgres = database.startsWith("postgresql");
   return {
     mode: existing.XBPM_MODE === "bridge" ? "bridge" : "app",
-    access: existing.XBPM_HOST === "127.0.0.1" ? "local" : "network",
+    // nowa instalacja słucha tylko na tym komputerze, dostęp z sieci to świadomy wybór (bez https hasła idą jawnie)
+    access: existing.XBPM_HOST === "0.0.0.0" ? "network" : "local",
     port,
     publicUrl: existing.XBPM_PUBLIC_URL ?? "",
     dataDir: existing.ABPM_DATA_DIR || defaultDataDir(),

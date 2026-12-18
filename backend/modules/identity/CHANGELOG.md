@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- Blokada logowania na parę login i adres (`login_max_failures`), konto blokuje się dopiero po dziesięciokrotności z wielu adresów. Nieistniejące konto dostaje te same odpowiedzi (429). Odblokowanie czyści też licznik w pamięci.
 - `access.ensure_bindable`: poświadczenie podpina (wysyła pod adres elementu) tylko jego właściciel albo administrator, widoczność nie wystarcza.
 - Uprawnienie `agent.shell` (powłoka w skillach agentów, grupa „admin”).
 - Uprawnienia `server.execute` (serwery MCP stdio, ścieżki CLI, aktualizacja aplikacji), `server.files` (katalogi serwera w źródłach wiedzy) i `security.keys` (klucz podpisu tokenów OAuth), grupa „admin”.

@@ -8,6 +8,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,7 @@ from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
 from app.api.update import router as update_router
+from app.core import access_log
 from app.core.bodylimit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
@@ -64,6 +66,8 @@ from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
 
 API_PREFIX = "/api"
+#: trasy bez logowania, które same sprawdzają token (webhooki, formularze publiczne, OAuth, most)
+PUBLIC_PATHS = ("/hooks/", "/soap/", "/public-forms/", "/form-api/", "/oauth/", "/bridge/")
 #: adresy z własną zgodą CORS (lista stron w usłudze wyzwalającej), których ogólne ustawienie nie dotyczy
 OWN_CORS = (f"{API_PREFIX}/form-api/", f"{API_PREFIX}/bridge/form-api/")
 
@@ -92,12 +96,19 @@ SECURITY_HEADERS = {
 HSTS = "max-age=31536000"
 
 
+def _settings_of(scope: Scope, fallback: Settings) -> Settings:
+    """Ustawienia kontenera aplikacji (testy i przełącznik logowania zmieniają je w trakcie działania)."""
+    container = getattr(scope["app"].state, "container", None)
+    return container.settings if container is not None else fallback
+
+
 def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
     settings = settings or get_settings()
     if settings.database_url.startswith("sqlite"):
         Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
     docs_public = settings.env != "prod" or settings.public_api_docs
     logging.basicConfig(level=logging.INFO)
+    access_log.install()  # tokeny webhooków i formularzy w ścieżce nie trafiają do logu
     if settings.env == "dev":
         logging.getLogger("abpm").setLevel(logging.DEBUG)
 
@@ -134,7 +145,20 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.add_middleware(NulGuardMiddleware)
     # paczka aktualizacji ma własny limit liczony w trakcie odbioru (app.updates.MAX_UPLOAD_BYTES)
     app.add_middleware(BodyLimitMiddleware, exempt=(f"{API_PREFIX}/update/archive",))
-    app.add_middleware(CsrfGuardMiddleware, cookie=COOKIE, trusted_origins=settings.cors_origins)
+    # bez logowania każde żądanie ma prawa administratora: obca strona ani obca domena wskazująca na ten
+    # komputer nie mogą go wysłać (trasy publiczne z tokenem zostają otwarte, lista hostów tylko w ``dev``)
+    app.add_middleware(
+        CsrfGuardMiddleware,
+        cookie=COOKIE,
+        trusted_origins=settings.cors_origins,
+        open_mode=lambda scope: not _settings_of(scope, settings).auth_enabled,
+        public_prefixes=tuple(f"{API_PREFIX}{p}" for p in PUBLIC_PATHS),
+        allowed_hosts=(
+            [urlsplit(o).netloc for o in settings.cors_origins]
+            if settings.env == "dev" and not settings.auth_enabled
+            else None
+        ),
+    )
     app.add_middleware(
         _AppCors,
         allow_origins=settings.cors_origins,

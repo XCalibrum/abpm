@@ -5,6 +5,9 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Bezpieczeństwo: bez logowania API odrzuca żądania obcych stron i obcych adresów (DNS rebinding), serwer
+  deweloperski Vite 5.4.21 bez CORS i tylko pod adresem lokalnym. Nowa instalacja słucha domyślnie tylko na tym
+  komputerze. Tokeny webhooków i formularzy w ścieżce są maskowane w dzienniku dostępu (uvicorn i nginx).
 - Dwie paczki do pobrania: zwykła (kilka MB, biblioteki z internetu) i offline z OpenHands w środku. W zwykłej
   instalacji OpenHands jest opcją kreatora, pobieraną na życzenie.
 

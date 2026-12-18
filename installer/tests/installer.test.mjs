@@ -28,7 +28,9 @@ test("walidacja łapie błędne pola", () => {
 });
 
 test("konfiguracja: HTTP w sieci wyłącza Secure, HTTPS włącza, hasło nie trafia do pliku", () => {
-  const env = envFor({ ...base(), adminPassword: "Tajne-haslo-123" });
+  assert.equal(envFor(base()).XBPM_HOST, "127.0.0.1"); // nowa instalacja domyślnie tylko lokalnie
+  assert.equal(defaults({ XBPM_HOST: "0.0.0.0" }).access, "network");
+  const env = envFor({ ...base(), access: "network", adminPassword: "Tajne-haslo-123" });
   assert.equal(env.XBPM_HOST, "0.0.0.0");
   assert.equal(env.ABPM_COOKIE_SECURE, "false");
   assert.ok(!JSON.stringify(env).includes("Tajne"));

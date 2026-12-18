@@ -12,6 +12,10 @@ export default defineConfig({
     // własne porty, by XBPM działał obok xbpm (8000/5173); scripts/dev.mjs przekazuje zmienne
     port: Number(process.env.ABPM_WEB_PORT ?? 5180),
     strictPort: true,
+    // obca strona nie czyta odpowiedzi serwera deweloperskiego (bez logowania API ma prawa administratora),
+    // a obca domena wskazująca na ten komputer (DNS rebinding) dostaje odmowę: tylko adresy lokalne
+    cors: false,
+    allowedHosts: ["localhost", "127.0.0.1"],
     proxy: {
       "/api": {
         target: `http://127.0.0.1:${process.env.ABPM_API_PORT ?? 8100}`,

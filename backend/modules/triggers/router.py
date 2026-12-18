@@ -771,6 +771,9 @@ async def receive_soap(
 
 #: wypełnienia formularzy na jedną usługę i adres nadawcy (ochrona przed zalaniem przez jedną osobę)
 _form_limiter = RateLimiter(limit=20, window=60.0)
+#: wszystkie wypełnienia jednego formularza publicznego (każde uruchamia proces albo agenta, czyli kosztuje), także
+#: z wielu adresów naraz: na minutę i na godzinę
+_form_service_limits = (RateLimiter(limit=60, window=60.0), RateLimiter(limit=600, window=3600.0))
 
 
 class FormSubmit(BaseModel):
@@ -838,6 +841,11 @@ async def submit_public_form(
     who = request.client.host if request.client else "?"
     if not _form_limiter.allow(f"{svc.id}:{who}"):
         await _rejected(request, svc.id, "Zbyt wiele wypełnień formularza z jednego adresu.")
+        raise DomainError(
+            "triggers.rate_limited", "Zbyt wiele wysłań. Spróbuj za chwilę.", status_code=429
+        )
+    if not all([limit.allow(svc.id) for limit in _form_service_limits]):
+        await _rejected(request, svc.id, "Zbyt wiele wypełnień formularza w krótkim czasie.")
         raise DomainError(
             "triggers.rate_limited", "Zbyt wiele wysłań. Spróbuj za chwilę.", status_code=429
         )

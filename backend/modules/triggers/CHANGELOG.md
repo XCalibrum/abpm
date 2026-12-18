@@ -1,6 +1,7 @@
 # CHANGELOG — A19 triggers
 
 ## Niewydane
+- Formularz publiczny: limit wypełnień na cały formularz (60 na minutę, 600 na godzinę) obok limitu z jednego adresu.
 - `check_credentials`: poświadczenie brokera podpina tylko jego właściciel, także po zmianie adresu brokera (`bootstrap_servers`, `url`).
 
 ## 0.23.1 — 2026-12-17

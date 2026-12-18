@@ -40,15 +40,16 @@ async def find_by_login(s: AsyncSession, login: str) -> User | None:
 
 
 async def login(
-    s: AsyncSession, settings: Settings, username: str, password: str
+    s: AsyncSession, settings: Settings, username: str, password: str, *, account_factor: int = 1
 ) -> tuple[str, User]:
-    """Zwraca token sesji i użytkownika. Błędne dane nie zdradzają, czy konto istnieje."""
+    """Zwraca token sesji i użytkownika. Błędne dane nie zdradzają, czy konto istnieje. Konto blokuje się po
+    ``login_max_failures * account_factor`` błędach z dowolnych adresów (limit z jednego adresu liczy wywołujący)."""
     user = await find_by_login(s, username)
     now = utcnow()
     if user is not None and user.locked_until is not None and user.locked_until > now:
         raise DomainError(
             "auth.locked",
-            f"Konto jest zablokowane po błędnych logowaniach. Spróbuj za {settings.login_lock_minutes} minut.",
+            f"Za dużo błędnych prób. Spróbuj za {settings.login_lock_minutes} minut.",
             status_code=429,
         )
     ok = security.verify_password(user.password_hash if user else None, password)
@@ -56,7 +57,7 @@ async def login(
         # kont domenowych formularz lokalny nie blokuje (nie mają tu hasła)
         if user is not None and user.is_active and user.auth_source == "local":
             user.failed_logins += 1
-            if user.failed_logins >= settings.login_max_failures:
+            if user.failed_logins >= settings.login_max_failures * account_factor:
                 user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
                 user.failed_logins = 0
             await s.flush()

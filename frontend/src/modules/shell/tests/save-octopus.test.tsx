@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { saveFinished, saveStarted } from "@/shared/saveStatus";
+import { isTrackedSave, savedLocally, saveFinished, saveStarted } from "@/shared/saveStatus";
 import { SaveOctopus } from "../SaveOctopus";
 
 describe("SaveOctopus", () => {
@@ -18,6 +18,27 @@ describe("SaveOctopus", () => {
     act(() => void vi.advanceTimersByTime(3000));
     act(() => void vi.advanceTimersByTime(1000));
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("autozapis lokalny (preferencja w przeglądarce) też pokazuje „Zapisane”", () => {
+    vi.useFakeTimers();
+    render(<SaveOctopus lifted />);
+    act(() => savedLocally());
+    expect(screen.getByRole("status").textContent).toContain("Zapisane");
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("zapisy ustawień pod /auth/ liczą się, logowanie i próby połączeń nie", () => {
+    expect(isTrackedSave("PUT", "/auth/mail")).toBe(true);
+    expect(isTrackedSave("PUT", "/auth/provider")).toBe(true);
+    expect(isTrackedSave("POST", "/auth/password")).toBe(true);
+    expect(isTrackedSave("POST", "/auth/login")).toBe(false);
+    expect(isTrackedSave("POST", "/auth/logout")).toBe(false);
+    expect(isTrackedSave("POST", "/auth/mail/test")).toBe(false);
+    expect(isTrackedSave("POST", "/auth/provider/test?kind=ldap")).toBe(false);
+    expect(isTrackedSave("GET", "/auth/mail")).toBe(false);
   });
 
   it("pokazuje błąd z przyczyną", () => {

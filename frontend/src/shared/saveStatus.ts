@@ -27,9 +27,23 @@ function emit(next: SaveState) {
   listeners.forEach((l) => l());
 }
 
-/** Żądania, które nie są zapisem danych użytkownika (logowanie, wylogowanie). */
+/**
+ * Żądania, które nie są zapisem danych użytkownika: logowanie, wylogowanie, linki do hasła i próby połączeń
+ * (`/test`). Reszta `/auth/` (poczta, logowanie domenowe, zmiana hasła) to prawdziwe zapisy.
+ */
+const NOT_A_SAVE = /^\/auth\/(login|logout|forgot|password-link\/|provider\/test|mail\/test)/;
+
 export function isTrackedSave(method: string, path: string): boolean {
-  return method !== "GET" && method !== "HEAD" && !path.startsWith("/auth/");
+  return method !== "GET" && method !== "HEAD" && !NOT_A_SAVE.test(path);
+}
+
+/**
+ * Autozapis lokalny (preferencja w przeglądarce, układ widoku): nie ma żądania, więc ośmiornica dostaje
+ * błysk „Zapisane” od razu. Kolejne wywołania w krótkim czasie łączą się w jeden pokaz.
+ */
+export function savedLocally(note?: string) {
+  saveStarted(note);
+  saveFinished();
 }
 
 export function saveStarted(note?: string) {

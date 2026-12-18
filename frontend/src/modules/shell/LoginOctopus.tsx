@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
+import { useLook } from "@/shared/look";
+import { NeuralOctopus } from "@/shared/NeuralOctopus";
+import { useTheme } from "@/shared/theme";
 
 export type OctoMood = "idle" | "look-down" | "shy" | "oops" | "happy" | "busy";
 
@@ -91,7 +94,7 @@ const MOTTLES = [
  * Interakcje: kliknięcie w głowę = machanie którąś macką na powitanie (po kolei, wszystkie sześć);
  * kliknięcie w mackę = chowa ją za siebie i się uśmiecha, a po chwili wstydliwie wypuszcza z powrotem.
  */
-export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false, still = false, overlay }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean; still?: boolean; overlay?: ReactNode }) {
+function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, still = false, overlay }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean; still?: boolean; overlay?: ReactNode }) {
   const ref = useRef<SVGSVGElement>(null);
   const [look, setLook] = useState({ x: 0, y: 0 });
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
@@ -273,4 +276,32 @@ export function LoginOctopus({ mood, className, hue: fixedHue, realistic = false
       </g>
     </svg>
   );
+}
+
+/** Odcień (0..360) na `r,g,b` dla siatki neuro (jasność dobrana do motywu). */
+function hueRgb(hue: number, dark: boolean): string {
+  const h = (((hue % 360) + 360) % 360) / 360;
+  const s = 0.75;
+  const l = dark ? 0.65 : 0.45;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const ch = (t0: number) => {
+    const t = (t0 + 1) % 1;
+    const v = t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    return Math.round(v * 255);
+  };
+  return `${ch(h + 1 / 3)},${ch(h)},${ch(h - 1 / 3)}`;
+}
+
+type LoginOctopusProps = Parameters<typeof SeaLoginOctopus>[0];
+
+/** W stylu „neuro” małe ośmiornice systemu (zapis, obecność, śledzenie uruchomień) to siatka neuronowa; „realistic” (karty z morzem) zostaje rysunkiem. */
+export function LoginOctopus(props: LoginOctopusProps) {
+  const look = useLook();
+  const { resolved } = useTheme();
+  const [randomHue] = useState(() => Math.floor(Math.random() * 360));
+  if (look !== "neuro" || props.realistic) return <SeaLoginOctopus {...props} />;
+  const { mood, hue = randomHue, className } = props;
+  const energy = mood === "busy" ? 0.75 : mood === "happy" ? 0.45 : 0.16;
+  return <NeuralOctopus className={cn("pointer-events-none", className)} rgb={hueRgb(hue, resolved === "dark")} energy={energy} tone={mood === "oops" ? "hit" : "normal"} burst={mood === "happy" ? 1 : 0} />;
 }

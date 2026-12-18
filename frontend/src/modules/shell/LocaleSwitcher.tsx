@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Segmented, type SegmentedOption } from "@/modules/design_system";
 import { AVAILABLE_LOCALES, type Locale, setLocale, useLocale, useT } from "@/shared/i18n";
+import { savedLocally } from "@/shared/saveStatus";
 
 /**
  * Endonimy — każdy język zapisany w swoim języku ("polski", "English").
@@ -33,6 +34,6 @@ export function LocaleSwitcher({ inline = false }: { inline?: boolean }) {
   const locale = useLocale();
   const t = useT();
   const options: SegmentedOption<Locale>[] = AVAILABLE_LOCALES.map((l) => ({ value: l, label: titleCase(NAMES.get(l) ?? l) }));
-  const control = <Segmented value={locale} options={options} onChange={(next) => setLocale(next)} label={t("ui.language")} />;
+  const control = <Segmented value={locale} options={options} onChange={(next) => { setLocale(next); savedLocally(); }} label={t("ui.language")} />;
   return inline ? control : <div className="absolute right-3 top-3 z-30">{control}</div>;
 }

@@ -47,6 +47,7 @@ import {
 
 export type { SourceStep } from "./FieldSourceEditor";
 import type { FieldSourcePicker, SourceStep } from "./FieldSourceEditor";
+import { savedLocally } from "@/shared/saveStatus";
 
 export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   text: Type,
@@ -116,6 +117,7 @@ const readAdvanced = () => {
 const saveAdvanced = (on: boolean) => {
   try {
     localStorage.setItem(ADVANCED_KEY, on ? "1" : "0");
+    savedLocally();
   } catch {
     /* preferencja tylko na tę sesję */
   }

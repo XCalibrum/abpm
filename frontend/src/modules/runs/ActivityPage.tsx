@@ -9,6 +9,7 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { formatWait } from "./runsFormat";
+import { savedLocally } from "@/shared/saveStatus";
 
 /** Jeden wiersz dziennika: przebieg agenta (`run`) albo krótkie wywołanie AI bez agenta (`call`). */
 export interface ActivityItem {
@@ -208,6 +209,7 @@ export function ActivityPage() {
     );
     try {
       localStorage.setItem(VIEW_KEY, v);
+      savedLocally();
     } catch {
       /* preferencja tylko na tę sesję */
     }

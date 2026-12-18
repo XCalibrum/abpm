@@ -28,9 +28,9 @@ describe("Ustawienia logowania", () => {
     renderApp(<App />, { route: "/settings?tab=login" });
     await user.click(await screen.findByRole("radio", { name: "OpenID Connect" }));
     const issuer = await screen.findByLabelText("Adres wystawcy (issuer)");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText("Podaj adres wystawcy.")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Przełącz na OpenID Connect" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Podaj adres wystawcy.");
+    expect(await screen.findByText("Podaj adres wystawcy.")).toBeInTheDocument();
     await user.type(issuer, "https://sso.firma.test{Enter}");
     await user.type(screen.getByLabelText("Identyfikator klienta"), "xbpm{Enter}");
     await user.click(screen.getByRole("button", { name: "Przełącz na OpenID Connect" }));
@@ -59,7 +59,7 @@ describe("Ustawienia logowania", () => {
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ security: "ssl", port: 465 }));
     await user.type(screen.getByLabelText("Adres do testu"), "jan@firma.test");
     await user.click(screen.getByRole("button", { name: "Wyślij wiadomość testową" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Wiadomość wysłana");
+    expect(await screen.findByText(/Wiadomość wysłana/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Konto skrzynki/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Poświadczenie skrzynki/ }));
     await user.click(await screen.findByRole("radio", { name: /Skrzynka firmowa/ }));

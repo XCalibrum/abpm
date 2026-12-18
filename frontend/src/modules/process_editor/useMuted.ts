@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ProcessSpec } from "./processApi";
 import { computeMuted, pruneRoots, unmuteRoots, type Muted } from "./muting";
+import { savedLocally } from "@/shared/saveStatus";
 
 export const DIM_KEY = "abpm.canvas.dim";
 export const mutedKey = (processId: string) => `abpm.muted.${processId}`;
@@ -23,7 +24,10 @@ function readJson(key: string): unknown {
 function write(key: string, value: unknown) {
   try {
     if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
+    else {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      savedLocally();
+    }
   } catch {
     /* bez dostępu do pamięci przeglądarki stan żyje tylko w pamięci strony */
   }

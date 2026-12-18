@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { savedLocally } from "@/shared/saveStatus";
 /** Preferencje Zatoki i sceny w czacie (tylko ta przeglądarka, `localStorage` w `try/catch`). */
 
 const EFFECTS_KEY = "abpm.live.effects";
@@ -16,6 +17,7 @@ function read(key: string, fallback: boolean): boolean {
 function save(key: string, on: boolean): void {
   try {
     localStorage.setItem(key, on ? "1" : "0");
+    savedLocally();
   } catch {
     /* preferencja tylko na tę sesję */
   }

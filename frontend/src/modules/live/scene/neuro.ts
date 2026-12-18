@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wygląd „neuro” sceny Zatoki: ciemna siatka zamiast morza, statki z połączonych węzłów, świetliste pociski. */
 
+import { glowRgb } from "@/shared/NeuralOctopus";
 import { seeded } from "@/shared/ocean";
 import { HORIZON_Y } from "./model";
 
-/** Kolor `#rrggbb` rozjaśniony ku bieli (ciemne barwy agentów muszą świecić na ciemnym tle), jako `r,g,b`. */
-export function glowRgb(hex: string, lift = 0.4): string {
-  const n = Number.parseInt(hex.replace("#", ""), 16);
-  const ch = (shift: number) => Math.round(((n >> shift) & 255) * (1 - lift) + 255 * lift);
-  return `${ch(16)},${ch(8)},${ch(0)}`;
-}
+export { glowRgb };
 
 /** Tło: granatowy gradient, siatka punktów, świecący horyzont, płynące linie danych i dryfujące cząstki. */
 export function drawNeuroSea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {

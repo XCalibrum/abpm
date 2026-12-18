@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { cn } from "@/shared/cn";
+import { useLook } from "@/shared/look";
+import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
+import { useTheme } from "@/shared/theme";
 import type { AvatarColor, ModelAlias } from "./agentsApi";
 import { AVATAR_HEX } from "./AgentAvatar";
 import type { OctopusAccessory, OctopusEyes } from "./octopusLook";
@@ -205,7 +209,7 @@ function Strike({ x, y, color }: { x: number; y: number; color: string }) {
  * skille — iskry, zapominalski — dymek „?”, anonimizacja — maseczka na ustach. Tylko ozdoba: ukryta przed
  * czytnikami; animacje wyłącza `prefers-reduced-motion`.
  */
-export function Octopus({
+function SvgOctopus({
   color,
   skills,
   tools,
@@ -303,5 +307,23 @@ export function Octopus({
         {busy && variant === "ships" && <Ships count={tasks} />}
       </g>
     </svg>
+  );
+}
+
+/** Pozycja agenta w stylu „neuro” (Ustawienia, System): siatka neuronowa w barwie agenta, tempo impulsów zależy od obciążenia i zdarzeń. */
+export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
+  const look = useLook();
+  const { resolved } = useTheme();
+  if (look !== "neuro") return <SvgOctopus {...props} />;
+  const { color, load, state = "idle", strike, className } = props;
+  const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
+  return (
+    <NeuralOctopus
+      className={cn("pointer-events-none aspect-[17/22] select-none", className)}
+      rgb={glowRgb(AVATAR_HEX[color], resolved === "dark" ? 0.4 : 0)}
+      energy={energy}
+      tone={state === "hit" ? "hit" : "normal"}
+      burst={strike?.key ?? 0}
+    />
   );
 }

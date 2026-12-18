@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
 import { useCallback, useState } from "react";
+import { savedLocally } from "@/shared/saveStatus";
 
 /** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
 export type ListKind = "tiles" | "rows";
@@ -18,6 +19,7 @@ const read = (key: string): string | null => {
 const write = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value);
+    savedLocally();
   } catch {
     /* pamięć przeglądarki niedostępna: ustawienie tylko do odświeżenia */
   }

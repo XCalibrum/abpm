@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { savedLocally } from "@/shared/saveStatus";
 
 /**
  * Globalny „Widok zaawansowany” (PLAN-REALIZACJI, zasada 5): jeden przełącznik w nagłówku.
@@ -30,6 +31,7 @@ export function AdvancedViewProvider({ children }: { children: ReactNode }) {
     setState(next);
     try {
       localStorage.setItem(KEY, next ? "1" : "0");
+      savedLocally();
     } catch {
       /* preferencja tylko na tę sesję */
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Widoki list rekordów: typ z API i pamięć ostatnio wybranego widoku w przeglądarce. */
 import type { FilterGroup } from "@/modules/design_system";
+import { savedLocally } from "@/shared/saveStatus";
 
 export interface ListView {
   id: string;
@@ -23,6 +24,7 @@ const read = (key: string): string => {
 const write = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value);
+    savedLocally();
   } catch {
     /* pamięć przeglądarki niedostępna: wybór tylko do odświeżenia */
   }

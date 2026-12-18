@@ -14,6 +14,7 @@ import { formatTime } from "./runsFormat";
 import { TaskForm } from "./TaskForm";
 import { TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
+import { savedLocally } from "@/shared/saveStatus";
 
 /** Zadanie naprawy startu albo zmiany procesu prowadzi do procesu, reszta do przebiegu. */
 function TaskLink({ task }: { task: HumanTask }) {
@@ -164,6 +165,7 @@ export function TasksPage() {
             value={order}
             onChange={(v) => {
               localStorage.setItem(ORDER_KEY, v);
+              savedLocally();
               filter(() => setOrder(v));
             }}
             options={(["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) }))}

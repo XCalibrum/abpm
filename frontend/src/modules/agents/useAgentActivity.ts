@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import { useLiveReload, useLiveSelector } from "@/shared/live";
+import { savedLocally } from "@/shared/saveStatus";
 
 export interface AgentActivity {
   running: number;
@@ -96,6 +97,7 @@ export const readOctopusVariant = (): OctopusVariant => {
 export const saveOctopusVariant = (v: OctopusVariant) => {
   try {
     localStorage.setItem(VARIANT_KEY, v);
+    savedLocally();
   } catch {
     /* preferencja tylko na tę sesję */
   }

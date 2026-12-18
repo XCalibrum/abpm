@@ -107,6 +107,13 @@ function place(nodes: Node[], time: number) {
   }
 }
 
+/** Kolor `#rrggbb` rozjaśniony ku bieli (ciemne barwy agentów muszą świecić na ciemnym tle), jako `r,g,b`. */
+export function glowRgb(hex: string, lift = 0.4): string {
+  const n = Number.parseInt(hex.replace("#", ""), 16);
+  const ch = (shift: number) => Math.round(((n >> shift) & 255) * (1 - lift) + 255 * lift);
+  return `${ch(16)},${ch(8)},${ch(0)}`;
+}
+
 export interface NeuroState {
   /** kolor siatki `r,g,b` (domyślnie akcent motywu) */
   rgb?: string;

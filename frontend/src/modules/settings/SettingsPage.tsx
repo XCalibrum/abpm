@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
+import { savedLocally } from "@/shared/saveStatus";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
@@ -187,7 +188,7 @@ export function SettingsPage() {
               <Segmented<ThemePreference>
                 label={t("settings.theme")}
                 value={preference}
-                onChange={setPreference}
+                onChange={(p) => { setPreference(p); savedLocally(); }}
                 options={[
                   { value: "light", label: t("theme.light"), icon: Sun },
                   { value: "dark", label: t("theme.dark"), icon: Moon },

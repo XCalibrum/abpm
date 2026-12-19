@@ -36,6 +36,10 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.data.read": "Czytać rekordy obiektów, do których masz dostęp",
   "oauth.scope.tasks.read": "Widzieć Twoje zadania w procesach i powiadamiać o nowych",
 
+  "ext.app.xbpm-desktop": "XBPM na pulpicie",
+  "ext.app.xbpm-outlook": "XBPM w Outlooku",
+  "ext.app.xbpm-gmail": "XBPM w Gmailu",
+  "ext.app.xbpm-salesforce": "XBPM w Salesforce",
   "ext.connected": "Połączone aplikacje",
   "ext.connected.empty": "Żadna aplikacja nie ma dostępu do Twojego konta.",
   "ext.connected.revoke": "Odbierz dostęp",
@@ -96,6 +100,10 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.data.read": "Read object records you have access to",
   "oauth.scope.tasks.read": "See your tasks in processes and notify you about new ones",
 
+  "ext.app.xbpm-desktop": "XBPM Desktop",
+  "ext.app.xbpm-outlook": "XBPM for Outlook",
+  "ext.app.xbpm-gmail": "XBPM for Gmail",
+  "ext.app.xbpm-salesforce": "XBPM for Salesforce",
   "ext.connected": "Connected apps",
   "ext.connected.empty": "No app has access to your account.",
   "ext.connected.revoke": "Revoke access",

@@ -6,6 +6,7 @@ import { Alert, Button, Card, InfoTip, ProgressIndicator } from "@/modules/desig
 import { LoginOctopus, OceanBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { appName } from "./appName";
 
 /** parametry żądania autoryzacji OAuth przekazywane serwerowi bez zmian */
 const PARAMS = ["client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method"] as const;
@@ -74,7 +75,7 @@ export function ConsentPage() {
           {!error && !leaving && !info && <ProgressIndicator active />}
           {info && !leaving && (
             <div className="space-y-4">
-              <h1 className="text-lg font-semibold">{t("oauth.asks", { app: info.client.name })}</h1>
+              <h1 className="text-lg font-semibold">{t("oauth.asks", { app: appName(t, info.client.id, info.client.name) })}</h1>
               <p className="text-sm text-muted">{t("oauth.as_user", { name: info.user.display_name || info.user.username })}</p>
               <div>
                 <p className="flex items-center gap-1 text-sm font-medium">

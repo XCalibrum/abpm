@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, ConfirmDialog } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { appName } from "./appName";
 
 export interface Grant {
   id: string;
@@ -56,12 +57,12 @@ export function ConnectedAppsCard() {
           {items.map((g) => (
             <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{g.name}</p>
+                <p className="text-sm font-medium">{appName(t, g.client_id, g.name)}</p>
                 <p className="break-words text-xs text-muted">
                   {[t("ext.connected.since", { date: when(g.created_at) }), g.last_used_at ? t("ext.connected.used", { date: when(g.last_used_at) }) : "", g.device].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              <Button variant="secondary" aria-label={t("ext.connected.revoke_named", { name: g.name })} onClick={() => setRevoking(g)}>
+              <Button variant="secondary" aria-label={t("ext.connected.revoke_named", { name: appName(t, g.client_id, g.name) })} onClick={() => setRevoking(g)}>
                 <Unplug size={14} aria-hidden />
                 {t("ext.connected.revoke")}
               </Button>
@@ -73,7 +74,7 @@ export function ConnectedAppsCard() {
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
         title={t("ext.connected.revoke")}
-        message={t("ext.connected.confirm", { name: revoking?.name ?? "" })}
+        message={t("ext.connected.confirm", { name: revoking ? appName(t, revoking.client_id, revoking.name) : "" })}
         confirmLabel={t("ext.connected.revoke")}
         onConfirm={revoke}
         busy={busy}

@@ -6,6 +6,7 @@ import { Alert, Button, Card, NoAiAssist } from "@/modules/design_system";
 import { FormFill, formOf, initialValues, setReadOnly, toPayload, type Form, type Values } from "@/modules/forms";
 import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
+import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
 import { LoginOctopus, OceanBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
@@ -261,7 +262,10 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
   if (theme === "plain") {
     return (
       <main className="grid min-h-screen place-items-start justify-items-center bg-bg p-4 sm:p-8">
-        <div className="w-full max-w-2xl">{children}</div>
+        <div className="w-full max-w-2xl">
+          <CompanyLogo height={40} className="mb-4" />
+          {children}
+        </div>
       </main>
     );
   }
@@ -276,6 +280,7 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
           <LogoMark size={22} />
           <span className="text-sm font-semibold tracking-widest text-slate-900">{name}</span>
         </span>
+        <CompanyLogo height={36} className="rounded-md bg-white/80 p-1 backdrop-blur" />
         <LocaleSwitcher inline />
       </header>
       <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-6 pt-[8vh] sm:px-8 [&>section]:shadow-2xl [&>section]:shadow-black/40">{children}</main>

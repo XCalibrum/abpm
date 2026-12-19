@@ -123,6 +123,8 @@ LIVE_AGENT_LOG = "ui.live_agent_log"
 #: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski albo neuronowy; widoczny też przed zalogowaniem
 LOOK = "ui.look"
 LOOKS = ("sea", "neuro")
+#: logo firmy (id obrazu z biblioteki, już przycięte do PNG); pokazywane też przed zalogowaniem
+LOGO = "ui.logo"
 OPENAI_BASE_URL = "runtime.openai_base_url"
 OPENAI_CREDENTIAL = "runtime.openai_credential_id"
 OPENAI_DEFAULT_MODEL = "runtime.openai_default_model"
@@ -222,6 +224,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(CLAUDE_CLI_PATH, "path", "", advanced=True),
         SettingDef(LIVE_AGENT_LOG, "bool", True),
         SettingDef(LOOK, "choice", "sea", choices=LOOKS),
+        SettingDef(LOGO, "text", ""),
         SettingDef(OPENAI_BASE_URL, "url", ""),
         SettingDef(OPENAI_CREDENTIAL, "text", ""),
         SettingDef(OPENAI_DEFAULT_MODEL, "text", ""),

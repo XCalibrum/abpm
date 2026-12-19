@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { CompanyLogo } from "./CompanyLogo";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -228,6 +229,7 @@ function LoginScene({ domain, expired, canReset }: { domain?: string; expired: b
   return (
     <div className={cn("login-page relative grid min-h-screen place-items-center overflow-hidden p-4", domain && "login-domain")}>
       <SeaBackdrop sunk={sunk} />
+      <CompanyLogo height={48} className="absolute left-4 top-4 z-10" />
       <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
       <form
         onSubmit={submit}

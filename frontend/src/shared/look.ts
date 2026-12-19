@@ -46,9 +46,10 @@ let loading: Promise<void> | null = null;
 /** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
-  loading = api<{ look?: string }>("/settings/public").then(
+  loading = api<{ look?: string; logo?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);
+      setLogo(typeof r.logo === "string" ? r.logo : "");
     },
     () => undefined,
   );
@@ -67,4 +68,32 @@ export function useLook(): Look {
     void syncLook();
   }, []);
   return useSyncExternalStore(subscribe, readLook, () => "sea");
+}
+
+/** Logo firmy (id obrazu, pusty = brak): ustawienie systemowe `ui.logo`, ostatnią wartość pamiętamy jak styl. */
+const LOGO_CACHE = "abpm.logo.cache";
+let logo = (() => {
+  try {
+    return localStorage.getItem(LOGO_CACHE) ?? "";
+  } catch {
+    return "";
+  }
+})();
+
+export function setLogo(id: string): void {
+  if (id === logo) return;
+  logo = id;
+  try {
+    localStorage.setItem(LOGO_CACHE, id);
+  } catch {
+    /* tylko na tę sesję */
+  }
+  listeners.forEach((cb) => cb());
+}
+
+export function useLogo(): string {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, () => logo, () => "");
 }

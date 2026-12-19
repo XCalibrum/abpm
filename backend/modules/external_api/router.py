@@ -33,8 +33,7 @@ from modules import settings
 from modules.external_api import api, clients, oauth
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
-from modules.identity import Principal
-from modules.identity import Permission
+from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 
 log = logging.getLogger("abpm.ext")

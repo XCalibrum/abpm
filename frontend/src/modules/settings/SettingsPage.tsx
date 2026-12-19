@@ -20,6 +20,7 @@ import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
+import { LogoCard } from "./LogoCard";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 
@@ -206,6 +207,7 @@ export function SettingsPage() {
             {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
           </Card>
+          {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AiModelsCard {...pane} />
           <Card title={t("settings.bridge")} icon={Globe} collapseKey="settings-bridge">
             <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />

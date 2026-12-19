@@ -25,6 +25,7 @@ export interface CliStatus {
 }
 
 export const KEYS = {
+  logo: "ui.logo",
   defaultModel: "agents.default_model",
   maxParallel: "runtime.max_parallel_runs",
   timeout: "runtime.run_timeout_minutes",

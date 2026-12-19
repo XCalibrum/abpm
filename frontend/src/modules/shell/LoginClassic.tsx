@@ -9,6 +9,7 @@ import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
+import { CompanyLogo } from "./CompanyLogo";
 
 
 /** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
@@ -94,8 +95,9 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
         <form onSubmit={submit} noValidate aria-labelledby={titleId} className="lc-rise relative w-full max-w-sm">
           <span aria-hidden className="lc-glow" />
           <div className="lc-card space-y-5 p-8">
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-3">
             <LogoMark size={56} className="drop-shadow-lg" />
+            <CompanyLogo height={40} />
           </div>
           <h1 id={titleId} className="sr-only">
             {domain && onDomain ? t("auth.domain_title", { domain }) : t("app.name")}

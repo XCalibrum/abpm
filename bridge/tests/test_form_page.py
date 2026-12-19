@@ -27,6 +27,8 @@ async def test_form_calls_go_to_bridge_paths():
         ("POST", "/api/public-forms/abc"),
         ("POST", "/api/form-api/abc"),
         ("GET", "/api/form-api/abc/openapi.json"),
+        ("GET", "/api/public-forms/abc/answers/e1"),
+        ("GET", "/api/public-forms/abc/answers/e1/files/f1"),
     ):
         assert (await _call(up, method, path)).status_code == 202
         assert up.seen[-1].url.path == path.replace("/api/", "/api/bridge/", 1)
@@ -50,3 +52,28 @@ async def test_cors_of_form_api_comes_from_xbpm():
     sent = up.seen[-1]
     assert sent.method == "OPTIONS" and sent.headers["origin"] == "https://portal.przyklad.pl"
     assert (await _call(up, "OPTIONS", "/api/hooks/abc")).status_code == 405
+
+
+async def test_answer_file_keeps_its_download_name():
+    up = Upstream()
+    up.reply = httpx.Response(
+        200,
+        content=b"dane",
+        headers={
+            "Content-Type": "text/csv",
+            "Content-Disposition": 'attachment; filename="raport.csv"',
+        },
+    )
+    r = await _call(up, "GET", "/api/public-forms/abc/answers/e1/files/f1")
+    assert r.headers["content-disposition"] == 'attachment; filename="raport.csv"'
+    assert (await _call(up, "POST", "/api/public-forms/abc/answers/e1")).status_code == 405
+    assert up.seen[-1].url.path == "/api/bridge/public-forms/abc/answers/e1/files/f1"
+
+
+def test_form_script_has_the_conversation_view():
+    from pathlib import Path
+
+    script = (Path(__file__).parents[1] / "abpm_bridge" / "static" / "form.js").read_text(
+        encoding="utf-8"
+    )
+    assert "/answers/" in script and "continue_from" in script and "def.conversation" in script

@@ -36,6 +36,9 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
     ("/api/public-forms/{token}", ("GET", "POST")),
+    # rozmowa w formularzu: odpowiedź na pytanie (odpytywanie) i plik z wyniku procesu
+    ("/api/public-forms/{token}/answers/{event_id}", ("GET",)),
+    ("/api/public-forms/{token}/answers/{event_id}/files/{artifact_id}", ("GET",)),
     ("/api/form-api/{token}", ("POST", "OPTIONS")),
     ("/api/form-api/{token}/openapi.json", ("GET", "OPTIONS")),
     # API zewnętrzne dla aplikacji (Gmail, Salesforce): token, wylogowanie, API v1, metadane OAuth. Ekranu zgody
@@ -76,6 +79,7 @@ _DROP_REQUEST = frozenset(
 #: z odpowiedzi XBPM przechodzi też zgoda CORS: o stronach, które mogą wołać API formularza, decyduje usługa
 _KEEP_RESPONSE = (
     "content-type",
+    "content-disposition",
     "www-authenticate",
     "retry-after",
     "cache-control",

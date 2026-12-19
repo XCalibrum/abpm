@@ -42,3 +42,16 @@ body.ocean::after { content: ""; position: fixed; inset: 19% 0 0; pointer-events
 @keyframes bob { 50% { transform: translateY(-10px) rotate(-2deg); } }
 @media (max-width: 52rem) { .ocean .octo { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ocean .octo { animation: none; } }
+
+/* Rozmowa w formularzu: pytanie do odczytu, odpowiedź procesu, kolejne pytanie */
+.turn { border-radius: 10px; padding: .7rem .9rem; margin: 0 0 .7rem; }
+.turn.q { border: 1px solid var(--line); background: transparent; display: flex; flex-direction: column; gap: .35rem; }
+.turn.a { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.turn.notice { border: 1px solid var(--accent); }
+.line { display: flex; flex-direction: column; margin: 0; }
+.wait { margin: 0; color: var(--muted); }
+.wait::after { content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .5rem; vertical-align: -.1em; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wait::after { animation: none; } }
+.turn.a ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+.turn.a a { color: var(--accent); }

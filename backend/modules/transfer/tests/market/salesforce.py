@@ -281,6 +281,21 @@ COMMANDS: list[dict[str, Any]] = [
         timeout=600,
     ),
     command(
+        "sf_deploy_resume",
+        "Salesforce: wznów walidację albo wdrożenie",
+        "Czeka na wynik walidacji albo wdrożenia, które nie skończyło się w czasie komendy, i podaje go. Identyfikator "
+        "zadania (0Af…) sf wypisuje przy starcie. Nie uruchamia niczego od nowa.",
+        ["project", "deploy", "resume", "--job-id", "{job}", "--wait", "9"],
+        [
+            {
+                "name": "job",
+                "description": "Identyfikator zadania wdrożenia, np. 0AfXX00000AbCdE",
+                "pattern": "0Af[A-Za-z0-9]{12,15}",
+            }
+        ],
+        timeout=600,
+    ),
+    command(
         "sf_apex_test",
         "Salesforce: testy Apex",
         "Uruchamia testy Apex wskazanych klas i podaje wynik z pokryciem kodu, np. MojaKlasaTest,InnaKlasaTest.",
@@ -312,7 +327,7 @@ COMMANDS: list[dict[str, Any]] = [
 
 DEV_SKILL_TEXT = """Pracujesz na projekcie Salesforce w formacie źródłowym (sfdx-project.json, katalog force-app) ze \
 źródła wiedzy „Projekt Salesforce”. Organizacją sterujesz wyłącznie komendami sf z listy narzędzi: lista organizacji, \
-lista i pobranie metadanych, walidacja i wdrożenie, testy Apex. Pliki projektu czytasz i zmieniasz narzędziami plików, \
+lista i pobranie metadanych, walidacja i wdrożenie (z wznowieniem), testy Apex. Pliki projektu czytasz i zmieniasz narzędziami plików, \
 a powłoki używasz do gita w katalogu projektu (nie do sf).
 
 Kolejność pracy:
@@ -320,6 +335,8 @@ Kolejność pracy:
 Pobierz aktualną wersję metadanych, które zmieniasz.
 2. Zmieniaj tylko to, czego wymaga zadanie, i trzymaj się konwencji projektu.
 3. Uruchom walidację wdrożenia z testami. Popraw błędy, aż walidacja przejdzie.
+Gdy walidacja albo wdrożenie nie skończy się w czasie komendy, nie uruchamiaj ich od nowa: poczekaj na wynik \
+komendą wznowienia z identyfikatorem zadania (0Af…) z wcześniejszego wyniku.
 4. Wdrażaj tylko na organizację testową i tylko po udanej walidacji. Na produkcję nie wdrażasz nigdy.
 5. Zrób commit na gałęzi zadania. Nie wypychaj i nie otwieraj pull requesta, chyba że zadanie o to prosi.
 6. Na koniec podaj listę zmienionych plików, wynik testów z pokryciem i to, co zostało do zrobienia.

@@ -1,6 +1,7 @@
 # CHANGELOG: transfer
 
 ## Niewydane
+- Paczka „Salesforce dla programistów”: komenda `sf_deploy_resume` (`sf project deploy resume --job-id`), skill każe po przekroczeniu czasu czekać na to samo zadanie zamiast walidować od nowa.
 - Eksport źródła wiedzy przenosi zgodę na zmiany plików w katalogu (`config.writable`), pozostałe ustawienia nie. Paczka „Salesforce dla programistów” ma ją włączoną dla „Projekt Salesforce”.
 - Import pakietu (`bundle`) wymaga uprawnienia do każdego rodzaju elementów w pliku. Proces z pakietu i z paczki jest publikowany tylko z `process.publish`, inaczej zostaje szkicem.
 - Import wyzwalacza sprawdza poświadczenia jak zapis z formularza. Podgląd paczki pokazuje polecenie serwera MCP stdio (`command`).

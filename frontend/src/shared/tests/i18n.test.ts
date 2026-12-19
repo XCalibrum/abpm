@@ -2,7 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DICTIONARIES, getLocale, hasKey, resolveLocale, setLocale, t, useLocale, useT } from "../i18n";
+import { applyTranslations, DICTIONARIES, getLocale, hasKey, resolveLocale, setLocale, t, useLocale, useT } from "../i18n";
 
 describe("i18n: locale", () => {
   afterEach(() => setLocale("pl"));
@@ -85,5 +85,33 @@ describe("i18n: resolveLocale (negocjacja z przeglądarki)", () => {
   it("respektuje priorytet przeglądarki — pierwszy obsługiwany wygrywa", () => {
     expect(resolveLocale(["uk-UA", "pl-PL", "en-US"])).toBe("pl");
     expect(resolveLocale(["de-DE", "en-GB", "pl"])).toBe("en");
+  });
+});
+describe("i18n: języki i nadpisania z aplikacji", () => {
+  afterEach(() => {
+    applyTranslations({ languages: [{ code: "pl", name: "Polski", builtin: true, slot: 1 }, { code: "en", name: "English", builtin: true, slot: 2 }], overrides: {} });
+    setLocale("pl");
+  });
+
+  it("nadpisanie ma pierwszeństwo, a własny język bierze braki z polskiego", () => {
+    applyTranslations({
+      languages: [
+        { code: "pl", name: "Polski", builtin: true, slot: 1 },
+        { code: "en", name: "English", builtin: true, slot: 2 },
+        { code: "de", name: "Deutsch", builtin: false, slot: null },
+      ],
+      overrides: { pl: { "common.save": "Zachowaj" }, de: { "common.cancel": "Abbrechen" } },
+    });
+    expect(t("common.save")).toBe("Zachowaj");
+    setLocale("de");
+    expect(t("common.cancel")).toBe("Abbrechen");
+    expect(t("common.close")).toBe("Zamknij");
+    setLocale("en");
+    expect(t("common.save")).toBe("Save");
+  });
+
+  it("nieznany język nie jest przyjmowany", () => {
+    setLocale("xx");
+    expect(getLocale()).toBe("pl");
   });
 });

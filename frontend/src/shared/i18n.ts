@@ -16,6 +16,7 @@ import { GUIDES_EN, GUIDES_PL } from "./i18n.guides";
 import { GROUPS_EN, GROUPS_PL } from "./i18n.groups";
 import { EXTAPPS_EN, EXTAPPS_PL } from "./i18n.extapps";
 import { LIMITS_EN, LIMITS_PL } from "./i18n.limits";
+import { LANGS_EN, LANGS_PL } from "./i18n.langs";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -2759,7 +2760,8 @@ export type Params = Record<string, string | number>;
  * nie wymagają zmian; `<select>` w LocaleSwitcher radzi sobie z długą listą (type-ahead).
  */
 export const AVAILABLE_LOCALES = ["pl", "en"] as const;
-export type Locale = (typeof AVAILABLE_LOCALES)[number];
+/** Kod języka: pl i en mają słowniki w kodzie, inne dodaje administrator (teksty z nadpisań, braki z polskiego). */
+export type Locale = string;
 /** Fallback, gdy żadny język przeglądarki nie ma odpowiednika w rejestrze. */
 export const DEFAULT_LOCALE: Locale = "en";
 
@@ -2779,8 +2781,34 @@ Object.assign(PL, EXTAPPS_PL);
 Object.assign(EN, EXTAPPS_EN);
 Object.assign(PL, LIMITS_PL);
 Object.assign(EN, LIMITS_EN);
+Object.assign(PL, LANGS_PL);
+Object.assign(EN, LANGS_EN);
 
-export const DICTIONARIES: Record<Locale, Record<string, string>> = { pl: PL, en: EN };
+export const DICTIONARIES: Record<Locale, Record<string, string> | undefined> & { pl: Record<string, string>; en: Record<string, string> } = { pl: PL, en: EN };
+
+export type Language = { code: string; name: string; builtin: boolean; slot: number | null };
+const BUILTIN_LANGUAGES: Language[] = [
+  { code: "pl", name: "Polski", builtin: true, slot: 1 },
+  { code: "en", name: "English", builtin: true, slot: 2 },
+];
+const TR_CACHE = "abpm.translations.cache";
+type Snapshot = { languages: Language[]; overrides: Record<string, Record<string, string>> };
+const cached = ((): Snapshot | null => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TR_CACHE) ?? "null") as Snapshot | null;
+    return raw && Array.isArray(raw.languages) && raw.languages.length && raw.overrides ? raw : null;
+  } catch {
+    return null;
+  }
+})();
+let languages: Language[] = cached?.languages ?? BUILTIN_LANGUAGES;
+/** Teksty edytowane w aplikacji: `overrides[język][klucz]`, mają pierwszeństwo przed słownikami z kodu. */
+let overrides: Record<string, Record<string, string>> = cached?.overrides ?? {};
+let revision = 0;
+
+export const getLanguages = (): Language[] => languages;
+export const getOverrides = (): Record<string, Record<string, string>> => overrides;
+const known = (code: string): boolean => languages.some((l) => l.code === code);
 
 const STORAGE_KEY = "abpm.locale";
 
@@ -2794,8 +2822,9 @@ export function resolveLocale(tags: readonly string[] | string | null | undefine
   for (const tag of list) {
     const lower = String(tag).toLowerCase();
     const lang = lower.split("-")[0];
-    for (const available of AVAILABLE_LOCALES) {
-      if (available === lower || available === lang) return available;
+    const pool = languages.map((l) => l.code);
+    for (const available of pool.length ? pool : AVAILABLE_LOCALES) {
+      if (available.toLowerCase() === lower || available.toLowerCase() === lang) return available;
     }
   }
   return DEFAULT_LOCALE;
@@ -2804,7 +2833,7 @@ export function resolveLocale(tags: readonly string[] | string | null | undefine
 function detect(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && (AVAILABLE_LOCALES as readonly string[]).includes(saved)) return saved as Locale;
+    if (saved && known(saved)) return saved;
   } catch {
     // brak localStorage (SSR, środowisko testowe) — wykrywamy z przeglądarki
   }
@@ -2828,7 +2857,7 @@ export function getLocale(): Locale {
 
 /** Zmiana języka w locie; zapis w localStorage i powiadomienie komponentów (useT). */
 export function setLocale(next: Locale): void {
-  if (next === locale) return;
+  if (next === locale || !known(next)) return;
   locale = next;
   try {
     localStorage.setItem(STORAGE_KEY, next);
@@ -2838,23 +2867,46 @@ export function setLocale(next: Locale): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * Podmienia języki i nadpisania z serwera (`GET /translations`). Jeśli zapamiętany język zniknął,
+ * wracamy do domyślnego. Powiadamia komponenty, więc zmiana tekstu widać od razu.
+ */
+export function applyTranslations(data: { languages: Language[]; overrides: Record<string, Record<string, string>> }): void {
+  languages = data.languages.length ? data.languages : BUILTIN_LANGUAGES;
+  overrides = data.overrides;
+  revision += 1;
+  try {
+    localStorage.setItem(TR_CACHE, JSON.stringify({ languages, overrides }));
+  } catch {
+    /* tylko na tę sesję */
+  }
+  if (!known(locale)) locale = resolveLocale(typeof navigator !== "undefined" ? navigator.languages : []);
+  for (const listener of listeners) listener();
+}
+
 export function t(key: string, params?: Params): string {
-  const text = DICTIONARIES[locale][key] ?? PL[key] ?? key;
+  const text = overrides[locale]?.[key] ?? DICTIONARIES[locale]?.[key] ?? overrides.pl?.[key] ?? PL[key] ?? key;
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
 }
 
 export function hasKey(key: string): boolean {
-  return key in DICTIONARIES[locale];
+  return key in (DICTIONARIES[locale] ?? PL);
 }
 
 /** Hook reakuje na zmianę języka (useSyncExternalStore), zwraca tę samą funkcję `t`. */
 export function useT(): typeof t {
-  useSyncExternalStore(subscribe, getLocale);
+  useSyncExternalStore(subscribe, () => `${locale}#${revision}`);
   return t;
 }
 
 /** Reaktywny bieżący język — dla kontrolek wyboru (LocaleSwitcher). */
 export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, getLocale);
+}
+
+/** Reaktywna lista języków (dwa główne mają `slot` 1 i 2). */
+export function useLanguages(): Language[] {
+  useSyncExternalStore(subscribe, () => revision);
+  return languages;
 }

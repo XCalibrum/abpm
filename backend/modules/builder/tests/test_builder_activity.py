@@ -93,3 +93,26 @@ async def test_agent_reads_token_limits(client, container):
     out = json.loads(text)
     assert out["enabled"] is True and out["mine"][0]["limit"] == 900
     assert out["view"] == "/account/settings"
+
+
+async def test_agent_reads_ui_languages(client, container):
+    await client.put("/api/translations/pl/common.save", json={"value": "Zachowaj"})
+    await client.get("/api/agents")
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        token = await mcp_gateway.issue(
+            s,
+            tools=[],
+            builtins=list(ACTIVITY_TOOLS),
+            run_id="run-l",
+            agent_id="agent-l",
+            user_id=uid,
+        )
+        await s.commit()
+    h = {"Authorization": f"Bearer {token}"}
+    err, text = await _call(client, h, "builder_ui_languages")
+    assert not err
+    out = json.loads(text)
+    assert [x["code"] for x in out["languages"]] == ["pl", "en"] and out["edited_texts"] == {
+        "pl": 1
+    }

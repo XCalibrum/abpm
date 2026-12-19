@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzie `builder_ui_languages` (zakres processes, tylko odczyt): języki interfejsu, dwa główne i liczba poprawionych tekstów.
 - Narzędzie `builder_token_limits` (zakres processes, tylko odczyt): limity tokenów osoby ze zużyciem, wyłącznik, dla administratora także limity agentów systemowych.
 - `builder_record_access` (historia dostępu do rekordu) oraz opis rozmowy w formularzu (`config.conversation`) i wzorca zabezpieczenia danych w `builder_create_trigger` i schemacie procesu.
 - `builder_create|update_knowledge` nie ustawia `config.writable` (zmiany plików w katalogu włącza człowiek w UI), komunikat eskalacji o tym mówi.

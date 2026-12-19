@@ -9,10 +9,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from modules import identity, mcp_gateway, runtime
+from modules import identity, mcp_gateway, runtime, translations
 from modules.builder.helpers import actor_for
 
-ACTIVITY_TOOLS = ("builder_list_ai_activity", "builder_token_limits")
+ACTIVITY_TOOLS = ("builder_list_ai_activity", "builder_token_limits", "builder_ui_languages")
 PERMISSION = identity.Permission.PROCESS_RUN
 KINDS = (
     "process",
@@ -106,7 +106,32 @@ def activity_tools(
                 out["admin_view"] = "/settings"
         return out
 
+    async def ui_languages(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            data = await translations.snapshot(s)
+            await s.commit()  # pierwszy odczyt dosiewa języki wbudowane
+        return {
+            "languages": [
+                {"code": x["code"], "name": x["name"], "main": x["slot"] is not None}
+                for x in data["languages"]
+            ],
+            "edited_texts": {code: len(v) for code, v in data["overrides"].items()},
+            "admin_view": "/settings",
+        }
+
     return {
+        "builder_ui_languages": mcp_gateway.BuiltinTool(
+            name="builder_ui_languages",
+            description=(
+                "Języki interfejsu (tylko odczyt): lista języków z oznaczeniem dwóch głównych, między którymi "
+                "użytkownicy się przełączają, i liczba tekstów poprawionych w aplikacji w każdym języku. "
+                "Języki i teksty edytuje administrator w Ustawieniach, zakładka System, karta Języki i teksty."
+            ),
+            input_schema={"type": "object", "properties": {}},
+            handler=ui_languages,
+            read_only=True,
+        ),
         "builder_token_limits": mcp_gateway.BuiltinTool(
             name="builder_token_limits",
             description=(

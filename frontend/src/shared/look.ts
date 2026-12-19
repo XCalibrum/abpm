@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useSyncExternalStore } from "react";
+import { syncTranslations } from "./translations";
 import { api } from "./api";
 import { isSeason, setSeason } from "./season";
 
@@ -47,6 +48,7 @@ let loading: Promise<void> | null = null;
 /** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
+  void syncTranslations();
   loading = api<{ look?: string; logo?: string; season?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);

@@ -1,0 +1,15 @@
+{
+  "id": "A36",
+  "name": "translations",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "encje `UiLanguage` (języki, dwa główne w slotach 1 i 2) i `UiTranslation` (nadpisania tekstów UI)",
+    "`snapshot` (języki i nadpisania)",
+    "API: GET /api/translations (bez logowania), POST/DELETE /languages, PUT /main, PUT/DELETE /{locale}/{key} (settings.manage)"
+  ],
+  "requires": ["A03", "core (db, errors)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/translations"
+}

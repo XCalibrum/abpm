@@ -67,12 +67,22 @@ async def test_put_rejects_invalid_value_and_unknown_key_with_human_message(clie
 
 
 async def test_look_is_a_system_setting_visible_without_login(client):
-    assert (await client.get("/api/settings/public")).json() == {"look": "sea", "logo": ""}
+    assert (await client.get("/api/settings/public")).json() == {"look": "sea", "logo": "", "season": "none"}
     assert (await client.put("/api/settings/ui.look", json={"value": "neuro"})).status_code == 200
-    assert (await client.get("/api/settings/public")).json() == {"look": "neuro", "logo": ""}
+    assert (await client.get("/api/settings/public")).json() == {"look": "neuro", "logo": "", "season": "none"}
     assert (await client.put("/api/settings/ui.look", json={"value": "disco"})).status_code == 422
 
 
 async def test_logo_is_public_setting(client):
     assert (await client.put("/api/settings/ui.logo", json={"value": "img123"})).status_code == 200
     assert (await client.get("/api/settings/public")).json()["logo"] == "img123"
+
+
+async def test_season_theme_public_and_validated(client) -> None:
+    pub = await client.get("/api/settings/public")
+    assert pub.json()["season"] == "none"
+    ok = await client.put("/api/settings/ui.season", json={"value": "christmas"})
+    assert ok.status_code == 200
+    assert (await client.get("/api/settings/public")).json()["season"] == "christmas"
+    bad = await client.put("/api/settings/ui.season", json={"value": "carnival"})
+    assert bad.status_code == 422

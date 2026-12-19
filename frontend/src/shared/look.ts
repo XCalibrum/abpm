@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "./api";
+import { isSeason, setSeason } from "./season";
 
 /**
  * Styl graficzny ekranu logowania, Zatoki i sceny w czacie: `sea` (morze, statki, ośmiornica z rysunku) albo
@@ -46,9 +47,10 @@ let loading: Promise<void> | null = null;
 /** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
-  loading = api<{ look?: string; logo?: string }>("/settings/public").then(
+  loading = api<{ look?: string; logo?: string; season?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);
+      if (isSeason(r.season)) setSeason(r.season);
       setLogo(typeof r.logo === "string" ? r.logo : "");
     },
     () => undefined,

@@ -21,6 +21,7 @@ from modules.settings.registry import (
     LOOK,
     OPENHANDS_PYTHON,
     REGISTRY,
+    SEASON,
 )
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -43,6 +44,7 @@ async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, An
     return {
         "look": str(await service.get_value(s, LOOK)),
         "logo": str(await service.get_value(s, LOGO) or ""),
+        "season": str(await service.get_value(s, SEASON)),
     }
 
 

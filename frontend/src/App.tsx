@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
+import { SeasonLayer } from "@/modules/shell/SeasonLayer";
 import { SourceDocumentPage } from "@/modules/sources";
 import { ChatPage } from "@/modules/chat/ChatPage";
 import { ConversationsRoute } from "@/modules/chat/ChatHistory";
@@ -73,6 +74,7 @@ function GuidesRoute() {
 export function App() {
   return (
     <ServerGuard>
+    <SeasonLayer />
     <AuthGate>
       <ErrorBoundary>
       <Routes>

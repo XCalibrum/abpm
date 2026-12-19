@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { readSeason, type Season } from "./season";
 import { useEffect, useRef } from "react";
 
 interface Node {
@@ -133,6 +134,51 @@ export type NeuroAccessory = "none" | "glasses" | "hat" | "headphones" | "bowtie
 export type NeuroEyes = "normal" | "sleepy" | "star";
 
 /** Dodatek rysowany na siatce (współrzędne w jednostkach sceny, `k` skaluje grubości). */
+/** Czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc) na siatce neuronowej. */
+function drawSeasonal(ctx: CanvasRenderingContext2D, season: Season, X: (u: number) => number, Y: (u: number) => number, s: number, k: number) {
+  ctx.save();
+  if (season === "christmas") {
+    ctx.translate(X(-0.02), Y(-0.43));
+    ctx.rotate(-0.25);
+    const w = 0.13 * s;
+    const h = 0.2 * s;
+    ctx.fillStyle = "#d32f2f";
+    ctx.strokeStyle = "#ffcdd2";
+    ctx.lineWidth = Math.max(1.5, 2 * k);
+    ctx.beginPath();
+    ctx.moveTo(-w, 0);
+    ctx.quadraticCurveTo(-w * 0.4, -h * 1.2, w * 0.7, -h * 0.8);
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fafafa";
+    ctx.fillRect(-w * 1.05, -0.02 * s, w * 2.1, 0.045 * s);
+    ctx.beginPath();
+    ctx.arc(w * 0.75, -h * 0.8, Math.max(3, 0.03 * s), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (season === "easter") {
+    ctx.translate(X(0), Y(-0.45));
+    const r = 0.07 * s;
+    ctx.fillStyle = "#ffe45e";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f08a24";
+    ctx.beginPath();
+    ctx.moveTo(r * 0.85, -r * 0.1);
+    ctx.lineTo(r * 1.5, r * 0.1);
+    ctx.lineTo(r * 0.85, r * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#3a2a10";
+    ctx.beginPath();
+    ctx.arc(r * 0.35, -r * 0.3, Math.max(1.2, r * 0.13), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (u: number) => number, Y: (u: number) => number, s: number, k: number) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -362,7 +408,15 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
           }
         }
       }
-      if (cur.accessory !== "none") {
+      const season = readSeason();
+      const seasonal = season === "christmas" || season === "easter";
+      if (seasonal) {
+        ctx.save();
+        ctx.globalAlpha = mult;
+        drawSeasonal(ctx, season, (u) => ox + u * s, (u) => oy + u * s, s, k);
+        ctx.restore();
+      }
+      if (cur.accessory !== "none" && !(seasonal && cur.accessory === "hat")) {
         ctx.save();
         ctx.globalAlpha = mult;
         drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, k);

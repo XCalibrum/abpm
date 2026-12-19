@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/shared/cn";
 import { useLook } from "@/shared/look";
 import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
+import { type Season, useSeason } from "@/shared/season";
 import { useTheme } from "@/shared/theme";
 import type { AvatarColor, ModelAlias } from "./agentsApi";
 import { AVATAR_HEX } from "./AgentAvatar";
@@ -131,6 +132,42 @@ function Mask() {
       <path d="M 54 64 Q 80 60, 106 64 L 104 78 Q 80 86, 56 78 Z" fill="#e3f2fd" stroke="#90a4ae" strokeWidth={1.2} />
       <path d="M 58 69 Q 80 66, 102 69 M 58 74 Q 80 72, 102 74" fill="none" stroke="#90a4ae" strokeWidth={0.9} />
     </g>
+  );
+}
+
+/** Dodatek sezonowy na głowie: czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc). Zastępuje czapkę wykonawcy. */
+export function SeasonAccessory({ season }: { season: Season }) {
+  if (season === "christmas") {
+    return (
+      <g transform="rotate(-14 72 10)" data-season-accessory="christmas">
+        <path d="M 50 16 Q 56 -18, 90 -8 Q 98 -4, 100 10 Q 80 4, 50 16 Z" fill="#d32f2f" stroke="#9a1f1f" strokeWidth={1.2} strokeLinejoin="round" />
+        <path d="M 48 14 Q 76 6, 102 12 L 102 22 Q 76 15, 48 24 Z" fill="#fafafa" stroke="#cfd8dc" strokeWidth={1} />
+        <circle cx={96} cy={-4} r={6} fill="#fafafa" stroke="#cfd8dc" strokeWidth={1} />
+      </g>
+    );
+  }
+  if (season === "easter") {
+    return (
+      <g transform="translate(62 -10)" data-season-accessory="easter">
+        <ellipse cx={18} cy={14} rx={16} ry={14} fill="#ffe45e" stroke="#e0b800" strokeWidth={1.2} />
+        <path d="M 18 1 Q 16 -6, 20 -8 M 14 2 Q 10 -4, 13 -7" stroke="#e0b800" strokeWidth={1.5} fill="none" strokeLinecap="round" />
+        <path d="M 31 12 L 40 15 L 31 18 Z" fill="#f08a24" />
+        <circle cx={24} cy={10} r={2} fill="#3a2a10" />
+        <path d="M 6 20 Q 2 18, 4 12" stroke="#e0b800" strokeWidth={1.2} fill="none" strokeLinecap="round" />
+      </g>
+    );
+  }
+  return null;
+}
+
+function WornAccessory({ kind }: { kind: OctopusAccessory }) {
+  const season = useSeason();
+  const seasonal = season === "christmas" || season === "easter";
+  return (
+    <>
+      {!(seasonal && kind === "hat") && <Accessory kind={kind} />}
+      <SeasonAccessory season={season} />
+    </>
   );
 }
 
@@ -298,7 +335,7 @@ function SvgOctopus({
             <EyeStyle eyes={eyes} fill={fill} />
           </g>
           {anonymize ? <Mask /> : <path d="M 72 70 Q 80 77, 88 70" fill="none" stroke="#1b1b1b" strokeWidth={2.2} strokeLinecap="round" />}
-          <Accessory kind={accessory} />
+          <WornAccessory kind={accessory} />
           {skills > 0 && <Sparks count={skills} />}
         </g>
         </g>

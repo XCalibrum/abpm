@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
+import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { savedLocally } from "@/shared/saveStatus";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -85,6 +86,7 @@ export function SettingsPage() {
   const [chatSea, setChatSea] = useState(() => readChatSea(userId));
   const [liveEffects, setLiveEffects] = useState(readEffects);
   const { items, loadError, errors, save } = useSettings();
+  const season: Season = isSeason(items[SEASON_KEY]?.value) ? (items[SEASON_KEY]?.value as Season) : "none";
   const look: Look = items[LOOK_KEY]?.value === "neuro" ? "neuro" : "sea";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
@@ -204,6 +206,14 @@ export function SettingsPage() {
                   { value: "sea", label: t("settings.look.style.sea") },
                   { value: "neuro", label: t("settings.look.style.neuro") },
                 ]}
+              />
+            </Row>
+            <Row label={t("settings.season")}>
+              <ChoiceField
+                label={t("settings.season")}
+                value={season}
+                onChange={(v) => isSeason(v) && void save(SEASON_KEY, v).then((ok) => ok && setSeason(v))}
+                choices={SEASONS.map((v) => ({ value: v, label: t(`settings.season.${v}`) }))}
               />
             </Row>
             {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}

@@ -864,7 +864,19 @@ async def submit_public_form(
     if svc.config.get("login_required") is True and user is None:
         raise DomainError("auth.required", "Zaloguj się, żeby wysłać formularz.", status_code=401)
     form = forms.Form.model_validate(svc.config["form"])
-    values, issues = forms.validate_values(form, body.values)
+    given = body.values
+    chat: dict[str, Any] | None = None
+    if conversation.enabled(svc.config):
+        if body.continue_from:
+            chat, carried = await conversation.continue_from(
+                s, svc, body.continue_from, user.username if user else None
+            )
+            if svc.config["conversation"].get("followup_field"):
+                # pozostałe pola zostają z pierwszego pytania, przeglądarka podaje tylko pole kolejnych pytań
+                given = {**carried, **given}
+        else:
+            chat = conversation.first_turn()
+    values, issues = forms.validate_values(form, given)
     if issues:
         raise DomainError(
             "forms.invalid", "Formularz zawiera błędy.", issues=issues, status_code=422
@@ -872,14 +884,8 @@ async def submit_public_form(
     payload: dict[str, Any] = dict(values)
     if user is not None:
         payload["_submitted_by"] = user.username
-    if conversation.enabled(svc.config):
-        payload[conversation.KEY] = (
-            await conversation.continue_from(
-                s, svc, body.continue_from, user.username if user else None
-            )
-            if body.continue_from
-            else conversation.first_turn()
-        )
+    if chat is not None:
+        payload[conversation.KEY] = chat
     key = (body.submission_id or "").strip() or None
     svc_id = svc.id
     await s.close()

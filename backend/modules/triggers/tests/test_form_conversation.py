@@ -79,7 +79,7 @@ async def _wait(client, token: str, event_id: str) -> dict:
 async def test_answer_arrives_and_next_question_carries_the_whole_conversation(client, container):
     _created, token, echo = await _chat(client, container, history_param="historia")
     view = (await client.get(f"/api/public-forms/{token}")).json()
-    assert view["conversation"] == {"max_turns": 10}
+    assert view["conversation"] == {"max_turns": 10, "followup_field": ""}
     first = await _ask(client, container, token, "Jan Kowalski")
     answer = await _wait(client, token, first["event_id"])
     assert (
@@ -217,3 +217,43 @@ async def test_answer_of_a_form_without_conversation_is_404(client, container):
     ).json()
     token = _token(created)
     assert (await client.get(f"/api/public-forms/{token}/answers/x")).status_code == 404
+
+
+async def test_followup_field_keeps_other_answers_from_the_first_question(client, container):
+    """Kolejne pytania podają tylko pole rozmowy, a reszta (np. e-mail i numer) zostaje z pierwszego pytania."""
+    _, token, echo = await _chat(client, container, followup_field="opis")
+    assert (await client.get(f"/api/public-forms/{token}")).json()["conversation"][
+        "followup_field"
+    ] == "opis"
+    first = await client.post(
+        f"/api/public-forms/{token}",
+        json={"values": {"osoba": "Jan Kowalski", "opis": "Gdzie jest paczka?"}},
+    )
+    event = first.json()["event_id"]
+    await asyncio.sleep(0.3)
+    await container.triggers.retry_pending()
+    assert (await _wait(client, token, event))["status"] == "done"
+    second = await client.post(
+        f"/api/public-forms/{token}",
+        json={"values": {"opis": "A kiedy dojdzie?"}, "continue_from": event},
+    )
+    assert second.status_code == 202, second.text
+    await asyncio.sleep(0.3)
+    await container.triggers.retry_pending()
+    assert (await _wait(client, token, second.json()["event_id"]))["status"] == "done"
+    prompt = echo.prompts[-1]
+    assert "A kiedy dojdzie?" in prompt and "- Imię i nazwisko: Jan Kowalski" in prompt
+    assert "Gdzie jest paczka?" in prompt  # pierwsze pytanie jest w historii
+
+
+async def test_followup_field_must_belong_to_the_form(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    cfg = {
+        "form": FORM,
+        "process_id": pid,
+        "conversation": {"enabled": True, "followup_field": "nie_ma"},
+    }
+    r = await client.post(
+        "/api/trigger-services", json={"name": "Z", "kind": "form", "config": cfg}
+    )
+    assert r.status_code == 422

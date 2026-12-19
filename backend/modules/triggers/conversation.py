@@ -35,7 +35,7 @@ def enabled(config: dict[str, Any]) -> bool:
     return isinstance(conv, dict) and conv.get("enabled") is True
 
 
-def clean(raw: Any, process_params: set[str] | None = None) -> dict[str, Any] | None:
+def clean(raw: Any, field_keys: set[str] | None = None) -> dict[str, Any] | None:
     """Ustawienia rozmowy usługi: włączona, limit pytań (0 = bez limitu, ale nie więcej niż ``HARD_MAX_TURNS``),
     parametr procesu na treść rozmowy i komunikat o kontakcie ręcznym. Wyłączona = ``None``."""
     if not isinstance(raw, dict) or raw.get("enabled") is not True:
@@ -51,10 +51,18 @@ def clean(raw: Any, process_params: set[str] | None = None) -> dict[str, Any] | 
             status_code=422,
         )
     param = str(raw.get("history_param") or "").strip()
+    follow = str(raw.get("followup_field") or "").strip()
+    if follow and field_keys is not None and follow not in field_keys:
+        raise DomainError(
+            "triggers.form_conversation",
+            "Pole kolejnych pytań musi być polem tego formularza.",
+            status_code=422,
+        )
     return {
         "enabled": True,
         "max_turns": turns,
         "history_param": param,
+        "followup_field": follow,
         "manual_message": str(raw.get("manual_message") or "").strip()[:MAX_MANUAL],
     }
 
@@ -71,7 +79,8 @@ def manual_message(config: dict[str, Any]) -> str:
 def public_view(config: dict[str, Any]) -> dict[str, Any] | None:
     if not enabled(config):
         return None
-    return {"max_turns": max_turns(config)}
+    conv = config.get("conversation") or {}
+    return {"max_turns": max_turns(config), "followup_field": str(conv.get("followup_field") or "")}
 
 
 def transcript(history: list[dict[str, str]]) -> str:
@@ -218,9 +227,10 @@ async def continue_from(
     svc: TriggerService,
     previous_id: str,
     username: str | None = None,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Meta kolejnego pytania: numer, identyfikator rozmowy i historia z poprzedniego pytania i jego odpowiedzi.
-    Poprzednie pytanie musi mieć gotową odpowiedź, a rozmowa mieści się w limicie."""
+    Drugi element to wartości pól z poprzedniego pytania (pola, których osoba nie podaje ponownie, np. e-mail i numer
+    zamówienia przy ``followup_field``). Poprzednie pytanie musi mieć gotową odpowiedź, a rozmowa mieści się w limicie."""
     prev = await _event(s, svc, previous_id)
     _ensure_owner(prev, username)
     state = await view(s, svc, previous_id, username)
@@ -244,11 +254,12 @@ async def continue_from(
         *history_of(prev.payload),
         {"question": question[:MAX_ITEM_CHARS], "answer": str(state["answer"])[:MAX_ITEM_CHARS]},
     ]
-    return {
+    meta_out = {
         "id": str(meta.get("id") or prev.id),
         "turn": state["turn"] + 1,
         "history": _trim(history),
     }
+    return meta_out, {k: v for k, v in prev.payload.items() if not k.startswith("_")}
 
 
 def first_turn() -> dict[str, Any]:

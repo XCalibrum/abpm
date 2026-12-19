@@ -161,7 +161,7 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
         else {}
     )
     access = _access(config)
-    chat = conversation.clean(config.get("conversation"))
+    chat = conversation.clean(config.get("conversation"), {f.key for f in form.input_fields()})
     if chat is not None and access["channels"] == "api":
         raise DomainError(
             "triggers.form_conversation",

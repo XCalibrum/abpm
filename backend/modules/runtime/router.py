@@ -24,6 +24,7 @@ from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
 from modules.runtime import agent_home, metrics, visibility
 from modules.runtime.catalog import page as catalog_page
+from modules.runtime.limits_router import router as limits_router  # noqa: F401  (ponowny eksport dla app.main)
 from modules.runtime.manager import to_dict
 from modules.runtime.models import ACTIVE, AgentRun, AiCall
 

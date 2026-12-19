@@ -115,6 +115,8 @@ class SettingDef:
 
 DEFAULT_MODEL = "agents.default_model"
 MAX_PARALLEL_RUNS = "runtime.max_parallel_runs"
+#: wyłącznik limitów tokenów (globalny): wyłączony = limity nie działają, ale zostają zapisane
+LIMITS_ENABLED = "runtime.limits_enabled"
 RUN_TIMEOUT_MINUTES = "runtime.run_timeout_minutes"
 MAX_DELEGATION_DEPTH = "runtime.max_delegation_depth"
 MAX_DELEGATIONS = "runtime.max_delegations_per_run"
@@ -218,6 +220,7 @@ REGISTRY: dict[str, SettingDef] = {
         *_OCTOPUS_LOOKS,
         SettingDef(DEFAULT_MODEL, "choice", "sonnet", choices=MODELS),
         SettingDef(MAX_PARALLEL_RUNS, "int", 2, minimum=1, maximum=10, advanced=True),
+        SettingDef(LIMITS_ENABLED, "bool", True),
         SettingDef(RUN_TIMEOUT_MINUTES, "int", 30, minimum=1, maximum=240, advanced=True),
         SettingDef(MAX_DELEGATION_DEPTH, "int", 3, minimum=1, maximum=5, advanced=True),
         SettingDef(MAX_DELEGATIONS, "int", 20, minimum=1, maximum=100, advanced=True),

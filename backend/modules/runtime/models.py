@@ -22,6 +22,7 @@ class AgentRun(Owned, Base):
         Index("ix_agent_runs_conversation", "conversation_id", "created_at"),
         Index("ix_agent_runs_status", "status"),
         Index("ix_agent_runs_parent", "parent_run_id"),
+        Index("ix_agent_runs_owner_created", "owner_id", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -60,6 +61,8 @@ class AgentRun(Owned, Base):
     cost_usd: Mapped[float | None] = mapped_column(Float)
     num_turns: Mapped[int | None] = mapped_column(Integer)
     usage: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: zużyte tokeny (wejście, wyjście, zapis pamięci podręcznej), do limitów tokenów (``runtime.limits``)
+    tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     #: węzeł API, który prowadzi przebieg, i do kiedy ważna jest jego dzierżawa (ADR-005)
     owner_node: Mapped[str | None] = mapped_column(String(40))
     lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -86,6 +89,23 @@ class RunEvent(Base):
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     ts: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class TokenLimit(Base):
+    """Limit tokenów: ``user`` (użytkownik albo domyślny dla wszystkich, gdy ``user_id`` puste) albo ``system``
+    (agenci systemowi, np. asystent napraw, razem). ``runtime`` puste = wszystkie wykonawcy (CLI)."""
+
+    __tablename__ = "token_limits"
+    __table_args__ = (Index("ix_token_limits_user", "user_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    scope: Mapped[str] = mapped_column(String(8), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(String(36))
+    runtime: Mapped[str | None] = mapped_column(String(32))
+    #: day | month (okna liczone w UTC)
+    period: Mapped[str] = mapped_column(String(8), nullable=False)
+    max_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
 class AiCall(Base):

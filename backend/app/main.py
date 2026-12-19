@@ -63,7 +63,7 @@ from modules.pages.router import router as pages_router
 from modules.processes.router import router as processes_router
 from modules.quick_actions.router import router as quick_actions_router
 from modules.repair.router import router as repair_router
-from modules.runtime.router import activity_router, live_router, models_router
+from modules.runtime.router import activity_router, limits_router, live_router, models_router
 from modules.runtime.router import router as runs_router
 from modules.services.router import router as services_router
 from modules.settings.router import router as settings_router
@@ -240,6 +240,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         agents_router,
         runs_router,
         activity_router,
+        limits_router,
         live_router,
         models_router,
         chat_router,

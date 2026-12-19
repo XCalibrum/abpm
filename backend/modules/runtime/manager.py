@@ -35,7 +35,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import redact, redact_message
 from modules import agents, audit, mcp_gateway, settings
-from modules.runtime import agent_home, delegation
+from modules.runtime import agent_home, delegation, limits
 from modules.runtime.catalog import ModelCatalog
 from modules.runtime.cli import (
     AgentRuntime,
@@ -274,6 +274,13 @@ class RunManager:
             depth = 0
             if parent_run_id:
                 depth = (await self.get(s, parent_run_id)).depth + 1
+            else:  # delegacja dziedziczy zgodę rodzica, nowy przebieg musi się mieścić w limitach tokenów
+                await limits.ensure_within(
+                    s,
+                    owner_id=owner_id,
+                    kind=kind,
+                    runtime=str(agent.spec.get("runtime") or "claude-cli"),
+                )
             run = AgentRun(
                 agent_id=agent.id,
                 agent_version=agent.version,
@@ -1063,6 +1070,7 @@ class RunManager:
                 run.cost_usd = result.get("cost_usd")
                 run.num_turns = result.get("num_turns")
                 run.usage = result.get("usage") or {}
+                run.tokens = limits.count_tokens(run.usage)
             agent_row = await s.get(agents.Agent, run.agent_id)
             audit.record(
                 s,

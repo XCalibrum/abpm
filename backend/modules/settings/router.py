@@ -40,7 +40,10 @@ async def list_settings(
 @router.get("/public")
 async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
     """Bez logowania: ustawienia potrzebne ekranowi logowania (styl graficzny, logo firmy)."""
-    return {"look": str(await service.get_value(s, LOOK)), "logo": str(await service.get_value(s, LOGO) or "")}
+    return {
+        "look": str(await service.get_value(s, LOOK)),
+        "logo": str(await service.get_value(s, LOGO) or ""),
+    }
 
 
 @router.get("/claude-cli")

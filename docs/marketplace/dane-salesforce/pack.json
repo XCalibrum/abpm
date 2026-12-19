@@ -5,38 +5,14 @@
   "min_version": "0.1.8",
   "items": [
     {
-      "kind": "credential",
-      "name": "Salesforce (logowanie w przeglądarce)",
-      "file": {
-        "format": "abpm.credential/1",
-        "refs": [],
-        "name": "Salesforce (logowanie w przeglądarce)",
-        "kind": "oauth2_browser",
-        "meta": {
-          "authorization_url": "https://login.salesforce.com/services/oauth2/authorize",
-          "token_url": "https://login.salesforce.com/services/oauth2/token",
-          "scope": "api refresh_token",
-          "client_auth": "body"
-        },
-        "secret_fields": []
-      }
-    },
-    {
       "kind": "service",
       "name": "Salesforce REST",
       "file": {
         "format": "abpm.service/1",
-        "refs": [
-          {
-            "id": "8d26c710-0472-5263-b743-61b413ad0c5f",
-            "kind": "credential",
-            "name": "Salesforce (logowanie w przeglądarce)"
-          }
-        ],
+        "refs": [],
         "name": "Salesforce REST",
         "base_url": "https://twoja-domena.my.salesforce.com",
         "source_format": "manual",
-        "credential_id": "8d26c710-0472-5263-b743-61b413ad0c5f",
         "operations": {
           "query": {
             "title": "Zapytanie SOQL",
@@ -311,16 +287,15 @@
             "route": "/config/credentials"
           },
           {
-            "kind": "verify",
-            "title": "Logowanie do Salesforce",
-            "text": "Otwórz poświadczenie, wklej Consumer Key jako identyfikator klienta i zaloguj się. Każdy użytkownik może mieć własne poświadczenie, wtedy agent widzi tylko jego dane. Dla sandboksa utwórz nowe poświadczenie z adresami test.salesforce.com.",
-            "menu": "credentials",
-            "item_name": "Salesforce (logowanie w przeglądarce)"
+            "kind": "present",
+            "title": "Poświadczenie z logowaniem w przeglądarce",
+            "text": "<p>Paczka nie zawiera poświadczenia, więc utwórz je sam: w <b>Poświadczeniach</b> dodaj nowe rodzaju <b>Logowanie w przeglądarce (OAuth)</b>, nazwij je np. „Salesforce” i wpisz:</p><ul><li>identyfikator klienta: Consumer Key z aplikacji,</li><li>adres autoryzacji: <b>https://login.salesforce.com/services/oauth2/authorize</b>,</li><li>adres tokenu: <b>https://login.salesforce.com/services/oauth2/token</b>,</li><li>zakresy: <b>api refresh_token</b>, dane klienta w treści żądania (body).</li></ul><p>Dla sandboksa zamień login.salesforce.com na test.salesforce.com, dla My Domain wpisz adres swojej organizacji. Zapisz i zaloguj się w przeglądarce. Każdy użytkownik może mieć własne poświadczenie, wtedy agent widzi tylko jego dane.</p>",
+            "route": "/config/credentials"
           },
           {
             "kind": "verify",
-            "title": "Adres organizacji",
-            "text": "Wpisz adres swojej organizacji (My Domain), np. https://firma.my.salesforce.com, i sprawdź połączenie. Operacje to gotowe narzędzia tylko do odczytu.",
+            "title": "Adres organizacji i poświadczenie",
+            "text": "W usłudze wpisz adres swojej organizacji (My Domain), np. https://firma.my.salesforce.com, wskaż utworzone poświadczenie i sprawdź połączenie. Operacje to gotowe narzędzia tylko do odczytu.",
             "menu": "services",
             "item_name": "Salesforce REST"
           },

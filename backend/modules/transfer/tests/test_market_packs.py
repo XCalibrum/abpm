@@ -246,10 +246,8 @@ async def test_salesforce_data_tools_only_read_and_login_is_salesforce_pkce(clie
     [service] = (await client.get("/api/services")).json()["items"]
     detail = (await client.get(f"/api/services/{service['id']}")).json()
     assert len(detail["operations"]) == len(salesforce.OPERATIONS)
-    [cred] = (await client.get("/api/credentials")).json()["items"]
-    assert cred["kind"] == "oauth2_browser"
-    assert cred["meta"]["token_url"] == "https://login.salesforce.com/services/oauth2/token"
-    assert "refresh_token" in cred["meta"]["scope"]
+    # rejestr MarketPlace odrzuca pola `token_url` i `authorization_url` jako sekret, więc paczka nie ma poświadczenia
+    assert (await client.get("/api/credentials")).json()["items"] == []
 
 
 def _command(command_id: str) -> local_commands.CommandSpec:

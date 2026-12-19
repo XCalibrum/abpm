@@ -95,9 +95,12 @@ def _search_path(name: str) -> str | None:
     najpierw do bieżącego katalogu, a tam agent mógłby podłożyć własny ``git.exe``."""
     exts = [""]
     if os.name == "nt":
-        exts += [
+        pathext = [
             e.lower() for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e
         ]
+        # plik bez rozszerzenia (np. skrypt ``sf`` dla powłok uniksowych obok ``sf.cmd``) Windows nie uruchomi,
+        # choć ``os.access`` mówi „wykonywalny”: bez rozszerzenia z PATHEXT nazwa szuka tylko po PATHEXT
+        exts = [""] if Path(name).suffix.lower() in pathext else pathext
     for folder in os.environ.get("PATH", "").split(os.pathsep):
         if not folder or not os.path.isabs(folder):
             continue

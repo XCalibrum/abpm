@@ -1,6 +1,7 @@
 # CHANGELOG A33 local_commands
 
 ## Niewydane
+- Windows: program podany nazwą szukany tylko z rozszerzeniami z PATHEXT. Wcześniej wygrywał plik bez rozszerzenia (np. skrypt `sf` obok `sf.cmd` w Salesforce CLI) i start kończył się błędem „nie jest prawidłową aplikacją Win32”.
 - Wartość parametru nie zaczyna się od `@`, a przy wzorcu domyślnym nie zawiera segmentu `..`. Program podany samą nazwą szukany tylko w katalogach PATH ze ścieżką pełną (bez bieżącego katalogu), ścieżka względna odrzucana.
 
 ## 0.1.0 (2026-12-17)

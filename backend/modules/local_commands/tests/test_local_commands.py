@@ -142,3 +142,18 @@ async def test_skill_save_rejects_missing_or_disabled_command(client):
     await client.post("/api/local-commands", json=spec(enabled=False))
     off = await client.post("/api/skills", json={"name": "Wyl", "builtin_tools": ["cmd:echo"]})
     assert off.status_code == 422
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="rozszerzenia z PATHEXT są tylko na Windows")
+def test_windows_skips_extensionless_script_next_to_cmd(tmp_path, monkeypatch):
+    """Salesforce CLI ma w ``bin`` skrypt ``sf`` (dla bash) i ``sf.cmd``: uruchamia się tylko ``sf.cmd``."""
+    from modules.local_commands.runner import _search_path
+
+    (tmp_path / "sf").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+    (tmp_path / "sf.cmd").write_text("@echo off\n", encoding="utf-8")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("PATHEXT", ".COM;.EXE;.BAT;.CMD")
+    assert _search_path("sf") == str(tmp_path / "sf.cmd")
+    assert _search_path("sf.cmd") == str(tmp_path / "sf.cmd")
+    (tmp_path / "sf.cmd").unlink()
+    assert _search_path("sf") is None

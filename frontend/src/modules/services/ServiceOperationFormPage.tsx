@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AdvancedOnly } from "@/modules/shell";
 import { emptyParam, paramBody, paramDraft, paramSchema, type Location, type ParamDraft, type ParamType } from "./paramDraft";
@@ -210,6 +211,7 @@ export function ServiceOperationFormPage() {
     }
   };
 
+  const shownService = useLocalized(service ? `service:${service.id}:name` : null, service?.name ?? "");
   if (!service) return errors.length ? <Alert>{errors[0]}</Alert> : null;
   const vars = pathVars(path);
   const onPathChange = (next: string) => {
@@ -235,7 +237,7 @@ export function ServiceOperationFormPage() {
       title={editing ? title || operation : t("svc.operation.add")}
       crumbs={[
         { label: t("nav.services"), to: "/config/services" },
-        { label: service.name, to: back },
+        { label: shownService, to: back },
       ]}
       cancelTo={back}
       onSubmit={submit}

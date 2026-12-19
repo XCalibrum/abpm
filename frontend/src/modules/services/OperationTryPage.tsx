@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ChoiceField, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import type { ServiceItem } from "./servicesApi";
 import { buildArgs, tryFields, valuesFromArgs, type TryField } from "./tryArgs";
@@ -24,6 +25,8 @@ export function OperationTryPage() {
     api<ServiceItem>(`/services/${serviceId}`).then(setSvc, (e: unknown) => setErrors([humanMessage(e)]));
   }, [serviceId]);
   const op = svc?.operations?.find((o) => o.name === operation);
+  const shownService = useLocalized(svc ? `service:${svc.id}:name` : null, svc?.name ?? "…");
+  const shownTitle = useLocalized(svc ? `service:${svc.id}:op:${operation}:title` : null, op?.title ?? operation);
   const fields = useMemo(() => tryFields(op?.input_schema), [op]);
   const back = `/config/services/${serviceId}`;
   const setValue = (key: string, v: string) => setValues((all) => ({ ...all, [key]: v }));
@@ -109,10 +112,10 @@ export function OperationTryPage() {
 
   return (
     <FormPage
-      title={op?.title ?? operation}
+      title={shownTitle}
       crumbs={[
         { label: t("nav.services"), to: "/config/services" },
-        { label: svc?.name ?? "…", to: back },
+        { label: shownService, to: back },
       ]}
       cancelTo={back}
       onSubmit={run}

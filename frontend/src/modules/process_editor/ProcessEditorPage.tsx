@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
 import { useChannelKinds } from "@/modules/settings/api";
 import { api, humanMessage } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
 import type { ProcessDetail } from "./processApi";
@@ -42,6 +43,7 @@ export function ProcessEditorPage() {
     }
   };
 
+  const shownName = useLocalized(process ? `process:${process.id}:name` : null, process?.name ?? "");
   if (!process) return error ? <Alert>{error}</Alert> : null;
   const s = process.spec;
   const published = process.published_version !== null;
@@ -50,7 +52,7 @@ export function ProcessEditorPage() {
     <Page
       className="max-w-none"
       comments={{ kind: "process", id: process.id }}
-      title={process.name}
+      title={shownName}
       crumbs={[{ label: t("nav.processes"), to: "/processes" }]}
       actions={
         <>

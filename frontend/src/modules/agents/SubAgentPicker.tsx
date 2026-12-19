@@ -3,6 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, FullScreenView, InputField, ToggleList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AgentAvatar } from "./AgentAvatar";
 import type { AgentSummary } from "./agentsApi";
@@ -24,21 +25,23 @@ export function SubAgentPicker({ selfId, crumbs, value, max, onChange }: { selfI
     );
   }, [selfId]);
   const chosen = useMemo(() => new Set(value), [value]);
+  const names = useLocalizedMany((agents ?? []).map((x) => `agent:${x.id}:name`));
+  const nameOf = (x: AgentSummary) => names[`agent:${x.id}:name`] ?? x.name;
   const toggle = (id: string, on: boolean) => {
     if (on && value.length >= max) return;
     onChange(on ? [...value.filter((x) => x !== id), id] : value.filter((x) => x !== id));
   };
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return (agents ?? []).filter((a) => words.every((w) => `${a.name} ${a.role} ${a.model ?? ""}`.toLowerCase().includes(w)));
-  }, [agents, q]);
+    return (agents ?? []).filter((a) => words.every((w) => `${nameOf(a)} ${a.role} ${a.model ?? ""}`.toLowerCase().includes(w)));
+  }, [agents, q, names]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!agents) return <p className="text-sm text-muted">{t("common.loading")}</p>;
   if (agents.length === 0) return <p className="text-sm text-muted">{t("agent.sub_agents.empty")}</p>;
   const items = (list: AgentSummary[]) =>
     list.map((a) => ({
       key: a.id,
-      label: [a.name, a.role, a.model].filter(Boolean).join(" · "),
+      label: [nameOf(a), a.role, a.model].filter(Boolean).join(" · "),
       checked: chosen.has(a.id),
       disabled: !chosen.has(a.id) && value.length >= max,
       badge: <AgentAvatar id={a.id} name={a.name} color={a.avatar.color} size={20} />,

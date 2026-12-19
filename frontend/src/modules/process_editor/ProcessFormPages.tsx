@@ -24,6 +24,7 @@ import {
   type FormField,
 } from "@/modules/forms";
 import { api } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { EventFieldPicker } from "./EventFieldPicker";
 import {
@@ -54,6 +55,7 @@ export function ProcessForm({
   const { processId = "" } = useParams();
   const { process, error, saveErrors, save } = useProcess(processId);
   const [busy, setBusy] = useState(false);
+  const shownName = useLocalized(process ? `process:${process.id}:name` : null, process?.name ?? "");
   if (!process) return error ? <Alert>{error}</Alert> : null;
   const base = `/processes/${process.id}`;
   const submit = async () => {
@@ -72,7 +74,7 @@ export function ProcessForm({
       title={title}
       crumbs={[
         { label: t("nav.processes"), to: "/processes" },
-        { label: process.name, to: base },
+        { label: shownName, to: base },
       ]}
       cancelTo={base}
       onSubmit={submit}

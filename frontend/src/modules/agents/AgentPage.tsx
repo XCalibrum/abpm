@@ -8,6 +8,7 @@ import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { SubAgentPicker } from "./SubAgentPicker";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AgentAvatar, AVATAR_HEX } from "./AgentAvatar";
 import { builtinLabel, COLORS, EFFORTS, isAlias, isGuideMode, markdownToRules, MODELS, rulesToMarkdown, type AgentDetail, type AgentSpec, type AgentSummary, type Granted, type LibrarySkill, type McpRef, type Effort, type ModelAlias, type RuleKind } from "./agentsApi";
@@ -232,6 +233,7 @@ function SubAgentsCard({ agent, spec, save }: { agent: AgentDetail; spec: AgentS
   const refs = spec.sub_agents ?? [];
   const names = new Map((agent.resolved_sub_agents ?? []).map((r) => [r.agent_id, r]));
   const setIds = (ids: string[]) => save({ ...spec, sub_agents: ids.slice(0, MAX_SUB_AGENTS).map((id) => refs.find((r) => r.agent_id === id) ?? { agent_id: id, hint: "" }) });
+  const shownName = useLocalized(`agent:${agent.id}:name`, agent.name);
   const setHint = (id: string, hint: string) => save({ ...spec, sub_agents: refs.map((r) => (r.agent_id === id ? { ...r, hint } : r)) });
   return (
     <Card
@@ -244,7 +246,7 @@ function SubAgentsCard({ agent, spec, save }: { agent: AgentDetail; spec: AgentS
         </LinkButton>
       }
     >
-      <SubAgentPicker selfId={agent.id} crumbs={[t("nav.agents"), agent.name]} value={refs.map((r) => r.agent_id)} max={MAX_SUB_AGENTS} onChange={setIds} />
+      <SubAgentPicker selfId={agent.id} crumbs={[t("nav.agents"), shownName]} value={refs.map((r) => r.agent_id)} max={MAX_SUB_AGENTS} onChange={setIds} />
       {refs.length >= MAX_SUB_AGENTS && <p className="text-xs text-muted">{t("agent.sub_agents.limit")}</p>}
       {refs.length > 0 && (
         <ul aria-label={t("agent.block.sub_agents")} className="space-y-3">
@@ -704,14 +706,16 @@ export function AgentPage() {
     }
   };
 
+  const shownName = useLocalized(agent ? `agent:${agent.id}:name` : null, agent?.name ?? "");
+  const shownParent = useLocalized(agent?.parent_id ? `agent:${agent.parent_id}:name` : null, agent?.parent_name ?? "…");
   if (!agent) return error ? <Alert>{error}</Alert> : null;
   const s = agent.spec;
 
   return (
     <Page
       comments={{ kind: "agent", id: agent.id }}
-      title={agent.name}
-      crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(agent.parent_id ? [{ label: agent.parent_name ?? "…", to: `/agents/${agent.parent_id}` }] : [])]}
+      title={shownName}
+      crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(agent.parent_id ? [{ label: shownParent, to: `/agents/${agent.parent_id}` }] : [])]}
       actions={
         <>
           <ExportLink kind="agent" id={agent.id} name={agent.name} />

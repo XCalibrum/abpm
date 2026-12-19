@@ -87,7 +87,7 @@ export function useRelatedForm(objectId: string, relatedId: string) {
     }
   };
 
-  return { editing, candidates, source, pickSource, chosen, name, setName, columns, setColumns, links, toggleLink, runAction, setRunAction, errors, setErrors, busy, save };
+  return { relatedId, editing, candidates, source, pickSource, chosen, name, setName, columns, setColumns, links, toggleLink, runAction, setRunAction, errors, setErrors, busy, save };
 }
 
 export function RelatedFields({ form }: { form: ReturnType<typeof useRelatedForm> }) {
@@ -106,7 +106,7 @@ export function RelatedFields({ form }: { form: ReturnType<typeof useRelatedForm
           choices={candidates.map((c) => ({ value: sourceKey(c.object_id, c.field), label: t("obj.related.source_choice", { object: c.object_name, field: c.field_label }) }))}
         />
       )}
-      <InputField label={t("obj.related.name")} required maxLength={80} value={form.name} onChange={form.setName} />
+      <InputField label={t("obj.related.name")} translateRef={form.editing ? `objrel:${form.relatedId}:name` : undefined} required maxLength={80} value={form.name} onChange={form.setName} />
       {chosen && (
         <>
           <ColumnsField

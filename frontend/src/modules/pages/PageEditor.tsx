@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
 import { CHARTS, COMPONENT_TYPES, METRICS, newComponent, problem, type ChartKind, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { componentTitleRef } from "./localize";
 
 interface ObjField {
   key: string;
@@ -107,7 +108,7 @@ export function paramFor(field: string, taken: string[]): string {
   return name;
 }
 
-function ComponentSettings({ c, objects, params, onChange }: { c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
+function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
   const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image";
@@ -123,7 +124,7 @@ function ComponentSettings({ c, objects, params, onChange }: { c: Component; obj
   const pageParams = params.filter((p) => p !== c.param);
   return (
     <div className="space-y-3">
-      <InputField label={t("pages.c.title")} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
+      <InputField label={t("pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
@@ -661,8 +662,8 @@ export function PageEditorPage() {
       >
         {audit && <VersionStatus state={audit} />}
         <div className="grid gap-3 sm:grid-cols-2">
-          <InputField label={t("pages.name")} value={name} onChange={setName} required />
-          <InputField label={t("pages.description")} value={description} onChange={setDescription} />
+          <InputField label={t("pages.name")} translateRef={editing ? `page:${pageId}:name` : undefined} value={name} onChange={setName} required />
+          <InputField label={t("pages.description")} translateRef={editing ? `page:${pageId}:description` : undefined} value={description} onChange={setDescription} />
         </div>
         {editing && <IconField owner={{ kind: "page", id: pageId }} fallback={<TileIcon icon={LayoutDashboard} />} />}
         <div className="flex flex-col gap-4 lg:flex-row">
@@ -863,7 +864,7 @@ export function PageEditorPage() {
           title={open.title || t(`pages.type.${open.type}`)}
           actions={<Button variant="primary" onClick={() => setOpenId(null)}>{t("obj.field.done")}</Button>}
         >
-          <ComponentSettings c={open} objects={objects} params={params} onChange={(change) => patch(open.id, change)} />
+          <ComponentSettings pageId={editing ? pageId : undefined} c={open} objects={objects} params={params} onChange={(change) => patch(open.id, change)} />
         </Modal>
       )}
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("pages.delete_title")} message={t("pages.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />

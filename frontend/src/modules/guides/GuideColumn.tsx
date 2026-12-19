@@ -5,6 +5,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { RichTextView } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
+import { useLocalized } from "@/shared/fieldTranslations";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { KIND_ICON, PromptPreview } from "./StepEditor";
@@ -16,8 +18,11 @@ const POLL_MS = 4000;
 const TOAST_MS = 4500;
 const CLOSE_AFTER_MS = 1800;
 
-function Step({ step, index, done, current, onOpen, onToggle }: { step: GuideStep; index: number; done: boolean; current: boolean; onOpen: () => void; onToggle: () => void }) {
+function Step({ guideId, step: original, index, done, current, onOpen, onToggle }: { guideId: string; step: GuideStep; index: number; done: boolean; current: boolean; onOpen: (shown: GuideStep) => void; onToggle: () => void }) {
   const t = useT();
+  const title = useLocalized(`guide:${guideId}:s:${original.id}:title`, original.title);
+  const text = useLocalized(`guide:${guideId}:s:${original.id}:text`, original.text);
+  const step = { ...original, title, text };
   const Icon = KIND_ICON[step.kind];
   const target = stepTarget(step);
   return (
@@ -34,7 +39,7 @@ function Step({ step, index, done, current, onOpen, onToggle }: { step: GuideSte
           {done ? <CheckCircle2 size={18} aria-hidden /> : <Circle size={18} aria-hidden />}
         </button>
         <div className="min-w-0 flex-1">
-          <button type="button" disabled={!target && step.kind !== "present"} onClick={onOpen} className="block w-full text-left enabled:hover:underline disabled:cursor-default">
+          <button type="button" disabled={!target && step.kind !== "present"} onClick={() => onOpen(step)} className="block w-full text-left enabled:hover:underline disabled:cursor-default">
             <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
               <Icon size={12} aria-hidden />
               {`${index + 1}. ${t(`guides.kind.${step.kind}`)}`}
@@ -98,7 +103,7 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
       <div className="flex items-start gap-2 border-b border-border p-3">
         <Compass size={18} aria-hidden className="mt-0.5 shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-sm font-semibold">{guide.name}</h2>
+          <h2 className="break-words text-sm font-semibold"><LocalizedText refKey={`guide:${id}:name`} fallback={guide.name} /></h2>
           <p className="text-xs text-muted">{t("guides.steps_done", { done: progress.done.length, total: progress.total })}</p>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress.total ? (100 * progress.done.length) / progress.total : 0}%` }} />
@@ -121,13 +126,14 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
         {guide.steps.map((s, i) => (
           <Step
             key={s.id}
+            guideId={id}
             step={s}
             index={i}
             done={done.has(s.id)}
             current={s.id === first}
-            onOpen={() => {
+            onOpen={(shown) => {
               const target = stepTarget(s);
-              if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: s.title, text: s.text });
+              if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: shown.title, text: shown.text });
               if (!target) return;
               setOpen(false);
               navigate(target.to, target.state ? { state: target.state } : undefined);

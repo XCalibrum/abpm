@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
+import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
@@ -41,7 +42,9 @@ function useObject(objectId: string) {
 /** Wybór widoku listy: kilka widoków obok siebie, więcej w oknie z szukaniem. */
 function ViewPicker({ objectId, views, current, onPick }: { objectId: string; views: ListView[]; current: ListView | undefined; onPick: (id: string) => void }) {
   const t = useT();
-  const choices = [{ value: "all", label: t("obj.view.all") }, ...views.map((v) => ({ value: v.id, label: v.name }))];
+  const names = useLocalizedMany(views.map((v) => `objview:${v.id}:name`));
+  const shown = (v: ListView) => names[`objview:${v.id}:name`] ?? v.name;
+  const choices = [{ value: "all", label: t("obj.view.all") }, ...views.map((v) => ({ value: v.id, label: shown(v) }))];
   return (
     <div className="flex flex-wrap items-center gap-2">
       {views.length > 0 &&
@@ -51,7 +54,7 @@ function ViewPicker({ objectId, views, current, onPick }: { objectId: string; vi
           <ChoiceField modal label={t("obj.view.label")} value={current?.id ?? "all"} onChange={onPick} choices={choices} />
         ))}
       {current && (
-        <LinkButton to={`${BASE}/${objectId}/views/${current.id}`} variant="ghost" aria-label={`${t("obj.view.edit")}: ${current.name}`} title={`${t("obj.view.edit")}: ${current.name}`}>
+        <LinkButton to={`${BASE}/${objectId}/views/${current.id}`} variant="ghost" aria-label={`${t("obj.view.edit")}: ${shown(current)}`} title={`${t("obj.view.edit")}: ${shown(current)}`}>
           <Pencil size={14} aria-hidden />
         </LinkButton>
       )}

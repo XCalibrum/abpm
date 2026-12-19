@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import { quickIcon, type QuickMenuItem } from "./quickActions";
 
@@ -102,8 +103,8 @@ export function QuickActionsMenu({ objectId, recordId }: { objectId: string; rec
                   <Icon size={16} aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{item.label}</span>
-                  {item.description && <span className="line-clamp-2 block text-xs text-muted">{item.description}</span>}
+                  <span className="block text-sm font-medium"><LocalizedText refKey={`objaction:${item.id}:label`} fallback={item.label} /></span>
+                  {item.description && <span className="line-clamp-2 block text-xs text-muted"><LocalizedText refKey={`objaction:${item.id}:description`} fallback={item.description} /></span>}
                 </span>
               </button>
             );

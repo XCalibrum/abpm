@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, Tile, TileActions, TileGrid, TileIcon, ToggleList, useClientList } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { PageSummary } from "./pagesApi";
 
@@ -58,7 +59,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
             </FileImportButton>
           ) : undefined
         }
-        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
+        renderTile={(p, { dnd, reload, fail }) => <Tile to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
       />
     );
   }
@@ -71,7 +72,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       {items && visible.length > 0 && (
         <TileGrid label={t("nav.pages")}>
           {list.shown.map((p) => (
-            <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={p.name} subtitle={p.description} audit={p} version={p} meta={tileMeta(p)} />
+            <Tile key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} audit={p} version={p} meta={tileMeta(p)} />
           ))}
         </TileGrid>
       )}

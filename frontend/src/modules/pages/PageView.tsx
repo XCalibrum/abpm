@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { BarChart, LineChart, PieChart, type Point } from "./charts";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
+import { useLocalizedPage } from "./localize";
 import type { Component, PageDetail } from "./pagesApi";
 
 type Params = Record<string, string>;
@@ -237,7 +238,8 @@ function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; p
 export function PageViewPage() {
   const t = useT();
   const { pageId = "" } = useParams();
-  const [page, setPage] = useState<PageDetail | null>(null);
+  const [rawPage, setPage] = useState<PageDetail | null>(null);
+  const page = useLocalizedPage(rawPage);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useState<Params>({});
   useEffect(() => {

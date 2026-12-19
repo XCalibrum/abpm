@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, ConfirmDialog, Modal } from "@/modules/design_system";
 import type { RecordMode } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { RelatedListDef } from "./related";
 import { RelatedFields, useRelatedForm } from "./RelatedFields";
@@ -73,7 +74,7 @@ export function useRelatedBlocks(objectId: string | null) {
           <li key={list.id} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm">
             <ListTree size={15} aria-hidden className="shrink-0 text-accent" />
             <button type="button" aria-haspopup="dialog" onClick={() => setEditing(list.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-              <span className="min-w-0 flex-1 truncate">{list.name}</span>
+              <span className="min-w-0 flex-1 truncate"><LocalizedText refKey={`objrel:${list.id}:name`} fallback={list.name} /></span>
               <span className={list.broken ? "shrink-0 text-xs text-warning" : "shrink-0 text-xs text-muted"}>{list.broken ? t("obj.related.broken") : list.child_name}</span>
             </button>
             <button type="button" aria-label={`${t("obj.related.edit")}: ${list.name}`} title={t("obj.related.edit")} onClick={() => setEditing(list.id)} className={ICON_BTN}>

@@ -47,7 +47,7 @@ export function PromptPreview({ text }: { text: string }) {
 }
 
 /** Pola kroku (bez ramki i nagłówka): rozwijają się pod bloczkiem na schemacie. */
-export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: MenuOption[]; onChange: (next: DraftStep) => void }) {
+export function StepFields({ guideId, step, menus, onChange }: { guideId?: string; step: DraftStep; menus: MenuOption[]; onChange: (next: DraftStep) => void }) {
   const t = useT();
   const [picking, setPicking] = useState<"item" | "record" | false>(false);
   const set = (patch: Partial<DraftStep>) => onChange({ ...step, ...patch });
@@ -55,7 +55,7 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
   const choices = menus.map((m) => ({ value: m.key, label: t(m.label_key) }));
   return (
     <div className="space-y-3">
-      <InputField label={t("guides.step.title")} value={step.title} onChange={(title) => set({ title })} required />
+      <InputField label={t("guides.step.title")} translateRef={guideId && step.id ? `guide:${guideId}:s:${step.id}:title` : undefined} value={step.title} onChange={(title) => set({ title })} required />
       {step.kind === "present" && (
         <ChoiceField
           label={t("guides.step.screen")}
@@ -114,7 +114,7 @@ export function StepFields({ step, menus, onChange }: { step: DraftStep; menus: 
         </div>
       )}
       {step.kind === "verify" && <Switch checked={!!step.show_comments} onChange={(show_comments) => set({ show_comments })} label={t("guides.step.show_comments")} />}
-      <RichTextField label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : step.kind === "present" ? t("guides.step.text_present") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
+      <RichTextField translateRef={guideId && step.id ? `guide:${guideId}:s:${step.id}:text` : undefined} label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : step.kind === "present" ? t("guides.step.text_present") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
       {step.kind === "talk" && (
         <>
           <TextArea mono assist label={t("guides.step.prompt")} value={step.prompt} onChange={(prompt) => set({ prompt })} rows={4} placeholder={t("guides.step.prompt_placeholder")} />

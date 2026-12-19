@@ -89,7 +89,7 @@ export function ViewFormPage() {
           ) : undefined
         }
       >
-        <InputField label={t("obj.view.name")} required maxLength={80} value={name} onChange={setName} />
+        <InputField label={t("obj.view.name")} translateRef={editing ? `objview:${viewId}:name` : undefined} required maxLength={80} value={name} onChange={setName} />
         <ColumnsField fields={fields} value={columns} onChange={setColumns} />
         <FilterBuilder label={t("obj.filters")} fields={fields.filter((f) => f.type !== "file")} value={filters} onChange={setFilters} renderValue={renderValue} valueText={valueText} recentKey={objectId} />
         <Switch label={t("obj.view.run")} checked={runAction} onChange={setRunAction} />

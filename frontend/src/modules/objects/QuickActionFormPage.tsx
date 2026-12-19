@@ -270,8 +270,8 @@ export function QuickActionFormPage() {
             </ul>
           </Alert>
         )}
-        <InputField label={t("quick.label")} required maxLength={80} value={label} onChange={setLabel} />
-        <InputField label={t("quick.description")} maxLength={500} value={description} onChange={setDescription} />
+        <InputField label={t("quick.label")} translateRef={editing ? `objaction:${actionId}:label` : undefined} required maxLength={80} value={label} onChange={setLabel} />
+        <InputField label={t("quick.description")} translateRef={editing ? `objaction:${actionId}:description` : undefined} maxLength={500} value={description} onChange={setDescription} />
         <IconPicker value={icon} onChange={setIcon} />
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("quick.delete_title")} message={t("quick.delete_confirm", { name: label })} confirmLabel={t("common.delete")} onConfirm={remove} />

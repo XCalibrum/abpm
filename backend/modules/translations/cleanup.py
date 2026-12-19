@@ -18,6 +18,10 @@ KINDS = {
     "trigger_services": "trigger",
     "services": "service",
     "object_defs": "object",
+    "object_list_views": "objview",
+    "object_related_lists": "objrel",
+    "pages": "page",
+    "guides": "guide",
 }
 
 

@@ -90,7 +90,7 @@ function Slot({ index, active, onAdd }: { index: number; active: boolean; onAdd:
  * Schemat przewodnika jak edytor procesu: paleta rodzajów kroków (klik dopisuje, przeciągnięcie wstawia na „+”),
  * bloczki połączone przewodami, zmiana kolejności przeciąganiem, pola kroku rozwijają się pod bloczkiem.
  */
-export function GuideFlow({ steps, menus, onChange, newUid }: { steps: DraftStep[]; menus: MenuOption[]; onChange: (next: DraftStep[]) => void; newUid: (kind: StepKind) => DraftStep }) {
+export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId?: string; steps: DraftStep[]; menus: MenuOption[]; onChange: (next: DraftStep[]) => void; newUid: (kind: StepKind) => DraftStep }) {
   const t = useT();
   const [open, setOpen] = useState<string | null>(null);
   const drag = useFlowDrag();
@@ -202,7 +202,7 @@ export function GuideFlow({ steps, menus, onChange, newUid }: { steps: DraftStep
                 </div>
                 {expanded && (
                   <div className="border-t border-border p-4">
-                    <StepFields step={s} menus={menus} onChange={(next) => onChange(steps.map((x) => (x.uid === s.uid ? next : x)))} />
+                    <StepFields guideId={guideId} step={s} menus={menus} onChange={(next) => onChange(steps.map((x) => (x.uid === s.uid ? next : x)))} />
                   </div>
                 )}
               </div>

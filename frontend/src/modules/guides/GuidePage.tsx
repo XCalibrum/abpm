@@ -208,12 +208,12 @@ function Editor({ guide }: { guide: Guide | null }) {
       ) : (
         <>
           <Card>
-            <InputField label={t("guides.name")} value={name} onChange={setName} required />
-            <InputField label={t("guides.description")} value={description} onChange={setDescription} />
+            <InputField label={t("guides.name")} translateRef={guide ? `guide:${guide.id}:name` : undefined} value={name} onChange={setName} required />
+            <InputField label={t("guides.description")} translateRef={guide ? `guide:${guide.id}:description` : undefined} value={description} onChange={setDescription} />
             <Switch checked={sharedProgress} onChange={setSharedProgress} label={t("guides.shared_progress")} />
             <p className="text-xs text-muted">{t(sharedProgress ? "guides.shared_progress_on" : "guides.shared_progress_off")}</p>
           </Card>
-          <GuideFlow steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
+          <GuideFlow guideId={guide?.id} steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
         </>
       )}
       {guide && (

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card, ConfirmDialog, LinkButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import { quickIcon, type QuickAction } from "./quickActions";
 
@@ -72,7 +73,7 @@ export function QuickActionsCard({ objectId }: { objectId: string }) {
                   <Icon size={16} aria-hidden />
                 </span>
                 <Link to={`${base}/${a.id}`} className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{a.label}</span>
+                  <span className="block truncate font-medium"><LocalizedText refKey={`objaction:${a.id}:label`} fallback={a.label} /></span>
                   {a.problems.length ? (
                     <span className="flex items-center gap-1 text-xs text-warning" title={a.problems.join("\n")}>
                       <AlertTriangle size={12} aria-hidden className="shrink-0" />

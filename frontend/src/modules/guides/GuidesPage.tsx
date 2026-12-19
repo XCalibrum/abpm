@@ -3,6 +3,7 @@ import { CheckCircle2, Compass, Play, RotateCcw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button, FileImportButton, FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import { setActiveGuide, type Guide, type GuideSummary } from "./model";
 
@@ -78,7 +79,7 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
           <Tile
             to={`/guides/${x.id}`}
             mark={<TileIcon icon={x.status === "done" ? CheckCircle2 : Compass} />}
-            title={x.name}
+            title={<LocalizedText refKey={`guide:${x.id}:name`} fallback={x.name} />}
             subtitle={x.description}
             dnd={dnd}
             meta={[t(`guides.status.${x.status}`), t("guides.steps_done", { done: x.done_count, total: x.step_count })]}

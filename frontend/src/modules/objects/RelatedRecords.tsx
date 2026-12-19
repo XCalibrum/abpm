@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, LinkButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { useLocalizedFields } from "./localize";
 import { displayValue } from "./ObjectsPage";
@@ -43,11 +44,12 @@ function RelatedCard({ objectId, recordId, list }: { objectId: string; recordId:
   });
   const title = list.fields.find((f) => f.type !== "file");
   const name = (r: RecordItem) => (title ? displayValue(title, r.data[title.key], data?.refs[title.key]) : "") || "…";
-  const edit = `${t("obj.related.edit")}: ${list.name}`;
+  const listName = useLocalized(`objrel:${list.id}:name`, list.name);
+  const edit = `${t("obj.related.edit")}: ${listName}`;
   const total = data?.total ?? 0;
   return (
     <Card
-      title={data ? `${list.name} (${total})` : list.name}
+      title={data ? `${listName} (${total})` : listName}
       collapseKey={`record.related.${list.id}`}
       actions={
         <LinkButton to={`/config/objects/${objectId}/related/${list.id}`} state={{ from: recordPath(objectId, recordId) }} variant="ghost" aria-label={edit} title={edit}>
@@ -59,7 +61,7 @@ function RelatedCard({ objectId, recordId, list }: { objectId: string; recordId:
       {error && <Alert>{error}</Alert>}
       {data && total === 0 && <p className="text-sm text-muted">{t("record.none")}</p>}
       <BulkBar objectId={child} selected={selection.selected} onClear={selection.clear} />
-      {data && data.items.length > 0 && <RecordTable label={list.name} objectId={child} columns={columns} items={data.items} refs={data.refs} name={name} selection={selection} runnable={list.run_action} />}
+      {data && data.items.length > 0 && <RecordTable label={listName} objectId={child} columns={columns} items={data.items} refs={data.refs} name={name} selection={selection} runnable={list.run_action} />}
       {total > PAGE && (
         <nav aria-label={`${t("obj.page.label")}: ${list.name}`} className="flex items-center justify-end gap-2 text-sm">
           <span className="text-muted">{t("obj.page.range", { from: offset + 1, to: Math.min(offset + PAGE, total), total })}</span>

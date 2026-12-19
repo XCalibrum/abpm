@@ -415,3 +415,16 @@ async def test_open_tasks_for_notifications_with_link_to_task(client, container)
     old = await login(client)
     r = await client.get("/api/ext/v1/tasks", headers=bearer(old))
     assert r.status_code == 403 and r.json()["error"]["code"] == "ext.scope"
+
+
+async def test_admin_sees_and_revokes_user_grants(client):
+    await enable(client)
+    tokens = await login(client)
+    uid = (await client.get("/api/me")).json()["id"]
+    items = (await client.get(f"/api/ext/users/{uid}/grants")).json()["items"]
+    assert [i["client_id"] for i in items] == [DESKTOP]
+    assert (await client.delete(f"/api/ext/users/{uid}/grants/{items[0]['id']}")).status_code == 204
+    assert (await client.delete(f"/api/ext/users/{uid}/grants/{items[0]['id']}")).status_code == 404
+    assert (await client.get("/api/ext/v1/me", headers=bearer(tokens))).status_code == 401
+    log = (await client.get("/api/audit?action=ext.revoke")).status_code
+    assert log in (200, 404)

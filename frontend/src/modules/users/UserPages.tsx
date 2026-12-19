@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { ConnectedAppsCard } from "@/modules/ext_apps";
 import { AccessSummary } from "@/modules/sharing/AccessSummary";
 import { KeyRound, Lock, LockOpen, Mail, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -226,6 +227,7 @@ export function UserPage() {
       <Card title={t("user.access")} collapseKey="user.access">
         <AccessSummary userId={user.id} isAdmin={isAdmin} />
       </Card>
+      <ConnectedAppsCard userId={user.id} />
       <ConfirmDialog
         open={confirmDomain}
         onOpenChange={setConfirmDomain}

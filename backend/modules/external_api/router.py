@@ -34,7 +34,8 @@ from modules.external_api import api, clients, oauth
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
 from modules.identity import Principal
-from modules.identity.deps import current_user
+from modules.identity import Permission
+from modules.identity.deps import current_user, require
 
 log = logging.getLogger("abpm.ext")
 
@@ -211,6 +212,26 @@ async def delete_grant(
 ) -> None:
     """Odebranie dostępu: aplikacja traci dostęp od razu (także ważny jeszcze token dostępu)."""
     if not await oauth.delete_grant(s, me.user_id, grant_id):
+        raise NotFound("połączona aplikacja", grant_id)
+
+
+@router.get("/users/{user_id}/grants")
+async def list_user_grants(
+    user_id: str, _: Principal = Depends(require(Permission.USER_MANAGE)), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Zgody wskazanego użytkownika (widok administratora)."""
+    return {"items": await oauth.list_grants(s, user_id)}
+
+
+@router.delete("/users/{user_id}/grants/{grant_id}", status_code=204)
+async def delete_user_grant(
+    user_id: str,
+    grant_id: str,
+    me: Principal = Depends(require(Permission.USER_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Administrator odbiera dostęp aplikacji użytkownika: od razu traci dostęp, a aplikacja prosi o nowe logowanie."""
+    if not await oauth.delete_grant(s, user_id, grant_id, actor_type="user", actor_id=me.user_id):
         raise NotFound("połączona aplikacja", grant_id)
 
 

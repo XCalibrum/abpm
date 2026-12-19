@@ -300,7 +300,12 @@ async def revoke(s: AsyncSession, client_id: str, token: str) -> None:
 
 
 async def delete_grant(
-    s: AsyncSession, user_id: str, grant_id: str, *, actor_type: str = "user"
+    s: AsyncSession,
+    user_id: str,
+    grant_id: str,
+    *,
+    actor_type: str = "user",
+    actor_id: str | None = None,
 ) -> bool:
     grant = await s.get(ExtGrant, grant_id)
     if grant is None or grant.user_id != user_id:
@@ -310,7 +315,7 @@ async def delete_grant(
         s,
         action="ext.revoke",
         actor_type=actor_type,
-        actor_id=user_id,
+        actor_id=actor_id or user_id,
         target_type="ext_client",
         target_id=grant.client_id,
     )

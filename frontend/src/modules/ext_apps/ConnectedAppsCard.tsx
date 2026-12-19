@@ -19,7 +19,8 @@ export interface Grant {
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
 
 /** „Połączone aplikacje” w Moich ustawieniach: aplikacje z dostępem do konta i odebranie dostępu (od razu). */
-export function ConnectedAppsCard() {
+export function ConnectedAppsCard({ userId }: { userId?: string } = {}) {
+  const base = userId ? `/ext/users/${encodeURIComponent(userId)}/grants` : "/ext/grants";
   const t = useT();
   const [items, setItems] = useState<Grant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,18 +28,18 @@ export function ConnectedAppsCard() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    api<{ items: Grant[] }>("/ext/grants").then(
+    api<{ items: Grant[] }>(base).then(
       (r) => setItems(r.items),
       (e: unknown) => setError(humanMessage(e)),
     );
-  }, []);
+  }, [base]);
   useEffect(load, [load]);
 
   const revoke = async () => {
     if (!revoking) return;
     setBusy(true);
     try {
-      await api(`/ext/grants/${encodeURIComponent(revoking.id)}`, { method: "DELETE" });
+      await api(`${base}/${encodeURIComponent(revoking.id)}`, { method: "DELETE" });
       setRevoking(null);
       load();
     } catch (e) {
@@ -49,9 +50,9 @@ export function ConnectedAppsCard() {
   };
 
   return (
-    <Card title={t("ext.connected")} icon={AppWindow}>
+    <Card title={t("ext.connected")} icon={AppWindow} collapseKey={userId ? "user.apps" : undefined}>
       {error && <Alert>{error}</Alert>}
-      {items?.length === 0 && <p className="text-sm text-muted">{t("ext.connected.empty")}</p>}
+      {items?.length === 0 && <p className="text-sm text-muted">{t(userId ? "ext.connected.empty_user" : "ext.connected.empty")}</p>}
       {items && items.length > 0 && (
         <ul className="divide-y divide-border">
           {items.map((g) => (

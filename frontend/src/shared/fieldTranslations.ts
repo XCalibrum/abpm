@@ -60,6 +60,25 @@ export function useLocalized(ref: string | null | undefined, fallback: string): 
   return cache.get(keyOf(locale, ref)) || fallback;
 }
 
+/** Jak `useLocalized`, ale dla wielu pól naraz: mapa odnośnik → przetłumaczona wartość (tylko pola z tłumaczeniem). */
+export function useLocalizedMany(refs: string[]): Record<string, string> {
+  const locale = useLocale();
+  useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => void listeners.delete(cb);
+    },
+    () => version,
+  );
+  const out: Record<string, string> = {};
+  for (const ref of refs) {
+    want(locale, ref);
+    const v = cache.get(keyOf(locale, ref));
+    if (v) out[ref] = v;
+  }
+  return out;
+}
+
 export const fieldValues = (ref: string) => api<Record<string, string>>(`/translations/fields?ref=${encodeURIComponent(ref)}`);
 
 export async function saveFieldValue(ref: string, locale: string, value: string): Promise<void> {

@@ -10,7 +10,7 @@ import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
 import { LoginOctopus, OceanBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
-import { useT } from "@/shared/i18n";
+import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 
 interface PublicForm {
@@ -58,6 +58,7 @@ type Load = { state: "loading" } | { state: "missing" } | { state: "ready"; def:
  */
 export function PublicFormPage() {
   const t = useT();
+  const locale = useLocale();
   const { token = "" } = useParams();
   const { user } = useCurrentUser();
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -71,14 +72,14 @@ export function PublicFormPage() {
   const submission = useRef(newId());
 
   const fetchForm = useCallback(() => {
-    api<PublicForm>(`/public-forms/${token}`).then(
+    api<PublicForm>(`/public-forms/${token}?lang=${encodeURIComponent(locale)}`).then(
       (def) => {
         setLoad({ state: "ready", def });
-        if (def.form) setValues(initialValues(formOf(def.form)));
+        if (def.form) setValues((v) => (Object.keys(v).length ? v : initialValues(formOf(def.form as Form))));
       },
       () => setLoad({ state: "missing" }),
     );
-  }, [token]);
+  }, [token, locale]);
   // po zalogowaniu definicja jest pobierana jeszcze raz
   useEffect(fetchForm, [fetchForm, user?.id]);
 

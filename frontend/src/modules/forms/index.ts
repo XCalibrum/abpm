@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 export { FormBuilder, TYPE_ICONS, type RecordMode, type SourceStep } from "./FormBuilder";
 export { FormFill } from "./FormFill";
+export { useLocalizedForm } from "./formTranslations";
 export { FormPickPreview } from "./FormPickPreview";
 export { ObjectChoice, RecordAttachDialog, RecordChips, type RecordRef } from "./RecordPicker";
 export { ObjectFormPreview } from "./ObjectForm";

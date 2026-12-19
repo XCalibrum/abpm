@@ -505,6 +505,7 @@ function TriggerFields({
           {t("process.inputs.title")}
         </span>
         <InputsEditor
+          scope={`process:${process.id}:in`}
           key={trigger.object_id ?? ""}
           initial={form}
           onChange={onForm}
@@ -592,7 +593,7 @@ export function ProcessInputsPage() {
       }
     >
       {(p) => (
-        <InputsEditor initial={formOf(p.spec.inputs)} onChange={setForm} />
+        <InputsEditor scope={`process:${p.id}:in`} initial={formOf(p.spec.inputs)} onChange={setForm} />
       )}
     </ProcessForm>
   );
@@ -602,7 +603,9 @@ function InputsEditor({
   initial,
   onChange,
   extra,
+  scope,
 }: {
+  scope: string;
   initial: Form;
   onChange: (f: Form) => void;
   extra?: (f: FormField) => ReactNode;
@@ -610,6 +613,7 @@ function InputsEditor({
   const [form, setForm] = useState(initial);
   return (
     <FormBuilder
+      translateScope={scope}
       form={form}
       mode="params"
       extra={extra}

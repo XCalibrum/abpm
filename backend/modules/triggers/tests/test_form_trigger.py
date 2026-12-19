@@ -126,3 +126,31 @@ async def test_unpublished_process_leaves_an_unmatched_event(client, container):
     await asyncio.sleep(0.3)
     events = (await client.get(f"/api/trigger-services/{created['id']}/events")).json()["items"]
     assert events[0]["status"] == "unmatched" and "formularza" in events[0]["error"]
+
+
+async def test_public_form_shows_texts_in_the_requested_language(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    created = await _form(client, pid, done_message="Dziękujemy")
+    token, scope = _token(created), f"trigger:{created['id']}"
+    first = FORM["sections"][0]["fields"][0]
+    await client.post("/api/translations/languages", json={"code": "de", "name": "Deutsch"})
+    for ref, value in (
+        (f"{scope}:name", "Meldungen"),
+        (f"{scope}:done", "Danke"),
+        (f"{scope}:f:{first['key']}:label", "Person"),
+    ):
+        put = await client.put(f"/api/translations/fields/de?ref={ref}", json={"value": value})
+        assert put.status_code == 204, put.text
+    german = (await client.get(f"/api/public-forms/{token}?lang=de")).json()
+    assert german["name"] == "Meldungen" and german["done_message"] == "Danke"
+    assert german["form"]["sections"][0]["fields"][0]["label"] == "Person"
+    assert german["form"]["sections"][0]["fields"][1]["label"] == FORM["sections"][0]["fields"][1]["label"]
+    plain = (await client.get(f"/api/public-forms/{token}?lang=en")).json()
+    assert plain["name"] == "Zgłoszenia"
+    assert plain["form"]["sections"][0]["fields"][0]["label"] == first["label"]
+
+    assert (await client.delete(f"/api/trigger-services/{created['id']}")).status_code == 204
+    left = await client.post(
+        "/api/translations/fields/resolve", json={"refs": [f"{scope}:name"], "locale": "de"}
+    )
+    assert left.json() == {}

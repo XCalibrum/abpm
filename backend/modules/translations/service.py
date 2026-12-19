@@ -146,6 +146,17 @@ async def field_values(s: AsyncSession, ref: str) -> dict[str, str]:
     return {r.locale: r.value for r in rows.scalars()}
 
 
+async def prefix_values(s: AsyncSession, prefix: str, locale: str) -> dict[str, str]:
+    """Wszystkie wartości pól jednego elementu w jednym języku (odnośniki zaczynające się od `prefix`)."""
+    _check_ref(prefix)
+    rows = await s.execute(
+        select(FieldTranslation).where(
+            FieldTranslation.locale == locale, FieldTranslation.ref.startswith(prefix)
+        )
+    )
+    return {r.ref: r.value for r in rows.scalars()}
+
+
 async def resolve_fields(s: AsyncSession, refs: list[str], locale: str) -> dict[str, str]:
     """Wartości pól w jednym języku (brakujące pola pomijamy, UI zostaje przy oryginale)."""
     refs = [r for r in dict.fromkeys(refs) if REF_RE.match(r)][:200]

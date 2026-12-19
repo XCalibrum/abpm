@@ -57,7 +57,7 @@ describe("Zadanie manualne w edytorze procesu", () => {
     renderApp(<App />, { route: `/processes/w1/steps/${id}/form` });
     await user.click(await screen.findByRole("button", { name: "Dodaj pole: Tekst" }));
     await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
-    const label = screen.getByLabelText(/Etykieta/);
+    const label = screen.getByLabelText(/^Etykieta/);
     await user.clear(label);
     await user.type(label, "Imię klienta");
     await user.keyboard("{Escape}");
@@ -145,7 +145,7 @@ describe("Element „Obiekt” w formularzu zadania manualnego", () => {
     await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
     await user.click(await screen.findByRole("radio", { name: "Klient" }));
     expect(await screen.findByText("Które rekordy dla tej instancji")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText(/Etykieta/)).toHaveValue("Klient"));
+    await waitFor(() => expect(screen.getByLabelText(/^Etykieta/)).toHaveValue("Klient"));
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(saved).toBeDefined());
@@ -183,7 +183,7 @@ describe("Krok „Publikuj wynik”", () => {
     await user.click(within(card).getByRole("radio", { name: "Zatrzymaj krok z błędem" }));
     await user.click(screen.getByRole("button", { name: "Dodaj pole: Status" }));
     await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
-    const label = screen.getByLabelText(/Etykieta/);
+    const label = screen.getByLabelText(/^Etykieta/);
     await user.clear(label);
     await user.type(label, "Status oceny");
     await user.keyboard("{Escape}");

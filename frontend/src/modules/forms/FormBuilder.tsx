@@ -6,6 +6,7 @@ import { Button, Card, ConfirmDialog, InfoTip, ImageSetupField, InputField, Moda
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { FieldSourceEditor } from "./FieldSourceEditor";
+import { fieldRef, FormScopeProvider, sectionRef, useFormScope } from "./formTranslations";
 import { FormFill } from "./FormFill";
 import { FormPickPreview } from "./FormPickPreview";
 import { ObjectChoice } from "./RecordPicker";
@@ -169,8 +170,9 @@ function optionKey(label: string, others: string[]): string {
  * i idzie za nią, dopóki opcja nie jest zapisana (`saved`). Zapisany klucz zostaje, żeby przebiegi nie zgubiły danych.
  * W widoku zaawansowanym klucz można wpisać ręcznie (kontrola unikalności, ostrzeżenie przy zapisanej opcji).
  */
-function OptionsEditor({ options, onChange, advanced, saved, showKeys }: { options: FormOption[]; onChange: (o: FormOption[]) => void; advanced: boolean; saved: ReadonlySet<string>; showKeys?: boolean }) {
+function OptionsEditor({ options, onChange, advanced, saved, showKeys, fieldKey }: { fieldKey?: string; options: FormOption[]; onChange: (o: FormOption[]) => void; advanced: boolean; saved: ReadonlySet<string>; showKeys?: boolean }) {
   const t = useT();
+  const scope = useFormScope();
   const [dragging, setDragging] = useState<number | null>(null);
   const resolved = resolveOptions(options.map((o) => (o.label.trim() || o.key ? o : { ...o, key: "" })));
   const keyOf = (o: FormOption, i: number) => (o.label.trim() || o.key ? (resolved[i]?.key ?? "") : "");
@@ -226,7 +228,7 @@ function OptionsEditor({ options, onChange, advanced, saved, showKeys }: { optio
                 >
                   <GripVertical size={14} aria-hidden />
                 </span>
-                <InputField className="flex-1" label={t("form.field.option", { n: i + 1 })} value={o.label} onChange={(label) => setLabel(i, label)} />
+                <InputField className="flex-1" label={t("form.field.option", { n: i + 1 })} value={o.label} translateRef={scope && fieldKey && keyOf(o, i) ? fieldRef(scope, fieldKey, `o:${keyOf(o, i)}`) : undefined} onChange={(label) => setLabel(i, label)} />
                 {advanced && (
                   <InputField
                     className="w-40 shrink-0"
@@ -372,6 +374,7 @@ function RowsEditor({ field, onChange }: { field: FormField; onChange: (patch: P
 /** Kolumny tabeli i jej wygląd: kolumny (nazwa, wyrównanie, format, szerokość, kolejność), wygląd, wybór wierszy. */
 function TableSettings({ field, onChange, plain }: { field: FormField; onChange: (patch: Partial<FormField>) => void; plain?: boolean }) {
   const t = useT();
+  const scope = useFormScope();
   const set = (next: TableColumn[]) => onChange({ columns: next });
   const patchColumn = (i: number, patch: Partial<TableColumn>) => set((field.columns ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (i: number, by: -1 | 1) => {
@@ -389,7 +392,7 @@ function TableSettings({ field, onChange, plain }: { field: FormField; onChange:
           {(field.columns ?? []).map((c, i, all) => (
             <li key={i} className="space-y-2 rounded-lg border border-border bg-raised/40 p-2.5">
               <div className="flex items-end gap-1.5">
-                <InputField className="flex-1" label={t("form.column.label", { n: i + 1 })} value={c.label} onChange={(label) => patchColumn(i, { label })} />
+                <InputField className="flex-1" label={t("form.column.label", { n: i + 1 })} value={c.label} translateRef={scope && c.key ? fieldRef(scope, field.key, `c:${c.key}`) : undefined} onChange={(label) => patchColumn(i, { label })} />
                 <Button variant="ghost" aria-label={t("form.column.up", { n: i + 1 })} disabled={i === 0} onClick={() => move(i, -1)}>
                   <ArrowUp size={14} aria-hidden />
                 </Button>
@@ -475,7 +478,7 @@ function TableSettings({ field, onChange, plain }: { field: FormField; onChange:
  * (przeciąganie z palety i między miejscami), panel ustawień zaznaczonego pola i podgląd. Użytkownik wpisuje tylko
  * etykiety — klucze pól nadaje się z etykiet i nie są pokazywane.
  */
-export function FormBuilder({
+function FormBuilderInner({
   form,
   onChange,
   review,
@@ -485,6 +488,8 @@ export function FormBuilder({
   record,
   allowed,
 }: {
+  /** właściciel formularza: pola dostają ikonę wartości w innych językach (odnośnik `<scope>:f:<klucz pola>:label`) */
+  translateScope?: string;
   /** tylko te rodzaje pól w palecie (np. szablon formularza) */
   allowed?: FieldType[];
   /** pola obiektu: ta sama paleta i płótno, bez źródeł i ustawień zadania */
@@ -501,6 +506,8 @@ export function FormBuilder({
   object?: { settings: (field: FormField, patch: (p: Partial<FormField>) => void) => ReactNode; preview: (field: FormField) => ReactNode };
 }) {
   const t = useT();
+  const scope = useFormScope();
+  const tref = (key: string, part: string) => (scope && key ? fieldRef(scope, key, part) : undefined);
   const [sel, setSel] = useState<Sel>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const [mode, setMode] = useState<"edit" | "preview" | "sources">("edit");
@@ -641,16 +648,16 @@ export function FormBuilder({
       )}
       {field.type === "image" ? (
         <>
-          <InputField label={t("image.alt")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} />
+          <InputField label={t("image.alt")} value={field.label} translateRef={tref(field.key, "label")} onChange={(label) => onChange(updateField(form, pos, { label }))} />
           <ImageSetupField value={{ image_id: field.image_id ?? "", crop: field.crop ?? null, width: field.width ?? 0 }} alt={field.label} onChange={(v) => onChange(updateField(form, pos, v))} />
         </>
       ) : (
         <>
-          <InputField label={t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required error={field.label.trim() ? undefined : t("form.problem.label")} />
+          <InputField label={t("form.field.label")} value={field.label} translateRef={tref(field.key, "label")} onChange={(label) => onChange(updateField(form, pos, { label }))} required error={field.label.trim() ? undefined : t("form.problem.label")} />
           {mode.settings(field, (patch) => onChange(updateField(form, pos, patch)))}
         </>
       )}
-      {OPTION_TYPES.includes(field.type) && <OptionsEditor options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
+      {OPTION_TYPES.includes(field.type) && <OptionsEditor fieldKey={field.key} options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
       {problemAt(pos)
         .filter((m) => m !== t("form.problem.label"))
         .map((m) => (
@@ -663,8 +670,8 @@ export function FormBuilder({
 
   const fieldSettings = (pos: Pos, field: FormField) => (
     <div className="grid gap-3 md:grid-cols-2">
-      <InputField label={field.type === "image" ? t("image.alt") : t("form.field.label")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer" && field.type !== "image"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
-      {isInput(field) && purpose !== "params" && <InputField label={t("form.field.help")} value={field.help} onChange={(help) => onChange(updateField(form, pos, { help }))} />}
+      <InputField label={field.type === "image" ? t("image.alt") : t("form.field.label")} value={field.label} translateRef={field.type === "spacer" ? undefined : tref(field.key, "label")} onChange={(label) => onChange(updateField(form, pos, { label }))} required={field.type !== "spacer" && field.type !== "image"} error={problemAt(pos).includes(t("form.problem.label")) ? t("form.problem.label") : undefined} />
+      {isInput(field) && purpose !== "params" && <InputField label={t("form.field.help")} value={field.help} translateRef={tref(field.key, "help")} onChange={(help) => onChange(updateField(form, pos, { help }))} />}
       {field.type === "record" && (
         <div className="space-y-1 md:col-span-2">
           <p className="text-sm text-muted">{t("record.object")}</p>
@@ -699,7 +706,7 @@ export function FormBuilder({
           {field.ai ? (
             <TextArea label={t("form.field.info_ai_prompt")} value={field.prompt ?? ""} onChange={(prompt) => onChange(updateField(form, pos, { prompt }))} rows={4} />
           ) : (
-            <RichTextField label={t("form.field.info")} value={field.value ?? ""} onChange={(value) => onChange(updateField(form, pos, { value }))} minRows={5} />
+            <RichTextField label={t("form.field.info")} value={field.value ?? ""} translateRef={tref(field.key, "value")} onChange={(value) => onChange(updateField(form, pos, { value }))} minRows={5} />
           )}
         </div>
       )}
@@ -761,7 +768,7 @@ export function FormBuilder({
       )}
       {OPTION_TYPES.includes(field.type) && (
         <div className="space-y-2 md:col-span-2">
-          <OptionsEditor options={field.options} advanced={advanced} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />
+          <OptionsEditor fieldKey={field.key} options={field.options} advanced={advanced} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />
           {problemAt(pos)
             .filter((m) => m !== t("form.problem.label"))
             .map((m) => (
@@ -786,7 +793,7 @@ export function FormBuilder({
 
   const sectionSettings = (s: number, section: { title: string; halign?: HAlign; valign?: VAlign; fields: FormField[] }) => (
     <div className="mb-2 flex flex-wrap items-end gap-3 rounded-lg border border-accent/40 bg-raised/40 p-3">
-      <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} onChange={(title) => onChange(updateSection(form, s, { title }))} />
+      <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} translateRef={scope ? sectionRef(scope, s) : undefined} onChange={(title) => onChange(updateSection(form, s, { title }))} />
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted">{t("form.section.halign")}</span>
       <Segmented<HAlign>
@@ -1082,5 +1089,14 @@ export function FormBuilder({
         }}
       />
     </div>
+  );
+}
+
+/** Edytor formularza; z `translateScope` etykiety, podpowiedzi, opcje i kolumny można wpisać w innych językach. */
+export function FormBuilder(props: Parameters<typeof FormBuilderInner>[0]) {
+  return (
+    <FormScopeProvider scope={props.translateScope}>
+      <FormBuilderInner {...props} />
+    </FormScopeProvider>
   );
 }

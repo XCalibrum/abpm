@@ -3,6 +3,6 @@
 
 from modules.translations import cleanup as _cleanup  # noqa: F401  (rejestruje sprzątanie)
 from modules.translations.models import FieldTranslation, UiLanguage, UiTranslation
-from modules.translations.service import field_values, snapshot
+from modules.translations.service import field_values, prefix_values, snapshot
 
-__all__ = ["FieldTranslation", "UiLanguage", "UiTranslation", "field_values", "snapshot"]
+__all__ = ["FieldTranslation", "UiLanguage", "UiTranslation", "field_values", "prefix_values", "snapshot"]

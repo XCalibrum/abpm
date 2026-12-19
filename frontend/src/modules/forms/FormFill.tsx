@@ -4,6 +4,7 @@ import { Card, ImageView, InputField, Segmented, Switch, TextArea } from "@/modu
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { useLocalizedForm } from "./formTranslations";
 import { useObjectForm } from "./objectFormModel";
 import { RecordChoice } from "./RecordPicker";
 import { ResultValue } from "./ResultValue";
@@ -203,7 +204,8 @@ function Wrap({ title, scope, children }: { title: string; scope?: string; child
  * Formularz do wypełnienia przez człowieka (zadanie manualne, podgląd w kreatorze). `readOnly` — wszystkie pola jako
  * tekst; `lockedKeys` — tylko te pola; `undecided` — pola bez pewnej wartości („wymaga decyzji”).
  */
-export function FormFill({ form, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope }: { form: Form; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string }) {
+export function FormFill({ form: original, translateScope, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope }: { form: Form; /** właściciel formularza: etykiety w języku użytkownika, gdy są przetłumaczone */ translateScope?: string; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string }) {
+  const form = useLocalizedForm(original, translateScope);
   if (allFields(form).length === 0) return null;
   return (
     <div role="group" aria-label={label} className="space-y-5">

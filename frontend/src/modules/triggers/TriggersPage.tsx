@@ -363,7 +363,7 @@ export function TriggerFormPage() {
         below={
           isForm(kind) || (editing && audit) ? (
             <div className="space-y-4">
-              {isForm(kind) && <FormTriggerBuilder value={formTrigger} onChange={setFormTrigger} />}
+              {isForm(kind) && <FormTriggerBuilder serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
               {editing && audit && !scheduled(kind) && !isForm(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind)} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
               {editing && audit && !isForm(kind) && <RelatedList
                 label={t("trigger.used_by")}
@@ -403,7 +403,7 @@ export function TriggerFormPage() {
         {editing && scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
         {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
-        <InputField label={t("trigger.name")} value={name} onChange={setName} required error={field("name")} />
+        <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
         {!editing && <Segmented<TriggerKind> label={t("trigger.kind")} value={kind} onChange={setKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }]} />}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
@@ -456,7 +456,7 @@ export function TriggerFormPage() {
           </>
         )}
         {section(t("trigger.form.sharing"), "sharing", <>
-          {isForm(kind) && <FormTriggerFields value={formTrigger} onChange={setFormTrigger} />}
+          {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
           {withAuth && (
             <>
               <Segmented<AuthMode>

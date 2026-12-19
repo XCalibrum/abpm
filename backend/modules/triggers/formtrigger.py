@@ -193,6 +193,39 @@ def public_view(name: str, config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def localize_view(view: dict[str, Any], scope: str, found: dict[str, str]) -> dict[str, Any]:
+    """Widok publiczny z tekstami w innym języku. `found`: odnośnik → wartość (`<scope>:name|intro|done`, pola
+    `<scope>:f:<klucz>:label|help|value|o:<opcja>`, sekcje `<scope>:s:<nr>:title`); brak wartości zostawia oryginał."""
+    if not found:
+        return view
+    out = dict(view)
+    for key, part in (("name", "name"), ("intro", "intro"), ("done_message", "done")):
+        if found.get(f"{scope}:{part}") and out.get(key):
+            out[key] = found[f"{scope}:{part}"]
+    form = view.get("form") or {}
+    sections = []
+    for i, sec in enumerate(form.get("sections") or []):
+        sec = dict(sec)
+        sec["title"] = found.get(f"{scope}:s:{i}:title") or sec.get("title", "")
+        fields = []
+        for f in sec.get("fields") or []:
+            f, k = dict(f), f.get("key", "")
+            f["label"] = found.get(f"{scope}:f:{k}:label") or f.get("label", "")
+            if f.get("help"):
+                f["help"] = found.get(f"{scope}:f:{k}:help") or f["help"]
+            if f.get("type") == "info" and not f.get("ai") and f.get("value"):
+                f["value"] = found.get(f"{scope}:f:{k}:value") or f["value"]
+            f["options"] = [
+                {**o, "label": found.get(f"{scope}:f:{k}:o:{o.get('key', '')}") or o.get("label", "")}
+                for o in f.get("options") or []
+            ]
+            fields.append(f)
+        sec["fields"] = fields
+        sections.append(sec)
+    out["form"] = {**form, "sections": sections}
+    return out
+
+
 def start_params(
     spec: ProcessSpec, values: dict[str, Any], mapping: dict[str, str]
 ) -> dict[str, Any]:

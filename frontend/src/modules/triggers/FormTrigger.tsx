@@ -153,7 +153,7 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
 }
 
 /** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS, wygląd strony i komunikat po wysłaniu. */
-export function FormTriggerFields({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
+export function FormTriggerFields({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** zapisana usługa: komunikat po wysłaniu można wpisać w innych językach */ serviceId?: string }) {
   const t = useT();
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
@@ -192,14 +192,14 @@ export function FormTriggerFields({ value, onChange }: { value: FormTriggerState
         />
       )}
       {value.channels !== "api" && <FormConversationFields value={value} onChange={onChange} />}
-      {value.channels !== "api" && !value.conversation.enabled && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
+      {value.channels !== "api" && !value.conversation.enabled && <InputField label={t("trigger.form.done")} translateRef={serviceId ? `trigger:${serviceId}:done` : undefined} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>
   );
 }
 
 /** Pola formularza: kreator z paletą ograniczoną do tego, co da się wypełnić na stronie publicznej. */
-export function FormTriggerBuilder({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
-  return <FormBuilder form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} />;
+export function FormTriggerBuilder({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; serviceId?: string }) {
+  return <FormBuilder translateScope={serviceId ? `trigger:${serviceId}` : undefined} form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} />;
 }
 
 

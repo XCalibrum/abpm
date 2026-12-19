@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { Button, FormErrorSummary, TextArea } from "@/modules/design_system";
 import { TemplateBar } from "@/modules/form_library";
+import { useTaskScope } from "./taskScope";
 import { FormFill, toPayload, withPrefill, type Values } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
@@ -36,6 +37,7 @@ function WatchOnly({ task }: { task: HumanTask }) {
 
 function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
   const t = useT();
+  const scope = useTaskScope(task);
   const [text, setText] = useKept(kept, `${task.id}:text`, () => "");
   const elements = (task.form?.sections ?? []).flatMap((s) => s.fields).filter((f) => f.type === "object");
   const payloadOf = (key: string) => task.prefill?.[key] as ObjectFormPayload | undefined;
@@ -95,7 +97,7 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
     return (
       <div className="space-y-4">
         {task.body && <Markdown text={task.body} />}
-        <FormFill form={form} values={values} onChange={setValues} errors={errors} label={t("task.form")} readOnly={!!form.read_only} lockedKeys={locked} undecided={task.undecided ?? []} decisionLabel={t("form.needs_decision")} />
+        <FormFill form={form} translateScope={scope} values={values} onChange={setValues} errors={errors} label={t("task.form")} readOnly={!!form.read_only} lockedKeys={locked} undecided={task.undecided ?? []} decisionLabel={t("form.needs_decision")} />
         {canReject && <TextArea label={t("task.reject_notes")} value={text} onChange={setText} rows={2} error={errors.text} />}
         <FormErrorSummary messages={messages} />
         <div className="flex flex-wrap gap-2">
@@ -139,6 +141,7 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
         )}
         <FormFill
           form={task.form}
+          translateScope={scope}
           values={values}
           onChange={(v) => {
             draft.saveValues(values, v);

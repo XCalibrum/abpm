@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
-from modules import files, forms, settings
+from modules import files, forms, settings, translations
 from modules.identity import (
     Permission,
     Principal,
@@ -828,7 +828,7 @@ async def _form_user(request: Request, s: AsyncSession, svc: TriggerService) -> 
 
 @public.get("/public-forms/{token}")
 async def get_public_form(
-    token: str, request: Request, s: AsyncSession = Depends(db_session)
+    token: str, request: Request, lang: str = "", s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     """Definicja formularza dla osoby, która go wypełnia. Bez sesji, gdy formularz wymaga logowania, odpowiedź ma tylko
     nazwę i ``needs_login``."""
@@ -836,7 +836,11 @@ async def get_public_form(
     login = svc.config.get("login_required") is True
     if login and await _form_user(request, s, svc) is None:
         return {"name": svc.name, "login_required": True, "needs_login": True}
-    return {**formtrigger.public_view(svc.name, svc.config), "needs_login": False}
+    view = formtrigger.public_view(svc.name, svc.config)
+    if lang and lang.replace("-", "").replace("_", "").isalnum() and len(lang) <= 20:
+        scope = f"trigger:{svc.id}"
+        view = formtrigger.localize_view(view, scope, await translations.prefix_values(s, scope, lang))
+    return {**view, "needs_login": False}
 
 
 @public.post("/public-forms/{token}", status_code=202)

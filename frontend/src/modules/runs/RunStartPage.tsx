@@ -129,7 +129,7 @@ export function RunStartPage() {
       {fixed && chosen?.description && <p className="text-sm text-muted">{chosen.description}</p>}
       {!fixed && processes && processes.length === 0 && <Alert>{t("run.no_ready_process")}</Alert>}
       {!fixed && processes && processes.length > 0 && <ChoiceList label={t("run.process")} value={processId} onChange={setProcessId} choices={processes.map((p) => ({ value: p.id, label: p.name, detail: p.description || undefined }))} />}
-      {inputsForm && <FormFill form={inputsForm} values={values} onChange={setValues} label={t("run.inputs")} />}
+      {inputsForm && <FormFill form={inputsForm} translateScope={`process:${processId}:in`} values={values} onChange={setValues} label={t("run.inputs")} />}
       {base && <Alert>{t("run.continue_from", { name: base.name })}</Alert>}
       <InputField label={t("run.summary")} value={summary} onChange={setSummary} placeholder={t("run.summary_placeholder")} />
       {base && <RichTextField label={t("run.continue_prompt")} value={extra} onChange={setExtra} minRows={4} placeholder={t("run.continue_prompt_placeholder")} />}

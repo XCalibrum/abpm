@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, NoAiAssist } from "@/modules/design_system";
-import { FormFill, formOf, initialValues, toPayload, type Form, type Values } from "@/modules/forms";
+import { FormFill, formOf, initialValues, setReadOnly, toPayload, type Form, type Values } from "@/modules/forms";
 import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
 import { LogoMark } from "@/modules/shell/Logo";
@@ -19,7 +19,32 @@ interface PublicForm {
   done_message?: string;
   needs_login: boolean;
   theme?: "ocean" | "plain";
+  /** tryb rozmowy: kolejne pytania w tym samym formularzu */
+  conversation?: { max_turns: number; followup_field: string } | null;
 }
+
+/** Odpowiedź procesu na jedno pytanie rozmowy: loader, odpowiedź z plikami, kontakt ręczny albo błąd. */
+interface Answer {
+  status: "working" | "manual" | "done" | "failed";
+  answer: string;
+  files: { id?: string; name: string; size?: number; url?: string }[];
+  message?: string;
+  turns_left: number | null;
+}
+interface Turn {
+  eventId: string;
+  values: Values;
+  /** pytanie dotyczyło tylko pola kolejnych pytań (reszta z pierwszego pytania) */
+  only: string;
+  answer: Answer | null;
+  startedAt: number;
+}
+/** Po tylu sekundach bez odpowiedzi osoba dostaje wzmiankę, że to potrwa dłużej. */
+const SLOW_AFTER_MS = 20_000;
+const POLL_MS = 1500;
+
+/** Formularz z jednym polem (kolejne pytania rozmowy) albo cały. */
+const withOnly = (form: Form, only: string): Form => (only ? { ...form, sections: form.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => f.key === only) })).filter((s) => s.fields.length > 0) } : form);
 
 // ``crypto.randomUUID`` działa tylko przez HTTPS, a XBPM w sieci wewnętrznej bywa pod zwykłym HTTP
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -40,6 +65,7 @@ export function PublicFormPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]);
   // to samo wysłanie ponowione (np. po błędzie sieci) nie uruchomi procesu drugi raz
   const submission = useRef(newId());
 
@@ -55,6 +81,31 @@ export function PublicFormPage() {
   // po zalogowaniu definicja jest pobierana jeszcze raz
   useEffect(fetchForm, [fetchForm, user?.id]);
 
+  // odpowiedź na ostatnie pytanie rozmowy: odpytywanie co chwilę, aż proces skończy albo odda sprawę człowiekowi
+  const last = turns[turns.length - 1];
+  const waiting = last?.answer?.status === "working";
+  const waitingFor = waiting ? last.eventId : "";
+  useEffect(() => {
+    if (!waitingFor) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      api<Answer>(`/public-forms/${token}/answers/${waitingFor}`).then(
+        (answer) => {
+          if (!live) return;
+          setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer } : x)));
+          if (answer.status === "working") timer = setTimeout(tick, POLL_MS);
+        },
+        () => live && setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer: { status: "failed", answer: "", files: [], turns_left: null } } : x))),
+      );
+    };
+    timer = setTimeout(tick, POLL_MS / 3);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [waitingFor, token]);
+
   if (load.state === "loading") return null;
   if (load.state === "missing") {
     return (
@@ -66,6 +117,9 @@ export function PublicFormPage() {
   const { def } = load;
   if (def.needs_login) return user ? null : <LoginPage />;
   const form = formOf(def.form ?? { sections: [] });
+  const chat = def.conversation;
+  // w kolejnych pytaniach rozmowy osoba wypełnia tylko pole rozmowy (gdy autor je wskazał), reszta zostaje z pierwszego
+  const shown = chat && last ? formOf(withOnly(def.form ?? { sections: [] }, chat.followup_field)) : form;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -73,8 +127,17 @@ export function PublicFormPage() {
     setMessage(null);
     setErrors({});
     try {
-      await api(`/public-forms/${token}`, { method: "POST", body: { values: toPayload(form, values), submission_id: submission.current } });
-      setDone(true);
+      const chat = def.conversation;
+      const only = last && chat ? chat.followup_field : "";
+      const sent = await api<{ event_id: string }>(`/public-forms/${token}`, {
+        method: "POST",
+        body: { values: toPayload(shown, values), submission_id: submission.current, ...(last ? { continue_from: last.eventId } : {}) },
+      });
+      if (chat) {
+        setTurns((all) => [...all, { eventId: sent.event_id, values: toPayload(shown, values), only, answer: { status: "working", answer: "", files: [], turns_left: null }, startedAt: Date.now() }]);
+        submission.current = newId();
+        setValues(initialValues(withOnly(form, chat.followup_field)));
+      } else setDone(true);
     } catch (e) {
       if (e instanceof ApiError && e.issues.length > 0) {
         setErrors(Object.fromEntries(e.issues.filter((i) => i.path.startsWith("values.")).map((i) => [i.path.slice("values.".length), i.message])));
@@ -87,14 +150,40 @@ export function PublicFormPage() {
   const again = () => {
     submission.current = newId();
     setValues(initialValues(form));
+    setTurns([]);
+    setMessage(null);
     setDone(false);
   };
 
-  const mood: OctoMood = done ? "happy" : busy ? "busy" : message ? "oops" : "idle";
+  const answerState = last?.answer?.status;
+  const mood: OctoMood = done || answerState === "done" ? "happy" : busy || answerState === "working" ? "busy" : message || answerState === "failed" ? "oops" : "idle";
+  const left = last?.answer?.turns_left ?? null;
+  // koniec rozmowy: limit pytań wyczerpany, proces oddał sprawę człowiekowi albo się nie udał
+  const closed = answerState === "manual" || answerState === "failed" || (answerState === "done" && left === 0);
   return (
     <Shell theme={def.theme ?? "ocean"} mood={mood}>
       <Card title={def.name}>
-        {done ? (
+        {turns.length > 0 ? (
+          <div className="space-y-5" data-testid="pubform-thread">
+            {turns.map((turn) => (
+              <TurnView key={turn.eventId} turn={turn} form={formOf(setReadOnly(withOnly(def.form ?? { sections: [] }, turn.only), true))} token={token} label={def.name} />
+            ))}
+            {answerState === "done" && !closed && (
+              <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+                <NoAiAssist>
+                  <FormFill form={shown} values={values} onChange={setValues} errors={errors} label={def.name} />
+                </NoAiAssist>
+                {message && <Alert>{message}</Alert>}
+                {left !== null && <p className="text-xs text-muted">{t("pubform.turns_left", { n: left })}</p>}
+                <Button type="submit" variant="primary" busy={busy}>
+                  {t("pubform.ask")}
+                </Button>
+              </form>
+            )}
+            {answerState === "done" && left === 0 && <p className="text-sm text-muted">{t("pubform.last")}</p>}
+            {answerState !== "working" && closed && <Button onClick={again}>{t("pubform.fresh")}</Button>}
+          </div>
+        ) : done ? (
           <div role="status" className="space-y-4">
             <p className="flex items-start gap-2 text-sm text-success">
               <CheckCircle2 size={18} aria-hidden className="mt-0.5 shrink-0" />
@@ -116,6 +205,53 @@ export function PublicFormPage() {
         )}
       </Card>
     </Shell>
+  );
+}
+
+/** Jedno pytanie rozmowy (tylko do odczytu) i odpowiedź pod nim. */
+function TurnView({ turn, form, token, label }: { turn: Turn; form: Form; token: string; label: string }) {
+  const t = useT();
+  const { answer } = turn;
+  return (
+    <div className="space-y-3">
+      <NoAiAssist>
+        <FormFill form={form} values={turn.values} onChange={() => undefined} label={label} />
+      </NoAiAssist>
+      {answer?.status === "working" && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted">
+          <Loader2 size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />
+          <span>{Date.now() - turn.startedAt > SLOW_AFTER_MS ? t("pubform.slow") : t("pubform.working")}</span>
+        </p>
+      )}
+      {answer?.status === "manual" && (
+        <p role="status" className="rounded-md border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
+          {answer.message}
+        </p>
+      )}
+      {answer?.status === "failed" && <Alert>{t("pubform.error")}</Alert>}
+      {answer?.status === "done" && (
+        <div role="status" className="space-y-2 rounded-md bg-accent/10 px-3 py-2">
+          <Markdown text={answer.answer} />
+          {answer.files.length > 0 && (
+            <div>
+              <p className="text-xs text-muted">{t("pubform.files")}</p>
+              <ul className="list-disc pl-5 text-sm">
+                {answer.files.map((f) => {
+                  const href = f.id ? `/api/public-forms/${token}/answers/${turn.eventId}/files/${f.id}` : f.url;
+                  return href ? (
+                    <li key={f.id ?? f.url}>
+                      <a className="link" href={href} target="_blank" rel="noopener noreferrer">
+                        {f.name}
+                      </a>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

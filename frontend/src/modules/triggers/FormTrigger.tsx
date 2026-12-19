@@ -15,6 +15,17 @@ export type FormChannels = "form" | "api" | "both";
 /** Wygląd strony publicznej: morze z ośmiornicą albo zwykła strona. */
 export type FormTheme = "ocean" | "plain";
 
+/** Tryb rozmowy: kolejne pytania w tym samym formularzu, każde z całą dotychczasową rozmową. */
+export interface FormConversation {
+  enabled: boolean;
+  max_turns: number;
+  /** pole, które jako jedyne wypełnia się w kolejnych pytaniach (puste = cały formularz) */
+  followup_field: string;
+  /** parametr procesu, który dostaje treść rozmowy (puste = tylko w treści zadania) */
+  history_param: string;
+  manual_message: string;
+}
+
 export interface FormTriggerState {
   channels: FormChannels;
   form: Form;
@@ -26,9 +37,10 @@ export interface FormTriggerState {
   intro: string;
   done_message: string;
   theme: FormTheme;
+  conversation: FormConversation;
 }
 
-export const formState = (config?: Partial<Omit<FormTriggerState, "origins">> & { origins?: string | string[] } | null): FormTriggerState => ({
+export const formState = (config?: Partial<Omit<FormTriggerState, "origins" | "conversation">> & { origins?: string | string[]; conversation?: Partial<FormConversation> } | null): FormTriggerState => ({
   // nowa usługa od razu ma oba, zapisana wcześniej bez wyboru to sam formularz
   channels: config ? (config.channels ?? "form") : "both",
   form: config?.form ?? emptyForm(),
@@ -39,12 +51,21 @@ export const formState = (config?: Partial<Omit<FormTriggerState, "origins">> & 
   intro: config?.intro ?? "",
   done_message: config?.done_message ?? "",
   theme: config?.theme === "plain" ? "plain" : "ocean",
+  conversation: {
+    enabled: config?.conversation?.enabled ?? false,
+    max_turns: config?.conversation?.max_turns ?? 10,
+    followup_field: config?.conversation?.followup_field ?? "",
+    history_param: config?.conversation?.history_param ?? "",
+    manual_message: config?.conversation?.manual_message ?? "",
+  },
 });
 
 /** Konfiguracja do zapisu: mapowanie tylko dla pól, które nadal są w formularzu. */
 export function formConfig(state: FormTriggerState): FormTriggerState {
   const keys = new Set(allFields(state.form).filter(isInput).map((f) => f.key));
-  return { ...state, login_required: state.channels !== "api" && state.login_required, mapping: Object.fromEntries(Object.entries(state.mapping).filter(([, field]) => keys.has(field))) };
+  const chat = state.conversation;
+  const conversation = { ...chat, enabled: chat.enabled && state.channels !== "api", followup_field: keys.has(chat.followup_field) ? chat.followup_field : "" };
+  return { ...state, conversation, login_required: state.channels !== "api" && state.login_required, mapping: Object.fromEntries(Object.entries(state.mapping).filter(([, field]) => keys.has(field))) };
 }
 
 interface ProcessItem {
@@ -97,6 +118,16 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
         {warning && <p className="text-sm text-warning">{warning}</p>}
         {error && <p className="text-xs text-danger">{error}</p>}
       </Card>
+      {process && value.conversation.enabled && value.channels !== "api" && (
+        <Card title={t("trigger.form.chat_history")} collapseKey="trigger.form.chat_history">
+          <ChoiceField
+            label={t("trigger.form.chat_history")}
+            choices={[{ value: "", label: t("trigger.form.chat_history_none") }, ...process.inputs.map((p) => ({ value: p.key, label: p.label || p.key }))]}
+            value={value.conversation.history_param}
+            onChange={(history_param) => set({ conversation: { ...value.conversation, history_param } })}
+          />
+        </Card>
+      )}
       {process && process.inputs.length > 0 && (
         <Card title={t("trigger.form.mapping")} info={t("trigger.form.mapping_hint")} collapseKey="trigger.form.mapping">
           {process.inputs.map((param) => {
@@ -160,7 +191,8 @@ export function FormTriggerFields({ value, onChange }: { value: FormTriggerState
           ]}
         />
       )}
-      {value.channels !== "api" && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
+      {value.channels !== "api" && <FormConversationFields value={value} onChange={onChange} />}
+      {value.channels !== "api" && !value.conversation.enabled && <InputField label={t("trigger.form.done")} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>
   );
 }
@@ -170,3 +202,45 @@ export function FormTriggerBuilder({ value, onChange }: { value: FormTriggerStat
   return <FormBuilder form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} />;
 }
 
+
+/** Rozmowa: włączenie, limit pytań, pole kolejnych pytań i komunikat o kontakcie ręcznym. */
+function FormConversationFields({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
+  const t = useT();
+  const chat = value.conversation;
+  const set = (patch: Partial<FormConversation>) => onChange({ ...value, conversation: { ...chat, ...patch } });
+  const texts = allFields(value.form).filter((f) => f.type === "text" || f.type === "textarea");
+  return (
+    <div className="space-y-4">
+      <Segmented<"off" | "on">
+        label={t("trigger.form.chat")}
+        value={chat.enabled ? "on" : "off"}
+        onChange={(v) => set({ enabled: v === "on" })}
+        options={[
+          { value: "off", label: t("trigger.form.chat.off") },
+          { value: "on", label: t("trigger.form.chat.on") },
+        ]}
+      />
+      {chat.enabled && (
+        <>
+          <p className="text-xs text-muted">{t("trigger.form.chat_hint")}</p>
+          <InputField
+            label={t("trigger.form.chat_turns")}
+            type="number"
+            min={0}
+            max={50}
+            value={String(chat.max_turns)}
+            onChange={(v) => set({ max_turns: Math.max(0, Math.min(50, Number.parseInt(v, 10) || 0)) })}
+          />
+          <ChoiceField
+            label={t("trigger.form.chat_followup")}
+            choices={[{ value: "", label: t("trigger.form.chat_followup_all") }, ...texts.map((f) => ({ value: f.key, label: f.label }))]}
+            value={chat.followup_field}
+            onChange={(followup_field) => set({ followup_field })}
+          />
+          <p className="text-xs text-muted">{t("trigger.form.chat_followup_hint")}</p>
+          <InputField label={t("trigger.form.chat_manual")} value={chat.manual_message} onChange={(manual_message) => set({ manual_message })} placeholder={t("trigger.form.chat_manual_placeholder")} />
+        </>
+      )}
+    </div>
+  );
+}

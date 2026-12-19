@@ -102,6 +102,43 @@ describe("Wyzwalacz Formularz", () => {
     expect(body.event_name).toBe("");
   });
 
+  it("włącza rozmowę z limitem pytań i polem kolejnych pytań", async () => {
+    const user = userEvent.setup();
+    const opis = { key: "opis", label: "Pytanie", type: "textarea", required: false, help: "", options: [] };
+    const form = { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...(FORM.form.sections[0]?.fields ?? []), opis] }] };
+    const service = {
+      id: "f1",
+      name: "Pytania",
+      kind: "form",
+      event_name: "formularz: Pytania",
+      enabled: true,
+      config: { form, process_id: "p1", mapping: {}, login_required: false, intro: "", done_message: "" },
+      last_error: null,
+      processes: [],
+    };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/f1": () => ({ json: service }),
+      "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/tok", external: false } }),
+      "GET /trigger-services/bridge": () => ({ json: { enabled: false, public_url: null } }),
+      "GET /processes/p1": () => ({ json: { id: "p1", name: "Obsługa", spec: { inputs: { sections: [{ title: "", columns: 1, fields: [{ key: "historia", label: "Historia", type: "textarea", required: false, help: "", options: [] }] }] } } } }),
+      "PUT /trigger-services/f1": () => ({ json: service }),
+    });
+    renderApp(<App />, { route: "/config/triggers/f1" });
+    await user.click(await screen.findByRole("radio", { name: "Rozmowa z kolejnymi pytaniami" }));
+    const limit = screen.getByLabelText(/Limit pytań w rozmowie/);
+    await user.clear(limit);
+    await user.type(limit, "5");
+    const follow = await screen.findByRole("radiogroup", { name: "Pole kolejnych pytań" });
+    await user.click(within(follow).getByRole("radio", { name: "Pytanie" }));
+    const history = await screen.findByRole("radiogroup", { name: "Parametr procesu na treść rozmowy" });
+    await user.click(within(history).getByRole("radio", { name: "Historia" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")?.body as { config: { conversation: unknown } };
+    expect(body.config.conversation).toMatchObject({ enabled: true, max_turns: 5, followup_field: "opis", history_param: "historia" });
+  });
+
   it("domyślnie ma wygląd „Morze” z logo i stopką, bez asystenta AI, a „Zwykły” go nie pokazuje", async () => {
     const opis = { key: "opis", label: "Opis", type: "textarea", required: false, help: "", options: [] };
     const withText = { ...FORM, form: { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...(FORM.form.sections[0]?.fields ?? []), opis] }] } };
@@ -119,5 +156,61 @@ describe("Wyzwalacz Formularz", () => {
     renderApp(<App />, { route: "/public/form/zwykly" });
     expect(await screen.findByText("Opisz problem.")).toBeInTheDocument();
     expect(screen.queryByTestId("pubform-ocean")).not.toBeInTheDocument();
+  });
+});
+
+describe("Formularz w trybie rozmowy", () => {
+  const opis = { key: "opis", label: "Pytanie", type: "textarea", required: false, help: "", options: [] };
+  const CHAT = {
+    ...FORM,
+    form: { ...FORM.form, sections: [{ ...FORM.form.sections[0], fields: [...(FORM.form.sections[0]?.fields ?? []), opis] }] },
+    conversation: { max_turns: 2, followup_field: "opis" },
+  };
+
+  it("pokazuje pytanie do odczytu, odpowiedź i kolejne pytanie tylko w polu rozmowy z poprzednim zdarzeniem", async () => {
+    const user = userEvent.setup();
+    let polls = 0;
+    const calls = mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
+      "GET /public-forms/tok": () => ({ json: CHAT }),
+      "POST /public-forms/tok": () => ({ status: 202, json: { event_id: `e${calls.filter((c) => c.method === "POST").length}`, duplicate: false } }),
+      "GET /public-forms/tok/answers/e1": () => ({ json: ++polls < 2 ? { status: "working", answer: "", files: [], turns_left: 1, turn: 1 } : { status: "done", answer: "Paczka jedzie do Ciebie.", files: [{ id: "f1", name: "raport.pdf", size: 10 }], turns_left: 1, turn: 1 } }),
+      "GET /public-forms/tok/answers/e2": () => ({ json: { status: "done", answer: "Dojdzie jutro.", files: [], turns_left: 0, turn: 2 } }),
+    });
+    renderApp(<App />, { route: "/public/form/tok" });
+    await user.type(await screen.findByLabelText(/Imię i nazwisko/), "Jan Kowalski");
+    await user.type(screen.getByRole("textbox", { name: /Pytanie/ }), "Gdzie jest paczka?");
+    await user.click(screen.getByRole("button", { name: "Wyślij" }));
+    expect(await screen.findByText("Pracuję nad odpowiedzią")).toBeInTheDocument();
+    expect(await screen.findByText("Paczka jedzie do Ciebie.", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "raport.pdf" })).toHaveAttribute("href", "/api/public-forms/tok/answers/e1/files/f1");
+    // pierwsze pytanie zostaje do odczytu, a pole kolejnego pytania jest puste, bez imienia
+    expect(screen.getAllByRole("textbox", { name: /Pytanie/ })).toHaveLength(2);
+    expect(screen.getAllByLabelText(/Imię i nazwisko/)).toHaveLength(1);
+    await user.type(screen.getAllByRole("textbox", { name: /Pytanie/ })[1] as HTMLElement, "A kiedy dojdzie?");
+    await user.click(screen.getByRole("button", { name: "Wyślij pytanie" }));
+    expect(await screen.findByText("Dojdzie jutro.", undefined, { timeout: 5000 })).toBeInTheDocument();
+    const second = calls.filter((c) => c.method === "POST" && c.path === "/public-forms/tok")[1];
+    expect(second?.body).toMatchObject({ values: { opis: "A kiedy dojdzie?" }, continue_from: "e1" });
+    // limit pytań wyczerpany: jest informacja i nowa rozmowa, bez kolejnego pola
+    expect(screen.getByText("To była ostatnia odpowiedź w tej rozmowie.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nowa rozmowa" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wyślij pytanie" })).not.toBeInTheDocument();
+  });
+
+  it("gdy sprawę przejmuje człowiek, pokazuje komunikat o kontakcie i nie pozwala pytać dalej", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
+      "GET /public-forms/tok": () => ({ json: CHAT }),
+      "POST /public-forms/tok": () => ({ status: 202, json: { event_id: "e1", duplicate: false } }),
+      "GET /public-forms/tok/answers/e1": () => ({ json: { status: "manual", answer: "", files: [], message: "Zadzwoń: 000 000 000", turns_left: 1, turn: 1 } }),
+    });
+    renderApp(<App />, { route: "/public/form/tok" });
+    await user.type(await screen.findByLabelText(/Imię i nazwisko/), "Jan");
+    await user.click(screen.getByRole("button", { name: "Wyślij" }));
+    expect(await screen.findByText("Zadzwoń: 000 000 000", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wyślij pytanie" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nowa rozmowa" })).toBeInTheDocument();
   });
 });

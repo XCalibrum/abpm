@@ -464,6 +464,18 @@ describe("Biblioteka", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ kind: "url", title: "Dokumentacja", value: "https://docs.example.com", credential_id: null }));
   });
 
+  it("wiedza: katalog, w którym agent może zmieniać pliki", async () => {
+    const calls = api({ "POST /knowledge": () => ({ status: 201, json: {} }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/knowledge/new" });
+    await user.click(await screen.findByRole("radio", { name: "Katalog" }));
+    await user.type(screen.getByLabelText(/Nazwa źródła/), "Projekt");
+    await user.type(screen.getByLabelText(/Ścieżka katalogu/), "C:/projekt");
+    await user.click(screen.getByRole("switch", { name: "Agent może zmieniać pliki w tym katalogu" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { config: { writable: boolean } }).config.writable).toBe(true));
+  });
+
   it("szczegóły wiedzy pokazują używających agentów w osobnej sekcji pod formularzem", async () => {
     api({
       "GET /knowledge/w1": () => ({

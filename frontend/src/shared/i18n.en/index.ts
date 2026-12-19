@@ -1596,6 +1596,8 @@ export const EN: Record<string, string> = {
   "agent.knowledge.repo": "Repository",
   "agent.knowledge.text": "Text",
   "agent.knowledge.value.dir": "Directory path on the server",
+  "agent.knowledge.writable": "The agent may change files in this directory",
+  "agent.knowledge.writable.info": "For example a code project the agent makes changes in. Without it the directory is read only. An administrator turns it on.",
   "agent.knowledge.value.url": "Page address",
   "agent.knowledge.value.repo": "Repository address",
   "agent.knowledge.title": "Source name",

@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- `builder_create|update_knowledge` nie ustawia `config.writable` (zmiany plików w katalogu włącza człowiek w UI), komunikat eskalacji o tym mówi.
 - Narzędzie `builder_set_process_channels` (zakres procesów, strażnik jak zmiana procesu): kanały aplikacji zewnętrznych w szkicu, schemat `kanaly_aplikacji` w `builder_get_schema(process)`.
 - Budowniczy nigdy nie nadaje powłoki ani komend lokalnych (audyt bezpieczeństwa pkt 11): `builder_create_skill` odrzuca `shell` i `cmd:<id>`, `builder_update_skill` nie zmienia tych wpisów, `builder_create|update_agent` nie dodaje skilla z nimi (zabrać wolno). Dotyczy także przepustki administratora.
 - Narzędzia `builder_list_quick_actions` i `builder_save_quick_action` (zakres `objects`, moduł `quick_actions`): szybkie akcje obiektu z procesem, danymi wejściowymi z rekordu i regułą widoczności.

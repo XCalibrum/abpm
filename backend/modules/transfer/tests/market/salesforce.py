@@ -458,7 +458,13 @@ def build_dev() -> dict[str, Any]:
         entry(
             "knowledge",
             PROJECT,
-            {"kind": "dir", "title": PROJECT, "value": PROJECT_DIR, "credential_id": None},
+            {
+                "kind": "dir",
+                "title": PROJECT,
+                "value": PROJECT_DIR,
+                "credential_id": None,
+                "config": {"writable": True},
+            },
         ),
         entry(
             "skill",
@@ -517,7 +523,7 @@ def build_dev() -> dict[str, Any]:
                     "verify",
                     "Projekt Salesforce",
                     "Wpisz katalog projektu w formacie źródłowym (z plikiem sfdx-project.json). Agent czyta i zmienia "
-                    "w nim pliki.",
+                    "w nim pliki, więc zostaw włączone „Agent może zmieniać pliki w tym katalogu”.",
                     menu="knowledge",
                     item_name=PROJECT,
                 ),

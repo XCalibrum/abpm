@@ -229,6 +229,8 @@ class KnowledgeConfig(_Strict):
     recipe: dict[str, Any] | None = None
     #: wymiary kategoryzacji dokumentów i sekcji
     categories: list[CategoryDimension] = Field(default_factory=list, max_length=8)
+    #: katalog: agent może w nim zmieniać pliki (np. projekt z kodem), domyślnie tylko odczyt
+    writable: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -264,6 +266,8 @@ class KnowledgeIn(_Strict):
     def _credential_kind(self) -> Self:
         if self.credential_id and self.kind not in ("url", "repo"):
             raise ValueError("Poświadczenie można przypisać tylko do adresu lub repozytorium")
+        if self.config and self.config.writable and self.kind != "dir":
+            raise ValueError("Zmiany plików można włączyć tylko dla katalogu")
         if self.config and self.config.mcp_server_id:
             if self.kind != "url":
                 raise ValueError("Dostęp przez serwer MCP dotyczy tylko adresu")

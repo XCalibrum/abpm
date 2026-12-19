@@ -45,6 +45,8 @@ export interface KnowledgeConfig {
   mcp_tools: string[];
   recipe: Record<string, unknown> | null;
   categories: CategoryDimension[];
+  /** katalog: agent może zmieniać w nim pliki */
+  writable?: boolean;
 }
 
 export const DEFAULT_CONFIG: KnowledgeConfig = {

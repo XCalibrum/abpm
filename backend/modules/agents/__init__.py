@@ -37,6 +37,7 @@ from modules.agents.service import (
     sub_agent_usage,
     summary,
     system_prompt,
+    writable_knowledge_dirs,
 )
 from modules.agents.service import update as update_agent
 from modules.agents.spec import (
@@ -108,4 +109,5 @@ __all__ = [
     "update_agent",
     "update_knowledge",
     "update_skill",
+    "writable_knowledge_dirs",
 ]

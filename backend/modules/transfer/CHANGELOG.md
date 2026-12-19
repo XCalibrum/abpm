@@ -1,6 +1,7 @@
 # CHANGELOG: transfer
 
 ## Niewydane
+- Eksport źródła wiedzy przenosi zgodę na zmiany plików w katalogu (`config.writable`), pozostałe ustawienia nie. Paczka „Salesforce dla programistów” ma ją włączoną dla „Projekt Salesforce”.
 - Import pakietu (`bundle`) wymaga uprawnienia do każdego rodzaju elementów w pliku. Proces z pakietu i z paczki jest publikowany tylko z `process.publish`, inaczej zostaje szkicem.
 - Import wyzwalacza sprawdza poświadczenia jak zapis z formularza. Podgląd paczki pokazuje polecenie serwera MCP stdio (`command`).
 

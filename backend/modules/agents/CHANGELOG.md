@@ -1,6 +1,7 @@
 # CHANGELOG — A10 agents
 
 ## Niewydane
+- Źródło wiedzy „katalog” z opcją `config.writable` („Agent może zmieniać pliki w tym katalogu”, np. projekt z kodem). Włącza ją tylko osoba z uprawnieniem do plików serwera (także po zmianie ścieżki), dla innych rodzajów źródeł błąd. `writable_knowledge_dirs(session, spec)` zwraca takie katalogi.
 - Poświadczenie źródła wiedzy podpina tylko jego właściciel, także po zmianie adresu. Nową operację zapisującą cudzej usługi dodaje do skilla tylko właściciel usługi.
 - Listy „używane przez” (`used_by`, `used_by_agents`, `used_by_skills`, użycie serwera MCP, sub-agenci) bez cudzych prywatnych elementów. Komunikat o blokadzie usunięcia podaje tylko ich liczbę. Dane z XBPM w skillu (włączenie, nowe obiekty, „wszystkie”) zapisuje osoba z `object.manage`.
 - Powłokę (`shell`) i komendy lokalne (`cmd:<id>`) nadaje skillowi tylko człowiek z uprawnieniem `agent.shell` albo `command.manage` (domyślnie administrator), do agenta dodaje taki skill też tylko on (audyt bezpieczeństwa pkt 9). Kolumna `library_skills.capabilities_by` (migracja `0088`): kto zatwierdził. `resolve` i widok agenta pomijają te zdolności, gdy zatwierdzający stracił uprawnienie albo skill autora bez uprawnień powstał wcześniej. Zapis skilla przez administratora zatwierdza zaznaczone zdolności.

@@ -130,8 +130,14 @@ async def _spec_of(s: AsyncSession, kind: str, item_id: str) -> dict[str, Any]:
         return agents.as_skill_in(await agents.get_skill(s, item_id)).model_dump()
     if kind == "knowledge":
         k = await agents.get_knowledge(s, item_id)
+        # z ustawień przenosi się tylko zgoda na zmiany plików w katalogu (reszta zależy od instalacji)
+        writable = k.kind == "dir" and bool((k.config or {}).get("writable"))
         return agents.KnowledgeIn(
-            kind=k.kind, title=k.title, value=k.value, credential_id=k.credential_id
+            kind=k.kind,
+            title=k.title,
+            value=k.value,
+            credential_id=k.credential_id,
+            config=agents.KnowledgeConfig(writable=True) if writable else None,
         ).model_dump()
     if kind == "agent":
         return agents.AgentSpec.model_validate((await agents.get(s, item_id)).spec).model_dump()
@@ -281,7 +287,9 @@ async def _resolve(
             )
     if issues:
         raise ValidationFailed("Nie da się zaimportować elementu.", issues)
-    body = {k: v for k, v in payload.items() if k not in ("format", "refs", "comments", "min_version")}
+    body = {
+        k: v for k, v in payload.items() if k not in ("format", "refs", "comments", "min_version")
+    }
     text = UUID.sub(lambda m: mapping.get(m.group(0), m.group(0)), json.dumps(body))
     result: dict[str, Any] = json.loads(text)
     return result

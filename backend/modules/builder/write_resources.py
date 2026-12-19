@@ -40,7 +40,7 @@ ESCALATION_AGENT = (
 #: wybiera wyłącznie człowiek w UI.
 KNOWLEDGE_SETTINGS = ("check_minutes", "categories")
 ESCALATION_KNOWLEDGE = (
-    "W config ustawiasz tylko check_minutes i categories. Dostęp przez MCP i odbiorców treści "
+    "W config ustawiasz tylko check_minutes i categories. Dostęp przez MCP, odbiorców treści i zmiany plików w katalogu "
     "ustawia człowiek w UI."
 )
 PROCESS_TOOLS = (

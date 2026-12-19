@@ -721,6 +721,16 @@ async def knowledge_dirs(s: AsyncSession, spec: AgentSpec) -> list[str]:
     ]
 
 
+async def writable_knowledge_dirs(s: AsyncSession, spec: AgentSpec) -> list[str]:
+    """Te z ``knowledge_dirs``, w których agent może zmieniać pliki (katalog oznaczony „agent zmienia pliki”)."""
+    dirs = set(await knowledge_dirs(s, spec))
+    return [
+        k.value
+        for k in await effective_knowledge(s, spec)
+        if k.kind == "dir" and k.value in dirs and (k.config or {}).get("writable")
+    ]
+
+
 async def system_prompt(s: AsyncSession, spec: AgentSpec) -> str:
     index = await library.tool_index(s)
     skills = await library.skills_by_id(s, spec.skills)

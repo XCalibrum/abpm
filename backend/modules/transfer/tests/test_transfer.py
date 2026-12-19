@@ -277,3 +277,21 @@ async def test_mcp_server_round_trip_keeps_credential_name_without_secrets(clien
     assert items["Lokalny"]["env_names"] == ["KLUCZ"] and items["Lokalny"]["discovered_at"] is None
     assert items["Wiki"]["credential_id"] == cred["id"]
     assert (await client.post("/api/transfer/mcp/import", json=http_file)).status_code == 409
+
+
+async def test_writable_dir_keeps_its_flag_in_export_and_import(client, tmp_path):
+    project = tmp_path / "projekt"
+    project.mkdir()
+    body = {"kind": "dir", "title": "Projekt", "value": str(project), "config": {"writable": True}}
+    know = await client.post("/api/knowledge", json=body)
+    assert know.status_code == 201, know.text
+    exported = (await client.get(f"/api/transfer/knowledge/{know.json()['id']}/export")).json()
+    assert exported["config"]["writable"] is True
+    plain = (await _know(client, "Bez ustawień"))["id"]
+    assert (await client.get(f"/api/transfer/knowledge/{plain}/export")).json()["config"] is None
+    assert (await client.delete(f"/api/knowledge/{know.json()['id']}")).status_code == 204
+    again = await client.post("/api/transfer/knowledge/import", json=exported)
+    assert again.status_code == 201, again.text
+    assert (await client.get(f"/api/knowledge/{again.json()['id']}")).json()["config"][
+        "writable"
+    ] is True

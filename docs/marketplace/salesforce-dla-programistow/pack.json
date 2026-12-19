@@ -280,7 +280,10 @@
         "kind": "dir",
         "title": "Projekt Salesforce",
         "value": "C:\\sciezka\\do\\projektu-salesforce",
-        "credential_id": null
+        "credential_id": null,
+        "config": {
+          "writable": true
+        }
       }
     },
     {
@@ -371,7 +374,7 @@
           {
             "kind": "verify",
             "title": "Projekt Salesforce",
-            "text": "Wpisz katalog projektu w formacie źródłowym (z plikiem sfdx-project.json). Agent czyta i zmienia w nim pliki.",
+            "text": "Wpisz katalog projektu w formacie źródłowym (z plikiem sfdx-project.json). Agent czyta i zmienia w nim pliki, więc zostaw włączone „Agent może zmieniać pliki w tym katalogu”.",
             "menu": "knowledge",
             "item_name": "Projekt Salesforce"
           },

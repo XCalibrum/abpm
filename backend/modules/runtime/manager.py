@@ -791,15 +791,16 @@ class RunManager:
         add_dirs = [
             d for d in await agents.knowledge_dirs(s, spec) if not local_dirs.touches_data_dir(d)
         ]
-        # wspólne katalogi wiedzy firmy tylko do odczytu, zapis wolno tylko w domu agenta
-        readonly_dirs = list(add_dirs)
+        # wspólne katalogi wiedzy firmy tylko do odczytu, zapis wolno w domu agenta i w katalogach oznaczonych do zmian
+        writable = [d for d in await agents.writable_knowledge_dirs(s, spec) if d in add_dirs]
+        readonly_dirs = [d for d in add_dirs if d not in writable]
         home_hint = ""
-        write_dirs: list[str] = []
+        write_dirs: list[str] = list(writable)
         if agent_home.applies(builtin):
             home = agent_home.ensure(self.data_dir, run.agent_id)
             add_dirs = [*add_dirs, str(home)]
             if agent_home.WRITE_FILE_TOOLS & set(builtin):
-                write_dirs = [str(home)]
+                write_dirs = [*write_dirs, str(home)]
             home_hint = agent_home.prompt_hint(home, builtin)
         system_prompt = await agents.system_prompt(s, spec)
         system_prompt += home_hint

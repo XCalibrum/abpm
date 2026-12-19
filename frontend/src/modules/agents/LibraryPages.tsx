@@ -3,7 +3,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { BookOpen, Bot, Boxes, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
 import type { CatalogTool } from "@/modules/services/McpPage";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as ApiPage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -489,6 +489,7 @@ export function KnowledgeFormPage() {
           value={draft.kind}
           onChange={(kind) => {
             if (config.mcp_server_id && kind !== "url") setConfig({ mcp_server_id: "", mcp_tools: [], recipe: null });
+            if (config.writable && kind !== "dir") setConfig({ writable: false });
             setDraft((d) => ({ ...d, kind, credential_id: kind === "url" || kind === "repo" ? d.credential_id : null }));
           }}
           options={KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`), icon: KIND_ICONS[k] }))}
@@ -500,6 +501,9 @@ export function KnowledgeFormPage() {
         <TextArea label={t("agent.knowledge.text")} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} rows={8} error={issue("value")} />
       ) : (
         <InputField label={t(`agent.knowledge.value.${draft.kind}`)} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} required error={issue("value")} />
+      )}
+      {draft.kind === "dir" && (
+        <Switch checked={Boolean(config.writable)} onChange={(writable) => setConfig({ writable })} label={t("agent.knowledge.writable")} info={t("agent.knowledge.writable.info")} />
       )}
       {draft.kind === "repo" && credentialPicker}
       {draft.kind === "url" && (

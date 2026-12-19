@@ -1617,6 +1617,8 @@ const PL: Record<string, string> = {
   "agent.knowledge.repo": "Repozytorium",
   "agent.knowledge.text": "Tekst",
   "agent.knowledge.value.dir": "Ścieżka katalogu na serwerze",
+  "agent.knowledge.writable": "Agent może zmieniać pliki w tym katalogu",
+  "agent.knowledge.writable.info": "Na przykład projekt z kodem, w którym agent robi zmiany. Bez tego katalog jest tylko do odczytu. Włącza administrator.",
   "agent.knowledge.value.url": "Adres strony",
   "agent.knowledge.value.repo": "Adres repozytorium",
   "agent.knowledge.title": "Nazwa źródła",

@@ -518,6 +518,20 @@ async def _check_knowledge_access(
         reason = local_dirs.problem(body.value, admin=actor.can(Permission.SERVER_FILES))
         if reason:
             raise ValidationFailed(reason, [Issue("knowledge.dir", reason, "value")])
+    # zmiany plików na serwerze włącza tylko ktoś z prawem do plików serwera (także po zmianie ścieżki)
+    was_writable = (
+        before is not None
+        and bool((before.config or {}).get("writable"))
+        and before.value.strip() == body.value.strip()
+    )
+    if (
+        body.config
+        and body.config.writable
+        and not was_writable
+        and not actor.can(Permission.SERVER_FILES)
+    ):
+        reason = "Zmiany plików w katalogu może włączyć tylko administrator"
+        raise ValidationFailed(reason, [Issue("knowledge.writable", reason, "config.writable")])
     same_place = (
         before is not None
         and before.kind == body.kind

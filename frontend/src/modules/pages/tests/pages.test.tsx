@@ -285,7 +285,7 @@ describe("Strony", () => {
     renderApp(<App />, { route: "/config/pages" });
     const file = await screen.findByTestId("import-file");
     await user.upload(file, new File(["to nie json"], "zly.json", { type: "application/json" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("To nie jest poprawny plik JSON");
+    await waitFor(async () => expect((await screen.findAllByRole("alert")).some((a) => a.textContent?.includes("To nie jest poprawny plik JSON"))).toBe(true));
     await user.upload(file, new File([JSON.stringify({ format: "abpm.page/1", name: "Z pliku", components: [] })], "ok.json", { type: "application/json" }));
     await waitFor(() => expect((calls.find((c) => c.method === "POST" && c.path === "/pages/import")?.body as { name: string }).name).toBe("Z pliku"));
   });

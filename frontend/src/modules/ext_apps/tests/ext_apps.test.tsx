@@ -143,17 +143,20 @@ describe("Ustawienia: aplikacje zewnętrzne", () => {
     const user = userEvent.setup();
     const values: Record<string, unknown> = { "external_api.enabled": false };
     const item = (key: string) => ({ key, kind: "text", default: "", advanced: false, value: values[key] ?? "", updated_at: null, updated_by: null });
-    const keys = ["external_api.enabled", "external_api.web_url", "external_api.cors_origins", "external_api.redirects.xbpm-outlook", "external_api.redirects.xbpm-gmail", "external_api.redirects.xbpm-salesforce"];
+    const keys = ["external_api.enabled", "external_api.web_url", "external_api.cors_origins", "external_api.channels.mail", "external_api.redirects.xbpm-outlook", "external_api.redirects.xbpm-gmail", "external_api.redirects.xbpm-salesforce"];
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /health": () => ({ json: { status: "ok", version: "1", checks: {} } }),
       "GET /settings": () => ({ json: { items: keys.map(item) } }),
       "PUT /settings/external_api.enabled": (body) => ((values["external_api.enabled"] = (body as { value: unknown }).value), { json: item("external_api.enabled") }),
+      "PUT /settings/external_api.channels.mail": (body) => ((values["external_api.channels.mail"] = (body as { value: unknown }).value), { json: item("external_api.channels.mail") }),
       "PUT /settings/external_api.redirects.xbpm-outlook": (body) => ((values["external_api.redirects.xbpm-outlook"] = (body as { value: unknown }).value), { json: item("external_api.redirects.xbpm-outlook") }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
     expect(screen.queryByRole("textbox", { name: "Adresy powrotu: Outlook" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("switch", { name: "Włącz API dla aplikacji" }));
+    expect(screen.queryByRole("textbox", { name: "Adresy powrotu: Outlook" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("switch", { name: "Włącz: Poczta (Outlook, Gmail)" }));
     const outlook = await screen.findByRole("textbox", { name: "Adresy powrotu: Outlook" });
     await user.type(outlook, "https://addin.example.com/auth");
     await user.tab();

@@ -103,3 +103,19 @@ async def test_deleting_element_removes_its_field_values(client):
     assert (await client.delete(f"/api/skills/{sid}")).status_code == 204
     assert (await client.get(f"/api/translations/fields?ref={ref}")).json() == {}
     assert (await client.get(f"/api/translations/fields?ref={other}")).json() == {"en": "Keep"}
+
+
+async def test_deleting_object_removes_values_of_its_views(client):
+    """Widok obiektu ginie kaskadą w bazie, więc jego tłumaczenia sprząta usunięcie obiektu."""
+    fields = [{"label": "Nazwa", "type": "text", "required": True}]
+    made = await client.post("/api/objects", json={"name": "Do sprzątania", "fields": fields})
+    assert made.status_code == 201, made.text
+    oid = made.json()["id"]
+    view = await client.post(
+        f"/api/objects/{oid}/views", json={"name": "Wszystkie", "columns": ["nazwa"]}
+    )
+    assert view.status_code == 201, view.text
+    ref = f"objview:{view.json()['id']}:name"
+    await client.put(f"/api/translations/fields/en?ref={ref}", json={"value": "All"})
+    assert (await client.delete(f"/api/objects/{oid}")).status_code == 204
+    assert (await client.get(f"/api/translations/fields?ref={ref}")).json() == {}

@@ -216,7 +216,9 @@ async def delete_grant(
 
 @router.get("/users/{user_id}/grants")
 async def list_user_grants(
-    user_id: str, _: Principal = Depends(require(Permission.USER_MANAGE)), s: AsyncSession = Depends(db_session)
+    user_id: str,
+    _: Principal = Depends(require(Permission.USER_MANAGE)),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Zgody wskazanego użytkownika (widok administratora)."""
     return {"items": await oauth.list_grants(s, user_id)}

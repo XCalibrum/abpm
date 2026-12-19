@@ -236,6 +236,8 @@ class ClaudeCliRuntime:
             {
                 # wywołanie narzędzia MCP (np. delegacja do sub-agenta) może trwać tyle, co całe uruchomienie
                 "MCP_TOOL_TIMEOUT": str(int(spec.timeout_seconds * 1000)),
+                # narzędzie bez postępu (komenda lokalna, np. walidacja sf do 10 min) CLI przerywa domyślnie po 300 s
+                "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": str(int(spec.timeout_seconds * 1000)),
                 # Claude CLI usuwa swoje poświadczenia ze środowiska powłoki agenta i serwerów MCP stdio
                 "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
                 **(self.env or {}),

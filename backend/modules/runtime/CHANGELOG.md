@@ -1,6 +1,7 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Claude CLI dostaje `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` równe limitowi uruchomienia: narzędzie bez postępu (komenda lokalna, np. walidacja `sf` do 10 minut) nie jest już przerywane po 300 s.
 - Katalogi wiedzy z `writable` nie dostają zakazu zapisu (`readonly_dirs`) i trafiają do `write_dirs`. Pozostałe katalogi wiedzy zostają tylko do odczytu.
 - Nowy wykonawca `cursor-cli` (Cursor CLI): `cursor_cli.py`, reguły uprawnień w `.cursor/cli.json`, pamięć czatu do wznawiania rozmów, lista modeli z `--list-models`.
 - API zgodne z OpenAI (pętla agenta, osadzenia, lista modeli) łączy się przez politykę ruchu wychodzącego (`HttpFactory.transport`): adres lokalny wolno, metadane chmury i link-local nie.

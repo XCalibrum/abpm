@@ -180,3 +180,11 @@ async def test_startup_files_disappear_after_cli_starts(tmp_path, monkeypatch):
     assert call["mcp"] == {"mcpServers": {}}  # CLI wczytało konfigurację przed skasowaniem
     assert seen and not any(seen) and not secret.exists()
     assert "ABPM_SECRET_KEY" not in call["env"]
+
+
+def test_claude_cli_waits_for_silent_tools_as_long_as_the_run(tmp_path):
+    """Komenda lokalna (np. walidacja sf) bywa cicha dłużej niż domyślne 300 s Claude CLI."""
+    env = ClaudeCliRuntime(["claude"]).environment(spec(tmp_path))
+    limit = str(int(spec(tmp_path).timeout_seconds * 1000))
+    assert env["MCP_TOOL_TIMEOUT"] == limit
+    assert env["CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT"] == limit

@@ -1,6 +1,7 @@
 # CHANGELOG — A19 triggers
 
 ## Niewydane
+- Rozmowa w formularzu: parametr `history_param` przy pierwszym pytaniu dostaje informację, że wcześniejszej rozmowy nie ma, więc może być wymagany (wcześniej pusty wymagany parametr kierował start do naprawy).
 - Rozmowa w formularzu (`config.conversation {enabled, max_turns, followup_field, history_param, manual_message}`): `GET /api/public-forms/{token}/answers/{event_id}` (loader, odpowiedź, pliki, kontakt ręczny), `GET …/files/{artifact_id}`, `continue_from` w `POST /api/public-forms/{token}` z historią budowaną przez serwer i limitem pytań. Formularz bez logowania dodaje do zadania agenta ostrzeżenie o treści z zewnątrz. Wymaga A17.
 - Kafka: hasło SASL PLAIN bez TLS jest odrzucane (`triggers.kafka_plaintext`), chyba że broker jest na tym samym hoście. SCRAM bez TLS zostaje dozwolony.
 - Podpis webhooka z czasem (`signature.timestamp_header`, `timestamp_format` `dot` albo `slack`): HMAC obejmuje czas z nagłówka, żądanie spoza 5 minut odpada, więc nagranego żądania nie da się powtórzyć. Usługa po tokenie szukana w SQL, bez wczytywania wszystkich usług.

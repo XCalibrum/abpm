@@ -97,6 +97,40 @@ async def test_answer_arrives_and_next_question_carries_the_whole_conversation(c
     assert "- Historia: Dotychczasowa rozmowa" in prompt  # także w wybranym parametrze procesu
 
 
+async def test_required_history_param_does_not_stop_the_first_question(client, container):
+    pid = await _setup(
+        client,
+        container,
+        {"kind": "manual"},
+        {
+            "sections": [
+                {
+                    "fields": [
+                        {"label": "Klient", "type": "text", "required": False},
+                        {"label": "Historia", "type": "textarea", "required": True},
+                    ]
+                }
+            ]
+        },
+    )
+    echo = _Echo()
+    container.runs.runtime = echo
+    cfg = {
+        "form": FORM,
+        "process_id": pid,
+        "mapping": {"klient": "osoba"},
+        "conversation": {"enabled": True, "history_param": "historia"},
+    }
+    r = await client.post(
+        "/api/trigger-services", json={"name": "Czat", "kind": "form", "config": cfg}
+    )
+    token = _token(r.json())
+    first = await _ask(client, container, token, "Jan Kowalski")
+    answer = await _wait(client, token, first["event_id"])
+    assert answer["status"] == "done", answer
+    assert "- Historia: To pierwsze pytanie w tej rozmowie" in echo.prompts[-1]
+
+
 async def test_history_cannot_be_supplied_by_the_browser(client, container):
     _, token, echo = await _chat(client, container)
     r = await client.post(

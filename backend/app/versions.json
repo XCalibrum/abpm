@@ -161,6 +161,12 @@
       "date": "2026-12-19",
       "pl": "Salesforce: gotowa aplikacja XBPM z komponentem, logowanie z Salesforce działa z długim parametrem state, wynik dla aplikacji bez podsumowania agenta, czytelne podsumowanie przebiegu bez AI",
       "en": "Salesforce: a ready XBPM app with the component, sign in from Salesforce works with a long state parameter, results for apps without the agent's summary, a readable run summary without AI"
+    },
+    {
+      "commits": 290,
+      "date": "2026-12-19",
+      "pl": "Chatbot w formularzu: wymagany parametr z historią rozmowy nie zatrzymuje już pierwszego pytania",
+      "en": "Form chatbot: a required conversation history parameter no longer stops the first question"
     }
   ]
 }

@@ -3,8 +3,8 @@
 "use strict";
 
 const TEXT = {
-  pl: { send: "Wyślij", again: "Wyślij kolejny", done: "Dziękujemy, formularz został wysłany.", missing: "Ten formularz nie istnieje albo jest wyłączony.", login: "Ten formularz wymaga logowania i działa tylko w sieci firmowej.", failed: "Nie udało się wysłać. Spróbuj za chwilę.", pick: "Wybierz" },
-  en: { send: "Send", again: "Send another", done: "Thank you, the form has been sent.", missing: "This form does not exist or is turned off.", login: "This form requires signing in and works only inside the company network.", failed: "Sending failed. Try again in a moment.", pick: "Choose" },
+  pl: { send: "Wyślij", again: "Wyślij kolejny", done: "Dziękujemy, formularz został wysłany.", missing: "Ten formularz nie istnieje albo jest wyłączony.", login: "Ten formularz wymaga logowania i działa tylko w sieci firmowej.", failed: "Nie udało się wysłać. Spróbuj za chwilę.", pick: "Wybierz", powered: "Działa na XBPM" },
+  en: { send: "Send", again: "Send another", done: "Thank you, the form has been sent.", missing: "This form does not exist or is turned off.", login: "This form requires signing in and works only inside the company network.", failed: "Sending failed. Try again in a moment.", pick: "Choose", powered: "Powered by XBPM" },
 };
 const lang = navigator.language.startsWith("pl") ? "pl" : "en";
 const t = TEXT[lang];
@@ -20,6 +20,15 @@ function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter(Boolean));
   return node;
+}
+
+/** Motyw „Morze” (domyślny, jak w aplikacji): tło morza, nagłówek z logo, ośmiornica w rogu i stopka. */
+function ocean() {
+  if (document.body.classList.contains("ocean")) return;
+  document.body.classList.add("ocean");
+  const brand = el("span", { className: "brand" }, "XBPM");
+  root.before(el("header", { className: "top" }, brand));
+  root.after(el("footer", { className: "foot", textContent: t.powered }), el("div", { className: "octo", ariaHidden: "true" }));
 }
 
 function show(...children) {
@@ -118,6 +127,12 @@ function render(def) {
 fetch(url)
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
   .then(
-    (def) => (def.needs_login ? show(el("h1", { textContent: def.name }), el("p", { textContent: t.login })) : render(def)),
-    () => show(el("p", { textContent: t.missing })),
+    (def) => {
+      if ((def.theme || "ocean") === "ocean") ocean();
+      return def.needs_login ? show(el("h1", { textContent: def.name }), el("p", { textContent: t.login })) : render(def);
+    },
+    () => {
+      ocean();
+      show(el("p", { textContent: t.missing }));
+    },
   );

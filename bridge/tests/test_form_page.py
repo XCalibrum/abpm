@@ -12,6 +12,10 @@ async def test_form_page_is_served_by_the_bridge_itself():
     assert "default-src 'self'" in page.headers["content-security-policy"]
     script = await _call(up, "GET", "/public/assets/form.js")
     assert script.status_code == 200 and "/api/public-forms/" in script.text
+    # motyw „Morze” nie potrzebuje dodatkowych plików: Worker przepuszcza tylko html, js i css
+    style = await _call(up, "GET", "/public/assets/form.css")
+    assert "body.ocean" in style.text and "/public/assets/" not in style.text
+    assert "img-src 'self' data:" in page.headers["content-security-policy"]
     assert (await _call(up, "GET", "/public/assets/brak.js")).status_code == 404
     assert not up.seen
 

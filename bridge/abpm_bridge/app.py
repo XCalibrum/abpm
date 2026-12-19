@@ -97,10 +97,10 @@ _ASSETS = {
         ("form.css", "text/css"),
     )
 }
-#: strona formularza ładuje tylko własne pliki, a adres z tokenem nie wycieka w ``Referer``
+#: strona formularza ładuje tylko własne pliki (obrazki motywu są wpisane w CSS), a adres z tokenem nie wycieka w ``Referer``
 _PAGE_HEADERS = {
     **_SAFE_HEADERS,
-    "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     "Referrer-Policy": "no-referrer",
 }
 

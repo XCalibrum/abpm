@@ -11,7 +11,7 @@ from typing import Any, Literal
 from urllib.parse import unquote_plus
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +29,15 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import current_user, require, resource_guard
-from modules.triggers import formapi, formtrigger, inbound, oauth_server, service, soap
+from modules.triggers import (
+    conversation,
+    formapi,
+    formtrigger,
+    inbound,
+    oauth_server,
+    service,
+    soap,
+)
 from modules.triggers.models import TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected, clean_auth, mode_of
 
@@ -781,6 +789,8 @@ class FormSubmit(BaseModel):
     values: dict[str, Any] = Field(default_factory=dict)
     #: ten sam identyfikator = to samo wysłanie (ponowione kliknięcie, ponowione żądanie)
     submission_id: str | None = Field(default=None, max_length=100)
+    #: kolejne pytanie w rozmowie: identyfikator zdarzenia poprzedniego pytania (historię buduje serwer)
+    continue_from: str | None = Field(default=None, max_length=64)
 
 
 async def _public_form(request: Request, s: AsyncSession, token: str) -> TriggerService:
@@ -862,6 +872,14 @@ async def submit_public_form(
     payload: dict[str, Any] = dict(values)
     if user is not None:
         payload["_submitted_by"] = user.username
+    if conversation.enabled(svc.config):
+        payload[conversation.KEY] = (
+            await conversation.continue_from(
+                s, svc, body.continue_from, user.username if user else None
+            )
+            if body.continue_from
+            else conversation.first_turn()
+        )
     key = (body.submission_id or "").strip() or None
     svc_id = svc.id
     await s.close()
@@ -869,6 +887,50 @@ async def submit_public_form(
         svc_id, payload, key and f"form:{key}"[:200], request.method
     )
     return {"event_id": event_id, "duplicate": not fresh}
+
+
+_answer_limiter = RateLimiter(limit=240, window=60.0)
+
+
+async def _answer_access(
+    request: Request, s: AsyncSession, token: str
+) -> tuple[TriggerService, str | None]:
+    """Strona z rozmową: usługa z włączoną rozmową i nazwa użytkownika (przy logowaniu, inaczej ``None``)."""
+    svc = await _public_form_page(request, s, token)
+    if not conversation.enabled(svc.config):
+        raise NotFound("rozmowa", "-")
+    who = request.client.host if request.client else "?"
+    if not _answer_limiter.allow(f"{svc.id}:{who}"):
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zapytań. Zwolnij.", status_code=429)
+    user = await _form_user(request, s, svc)
+    if svc.config.get("login_required") is True and user is None:
+        raise DomainError("auth.required", "Zaloguj się, żeby zobaczyć odpowiedź.", status_code=401)
+    return svc, user.username if user else None
+
+
+@public.get("/public-forms/{token}/answers/{event_id}")
+async def get_form_answer(
+    token: str, event_id: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Odpowiedź na pytanie z rozmowy: ``working`` (loader), ``manual`` (kontakt), ``done`` albo ``failed``."""
+    svc, username = await _answer_access(request, s, token)
+    return await conversation.view(s, svc, event_id, username)
+
+
+@public.get("/public-forms/{token}/answers/{event_id}/files/{artifact_id}")
+async def get_form_answer_file(
+    token: str,
+    event_id: str,
+    artifact_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db_session),
+) -> FileResponse:
+    """Plik z wyniku procesu (tylko ten, który odpowiedź wymienia), zawsze jako załącznik."""
+    svc, username = await _answer_access(request, s, token)
+    path, name = await conversation.file_of(
+        s, svc, event_id, artifact_id, get_container(request).runs.runs_dir, username
+    )
+    return FileResponse(path, filename=name, content_disposition_type="attachment")
 
 
 @public.get("/form-api/{token}/openapi.json")

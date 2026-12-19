@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from app.core.errors import DomainError
 from modules.forms import Form
 from modules.processes import ProcessSpec
+from modules.triggers import conversation
 from modules.triggers.oauth import clean_auth
 
 #: pola, które człowiek może wypełnić na stronie publicznej (bez tabel, obiektów, wyników i źródeł z procesu)
@@ -159,11 +160,20 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
         if isinstance(raw_map, dict)
         else {}
     )
+    access = _access(config)
+    chat = conversation.clean(config.get("conversation"))
+    if chat is not None and access["channels"] == "api":
+        raise DomainError(
+            "triggers.form_conversation",
+            "Rozmowa działa na stronie formularza. Wybierz formularz albo formularz i API.",
+            status_code=422,
+        )
     return {
         "form": form.model_dump(exclude_defaults=False),
         "process_id": process_id,
         "mapping": mapping,
-        **_access(config),
+        **access,
+        **({"conversation": chat} if chat else {}),
         "intro": str(config.get("intro") or "").strip()[:MAX_INTRO],
         "done_message": str(config.get("done_message") or "").strip()[:MAX_DONE],
         "theme": theme_of(config),
@@ -179,6 +189,7 @@ def public_view(name: str, config: dict[str, Any]) -> dict[str, Any]:
         "done_message": config.get("done_message", ""),
         "login_required": config.get("login_required") is True,
         "theme": theme_of(config),
+        "conversation": conversation.public_view(config),
     }
 
 

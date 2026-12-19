@@ -13,7 +13,7 @@
     "listy powiązane: `related.save_list|delete_list|list_lists|candidates|describe`, `RelatedListSpec`, API GET/POST /api/objects/{id}/related-lists, PUT/DELETE …/related-lists/{lid}, GET …/related-candidates",
     "API: GET/POST /api/objects, GET/PUT/DELETE /api/objects/{id}, GET …/versions (object.manage)"
   ],
-  "requires": ["A03", "A04", "A08", "A10", "A20", "A25", "core (db, errors, text)"],
+  "requires": ["A03", "A04", "A08", "A09", "A10", "A20", "A25", "core (db, errors, text)"],
   "api_requires": ["A03 (deps: require)"],
   "tests": "pytest modules/objects"
 }

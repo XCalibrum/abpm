@@ -37,7 +37,7 @@ from modules.identity import Principal, access, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import PLAINTEXT_REFUSED, TokenCache, kafka_security_options, local_servers
 from modules.services import check_broker_targets as check_targets
-from modules.triggers import cron, formtrigger, inbound
+from modules.triggers import conversation, cron, formtrigger, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
 
@@ -1179,6 +1179,12 @@ class Triggers:
             source: dict[str, Any]
             if form_cfg is not None:
                 text = f"Formularz „{svc_name}”:\n{forms.summarize(Form.model_validate(form_cfg['form']), payload)}"
+                chat = conversation.transcript(conversation.history_of(payload))
+                if chat:
+                    text = f"{chat}\n\nNowe pytanie. {text}"
+                values = conversation.inject(
+                    values, payload, form_cfg, {f.key: f.type for f in spec.inputs.all_fields()}
+                )
                 source = {"kind": "web_form", "label": svc_name, "payload": payload}
             elif scheduled:
                 text = f"Uruchomienie z harmonogramu „{svc_name}” ({expr})."

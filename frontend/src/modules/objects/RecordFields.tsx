@@ -72,12 +72,12 @@ export function useRefOptions(fields: ObjectField[]): Record<string, ObjectOptio
  * Pola rekordu obiektu: te same kontrolki co formularz rekordu w Danych obiektu (z polem Plik i Odwołanie).
  * Używane w formularzu rekordu i w zadaniu manualnym z formularzem obiektu.
  */
-export function RecordFields({ fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope }: { fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string }) {
+export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string }) {
   const refOptions = useRefOptions(fields);
   const form = useMemo(() => formFor(fields, refOptions, sections), [fields, refOptions, sections]);
   return (
     <>
-      <FormFill form={form} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} />
+      <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} />
       {fields
         .filter((f) => f.type === "file")
         .map((f) =>

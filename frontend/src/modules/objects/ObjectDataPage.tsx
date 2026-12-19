@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -28,12 +29,13 @@ interface ObjectDetail {
   sections?: ObjectSection[] | null;
 }
 function useObject(objectId: string) {
-  const [object, setObject] = useState<ObjectDetail | null>(null);
+  const [rawObject, setObject] = useState<ObjectDetail | null>(null);
+  const object = useLocalizedObject(rawObject);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<ObjectDetail>(`/objects/${objectId}?live=true`).then(setObject, (e: unknown) => setError(humanMessage(e)));
   }, [objectId]);
-  return { object, error };
+  return { object, raw: rawObject, error };
 }
 
 /** Wybór widoku listy: kilka widoków obok siebie, więcej w oknie z szukaniem. */
@@ -246,7 +248,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   const t = useT();
   const navigate = useNavigate();
   const editing = recordId !== "new";
-  const { object, error: loadError } = useObject(objectId);
+  const { object, raw, error: loadError } = useObject(objectId);
   const [values, setValues] = useState<Values>({});
   // pola pokazujemy po wczytaniu rekordu: edytor tekstu wybiera tryb po treści, z którą startuje
   const [loaded, setLoaded] = useState(!editing);
@@ -313,7 +315,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           ) : undefined
         }
       >
-        {loaded && <RecordFields fields={object?.fields ?? []} sections={object?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
+        {loaded && <RecordFields objectId={objectId} fields={raw?.fields ?? []} sections={raw?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />

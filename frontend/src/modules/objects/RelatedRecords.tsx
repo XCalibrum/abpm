@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Card, LinkButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { useLocalizedFields } from "./localize";
 import { displayValue } from "./ObjectsPage";
 import { recordPath, RecordTable, useSelection, type RecordItem, type Refs, type TableColumn } from "./RecordTable";
 import type { RelatedListDef } from "./related";
@@ -19,6 +20,7 @@ function RelatedCard({ objectId, recordId, list }: { objectId: string; recordId:
   const [data, setData] = useState<{ items: RecordItem[]; total: number; refs: Refs } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const selection = useSelection(`${list.id}/${recordId}`);
+  const shownFields = useLocalizedFields(child, list.fields);
   useEffect(() => {
     if (list.broken) return;
     const filters = JSON.stringify({ op: "and", items: [{ field: list.field, op: "eq", value: recordId }] });
@@ -29,7 +31,7 @@ function RelatedCard({ objectId, recordId, list }: { objectId: string; recordId:
   }, [child, list.broken, list.field, recordId, offset]);
 
   const columns: TableColumn[] = list.columns.flatMap((c) => {
-    const field = list.fields.find((f) => f.key === c.field);
+    const field = shownFields.find((f) => f.key === c.field);
     if (!field) return [];
     if (!c.link) return [{ field }];
     // odwołanie prowadzi do wskazanego rekordu, pozostałe pola do rekordu z listy

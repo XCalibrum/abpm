@@ -17,6 +17,7 @@ KINDS = {
     "processes": "process",
     "trigger_services": "trigger",
     "services": "service",
+    "object_defs": "object",
 }
 
 

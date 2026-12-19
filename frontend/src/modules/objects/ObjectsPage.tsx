@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { FileImportButton, FolderView, LinkButton, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { useAdvancedView } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 
 const BASE = "/config/objects";
@@ -109,7 +110,7 @@ export function ObjectsPage() {
         <Tile
           to={`${BASE}/${o.id}`}
           mark={<TileIcon icon={Database} of={{ kind: "object", id: o.id }} />}
-          title={o.name}
+          title={<LocalizedText refKey={`object:${o.id}:name`} fallback={o.name} />}
           subtitle={advanced ? o.key : undefined}
           dnd={dnd}
           audit={o}

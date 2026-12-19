@@ -206,6 +206,7 @@ export function ObjectFormPage() {
           (!editing || audit) && (
             <>
               <FormBuilder
+                translateScope={editing ? `object:${objectId}` : undefined}
                 form={form}
                 onChange={setForm}
                 record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
@@ -235,7 +236,7 @@ export function ObjectFormPage() {
         }
       >
         {audit && <VersionStatus state={audit} />}
-        <InputField label={t("obj.name")} value={name} onChange={setName} required error={issues.find((x) => x.path === "name")?.message} />
+        <InputField label={t("obj.name")} translateRef={editing ? `object:${objectId}:name` : undefined} value={name} onChange={setName} required error={issues.find((x) => x.path === "name")?.message} />
         {editing && <IconField owner={{ kind: "object", id: objectId }} fallback={<TileIcon icon={Database} />} />}
         <AdvancedOnly>
           <ApiName
@@ -249,7 +250,7 @@ export function ObjectFormPage() {
           />
           {editing && <p className="text-xs text-muted">{t("obj.api_name.hint")}</p>}
         </AdvancedOnly>
-        <TextArea label={t("obj.description")} value={description} onChange={setDescription} rows={2} />
+        <TextArea label={t("obj.description")} translateRef={editing ? `object:${objectId}:description` : undefined} value={description} onChange={setDescription} rows={2} />
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.delete_title")} message={t("obj.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

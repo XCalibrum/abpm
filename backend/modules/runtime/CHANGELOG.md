@@ -1,6 +1,8 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Limity tokenów (`limits.py`, `limits_router.py`, tabela `token_limits`, kolumna `agent_runs.tokens`, migracja `0092`): limit dobowy lub miesięczny (UTC) per użytkownik, domyślny dla wszystkich, per wykonawca CLI i dla agentów systemowych (`repair`), wyłącznik `runtime.limits_enabled`. Start uruchomienia po przekroczeniu kończy się `429 limits.exceeded`, delegacje dziedziczą zgodę rodzica. API `/api/limits`, `/api/limits/me`.
+- Wielowęzłowość (ADR-005): dzierżawy przebiegów (`owner_node`, `lease_until`, `cancel_requested`), przerwanie i podgląd z innego węzła przez bazę, globalny limit równoległości (migracja `0091`).
 - Claude CLI dostaje `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` równe limitowi uruchomienia: narzędzie bez postępu (komenda lokalna, np. walidacja `sf` do 10 minut) nie jest już przerywane po 300 s.
 - Katalogi wiedzy z `writable` nie dostają zakazu zapisu (`readonly_dirs`) i trafiają do `write_dirs`. Pozostałe katalogi wiedzy zostają tylko do odczytu.
 - Nowy wykonawca `cursor-cli` (Cursor CLI): `cursor_cli.py`, reguły uprawnień w `.cursor/cli.json`, pamięć czatu do wznawiania rozmów, lista modeli z `--list-models`.

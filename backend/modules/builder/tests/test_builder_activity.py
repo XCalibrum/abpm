@@ -72,3 +72,24 @@ async def test_agent_reads_version_and_license(client, container):
     assert not err and VERSION in text and "Calibrum" in text
     public = (await client.get("/api/about")).json()
     assert public["version"] == VERSION and public["license"] == "LicenseRef-ABPM"
+
+
+async def test_agent_reads_token_limits(client, container):
+    await client.get("/api/agents")
+    await client.put("/api/limits", json={"scope": "user", "period": "day", "max_tokens": 900})
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        token = await mcp_gateway.issue(
+            s,
+            tools=[],
+            builtins=["builder_token_limits"],
+            run_id="run-l",
+            agent_id="agent-l",
+            user_id=uid,
+        )
+        await s.commit()
+    err, text = await _call(client, {"Authorization": f"Bearer {token}"}, "builder_token_limits")
+    assert not err
+    out = json.loads(text)
+    assert out["enabled"] is True and out["mine"][0]["limit"] == 900
+    assert out["view"] == "/account/settings"

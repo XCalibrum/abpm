@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from modules import identity, mcp_gateway, runtime
 from modules.builder.helpers import actor_for
 
-ACTIVITY_TOOLS = ("builder_list_ai_activity",)
+ACTIVITY_TOOLS = ("builder_list_ai_activity", "builder_token_limits")
 PERMISSION = identity.Permission.PROCESS_RUN
 KINDS = (
     "process",
@@ -76,7 +76,49 @@ def activity_tools(
         items.sort(key=lambda x: str(x["at"]), reverse=True)
         return {"items": items[:limit], "view": "/log"}
 
+    async def token_limits(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+
+            # klucze bez słowa „token”: redakcja sekretów zamaskowałaby wartości
+            def plain(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                return [
+                    {
+                        "runtime": r["runtime"],
+                        "period": r["period"],
+                        "limit": r["max_tokens"],
+                        "used": r["used"],
+                        "remaining": r["remaining"],
+                    }
+                    for r in rows
+                ]
+
+            mine = plain(await runtime.limits.status_for(s, scope="user", user_id=actor.user_id))
+            out: dict[str, Any] = {
+                "enabled": await runtime.limits.enabled(s),
+                "mine": mine,
+                "view": "/account/settings",
+            }
+            if identity.access.is_admin(actor):
+                out["system"] = plain(
+                    await runtime.limits.status_for(s, scope="system", user_id=None)
+                )
+                out["admin_view"] = "/settings"
+        return out
+
     return {
+        "builder_token_limits": mcp_gateway.BuiltinTool(
+            name="builder_token_limits",
+            description=(
+                "Limity tokenów (tylko odczyt): limity obowiązujące osobę rozmawiającą z agentem wraz ze zużyciem "
+                "w bieżącym dniu i miesiącu, czy limity są włączone, a dla administratora także limity agentów "
+                "systemowych. Po przekroczeniu start uruchomienia jest odrzucany. Limity ustawia administrator "
+                "w Ustawieniach, zakładka CLI."
+            ),
+            input_schema={"type": "object", "properties": {}},
+            handler=token_limits,
+            read_only=True,
+        ),
         "builder_list_ai_activity": mcp_gateway.BuiltinTool(
             name="builder_list_ai_activity",
             description=(

@@ -28,6 +28,7 @@ export const KEYS = {
   logo: "ui.logo",
   defaultModel: "agents.default_model",
   maxParallel: "runtime.max_parallel_runs",
+  limitsEnabled: "runtime.limits_enabled",
   timeout: "runtime.run_timeout_minutes",
   cliPath: "runtime.claude_cli_path",
   liveAgentLog: "ui.live_agent_log",

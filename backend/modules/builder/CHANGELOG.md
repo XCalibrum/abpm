@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzie `builder_token_limits` (zakres processes, tylko odczyt): limity tokenów osoby ze zużyciem, wyłącznik, dla administratora także limity agentów systemowych.
 - `builder_record_access` (historia dostępu do rekordu) oraz opis rozmowy w formularzu (`config.conversation`) i wzorca zabezpieczenia danych w `builder_create_trigger` i schemacie procesu.
 - `builder_create|update_knowledge` nie ustawia `config.writable` (zmiany plików w katalogu włącza człowiek w UI), komunikat eskalacji o tym mówi.
 - Narzędzie `builder_set_process_channels` (zakres procesów, strażnik jak zmiana procesu): kanały aplikacji zewnętrznych w szkicu, schemat `kanaly_aplikacji` w `builder_get_schema(process)`.

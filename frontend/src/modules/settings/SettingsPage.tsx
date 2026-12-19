@@ -12,6 +12,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useTheme, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
+import { LimitsCard } from "./LimitsCard";
 import { ClaudePane, CopilotPane, CursorPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
@@ -175,6 +176,7 @@ export function SettingsPage() {
           {cliTab === "copilot" && <CopilotPane {...pane} />}
           {cliTab === "cursor" && <CursorPane {...pane} />}
           {cliTab === "openai" && <OpenAiPane {...pane} />}
+          <LimitsCard items={items} save={save} />
         </>
       )}
 

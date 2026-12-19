@@ -70,8 +70,9 @@ def _tool_call(call: dict[str, Any]) -> tuple[str, dict[str, Any], dict[str, Any
     for key, body in call.items():
         if not isinstance(body, dict):
             continue
-        args = body.get("args") if isinstance(body.get("args"), dict) else {}
-        result = body.get("result") if isinstance(body.get("result"), dict) else None
+        raw_args, raw_result = body.get("args"), body.get("result")
+        args: dict[str, Any] = raw_args if isinstance(raw_args, dict) else {}
+        result: dict[str, Any] | None = raw_result if isinstance(raw_result, dict) else None
         kind = key[: -len("ToolCall")] if key.endswith("ToolCall") else key
         if kind == "mcp":
             server = args.get("providerIdentifier") or args.get("server")

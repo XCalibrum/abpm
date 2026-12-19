@@ -3,6 +3,7 @@ import { PencilLine, type LucideIcon } from "lucide-react";
 import { useState, type DragEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/shared/cn";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AuthorLine, type AuditInfo } from "./AuthorLine";
 import { useElementIcon, type IconOwner } from "./elementIcons";
@@ -51,8 +52,9 @@ export interface TileDnd {
  * `version` (element z publikacją): nieopublikowany ma kreskowany cały kafelek, opublikowany ze zmianami w szkicu
  * tylko górny pas, w obu przypadkach z plakietką. Opublikowany bez zmian dostaje numer wersji w metadanych.
  */
-export function Tile({ to, mark, title, subtitle, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean }) {
+export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; /** odnośnik tłumaczenia opisu (`page:<id>:description`): opis w języku widoku */ subtitleRef?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean }) {
   const t = useT();
+  const subtitle = useLocalized(subtitleRef, rawSubtitle ?? "") || rawSubtitle;
   const [over, setOver] = useState(false);
   const publication = !version ? null : version.published_version === null ? "unpublished" : version.has_unpublished_changes ? "draft" : "clean";
   const marked = publication === "unpublished" || publication === "draft";

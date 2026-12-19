@@ -77,6 +77,7 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
         );
         return (
           <Tile
+            subtitleRef={`guide:${x.id}:description`}
             to={`/guides/${x.id}`}
             mark={<TileIcon icon={x.status === "done" ? CheckCircle2 : Compass} />}
             title={<LocalizedText refKey={`guide:${x.id}:name`} fallback={x.name} />}

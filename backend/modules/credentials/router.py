@@ -267,6 +267,23 @@ async def rename_credential(
     return service.to_dict(cred)
 
 
+@router.post("/{cred_id}/oauth/disconnect")
+async def oauth_disconnect(
+    cred_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Odbiera zapisane logowanie (tokeny), zostaje klient i adresy: ponowne logowanie odtworzy dostęp."""
+    cred = await service.get(s, cred_id)
+    if not access.can_edit(p, cred.owner_id):
+        raise DomainError(
+            "credential.forbidden", "Nie możesz odłączyć cudzego poświadczenia.", status_code=403
+        )
+    cred = await service.disconnect(s, cred_id, p)
+    await s.commit()
+    return service.to_dict(cred)
+
+
 @router.put("/{cred_id}/secret")
 async def rotate_credential(
     cred_id: str,

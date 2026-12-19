@@ -242,6 +242,13 @@ async def create_template(
     return cred
 
 
+def _connected(cred: Credential) -> bool | None:
+    """Logowanie w przeglądarce: czy jest token (po odłączeniu zostaje sam klient). Inne rodzaje: brak pojęcia."""
+    if cred.kind != "oauth2_browser":
+        return None
+    return bool(cred.ciphertext) and bool(_open(cred).get("access_token"))
+
+
 def to_dict(cred: Credential) -> dict[str, Any]:
     """Widok bez sekretu — tylko metadane."""
     return {
@@ -252,6 +259,7 @@ def to_dict(cred: Credential) -> dict[str, Any]:
         **access.sharing(cred),
         "meta": cred.meta,
         "has_secret": bool(cred.ciphertext),
+        "connected": _connected(cred),
         "created_at": cred.created_at.isoformat(),
         "rotated_at": cred.rotated_at.isoformat() if cred.rotated_at else None,
     }
@@ -358,7 +366,11 @@ async def rotate(
                 [Issue("credential.secret_missing", "Podaj sekret tego poświadczenia.", "secret")],
             )
         secret = _open(cred)  # zmiana samych ustawień (meta) zostawia login i hasło
-    clean_meta = _validate(new_kind, secret, meta if meta is not None else base_meta)
+    # odłączone logowanie nie ma tokenu: zmiana adresów nie może go wymagać
+    detached = new_kind == "oauth2_browser" and not secret.get("access_token")
+    clean_meta = _validate(
+        new_kind, secret, meta if meta is not None else base_meta, with_secret=not detached
+    )
     cred.kind = new_kind
     cred.ciphertext = _seal(cred.id, secret)
     cred.meta = clean_meta
@@ -371,6 +383,33 @@ async def rotate(
         target_type="credential",
         target_id=cred.id,
         data={"name": cred.name, "kind": new_kind},
+    )
+    return cred
+
+
+async def disconnect(s: AsyncSession, cred_id: str, actor: Principal) -> Credential:
+    """Odbiera zapisane logowanie w przeglądarce: tokeny znikają, klient i adresy zostają.
+
+    Agenci i usługi dostają wtedy „logowanie wygasło” aż do ponownego zalogowania.
+    """
+    cred = await get(s, cred_id)
+    if cred.kind != "oauth2_browser":
+        raise DomainError("credential.kind", "To poświadczenie nie loguje się w przeglądarce.")
+    secret = {
+        k: v
+        for k, v in _open(cred).items()
+        if k not in ("access_token", "refresh_token", "expires_at")
+    }
+    cred.ciphertext = _seal(cred.id, secret)
+    cred.rotated_at = utcnow()
+    audit.record(
+        s,
+        action="credential.disconnect",
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="credential",
+        target_id=cred.id,
+        data={"name": cred.name},
     )
     return cred
 
@@ -448,6 +487,8 @@ class CredentialStore:
             async with self.sessionmaker() as s:
                 cred = await get(s, cred_id)
                 secret, meta = _open(cred), dict(cred.meta)
+            if not secret.get("access_token"):
+                raise expired  # odłączone przez użytkownika
             expires = secret.get("expires_at")
             if not expires or int(expires) - REFRESH_SKEW > time.time():
                 return secret

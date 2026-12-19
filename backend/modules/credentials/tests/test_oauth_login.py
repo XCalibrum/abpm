@@ -217,3 +217,42 @@ async def test_token_without_lifetime_is_refreshed_ahead_and_keeps_refresh_token
     assert provider.tokens[1]["refresh_token"] == "refresh-1"
     assert fresh.secret["refresh_token"] == "refresh-1"
     assert int(fresh.secret["expires_at"]) > later
+
+
+async def test_disconnect_removes_tokens_keeps_client_and_reconnect_restores(
+    client, container, provider
+):
+    _, location = await _login(client)
+    cred_id = urlsplit(location).path.rsplit("/", 1)[1]
+    assert (await client.get(f"/api/credentials/{cred_id}")).json()["connected"] is True
+
+    off = await client.post(f"/api/credentials/{cred_id}/oauth/disconnect")
+    assert off.status_code == 200, off.text
+    assert off.json()["connected"] is False and off.json()["has_secret"] is True
+    assert "access-" not in off.text and "refresh-" not in off.text
+    with pytest.raises(DomainError) as exc:
+        await container.credentials.resolve(cred_id)
+    assert exc.value.code == "credential.oauth_expired"
+    # zmiana samych adresów działa także bez tokenu
+    meta = (await client.get(f"/api/credentials/{cred_id}")).json()["meta"]
+    assert (
+        await client.put(f"/api/credentials/{cred_id}/secret", json={"secret": {}, "meta": meta})
+    ).status_code == 200
+
+    started = await client.post(f"/api/credentials/{cred_id}/oauth/start", json={"origin": ORIGIN})
+    query = parse_qs(urlsplit(started.json()["authorize_url"]).query)
+    back = await client.get(
+        "/api/credentials/oauth/callback", params={"state": query["state"][0], "code": "kod"}
+    )
+    assert back.headers["location"].endswith(f"{cred_id}?oauth=connected")
+    assert provider.registered == 1  # klient zostaje
+    assert (await client.get(f"/api/credentials/{cred_id}")).json()["connected"] is True
+
+
+async def test_disconnect_refused_for_other_kinds(client):
+    made = await client.post(
+        "/api/credentials", json={"name": "Token", "kind": "bearer", "secret": {"token": "x"}}
+    )
+    assert made.status_code == 201, made.text
+    refused = await client.post(f"/api/credentials/{made.json()['id']}/oauth/disconnect")
+    assert refused.status_code == 422 or refused.status_code == 400

@@ -23,7 +23,7 @@ export function CredentialsPage() {
       emptyIcon={KeyRound}
       emptyText={t("empty.credentials")}
       searchLabel={t("cred.search")}
-      toggles={[{ id: "needs_auth", label: t("cred.filter.needs_auth"), match: (c) => !c.has_secret }]}
+      toggles={[{ id: "needs_auth", label: t("cred.filter.needs_auth"), match: (c) => !c.has_secret || c.connected === false }]}
       newItem={{ to: `${BASE}/new`, label: t("cred.add") }}
       fetchItems={(scope) => api<Page<Credential>>(`/credentials?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}
       idOf={(c) => c.id}
@@ -41,7 +41,7 @@ export function CredentialsPage() {
           action={<TileActions sharing={{ visibility: c.visibility, path: `/credentials/${c.id}`, onChanged: reload }} editTo={`${BASE}/${c.id}`} name={c.name} deletePath={`/credentials/${c.id}`} deleteTitle={t("cred.delete_title")} deleteMessage={t("cred.delete_confirm", { name: c.name })} onDeleted={reload} onError={fail} />}
           metaStacked
           meta={[
-            ...(c.has_secret
+            ...(c.has_secret && c.connected !== false
               ? []
               : [
                   <span key="auth" title={t("cred.needs_auth_hint")} className="inline-flex w-fit items-center gap-1.5 rounded-full border border-warning/60 px-2.5 py-0.5 text-xs font-medium text-warning">
@@ -156,6 +156,16 @@ export function CredentialFormPage() {
     }
   };
 
+  const disconnect = async () => {
+    if (!original) return;
+    try {
+      setOriginal(await api<Credential>(`/credentials/${original.id}/oauth/disconnect`, { method: "POST" }));
+      setErrors([]);
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    }
+  };
+
   const reconnect = async () => {
     if (!original) return;
     try {
@@ -190,11 +200,19 @@ export function CredentialFormPage() {
       }
     >
       {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
+      {original?.kind === "oauth2_browser" && original.connected === false && !oauth && <Alert>{t("cred.oauth.disconnected")}</Alert>}
       {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
       {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />}
       {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
         <div className="flex flex-col items-start gap-2">
-          <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
+            {original.connected !== false && (
+              <Button variant="ghost" title={t("cred.oauth.disconnect_hint")} onClick={() => void disconnect()}>
+                {t("cred.oauth.disconnect")}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}

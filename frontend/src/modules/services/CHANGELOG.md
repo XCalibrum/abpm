@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## Niewydane
+- Poświadczenie z logowaniem w przeglądarce: przycisk „Odłącz konto”, kafelek i filtr „Wymaga autoryzacji” obejmują też odłączone.
+
 ## 0.13.0 — 2026-12-15
 - Lista poświadczeń: filtr „Pokaz tylko wymagające autoryzacji” (przełącznik w panelu filtrów) — zostawia kafelki bez zapisanego sekretu.
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.7.0 — 2026-12-19
+- Odłączenie konta logowania w przeglądarce: `POST /credentials/{id}/oauth/disconnect` usuwa tokeny, zostaje klient i adresy, audyt `credential.disconnect`. Pole `connected` w odpowiedzi, `resolve` odłączonego daje `credential.oauth_expired`, zmiana adresów działa bez tokenu.
+
 ## 0.6.0 — 2026-12-15
 - `export_spec` (rodzaj i ustawienia bez sekretu i bez `redirect_uri`) oraz `create_template`: poświadczenie bez sekretu (`has_secret` = fałsz), do uzupełnienia rotacją albo logowaniem. `resolve` takiego szablonu daje czytelny błąd `credential.empty`. Ponowne logowanie szablonu przyjmuje identyfikator klienta z formularza.
 

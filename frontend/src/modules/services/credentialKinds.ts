@@ -87,6 +87,8 @@ export interface Credential extends AuditInfo {
   folder_id?: string | null;
   meta: Record<string, string>;
   has_secret: boolean;
+  /** logowanie w przeglądarce: czy jest zapisany token (po odłączeniu false); inne rodzaje: null */
+  connected?: boolean | null;
   created_at: string;
   rotated_at: string | null;
   used_by?: string[];

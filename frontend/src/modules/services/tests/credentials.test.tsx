@@ -274,4 +274,19 @@ describe("Poświadczenia", () => {
       await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/credentials/c2/meta")?.body).toEqual({ folder_id: "f1" }));
     });
   });
+
+  it("odłączenie konta logowania odbiera token, a przycisk znika do ponownego zalogowania", async () => {
+    const cred = { id: "c9", name: "CRM", kind: "oauth2_browser", meta: { token_url: "https://l.example/token" }, has_secret: true, connected: true, created_at: "2026-12-19T10:00:00Z", rotated_at: null, used_by: [] };
+    const calls = api([cred], {
+      "GET /credentials/c9": () => ({ json: cred }),
+      "POST /credentials/c9/oauth/disconnect": () => ({ json: { ...cred, connected: false } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/c9" });
+    await user.click(await screen.findByRole("button", { name: "Odłącz konto" }));
+    expect(await screen.findByText(/Konto odłączone/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST" && c.path === "/credentials/c9/oauth/disconnect")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Odłącz konto" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Zaloguj ponownie" })).toBeInTheDocument();
+  });
 });

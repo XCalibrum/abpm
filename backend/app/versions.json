@@ -155,6 +155,12 @@
       "date": "2026-12-18",
       "pl": "Wyniki zadań z własną nazwą, opisem i komentarzami, przełączniki aplikacji zewnętrznych w Ustawieniach, paczka Ośmiornica na pulpicie, komendy lokalne w paczkach i odświeżanie tokenu Salesforce.",
       "en": "Task results with their own name, description and comments, external app switches in Settings, the Desktop octopus package, local commands in packages and Salesforce token refresh."
+    },
+    {
+      "commits": 260,
+      "date": "2026-12-19",
+      "pl": "Salesforce: gotowa aplikacja XBPM z komponentem, logowanie z Salesforce działa z długim parametrem state, wynik dla aplikacji bez podsumowania agenta, czytelne podsumowanie przebiegu bez AI",
+      "en": "Salesforce: a ready XBPM app with the component, sign in from Salesforce works with a long state parameter, results for apps without the agent's summary, a readable run summary without AI"
     }
   ]
 }

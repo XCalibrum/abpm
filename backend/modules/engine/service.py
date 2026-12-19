@@ -97,8 +97,14 @@ def _json_object(text: str) -> Any:
     return None
 
 
+#: nagłówek bloku parametrów, który silnik dokleja na początku danych wejściowych (sam w sobie nic nie mówi)
+_PARAMS_HEAD = "Parametry procesu:"
+
+
 def _first_line(text: str) -> str:
-    line = next((c for ln in text.splitlines() if (c := _EDGE.sub("", ln))), "")
+    line = next(
+        (c for ln in text.splitlines() if (c := _EDGE.sub("", ln)) and c != _PARAMS_HEAD), ""
+    )
     return line if len(line) <= 120 else line[:119] + "…"
 
 
@@ -522,7 +528,7 @@ class Engine:
                 for key, (field, data) in fresh.items():
                     params[key] = await self._create_input_record(s, actor, field, data)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)
-            block = "Parametry procesu:\n" + await self._params_text(s, spec.inputs, params)
+            block = f"{_PARAMS_HEAD}\n" + await self._params_text(s, spec.inputs, params)
             input_text = f"{block}\n\n{input_text}".strip()
         start_source = _clean_source(source)
         run = ProcessRun(

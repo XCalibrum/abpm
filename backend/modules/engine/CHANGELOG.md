@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.48.0 — 2026-12-19
+- Przebieg z aplikacji (`app`), gdy proces ma kanał z „Pokaż wynik od razu”: krok agenta tuż przed końcem dostaje prośbę o sam wynik, bez podsumowania (wynik trafia wprost do aplikacji, na pulpicie wklejany).
+
 ## 0.47.0 — 2026-12-18
 - Nowe pętle udostępniają bieżący element, numer, indeks i liczbę przejść bez konfiguracji liczników. Istniejące pętle z `loop_check` zachowują dotychczasowe dane wynikowe.
 

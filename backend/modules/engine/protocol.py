@@ -52,6 +52,7 @@ def step_prompt(
     can_ask: bool,
     reviewer: bool,
     table_columns: list[list[tuple[str, str]]] | None = None,
+    direct: bool = False,
 ) -> str:
     parts = [f"Proces „{process}”, Twój krok: „{title}”."]
     if focus:
@@ -84,6 +85,11 @@ def step_prompt(
         rules.append(
             "Wynik dla człowieka ma być tabelą. Zwróć ją w bloku kodu ```abpm-table zawierającym tablicę "
             f"obiektów JSON, jeden obiekt na wiersz, z kluczami: {names}. Gdy nie ma wierszy, zwróć pustą tablicę []."
+        )
+    if direct:
+        rules.append(
+            "Twój wynik trafia wprost do aplikacji osoby, która uruchomiła proces (pokazany albo wklejony "
+            "w miejsce zaznaczenia). Oddaj sam wynik, bez wstępu, komentarza i podsumowania tego, co zrobiłeś."
         )
     if rules:
         parts.append("Zasady współpracy:\n" + "\n".join(f"- {r}" for r in rules))

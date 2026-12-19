@@ -81,7 +81,8 @@ class AuthorizeIn(BaseModel):
     redirect_uri: str = Field(default="", max_length=500)
     response_type: str = Field(default="", max_length=20)
     scope: str = Field(default="", max_length=200)
-    state: str = Field(default="", max_length=500)
+    #: Salesforce (Auth Provider) wysyła ok. 800 znaków, RFC 6749 nie ogranicza długości
+    state: str = Field(default="", max_length=2048)
     code_challenge: str = Field(default="", max_length=200)
     code_challenge_method: str = Field(default="", max_length=10)
     approve: bool = False

@@ -37,7 +37,7 @@ ACCESS_TTL = 900
 REFRESH_IDLE = timedelta(days=30)
 #: ``code_verifier`` i ``code_challenge``: 43 do 128 znaków bez dopełnienia (RFC 7636 §4.1)
 _PKCE = re.compile(r"[A-Za-z0-9\-._~]{43,128}")
-_STATE = re.compile(r"[\x21-\x7e]{1,500}")
+_STATE = re.compile(r"[\x21-\x7e]{1,2048}")
 
 
 def digest(token: str) -> str:

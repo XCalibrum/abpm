@@ -100,11 +100,19 @@ async def test_full_flow_lists_channel_processes_and_starts_run(client, containe
     run = (await client.get(f"/api/ext/v1/runs/{run_id}", headers=bearer(tokens))).json()
     assert run["status"] == "succeeded" and run["result"] == "Gotowa odpowiedź"
     assert "Kiedy powstała firma?" in echo.prompts[0]
+    # wynik wraca wprost do aplikacji: agent oddaje sam wynik, bez podsumowania (start w XBPM bez tej prośby)
+    assert "Oddaj sam wynik" in echo.prompts[0]
+    own = await client.post(
+        "/api/process-runs", json={"process_id": shown, "values": {"tekst": "Pytanie w XBPM"}}
+    )
+    assert own.status_code == 201, own.text
+    await container.engine.wait(own.json()["id"])
+    assert "Pytanie w XBPM" in echo.prompts[1] and "Oddaj sam wynik" not in echo.prompts[1]
     # w XBPM widać, że przebieg przyszedł z aplikacji
     detail = (await client.get(f"/api/process-runs/{run_id}")).json()
     assert detail["source"] == {"kind": "app", "label": "XBPM na pulpicie"}
     recent = (await client.get("/api/ext/v1/runs", headers=bearer(tokens))).json()["items"]
-    assert recent[0]["id"] == run_id
+    assert recent[0]["id"] == own.json()["id"] and recent[1]["id"] == run_id
     async with container.db.sessionmaker() as s:
         actions = set(await s.scalars(select(AuditLog.action)))
     assert {"ext.consent", "ext.run_start"} <= actions
@@ -361,6 +369,15 @@ async def test_token_accepts_client_in_basic_header_and_ignores_secret(client):
         headers={"Authorization": "Basic !!!"},
     )
     assert bad.status_code == 401 and bad.json() == {"error": "invalid_client"}
+
+
+async def test_long_state_from_salesforce_comes_back_unchanged(client):
+    """Auth Provider Salesforce wysyła ``state`` dłuższy niż 500 znaków."""
+    await enable(client)
+    state = "CAAAAaKNPhol" + "Ab-_9z" * 130
+    assert await code_for(client, state=state)
+    too_long = await client.post("/api/ext/oauth/request", json=auth_body(state="x" * 2049))
+    assert too_long.status_code == 422
 
 
 async def test_open_tasks_for_notifications_with_link_to_task(client, container):

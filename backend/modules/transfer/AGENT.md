@@ -8,7 +8,7 @@
 Przeniesienie skilla, źródła wiedzy, agenta, procesu, usługi albo serwera MCP między instalacjami jako plik JSON.
 
 ## (b) Kontrakt
-**provides:** zob. `manifest.json`. **requires:** A03, A06, A07, A08, A10, A14, A22, core.
+**provides:** zob. `manifest.json`. **requires:** A03, A06, A07, A08, A10, A14, A22, A33 `local_commands` (komendy w paczkach), core.
 
 ## (c) Jak działa
 1. Eksport zapisuje konfigurację elementu i listę `refs` z odwołaniami do innych elementów (id, rodzaj, nazwa).

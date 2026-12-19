@@ -124,6 +124,16 @@ def _table_columns(spec: ProcessSpec, step_id: str) -> list[list[tuple[str, str]
     return out
 
 
+def _direct_result(spec: ProcessSpec, st: dict[str, Any], step_id: str) -> bool:
+    """Wynik kroku wraca od razu do aplikacji (kanał z „Pokaż wynik od razu”, krok tuż przed końcem)."""
+    if (st.get("source") or {}).get("kind") != "app" or not any(
+        c.show_result for c in spec.channels
+    ):
+        return False
+    ends = {s.id for s in spec.steps if s.kind == "end"}
+    return any(e.target in ends for e in spec.outgoing(step_id))
+
+
 class _TableError(Exception):
     """Wymagana tabela z kroku agenta jest brakująca albo błędna."""
 
@@ -2743,6 +2753,7 @@ class Engine:
                     can_ask=step.ask_human,
                     reviewer=bool(spec.outgoing(step.id, "rework")) and not step.approval,
                     table_columns=_table_columns(spec, step.id),
+                    direct=_direct_result(spec, st, step.id),
                 )
             cont = st.pop("resume", None)
             if cont is not None:  # wznowienie po restarcie / ręczne „Wznów”

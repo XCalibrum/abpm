@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -22,12 +23,13 @@ from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
 from app.api.logs import router as logs_router
 from app.api.update import router as update_router
-from app.core import access_log, memlog
+from app.core import access_log, memlog, nodes
 from app.core.bodylimit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
 from app.core.nulguard import NulGuardMiddleware
+from app.leader import leader_loop
 from app.version import VERSION
 from app.web import mount_web
 from app.wiring import Container, build_container
@@ -139,18 +141,37 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         c = container or build_container(settings)
         app.state.container = c
         app.state.ticker = None
-        if settings.node_role == "primary":
+
+        async def elected() -> None:
             if settings.auth_enabled and settings.env == "dev":
                 await seed_dev.seed(c.db.sessionmaker)  # konta z .secret/logowanie.md (jeśli jest)
             if settings.auth_enabled:
                 await first_admin.ensure(c.db.sessionmaker, settings)
+
+        # dzierżawy przebiegów odnawia każdy węzeł (także „standby”), bo prowadzi przebiegi z żądań HTTP
+        app.state.lease_tasks = [
+            asyncio.create_task(c.runs.lease_loop()),
+            asyncio.create_task(c.engine.lease_loop()),
+        ]
+        if settings.node_role == "primary":
+            await elected()
             # uruchomienia sprzed restartu nie mają już procesu; zegar budzi przebiegi po czasie oczekiwania
             await start_background(app.state)
+        elif settings.node_role == "auto":
+            app.state.leader_task = asyncio.create_task(leader_loop(app.state, settings, elected))
         try:
             yield
         finally:
+            for task in [*app.state.lease_tasks, getattr(app.state, "leader_task", None)]:
+                if task is not None:
+                    task.cancel()
             stopped = stop_background(app.state)
             await asyncio.gather(*stopped, return_exceptions=True)
+            if settings.node_role == "auto":
+                with contextlib.suppress(Exception):
+                    await nodes.release(
+                        c.db.sessionmaker
+                    )  # następca nie czeka na wygaśnięcie dzierżawy
             await c.runs.live.close()  # ramka `bye`: klienci łączą się z nowym węzłem
             await c.engine.shutdown()
             await c.close()

@@ -38,6 +38,9 @@ class ProcessRun(Owned, Base):
     state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     error: Mapped[str | None] = mapped_column(Text)
     wake_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: węzeł API prowadzący przebieg i ważność jego dzierżawy (ADR-005), puste gdy nikt nie pracuje
+    owner_node: Mapped[str | None] = mapped_column(String(40))
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 

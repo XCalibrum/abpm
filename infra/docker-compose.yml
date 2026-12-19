@@ -12,10 +12,30 @@ x-logging: &logging
   options: { max-size: "10m", max-file: "5" }
 
 services:
-  api:
+  # jedno zadanie migracji przed startem replik api (ADR-005): repliki nie migrują równolegle
+  migrate:
     build: ../backend
+    image: abpm-api:local
+    command: ["alembic", "upgrade", "head"]
     environment:
       ABPM_ENV: prod
+      ABPM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-abpm}:${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-abpm}
+      ABPM_DATA_DIR: /data
+    volumes: [data:/data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+    restart: "no"
+
+  api:
+    build: ../backend
+    image: abpm-api:local
+    environment:
+      ABPM_ENV: prod
+      # klaster (ADR-005): lidera pracy w tle wybierają węzły przez dzierżawę w bazie, migruje zadanie `migrate`;
+      # kilka replik: `docker compose up -d --scale api=3` (wspólny wolumen `data` albo NFS pod /data)
+      ABPM_NODE_ROLE: auto
+      ABPM_SKIP_MIGRATE: "1"
       ABPM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-abpm}:${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-abpm}
       ABPM_DATA_DIR: /data
       # nagłówkom X-Forwarded-For api wierzy tylko od nginx i mostu (stałe adresy w sieciach niżej), które nadpisują
@@ -32,6 +52,7 @@ services:
     networks: [default, bridge]
     depends_on:
       postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
     logging: *logging
     restart: unless-stopped
 

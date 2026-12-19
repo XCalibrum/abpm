@@ -24,13 +24,25 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
-from sqlalchemy import Select, column, delete, event, func, literal_column, or_, select, table
+from sqlalchemy import (
+    Select,
+    column,
+    delete,
+    event,
+    func,
+    literal_column,
+    or_,
+    select,
+    table,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import filter_expr
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
+from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
 from modules import (
     agents,
@@ -445,6 +457,9 @@ class Engine:
         #: błąd (jest zadanie dla człowieka), więc zwykła obsługa błędów (proces z Ustawień) nie rusza
         self.failure_hooks: list[Callable[[AsyncSession, ProcessRun, str], Awaitable[bool]]] = []
 
+    #: ile razy (co 0,5 s) czekać, aż poprzedni właściciel odda przebieg, zanim uznamy, że prowadzi go inny węzeł
+    claim_attempts = 8
+
     # ---------------------------------------------------------------- API publiczne
 
     async def start(
@@ -795,20 +810,30 @@ class Engine:
         self.spawn(task.run_id)
 
     async def tick(self) -> int:
-        """Budzi przebiegi, którym minął czas oczekiwania."""
+        """Budzi przebiegi, którym minął czas oczekiwania. Każdy przebieg zajmuje się warunkowym UPDATE,
+        więc dwa węzły nie obudzą tego samego dwa razy."""
         async with self.sessionmaker() as s:
-            rows = await s.scalars(
-                select(ProcessRun).where(
-                    ProcessRun.status == "waiting_time", ProcessRun.wake_at <= utcnow()
+            ids = list(
+                await s.scalars(
+                    select(ProcessRun.id).where(
+                        ProcessRun.status == "waiting_time", ProcessRun.wake_at <= utcnow()
+                    )
                 )
             )
-            due = list(rows)
-            for run in due:
-                run.status = "running"
-            await s.commit()
-        for run in due:
-            self.spawn(run.id)
-        return len(due)
+        woken = []
+        for run_id in ids:
+            async with self.sessionmaker() as s:
+                res = await s.execute(
+                    update(ProcessRun)
+                    .where(ProcessRun.id == run_id, ProcessRun.status == "waiting_time")
+                    .values(status="running")
+                )
+                await s.commit()
+            if res.rowcount == 1:  # type: ignore[attr-defined]
+                woken.append(run_id)
+        for run_id in woken:
+            self.spawn(run_id)
+        return len(woken)
 
     async def loop(self) -> None:
         while True:
@@ -817,6 +842,62 @@ class Engine:
                 await self.tick()
             except Exception:
                 log.exception("Cykl silnika zawiódł")
+            try:
+                await self.recover(startup=False)
+            except Exception:
+                log.exception("Przejęcie porzuconych przebiegów zawiodło")
+
+    async def lease_loop(self) -> None:
+        """Działa na każdym węźle: odnawia dzierżawy przebiegów prowadzonych tutaj (ADR-005)."""
+        while True:
+            await asyncio.sleep(RENEW_SECONDS)
+            try:
+                mine = [i for i, task in self._tasks.items() if not task.done()]
+                if mine:
+                    async with self.sessionmaker() as s:
+                        await s.execute(
+                            update(ProcessRun)
+                            .where(ProcessRun.id.in_(mine), ProcessRun.owner_node == NODE_ID)
+                            .values(lease_until=lease_until())
+                        )
+                        await s.commit()
+            except Exception:
+                log.exception("Odnowienie dzierżaw przebiegów procesów zawiodło")
+
+    async def _claim(self, run_id: str) -> bool:
+        """Zajmuje przebieg dla tego węzła. ``False`` = prowadzi go inny żywy węzeł (albo przebiegu nie ma)."""
+        for _attempt in range(self.claim_attempts):
+            async with self.sessionmaker() as s:
+                res = await s.execute(
+                    update(ProcessRun)
+                    .where(
+                        ProcessRun.id == run_id,
+                        or_(
+                            ProcessRun.owner_node.is_(None),
+                            ProcessRun.owner_node == NODE_ID,
+                            ProcessRun.lease_until.is_(None),
+                            ProcessRun.lease_until < utcnow(),
+                        ),
+                    )
+                    .values(owner_node=NODE_ID, lease_until=lease_until())
+                )
+                await s.commit()
+                if res.rowcount == 1:  # type: ignore[attr-defined]
+                    return True
+                if await s.get(ProcessRun, run_id) is None:
+                    return False
+            # poprzedni właściciel właśnie kończy swój obieg (oddaje przebieg), chwila cierpliwości
+            await asyncio.sleep(0.5)
+        return False
+
+    async def _release(self, run_id: str) -> None:
+        async with self.sessionmaker() as s:
+            await s.execute(
+                update(ProcessRun)
+                .where(ProcessRun.id == run_id, ProcessRun.owner_node == NODE_ID)
+                .values(owner_node=None, lease_until=None)
+            )
+            await s.commit()
 
     async def _resume_info(self, s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
         """Gdzie agent skończył: sesja i katalog ostatniego uruchomienia bieżącego kroku (``resume`` — czy CLI
@@ -959,18 +1040,44 @@ class Engine:
             {"kind": "event" if event is not None else "manual", "label": label, "payload": event},
         )
 
-    async def recover(self) -> int:
-        """Po restarcie: przebiegi „w toku” (agent zginął razem z serwerem) wznawiają się same od bieżącego kroku —
-        z sesją agenta, jeśli istnieje; po ``MAX_AUTO_RESUMES`` próbach bez postępu kończą się błędem."""
+    async def recover(self, *, startup: bool = True) -> int:
+        """Przebiegi „w toku” bez żywego prowadzącego wznawiają się same od bieżącego kroku (z sesją agenta,
+        jeśli istnieje). Po ``MAX_AUTO_RESUMES`` próbach bez postępu kończą się błędem.
+
+        Porzucony = dzierżawa wygasła (węzeł zginął). Przy starcie węzła także przebiegi bez dzierżawy (sprzed
+        wielowęzłowości). Przebieg zajmuje warunkowy UPDATE, więc przy wielu węzłach wznawia go tylko jeden."""
         resumed: list[str] = []
         async with self.sessionmaker() as s:
-            rows = list(await s.scalars(select(ProcessRun).where(ProcessRun.status == "running")))
+            now = utcnow()
+            abandoned = ProcessRun.lease_until < now
+            if startup:
+                abandoned = or_(abandoned, ProcessRun.lease_until.is_(None))
+            rows = list(
+                await s.scalars(
+                    select(ProcessRun).where(
+                        ProcessRun.status == "running",
+                        abandoned,
+                        ProcessRun.id.not_in(
+                            [i for i, task in self._tasks.items() if not task.done()]
+                        ),
+                    )
+                )
+            )
             for run in rows:
-                st = copy.deepcopy(run.state)
-                n = int(st.get("restarts", 0))
+                claim = await s.execute(
+                    update(ProcessRun)
+                    .where(ProcessRun.id == run.id, ProcessRun.status == "running", abandoned)
+                    .values(owner_node=NODE_ID, lease_until=lease_until(now))
+                )
+                if claim.rowcount != 1:  # type: ignore[attr-defined]
+                    continue  # przejął go inny węzeł
+                n = int(run.state.get("restarts", 0))
                 if n >= MAX_AUTO_RESUMES:
+                    await s.refresh(run)
                     await self._finish(s, run, "failed", MESSAGES["restart"])
                     continue
+                await s.refresh(run)
+                st = copy.deepcopy(run.state)
                 st["restarts"] = n + 1
                 st["resume"] = await self._resume_info(s, run)
                 run.state = st
@@ -992,6 +1099,9 @@ class Engine:
     # ---------------------------------------------------------------- pętla
 
     async def _drive(self, run_id: str) -> None:
+        if not await self._claim(run_id):
+            self._tasks.pop(run_id, None)
+            return  # prowadzi go inny węzeł
         try:
             while True:
                 while await self._advance(run_id):
@@ -1009,6 +1119,7 @@ class Engine:
                     await s.commit()
         finally:
             self._tasks.pop(run_id, None)
+            await self._release(run_id)
         await self._notify_parent(run_id)
 
     async def _advance(self, run_id: str) -> bool:

@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -60,6 +60,13 @@ class AgentRun(Owned, Base):
     cost_usd: Mapped[float | None] = mapped_column(Float)
     num_turns: Mapped[int | None] = mapped_column(Integer)
     usage: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    #: węzeł API, który prowadzi przebieg, i do kiedy ważna jest jego dzierżawa (ADR-005)
+    owner_node: Mapped[str | None] = mapped_column(String(40))
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: prośba o przerwanie z innego węzła niż właściciel (właściciel sprawdza ją przy odnawianiu dzierżawy)
+    cancel_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

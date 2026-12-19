@@ -1,6 +1,6 @@
 # ADR-005: wielowęzłowość i obciążenie (audyt, 2026-12-19)
 
-Status: audyt zakończony, decyzje do akceptacji. Źródło pytania: `todo/rozwoj.md` pkt 6.
+Status: zaakceptowany 2026-12-19, wdrożony (migracja `0091`, opis wdrożenia w `docs/KLASTER.md`). Źródło pytania: `todo/rozwoj.md` pkt 6.
 
 Pytanie: czy XBPM udźwignie firmę z 1000 pracowników, z wieloma węzłami API, wieloma CLI i jedną bazą?
 
@@ -72,4 +72,4 @@ Z tego wynika sens limitów tokenów (etap 4) i globalnego licznika równoległo
 2. Globalny limit i blokady rozproszone (5 i 6).
 3. Migracje osobno, opis wdrożenia wielowęzłowego w `docs/wydanie` (8 i 9).
 
-Zakres tego ADR to audyt i decyzje. Kodu nie zmieniano.
+Wdrożenie: decyzje 1 do 6 i 8 w kodzie (`app/core/nodes.py`, `app/leader.py`, `app/core/locks.py`, dzierżawy w `runtime` i `engine`), decyzja 7 i 9 jako wymagania wdrożenia w `docs/KLASTER.md`. Nie sprawdzone na prawdziwym PostgreSQL z kilkoma procesami (testy: SQLite).

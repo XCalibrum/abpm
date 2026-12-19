@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from modules import agents, audit
 from modules.identity import Principal
@@ -367,7 +368,7 @@ class SourceIndex:
         ``force`` (przycisk człowieka) czyta od nowa także to, czego nie da się tanio porównać.
         """
         lock = self._locks.setdefault(item_id, asyncio.Lock())
-        async with lock:
+        async with lock, cluster_lock(self.sessionmaker, f"source-sync:{item_id}"):
             try:
                 await self._sync(item_id, force)
             except SourceError as exc:

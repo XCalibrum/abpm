@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import crypto
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.locks import cluster_lock
 from app.core.text import contains
 from modules import audit
 from modules.credentials.models import Credential
@@ -439,7 +440,11 @@ class CredentialStore:
             f"Logowanie poświadczenia „{name}” wygasło. Otwórz je w Poświadczeniach i zaloguj "
             "się ponownie.",
         )
-        async with self._locks.setdefault(cred_id, asyncio.Lock()):
+        # druga blokada obejmuje cały klaster: dwa węzły nie odświeżą tego samego tokenu naraz
+        async with (
+            self._locks.setdefault(cred_id, asyncio.Lock()),
+            cluster_lock(self.sessionmaker, f"credential-refresh:{cred_id}"),
+        ):
             async with self.sessionmaker() as s:
                 cred = await get(s, cred_id)
                 secret, meta = _open(cred), dict(cred.meta)

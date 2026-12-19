@@ -22,8 +22,9 @@ class Settings(BaseSettings):
 
     env: Literal["dev", "test", "prod"] = "dev"
     # tryb dwuwęzłowy (nadzorca `npm run dev`): węzeł „standby” nie wznawia przebiegów i nie uruchamia zegara,
+    # „auto” (klaster, ADR-005): lidera pracy w tle wybierają węzły przez dzierżawę w bazie, bez nadzorcy.
     # dopóki nadzorca go nie przejmie (``/api/internal/promote``, nagłówek X-Node-Token)
-    node_role: Literal["primary", "standby"] = "primary"
+    node_role: Literal["primary", "standby", "auto"] = "primary"
     node_token: SecretStr | None = None
     # strefa czasowa harmonogramów cron procesów (np. „0 8 * * 1-5” = 8:00 czasu lokalnego)
     schedule_timezone: str = "Europe/Warsaw"

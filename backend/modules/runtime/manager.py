@@ -25,13 +25,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import launcher, local_dirs
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
+from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import redact, redact_message
 from modules import agents, audit, mcp_gateway, settings
 from modules.runtime import agent_home, delegation
@@ -287,6 +288,8 @@ class RunManager:
                 delegation_task=delegation_task,
                 kind="delegation" if parent_run_id else kind,
                 context_ref=context_ref,
+                owner_node=NODE_ID,
+                lease_until=lease_until(),
             )
             s.add(run)
             await s.flush()
@@ -497,7 +500,17 @@ class RunManager:
     async def cancel(self, run_id: str) -> None:
         event = self._cancel.get(run_id)
         if event is None:
-            raise Conflict("runs.not_active", "To uruchomienie już się zakończyło.")
+            # przebieg może prowadzić inny węzeł: zostawiamy mu prośbę w bazie (odczyta ją przy odnawianiu dzierżawy)
+            async with self.sessionmaker() as s:
+                res = await s.execute(
+                    update(AgentRun)
+                    .where(AgentRun.id == run_id, AgentRun.status.in_(ACTIVE))
+                    .values(cancel_requested=True)
+                )
+                await s.commit()
+            if not res.rowcount:  # type: ignore[attr-defined]
+                raise Conflict("runs.not_active", "To uruchomienie już się zakończyło.")
+            return
         event.set()
         for child in list(self._children.get(run_id, ())):
             with contextlib.suppress(Conflict):
@@ -510,23 +523,71 @@ class RunManager:
             await task
 
     async def recover(self) -> int:
-        """Po restarcie: uruchomienia w toku nie mają już procesu, więc są przerwane. Ich przepustki MCP
-        tracą ważność, a pliki z sekretami (konfiguracja MCP, prompt) znikają z dysku."""
+        """Uruchomienia w toku, których dzierżawa wygasła (węzeł zginął albo został zrestartowany), nie mają już
+        procesu, więc są przerwane. Ich przepustki MCP tracą ważność, a pliki z sekretami (konfiguracja MCP,
+        prompt) znikają z dysku. Przebiegi prowadzone przez żywe węzły mają ważną dzierżawę i zostają."""
+        now = utcnow()
         async with self.sessionmaker() as s:
-            ids = list(await s.scalars(select(AgentRun.id).where(AgentRun.status.in_(ACTIVE))))
+            ids = list(
+                await s.scalars(
+                    select(AgentRun.id).where(
+                        AgentRun.status.in_(ACTIVE),
+                        (AgentRun.lease_until.is_(None)) | (AgentRun.lease_until < now),
+                    )
+                )
+            )
             if not ids:
                 return 0
-            await s.execute(
+            res = await s.execute(
                 update(AgentRun)
-                .where(AgentRun.id.in_(ids))
-                .values(status="failed", error=STATUS_MESSAGES["restart"], finished_at=utcnow())
+                .where(
+                    AgentRun.id.in_(ids),
+                    AgentRun.status.in_(ACTIVE),
+                    (AgentRun.lease_until.is_(None)) | (AgentRun.lease_until < now),
+                )
+                .values(status="failed", error=STATUS_MESSAGES["restart"], finished_at=now)
             )
+            if not res.rowcount:  # type: ignore[attr-defined]
+                return 0
             for run_id in ids:
                 await mcp_gateway.revoke_run(s, run_id)
             await s.commit()
         files = [self.secrets_dir / f"{i}{suffix}" for i in ids for suffix in SECRET_SUFFIXES]
         await asyncio.to_thread(remove_files, files)
         return len(ids)
+
+    async def renew_leases(self) -> None:
+        """Odnawia dzierżawy przebiegów prowadzonych tutaj i wykonuje prośby o przerwanie złożone na innych węzłach."""
+        mine = [i for i, task in self._tasks.items() if not task.done()]
+        if not mine:
+            return
+        async with self.sessionmaker() as s:
+            await s.execute(
+                update(AgentRun)
+                .where(AgentRun.id.in_(mine), AgentRun.status.in_(ACTIVE))
+                .values(owner_node=NODE_ID, lease_until=lease_until())
+            )
+            asked = list(
+                await s.scalars(
+                    select(AgentRun.id).where(
+                        AgentRun.id.in_(mine), AgentRun.cancel_requested.is_(True)
+                    )
+                )
+            )
+            await s.commit()
+        for run_id in asked:
+            event = self._cancel.get(run_id)
+            if event is not None:
+                event.set()
+
+    async def lease_loop(self) -> None:
+        """Działa na każdym węźle (nie tylko liderze): bez odnowień przebieg uznany byłby za porzucony."""
+        while True:
+            await asyncio.sleep(RENEW_SECONDS)
+            try:
+                await self.renew_leases()
+            except Exception:
+                log.exception("Odnowienie dzierżaw przebiegów zawiodło")
 
     async def get(self, s: AsyncSession, run_id: str) -> AgentRun:
         run = await s.get(AgentRun, run_id)
@@ -562,10 +623,26 @@ class RunManager:
                 yield final
                 return
             while True:
+                remote = (
+                    run_id not in self._tasks
+                )  # przebieg prowadzi inny węzeł: zdarzeń nie ma w RunHub
                 try:
-                    item = await asyncio.wait_for(q.get(), timeout=15)
+                    item = await asyncio.wait_for(q.get(), timeout=1 if remote else 15)
                 except TimeoutError:
-                    yield {"kind": "ping"}
+                    if not remote:
+                        yield {"kind": "ping"}
+                        continue
+                    async with self.sessionmaker() as s:
+                        run = await self.get(s, run_id)
+                        fresh = await self.events(s, run_id, after=last)
+                        done = run.status not in ACTIVE
+                        final = {"kind": FINAL, "data": {"status": run.status, "error": run.error}}
+                    for e in fresh:
+                        last = e.seq
+                        yield {"seq": e.seq, "kind": e.kind, "data": e.data}
+                    if done:
+                        yield final
+                        return
                     continue
                 if item is None:
                     return
@@ -581,18 +658,51 @@ class RunManager:
     # ---------------------------------------------------------------- wykonanie
 
     @contextlib.asynccontextmanager
-    async def _slot(self) -> AsyncIterator[None]:
+    async def _slot(self, run_id: str) -> AsyncIterator[None]:
         async with self.sessionmaker() as s:
             limit = int(await settings.get_value(s, settings.MAX_PARALLEL_RUNS))
         async with self._slots:
             await self._slots.wait_for(lambda: self._running < limit)
             self._running += 1
         try:
+            await self._reserve_global(run_id, limit)
             yield
         finally:
             async with self._slots:
                 self._running -= 1
                 self._slots.notify_all()
+
+    async def _reserve_global(self, run_id: str, limit: int) -> None:
+        """Limit równoległości dla całego klastra: liczą się przebiegi główne ze statusem „running” i ważną
+        dzierżawą na wszystkich węzłach. Zajęcie miejsca (status „running”) jest atomowe dzięki blokadzie
+        doradczej PostgreSQL, więc dwa węzły nie wezmą ostatniego miejsca naraz."""
+        while True:
+            async with self.sessionmaker() as s:
+                if s.get_bind().dialect.name == "postgresql":
+                    await s.execute(text("SELECT pg_advisory_xact_lock(7301)"))
+                now = utcnow()
+                busy = int(
+                    await s.scalar(
+                        select(func.count())
+                        .select_from(AgentRun)
+                        .where(
+                            AgentRun.status == "running",
+                            AgentRun.parent_run_id.is_(None),
+                            AgentRun.lease_until > now,
+                            AgentRun.id != run_id,
+                        )
+                    )
+                    or 0
+                )
+                if busy < limit:
+                    await s.execute(
+                        update(AgentRun)
+                        .where(AgentRun.id == run_id, AgentRun.status == "queued")
+                        .values(status="running", owner_node=NODE_ID, lease_until=lease_until(now))
+                    )
+                    await s.commit()
+                    return
+            await asyncio.sleep(2)
 
     async def _openai_endpoint(self, s: AsyncSession) -> tuple[str, dict[str, str]]:
         base_url = str(await settings.get_value(s, settings.OPENAI_BASE_URL)).strip()
@@ -883,7 +993,7 @@ class RunManager:
         started = utcnow()
         minutes = 0
         try:
-            slot = contextlib.nullcontext() if run_id in self._bypass else self._slot()
+            slot = contextlib.nullcontext() if run_id in self._bypass else self._slot(run_id)
             async with slot:
                 async with self.sessionmaker() as s:
                     run = await self.get(s, run_id)

@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core import crypto
 from app.core.db import UTCDateTime, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
+from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from modules import audit, credentials, files, forms
 from modules.credentials import CredentialStore
@@ -1120,7 +1121,7 @@ class Triggers:
     async def dispatch(self, event_id: str) -> None:
         """Jedno przetwarzanie zdarzenia naraz: kolejne wywołanie czeka i widzi już nowy status."""
         lock = self._locks.setdefault(event_id, asyncio.Lock())
-        async with lock:
+        async with lock, cluster_lock(self.sessionmaker, f"trigger-event:{event_id}"):
             await self._dispatch(event_id)
 
     async def _dispatch(self, event_id: str) -> None:

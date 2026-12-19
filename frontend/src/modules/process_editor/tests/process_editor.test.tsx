@@ -333,7 +333,7 @@ describe("Procesy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
     await user.click(await screen.findByRole("link", { name: "Właściwości procesu" }));
-    const name = await screen.findByLabelText(/Nazwa/);
+    const name = await screen.findByLabelText(/Nazwa/, { selector: "input" });
     await user.clear(name);
     await user.type(name, "Wytwarzanie v2");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

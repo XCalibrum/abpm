@@ -416,7 +416,7 @@ describe("Biblioteka", () => {
     renderApp(<App />, { route: "/config/skills/k1" });
     const related = await screen.findByRole("region", { name: "Używane przez" });
     expect(within(related).getByRole("link", { name: "Analityk" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Nazwa skilla/).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText(/Nazwa skilla/, { selector: "input" }).compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Usuń skill" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
     expect(await screen.findByText("Skill jest używany przez: Analityk.")).toBeInTheDocument();

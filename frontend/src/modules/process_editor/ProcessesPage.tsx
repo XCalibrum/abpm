@@ -7,6 +7,7 @@ import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { useLocalized } from "@/shared/fieldTranslations";
 import type { PoolOut, ProcessDetail, ProcessSummary } from "./processApi";
 
 /** Znak kafelka: własna ikona procesu, awatary agentów z torów (najwyżej trzy) albo ikona procesu. */
@@ -49,7 +50,9 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
       </>
     ),
   );
-  const subtitle = p.description || p.pools.map((x) => x.name).join(" · ");
+  const shownName = useLocalized(`process:${p.id}:name`, p.name);
+  const shownDescription = useLocalized(`process:${p.id}:description`, p.description);
+  const subtitle = shownDescription || p.pools.map((x) => x.name).join(" · ");
   const navigate = useNavigate();
   const label = `${t("agent.duplicate")}: ${p.name}`;
   const runLabel = `${t("process.run")}: ${p.name}`;
@@ -60,7 +63,7 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
       to={readOnly ? `/runs/new?process=${p.id}` : `/processes/${p.id}`}
       mark={<PoolStack processId={p.id} pools={p.pools} />}
       markTop
-      title={p.name}
+      title={shownName}
       subtitle={subtitle}
       meta={meta}
       version={p}

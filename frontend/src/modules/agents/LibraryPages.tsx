@@ -15,6 +15,7 @@ import { EmptyLibrary, McpServersPicker } from "./AgentPage";
 import { SkillAbpmDataCard } from "./SkillAbpmDataCard";
 import { ServiceToolsPicker } from "./ServiceToolsPicker";
 import { BUILDER_SCOPES, BUILTIN_GROUPS, COMMAND_PREFIX, isGuideMode, sameRef, type BuilderScope, type BuiltinEntry, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
+import { LocalizedText } from "@/shared/LocalizedText";
 
 const SKILLS = "/config/skills";
 const KNOWLEDGE = "/config/knowledge";
@@ -51,7 +52,7 @@ export function SkillsPage() {
         <Tile
           to={`${SKILLS}/${k.id}`}
           mark={<TileIcon icon={Sparkles} of={{ kind: "skill", id: k.id }} />}
-          title={k.name}
+          title={<LocalizedText refKey={`skill:${k.id}:name`} fallback={k.name} />}
           subtitle={k.instructions.split("\n")[0]}
           dnd={dnd}
           audit={k}
@@ -296,7 +297,7 @@ export function SkillFormPage() {
         )
       }
     >
-      <InputField label={t("skill.name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} required error={issues.find((i) => i.path === "name")?.message} />
+      <InputField label={t("skill.name")} translateRef={editing ? `skill:${skillId}:name` : undefined} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} required error={issues.find((i) => i.path === "name")?.message} />
       {editing && <IconField owner={{ kind: "skill", id: skillId }} fallback={<TileIcon icon={Sparkles} />} />}
       <Card title={t("skill.instructions")} icon={ScrollText} initialCollapsed={editing} summary={firstLine(draft.instructions)} invalid={invalidAt("instructions")}>
         <RichTextField label={t("skill.instructions")} value={draft.instructions} onChange={(instructions) => setDraft({ ...draft, instructions })} minRows={6} labelHidden />

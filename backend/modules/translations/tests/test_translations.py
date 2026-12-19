@@ -90,3 +90,16 @@ async def test_translate_uses_assist_and_names_language(client, monkeypatch):
     assert r.status_code == 200, r.text
     assert r.json() == {"text": "Hallo"}
     assert "Deutsch" in seen["instruction"] and seen["text"] == "Cześć"
+
+
+async def test_deleting_element_removes_its_field_values(client):
+    made = await client.post("/api/skills", json={"name": "Do sprzątania", "instructions": "x"})
+    assert made.status_code in (200, 201), made.text
+    sid = made.json()["id"]
+    ref = f"skill:{sid}:name"
+    other = "skill:inny:name"
+    await client.put(f"/api/translations/fields/en?ref={ref}", json={"value": "To clean"})
+    await client.put(f"/api/translations/fields/en?ref={other}", json={"value": "Keep"})
+    assert (await client.delete(f"/api/skills/{sid}")).status_code == 204
+    assert (await client.get(f"/api/translations/fields?ref={ref}")).json() == {}
+    assert (await client.get(f"/api/translations/fields?ref={other}")).json() == {"en": "Keep"}

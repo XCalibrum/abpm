@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { forwardRef, useId } from "react";
 import { cn } from "@/shared/cn";
+import { FieldTranslations } from "./FieldTranslations";
 
 export interface InputFieldProps {
   label: string;
@@ -17,21 +18,26 @@ export interface InputFieldProps {
   max?: number | string;
   step?: number | string;
   maxLength?: number;
+  /** odnośnik pola dla wartości w innych językach (np. `skill:<id>:name`), pokazuje ikonę języków */
+  translateRef?: string;
 }
 
 /** Pole formularza (kontrolowane) z etykietą i błędem pod polem — do okien i kreatorów. */
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
-  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength },
+  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength, translateRef },
   ref,
 ) {
   const id = useId();
   const errId = `${id}-err`;
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-sm text-muted">
-        {label}
-        {required && <span aria-hidden> *</span>}
-      </label>
+      <span className="flex items-center gap-1">
+        <label htmlFor={id} className="text-sm text-muted">
+          {label}
+          {required && <span aria-hidden> *</span>}
+        </label>
+        {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} />}
+      </span>
       <input
         ref={ref}
         id={id}

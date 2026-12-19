@@ -184,6 +184,7 @@ function PropertiesFields({
     <>
       <InputField
         label={t("process.name")}
+        translateRef={`process:${process.id}:name`}
         value={draft.name}
         required
         onChange={(name) => set({ name })}
@@ -194,6 +195,7 @@ function PropertiesFields({
       />
       <TextArea
         label={t("process.description")}
+        translateRef={`process:${process.id}:description`}
         value={draft.description}
         rows={4}
         onChange={(description) => set({ description })}

@@ -1,6 +1,7 @@
 # CHANGELOG — design_system
 
 ## Niewydane
+- `InputField`: opcjonalne `translateRef` (ikona wartości w innych językach), `Tile`: `title` może być węzłem.
 - `TextField`: opcjonalne `info` (ikona (i) przy etykiecie).
 
 ## 0.38.0 — 2026-12-16

@@ -17,7 +17,8 @@ export function mockApi(routes: Record<string, Handler>) {
     const method = (init.method ?? "GET").toUpperCase();
     const path = url.pathname.replace(/^\/api/, "") + url.search;
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body instanceof FormData ? init.body : undefined;
-    calls.push({ method, path, body });
+    // tło (tłumaczenia pól) nie jest akcją użytkownika, więc testy go nie liczą
+    if (path !== "/translations/fields/resolve") calls.push({ method, path, body });
     const handler = routes[`${method} ${path}`] ?? routes[`${method} ${url.pathname.replace(/^\/api/, "")}`];
     const res = handler ? await handler(body, init) : { status: 404, json: { error: { code: "not_found", message: "Nie znaleziono.", issues: [] } } };
     const status = res.status ?? 200;

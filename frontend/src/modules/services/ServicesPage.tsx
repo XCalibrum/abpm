@@ -3,6 +3,7 @@ import { Globe, KeyRound, Plug, Wrench } from "lucide-react";
 import { FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { hostOf, type ServiceItem } from "./servicesApi";
 
 export const SERVICES = "/config/services";
@@ -28,7 +29,7 @@ export function ServicesPage() {
         <Tile
           to={`${SERVICES}/${s.id}`}
           mark={<TileIcon icon={Plug} of={{ kind: "service", id: s.id }} />}
-          title={s.name}
+          title={<LocalizedText refKey={`service:${s.id}:name`} fallback={s.name} />}
           subtitle={hostOf(s.base_url)}
           dnd={dnd}
           audit={s}

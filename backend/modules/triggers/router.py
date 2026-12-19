@@ -839,7 +839,9 @@ async def get_public_form(
     view = formtrigger.public_view(svc.name, svc.config)
     if lang and lang.replace("-", "").replace("_", "").isalnum() and len(lang) <= 20:
         scope = f"trigger:{svc.id}"
-        view = formtrigger.localize_view(view, scope, await translations.prefix_values(s, scope, lang))
+        view = formtrigger.localize_view(
+            view, scope, await translations.prefix_values(s, scope, lang)
+        )
     return {**view, "needs_login": False}
 
 

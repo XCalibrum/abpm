@@ -216,7 +216,10 @@ def localize_view(view: dict[str, Any], scope: str, found: dict[str, str]) -> di
             if f.get("type") == "info" and not f.get("ai") and f.get("value"):
                 f["value"] = found.get(f"{scope}:f:{k}:value") or f["value"]
             f["options"] = [
-                {**o, "label": found.get(f"{scope}:f:{k}:o:{o.get('key', '')}") or o.get("label", "")}
+                {
+                    **o,
+                    "label": found.get(f"{scope}:f:{k}:o:{o.get('key', '')}") or o.get("label", ""),
+                }
                 for o in f.get("options") or []
             ]
             fields.append(f)

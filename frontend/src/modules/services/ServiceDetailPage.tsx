@@ -2,6 +2,8 @@
 import { CheckCircle2, ListChecks, Pencil, Play, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useLocalized } from "@/shared/fieldTranslations";
+import { LocalizedText } from "@/shared/LocalizedText";
 import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon } from "@/modules/design_system";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
@@ -20,6 +22,7 @@ export function ServiceDetailPage() {
   const navigate = useNavigate();
   const { advanced } = useAdvancedView();
   const [svc, setSvc] = useState<ServiceItem | null>(null);
+  const shownName = useLocalized(svc ? `service:${svc.id}:name` : null, svc?.name ?? "");
   const [creds, setCreds] = useState<Credential[]>([]);
   const [error, setError] = useState<string | null>(null);
   // błędy walidacji z serwera przy konkretnych polach (ścieżka pola → komunikat)
@@ -107,7 +110,7 @@ export function ServiceDetailPage() {
   return (
     <PageLayout
       comments={{ kind: "service", id: svc.id }}
-      title={svc.name}
+      title={shownName}
       crumbs={[{ label: t("nav.services"), to: "/config/services" }]}
       actions={
         <>
@@ -132,7 +135,7 @@ export function ServiceDetailPage() {
 
       <div className="space-y-4">
         <Card title={t("svc.connection")} icon={Plug} collapseKey="service.connection">
-          <TextField label={t("svc.name")} value={svc.name} error={issueAt("name")} onCommit={(name) => void patch({ name })} />
+          <TextField label={t("svc.name")} translateRef={`service:${svc.id}:name`} value={svc.name} error={issueAt("name")} onCommit={(name) => void patch({ name })} />
           {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
           <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
           <Segmented<Mode>
@@ -201,7 +204,7 @@ export function ServiceDetailPage() {
               <li key={op.name} className="flex items-center gap-3 px-4 py-2">
                 <span className="inline-block w-14 shrink-0 rounded bg-raised px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-muted">{op.protocol === "kafka" || op.protocol === "amqp" ? t(`svc.broker.badge.${op.protocol}`) : op.method}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{op.title}</p>
+                  <p className="truncate text-sm"><LocalizedText refKey={`service:${svc.id}:op:${op.name}:title`} fallback={op.title} /></p>
                   {op.broker ? (
                     <p className="truncate font-mono text-xs text-muted">{op.broker.topic || [op.broker.exchange || t("svc.broker.exchange_default"), op.broker.routing_key].filter(Boolean).join(" → ")}</p>
                   ) : (

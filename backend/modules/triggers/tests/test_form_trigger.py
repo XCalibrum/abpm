@@ -144,7 +144,10 @@ async def test_public_form_shows_texts_in_the_requested_language(client, contain
     german = (await client.get(f"/api/public-forms/{token}?lang=de")).json()
     assert german["name"] == "Meldungen" and german["done_message"] == "Danke"
     assert german["form"]["sections"][0]["fields"][0]["label"] == "Person"
-    assert german["form"]["sections"][0]["fields"][1]["label"] == FORM["sections"][0]["fields"][1]["label"]
+    assert (
+        german["form"]["sections"][0]["fields"][1]["label"]
+        == FORM["sections"][0]["fields"][1]["label"]
+    )
     plain = (await client.get(f"/api/public-forms/{token}?lang=en")).json()
     assert plain["name"] == "Zgłoszenia"
     assert plain["form"]["sections"][0]["fields"][0]["label"] == first["label"]

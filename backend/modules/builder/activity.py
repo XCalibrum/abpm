@@ -130,7 +130,10 @@ def activity_tools(
                 "Języki interfejsu (tylko odczyt): lista języków z oznaczeniem dwóch głównych, między którymi "
                 "użytkownicy się przełączają, i liczba tekstów poprawionych w aplikacji w każdym języku. "
                 "Języki i teksty edytuje administrator w Ustawieniach, zakładka System, karta Języki i teksty. "
-                "Z field_ref (np. agent:<id>:name albo agent:<id>:description) zwraca też wartości tego pola "
+                "Z field_ref (np. agent:<id>:name, process:<id>:description, service:<id>:name, "
+                "process:<id>:in:f:<klucz pola>:label dla parametrów procesu, "
+                "process:<id>:step:<krok>:f:<klucz pola>:label dla formularza kroku, "
+                "trigger:<id>:f:<klucz pola>:label dla formularza publicznego) zwraca też wartości tego pola "
                 "w innych językach, które autor wpisuje lub tłumaczy automatycznie ikoną języków przy polu."
             ),
             input_schema={"type": "object", "properties": {"field_ref": {"type": "string"}}},

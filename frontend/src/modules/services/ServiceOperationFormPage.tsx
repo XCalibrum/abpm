@@ -258,8 +258,8 @@ export function ServiceOperationFormPage() {
           error={identifierError}
         />
       )}
-      <InputField label={t("svc.operation.title")} value={title} onChange={setTitle} required />
-      <TextArea label={t("svc.operation.description")} value={description} onChange={setDescription} rows={3} />
+      <InputField label={t("svc.operation.title")} translateRef={editing ? `service:${serviceId}:op:${operation}:title` : undefined} value={title} onChange={setTitle} required />
+      <TextArea label={t("svc.operation.description")} translateRef={editing ? `service:${serviceId}:op:${operation}:description` : undefined} value={description} onChange={setDescription} rows={3} />
       <Segmented<Method>
         label={t("svc.operation.method")}
         value={method}

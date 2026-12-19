@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 from modules.translations.models import FieldTranslation
 
 #: tabela elementu → rodzaj w odnośniku pola (`agent:<id>:name`)
-KINDS = {"agents": "agent", "library_skills": "skill", "processes": "process", "trigger_services": "trigger"}
+KINDS = {
+    "agents": "agent",
+    "library_skills": "skill",
+    "processes": "process",
+    "trigger_services": "trigger",
+    "services": "service",
+}
 
 
 @event.listens_for(Session, "before_flush")

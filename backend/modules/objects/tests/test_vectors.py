@@ -148,6 +148,13 @@ async def test_agent_switch_gives_tools_prompt_and_respects_chosen_objects(clien
     assert "Brak dostępu" in denied
     got = await tools["objects_get"].handler(grant, {"record_id": found["items"][0]["record_id"]})
     assert got["data"]["PESEL"] == "[POUFNE]" and got["object"] == "Klient"
+    access = (await client.get(f"/api/objects/{oid}/records/{got['record_id']}/access")).json()[
+        "items"
+    ]
+    agent_reads = [e for e in access if e["action"] == "object_record.read"]
+    assert agent_reads and {e["actor_id"] for e in agent_reads} == {agent_id}
+    assert {e["data"]["via"] for e in agent_reads} == {"agent"}
+    assert agent_reads[0]["data"]["agent_run_id"] == "r"
     assert other  # obiekt spoza wyboru nie trafia do wyników
 
 

@@ -11,7 +11,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from modules import agents, mcp_gateway
+from modules import agents, mcp_gateway, runtime
+from modules.objects import records
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.vectors import VectorIndex, public_data
 
@@ -74,6 +75,27 @@ async def accessible_record(
     return allowed[rec.object_id], rec
 
 
+async def _audit_reads(
+    s: AsyncSession, grant: mcp_gateway.Grant, hits: list[tuple[ObjectDef, str]]
+) -> None:
+    """Ślad odczytu rekordów przez agenta: który agent, z którego przebiegu procesu (``run_id``), kiedy."""
+    if not hits or not grant.run_id:
+        return
+    agent_run = await s.get(runtime.AgentRun, grant.run_id)
+    process_run = agent_run.context_ref if agent_run and agent_run.kind == "process" else None
+    for obj in {o.id: o for o, _ in hits}.values():
+        records.audit_read(
+            s,
+            obj,
+            [rid for o, rid in hits if o.id == obj.id],
+            actor_id=grant.agent_id or "",
+            run_id=process_run or grant.run_id,
+            via="agent",
+            agent_run_id=grant.run_id,
+        )
+    await s.commit()
+
+
 def _pick(objs: list[ObjectDef], name: str) -> list[ObjectDef]:
     key = name.strip().lower()
     return [o for o in objs if key in (o.id.lower(), o.name.lower(), (o.key or "").lower())]
@@ -102,6 +124,18 @@ def builtins(
             except (TypeError, ValueError):
                 limit = 5
             hits = await index.search(s, query, [o.id for o in objs], limit)
+            by_id = {o.id: o for o in objs}
+            await _audit_reads(
+                s,
+                grant,
+                [
+                    (by_id[str(h["object_id"])], str(h["record_id"]))
+                    for h in hits
+                    if isinstance(h, dict)
+                    and str(h.get("object_id")) in by_id
+                    and h.get("record_id")
+                ],
+            )
         return {"items": hits} if hits else "Nic nie pasuje. Zmień słowa albo wskaż inny obiekt."
 
     async def get_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
@@ -111,6 +145,7 @@ def builtins(
             if isinstance(found, str):
                 return found
             obj, rec = found
+            await _audit_reads(s, grant, [(obj, rec.id)])
             return {"object": obj.name, "record_id": rec.id, "data": public_data(obj, rec.data)}
 
     return {

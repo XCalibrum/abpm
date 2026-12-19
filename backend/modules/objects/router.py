@@ -14,6 +14,7 @@ from app.core import filter_expr
 from app.core.errors import Issue, ValidationFailed
 from app.core.filter_expr import FilterGroup
 from app.deps import db_session, get_container, page_params
+from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import require
 from modules.objects import portable, records, related, service, views
@@ -335,6 +336,28 @@ async def list_records(
         "total": total,
         "refs": await records.labels_for(s, obj, rows),
     }
+
+
+@router.get("/{object_id}/records/{record_id}/access")
+async def record_access(
+    object_id: str,
+    record_id: str,
+    limit: int = 50,
+    offset: int = 0,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Historia dostępu do rekordu: odczyty przez agentów i kroki procesów (z ``run_id`` przebiegu) oraz zmiany."""
+    obj = await service.get_live(s, object_id)
+    await records.get_record(s, obj, record_id)
+    limit, offset = page_params(limit, offset, 200)
+    rows, total = await audit.query(
+        s,
+        audit.AuditQuery(target_type="object_record", target_id=record_id),
+        limit=limit,
+        offset=offset,
+    )
+    return {"items": [audit.to_dict(r) for r in rows], "total": total}
 
 
 @router.get("/{object_id}/records.csv")

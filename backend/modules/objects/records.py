@@ -347,6 +347,42 @@ def _audit(
     )
 
 
+MAX_AUDITED_READS = 50
+
+
+def audit_read(
+    s: AsyncSession,
+    obj: ObjectDef,
+    record_ids: list[str],
+    *,
+    actor_id: str,
+    run_id: str | None = None,
+    via: str = "user",
+    agent_run_id: str | None = None,
+    process: str | None = None,
+) -> None:
+    """Ślad odczytu rekordów (kto, kiedy, z którego przebiegu procesu), np. dla audytu bezpieczeństwa. Jeden wpis na
+    rekord, najwyżej ``MAX_AUDITED_READS`` na odczyt. ``via``: ``step`` (krok „Odczytaj rekordy”), ``agent``
+    (narzędzie agenta), ``context`` (rekord dołączony do rozmowy albo startu) lub ``user``."""
+    for record_id in record_ids[:MAX_AUDITED_READS]:
+        audit.record(
+            s,
+            action="object_record.read",
+            actor_type=audit.ActorType.AGENT if via in ("step", "agent") else audit.ActorType.USER,
+            actor_id=actor_id,
+            run_id=run_id,
+            target_type="object_record",
+            target_id=record_id,
+            data={
+                "object_id": obj.id,
+                "object": obj.name,
+                "via": via,
+                **({"agent_run_id": agent_run_id} if agent_run_id else {}),
+                **({"process": process} if process else {}),
+            },
+        )
+
+
 async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectRecord:
     rec = await s.get(ObjectRecord, record_id)
     if rec is None or rec.object_id != obj.id or rec.deleted_at is not None:

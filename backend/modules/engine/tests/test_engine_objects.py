@@ -371,3 +371,29 @@ async def test_object_element_selects_records_for_instance(client, container):
     [task] = (await _run(client, run_id))["tasks"]
     [record] = task["prefill"]["obiekt"]["records"]
     assert record["data"]["nazwa_firmy"] == "Beta"
+
+
+async def test_step_read_leaves_access_trail_for_each_record(client, container):
+    """Krok „Odczytaj rekordy” zostawia wpis ``object_record.read`` z przebiegiem procesu, widoczny w historii dostępu."""
+    oid = await _object(client)
+    agent = await _agent(client, "Agent")
+    read = {
+        "id": "odczyt",
+        "pool": "system",
+        "kind": "object_read",
+        "title": "Odczyt",
+        "object_id": oid,
+        "record_filters": [{"field": "obrot", "op": "gte", "value": "100"}],
+    }
+    save = {"record_map": {"nazwa_firmy": "field:dane.firma", "obrot": "field:dane.obrot"}}
+    pid = await _process(client, _spec(agent, oid, save, [read]))
+    run_id = await _start(client, container, pid)
+    [task] = (await _run(client, run_id))["tasks"]
+    await _complete(client, container, task, run_id, values={"firma": "Acme", "obrot": "500"})
+    [record] = await _records(client, oid)
+    access = (await client.get(f"/api/objects/{oid}/records/{record['id']}/access")).json()
+    reads = [e for e in access["items"] if e["action"] == "object_record.read"]
+    assert len(reads) == 1, access
+    assert reads[0]["run_id"] == run_id
+    assert reads[0]["actor_type"] == "agent"
+    assert reads[0]["data"]["via"] == "step" and reads[0]["data"]["process"]

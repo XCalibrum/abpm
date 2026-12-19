@@ -1334,7 +1334,7 @@ class Engine:
                 if step.kind == "object_save":
                     output = await self._save_records(s, run, st, step, obj)
                 else:
-                    output = await self._read_records(s, st, step, obj)
+                    output = await self._read_records(s, run, st, step, obj)
             except DomainError as exc:
                 await s.rollback()  # zapisy tego kroku (rekordy, wpis historii) są wycofane
                 detail = "; ".join(i.message for i in exc.issues[:5])
@@ -1700,7 +1700,9 @@ class Engine:
         saved = await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
         return "created", None, 0, saved
 
-    async def _read_records(self, s: AsyncSession, st: dict[str, Any], step: Step, obj: Any) -> str:
+    async def _read_records(
+        self, s: AsyncSession, run: ProcessRun, st: dict[str, Any], step: Step, obj: Any
+    ) -> str:
         def bind(c: Condition) -> Condition:
             value = self._resolve(c.value, st) if isinstance(c.value, str) else c.value
             return Condition(field=c.field, op=c.op, value=value)
@@ -1716,6 +1718,15 @@ class Engine:
             rows, total = await objects.records.query_records(
                 s, obj, filters=filters, limit=step.record_limit
             )
+        objects.records.audit_read(
+            s,
+            obj,
+            [r.id for r in rows],
+            actor_id=run.owner_id,
+            run_id=run.id,
+            via="step",
+            process=run.name,
+        )
         keys = {f["key"] for f in objects.to_dict(obj)["fields"]}
         # wynik kroku czytają agenci: pola poufne jako [POUFNE]
         table = [

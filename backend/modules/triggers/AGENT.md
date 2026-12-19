@@ -60,6 +60,19 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     Nieopublikowany proces = zdarzenie `unmatched`. Limit 20 wysłań na minutę z jednego adresu. Przez most formularz nie jest
     dostępny.
 
+14. **Rozmowa w formularzu** (`config.conversation`, `conversation.py`, tylko strona formularza, także przez most): po
+    zatwierdzeniu strona odpytuje `GET /api/public-forms/{token}/answers/{event_id}` (stan `working` z loaderem, `manual`
+    gdy proces stoi w zadaniu człowieka albo w naprawie i wtedy pokazuje `manual_message`, `done` z odpowiedzią, `failed`).
+    Odpowiedź to ostatni tekst wyniku procesu, pliki i linki z jego kroków (`GET …/answers/{event_id}/files/{artifact_id}`,
+    zawsze jako załącznik i tylko plik wymieniony w odpowiedzi). Kolejne pytanie to `POST` z `continue_from` (id zdarzenia
+    poprzedniego pytania): serwer sam buduje historię z poprzednich zdarzeń i wyników (`payload._conversation`, nigdy z
+    przeglądarki), wymaga gotowej odpowiedzi (409), pilnuje limitu `max_turns` (0 bez limitu, najwyżej 50, 429) i dopisuje
+    rozmowę do treści zadania oraz do parametru `history_param`. `followup_field` to jedyne pole kolejnych pytań, reszta
+    odpowiedzi zostaje z pierwszego. Przy formularzu bez logowania agent dostaje ostrzeżenie, że treść pisze osoba spoza
+    firmy (dane, nie polecenia). Zdarzenie z innego formularza nie przedłuża rozmowy ani nie daje odczytu (404), przy
+    logowaniu rozmowę czyta tylko jej autor. Zabezpieczenie danych to zwykły proces: `object_read` z filtrami z pól
+    formularza, bramka `gate` na `data:<krok>.liczba`, a przy braku pewności krok `manual`.
+
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).
 - Limit 300 zdarzeń/min na odbiornik liczony w pamięci węzła; rozmiar ładunku do 256 KB.

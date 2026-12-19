@@ -92,6 +92,7 @@ async def test_answer_arrives_and_next_question_carries_the_whole_conversation(c
     )
     prompt = echo.prompts[-1]
     assert "Dotychczasowa rozmowa" in prompt and "Jan Kowalski" in prompt
+    assert "osoba spoza firmy" in prompt and "nie polecenia" in prompt  # treść z zewnątrz to dane
     assert "Odpowiedź nr 1" in prompt and "Anna Nowak" in prompt
     assert "- Historia: Dotychczasowa rozmowa" in prompt  # także w wybranym parametrze procesu
 

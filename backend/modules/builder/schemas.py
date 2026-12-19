@@ -335,7 +335,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "ustaw trigger.kind = event i trigger.event = event_name tej usługi. Stałe wartości parametrów leżą w "
         "trigger.params.",
         "start_z_formularza": "Proces uruchamiany usługą wyzwalającą kind form dostaje trigger {kind: form}. Sam "
-        "formularz i wskazanie procesu (config.process_id) leżą w usłudze.",
+        "formularz i wskazanie procesu (config.process_id) leżą w usłudze. Formularz może być rozmową "
+        "(config.conversation {enabled, max_turns, followup_field, history_param, manual_message}): po odpowiedzi "
+        "osoba zadaje kolejne pytania, każde uruchamia ten sam proces z całą dotychczasową rozmową. "
+        "Bezpieczny wzorzec odpowiedzi na dane klienta: najpierw krok object_read z filtrami z pól formularza "
+        "(np. e-mail i numer zamówienia), bramka gate z warunkiem na krawędzi (when: source data:<id kroku odczytu>.liczba, value 1), dopiero "
+        "potem agent odpowiada tylko na podstawie tego rekordu, a przy braku zgodności krok manual (kontakt ręczny).",
         "start_z_obiektu": "Proces dla rekordu obiektu: trigger {kind: object, object_id}. Parametr z rekordem (inputs, "
         "type record) dodaje się sam. Przy starcie i w kroku subprocess parametr record przyjmuje id rekordu albo "
         "pola nowego rekordu (obiekt {klucz_pola: wartość}, co najmniej wymagane), wtedy rekord powstaje przy starcie. "

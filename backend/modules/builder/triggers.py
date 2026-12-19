@@ -290,7 +290,18 @@ def trigger_tools(
                 "których skrypty w przeglądarce mogą wołać API (CORS), np. gdy istniejący portal ma wysyłać swój "
                 "formularz do XBPM}. API: POST /api/form-api/{token} z obiektem JSON {klucz_pola: "
                 "wartość}, opis OpenAPI pod /api/form-api/{token}/openapi.json. Z external true to samo działa przez "
-                "most pod jego adresem publicznym."
+                "most pod jego adresem publicznym. Rozmowa (chatbot) w formularzu ze stroną: config.conversation "
+                "{enabled true, max_turns 0 do 50 (0 bez limitu, domyślnie 10), followup_field (klucz pola text albo "
+                "textarea, które jako jedyne wypełnia się w kolejnych pytaniach, reszta zostaje z pierwszego), "
+                "history_param (parametr tekstowy procesu na treść dotychczasowej rozmowy, bez niego rozmowa "
+                "trafia do agentów w treści zadania), manual_message (komunikat, gdy proces czeka na człowieka)}. "
+                "Po odpowiedzi procesu (ostatni tekst wyniku, pliki i linki z jego kroków) osoba zadaje kolejne "
+                "pytanie, a serwer uruchamia ten sam proces z całą rozmową, którą sam zbudował z poprzednich "
+                "wyników (przeglądarka nie podstawi własnej historii). Gdy proces stoi w zadaniu człowieka, osoba "
+                "widzi manual_message. Działa też przez most (external true). Zabezpieczenie danych buduje się "
+                "w samym procesie: kroki object_read z filtrami z danych formularza (np. e-mail i numer zamówienia), "
+                "bramka gate z warunkiem na krawędzi na data:<id kroku odczytu>.liczba i krok manual dla osoby, gdy nie ma pewności. "
+                "Odczyty rekordów zostają w historii dostępu (builder_record_access)."
             ),
             input_schema={
                 "type": "object",

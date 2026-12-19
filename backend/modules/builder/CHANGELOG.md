@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- `builder_record_access` (historia dostępu do rekordu) oraz opis rozmowy w formularzu (`config.conversation`) i wzorca zabezpieczenia danych w `builder_create_trigger` i schemacie procesu.
 - `builder_create|update_knowledge` nie ustawia `config.writable` (zmiany plików w katalogu włącza człowiek w UI), komunikat eskalacji o tym mówi.
 - Narzędzie `builder_set_process_channels` (zakres procesów, strażnik jak zmiana procesu): kanały aplikacji zewnętrznych w szkicu, schemat `kanaly_aplikacji` w `builder_get_schema(process)`.
 - Budowniczy nigdy nie nadaje powłoki ani komend lokalnych (audyt bezpieczeństwa pkt 11): `builder_create_skill` odrzuca `shell` i `cmd:<id>`, `builder_update_skill` nie zmienia tych wpisów, `builder_create|update_agent` nie dodaje skilla z nimi (zabrać wolno). Dotyczy także przepustki administratora.

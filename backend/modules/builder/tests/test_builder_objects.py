@@ -89,6 +89,11 @@ async def test_agent_saves_and_queries_records(client, container):
     }
     err, text = await _call(client, h, "builder_query_records", id=oid, filters=tree)
     assert not err and json.loads(text)["total"] == 1, text
+    err, text = await _call(client, h, "builder_record_access", id=oid, record_id=rid)
+    out = json.loads(text)
+    assert not err and out["total"] >= 2 and {e["target_id"] for e in out["items"]} == {rid}
+    err, text = await _call(client, h, "builder_record_access", id=oid, record_id="brak")
+    assert err
     err, text = await _call(client, h, "builder_save_record", id=oid, data={"obrot": "abc"})
     assert err and "obrot" in text
     err, text = await _call(

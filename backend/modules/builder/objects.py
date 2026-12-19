@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import filter_expr
 from app.core.errors import DomainError
-from modules import identity, mcp_gateway, objects, quick_actions
+from modules import audit, identity, mcp_gateway, objects, quick_actions
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
 
 MAX_LIMIT = 50
@@ -20,6 +20,7 @@ OBJECT_TOOLS = (
     "builder_update_object",
     "builder_publish_object",
     "builder_query_records",
+    "builder_record_access",
     "builder_save_record",
     "builder_list_views",
     "builder_save_view",
@@ -121,6 +122,28 @@ def object_tools(
                 "link": link_for("object", obj.id),
                 "published_version": obj.published_version,
             }
+
+    async def record_access(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        record_id = args.get("record_id")
+        if not isinstance(record_id, str) or not record_id:
+            raise DomainError("builder.bad_args", "Podaj record_id (id rekordu).")
+        try:
+            limit = max(1, min(int(args.get("limit", 20)), MAX_LIMIT))
+            offset = max(0, int(args.get("offset", 0)))
+        except (TypeError, ValueError):
+            raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            obj = await objects.get_live(s, object_id)
+            await objects.records.get_record(s, obj, record_id)
+            rows, total = await audit.query(
+                s,
+                audit.AuditQuery(target_type="object_record", target_id=record_id),
+                limit=limit,
+                offset=offset,
+            )
+            return {"items": [audit.to_dict(r) for r in rows], "total": total}
 
     async def query_records(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         object_id = _id(args)
@@ -338,6 +361,26 @@ def object_tools(
                     "required": ["id"],
                 },
                 handler=query_records,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_record_access",
+                description=(
+                    "Historia dostępu do rekordu (tylko odczyt, audyt bezpieczeństwa): kto i kiedy go odczytał "
+                    "(action object_record.read, actor_type agent dla agentów i kroków procesu, run_id przebiegu "
+                    "procesu, data.via step, agent albo context) oraz zmiany. Najnowsze pierwsze."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "record_id": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT},
+                        "offset": {"type": "integer", "minimum": 0},
+                    },
+                    "required": ["id", "record_id"],
+                },
+                handler=record_access,
                 read_only=True,
             ),
             mcp_gateway.BuiltinTool(

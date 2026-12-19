@@ -1,6 +1,7 @@
 # Changelog: objects (A22)
 
 ## Niewydane
+- Historia dostępu do rekordu: odczyty przez krok „Odczytaj rekordy” i narzędzia agenta (`objects_search`, `objects_get`) zostawiają w audycie `object_record.read` z przebiegiem procesu (`run_id`), a `GET /objects/{id}/records/{rid}/access` je pokazuje. Wymaga A09.
 - Kontekst szyfrowania pól poufnych zawiera id rekordu (zaszyfrowanej wartości nie da się przenieść do innego rekordu w bazie), starszy zapis nadal się otwiera. `reseal_confidential` przepisuje wszystkie rekordy (rotacja klucza).
 - Eksport CSV chroni przed formułami także po spacjach, tabulatorze i końcu wiersza oraz w nagłówkach.
 

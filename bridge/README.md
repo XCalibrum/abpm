@@ -14,6 +14,7 @@ wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z wł�
 | `GET /api/oauth/jwks` | klucze publiczne tokenów |
 | `GET /public/form/{token}` | publiczna strona formularza (serwowana przez most, bez reszty aplikacji) |
 | `GET`, `POST /api/public-forms/{token}` | pola formularza i ich wysłanie |
+| `GET /api/public-forms/{token}/answers/{event_id}` i `…/files/{artifact_id}` | rozmowa w formularzu: odpowiedź procesu i pliki jego wyniku |
 | `POST`, `OPTIONS /api/form-api/{token}`, `GET …/openapi.json` | API formularza i jego opis OpenAPI, także ze skryptu na stronie z listy usługi (CORS) |
 | `GET /health` | czy most żyje |
 

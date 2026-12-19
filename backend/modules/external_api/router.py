@@ -318,6 +318,17 @@ async def run_events(
     )
 
 
+@v1.get("/tasks")
+async def open_tasks(
+    request: Request,
+    caller: Caller = Depends(scope("tasks.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Otwarte zadania osoby. Aplikacja odpytuje je co chwilę (działa też przez most, który nie przenosi
+    strumieni) i powiadamia o nowych."""
+    return {"items": await api.open_tasks(s, caller.principal, await web_base(request, s))}
+
+
 @v1.get("/objects/{object_id}/records/{record_id}")
 async def read_record(
     object_id: str,

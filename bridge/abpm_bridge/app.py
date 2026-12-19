@@ -46,6 +46,7 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/ext/v1/processes", ("GET", "OPTIONS")),
     ("/api/ext/v1/runs", ("GET", "POST", "OPTIONS")),
     ("/api/ext/v1/runs/{token}", ("GET", "OPTIONS")),
+    ("/api/ext/v1/tasks", ("GET", "OPTIONS")),
     ("/api/ext/v1/objects/{object_id}/records/{token}", ("GET", "OPTIONS")),
     ("/api/ext/v1/openapi.json", ("GET",)),
     ("/.well-known/oauth-authorization-server", ("GET",)),

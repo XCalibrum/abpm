@@ -1,5 +1,7 @@
 Dwa gotowe procesy dla aplikacji XBPM Desktop. Zaznaczasz tekst w Teams, Outlooku, przeglądarce czy Notatniku, klikasz małą ośmiornicę obok kursora (albo naciskasz `Ctrl+Alt+Spacja`) i wybierasz proces. Wynik pojawia się od razu w okienku ośmiornicy: kopiujesz go albo wklejasz w miejsce zaznaczenia.
 
+Gdy proces czeka na Ciebie (akceptacja, pytanie agenta, zadanie do wypełnienia), aplikacja pokazuje powiadomienie systemowe. Kliknięcie otwiera to zadanie w XBPM. Działa to także wtedy, gdy XBPM jest dostępny z internetu tylko przez most.
+
 ## Co dostajesz
 
 - proces „Odpowiedz na pytanie z wiedzy”: krótka odpowiedź na zaznaczone pytanie, tylko z wiedzy firmy,

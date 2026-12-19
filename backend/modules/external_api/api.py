@@ -9,13 +9,14 @@ przez silnik (``Engine.start``), który sam sprawdza widoczność i wersję.
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from modules import audit, engine, objects, processes, settings
+from modules import audit, engine, human, objects, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
 from modules.identity import Permission, Principal
@@ -218,6 +219,25 @@ async def recent_runs(s: AsyncSession, p: Principal, web: str, limit: int) -> li
         .limit(max(1, min(limit, 50)))
     )
     return [brief(r, web) for r in rows]
+
+
+async def open_tasks(s: AsyncSession, p: Principal, web: str) -> list[dict[str, Any]]:
+    """Otwarte zadania, które ta osoba rozstrzyga (te same funkcje co lista „Zadania” w XBPM), najnowsze
+    pierwsze. Aplikacja porównuje identyfikatory i powiadamia o nowych, ``url`` otwiera zadanie w XBPM."""
+    tasks = [t for t in await human.list_tasks(s, viewer=p) if human.can_decide(t, p)]
+    names = await human.run_names(s, [t.run_id for t in tasks])
+    return [
+        {
+            "id": t.id,
+            "kind": t.kind,
+            "title": t.title,
+            "process_name": names.get(t.run_id, ""),
+            "run_id": t.run_id,
+            "created_at": t.created_at.isoformat(),
+            "url": f"{web}/tasks?task={quote(t.id)}",
+        }
+        for t in tasks
+    ]
 
 
 async def read_record(

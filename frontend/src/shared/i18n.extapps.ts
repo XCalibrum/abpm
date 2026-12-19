@@ -34,6 +34,7 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.runs.start": "Uruchamiać procesy w Twoim imieniu",
   "oauth.scope.runs.read": "Widzieć stan i wyniki procesów uruchomionych przez Ciebie",
   "oauth.scope.data.read": "Czytać rekordy obiektów, do których masz dostęp",
+  "oauth.scope.tasks.read": "Widzieć Twoje zadania w procesach i powiadamiać o nowych",
 
   "ext.connected": "Połączone aplikacje",
   "ext.connected.empty": "Żadna aplikacja nie ma dostępu do Twojego konta.",
@@ -93,6 +94,7 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.runs.start": "Start processes on your behalf",
   "oauth.scope.runs.read": "See the status and results of processes you started",
   "oauth.scope.data.read": "Read object records you have access to",
+  "oauth.scope.tasks.read": "See your tasks in processes and notify you about new ones",
 
   "ext.connected": "Connected apps",
   "ext.connected.empty": "No app has access to your account.",

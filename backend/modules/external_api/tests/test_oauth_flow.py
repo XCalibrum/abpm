@@ -361,3 +361,40 @@ async def test_token_accepts_client_in_basic_header_and_ignores_secret(client):
         headers={"Authorization": "Basic !!!"},
     )
     assert bad.status_code == 401 and bad.json() == {"error": "invalid_client"}
+
+
+async def test_open_tasks_for_notifications_with_link_to_task(client, container):
+    """Aplikacja na pulpicie odpytuje otwarte zadania osoby (też przez most) i otwiera zadanie w XBPM."""
+    from modules import human
+    from modules.identity import resolve_principal
+
+    await enable(
+        client,
+        **{
+            "external_api.web_url": "https://xbpm.example.com",
+            "triggers.bridge_enabled": True,
+            "external_api.bridge": True,
+        },
+    )
+    async with container.db.sessionmaker() as s:
+        me = await resolve_principal(s)
+        task = await human.create(
+            s, owner_id=me.user_id, run_id="r1", step_id="ok", kind="approval", title="Zatwierdź"
+        )
+        done = await human.create(
+            s, owner_id=me.user_id, run_id="r2", step_id="ok", kind="approval", title="Stare"
+        )
+        done.status = "done"
+        await s.commit()
+    tokens = await login(client, scope="processes.read runs.read tasks.read")
+    for path in ("/api/ext/v1/tasks", "/api/bridge/ext/v1/tasks"):
+        r = await client.get(path, headers=bearer(tokens))
+        assert r.status_code == 200, r.text
+        items = r.json()["items"]
+        assert [t["id"] for t in items] == [task.id]
+        assert items[0]["title"] == "Zatwierdź" and items[0]["kind"] == "approval"
+        assert items[0]["url"] == f"https://xbpm.example.com/tasks?task={task.id}"
+    # zgoda sprzed powiadomień (bez zakresu) dostaje 403 z prośbą o ponowne logowanie
+    old = await login(client)
+    r = await client.get("/api/ext/v1/tasks", headers=bearer(old))
+    assert r.status_code == 403 and r.json()["error"]["code"] == "ext.scope"

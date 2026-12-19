@@ -123,6 +123,7 @@ async def test_app_api_routes_are_forwarded_but_not_consent():
         ("GET", "/api/ext/v1/processes"),
         ("POST", "/api/ext/v1/runs"),
         ("GET", "/api/ext/v1/runs/0f6c-run_1"),
+        ("GET", "/api/ext/v1/tasks"),
         ("GET", "/api/ext/v1/objects/o1/records/r1"),
         ("GET", "/.well-known/oauth-authorization-server"),
     ):
@@ -133,6 +134,7 @@ async def test_app_api_routes_are_forwarded_but_not_consent():
         "/api/bridge/ext/v1/processes",
         "/api/bridge/ext/v1/runs",
         "/api/bridge/ext/v1/runs/0f6c-run_1",
+        "/api/bridge/ext/v1/tasks",
         "/api/bridge/ext/v1/objects/o1/records/r1",
         "/api/bridge/.well-known/oauth-authorization-server",
     ]
@@ -145,7 +147,7 @@ async def test_app_api_routes_are_forwarded_but_not_consent():
     ):
         r = await _call(up, method, path)
         assert r.status_code == 404, path
-    assert len(up.seen) == 7
+    assert len(up.seen) == 8
 
 
 async def test_target_with_path_prefix():

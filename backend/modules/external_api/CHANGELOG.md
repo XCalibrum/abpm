@@ -1,6 +1,8 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- `GET /api/ext/v1/tasks` (nowy zakres `tasks.read`, także przez most): otwarte zadania, które osoba rozstrzyga,
+  z linkiem `…/tasks?task=<id>`. Aplikacja na pulpicie odpytuje je i powiadamia o nowych.
 - Globalne przełączniki integracji kanałów (`external_api.channels.desktop|mail|salesforce`, Ustawienia → System → „Aplikacje
   zewnętrzne”): wyłączony kanał wycina procesy z listy `/api/ext/v1/processes` i blokuje start (404).
 

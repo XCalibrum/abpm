@@ -10,7 +10,7 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
 
 ## (b) Kontrakt
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A05 `settings`, A14 `processes`, A15 `engine`
-(`visibility`, `detail`), A19 `triggers` (`sign_jwt`, `verify_jwt`, `AuthRejected`), A22 `objects`, core.
+(`visibility`, `detail`), A16 `human` (`list_tasks`, `can_decide`, `run_names`), A19 `triggers` (`sign_jwt`, `verify_jwt`, `AuthRejected`), A22 `objects`, core.
 
 ## (c) Jak działa
 1. Proces ma w specyfikacji `channels` („Dostępny w”: `desktop`, `mail`, `salesforce`), z parametrem na tekst,
@@ -22,8 +22,10 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
 4. Każde żądanie `/api/ext/v1` sprawdza: podpis, `aud`, zgodę w bazie, aktywne konto, odcisk hasła, zakres.
    Uprawnienia osoby liczy `principal_for` przy każdym żądaniu (jak sesja), widoczność procesów i przebiegów
    te same funkcje co UI (`processes.get_for`, `engine.visibility`).
-5. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
-6. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
+5. Zadania: `GET /v1/tasks` (`tasks.read`) zwraca otwarte zadania, które osoba rozstrzyga (te same funkcje co lista
+   „Zadania”), z linkiem do zadania w XBPM. Aplikacje odpytują je (działa też przez most) i powiadamiają o nowych.
+6. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
+7. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
    `.cors_origins`, `.redirects.<klient>`.
 
 ## (d) Granice

@@ -111,7 +111,10 @@ def activity_tools(
             await actor_for(s, grant, PERMISSION)
             data = await translations.snapshot(s)
             await s.commit()  # pierwszy odczyt dosiewa języki wbudowane
+            ref = str(args.get("field_ref") or "").strip()
+            field = await translations.field_values(s, ref) if ref else None
         return {
+            **({"field_ref": ref, "field_values": field} if field is not None else {}),
             "languages": [
                 {"code": x["code"], "name": x["name"], "main": x["slot"] is not None}
                 for x in data["languages"]
@@ -126,9 +129,11 @@ def activity_tools(
             description=(
                 "Języki interfejsu (tylko odczyt): lista języków z oznaczeniem dwóch głównych, między którymi "
                 "użytkownicy się przełączają, i liczba tekstów poprawionych w aplikacji w każdym języku. "
-                "Języki i teksty edytuje administrator w Ustawieniach, zakładka System, karta Języki i teksty."
+                "Języki i teksty edytuje administrator w Ustawieniach, zakładka System, karta Języki i teksty. "
+                "Z field_ref (np. agent:<id>:name albo agent:<id>:description) zwraca też wartości tego pola "
+                "w innych językach, które autor wpisuje lub tłumaczy automatycznie ikoną języków przy polu."
             ),
-            input_schema={"type": "object", "properties": {}},
+            input_schema={"type": "object", "properties": {"field_ref": {"type": "string"}}},
             handler=ui_languages,
             read_only=True,
         ),

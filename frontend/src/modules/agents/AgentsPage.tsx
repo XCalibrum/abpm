@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, FolderView, FormPage, InputField, LinkButton, ShareButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
 import { useLiveSelector } from "@/shared/live";
@@ -72,13 +73,14 @@ function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onErr
       </span>,
     );
   }
+  const shownName = useLocalized(`agent:${agent.id}:name`, agent.name);
   const chatLabel = `${t("agent.chat")}: ${agent.name}`;
   const duplicateLabel = `${t("agent.duplicate")}: ${agent.name}`;
   return (
     <Tile
       to={readOnly ? `/agents/${agent.id}/chat` : `/agents/${agent.id}`}
       mark={<AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} imageSize={72} />}
-      title={agent.name}
+      title={shownName}
       subtitle={agent.role}
       meta={meta}
       dnd={dnd}

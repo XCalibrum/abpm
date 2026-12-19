@@ -61,7 +61,7 @@ function TextAreaBase({
  * Asystent AI: domyślnie włączony w polach tekstowych, wyłączony w `mono` (nie wysyłamy ich do AI);
  * `assist` nadpisuje domyślne.
  */
-export function TextArea({ assist, className, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean }) {
+export function TextArea({ assist, className, translateRef, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean; /** odnośnik pola dla wartości w innych językach (tylko pola tekstowe, nie `mono`) */ translateRef?: string }) {
   if (props.mono) {
     if (!(assist ?? false)) return <TextAreaBase {...props} className={className} />;
     return (
@@ -73,6 +73,7 @@ export function TextArea({ assist, className, ...props }: Parameters<typeof Text
   return (
     <RichTextField
       assist={assist}
+      translateRef={translateRef}
       className={className}
       label={props.label}
       value={props.value}

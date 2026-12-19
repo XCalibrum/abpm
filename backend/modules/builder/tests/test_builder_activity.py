@@ -116,3 +116,7 @@ async def test_agent_reads_ui_languages(client, container):
     assert [x["code"] for x in out["languages"]] == ["pl", "en"] and out["edited_texts"] == {
         "pl": 1
     }
+    await client.put("/api/translations/fields/en?ref=agent:a1:name", json={"value": "Assistant"})
+    err, text = await _call(client, h, "builder_ui_languages", field_ref="agent:a1:name")
+    assert not err
+    assert json.loads(text)["field_values"] == {"en": "Assistant"}

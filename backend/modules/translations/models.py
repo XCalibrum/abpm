@@ -31,3 +31,16 @@ class UiTranslation(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class FieldTranslation(Base):
+    """Wartość pola użytkownika (np. nazwa agenta) w innym języku. ``ref`` wskazuje pole, np. ``agent:<id>:name``."""
+
+    __tablename__ = "field_translations"
+
+    ref: Mapped[str] = mapped_column(String(200), primary_key=True)
+    locale: Mapped[str] = mapped_column(String(16), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )

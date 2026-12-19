@@ -53,3 +53,40 @@ async def test_main_languages_and_delete_rules(client):
     assert (await client.delete("/api/translations/languages/de")).status_code == 204
     data = (await client.get("/api/translations")).json()
     assert [x["code"] for x in data["languages"]] == ["pl", "en"] and data["overrides"] == {}
+
+
+async def test_field_values_save_resolve_and_clear(client):
+    await client.post("/api/translations/languages", json={"code": "de", "name": "Deutsch"})
+    ref = "agent:a1:name"
+    put = await client.put(f"/api/translations/fields/de?ref={ref}", json={"value": "Assistent"})
+    assert put.status_code == 204
+    await client.put("/api/translations/fields/en?ref=agent:a2:name", json={"value": "Other"})
+    assert (await client.get(f"/api/translations/fields?ref={ref}")).json() == {"de": "Assistent"}
+    got = await client.post(
+        "/api/translations/fields/resolve",
+        json={"refs": [ref, "agent:a2:name", "bad ref"], "locale": "de"},
+    )
+    assert got.json() == {ref: "Assistent"}
+    await client.put(f"/api/translations/fields/de?ref={ref}", json={"value": "  "})
+    assert (await client.get(f"/api/translations/fields?ref={ref}")).json() == {}
+    bad = await client.put("/api/translations/fields/de?ref=bad ref", json={"value": "x"})
+    assert bad.status_code == 422
+    missing = await client.put("/api/translations/fields/xx?ref=agent:a1:name", json={"value": "x"})
+    assert missing.status_code == 404
+
+
+async def test_translate_uses_assist_and_names_language(client, monkeypatch):
+    seen: dict[str, str] = {}
+
+    async def fake(self, instruction, text, fmt, owner_id):
+        seen.update(instruction=instruction, text=text, fmt=fmt)
+        return "Hallo"
+
+    monkeypatch.setattr("modules.runtime.manager.RunManager.assist_text", fake, raising=False)
+    await client.post("/api/translations/languages", json={"code": "de", "name": "Deutsch"})
+    r = await client.post(
+        "/api/translations/fields/translate", json={"text": "Cześć", "locale": "de"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"text": "Hallo"}
+    assert "Deutsch" in seen["instruction"] and seen["text"] == "Cześć"

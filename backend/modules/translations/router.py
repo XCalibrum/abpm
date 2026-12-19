@@ -3,15 +3,17 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import db_session
+from app.core.errors import DomainError
+from app.deps import db_session, get_container
+from app.wiring import Container
 from modules.identity import Permission, Principal
-from modules.identity.deps import require
+from modules.identity.deps import current_user, require
 from modules.translations import service
 
 router = APIRouter(prefix="/translations", tags=["translations"])
@@ -64,6 +66,73 @@ async def set_main(
     await service.set_main(s, body.first, body.second)
     await s.commit()
     return await service.snapshot(s)
+
+
+class FieldValueBody(BaseModel):
+    value: str = Field(max_length=20_000)
+
+
+class ResolveBody(BaseModel):
+    refs: list[str] = Field(max_length=200)
+    locale: str
+
+
+class TranslateBody(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    locale: str
+    format: Literal["plain", "markdown"] = "plain"
+
+
+def _author(p: Principal = Depends(current_user)) -> Principal:
+    """Wartości pól w innych językach zapisuje ten, kto buduje agentów albo procesy."""
+    if not any(p.can(x) for x in (Permission.AGENT_MANAGE, Permission.PROCESS_MANAGE)):
+        raise DomainError(
+            "identity.forbidden", "Nie masz uprawnień do tej operacji.", status_code=403
+        )
+    return p
+
+
+@router.get("/fields")
+async def field_values(
+    ref: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, str]:
+    return await service.field_values(s, ref)
+
+
+@router.post("/fields/resolve")
+async def resolve_fields(
+    body: ResolveBody, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, str]:
+    return await service.resolve_fields(s, body.refs, body.locale)
+
+
+@router.post("/fields/translate")
+async def translate_field(
+    body: TranslateBody,
+    p: Principal = Depends(_author),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, str]:
+    """Automatyczne tłumaczenie na żądanie (nic nie jest zapisywane, człowiek sprawdza i zapisuje)."""
+    name = await service.language_name(s, body.locale)
+    instruction = (
+        f"Przetłumacz ten tekst na język: {name} (kod {body.locale}). Zachowaj sens, ton i formatowanie. "
+        "Zwróć wyłącznie tłumaczenie."
+    )
+    return {"text": await c.runs.assist_text(instruction, body.text, body.format, p.user_id)}
+
+
+@router.put("/fields/{locale}", status_code=204)
+async def put_field_value(
+    locale: str,
+    ref: str,
+    body: FieldValueBody,
+    _: Principal = Depends(_author),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    await service.set_field_value(s, ref, locale, body.value)
+    await s.commit()
+    return Response(status_code=204)
 
 
 @router.put("/{locale}/{key}", status_code=204)

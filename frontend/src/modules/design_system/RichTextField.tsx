@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
+import { FieldTranslations } from "./FieldTranslations";
 import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
@@ -145,7 +146,10 @@ function RichTextFieldBase({
   className,
   labelHidden,
   extra,
+  translateRef,
 }: {
+  /** odnośnik pola dla wartości w innych językach, pokazuje ikonę języków w wierszu etykiety */
+  translateRef?: string;
   /** dodatkowy przycisk w wierszu etykiety, obok przełącznika (np. asystent AI) */
   extra?: ReactNode;
   label: string;
@@ -235,6 +239,7 @@ function RichTextFieldBase({
           ))}
           </div>
           {extra}
+          {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} format="markdown" />}
         </div>
       </div>
       {source && hasUnsupportedMarkdown(value) && <p className="text-xs text-muted">{t("rich.unsupported")}</p>}

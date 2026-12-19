@@ -10,11 +10,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from modules.translations.models import UiLanguage, UiTranslation
+from modules.translations.models import FieldTranslation, UiLanguage, UiTranslation
 
 BUILTIN = {"pl": "Polski", "en": "English"}
 CODE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$", re.IGNORECASE)
 MAX_VALUE = 4000
+FIELD_MAX = 20_000
 KEY_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,200}$")
 
 
@@ -128,3 +129,53 @@ async def reset_value(s: AsyncSession, locale: str, key: str) -> None:
         delete(UiTranslation).where(UiTranslation.locale == locale, UiTranslation.key == key)
     )
     await s.flush()
+
+
+REF_RE = re.compile(r"^[A-Za-z0-9_.:\-]{1,200}$")
+
+
+def _check_ref(ref: str) -> None:
+    if not REF_RE.match(ref):
+        raise DomainError("translations.bad_ref", "Nieprawidłowe pole.", status_code=422)
+
+
+async def field_values(s: AsyncSession, ref: str) -> dict[str, str]:
+    """Wszystkie zapisane języki jednego pola (locale -> wartość)."""
+    _check_ref(ref)
+    rows = await s.execute(select(FieldTranslation).where(FieldTranslation.ref == ref))
+    return {r.locale: r.value for r in rows.scalars()}
+
+
+async def resolve_fields(s: AsyncSession, refs: list[str], locale: str) -> dict[str, str]:
+    """Wartości pól w jednym języku (brakujące pola pomijamy, UI zostaje przy oryginale)."""
+    refs = [r for r in dict.fromkeys(refs) if REF_RE.match(r)][:200]
+    if not refs:
+        return {}
+    rows = await s.execute(
+        select(FieldTranslation).where(
+            FieldTranslation.locale == locale, FieldTranslation.ref.in_(refs)
+        )
+    )
+    return {r.ref: r.value for r in rows.scalars()}
+
+
+async def set_field_value(s: AsyncSession, ref: str, locale: str, value: str) -> None:
+    _check_ref(ref)
+    await _get(s, locale)
+    if len(value) > FIELD_MAX:
+        raise DomainError(
+            "translations.too_long", f"Tekst może mieć do {FIELD_MAX} znaków.", status_code=422
+        )
+    row = await s.get(FieldTranslation, (ref, locale))
+    if not value.strip():
+        if row is not None:
+            await s.delete(row)
+    elif row is None:
+        s.add(FieldTranslation(ref=ref, locale=locale, value=value))
+    else:
+        row.value = value
+    await s.flush()
+
+
+async def language_name(s: AsyncSession, locale: str) -> str:
+    return (await _get(s, locale)).name

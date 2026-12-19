@@ -123,10 +123,10 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
     <Card title={t("agent.details")} icon={IdCard} collapseKey="agent.details" className="lg:col-span-2">
       <div className="flex gap-6">
         <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
-          <TextField label={t("agent.name")} value={s.name} onCommit={(name) => set({ name: name.trim() })} />
+          <TextField label={t("agent.name")} value={s.name} translateRef={`agent:${agent.id}:name`} onCommit={(name) => set({ name: name.trim() })} />
           <TextField label={t("agent.role")} value={s.role} placeholder={t("agent.role_placeholder")} onCommit={(role) => set({ role })} />
           <div className="sm:col-span-2">
-            <RichTextField label={t("agent.description")} value={s.description} minRows={2} onCommit={(description) => set({ description })} />
+            <RichTextField label={t("agent.description")} value={s.description} translateRef={`agent:${agent.id}:description`} minRows={2} onCommit={(description) => set({ description })} />
           </div>
           {/* wykonawca, model i wysiłek zawsze razem w jednej kolumnie */}
           <div className="flex min-w-0 flex-col gap-4">

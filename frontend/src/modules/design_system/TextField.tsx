@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
+import { FieldTranslations } from "./FieldTranslations";
 import { InfoTip } from "./InfoTip";
 import { useEffect, useId, useState } from "react";
 import { cn } from "@/shared/cn";
@@ -19,12 +20,15 @@ function TextFieldBase({
   placeholder,
   className,
   info,
+  translateRef,
 }: {
   label: string;
   value: string;
   onCommit: (next: string) => void;
   /** wyjaśnienie pola w ikonie (i) przy etykiecie */
   info?: string;
+  /** odnośnik pola dla wartości w innych językach (np. `agent:<id>:name`), pokazuje ikonę języków */
+  translateRef?: string;
   type?: "text" | "number" | "password";
   rows?: number;
   mono?: boolean;
@@ -55,6 +59,7 @@ function TextFieldBase({
           {label}
         </label>
         {info && <InfoTip text={info} label={label} />}
+        {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} />}
       </span>
       {rows > 1 ? (
         <textarea

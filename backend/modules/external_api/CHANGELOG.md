@@ -1,6 +1,7 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- Zadania asystenta napraw (`repair`, `repair_process`) rozstrzygane w aplikacji: `GET /v1/tasks/{id}` zwraca `modes` i `repair`, zmiany procesu dopisane do treści; `POST .../decision` przyjmuje `values.mode`.
 - Zadania manualne i podglądy z formularzem wypełniane w aplikacji: `GET /v1/tasks/{id}` zwraca `form` (pola, wartości wstępne,
   co wolno zmienić), `POST /v1/tasks/{id}/decision` przyjmuje `values` (tabela = numery wierszy). Formularz z polem „rekord”
   albo „obiekt” zostaje w XBPM (`inline: false`).

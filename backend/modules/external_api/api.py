@@ -33,7 +33,9 @@ MAX_TEXT = 20_000
 MAX_FILES = 10
 #: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (naprawy w XBPM); formularz tylko z polami, które
 #: aplikacja umie pokazać (``form_support``)
-INLINE_KINDS = frozenset({"approval", "question", "review", "manual"})
+INLINE_KINDS = frozenset({"approval", "question", "review", "manual", "repair", "repair_process"})
+#: formularz, którego aplikacja nie pokaże (rekord, obiekt, tabela w naprawie): zadanie zostaje w XBPM
+UNSUPPORTED: Any = object()
 #: pola formularza zadania, które aplikacja pokazuje i wypełnia (rekord i obiekt wymagają XBPM)
 FORM_INPUTS = frozenset(
     {"text", "textarea", "number", "amount", "date", "boolean", "choice", "multi", "table"}
@@ -422,29 +424,34 @@ def _form_field(f: Any, locked: bool) -> dict[str, Any]:
     return out
 
 
-def form_view(task: Any) -> dict[str, Any] | None:
-    """Formularz zadania manualnego albo podglądu dla aplikacji: pola, wartości wstępne i to, co wolno zmienić.
-    ``None``, gdy formularz ma pole, którego aplikacja nie obsłuży (rekord, obiekt): wtedy zadanie otwiera się w XBPM."""
-    if task.kind not in ("manual", "review") or not task.form:
+def form_view(task: Any) -> Any:
+    """Formularz zadania manualnego, podglądu albo naprawy dla aplikacji: pola, wartości wstępne i to, co wolno
+    zmienić. ``None``, gdy zadanie nie ma formularza, ``UNSUPPORTED``, gdy ma pole, którego aplikacja nie obsłuży
+    (rekord, obiekt, tabela w naprawie): wtedy zadanie otwiera się w XBPM."""
+    if task.kind not in ("manual", "review", "repair") or not task.form:
         return None
     try:
         form = forms.Form.model_validate(task.form)
     except Exception:
+        return UNSUPPORTED
+    if not form.all_fields():
         return None
     prefill = task.prefill or {}
     fields: list[dict[str, Any]] = []
     for f in form.all_fields():
         if f.type in ("spacer", "image", "object"):
             if f.type == "object":
-                return None
+                return UNSUPPORTED
             continue
         if f.type == "info":
             if f.value.strip():
                 fields.append(_form_field(f, True))
             continue
         if f.type not in FORM_INPUTS and f.type not in FORM_READONLY:
-            return None
-        if task.kind == "manual":
+            return UNSUPPORTED
+        if task.kind == "repair" and f.type == "table":
+            return UNSUPPORTED  # naprawa przyjmuje wiersze, nie ich numery
+        if task.kind in ("manual", "repair"):
             locked = f.type in FORM_READONLY
         else:
             locked = (
@@ -472,7 +479,22 @@ async def task_detail(
     if task.kind == "review" and form is None:
         extra = _review_markdown(task)
         body = f"{body}\n\n{extra}".strip()
-    inline = task.kind in INLINE_KINDS and (task.kind not in ("manual",) or form is not None)
+    inline = task.kind in INLINE_KINDS and form is not UNSUPPORTED
+    if form is UNSUPPORTED:
+        form = None
+    modes: list[str] | None = None
+    if task.kind == "repair_process":
+        meta = (task.prefill or {}).get("$repair") or {}
+        modes = [
+            m for m in meta.get("modes") or ["apply"] if m in ("run", "continue", "apply", "agent")
+        ]
+        changes = [c for c in meta.get("changes") or [] if isinstance(c, dict)]
+        if changes:
+            lines = [
+                f"**{_cell(c.get('title'))}**\n\n- było: {_cell(c.get('before')) or '(puste)'}\n- będzie: {_cell(c.get('after'))}"
+                for c in changes[:50]
+            ]
+            body = f"{body}\n\n**Proponowane zmiany**\n\n" + "\n\n".join(lines)
     decide = human.can_decide(task, p)
     return {
         "id": task.id,
@@ -486,6 +508,8 @@ async def task_detail(
         "can_decide": decide,
         "inline": inline,
         "form": form,
+        "modes": modes,
+        "repair": task.kind in ("repair", "repair_process"),
         "allow_reject": task.kind != "review" or task.allow_reject,
         "needs_reason": task.kind in ("approval", "review") and not task.final,
         "assistant": (task.assistant or {}).get("name") if task.assistant else None,
@@ -513,7 +537,7 @@ async def decide_task(
     ``commit`` budzi nasłuchiwaczy zadań, czyli silnik wznawia przebieg."""
     await _require(s, client, "tasks")
     task = await human.get(s, task_id, p)
-    if task.kind not in INLINE_KINDS or (task.kind == "manual" and form_view(task) is None):
+    if task.kind not in INLINE_KINDS or form_view(task) is UNSUPPORTED:
         raise DomainError(
             "ext.task_not_inline",
             "To zadanie wypełnia się w XBPM. Otwórz je w przeglądarce.",

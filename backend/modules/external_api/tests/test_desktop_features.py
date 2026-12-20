@@ -111,7 +111,16 @@ async def test_decide_approve_reject_and_answer(client, container):
     ok = await _task(container, run_id="r1")
     no = await _task(container, run_id="r2", step_id="no")
     ask = await _task(container, run_id="r3", step_id="ask", kind="question", title="Pytanie")
-    manual = await _task(container, run_id="r4", step_id="m", kind="manual", title="Formularz")
+    manual = await _task(
+        container,
+        run_id="r4",
+        step_id="m",
+        kind="manual",
+        title="Formularz",
+        form=forms.Form.model_validate(
+            {"sections": [{"fields": [{"key": "o", "label": "Rekordy", "type": "object"}]}]}
+        ),
+    )
     tokens = await login(client, scope=ALL)
     h = bearer(tokens)
     post = lambda tid, **b: client.post(f"/api/ext/v1/tasks/{tid}/decision", json=b, headers=h)  # noqa: E731
@@ -286,3 +295,44 @@ async def test_task_stream_reports_the_set_of_open_tasks(client, container, monk
     names = [ln.split(":", 1)[1].strip() for ln in r.text.splitlines() if ln.startswith("event:")]
     assert names[:2] == ["ready", "tasks"] and names[-1] == "timeout"
     assert first in r.text
+
+
+async def test_repair_tasks_are_decided_in_the_app(client, container, monkeypatch):
+    monkeypatch.setattr("modules.human.service.VALIDATORS", {})  # sprawy naprawy z testu nie ma
+    monkeypatch.setattr(
+        container, "task_listeners", []
+    )  # sprawa naprawy z testu nie istnieje, silnik jej nie wznowi
+    await enable(client, **{"external_api.desktop.tasks": True})
+    plain = await _task(
+        container,
+        kind="repair",
+        title="Wznów proces",
+        form=forms.Form.model_validate({"sections": []}),
+        prefill={"$repair": {"case": "c", "kind": "step"}},
+        run_id="r1",
+    )
+    proc = await _task(
+        container,
+        kind="repair_process",
+        title="Zmień proces",
+        form=forms.Form.model_validate({"sections": []}),
+        prefill={
+            "$repair": {
+                "modes": ["run", "apply", "zle"],
+                "changes": [{"title": "Krok A", "before": "x", "after": "y"}],
+            }
+        },
+        run_id="r2",
+        step_id="b",
+    )
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    d = (await client.get(f"/api/ext/v1/tasks/{plain}", headers=h)).json()
+    assert d["inline"] and d["form"] is None and d["repair"] and d["can_decide"]
+    p = (await client.get(f"/api/ext/v1/tasks/{proc}", headers=h)).json()
+    assert p["modes"] == ["run", "apply"] and "Krok A" in p["body"] and "będzie: y" in p["body"]
+    post = lambda tid, **b: client.post(f"/api/ext/v1/tasks/{tid}/decision", json=b, headers=h)  # noqa: E731
+    assert (await post(plain, decision="reject", text="Nie warto")).status_code == 200
+    assert (await post(proc, decision="approve")).status_code == 422  # trzeba wybrać sposób
+    r = await post(proc, decision="approve", values={"mode": "apply"})
+    assert r.status_code == 200, r.text

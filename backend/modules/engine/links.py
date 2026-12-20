@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import NotFound
@@ -21,6 +21,8 @@ from modules.processes import Process, ProcessSpec
 
 TOOL = "record_runs"
 MAX_ITEMS = 50
+PAGE_SIZE = 10
+MAX_PAGE = 100
 ROLES = ("input", "attached", "created", "updated")
 ROLE_TEXT = {
     "input": "rekord był parametrem procesu",
@@ -70,6 +72,40 @@ async def link(
     return row
 
 
+def _scope(object_id: str, record_id: str, viewer: Principal | None) -> Select[Any]:
+    """Powiązania rekordu z przebiegami. Z ``viewer`` tylko przebiegi własne i procesów, które ta osoba widzi."""
+    stmt = (
+        select(RunRecord, ProcessRun)
+        .join(ProcessRun, ProcessRun.id == RunRecord.run_id)
+        .where(RunRecord.object_id == object_id, RunRecord.record_id == record_id)
+    )
+    if viewer is not None and (visible := access.visible_clause(Process, viewer)) is not None:
+        stmt = stmt.outerjoin(Process, Process.id == ProcessRun.process_id).where(
+            or_(ProcessRun.owner_id == viewer.user_id, and_(Process.id.is_not(None), visible))
+        )
+    return stmt
+
+
+def _item(link_row: RunRecord, run: ProcessRun, *, snapshot: bool) -> dict[str, Any]:
+    step = ProcessSpec.model_validate(run.spec).step(run.current_step or "")
+    item = {
+        "id": link_row.id,
+        "run_id": run.id,
+        "process_id": run.process_id,
+        "process": run.name,
+        "status": run.status,
+        "current_step": step.title if step else None,
+        "summary": run.summary,
+        "error": run.error,
+        "role": link_row.role,
+        "linked_at": link_row.created_at.isoformat(),
+        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+    }
+    if snapshot:
+        item["snapshot"] = link_row.snapshot
+    return item
+
+
 async def for_record(
     s: AsyncSession,
     object_id: str,
@@ -80,39 +116,87 @@ async def for_record(
 ) -> list[dict[str, Any]]:
     """Procesy powiązane z rekordem, najnowsze pierwsze. Stan przebiegu jest bieżący, ``snapshot`` z chwili powiązania.
     Z ``viewer`` tylko przebiegi własne i procesów, które ta osoba widzi (jak lista przebiegów)."""
-    stmt = (
-        select(RunRecord, ProcessRun)
-        .join(ProcessRun, ProcessRun.id == RunRecord.run_id)
-        .where(RunRecord.object_id == object_id, RunRecord.record_id == record_id)
-    )
-    if viewer is not None and (visible := access.visible_clause(Process, viewer)) is not None:
-        stmt = stmt.outerjoin(Process, Process.id == ProcessRun.process_id).where(
-            or_(ProcessRun.owner_id == viewer.user_id, and_(Process.id.is_not(None), visible))
-        )
+    stmt = _scope(object_id, record_id, viewer)
     rows = (
         await s.execute(
             stmt.order_by(RunRecord.created_at.desc()).limit(max(1, min(limit, MAX_ITEMS)))
         )
     ).all()
-    out: list[dict[str, Any]] = []
-    for link_row, run in rows:
-        step = ProcessSpec.model_validate(run.spec).step(run.current_step or "")
-        out.append(
-            {
-                "run_id": run.id,
-                "process_id": run.process_id,
-                "process": run.name,
-                "status": run.status,
-                "current_step": step.title if step else None,
-                "summary": run.summary,
-                "error": run.error,
-                "role": link_row.role,
-                "linked_at": link_row.created_at.isoformat(),
-                "finished_at": run.finished_at.isoformat() if run.finished_at else None,
-                "snapshot": link_row.snapshot,
-            }
+    return [_item(link_row, run, snapshot=True) for link_row, run in rows]
+
+
+async def page_for_record(
+    s: AsyncSession,
+    object_id: str,
+    record_id: str,
+    *,
+    limit: int = PAGE_SIZE,
+    offset: int = 0,
+    process_id: str | None = None,
+    viewer: Principal | None = None,
+) -> dict[str, Any]:
+    """Strona powiązań rekordu (najnowsze pierwsze) bez migawek, opcjonalnie tylko jednego procesu. Migawkę czyta ``snapshot_of``."""
+    stmt = _scope(object_id, record_id, viewer)
+    if process_id:
+        stmt = stmt.where(ProcessRun.process_id == process_id)
+    total = await s.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+    rows = (
+        await s.execute(
+            stmt.order_by(RunRecord.created_at.desc())
+            .limit(max(1, min(limit, MAX_PAGE)))
+            .offset(max(0, offset))
         )
-    return out
+    ).all()
+    return {
+        "items": [_item(link_row, run, snapshot=False) for link_row, run in rows],
+        "total": total,
+    }
+
+
+async def summary_for_record(
+    s: AsyncSession, object_id: str, record_id: str, *, viewer: Principal | None = None
+) -> list[dict[str, Any]]:
+    """Powiązania rekordu zebrane per proces: liczba przebiegów, rozkład stanów i ostatni przebieg. Bez ładowania migawek."""
+    sub = _scope(object_id, record_id, viewer).with_only_columns(
+        RunRecord.id,
+        RunRecord.created_at,
+        ProcessRun.process_id,
+        ProcessRun.name,
+        ProcessRun.status,
+    )
+    rows = (await s.execute(sub.order_by(RunRecord.created_at.desc()))).all()
+    groups: dict[str, dict[str, Any]] = {}
+    for _id, created, process_id, name, status in rows:
+        g = groups.setdefault(
+            process_id or "",
+            {
+                "process_id": process_id,
+                "process": name,
+                "total": 0,
+                "statuses": {},
+                "last_at": created.isoformat(),
+                "last_status": status,
+            },
+        )
+        g["total"] += 1
+        g["statuses"][status] = g["statuses"].get(status, 0) + 1
+    return list(groups.values())
+
+
+async def snapshot_of(
+    s: AsyncSession,
+    link_id: str,
+    object_id: str,
+    record_id: str,
+    *,
+    viewer: Principal | None = None,
+) -> dict[str, Any]:
+    """Migawka rekordu z chwili jednego powiązania (ładowana dopiero na żądanie). Obowiązuje ta sama widoczność co lista."""
+    stmt = _scope(object_id, record_id, viewer).where(RunRecord.id == link_id)
+    row = (await s.execute(stmt)).first()
+    if row is None:
+        raise NotFound("powiązanie z rekordem", link_id)
+    return dict(row[0].snapshot)
 
 
 STATUS_TEXT = {

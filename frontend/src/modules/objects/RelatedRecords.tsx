@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Listy powiązane pod rekordem: rekordy podrzędne w wybranych kolumnach, z zaznaczaniem i uruchamianiem procesów. */
-import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, LinkButton } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
@@ -78,7 +78,6 @@ function RelatedCard({ objectId, recordId, list }: { objectId: string; recordId:
 }
 
 export function RelatedRecords({ objectId, recordId }: { objectId: string; recordId: string }) {
-  const t = useT();
   const [lists, setLists] = useState<RelatedListDef[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -93,10 +92,6 @@ export function RelatedRecords({ objectId, recordId }: { objectId: string; recor
       {lists.map((list) => (
         <RelatedCard key={list.id} objectId={objectId} recordId={recordId} list={list} />
       ))}
-      <LinkButton to={`/config/objects/${objectId}/related/new`} state={{ from: recordPath(objectId, recordId) }} variant="ghost">
-        <Plus size={14} aria-hidden />
-        {t("obj.related.new")}
-      </LinkButton>
     </div>
   );
 }

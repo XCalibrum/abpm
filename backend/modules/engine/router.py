@@ -63,12 +63,39 @@ class SuggestFormIn(BaseModel):
 async def runs_by_record(
     object_id: str,
     record_id: str,
-    limit: int = 50,
+    limit: int = links.PAGE_SIZE,
+    offset: int = 0,
+    process_id: str | None = None,
     p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Lista powiązana rekordu: procesy uruchomione z jego kontekstem (stan przebiegu i migawka rekordu z chwili startu)."""
-    return {"items": await links.for_record(s, object_id, record_id, limit=limit, viewer=p)}
+    """Strona procesów uruchomionych z kontekstem rekordu (stan przebiegu, bez migawki), opcjonalnie jednego procesu."""
+    return await links.page_for_record(
+        s, object_id, record_id, limit=limit, offset=offset, process_id=process_id, viewer=p
+    )
+
+
+@router.get("/by-record/summary")
+async def runs_by_record_summary(
+    object_id: str,
+    record_id: str,
+    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Procesy rekordu zebrane per proces: liczba przebiegów, rozkład stanów, ostatni przebieg."""
+    return {"items": await links.summary_for_record(s, object_id, record_id, viewer=p)}
+
+
+@router.get("/by-record/{link_id}/snapshot")
+async def run_record_snapshot(
+    link_id: str,
+    object_id: str,
+    record_id: str,
+    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Stan rekordu z chwili powiązania z przebiegiem, ładowany dopiero na żądanie."""
+    return {"snapshot": await links.snapshot_of(s, link_id, object_id, record_id, viewer=p)}
 
 
 @router.get("/step-samples")

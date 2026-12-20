@@ -2390,6 +2390,7 @@ export const EN: Record<string, string> = {
   "record.run": "Run process",
   "record.runs": "Processes with this record",
   "record.runs.snapshot": "Record state at start",
+  "record.runs.last": "latest {time}",
   "record.runs.role.input": "parameter",
   "record.runs.role.attached": "attached",
   "record.runs.role.created": "created by process",

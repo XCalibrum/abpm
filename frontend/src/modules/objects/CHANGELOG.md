@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.19.0 — 2026-12-20
+- „Procesy z tym rekordem” tylko w widoku zaawansowanym, zwijana sekcja bez ładowania do rozwinięcia: zbiorczo per proces, przebiegi procesu stronami, stan rekordu przy starcie po kliknięciu. Z widoku rekordu zniknął przycisk „Dodaj listę powiązaną” (listy dodaje się w edytorze obiektu).
+
 ## 0.18.0 — 2026-12-17
 - Szybkie akcje (A34 `quick_actions`): karta „Szybkie akcje” w edytorze obiektu (kolejność strzałkami, uwagi przy akcji), podwidok akcji (etykieta, opis, ikona, proces w oknie wyboru, dane wejściowe z pól rekordu, stałe albo „Ten rekord”, reguła widoczności), menu z ikoną błyskawicy na widoku rekordu.
 

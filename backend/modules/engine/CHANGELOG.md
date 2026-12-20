@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.49.0 — 2026-12-20
+- Procesy rekordu stronami i bez migawek: `GET /api/process-runs/by-record` zwraca `{items, total}` (`limit`, `offset`, `process_id`), `/by-record/summary` zbiera przebiegi per proces, `/by-record/{id}/snapshot` czyta stan rekordu przy starcie na żądanie. `links.for_record` (narzędzie MCP) bez zmian.
+
 ## 0.48.0 — 2026-12-19
 - Przebieg z aplikacji (`app`), gdy proces ma kanał z „Pokaż wynik od razu”: krok agenta tuż przed końcem dostaje prośbę o sam wynik, bez podsumowania (wynik trafia wprost do aplikacji, na pulpicie wklejany).
 

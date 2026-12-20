@@ -2442,6 +2442,7 @@ const PL: Record<string, string> = {
   "record.run": "Uruchom proces",
   "record.runs": "Procesy z tym rekordem",
   "record.runs.snapshot": "Stan rekordu przy starcie",
+  "record.runs.last": "ostatni {time}",
   "record.runs.role.input": "parametr",
   "record.runs.role.attached": "dołączony",
   "record.runs.role.created": "założony przez proces",

@@ -97,10 +97,10 @@ async def test_record_lists_its_runs_with_snapshot(client, container, agent_repl
     # rekord zmienia się po starcie: migawka zachowuje stan z chwili startu
     await client.put(f"/api/objects/{oid}/records/{rid}", json={"data": {"nazwa": "Acme 2"}})
 
-    items = (
-        await client.get("/api/process-runs/by-record", params={"object_id": oid, "record_id": rid})
-    ).json()["items"]
-    assert len(items) == 1
+    where = {"object_id": oid, "record_id": rid}
+    page = (await client.get("/api/process-runs/by-record", params=where)).json()
+    items = page["items"]
+    assert len(items) == 1 and page["total"] == 1
     got = items[0]
     assert (got["run_id"], got["process"], got["role"], got["status"]) == (
         run["id"],
@@ -108,8 +108,28 @@ async def test_record_lists_its_runs_with_snapshot(client, container, agent_repl
         "attached",
         "succeeded",
     )
-    assert got["snapshot"] == {"Nazwa": "Acme", "PESEL": "[POUFNE]"}
-    text = links.format_items(items)
+    # lista nie niesie migawki, ta ładuje się osobno na żądanie
+    assert "snapshot" not in got
+    snap = await client.get(f"/api/process-runs/by-record/{got['id']}/snapshot", params=where)
+    assert snap.json()["snapshot"] == {"Nazwa": "Acme", "PESEL": "[POUFNE]"}
+    assert (
+        await client.get("/api/process-runs/by-record/brak/snapshot", params=where)
+    ).status_code == 404
+    summary = (await client.get("/api/process-runs/by-record/summary", params=where)).json()[
+        "items"
+    ]
+    assert [(g["process"], g["total"], g["statuses"]) for g in summary] == [
+        ("Dowolny", 1, {"succeeded": 1})
+    ]
+    by_process = await client.get(
+        "/api/process-runs/by-record", params={**where, "process_id": "inny"}
+    )
+    assert by_process.json() == {"items": [], "total": 0}
+    paged = await client.get(
+        "/api/process-runs/by-record", params={**where, "limit": 1, "offset": 1}
+    )
+    assert paged.json()["items"] == [] and paged.json()["total"] == 1
+    text = links.format_items([{**got, "snapshot": snap.json()["snapshot"]}])
     assert "Dowolny" in text and "zakończony powodzeniem" in text and "Nazwa: Acme" in text
     assert "00000000000" not in text
     other = await client.get(

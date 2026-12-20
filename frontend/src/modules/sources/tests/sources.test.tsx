@@ -97,6 +97,7 @@ describe("wiedza z linków", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
     await user.click(await screen.findByRole("radio", { name: "Serwer MCP" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Serwer MCP" }));
     await user.click(await screen.findByRole("radio", { name: "Atlas" }));
     await user.click(screen.getByRole("switch", { name: "get_page" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

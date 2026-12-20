@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceField, InputField, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceList, InputField, PickerDialog, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
 import { OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
 
 type Change = (patch: Partial<KnowledgeConfig>) => void;
+
+const MCP_SOURCE: PickerSource<McpServerInfo> = { path: "/mcp/servers", toItem: (s) => ({ id: s.id, label: s.name }) };
 
 const toggled = (list: string[], key: string, on: boolean) => (on ? [...list.filter((x) => x !== key), key] : list.filter((x) => x !== key));
 
@@ -20,6 +22,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
   const [mode, setMode] = useState<"credential" | "mcp">(config.mcp_server_id ? "mcp" : "credential");
   const [servers, setServers] = useState<McpServerInfo[] | null>(null);
   const [error, setError] = useState("");
+  const [picking, setPicking] = useState(false);
   useEffect(() => {
     if (config.mcp_server_id) setMode("mcp");
   }, [config.mcp_server_id]);
@@ -54,12 +57,29 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
           {error && <p className="text-sm text-danger">{error}</p>}
           {servers?.length === 0 && <p className="text-sm text-muted">{t("src.mcp.none")}</p>}
           {servers && servers.length > 0 && (
-            <ChoiceField
-              label={t("src.mcp.server")}
-              value={config.mcp_server_id || null}
-              choices={servers.map((s) => ({ value: s.id, label: s.name }))}
-              onChange={(mcp_server_id) => onChange({ mcp_server_id, mcp_tools: [], recipe: null })}
-            />
+            <div className="space-y-1">
+              <p className="text-sm font-medium">{t("src.mcp.server")}</p>
+              <Button aria-label={`${t("choice.choose")}: ${t("src.mcp.server")}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
+                <span className="min-w-0 whitespace-normal break-words">{server?.name ?? t("src.mcp.pick")}</span>
+              </Button>
+              <PickerDialog
+                open={picking}
+                onOpenChange={setPicking}
+                title={t("src.mcp.server")}
+                source={MCP_SOURCE}
+                render={(rows) => (
+                  <ChoiceList
+                    label={t("src.mcp.server")}
+                    value={config.mcp_server_id}
+                    choices={rows.map((s) => ({ value: s.id, label: s.name }))}
+                    onChange={(mcp_server_id) => {
+                      if (mcp_server_id !== config.mcp_server_id) onChange({ mcp_server_id, mcp_tools: [], recipe: null });
+                      setPicking(false);
+                    }}
+                  />
+                )}
+              />
+            </div>
           )}
           {server && (
             <Card title={t("src.mcp.tools")} info={t("src.mcp.tools_info")} collapseKey="src.mcp_tools" summary={config.mcp_tools.join(", ")}>

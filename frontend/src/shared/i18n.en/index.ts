@@ -2259,7 +2259,6 @@ export const EN: Record<string, string> = {
   "pages.retry_title": "Retry the send?",
   "pages.retry_confirm": "The process will run once more with the same order data.",
   "results.status": "Status",
-  "nav.results_unread": "New results: {count}",
   "publish.object": "Record object",
   "publish.key": "Record key field",
   "publish.subject": "Key value",

@@ -2311,7 +2311,6 @@ const PL: Record<string, string> = {
   "pages.retry_title": "Ponowić wysyłkę?",
   "pages.retry_confirm": "Proces uruchomi się jeszcze raz z tymi samymi danymi zamówienia.",
   "results.status": "Status",
-  "nav.results_unread": "Nowe wyniki: {count}",
   "publish.object": "Obiekt rekordu",
   "publish.key": "Pole klucza rekordu",
   "publish.subject": "Wartość klucza",

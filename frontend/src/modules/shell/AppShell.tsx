@@ -32,15 +32,14 @@ function readCollapsed(): boolean {
 const TASKS_POLL_MS = 5000;
 
 /** Liczba otwartych zadań (znacznik przy „Zadania”): odświeżana cyklicznie i po każdej zmianie ekranu. */
-function useOpenTasks(refreshKey: string): { open: number; unread: number } {
-  const [count, setCount] = useState({ open: 0, unread: 0 });
+function useOpenTasks(refreshKey: string): number {
+  const [count, setCount] = useState(0);
   useEffect(() => {
     let stop = false;
     const load = () =>
-      Promise.all([
-        api<{ items: unknown[] }>("/tasks").then((r) => r.items.length, () => 0),
-        api<{ unread?: number }>("/results?unread=true&limit=1").then((r) => r.unread ?? 0, () => 0),
-      ]).then(([open, unread]) => !stop && setCount({ open, unread }));
+      api<{ items: unknown[] }>("/tasks")
+        .then((r) => r.items.length, () => 0)
+        .then((open) => !stop && setCount(open));
     void load();
     const timer = setInterval(() => void load(), TASKS_POLL_MS);
     return () => {
@@ -74,7 +73,7 @@ export function AppShell() {
   const burgerRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
-  const { open: openTasks, unread: unreadResults } = useOpenTasks(pathname);
+  const openTasks = useOpenTasks(pathname);
 
   const closeDrawer = (restoreFocus = false) => {
     setDrawer(false);
@@ -171,12 +170,6 @@ export function AppShell() {
                         >
                           <Icon size={16} aria-hidden className="shrink-0" />
                           <span className={cn(narrow && "sr-only")}>{t(itemLabel)}</span>
-                          {to === "/tasks" && unreadResults > 0 && (
-                            <span title={t("nav.results_unread", { count: unreadResults })} className={cn("ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-white", narrow && "absolute bottom-0.5 right-0.5 ml-0")}>
-                              <span className="sr-only">{t("nav.results_unread", { count: unreadResults })}</span>
-                              <span aria-hidden>{unreadResults > 99 ? "99+" : unreadResults}</span>
-                            </span>
-                          )}
                           {to === "/tasks" && openTasks > 0 && (
                             <span title={t("nav.tasks_open", { count: openTasks })} className={cn("ml-auto rounded-full bg-accent/15 px-1.5 text-[10px] font-semibold leading-4 text-accent", narrow && "absolute right-0.5 top-0.5 ml-0")}>
                               <span className="sr-only">{t("nav.tasks_open", { count: openTasks })}</span>

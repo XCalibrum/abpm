@@ -120,7 +120,7 @@ def activity_tools(
                 for x in data["languages"]
             ],
             "edited_texts": {code: len(v) for code, v in data["overrides"].items()},
-            "admin_view": "/settings",
+            "admin_view": "/settings?tab=languages",
         }
 
     return {
@@ -129,7 +129,8 @@ def activity_tools(
             description=(
                 "Języki interfejsu (tylko odczyt): lista języków z oznaczeniem dwóch głównych, między którymi "
                 "użytkownicy się przełączają, i liczba tekstów poprawionych w aplikacji w każdym języku. "
-                "Języki i teksty edytuje administrator w Ustawieniach, zakładka System, karta Języki i teksty. "
+                "Języki i teksty edytuje administrator w Ustawieniach, zakładka Języki (/settings?tab=languages): "
+                "dodaje język, usuwa każdy poza polskim i angielskim, a teksty wpisuje obok języka wzorcowego. "
                 "Z field_ref (np. agent:<id>:name, process:<id>:description, service:<id>:name, "
                 "process:<id>:in:f:<klucz pola>:label dla parametrów procesu, "
                 "process:<id>:step:<krok>:f:<klucz pola>:label dla formularza kroku, "

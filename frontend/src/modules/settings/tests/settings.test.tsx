@@ -158,7 +158,7 @@ describe("Ustawienia", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
     const tabs = await screen.findByRole("tablist", { name: "Ustawienia" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["CLI", "Procesy / Przebiegi", "Logowanie", "Poczta", "System"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["CLI", "Procesy / Przebiegi", "Logowanie", "Poczta", "Języki", "System"]);
     expect(screen.getByRole("tab", { name: "CLI" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("radio", { name: "Copilot" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cursor" }));

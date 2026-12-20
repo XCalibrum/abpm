@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Globe, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -23,7 +23,7 @@ import { DomainLoginCard } from "./DomainLoginCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { LogoCard } from "./LogoCard";
-import { LanguagesCard } from "./LanguagesCard";
+import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 
@@ -72,8 +72,8 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "cli" | "processes" | "login" | "mail" | "system";
-const TABS: Tab[] = ["cli", "processes", "login", "mail", "system"];
+type Tab = "cli" | "processes" | "login" | "mail" | "languages" | "system";
+const TABS: Tab[] = ["cli", "processes", "login", "mail", "languages", "system"];
 type CliTab = "claude" | "copilot" | "cursor" | "openai";
 const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor", "openai"];
 
@@ -102,7 +102,7 @@ export function SettingsPage() {
   const legacy = CLI_TABS.find((c) => c === params.get("tab"));
   const requested = legacy ? "cli" : params.get("tab") === "general" ? "system" : params.get("tab");
   const cliTab: CliTab = legacy ?? CLI_TABS.find((c) => c === params.get("cli")) ?? "claude";
-  const gated: Partial<Record<Tab, boolean>> = { login: manageUsers, mail: manageUsers };
+  const gated: Partial<Record<Tab, boolean>> = { login: manageUsers, mail: manageUsers, languages: can("settings.manage") };
   const tab: Tab = TABS.includes(requested as Tab) && gated[requested as Tab] !== false ? (requested as Tab) : "cli";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const tabs: TabItem<Tab>[] = [
@@ -114,6 +114,7 @@ export function SettingsPage() {
           { value: "mail" as const, label: t("settings.tab.mail"), icon: Mail },
         ]
       : []),
+    ...(can("settings.manage") ? [{ value: "languages" as const, label: t("langs.tab"), icon: Languages }] : []),
     { value: "system", label: t("settings.system"), icon: Server },
   ];
 
@@ -122,6 +123,7 @@ export function SettingsPage() {
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
 
   if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
+  if (tab === "languages" && params.get("lang") === "new") return <AddLanguagePage />;
 
   return (
     <Page title={t("nav.settings")}>
@@ -161,6 +163,8 @@ export function SettingsPage() {
       )}
 
       {tab === "mail" && <MailCard />}
+
+      {tab === "languages" && <LanguagesTab />}
 
       {tab === "cli" && (
         <>
@@ -221,7 +225,6 @@ export function SettingsPage() {
             <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
-          {can("settings.manage") && <LanguagesCard />}
           <AutostartCard />
           <AboutCard>
             <AdvancedOnly>

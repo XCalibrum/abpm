@@ -47,12 +47,25 @@ async def test_main_languages_and_delete_rules(client):
     r = await client.put("/api/translations/main", json={"first": "pl", "second": "de"})
     out = r.json()
     assert {x["code"]: x["slot"] for x in out["languages"]} == {"pl": 1, "de": 2, "en": None}
-    assert (await client.delete("/api/translations/languages/de")).status_code == 409  # główny
     assert (await client.delete("/api/translations/languages/pl")).status_code == 409  # wbudowany
-    await client.put("/api/translations/main", json={"first": "pl", "second": "en"})
+    await client.put("/api/translations/fields/de?ref=agent:a1:name", json={"value": "Assistent"})
+    # główny język dodany przez administratora też da się usunąć, miejsce zajmuje angielski
     assert (await client.delete("/api/translations/languages/de")).status_code == 204
     data = (await client.get("/api/translations")).json()
-    assert [x["code"] for x in data["languages"]] == ["pl", "en"] and data["overrides"] == {}
+    assert [(x["code"], x["slot"]) for x in data["languages"]] == [("pl", 1), ("en", 2)]
+    assert data["overrides"] == {}
+    assert (await client.get("/api/translations/fields?ref=agent:a1:name")).json() == {}
+    assert (await client.delete("/api/translations/languages/de")).status_code == 404
+
+
+async def test_delete_language_in_both_main_slots(client):
+    await client.post("/api/translations/languages", json={"code": "de", "name": "Deutsch"})
+    await client.post("/api/translations/languages", json={"code": "it", "name": "Italiano"})
+    await client.put("/api/translations/main", json={"first": "de", "second": "it"})
+    assert (await client.delete("/api/translations/languages/de")).status_code == 204
+    assert (await client.delete("/api/translations/languages/it")).status_code == 204
+    data = (await client.get("/api/translations")).json()
+    assert sorted((x["code"], x["slot"]) for x in data["languages"]) == [("en", 2), ("pl", 1)]
 
 
 async def test_field_values_save_resolve_and_clear(client):

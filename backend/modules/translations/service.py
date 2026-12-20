@@ -73,6 +73,11 @@ async def add_language(s: AsyncSession, code: str, name: str) -> dict[str, Any]:
 
 
 async def delete_language(s: AsyncSession, code: str) -> None:
+    """Usuwa język dodany przez administratora razem z jego tekstami i wartościami pól.
+
+    Język główny oddaje swoje miejsce wbudowanemu językowi, który nie jest teraz główny.
+    """
+    rows = await _ensure_builtin(s)
     row = await _get(s, code)
     if row.builtin:
         raise DomainError(
@@ -81,12 +86,10 @@ async def delete_language(s: AsyncSession, code: str) -> None:
             status_code=409,
         )
     if row.slot:
-        raise DomainError(
-            "translations.main_language",
-            "To jest język główny. Najpierw wybierz inny.",
-            status_code=409,
-        )
+        spare = next(r for c in BUILTIN for r in rows if r.code == c and not r.slot)
+        spare.slot, row.slot = row.slot, None
     await s.execute(delete(UiTranslation).where(UiTranslation.locale == code))
+    await s.execute(delete(FieldTranslation).where(FieldTranslation.locale == code))
     await s.delete(row)
     await s.flush()
 

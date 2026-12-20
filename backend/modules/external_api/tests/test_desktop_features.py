@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from modules import files, human
+from modules import files, forms, human
 from modules.audit.models import AuditLog
 from modules.external_api.tests.helpers import bearer, enable, login, process
 from modules.identity import resolve_principal
@@ -192,3 +192,97 @@ async def test_upload_rejects_empty_and_too_big(client):
         "/api/ext/v1/files", files={"file": ("b.bin", big, "application/octet-stream")}, headers=h
     )
     assert r.status_code == 422
+
+
+FORM = {
+    "sections": [
+        {
+            "fields": [
+                {"key": "info", "label": "Opis", "type": "info", "value": "Uzupełnij **dane**"},
+                {"key": "kwota", "label": "Kwota", "type": "number", "required": True},
+                {"key": "uwagi", "label": "Uwagi", "type": "textarea", "required": False},
+                {
+                    "key": "dzial",
+                    "label": "Dział",
+                    "type": "choice",
+                    "options": [{"key": "it", "label": "IT"}, {"key": "hr", "label": "Kadry"}],
+                },
+                {
+                    "key": "poz",
+                    "label": "Pozycje",
+                    "type": "table",
+                    "select": "many",
+                    "columns": [{"key": "nazwa", "label": "Nazwa"}],
+                },
+            ]
+        }
+    ]
+}
+
+
+async def test_manual_task_form_is_filled_in_the_app(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    tid = await _task(
+        container,
+        kind="manual",
+        title="Wypełnij",
+        form=forms.Form.model_validate(FORM),
+        prefill={"poz": [{"nazwa": "A"}, {"nazwa": "B"}], "kwota": 5},
+    )
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    d = (await client.get(f"/api/ext/v1/tasks/{tid}", headers=h)).json()
+    assert d["inline"] and d["form"]["values"]["kwota"] == 5
+    kinds = {f["key"]: f["type"] for f in d["form"]["fields"]}
+    assert kinds == {
+        "info": "info",
+        "kwota": "number",
+        "uwagi": "textarea",
+        "dzial": "choice",
+        "poz": "table",
+    }
+    bad = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"values": {"kwota": 7}}, headers=h
+    )
+    assert bad.status_code == 422  # dział jest wymagany
+    ok = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision",
+        json={"values": {"kwota": 7, "dzial": "it", "poz": [1]}},
+        headers=h,
+    )
+    assert ok.status_code == 200, ok.text
+    async with container.db.sessionmaker() as s:
+        row = await s.get(human.HumanTask, tid)
+        assert row.response["values"]["poz"] == [{"nazwa": "B"}]
+        assert row.response["values"]["kwota"] == 7
+
+
+async def test_form_with_object_field_stays_in_xbpm(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    form = {"sections": [{"fields": [{"key": "o", "label": "Rekordy", "type": "object"}]}]}
+    tid = await _task(
+        container, kind="manual", title="Obiekt", form=forms.Form.model_validate(form)
+    )
+    tokens = await login(client, scope=ALL)
+    d = (await client.get(f"/api/ext/v1/tasks/{tid}", headers=bearer(tokens))).json()
+    assert d["inline"] is False and d["form"] is None
+    r = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"values": {}}, headers=bearer(tokens)
+    )
+    assert r.status_code == 409
+
+
+async def test_task_stream_reports_the_set_of_open_tasks(client, container, monkeypatch):
+    """Strumień zaczyna od ``ready`` i aktualnego zbioru zadań, kończy się ``timeout`` (tu skrócony)."""
+    from modules.external_api import router as ext_router
+
+    monkeypatch.setattr(ext_router, "TASK_POLL", 0.05)
+    monkeypatch.setattr(ext_router, "SSE_SECONDS", 0.3)
+    await enable(client, **{"external_api.desktop.tasks": True})
+    first = await _task(container, run_id="r1")
+    tokens = await login(client, scope=ALL)
+    r = await client.get("/api/ext/v1/tasks/events", headers=bearer(tokens))
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    names = [ln.split(":", 1)[1].strip() for ln in r.text.splitlines() if ln.startswith("event:")]
+    assert names[:2] == ["ready", "tasks"] and names[-1] == "timeout"
+    assert first in r.text

@@ -31,8 +31,14 @@ FILLABLE = frozenset(
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 MAX_TEXT = 20_000
 MAX_FILES = 10
-#: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (reszta: formularz albo naprawa, w XBPM)
-INLINE_KINDS = frozenset({"approval", "question", "review"})
+#: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (naprawy w XBPM); formularz tylko z polami, które
+#: aplikacja umie pokazać (``form_support``)
+INLINE_KINDS = frozenset({"approval", "question", "review", "manual"})
+#: pola formularza zadania, które aplikacja pokazuje i wypełnia (rekord i obiekt wymagają XBPM)
+FORM_INPUTS = frozenset(
+    {"text", "textarea", "number", "amount", "date", "boolean", "choice", "multi", "table"}
+)
+FORM_READONLY = frozenset({"status", "data", "json"})
 
 #: globalny przełącznik integracji kanału (Ustawienia, zakładka „Integracje”): wyłączona integracja
 #: chowa procesy tego kanału przed aplikacją (lista pusta, start 404)
@@ -389,6 +395,72 @@ def _review_markdown(task: Any) -> str:
     return "\n\n".join(parts)
 
 
+def _form_field(f: Any, locked: bool) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "key": f.key,
+        "label": f.label or f.key,
+        "type": f.type,
+        "required": f.required,
+        "help": f.help,
+        "editable": not locked,
+    }
+    if f.options:
+        out["options"] = [{"key": o.key, "label": o.label or o.key} for o in f.options]
+    if f.type in ("number", "amount"):
+        out.update(min=f.min, max=f.max, step_by=f.step_by, unit=f.unit)
+    if f.type == "date":
+        out.update(date_format=f.date_format, min_date=f.min_date, max_date=f.max_date)
+    if f.type in ("text", "textarea"):
+        out["max_length"] = f.max_length
+    if f.type == "table":
+        out.update(
+            columns=[{"key": c.key, "label": c.label} for c in f.columns],
+            select=f.select,
+        )
+    if f.type == "info":
+        out["text"] = _own_links(f.value)
+    return out
+
+
+def form_view(task: Any) -> dict[str, Any] | None:
+    """Formularz zadania manualnego albo podglądu dla aplikacji: pola, wartości wstępne i to, co wolno zmienić.
+    ``None``, gdy formularz ma pole, którego aplikacja nie obsłuży (rekord, obiekt): wtedy zadanie otwiera się w XBPM."""
+    if task.kind not in ("manual", "review") or not task.form:
+        return None
+    try:
+        form = forms.Form.model_validate(task.form)
+    except Exception:
+        return None
+    prefill = task.prefill or {}
+    fields: list[dict[str, Any]] = []
+    for f in form.all_fields():
+        if f.type in ("spacer", "image", "object"):
+            if f.type == "object":
+                return None
+            continue
+        if f.type == "info":
+            if f.value.strip():
+                fields.append(_form_field(f, True))
+            continue
+        if f.type not in FORM_INPUTS and f.type not in FORM_READONLY:
+            return None
+        if task.kind == "manual":
+            locked = f.type in FORM_READONLY
+        else:
+            locked = (
+                f.type in FORM_READONLY
+                or form.read_only
+                or (not f.editable and f.key not in (task.undecided or []))
+            )
+        fields.append(_form_field(f, locked))
+    values = {
+        k: prefill[k]
+        for k in (f["key"] for f in fields)
+        if k in prefill and prefill[k] not in (None, "")
+    }
+    return {"fields": fields, "values": values, "read_only": form.read_only}
+
+
 async def task_detail(
     s: AsyncSession, p: Principal, client: Client, web: str, task_id: str
 ) -> dict[str, Any]:
@@ -396,9 +468,11 @@ async def task_detail(
     task = await human.get(s, task_id, p)  # cudze zadanie = 404
     names = await human.run_names(s, [task.run_id])
     body = _own_links(task.body or "")
-    if task.kind == "review":
+    form = form_view(task)
+    if task.kind == "review" and form is None:
         extra = _review_markdown(task)
         body = f"{body}\n\n{extra}".strip()
+    inline = task.kind in INLINE_KINDS and (task.kind not in ("manual",) or form is not None)
     decide = human.can_decide(task, p)
     return {
         "id": task.id,
@@ -410,7 +484,8 @@ async def task_detail(
         "created_at": task.created_at.isoformat(),
         "status": task.status,
         "can_decide": decide,
-        "inline": task.kind in INLINE_KINDS,
+        "inline": inline,
+        "form": form,
         "allow_reject": task.kind != "review" or task.allow_reject,
         "needs_reason": task.kind in ("approval", "review") and not task.final,
         "assistant": (task.assistant or {}).get("name") if task.assistant else None,
@@ -422,6 +497,8 @@ class DecisionIn(BaseModel):
     decision: Literal["approve", "reject"] | None = None
     #: uwagi przy odrzuceniu albo odpowiedź na pytanie agenta
     text: str = Field(default="", max_length=MAX_TEXT)
+    #: wartości pól formularza (zadanie manualne i podgląd z polami do poprawy); tabela = numery wierszy
+    values: dict[str, Any] = Field(default_factory=dict, max_length=100)
 
 
 async def decide_task(
@@ -436,13 +513,15 @@ async def decide_task(
     ``commit`` budzi nasłuchiwaczy zadań, czyli silnik wznawia przebieg."""
     await _require(s, client, "tasks")
     task = await human.get(s, task_id, p)
-    if task.kind not in INLINE_KINDS:
+    if task.kind not in INLINE_KINDS or (task.kind == "manual" and form_view(task) is None):
         raise DomainError(
             "ext.task_not_inline",
             "To zadanie wypełnia się w XBPM. Otwórz je w przeglądarce.",
             status_code=409,
         )
-    done = await human.complete(s, p, task_id, decision=body.decision, text=body.text)
+    done = await human.complete(
+        s, p, task_id, decision=body.decision, text=body.text, values=body.values or None
+    )
     audit.record(
         s,
         action="ext.task_decide",
@@ -466,6 +545,11 @@ async def _task_shows_file(s: AsyncSession, p: Principal, file_id: str) -> bool:
         await s.scalars(select(HumanTask).where(HumanTask.body.like(f"%{file_id}%")).limit(50))
     )
     return bool(rows) and bool(await human.visible_set(s, rows, p))
+
+
+async def open_task_ids(s: AsyncSession, p: Principal) -> list[str]:
+    """Identyfikatory otwartych zadań osoby (do strumienia zmian, bez treści)."""
+    return sorted(t.id for t in await human.list_tasks(s, viewer=p) if human.can_decide(t, p))
 
 
 async def task_file(

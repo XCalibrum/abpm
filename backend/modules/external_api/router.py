@@ -54,6 +54,8 @@ _token_by_client = RateLimiter(600)
 #: najdłużej trzymany strumień zdarzeń przebiegu (aplikacja łączy się ponownie)
 SSE_SECONDS = 600
 SSE_POLL = 1.0
+#: jak często strumień zadań sprawdza zbiór otwartych zadań osoby (jedno zapytanie na połączenie)
+TASK_POLL = 3.0
 
 
 def _ip(request: Request) -> str | None:
@@ -355,6 +357,50 @@ async def open_tasks(
     """Otwarte zadania osoby. Aplikacja odpytuje je co chwilę (działa też przez most, który nie przenosi
     strumieni) i powiadamia o nowych."""
     return {"items": await api.open_tasks(s, caller.principal, await web_base(request, s))}
+
+
+@v1.get("/tasks/events")
+async def task_events(
+    request: Request,
+    caller: Caller = Depends(scope("tasks.read")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> StreamingResponse:
+    """Strumień SSE zmian w zadaniach osoby: ``ready`` na początek, ``tasks`` (liczba i identyfikatory) przy każdej
+    zmianie zbioru otwartych zadań, ``ping`` co kilkanaście sekund. Aplikacja po zdarzeniu pyta o listę, więc
+    powiadomienie przychodzi po kilku sekundach zamiast po minucie. Przez most nie działa (most buforuje
+    odpowiedź), aplikacja wraca wtedy do odpytywania."""
+    principal, grant_id = caller.principal, caller.access.grant.id
+    await s.close()
+
+    async def stream() -> AsyncIterator[bytes]:
+        loop = asyncio.get_running_loop()
+        until = loop.time() + SSE_SECONDS
+        last: list[str] | None = None
+        ping_at = 0.0
+        yield _sse("ready", {})
+        while loop.time() < until:
+            if await request.is_disconnected():
+                return
+            async with c.db.sessionmaker() as ss:
+                if not await oauth.grant_alive(ss, grant_id):
+                    yield _sse("revoked", {})
+                    return
+                ids = await api.open_task_ids(ss, principal)
+            if ids != last:
+                last = ids
+                yield _sse("tasks", {"count": len(ids), "ids": ids[:50]})
+            elif loop.time() >= ping_at:
+                ping_at = loop.time() + 15
+                yield _sse("ping", {})
+            await asyncio.sleep(TASK_POLL)
+        yield _sse("timeout", {})
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @v1.get("/tasks/{task_id}")

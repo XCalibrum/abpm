@@ -1,6 +1,11 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- Zadania manualne i podglądy z formularzem wypełniane w aplikacji: `GET /v1/tasks/{id}` zwraca `form` (pola, wartości wstępne,
+  co wolno zmienić), `POST /v1/tasks/{id}/decision` przyjmuje `values` (tabela = numery wierszy). Formularz z polem „rekord”
+  albo „obiekt” zostaje w XBPM (`inline: false`).
+- `GET /v1/tasks/events` (SSE, `tasks.read`): `ready`, `tasks` przy każdej zmianie zbioru otwartych zadań (sprawdzanie co 3 s),
+  `ping`. Aplikacja pyta wtedy o listę, więc powiadomienie przychodzi po kilku sekundach. Przez most nie działa.
 - `GET /v1/me` zwraca `season` (ustawienie systemowe `ui.season`): aplikacje pokazują te same dodatki sezonowe co XBPM.
 - Pulpit: zadania w aplikacji i pliki w poleceniu (włącza administrator, `external_api.desktop.tasks` i `.files`).
   `GET /v1/tasks/{id}`, `POST /v1/tasks/{id}/decision`, `GET /v1/files/{id}`, `POST /v1/files`, pole `files` w `POST /v1/runs`,

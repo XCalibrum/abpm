@@ -192,6 +192,7 @@ class Audience(_Strict):
 
     users: list[str] = Field(default_factory=list, max_length=200)
     roles: list[str] = Field(default_factory=list, max_length=20)
+    groups: list[str] = Field(default_factory=list, max_length=200)
 
 
 class CategoryValue(_Strict):

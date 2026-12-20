@@ -36,17 +36,25 @@ class Viewer:
 
     user_id: str | None
     roles: frozenset[str] = field(default_factory=frozenset)
+    group_ids: frozenset[str] = field(default_factory=frozenset)
+
+
+def restricted(audience: dict[str, Any]) -> bool:
+    return bool(audience.get("users") or audience.get("roles") or audience.get("groups"))
 
 
 def allowed(audience: dict[str, Any], viewer: Viewer | None, owner_id: str) -> bool:
     """Pusta lista odbiorców = wszyscy. Właściciel źródła widzi zawsze."""
-    users = audience.get("users") or []
-    roles = audience.get("roles") or []
-    if viewer is None or (not users and not roles):
+    if viewer is None or not restricted(audience):
         return True
     if viewer.user_id is None:
         return False
-    return viewer.user_id == owner_id or viewer.user_id in users or bool(viewer.roles & set(roles))
+    return (
+        viewer.user_id == owner_id
+        or viewer.user_id in (audience.get("users") or [])
+        or bool(viewer.roles & set(audience.get("roles") or []))
+        or bool(viewer.group_ids & set(audience.get("groups") or []))
+    )
 
 
 def _sqlite(s: AsyncSession) -> bool:
@@ -340,7 +348,7 @@ async def search(
                 "text": chunk.text.split("\n", 1)[-1],
                 "updated_at": document.remote_updated_at,
                 "categories": categories,
-                "restricted": bool(audience.get("users") or audience.get("roles")),
+                "restricted": restricted(audience),
                 "score": round(score[chunk.id], 5),
             }
         )

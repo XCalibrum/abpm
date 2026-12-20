@@ -25,7 +25,7 @@ from modules.agents.spec import (
     privileged,
 )
 from modules.credentials import Credential
-from modules.identity import Permission, Principal, Role, User, access, principal_for
+from modules.identity import Permission, Principal, Role, User, UserGroup, access, principal_for
 from modules.identity import library as shared
 from modules.services import Service
 
@@ -677,6 +677,18 @@ async def _check_audience(s: AsyncSession, audience: Audience) -> None:
                     "knowledge.audience_user",
                     "Wybierz użytkowników z listy.",
                     "config.audience.users",
+                )
+            )
+    if audience.groups:
+        known_groups = set(
+            await s.scalars(select(UserGroup.id).where(UserGroup.id.in_(audience.groups)))
+        )
+        if set(audience.groups) - known_groups:
+            issues.append(
+                Issue(
+                    "knowledge.audience_group",
+                    "Wybierz grupy z listy.",
+                    "config.audience.groups",
                 )
             )
     if issues:

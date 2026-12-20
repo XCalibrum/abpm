@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceList, InputField, PickerDialog, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -156,12 +156,12 @@ const USERS: PickerSource<{ id: string; name: string }> = {
 };
 
 /** Nazwy wybranych odbiorców do podsumowania zwiniętej karty. */
-function useUserNames(ids: string[]) {
+function useNames(path: string, ids: string[]) {
   const [names, setNames] = useState<Record<string, string>>({});
   const missing = ids.filter((id) => !(id in names)).join(",");
   useEffect(() => {
     if (!missing) return;
-    api<{ items: { id: string; name: string }[] }>(`${USERS.path}?ids=${encodeURIComponent(missing)}&limit=200`).then(
+    api<{ items: { id: string; name: string }[] }>(`${path}?ids=${encodeURIComponent(missing)}&limit=200`).then(
       (page) => setNames((all) => ({ ...all, ...Object.fromEntries(page.items.map((u) => [u.id, u.name])) })),
       () => undefined,
     );
@@ -178,7 +178,9 @@ export function IndexSettingsFields({ config, onChange }: { config: KnowledgeCon
     api<KnowledgeOptions>("/knowledge-options").then(setOptions, (e: unknown) => setError(humanMessage(e)));
   }, []);
   const { users, roles } = config.audience;
-  const userNames = useUserNames(users);
+  const groups = config.audience.groups ?? [];
+  const userNames = useNames(USERS.path, users);
+  const groupNames = useNames(GROUP_SOURCE.path, groups);
   const own = config.categories.find((d) => d.key === OWN_CATEGORIES);
   const setOwn = (values: CategoryValue[]) => {
     const rest = config.categories.filter((d) => d.key !== OWN_CATEGORIES);
@@ -199,23 +201,34 @@ export function IndexSettingsFields({ config, onChange }: { config: KnowledgeCon
       <Card
         title={t("src.audience")}
         initialCollapsed
-        summary={users.length + roles.length ? namesPreview(t, [...roles.map((r) => t(`role.${r}`)), ...userNames], 4) : t("src.audience.all")}
+        summary={users.length + roles.length + groups.length ? namesPreview(t, [...roles.map((r) => t(`role.${r}`)), ...groupNames, ...userNames], 4) : t("src.audience.all")}
       >
         <div className="space-y-3">
+          <p className="text-sm font-medium">{t("src.audience.roles")}</p>
           {options && (
             <ToggleList
               label={t("src.audience.roles")}
               items={options.roles.map((role) => ({ key: role, label: t(`role.${role}`), checked: roles.includes(role) }))}
-              onToggle={(role, on) => onChange({ audience: { users, roles: toggled(roles, role, on) } })}
+              onToggle={(role, on) => onChange({ audience: { users, groups, roles: toggled(roles, role, on) } })}
             />
           )}
+          <p className="text-sm font-medium">{t("src.audience.groups")}</p>
+          <PickerField
+            modalOnly
+            label={t("src.audience.groups")}
+            source={GROUP_SOURCE}
+            value={groups}
+            onChange={(next) => onChange({ audience: { roles, users, groups: next } })}
+            empty={null}
+            addLabel={t("picker.add")}
+          />
           <p className="text-sm font-medium">{t("src.audience.users")}</p>
           <PickerField
             modalOnly
             label={t("src.audience.users")}
             source={USERS}
             value={users}
-            onChange={(next) => onChange({ audience: { roles, users: next } })}
+            onChange={(next) => onChange({ audience: { roles, groups, users: next } })}
             empty={null}
             addLabel={t("picker.add")}
           />

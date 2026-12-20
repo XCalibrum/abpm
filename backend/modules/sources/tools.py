@@ -38,7 +38,10 @@ async def viewer_of(s: AsyncSession, user_id: str | None) -> Viewer:
     roles = await s.scalars(
         select(identity.UserRole.role).where(identity.UserRole.user_id == user_id)
     )
-    return Viewer(user_id, frozenset(roles))
+    groups = await s.scalars(
+        select(identity.UserGroupMember.group_id).where(identity.UserGroupMember.user_id == user_id)
+    )
+    return Viewer(user_id, frozenset(roles), frozenset(groups))
 
 
 def tools_for(spec: agents.ResolvedAgentSpec) -> list[str]:

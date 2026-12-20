@@ -40,7 +40,7 @@ export interface CategoryFacet {
 
 export interface KnowledgeConfig {
   check_minutes: number;
-  audience: { users: string[]; roles: string[] };
+  audience: { users: string[]; roles: string[]; groups?: string[] };
   mcp_server_id: string;
   mcp_tools: string[];
   recipe: Record<string, unknown> | null;
@@ -51,7 +51,7 @@ export interface KnowledgeConfig {
 
 export const DEFAULT_CONFIG: KnowledgeConfig = {
   check_minutes: 60,
-  audience: { users: [], roles: [] },
+  audience: { users: [], roles: [], groups: [] },
   mcp_server_id: "",
   mcp_tools: [],
   recipe: null,

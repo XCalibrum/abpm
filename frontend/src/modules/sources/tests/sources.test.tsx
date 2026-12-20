@@ -82,7 +82,7 @@ describe("wiedza z linków", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/knowledge")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as { kind: string; config: typeof DEFAULT_CONFIG };
     expect(body.kind).toBe("url");
-    expect(body.config.audience).toEqual({ users: ["u2"], roles: ["auditor"] });
+    expect(body.config.audience).toEqual({ users: ["u2"], roles: ["auditor"], groups: [] });
     expect(body.config.categories.map((d) => d.key)).toEqual(["category"]);
     expect(body.config.categories[0]).toMatchObject({ multi: true, values: [{ value: "Finanse" }, { value: "Umowy", description: "kontrakty" }] });
     // Enter w polu kategorii nie zapisuje formularza

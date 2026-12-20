@@ -53,7 +53,7 @@ describe("Ustawienia", () => {
       "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm Noncommercial 1.0.0", commercial_price_eur_year: 120, portal_url: "" } }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
-    const card = await screen.findByRole("region", { name: "O programie" });
+    const card = await screen.findByRole("region", { name: "System" });
     expect(card).toHaveTextContent("XBPM 0.1.0, właściciel praw: Calibrum Sp. z o.o.");
     expect(card).toHaveTextContent("120 EUR netto rocznie");
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
@@ -68,7 +68,7 @@ describe("Ustawienia", () => {
       "POST /update": () => (posted.push("x"), { json: { from: "0.0.5", to: "0.0.6", files: 3, restart_required: true } }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
-    const card = await screen.findByRole("region", { name: "O programie" });
+    const card = await screen.findByRole("region", { name: "System" });
     expect(card).toHaveTextContent("Historia wersji");
     await user.click(within(card).getByRole("button", { name: "Sprawdź aktualizacje" }));
     expect(await within(card).findByText(/Dostępna wersja 0.0.6/)).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("Ustawienia", () => {
       "POST /update/archive": (body) => (sent.push((body as FormData).get("file") as File), { status: 202, json: { restarting: true, bytes: 3 } }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
-    const card = await screen.findByRole("region", { name: "O programie" });
+    const card = await screen.findByRole("region", { name: "System" });
     expect(within(card).getByRole("button", { name: "Zaktualizuj z pliku ZIP" })).toBeInTheDocument();
     const input = card.querySelector('input[type="file"]') as HTMLInputElement;
     await user.upload(input, new File(["zip"], "xbpm.zip", { type: "application/zip" }));
@@ -115,7 +115,7 @@ describe("Ustawienia", () => {
       "GET /autostart": () => ({ json: { supported: false, enabled: false, kind: null, note: null } }),
     });
     renderApp(<App />, { route: "/settings?tab=system" });
-    await screen.findByRole("region", { name: "O programie" });
+    await screen.findByRole("region", { name: "System" });
     expect(screen.queryByRole("region", { name: "Uruchamianie z komputerem" })).not.toBeInTheDocument();
   });
 
@@ -153,6 +153,7 @@ describe("Ustawienia", () => {
   });
 
   it("podmenu: zakładki CLI (z podzakładkami Claude, Copilot, Cursor, API OpenAI), Procesy / Przebiegi i System", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=copilot" });
@@ -178,6 +179,7 @@ describe("Ustawienia", () => {
   });
 
   it("Modele AI: przy nowych agentach, Asystencie AI i AI poola systemowego widać wykonawcę i model", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     api({ ...models("claude-cli", CLAUDE_MODELS) });
     renderApp(<App />, { route: "/settings?tab=system" });
     expect(await screen.findByTestId("ai-new-agents-uses")).toHaveTextContent("Claude CLI · sonnet");
@@ -188,6 +190,7 @@ describe("Ustawienia", () => {
   });
 
   it("zmiana wykonawcy nowych agentów zapisuje ustawienie", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const calls = api({
       ...models("claude-cli", CLAUDE_MODELS),
       ...models("copilot-cli", COPILOT_MODELS),
@@ -201,6 +204,7 @@ describe("Ustawienia", () => {
   });
 
   it("Asystent AI: zmiana wykonawcy zapisuje go i czyści model, potem model z listy wykonawcy", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const assist = (key: string) => (body: unknown) => ({ json: { ...ITEMS.find((i) => i.key === key)!, value: (body as { value: string }).value } });
     const calls = api({
       ...models("claude-cli", CLAUDE_MODELS),
@@ -356,6 +360,7 @@ describe("Ustawienia", () => {
 
 describe("Dane z XBPM w Ustawieniach", () => {
   it("model osadzeń zapisuje się, stan indeksu widać, przebudowa odświeża liczby", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const saved: unknown[] = [];
     let rebuilt = false;
     api({

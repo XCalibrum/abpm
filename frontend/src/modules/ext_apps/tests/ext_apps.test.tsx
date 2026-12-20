@@ -140,6 +140,7 @@ describe("Dostępny w aplikacjach", () => {
 
 describe("Ustawienia: aplikacje zewnętrzne", () => {
   it("po włączeniu pokazuje adresy powrotu i zapisuje je", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const user = userEvent.setup();
     const values: Record<string, unknown> = { "external_api.enabled": false };
     const item = (key: string) => ({ key, kind: "text", default: "", advanced: false, value: values[key] ?? "", updated_at: null, updated_by: null });

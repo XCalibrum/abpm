@@ -20,6 +20,7 @@ function api(extra: Parameters<typeof mockApi>[0] = {}) {
 
 describe("Komendy lokalne w ustawieniach", () => {
   it("lista w zakładce System, a nowa komenda zapisuje się z listami argumentów i parametrów", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const user = userEvent.setup();
     const mock = api({ "POST /local-commands": () => ({ status: 201, json: CMD }) });
     renderApp(<App />, { route: "/settings?tab=system" });
@@ -36,9 +37,10 @@ describe("Komendy lokalne w ustawieniach", () => {
   });
 
   it("zwykły użytkownik nie widzi karty komend", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     api({ "GET /me": () => ({ json: { ...ADMIN, permissions: ["settings.manage"] } }) });
     renderApp(<App />, { route: "/settings?tab=system" });
-    await screen.findByRole("region", { name: "O programie" });
+    await screen.findByRole("region", { name: "System" });
     expect(screen.queryByRole("region", { name: "Komendy lokalne" })).not.toBeInTheDocument();
   });
 });

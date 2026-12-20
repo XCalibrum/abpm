@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Info } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Server } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Card } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, humanMessage } from "@/shared/api";
@@ -47,12 +47,16 @@ function Changes({ items, lang }: { items: Change[]; lang: string }) {
 const POLL_MS = 5000;
 const POLL_LIMIT = 180;
 
-/** „O programie”: wersja z historią zmian, aktualizacja z GitHuba, właściciel praw i warunki licencji. */
-export function AboutCard() {
+/**
+ * Karta „System”: o programie (wersja z historią zmian, aktualizacja z GitHuba, właściciel praw i warunki licencji),
+ * a pod spodem `children` (np. stan bazy w widoku zaawansowanym).
+ */
+export function AboutCard({ children }: { children?: ReactNode }) {
   const t = useT();
   const mayInstall = useCurrentUser().can("server.execute");
   const lang = useLocale();
-  const [about, setAbout] = useState<About | null>(null);
+  // undefined: jeszcze ładuje, null: brak odpowiedzi (karta zostaje z samą resztą treści)
+  const [about, setAbout] = useState<About | null | undefined>(undefined);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,9 +131,10 @@ export function AboutCard() {
   useEffect(() => {
     api<About>("/about").then(setAbout, () => setAbout(null));
   }, []);
-  if (!about) return null;
+  if (about === undefined) return null;
+  if (!about) return <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">{children}</Card>;
   return (
-    <Card title={t("settings.about")} icon={Info} collapseKey="settings-about">
+    <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">
       <p className="text-sm">{t("settings.about.version", { version: about.version, licensor: about.licensor })}</p>
       {about.history && about.history.length > 0 && (
         <details open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
@@ -182,6 +187,7 @@ export function AboutCard() {
           {t("settings.about.portal")}
         </a>
       )}
+      {children}
     </Card>
   );
 }

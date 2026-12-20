@@ -222,25 +222,9 @@ export function SettingsPage() {
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           {can("settings.manage") && <LanguagesCard />}
-          <AiModelsCard {...pane} />
-          <Card title={t("settings.bridge")} icon={Globe} collapseKey="settings-bridge">
-            <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />
-            {errors[KEYS.bridgeEnabled] && <p className="text-xs text-danger">{errors[KEYS.bridgeEnabled]}</p>}
-            {items[KEYS.bridgeEnabled]?.value === true && (
-              <>
-                <TextField label={t("settings.bridge.url")} placeholder="https://hooks.firma.pl" value={String(items[KEYS.bridgeUrl]?.value ?? "")} onCommit={(v) => void save(KEYS.bridgeUrl, v.trim())} error={errors[KEYS.bridgeUrl]} />
-                <p className="text-xs text-muted">{t("settings.bridge.url.hint")}</p>
-              </>
-            )}
-          </Card>
-          <ExtAppsCard {...pane} />
-          {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
           <AutostartCard />
-          <AboutCard />
-          {can("settings.manage") && <LogsCard />}
-          <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
-          <AdvancedOnly>
-            <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">
+          <AboutCard>
+            <AdvancedOnly>
               <Row label={t("settings.version")}>
                 <span className="text-sm" data-testid="app-version">
                   {health?.version ?? "?"}
@@ -249,7 +233,25 @@ export function SettingsPage() {
               <Row label={t("settings.database")}>
                 <span className="text-sm">{t(`settings.status.${health?.checks.database ?? "error"}`)}</span>
               </Row>
+            </AdvancedOnly>
+          </AboutCard>
+          {/* konfiguracja dla administratora: tylko w widoku zaawansowanym */}
+          <AdvancedOnly>
+            <AiModelsCard {...pane} />
+            <Card title={t("settings.bridge")} icon={Globe} collapseKey="settings-bridge">
+              <Switch checked={items[KEYS.bridgeEnabled]?.value === true} onChange={(v) => void save(KEYS.bridgeEnabled, v)} label={t("settings.bridge.enabled")} />
+              {errors[KEYS.bridgeEnabled] && <p className="text-xs text-danger">{errors[KEYS.bridgeEnabled]}</p>}
+              {items[KEYS.bridgeEnabled]?.value === true && (
+                <>
+                  <TextField label={t("settings.bridge.url")} placeholder="https://hooks.firma.pl" value={String(items[KEYS.bridgeUrl]?.value ?? "")} onCommit={(v) => void save(KEYS.bridgeUrl, v.trim())} error={errors[KEYS.bridgeUrl]} />
+                  <p className="text-xs text-muted">{t("settings.bridge.url.hint")}</p>
+                </>
+              )}
             </Card>
+            <ExtAppsCard {...pane} />
+            {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
+            {can("settings.manage") && <LogsCard />}
+            <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />
           </AdvancedOnly>
         </>
       )}

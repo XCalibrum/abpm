@@ -302,6 +302,8 @@ const PL: Record<string, string> = {
   "comments.tool.numbers": "Lista numerowana",
   "transfer.export_title": "Eksport elementu",
   "transfer.export_comments_ask": "Czy dołączyć do pliku komentarze tego elementu? Osoba importująca dostanie je razem z elementem.",
+  "transfer.export_provider": "Format dostawcy: {provider} (ZIP z agentem i skillami)",
+  "transfer.export_provider_ask": "Albo pobierz agenta w formacie narzędzia, które go uruchomi. Rozpakuj archiwum w katalogu innego projektu.",
   "transfer.export_plain": "Bez komentarzy",
   "transfer.export_with_comments": "Z komentarzami",
   "transfer.export": "Eksport",

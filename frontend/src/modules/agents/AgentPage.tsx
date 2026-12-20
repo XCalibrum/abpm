@@ -718,7 +718,7 @@ export function AgentPage() {
       crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(agent.parent_id ? [{ label: shownParent, to: `/agents/${agent.parent_id}` }] : [])]}
       actions={
         <>
-          <ExportLink kind="agent" id={agent.id} name={agent.name} />
+          <ExportLink kind="agent" id={agent.id} name={agent.name} runtime={s.runtime} />
           <Button variant="ghost" aria-label={t("agent.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
           </Button>

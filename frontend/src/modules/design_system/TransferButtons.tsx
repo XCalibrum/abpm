@@ -13,7 +13,9 @@ export type TransferKind = "skill" | "knowledge" | "agent" | "process" | "servic
 
 /** Pobranie elementu jako plik JSON (`abpm.<rodzaj>/1`); odwołania do innych elementów są w pliku po nazwach.
  *  Przed pobraniem pytamy, czy dołączyć komentarze elementu (importujący dostanie je razem z elementem). */
-export function ExportLink({ kind, id, name }: { kind: TransferKind; id: string; name: string }) {
+const PROVIDER_LABELS: Record<string, string> = { "claude-cli": "Claude Code", "copilot-cli": "GitHub Copilot", "cursor-cli": "Cursor", "openai-compatible": "AGENTS.md" };
+
+export function ExportLink({ kind, id, name, runtime }: { kind: TransferKind; id: string; name: string; runtime?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const file = `${name || kind}.json`;
@@ -31,6 +33,14 @@ export function ExportLink({ kind, id, name }: { kind: TransferKind; id: string;
             <Dialog.Content className="fixed left-1/2 top-[20vh] z-50 w-[min(440px,92vw)] -translate-x-1/2 rounded-xl border border-border bg-surface p-5 shadow-glow">
               <Dialog.Title className="mb-2 text-sm font-semibold">{t("transfer.export_title")}</Dialog.Title>
               <Dialog.Description className="mb-4 text-sm text-muted">{t("transfer.export_comments_ask")}</Dialog.Description>
+              {kind === "agent" && (
+                <div className="mb-4 rounded-md border border-border p-3">
+                  <div className="mb-2 text-sm text-muted">{t("transfer.export_provider_ask")}</div>
+                  <a href={`/api/transfer/agent/${id}/export/provider`} download onClick={() => setOpen(false)} className={link}>
+                    {t("transfer.export_provider", { provider: PROVIDER_LABELS[runtime ?? "claude-cli"] ?? "Claude Code" })}
+                  </a>
+                </div>
+              )}
               <div className="flex flex-wrap justify-end gap-2">
                 <Dialog.Close asChild>
                   <Button variant="ghost">{t("common.cancel")}</Button>

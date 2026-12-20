@@ -18,6 +18,7 @@ from modules import mcp_gateway
 from modules.identity import Principal
 from modules.identity.deps import current_user
 from modules.transfer import packages, service
+from modules.transfer import provider as provider_export
 
 router = APIRouter(prefix="/transfer", tags=["transfer"])
 
@@ -198,6 +199,10 @@ def _attachment(name: str) -> str:
     return f"attachment; filename=\"{ascii_name}.json\"; filename*=UTF-8''{quote(safe)}.json"
 
 
+def _attachment_as(file: str) -> str:
+    return f'attachment; filename="{file}"'
+
+
 @router.post("/bundle/import", status_code=201)
 async def import_bundle(
     body: dict[str, Any],
@@ -207,6 +212,21 @@ async def import_bundle(
     result = await service.import_bundle(s, p, body)
     await s.commit()
     return result
+
+
+@router.get("/agent/{item_id}/export/provider")
+async def export_agent_provider(
+    item_id: str,
+    provider: str | None = None,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    """Agent i jego skille jako archiwum ZIP w formacie dostawcy (domyślnie wykonawcy agenta)."""
+    _check("agent", p)
+    file, data = await provider_export.export_agent(s, p, item_id, provider)
+    return Response(
+        data, media_type="application/zip", headers={"Content-Disposition": _attachment_as(file)}
+    )
 
 
 @router.get("/{kind}/{item_id}/export")

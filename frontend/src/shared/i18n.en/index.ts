@@ -285,6 +285,8 @@ export const EN: Record<string, string> = {
   "comments.tool.numbers": "Numbered list",
   "transfer.export_title": "Export item",
   "transfer.export_comments_ask": "Include the comments of this item in the file? Whoever imports it gets them with the item.",
+  "transfer.export_provider": "Provider format: {provider} (ZIP with the agent and skills)",
+  "transfer.export_provider_ask": "Or download the agent in the format of the tool that will run it. Unpack the archive in another project folder.",
   "transfer.export_plain": "Without comments",
   "transfer.export_with_comments": "With comments",
   "transfer.export": "Export",

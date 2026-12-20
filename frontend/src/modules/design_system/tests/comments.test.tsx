@@ -47,12 +47,26 @@ describe("komentarze elementu", () => {
     expect(screen.queryByRole("button", { name: "Komentarze" })).not.toBeInTheDocument();
   });
 
-  it("eksport pyta o komentarze i prowadzi do właściwego adresu", async () => {
+  it("eksport: format, komentarze i adres pobrania", async () => {
     const user = userEvent.setup();
     mockApi({});
-    renderApp(<ExportLink kind="agent" id="a1" name="Analityk" />);
+    renderApp(<ExportLink kind="agent" id="a1" name="Analityk" runtime="claude-cli" />);
     await user.click(screen.getByRole("button", { name: "Eksport" }));
-    expect(screen.getByRole("link", { name: "Bez komentarzy" })).toHaveAttribute("href", "/api/transfer/agent/a1/export");
-    expect(screen.getByRole("link", { name: "Z komentarzami" })).toHaveAttribute("href", "/api/transfer/agent/a1/export?comments=true");
+    const download = () => screen.getByRole("link", { name: "Pobierz" });
+    expect(download()).toHaveAttribute("href", "/api/transfer/agent/a1/export");
+    await user.click(screen.getByRole("switch", { name: "Z komentarzami" }));
+    expect(download()).toHaveAttribute("href", "/api/transfer/agent/a1/export?comments=true");
+    await user.click(screen.getByRole("radio", { name: "Claude Code" }));
+    expect(download()).toHaveAttribute("href", "/api/transfer/agent/a1/export/provider");
+    expect(screen.queryByRole("switch", { name: "Z komentarzami" })).not.toBeInTheDocument();
+  });
+
+  it("eksport innych elementów nie ma wyboru formatu", async () => {
+    const user = userEvent.setup();
+    mockApi({});
+    renderApp(<ExportLink kind="skill" id="s1" name="Analiza" />);
+    await user.click(screen.getByRole("button", { name: "Eksport" }));
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pobierz" })).toHaveAttribute("href", "/api/transfer/skill/s1/export");
   });
 });

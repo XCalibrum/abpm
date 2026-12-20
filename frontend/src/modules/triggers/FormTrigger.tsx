@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Card, ChoiceField, InputField, PickerChoiceField, Segmented, type PickerSource } from "@/modules/design_system";
+import { Card, ChoiceField, InputField, PickerChoiceField, RichTextField, Segmented, type PickerSource } from "@/modules/design_system";
 import { allFields, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -192,6 +192,7 @@ export function FormTriggerFields({ value, onChange, serviceId }: { value: FormT
         />
       )}
       {value.channels !== "api" && <FormConversationFields value={value} onChange={onChange} />}
+      {value.channels !== "api" && !value.conversation.enabled && <RichTextField label={t("trigger.form.intro")} translateRef={serviceId ? `trigger:${serviceId}:intro` : undefined} value={value.intro} onChange={(intro) => set({ intro })} minRows={2} />}
       {value.channels !== "api" && !value.conversation.enabled && <InputField label={t("trigger.form.done")} translateRef={serviceId ? `trigger:${serviceId}:done` : undefined} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
     </div>
   );

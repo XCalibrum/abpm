@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { EyeStyle, Accessory } from "@/modules/agents/Octopus";
+import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { LoginOctopus, realisticPalette } from "@/modules/shell/LoginOctopus";
@@ -46,9 +46,11 @@ export function SeaOctopus({ color, accessory = "none", eyes = "normal", strike,
         overlay={
           <>
             {!dying && <EyeStyle eyes={eyes} fill={c.bodyTop} transform={FIT} />}
-            <g transform={FIT}>
-              <Accessory kind={accessory} />
-            </g>
+            {!dying && (
+              <g transform={FIT}>
+                <WornAccessory kind={accessory} />
+              </g>
+            )}
             {strike && !dying && <path key={strike.key} className="octo-strike" pathLength={1} d={`M ${from.x} ${from.y} Q ${(from.x + to.x) / 2 + (right ? 20 : -20)} ${Math.min(from.y, to.y) - 26}, ${to.x} ${to.y}`} fill="none" stroke={c.armTop} strokeWidth={11} strokeLinecap="round" />}
             {dying && <Damage />}
           </>

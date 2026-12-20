@@ -134,8 +134,8 @@ export type NeuroAccessory = "none" | "glasses" | "hat" | "headphones" | "bowtie
 export type NeuroEyes = "normal" | "sleepy" | "star";
 
 /** Dodatek rysowany na siatce (współrzędne w jednostkach sceny, `k` skaluje grubości). */
-/** Czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc) na siatce neuronowej. */
-function drawSeasonal(ctx: CanvasRenderingContext2D, season: Season, X: (u: number) => number, Y: (u: number) => number, s: number, k: number) {
+/** Czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc) na siatce neuronowej. `beside`: obok czapki wykonawcy. */
+function drawSeasonal(ctx: CanvasRenderingContext2D, season: Season, X: (u: number) => number, Y: (u: number) => number, s: number, k: number, beside = false) {
   ctx.save();
   if (season === "christmas") {
     ctx.translate(X(-0.02), Y(-0.43));
@@ -152,13 +152,18 @@ function drawSeasonal(ctx: CanvasRenderingContext2D, season: Season, X: (u: numb
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // białe futerko z szarym brzegiem, widoczne także na jasnym tle
     ctx.fillStyle = "#fafafa";
+    ctx.strokeStyle = "#b0bec5";
+    ctx.lineWidth = Math.max(1, k);
     ctx.fillRect(-w * 1.05, -0.02 * s, w * 2.1, 0.045 * s);
+    ctx.strokeRect(-w * 1.05, -0.02 * s, w * 2.1, 0.045 * s);
     ctx.beginPath();
     ctx.arc(w * 0.75, -h * 0.8, Math.max(3, 0.03 * s), 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   } else if (season === "easter") {
-    ctx.translate(X(0), Y(-0.45));
+    ctx.translate(X(beside ? 0.1 : 0), Y(-0.45));
     const r = 0.07 * s;
     ctx.fillStyle = "#ffe45e";
     ctx.beginPath();
@@ -179,11 +184,12 @@ function drawSeasonal(ctx: CanvasRenderingContext2D, season: Season, X: (u: numb
   ctx.restore();
 }
 
-function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (u: number) => number, Y: (u: number) => number, s: number, k: number) {
+/** `ink`: kolor tekstu motywu (okulary widać na jasnym i ciemnym tle), `festive`: świąteczna czapka w Wigilię. */
+function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (u: number) => number, Y: (u: number) => number, s: number, k: number, ink: string, festive = false) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (kind === "glasses") {
-    ctx.strokeStyle = "#eceff1";
+    ctx.strokeStyle = `rgb(${ink})`;
     ctx.lineWidth = Math.max(2, 3 * k);
     for (const dx of [-0.08, 0.08]) {
       ctx.beginPath();
@@ -200,10 +206,10 @@ function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (
     ctx.stroke();
   } else if (kind === "hat") {
     ctx.save();
-    ctx.translate(X(-0.1), Y(-0.45));
+    ctx.translate(X(-0.1), Y(-0.42));
     ctx.rotate(-0.3);
-    const w = 0.09 * s;
-    const h = 0.24 * s;
+    const w = 0.12 * s;
+    const h = 0.3 * s;
     ctx.fillStyle = "#7e57c2";
     ctx.strokeStyle = "#d1c4e9";
     ctx.lineWidth = Math.max(1.5, 2 * k);
@@ -214,16 +220,32 @@ function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#ffd54f";
-    ctx.lineWidth = Math.max(2, 3 * k);
+    const trim = festive ? "#fafafa" : "#ffd54f";
+    const band = festive ? Math.max(5, 0.045 * s) : Math.max(2, 3 * k);
     ctx.beginPath();
-    ctx.moveTo(-w * 0.6, -h * 0.25);
-    ctx.lineTo(w * 0.6, -h * 0.25);
+    if (festive) {
+      ctx.moveTo(-w * 1.1, 0);
+      ctx.lineTo(w * 1.1, 0);
+      // szary brzeg pod białym futerkiem, żeby było je widać na jasnym tle
+      ctx.strokeStyle = "#b0bec5";
+      ctx.lineWidth = band + Math.max(2, 2 * k);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(-w * 0.6, -h * 0.25);
+      ctx.lineTo(w * 0.6, -h * 0.25);
+    }
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = band;
     ctx.stroke();
-    ctx.fillStyle = "#ffd54f";
+    ctx.fillStyle = trim;
     ctx.beginPath();
-    ctx.arc(0, -h, Math.max(3, 0.02 * s), 0, Math.PI * 2);
+    ctx.arc(0, -h, Math.max(3, (festive ? 0.035 : 0.025) * s), 0, Math.PI * 2);
     ctx.fill();
+    if (festive) {
+      ctx.strokeStyle = "#b0bec5";
+      ctx.lineWidth = Math.max(1, k);
+      ctx.stroke();
+    }
     ctx.restore();
   } else if (kind === "headphones") {
     ctx.strokeStyle = "#90a4ae";
@@ -246,18 +268,18 @@ function drawAccessory(ctx: CanvasRenderingContext2D, kind: NeuroAccessory, X: (
     ctx.lineWidth = Math.max(1.5, 2 * k);
     ctx.beginPath();
     ctx.moveTo(X(0), Y(0.01));
-    ctx.lineTo(X(-0.07), Y(-0.03));
-    ctx.lineTo(X(-0.07), Y(0.05));
+    ctx.lineTo(X(-0.11), Y(-0.05));
+    ctx.lineTo(X(-0.11), Y(0.07));
     ctx.closePath();
     ctx.moveTo(X(0), Y(0.01));
-    ctx.lineTo(X(0.07), Y(-0.03));
-    ctx.lineTo(X(0.07), Y(0.05));
+    ctx.lineTo(X(0.11), Y(-0.05));
+    ctx.lineTo(X(0.11), Y(0.07));
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#b71c1c";
     ctx.beginPath();
-    ctx.arc(X(0), Y(0.01), Math.max(2.5, 0.014 * s), 0, Math.PI * 2);
+    ctx.arc(X(0), Y(0.01), Math.max(2.5, 0.02 * s), 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -408,18 +430,20 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
           }
         }
       }
+      // sezonowy dodatek pod spodem, wybrany dodatek wykonawcy zawsze na wierzchu (czapka w Wigilię staje się świąteczna)
       const season = readSeason();
-      const seasonal = season === "christmas" || season === "easter";
-      if (seasonal) {
+      const hat = cur.accessory === "hat";
+      const festive = hat && season === "christmas";
+      if ((season === "christmas" || season === "easter") && !festive) {
         ctx.save();
         ctx.globalAlpha = mult;
-        drawSeasonal(ctx, season, (u) => ox + u * s, (u) => oy + u * s, s, k);
+        drawSeasonal(ctx, season, (u) => ox + u * s, (u) => oy + u * s, s, k, hat);
         ctx.restore();
       }
-      if (cur.accessory !== "none" && !(seasonal && cur.accessory === "hat")) {
+      if (cur.accessory !== "none") {
         ctx.save();
         ctx.globalAlpha = mult;
-        drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, k);
+        drawAccessory(ctx, cur.accessory, (u) => ox + u * s, (u) => oy + u * s, s, k, palette.text, festive);
         ctx.restore();
       }
       if (!calm) frame = requestAnimationFrame(draw);

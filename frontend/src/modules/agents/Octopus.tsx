@@ -135,8 +135,11 @@ function Mask() {
   );
 }
 
-/** Dodatek sezonowy na głowie: czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc). Zastępuje czapkę wykonawcy. */
-export function SeasonAccessory({ season }: { season: Season }) {
+/**
+ * Dodatek sezonowy na głowie: czapka Mikołaja (Wigilia) albo kurczaczek (Wielkanoc). Gdy wykonawca nosi czapkę,
+ * kurczaczek siada obok niej (`beside`), a czapka Mikołaja ustępuje świątecznej wersji czapki wykonawcy.
+ */
+export function SeasonAccessory({ season, beside = false }: { season: Season; beside?: boolean }) {
   if (season === "christmas") {
     return (
       <g transform="rotate(-14 72 10)" data-season-accessory="christmas">
@@ -148,7 +151,7 @@ export function SeasonAccessory({ season }: { season: Season }) {
   }
   if (season === "easter") {
     return (
-      <g transform="translate(62 -10)" data-season-accessory="easter">
+      <g transform={beside ? "translate(76 -8)" : "translate(62 -10)"} data-season-accessory="easter">
         <ellipse cx={18} cy={14} rx={16} ry={14} fill="#ffe45e" stroke="#e0b800" strokeWidth={1.2} />
         <path d="M 18 1 Q 16 -6, 20 -8 M 14 2 Q 10 -4, 13 -7" stroke="#e0b800" strokeWidth={1.5} fill="none" strokeLinecap="round" />
         <path d="M 31 12 L 40 15 L 31 18 Z" fill="#f08a24" />
@@ -160,19 +163,24 @@ export function SeasonAccessory({ season }: { season: Season }) {
   return null;
 }
 
-function WornAccessory({ kind }: { kind: OctopusAccessory }) {
+/**
+ * Dodatek wykonawcy razem z sezonowym. Wybrany dodatek jest zawsze widoczny: rysujemy go na wierzchu, a w Wigilię
+ * czapka wykonawcy dostaje białe futerko i pompon zamiast czapki Mikołaja.
+ */
+export function WornAccessory({ kind }: { kind: OctopusAccessory }) {
   const season = useSeason();
-  const seasonal = season === "christmas" || season === "easter";
+  const hat = kind === "hat";
+  const festive = hat && season === "christmas";
   return (
     <>
-      {!(seasonal && kind === "hat") && <Accessory kind={kind} />}
-      <SeasonAccessory season={season} />
+      {!festive && <SeasonAccessory season={season} beside={hat} />}
+      <Accessory kind={kind} festive={festive} />
     </>
   );
 }
 
 /** Dodatek wykonawcy (CLI): okulary na oczach, czapka z boku głowy, słuchawki, muszka pod buzią. */
-export function Accessory({ kind }: { kind: OctopusAccessory }) {
+export function Accessory({ kind, festive = false }: { kind: OctopusAccessory; festive?: boolean }) {
   if (kind === "glasses") {
     return (
       <g fill="none" stroke="#263238" strokeWidth={2.2} data-accessory="glasses">
@@ -183,11 +191,14 @@ export function Accessory({ kind }: { kind: OctopusAccessory }) {
     );
   }
   if (kind === "hat") {
+    // czapka tak duża jak sezonowa, żeby było ją widać także obok kurczaczka
+    const trim = festive ? "#fafafa" : "#ffd54f";
     return (
-      <g transform="rotate(-18 56 14)" data-accessory="hat">
-        <path d="M 44 14 L 56 -16 L 68 14 Z" fill="#7e57c2" stroke="#4527a0" strokeWidth={1.5} strokeLinejoin="round" />
-        <path d="M 49 4 L 63 4" stroke="#ffd54f" strokeWidth={2.5} strokeLinecap="round" />
-        <circle cx={56} cy={-17} r={3.5} fill="#ffd54f" />
+      <g transform="rotate(-18 56 16)" data-accessory="hat" data-festive={festive || undefined}>
+        <path d="M 38 16 L 56 -26 L 74 16 Z" fill="#7e57c2" stroke="#4527a0" strokeWidth={1.6} strokeLinejoin="round" />
+        {festive ? <path d="M 36 16 L 76 16" stroke="#fafafa" strokeWidth={8} strokeLinecap="round" /> : <path d="M 45 1 L 67 1" stroke={trim} strokeWidth={3.5} strokeLinecap="round" />}
+        {festive && <path d="M 36 16 L 76 16" stroke="#cfd8dc" strokeWidth={1} fill="none" transform="translate(0 4)" />}
+        <circle cx={56} cy={-27} r={festive ? 6.5 : 4.5} fill={trim} stroke={festive ? "#cfd8dc" : "#c99a00"} strokeWidth={1} />
       </g>
     );
   }
@@ -203,7 +214,7 @@ export function Accessory({ kind }: { kind: OctopusAccessory }) {
   if (kind === "bowtie") {
     return (
       <g data-accessory="bowtie">
-        <path d="M 80 88 L 64 80 L 64 96 Z M 80 88 L 96 80 L 96 96 Z" fill="#e53935" stroke="#b71c1c" strokeWidth={1.5} strokeLinejoin="round" />
+        <path d="M 80 88 L 62 78 L 62 98 Z M 80 88 L 98 78 L 98 98 Z" fill="#e53935" stroke="#b71c1c" strokeWidth={1.5} strokeLinejoin="round" />
         <circle cx={80} cy={88} r={3.5} fill="#b71c1c" />
       </g>
     );

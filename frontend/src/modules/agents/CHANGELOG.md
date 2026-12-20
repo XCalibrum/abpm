@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.24.0 — 2026-12-20
+- Dodatek wykonawcy zawsze widoczny, także w motywie sezonowym i w każdym stylu (rysunek, Zatoka, neuro): leży na wierzchu dodatku sezonowego, czapka w Wigilię dostaje białe futerko i pompon zamiast czapki Mikołaja, a kurczaczek siada obok niej. Czapka i muszka są większe, okulary w stylu neuro mają kolor tekstu motywu (widać je na jasnym tle). Ośmiornice Zatoki w stylu morskim noszą też dodatek sezonowy (`WornAccessory`).
+
 ## 0.23.0 — 2026-12-08
 - Opis agenta w edytorze WYSIWYG i z formatowaniem w podsumowaniu.
 

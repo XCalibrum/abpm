@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { setSeason } from "@/shared/season";
 import { Octopus } from "../Octopus";
 
 describe("Octopus", () => {
@@ -65,5 +67,29 @@ describe("Octopus pod obciążeniem", () => {
     expect(arms(some)).toBe(0);
     const many = render(<Octopus color="blue" skills={0} tools={0} knowledge={0} load={1} tasks={20} variant="ships" />).container;
     expect(many.querySelectorAll(".octo-ship")).toHaveLength(6);
+  });
+});
+
+describe("Octopus dodatek w motywie sezonowym", () => {
+  afterEach(() => act(() => setSeason("none")));
+
+  it("w Wigilię czapka wykonawcy zostaje widoczna i staje się świąteczna zamiast czapki Mikołaja", () => {
+    act(() => setSeason("christmas"));
+    const { container } = render(<Octopus color="blue" skills={0} tools={0} knowledge={0} accessory="hat" />);
+    expect(container.querySelector('g[data-accessory="hat"]')?.getAttribute("data-festive")).toBe("true");
+    expect(container.querySelector("[data-season-accessory]")).toBeNull();
+  });
+
+  it("inny dodatek leży na wierzchu sezonowego, kurczaczek siada obok czapki", () => {
+    act(() => setSeason("christmas"));
+    const phones = render(<Octopus color="blue" skills={0} tools={0} knowledge={0} accessory="headphones" />).container;
+    const santa = phones.querySelector('[data-season-accessory="christmas"]')!;
+    const worn = phones.querySelector('g[data-accessory="headphones"]')!;
+    expect(santa.compareDocumentPosition(worn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    act(() => setSeason("easter"));
+    const hat = render(<Octopus color="blue" skills={0} tools={0} knowledge={0} accessory="hat" />).container;
+    expect(hat.querySelector('g[data-accessory="hat"]')).not.toBeNull();
+    expect(hat.querySelector('[data-season-accessory="easter"]')?.getAttribute("transform")).toBe("translate(76 -8)");
   });
 });

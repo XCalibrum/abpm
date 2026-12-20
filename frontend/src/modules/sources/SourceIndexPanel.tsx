@@ -10,6 +10,8 @@ import { BrowseCard } from "./BrowseCard";
 import { categoryNames, safeUrl, when, type CategoryFacet, type DocumentRow, type IndexOverview, type RecipeResult, type SearchHit, type SourceItem } from "./sourcesApi";
 
 const PAGE = 20;
+/** stała liczba wyników próbnego wyszukiwania */
+const SEARCH_LIMIT = 10;
 
 /** Panel leży poza formularzem źródła, więc własne formularze obsługują klawisz Enter. */
 const submitting = (run: () => void) => (e: FormEvent) => {
@@ -83,7 +85,7 @@ function RecipeCard({ base, hasRecipe, blocked, onRecipe }: { base: string; hasR
     }
   };
   return (
-    <Card title={t("src.recipe")} collapseKey="src.recipe" summary={t(hasRecipe ? "src.recipe.ready" : "src.recipe.missing")}>
+    <Card title={t("src.recipe")} info={t("src.recipe.info")} collapseKey="src.recipe" summary={t(hasRecipe ? "src.recipe.ready" : "src.recipe.missing")}>
       <div className="space-y-3">
         <p className="text-sm text-muted">{blocked ? t("src.recipe.save_first") : t(hasRecipe ? "src.recipe.ready" : "src.recipe.missing")}</p>
         <form className="flex flex-wrap items-end gap-2" onSubmit={submitting(() => void prepare())}>
@@ -276,7 +278,7 @@ type DocumentPage = { items: DocumentRow[]; total: number; categories?: Category
 function DocumentsCard({ base, knowledgeId, revision, unclassified }: { base: string; knowledgeId: string; revision: number; unclassified: number }) {
   const t = useT();
   const [q, setQ] = useState("");
-  const [limit, setLimit] = useState(PAGE);
+  const [offset, setOffset] = useState(0);
   const [data, setData] = useState<DocumentPage | null>(null);
   /** wybrana kategoria jako „klucz:wartość”; pusto = wszystkie */
   const [category, setCategory] = useState("");
@@ -285,19 +287,19 @@ function DocumentsCard({ base, knowledgeId, revision, unclassified }: { base: st
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    api<DocumentPage>(`${base}/documents?q=${encodeURIComponent(q)}&limit=${limit}${category ? `&category=${encodeURIComponent(category)}` : ""}`).then(
+    api<DocumentPage>(`${base}/documents?q=${encodeURIComponent(q)}&limit=${PAGE}&offset=${offset}${category ? `&category=${encodeURIComponent(category)}` : ""}`).then(
       (page) => live && setData(page),
       (e: unknown) => live && setError(humanMessage(e)),
     );
     return () => {
       live = false;
     };
-  }, [base, q, limit, revision, category]);
+  }, [base, q, offset, revision, category]);
   return (
     <Card title={t("src.documents")} collapseKey="src.documents" summary={data ? String(data.total) : undefined}>
       <div className="space-y-3">
         {error && <Alert>{error}</Alert>}
-        <InputField label={t("src.documents.search")} value={q} onChange={setQ} />
+        <InputField label={t("src.documents.search")} value={q} onChange={(v) => { setQ(v); setOffset(0); }} />
         {unclassified > 0 && <p className="text-xs text-muted">{t("src.categories.pending", { count: unclassified })}</p>}
         {(facets.length > 0 || category) && (
           <div role="group" aria-label={t("src.categories")} className="flex flex-wrap gap-1">
@@ -308,7 +310,7 @@ function DocumentsCard({ base, knowledgeId, revision, unclassified }: { base: st
                 aria-pressed={category === chip.id}
                 onClick={() => {
                   setCategory(chip.id);
-                  setLimit(PAGE);
+                  setOffset(0);
                 }}
                 className={cn("rounded-full border px-2.5 py-0.5 text-xs", category === chip.id ? "border-accent text-accent" : "border-border text-muted hover:text-text")}
               >
@@ -329,10 +331,18 @@ function DocumentsCard({ base, knowledgeId, revision, unclassified }: { base: st
             </li>
           ))}
         </ul>
-        {data && data.total > data.items.length && (
-          <Button variant="ghost" onClick={() => setLimit(limit + PAGE)}>
-            {t("src.documents.more")}
-          </Button>
+        {data && data.total > PAGE && (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted">{t("src.documents.range", { from: offset + 1, to: offset + data.items.length, total: data.total })}</span>
+            <div className="flex gap-1">
+              <Button variant="ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+                {t("src.documents.prev")}
+              </Button>
+              <Button variant="ghost" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>
+                {t("src.documents.next")}
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </Card>
@@ -350,7 +360,7 @@ function SearchCard({ base, knowledgeId }: { base: string; knowledgeId: string }
     setBusy(true);
     setError("");
     try {
-      setHits((await api<{ items: SearchHit[] }>(`${base}/search`, { method: "POST", body: { query: query.trim() } })).items);
+      setHits((await api<{ items: SearchHit[] }>(`${base}/search`, { method: "POST", body: { query: query.trim(), limit: SEARCH_LIMIT } })).items);
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -367,6 +377,7 @@ function SearchCard({ base, knowledgeId }: { base: string; knowledgeId: string }
           </Button>
         </form>
         {error && <Alert>{error}</Alert>}
+        <p className="text-xs text-muted">{t("src.search.limit", { count: SEARCH_LIMIT })}</p>
         {hits?.length === 0 && <p className="text-sm text-muted">{t("src.search.empty")}</p>}
         <ul aria-label={t("src.search")} className="divide-y divide-border">
           {hits?.map((hit, i) => (

@@ -53,6 +53,37 @@ async def test_recover_fails_only_runs_with_expired_lease(client, container, fak
     await asyncio.wait_for(fake_cli.wait(run_id), timeout=15)
 
 
+async def test_leader_keeps_failing_runs_abandoned_later(client, container, fake_cli, monkeypatch):
+    """Węzeł niebędący liderem ginie po objęciu pracy w tle przez lidera: jego przebieg kończy pętla lidera."""
+    from modules.runtime import manager
+
+    monkeypatch.setattr(manager, "RENEW_SECONDS", 0.05)
+    run_id = await _start_sleeping(client, fake_cli)
+    loop = asyncio.create_task(fake_cli.recover_loop())
+    try:
+        await asyncio.sleep(0.2)
+        assert (await client.get(f"/api/runs/{run_id}")).json()["status"] == "running"
+        async with container.db.sessionmaker() as s:
+            await s.execute(
+                update(AgentRun)
+                .where(AgentRun.id == run_id)
+                .values(lease_until=utcnow() - timedelta(seconds=1), owner_node="martwy")
+            )
+            await s.commit()
+        for _ in range(100):
+            if (await client.get(f"/api/runs/{run_id}")).json()["status"] == "failed":
+                break
+            await asyncio.sleep(0.05)
+        assert (await client.get(f"/api/runs/{run_id}")).json()["status"] == "failed"
+    finally:
+        loop.cancel()
+        # przebieg ma już status „failed”, więc proces atrapy przerywamy zdarzeniem tego węzła
+        event = fake_cli._cancel.get(run_id)
+        if event is not None:
+            event.set()
+        await asyncio.wait_for(fake_cli.wait(run_id), timeout=15)
+
+
 async def test_cancel_from_another_node_goes_through_the_database(client, container, fake_cli):
     run_id = await _start_sleeping(client, fake_cli)
     task = fake_cli._tasks.pop(run_id)  # ten węzeł „nie prowadzi” przebiegu

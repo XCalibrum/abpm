@@ -37,6 +37,8 @@ async def start_background(app_state: Any) -> None:
     await c.runs.recover()
     await c.engine.recover()
     app_state.ticker = asyncio.create_task(c.engine.loop())
+    # uruchomienia agentów porzucone przez węzeł, który zginął (silnik procesów robi to w swoim cyklu)
+    app_state.runs_recover_ticker = asyncio.create_task(c.runs.recover_loop())
     # wyzwalacze (harmonogram, zdarzenia, Kafka) pracują tylko na węźle prowadzącym pracę w tle
     app_state.trigger_ticker = asyncio.create_task(c.triggers.loop())
     # indeks „Dane z XBPM” (osadzenia rekordów) też tylko tu
@@ -57,6 +59,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
     stopped: list[asyncio.Task[Any]] = []
     for attr in (
         "ticker",
+        "runs_recover_ticker",
         "vector_ticker",
         "trigger_ticker",
         "source_ticker",

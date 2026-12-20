@@ -563,6 +563,20 @@ class RunManager:
         await asyncio.to_thread(remove_files, files)
         return len(ids)
 
+    async def recover_loop(self) -> None:
+        """Tylko lider pracy w tle: co chwilę kończy przebiegi węzłów, które zginęły w trakcie (ADR-005).
+        Samo ``recover`` przy objęciu pracy w tle nie wystarcza, gdy zginie węzeł niebędący liderem."""
+        while True:
+            await asyncio.sleep(RENEW_SECONDS)
+            try:
+                n = await self.recover()
+                if n:
+                    log.warning(
+                        "Zakończono %d porzuconych uruchomień agentów (wygasła dzierżawa)", n
+                    )
+            except Exception:
+                log.exception("Przejęcie porzuconych uruchomień agentów zawiodło")
+
     async def renew_leases(self) -> None:
         """Odnawia dzierżawy przebiegów prowadzonych tutaj i wykonuje prośby o przerwanie złożone na innych węzłach."""
         mine = [i for i, task in self._tasks.items() if not task.done()]

@@ -33,5 +33,21 @@ Przed replikami stoi nginx z adresem `api:8000` (DNS Dockera rozdziela ruch), a 
   jeśli CLI na nim czyta ten sam katalog domowy agenta (`<data_dir>`), co wymaga wspólnego wolumenu.
 - Pojemność planuj liczbą jednoczesnych uruchomień agentów (procesy CLI), a nie liczbą użytkowników.
 - Tryb `npm run dev` (dwa węzły za proxy, `primary` i `standby`) działa jak dotąd, bez `auto`.
-- Zmiana stanu (status, wersje tabel) wymaga PostgreSQL w próbie wielowęzłowej. Testy automatyczne obejmują
-  logikę dzierżaw na SQLite, a blokady doradcze (PostgreSQL) są sprawdzone tylko przez przegląd kodu.
+- Testy automatyczne obejmują logikę dzierżaw na SQLite.
+
+## Próba na PostgreSQL (2026-12-20)
+
+Trzy węzły API (`ABPM_NODE_ROLE=auto`, wspólny katalog danych) na PostgreSQL 17, migracja jednym przebiegiem
+`alembic upgrade head`, atrapa Claude CLI. Bez Dockera i nginx (węzły wołane wprost).
+
+| Scenariusz | Wynik |
+|------------|-------|
+| Start trzech węzłów | jeden lider w `node_leases` |
+| Przebieg na A, podgląd SSE na B, przerwanie z C | `cancelled` po 3,6 s, strumień na B kończy się statusem |
+| Limit 2, pięć przebiegów rozrzuconych po węzłach | najwyżej 2 `running` naraz, reszta `queued` |
+| Kolejka na C, miejsce zwalnia się na A | przebieg z C rusza i kończy się po 2,6 s |
+| Twarde zabicie węzła z przebiegiem | lider kończy przebieg błędem po 29,6 s |
+| Twarde zabicie lidera | inny węzeł przejmuje pracę w tle po 25 s |
+
+Próba znalazła błąd: lider kończył porzucone uruchomienia agentów tylko raz, przy objęciu pracy w tle, więc
+przebieg węzła, który zginął później, wisiał jako „running”. Teraz robi to co 5 s (`runs.recover_loop`).

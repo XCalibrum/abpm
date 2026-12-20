@@ -1,6 +1,7 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Lider pracy w tle co 5 s kończy uruchomienia agentów z wygasłą dzierżawą (`recover_loop`), nie tylko przy objęciu pracy. Wcześniej przebieg węzła, który zginął po wyborze lidera, wisiał jako „running” (próba trzech węzłów na PostgreSQL).
 - Limity tokenów (`limits.py`, `limits_router.py`, tabela `token_limits`, kolumna `agent_runs.tokens`, migracja `0092`): limit dobowy lub miesięczny (UTC) per użytkownik, domyślny dla wszystkich, per wykonawca CLI i dla agentów systemowych (`repair`), wyłącznik `runtime.limits_enabled`. Start uruchomienia po przekroczeniu kończy się `429 limits.exceeded`, delegacje dziedziczą zgodę rodzica. API `/api/limits`, `/api/limits/me`.
 - Wielowęzłowość (ADR-005): dzierżawy przebiegów (`owner_node`, `lease_until`, `cancel_requested`), przerwanie i podgląd z innego węzła przez bazę, globalny limit równoległości (migracja `0091`).
 - Claude CLI dostaje `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` równe limitowi uruchomienia: narzędzie bez postępu (komenda lokalna, np. walidacja `sf` do 10 minut) nie jest już przerywane po 300 s.

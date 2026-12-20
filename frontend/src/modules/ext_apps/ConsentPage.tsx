@@ -5,7 +5,10 @@ import { useLocation } from "react-router-dom";
 import { Alert, Button, Card, InfoTip, ProgressIndicator } from "@/modules/design_system";
 import { LoginOctopus, OceanBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { useLook } from "@/shared/look";
+import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { appName } from "./appName";
 
 /** parametry żądania autoryzacji OAuth przekazywane serwerowi bez zmian */
@@ -30,6 +33,7 @@ export const leave = { to: (url: string) => window.location.assign(url) };
  */
 export function ConsentPage() {
   const t = useT();
+  const neuro = useLook() === "neuro";
   const { search } = useLocation();
   const body = useMemo(() => {
     const q = new URLSearchParams(search);
@@ -64,12 +68,22 @@ export function ConsentPage() {
   };
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-4">
-      <OceanBackdrop ships={false} />
-      <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+    <main className={cn("relative grid min-h-screen place-items-center overflow-hidden p-4", neuro && "bg-bg")} data-testid={neuro ? "consent-neuro" : undefined}>
+      {neuro ? (
+        <>
+          <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
+          <span aria-hidden className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
+          <NeuralOctopus className="pointer-events-none absolute inset-0 h-full w-full opacity-70" energy={error ? 0.16 : 0.22} tone={error ? "hit" : "normal"} />
+        </>
+      ) : (
+        <>
+          <OceanBackdrop ships={false} />
+          <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+        </>
+      )}
       <div className="login-rise relative z-10 w-full max-w-md">
-        <LoginOctopus mood={error ? "oops" : "idle"} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />
-        <Card title={t("oauth.title")} icon={ShieldCheck} className="login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]">
+        {!neuro && <LoginOctopus mood={error ? "oops" : "idle"} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />}
+        <Card title={t("oauth.title")} icon={ShieldCheck} className={neuro ? "lc-card shadow-lg" : "login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]"}>
           {error && <Alert>{error}</Alert>}
           {leaving && <p role="status" className="text-sm">{t("oauth.returning")}</p>}
           {!error && !leaving && !info && <ProgressIndicator active />}

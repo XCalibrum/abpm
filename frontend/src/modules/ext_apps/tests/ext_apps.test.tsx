@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import type { ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
+import { setLook } from "@/shared/look";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { leave } from "../ConsentPage";
 
@@ -39,6 +40,18 @@ describe("Ekran zgody aplikacji", () => {
     await waitFor(() => expect(go).toHaveBeenCalledWith("http://127.0.0.1:5000/callback?code=k&state=s1"));
     expect(sent).toMatchObject({ client_id: "xbpm-desktop", code_challenge: "abc", state: "s1", approve: true });
     expect(await screen.findByRole("status")).toHaveTextContent("Wracasz do aplikacji");
+  });
+
+  it("w stylu neuro zamiast morza i ośmiornicy z rysunku pokazuje siatkę neuronową", async () => {
+    act(() => setLook("neuro"));
+    try {
+      mockApi({ "GET /me": () => ({ json: ADMIN }), "POST /ext/oauth/request": () => ({ json: INFO }) });
+      renderApp(<App />, { route: `/oauth/authorize?${AUTH}` });
+      expect(await screen.findByRole("heading", { name: /prosi o dostęp/ })).toBeInTheDocument();
+      expect(screen.getByTestId("consent-neuro")).toBeInTheDocument();
+    } finally {
+      act(() => setLook("sea"));
+    }
   });
 
   it("Odmów wysyła odmowę", async () => {

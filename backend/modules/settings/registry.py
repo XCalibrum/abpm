@@ -222,7 +222,8 @@ REGISTRY: dict[str, SettingDef] = {
     for d in (
         *_OCTOPUS_LOOKS,
         SettingDef(DEFAULT_MODEL, "choice", "sonnet", choices=MODELS),
-        SettingDef(MAX_PARALLEL_RUNS, "int", 2, minimum=1, maximum=10, advanced=True),
+        # limit dla całego klastra (ADR-005): przy kilku węzłach więcej niż na jednym serwerze
+        SettingDef(MAX_PARALLEL_RUNS, "int", 2, minimum=1, maximum=100, advanced=True),
         SettingDef(LIMITS_ENABLED, "bool", True),
         SettingDef(RUN_TIMEOUT_MINUTES, "int", 30, minimum=1, maximum=240, advanced=True),
         SettingDef(MAX_DELEGATION_DEPTH, "int", 3, minimum=1, maximum=5, advanced=True),

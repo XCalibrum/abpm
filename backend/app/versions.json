@@ -167,6 +167,12 @@
       "date": "2026-12-19",
       "pl": "Chatbot w formularzu: wymagany parametr z historią rozmowy nie zatrzymuje już pierwszego pytania",
       "en": "Form chatbot: a required conversation history parameter no longer stops the first question"
+    },
+    {
+      "commits": 300,
+      "date": "2026-12-20",
+      "pl": "Klaster sprawdzony na PostgreSQL i w Dockerze: lider kończy porzucone uruchomienia agentów, nginx widzi nowe repliki, do 100 równoległych agentów",
+      "en": "Cluster tested on PostgreSQL and Docker: the leader ends abandoned agent runs, nginx sees new replicas, up to 100 parallel agents"
     }
   ]
 }

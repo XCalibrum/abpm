@@ -12,7 +12,9 @@ XBPM może pracować na kilku węzłach API z jedną bazą PostgreSQL. Ten dokum
 - Migracje wykonuje jedno zadanie (`migrate` w `infra/docker-compose.yml`), repliki startują z `ABPM_SKIP_MIGRATE=1`.
 
 Start trzech replik: `docker compose -f infra/docker-compose.yml --env-file .env up -d --scale api=3`.
-Przed replikami stoi nginx z adresem `api:8000` (DNS Dockera rozdziela ruch), a most kieruje ruch tak samo.
+Przed replikami stoi nginx z adresem `api:8000`, który pyta DNS Dockera co 5 s (`resolver 127.0.0.11 valid=5s`), więc
+nowa albo odtworzona replika dostaje ruch bez restartu nginx. Po 3 s bez połączenia żądanie idzie do następnej repliki.
+Most kieruje ruch tak samo.
 
 ## Jak to działa
 
@@ -51,3 +53,22 @@ Trzy węzły API (`ABPM_NODE_ROLE=auto`, wspólny katalog danych) na PostgreSQL 
 
 Próba znalazła błąd: lider kończył porzucone uruchomienia agentów tylko raz, przy objęciu pracy w tle, więc
 przebieg węzła, który zginął później, wisiał jako „running”. Teraz robi to co 5 s (`runs.recover_loop`).
+
+Druga część próby (tego samego dnia):
+
+| Scenariusz | Wynik |
+|------------|-------|
+| Proces z dwoma krokami agenta, zabicie węzła, który go prowadził (i był liderem) | po 29,8 s inny węzeł ponawia przerwany krok, proces kończy się `succeeded` |
+| Prawdziwe Claude CLI (Haiku) na dwóch węzłach, 14 uruchomień, limit 12 | 14 udanych, najwyżej 12 naraz, około 10 s razem |
+| Docker: `--scale api=3`, logowanie i 60 żądań przez nginx | sesja działa na każdej replice, ruch po równo (20, 20, 20) |
+| Docker: plik wysłany przez jedną replikę, 30 pobrań | 30 razy 200, ten sam `secret.key` na wspólnym wolumenie |
+| Docker: `docker kill` lidera pod obciążeniem przez nginx | 0 błędów, przejęcie pracy w tle po 29 s |
+| Docker: `--scale api=4` bez restartu nginx | nowa replika dostaje ruch |
+
+Próba znalazła drugi błąd: nginx rozwiązywał `api` raz przy starcie. Po zabiciu repliki żądanie czekało 60 s
+(domyślny czas łączenia), a odtworzona replika z nowym adresem nie dostałaby ruchu do restartu nginx.
+Poprawka w `frontend/nginx.conf`: resolver Dockera z ważnością 5 s i `proxy_connect_timeout 3s` (po niej
+najdłuższe żądanie w chwili zabicia repliki trwało 3 s).
+
+Niesprawdzone: wspólny katalog danych na NFS między osobnymi hostami (próba na jednym hoście ze wspólnym wolumenem
+Dockera) i agenci w kontenerze (obraz `api` nie ma Claude CLI).

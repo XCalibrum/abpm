@@ -1,6 +1,7 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- `GET /v1/me` zwraca `season` (ustawienie systemowe `ui.season`): aplikacje pokazują te same dodatki sezonowe co XBPM.
 - Pulpit: zadania w aplikacji i pliki w poleceniu (włącza administrator, `external_api.desktop.tasks` i `.files`).
   `GET /v1/tasks/{id}`, `POST /v1/tasks/{id}/decision`, `GET /v1/files/{id}`, `POST /v1/files`, pole `files` w `POST /v1/runs`,
   `features` w `GET /v1/me`, zakresy `tasks.decide` i `files.write`. Silnik (A15) kopiuje pliki przebiegu do `attachments/`

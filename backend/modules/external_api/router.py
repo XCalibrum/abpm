@@ -250,6 +250,8 @@ async def me(
         "client": caller.client.id,
         "scopes": sorted(caller.access.scopes),
         "features": await api.features(s, caller.client),
+        # motyw sezonowy systemu (Ustawienia, System, Wygląd): aplikacje pokazują te same dodatki co XBPM
+        "season": str(await settings.get_value(s, settings.SEASON) or "none"),
     }
 
 

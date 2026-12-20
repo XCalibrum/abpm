@@ -12,7 +12,9 @@ def test_registry_validates_types_ranges_and_cli_path():
     assert model.check("opus") is None and model.check("gpt") and model.check(1)
     parallel = get_def(MAX_PARALLEL_RUNS)
     assert parallel is not None and parallel.check(3) is None and parallel.check(100) is None
-    assert parallel.check(0) and parallel.check(101) and parallel.check(True) and parallel.check("2")
+    assert (
+        parallel.check(0) and parallel.check(101) and parallel.check(True) and parallel.check("2")
+    )
     path = get_def(CLAUDE_CLI_PATH)
     assert path is not None and path.check("") is None
     assert path.check(r"C:\Users\x\.local\bin\claude.exe") is None
@@ -67,9 +69,19 @@ async def test_put_rejects_invalid_value_and_unknown_key_with_human_message(clie
 
 
 async def test_look_is_a_system_setting_visible_without_login(client):
-    assert (await client.get("/api/settings/public")).json() == {"look": "sea", "logo": "", "season": "none", "theme": "light"}
+    assert (await client.get("/api/settings/public")).json() == {
+        "look": "sea",
+        "logo": "",
+        "season": "none",
+        "theme": "light",
+    }
     assert (await client.put("/api/settings/ui.look", json={"value": "neuro"})).status_code == 200
-    assert (await client.get("/api/settings/public")).json() == {"look": "neuro", "logo": "", "season": "none", "theme": "light"}
+    assert (await client.get("/api/settings/public")).json() == {
+        "look": "neuro",
+        "logo": "",
+        "season": "none",
+        "theme": "light",
+    }
     assert (await client.put("/api/settings/ui.look", json={"value": "disco"})).status_code == 422
 
 

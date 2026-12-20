@@ -3,7 +3,18 @@
 Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą zmieniać zachowanie bez
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
-## Niewydane
+## 0.3.1 (2026-12-20)
+
+- Języki i teksty interfejsu: moduł translations (dowolne języki, dwa główne, nadpisania tekstów), osobna zakładka Ustawień z dodawaniem w podwidoku i tekstami obok języka wzorcowego. Wartości pól w innych językach (agenci, procesy, usługi, obiekty, widoki, strony, przewodniki, formularze publiczne z `?lang=`) z tłumaczeniem przez AI.
+- Wielowęzłowość (ADR-005): dzierżawy przebiegów, lider pracy w tle w bazie, przerwanie i podgląd z innego węzła, globalny limit równoległości do 100. Klaster sprawdzony na PostgreSQL i w Dockerze.
+- Limity tokenów: zużycie na uruchomienie, limity użytkownika i domyślne na wykonawcę CLI, limit agentów systemowych, odmowa startu (429), karta w Ustawieniach i „Twoje limity” w Moich ustawieniach.
+- Formularz w trybie rozmowy: kolejne pytania z historią budowaną przez serwer, limit pytań, kontakt ręczny, pliki wyniku, widok rozmowy także na stronie mostu.
+- Salesforce i aplikacje zewnętrzne: gotowa aplikacja z komponentem, paczki Dane Salesforce i Salesforce dla programistów, komendy lokalne w paczkach, odświeżanie tokenu, `GET /api/ext/v1/tasks`, paczka „Ośmiornica na pulpicie”, globalne przełączniki integracji w Ustawieniach.
+- Zadania: kolejka w jednym rzędzie, wyniki zadań z własną nazwą, opisem i komentarzami, pętla w procesie z prowadzeniem przez proces w Moich zadaniach.
+- Eksport agenta w formacie dostawcy (ZIP dla Claude Code, Copilot, Cursor, AGENTS.md), okno eksportu z jednym przyciskiem Pobierz, pole `min_version` w każdym pliku.
+- Wygląd: styl graficzny (klasyczny i neuro) jako ustawienie systemowe, motywy sezonowe, logo firmy, domyślny motyw organizacji z nadpisaniem w Moich ustawieniach, nowy ekran logowania i zgody aplikacji.
+- Poświadczenia OAuth: odłączanie konta. Wiedza: katalog z prawem zapisu dla agenta. Historia dostępu do rekordu. Administrator odbiera użytkownikowi dostęp aplikacji.
+- Bezpieczeństwo: wygasanie bezczynnej sesji, rotacja klucza sejfu, ochrona przed podłożonymi instrukcjami CLI, polityka ruchu wychodzącego dla API modeli i serwerów MCP, pola poufne związane z rekordem.
 
 - Ustawienia, zakładka System: przełącznik „Uruchamiaj XBPM po restarcie komputera” (instalacja z kreatora). Stan czytany z systemu, więc widać też autostart dodany wcześniej. API `/api/autostart`, skrypt `installer/autostart.mjs`.
 - Bezpieczeństwo: `/api/about` (wersja i historia) tylko po zalogowaniu.

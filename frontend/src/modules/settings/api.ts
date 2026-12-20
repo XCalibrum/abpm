@@ -63,6 +63,8 @@ export const KEYS = {
   extChannelsDesktop: "external_api.channels.desktop",
   extChannelsMail: "external_api.channels.mail",
   extChannelsSalesforce: "external_api.channels.salesforce",
+  extDesktopTasks: "external_api.desktop.tasks",
+  extDesktopFiles: "external_api.desktop.files",
   extWebUrl: "external_api.web_url",
   extCors: "external_api.cors_origins",
   extRedirectsOutlook: "external_api.redirects.xbpm-outlook",

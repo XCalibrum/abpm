@@ -18,7 +18,7 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -29,7 +29,7 @@ from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container
 from app.version import VERSION
 from app.wiring import Container
-from modules import settings
+from modules import files, settings
 from modules.external_api import api, clients, oauth
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
@@ -240,13 +240,16 @@ async def delete_user_grant(
 
 
 @v1.get("/me")
-async def me(caller: Caller = Depends(scope("processes.read"))) -> dict[str, Any]:
+async def me(
+    caller: Caller = Depends(scope("processes.read")), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
     p = caller.principal
     return {
         "username": p.username,
         "display_name": p.display_name,
         "client": caller.client.id,
         "scopes": sorted(caller.access.scopes),
+        "features": await api.features(s, caller.client),
     }
 
 
@@ -350,6 +353,74 @@ async def open_tasks(
     """Otwarte zadania osoby. Aplikacja odpytuje je co chwilę (działa też przez most, który nie przenosi
     strumieni) i powiadamia o nowych."""
     return {"items": await api.open_tasks(s, caller.principal, await web_base(request, s))}
+
+
+@v1.get("/tasks/{task_id}")
+async def task_detail(
+    task_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("tasks.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Treść zadania w Markdown (tabele, linki, obrazy) do pokazania w aplikacji. Wymaga włączenia przez
+    administratora (Ustawienia, Aplikacje zewnętrzne, Pulpit)."""
+    web = await web_base(request, s)
+    return await api.task_detail(s, caller.principal, caller.client, web, task_id)
+
+
+@v1.post("/tasks/{task_id}/decision")
+async def decide_task(
+    task_id: str,
+    body: api.DecisionIn,
+    request: Request,
+    caller: Caller = Depends(scope("tasks.decide")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    task = await api.decide_task(s, caller.principal, caller.client, task_id, body, _ip(request))
+    for listener in c.task_listeners:  # silnik wznawia proces (A15), jak po odpowiedzi w UI
+        await listener(task)
+    return {"id": task.id, "status": task.status}
+
+
+@v1.get("/files/{file_id}")
+async def task_file(
+    file_id: str,
+    caller: Caller = Depends(scope("tasks.read")),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    """Obraz z treści zadania. Zawsze ``nosniff`` i ``sandbox``, SVG i HTML jako załącznik."""
+    f, data = await api.task_file(s, caller.principal, caller.client, file_id)
+    safe = f.content_type in files.INLINE_TYPES and f.content_type != "application/pdf"
+    return Response(
+        data,
+        media_type=f.content_type if safe else "application/octet-stream",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@v1.post("/files", status_code=201)
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    caller: Caller = Depends(scope("files.write")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Plik z promptu aplikacji (do 10 MB). Potem jego ``id`` idzie w ``POST /runs`` w polu ``files``."""
+    data = await file.read(files.MAX_FILE_BYTES + 1)
+    return await api.upload_file(
+        s,
+        caller.principal,
+        caller.client,
+        file.filename or "plik",
+        file.content_type or "",
+        data,
+        _ip(request),
+    )
 
 
 @v1.get("/objects/{object_id}/records/{record_id}")

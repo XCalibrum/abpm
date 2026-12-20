@@ -35,6 +35,8 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.runs.read": "Widzieć stan i wyniki procesów uruchomionych przez Ciebie",
   "oauth.scope.data.read": "Czytać rekordy obiektów, do których masz dostęp",
   "oauth.scope.tasks.read": "Widzieć Twoje zadania w procesach i powiadamiać o nowych",
+  "oauth.scope.tasks.decide": "Zatwierdzać i odrzucać Twoje zadania w procesach",
+  "oauth.scope.files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
 
   "ext.app.xbpm-desktop": "XBPM na pulpicie",
   "ext.app.xbpm-outlook": "XBPM w Outlooku",
@@ -59,6 +61,10 @@ export const EXTAPPS_PL: Record<string, string> = {
   "settings.ext.redirects.info": "Po jednym w wierszu, dokładnie tak, jak podaje je dodatek. Ośmiornica na pulpicie nie potrzebuje adresu.",
   "settings.ext.cors": "Strony, które mogą wołać API z przeglądarki",
   "settings.ext.cors.info": "Po jednym adresie w wierszu, np. adres panelu dodatku Outlook.",
+  "settings.ext.desktop.tasks": "Zadania w aplikacji",
+  "settings.ext.desktop.tasks.info": "Osoba dostaje swoje zadania z procesów w aplikacji na pulpicie, czyta ich treść z tabelami i obrazami i zatwierdza, odrzuca albo odpowiada bez otwierania XBPM. Wymaga ponownego zalogowania w aplikacji.",
+  "settings.ext.desktop.files": "Pliki i obrazy w poleceniu",
+  "settings.ext.desktop.files.info": "Osoba może wkleić (Ctrl+V) albo przeciągnąć pliki i obrazy do polecenia w aplikacji na pulpicie. Agent dostaje je w katalogu roboczym (odczytuje je, gdy ma umiejętność odczytu plików). Pliki do 10 MB, do 10 sztuk.",
   "settings.ext.bridge": "Dostępne przez most",
   "settings.ext.bridge.info": "Gmail i Salesforce łączą się z chmury, więc potrzebują mostu. Ekran zgody zostaje w sieci firmy.",
 
@@ -100,6 +106,8 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.runs.read": "See the status and results of processes you started",
   "oauth.scope.data.read": "Read object records you have access to",
   "oauth.scope.tasks.read": "See your tasks in processes and notify you about new ones",
+  "oauth.scope.tasks.decide": "Approve and reject your tasks in processes",
+  "oauth.scope.files.write": "Attach files and images to the processes you start",
 
   "ext.app.xbpm-desktop": "XBPM Desktop",
   "ext.app.xbpm-outlook": "XBPM for Outlook",
@@ -124,6 +132,10 @@ export const EXTAPPS_EN: Record<string, string> = {
   "settings.ext.redirects.info": "One per line, exactly as the add-in gives them. The desktop octopus needs no address.",
   "settings.ext.cors": "Pages that may call the API from a browser",
   "settings.ext.cors.info": "One address per line, for example the Outlook add-in panel address.",
+  "settings.ext.desktop.tasks": "Tasks in the app",
+  "settings.ext.desktop.tasks.info": "People get their process tasks in the desktop app, read them with tables and images and approve, reject or answer without opening XBPM. People have to sign in to the app again.",
+  "settings.ext.desktop.files": "Files and images in the prompt",
+  "settings.ext.desktop.files.info": "People can paste (Ctrl+V) or drag files and images into the prompt in the desktop app. The agent gets them in its working directory (it reads them when it has the file reading skill). Up to 10 files of 10 MB.",
   "settings.ext.bridge": "Available through the bridge",
   "settings.ext.bridge.info": "Gmail and Salesforce connect from the cloud, so they need the bridge. The consent page stays in the company network.",
 

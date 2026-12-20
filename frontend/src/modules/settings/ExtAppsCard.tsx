@@ -18,6 +18,12 @@ const CHANNELS: { key: string; kind: "desktop" | "mail" | "salesforce" }[] = [
   { key: KEYS.extChannelsSalesforce, kind: "salesforce" },
 ];
 
+/** funkcje ośmiornicy na pulpicie, które włącza administrator (domyślnie wyłączone) */
+const DESKTOP_FEATURES = [
+  { key: KEYS.extDesktopTasks, name: "tasks" },
+  { key: KEYS.extDesktopFiles, name: "files" },
+];
+
 /**
  * Karta „Aplikacje zewnętrzne” (Ustawienia → System): włączenie API dla aplikacji, trzy kanały (pulpit, poczta,
  * Salesforce) jako przełączniki z jednym zdaniem o tym, co dają, oraz adresy (strona zgody, powroty, CORS, most).
@@ -51,6 +57,13 @@ export function ExtAppsCard({ items, errors, save }: { items: Record<string, Set
                     {redirects.map((r) => (
                       <TextField key={r.key} label={t("settings.ext.redirects", { name: r.name })} info={t("settings.ext.redirects.info")} rows={2} mono value={text(r.key)} onCommit={commit(r.key)} error={errors[r.key]} />
                     ))}
+                    {kind === "desktop" &&
+                      DESKTOP_FEATURES.map((f) => (
+                        <span key={f.key} className="flex items-center gap-1">
+                          <Switch checked={items[f.key]?.value === true} onChange={(v) => void save(f.key, v)} label={t(`settings.ext.desktop.${f.name}`)} />
+                          <InfoTip text={t(`settings.ext.desktop.${f.name}.info`)} label={t(`settings.ext.desktop.${f.name}`)} />
+                        </span>
+                      ))}
                     {kind === "mail" && (
                       <TextField label={t("settings.ext.cors")} info={t("settings.ext.cors.info")} rows={2} mono value={text(KEYS.extCors)} onCommit={commit(KEYS.extCors)} error={errors[KEYS.extCors]} />
                     )}

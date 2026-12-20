@@ -48,6 +48,7 @@ from modules import (
     agents,
     artifacts,
     audit,
+    files,
     forms,
     human,
     identity,
@@ -473,8 +474,10 @@ class Engine:
         source: dict[str, Any] | None = None,
         waive: frozenset[str] = frozenset(),
         records: list[tuple[str, str]] | None = None,
+        files: list[dict[str, Any]] | None = None,
     ) -> ProcessRun:
         """``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
+        ``files``: opisy plików z magazynu (A25), które agent dostanie w ``attachments/`` swojego katalogu roboczego.
         ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu)."""
         if records:
             attached = [await objects.records.context_text(s, o, r) for o, r in records]
@@ -484,6 +487,8 @@ class Engine:
         )
         for object_id, record_id in records or []:
             await links.link(s, run.id, object_id, record_id, "attached")
+        if files:
+            run.state = {**run.state, "files": files}
         await s.commit()
         self._launch(run)
         return run
@@ -1364,6 +1369,43 @@ class Engine:
                 f"{kind} jest prywatny dla innej osoby. Wybierz w procesie inny albo poproś o udostępnienie.",
             )
 
+    async def _stage_files(
+        self, s: AsyncSession, given: list[dict[str, Any]], key: str, agent_id: str
+    ) -> str:
+        """Pliki dołączone do przebiegu (z aplikacji) trafiają do ``attachments/`` katalogu roboczego agenta.
+        Zwraca dopisek do promptu z nazwami. Agent bez umiejętności „Odczyt plików” dostaje tylko informację."""
+        target = self.runs.runs_dir / key / "attachments"
+        target.mkdir(parents=True, exist_ok=True)
+        names: list[str] = []
+        for item in given:
+            try:
+                stored, data = await files.content(s, str(item["id"]))
+            except NotFound:
+                continue
+            name = files.safe_name(stored.name, stored.content_type)
+            stem, dot, ext = name.rpartition(".")
+            n = 2
+            while (target / name).exists():
+                name = f"{stem} ({n}).{ext}" if dot else f"{name} ({n})"
+                n += 1
+            (target / name).write_bytes(data)
+            names.append(f"attachments/{name} ({stored.content_type})")
+        if not names:
+            return ""
+        spec = await agents.resolve(
+            s, agents.AgentSpec.model_validate((await agents.get(s, agent_id)).spec)
+        )
+        listing = "\n".join(f"- {n}" for n in names)
+        if "files_read" in spec.builtin_tools:
+            return (
+                "\n\nOsoba dołączyła pliki do zadania (w Twoim katalogu roboczym). Odczytaj je narzędziem "
+                f"Read, obrazy też:\n{listing}"
+            )
+        return (
+            "\n\nOsoba dołączyła pliki do zadania, ale nie masz umiejętności odczytu plików, więc ich "
+            f"nie otworzysz. Napisz o tym w odpowiedzi, jeśli są potrzebne:\n{listing}"
+        )
+
     async def _call_agent(
         self,
         run_id: str,
@@ -1382,6 +1424,10 @@ class Engine:
                 run = await s.get(ProcessRun, run_id)
                 if run is not None:
                     await self._check_usable(s, run, await agents.get(s, agent_id), "Agent")
+                    if not resume and run.state.get("files"):
+                        prompt += await self._stage_files(
+                            s, run.state["files"], workdir or f"{run_id}-{rec_id}", agent_id
+                        )
             started = await self.runs.start(
                 agent_id=agent_id,
                 prompt=prompt,

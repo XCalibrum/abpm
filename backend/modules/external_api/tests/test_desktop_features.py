@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Pulpit: zadania rozstrzygane w aplikacji i pliki w prompcie (obie funkcje włącza administrator)."""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import select
+
+from modules import files, human
+from modules.audit.models import AuditLog
+from modules.external_api.tests.helpers import bearer, enable, login, process
+from modules.identity import resolve_principal
+from modules.runtime import RunOutcome, RunSpec, RuntimeEvent
+
+ALL = "processes.read runs.start runs.read tasks.read tasks.decide files.write"
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+
+
+class Echo:
+    name = "echo"
+
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    async def run(self, spec: RunSpec, on_event, cancel) -> RunOutcome:  # type: ignore[no-untyped-def]
+        if spec.prompt.startswith("Napisz po polsku jedno krótkie zdanie"):
+            return RunOutcome("succeeded", 0, result={"result": "Streszczenie"})
+        self.prompts.append(spec.prompt)
+        await on_event(RuntimeEvent("session", {"session_id": spec.session_id}))
+        return RunOutcome("succeeded", 0, result={"result": "Gotowa odpowiedź"})
+
+
+@pytest.fixture
+def echo(container) -> Echo:
+    fake = Echo()
+    container.runs.runtime = fake
+    return fake
+
+
+async def _task(container, **over):
+    async with container.db.sessionmaker() as s:
+        me = await resolve_principal(s)
+        task = await human.create(
+            s,
+            owner_id=me.user_id,
+            run_id=over.pop("run_id", "r1"),
+            step_id=over.pop("step_id", "ok"),
+            kind=over.pop("kind", "approval"),
+            title=over.pop("title", "Zatwierdź ofertę"),
+            **over,
+        )
+        await s.commit()
+        return task.id
+
+
+async def test_features_are_off_until_administrator_turns_them_on(client, container):
+    await enable(client)
+    tokens = await login(client, scope=ALL)
+    me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
+    assert me["features"] == {"tasks": False, "files": False}
+    tid = await _task(container)
+    r = await client.get(f"/api/ext/v1/tasks/{tid}", headers=bearer(tokens))
+    assert r.status_code == 404
+    r = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"decision": "approve"}, headers=bearer(tokens)
+    )
+    assert r.status_code == 404
+    r = await client.post(
+        "/api/ext/v1/files", files={"file": ("a.png", PNG, "image/png")}, headers=bearer(tokens)
+    )
+    assert r.status_code == 404
+    await enable(client, **{"external_api.desktop.tasks": True})
+    me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
+    assert me["features"] == {"tasks": True, "files": False}
+
+
+async def test_task_detail_shows_markdown_with_own_file_links(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    async with container.db.sessionmaker() as s:
+        stored = await files.save(s, PNG, "wykres.png", "image/png", created_by="agent")
+        await s.commit()
+        fid = stored.id
+    body = (
+        f"| A | B |\n|---|---|\n| 1 | 2 |\n\n![wykres](/api/files/{fid})\n\n[XBPM](https://xbpm.pl)"
+    )
+    tid = await _task(container, body=body)
+    tokens = await login(client, scope=ALL)
+    d = (await client.get(f"/api/ext/v1/tasks/{tid}", headers=bearer(tokens))).json()
+    assert d["kind"] == "approval" and d["inline"] and d["can_decide"] and d["needs_reason"]
+    assert f"![wykres](/api/ext/v1/files/{fid})" in d["body"] and "| A | B |" in d["body"]
+    # obraz z treści zadania pobiera ten, kto widzi zadanie
+    r = await client.get(f"/api/ext/v1/files/{fid}", headers=bearer(tokens))
+    assert r.status_code == 200 and r.content == PNG and r.headers["content-type"] == "image/png"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    # plik niewskazany w żadnym zadaniu to 404
+    async with container.db.sessionmaker() as s:
+        other = await files.save(s, PNG, "obcy.png", "image/png", created_by="ktos-inny")
+        await s.commit()
+        other_id = other.id
+    r = await client.get(f"/api/ext/v1/files/{other_id}", headers=bearer(tokens))
+    assert r.status_code == 404
+
+
+async def test_decide_approve_reject_and_answer(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    ok = await _task(container, run_id="r1")
+    no = await _task(container, run_id="r2", step_id="no")
+    ask = await _task(container, run_id="r3", step_id="ask", kind="question", title="Pytanie")
+    manual = await _task(container, run_id="r4", step_id="m", kind="manual", title="Formularz")
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    post = lambda tid, **b: client.post(f"/api/ext/v1/tasks/{tid}/decision", json=b, headers=h)  # noqa: E731
+
+    assert (await post(ok, decision="approve")).json()["status"] == "done"
+    assert (await post(ok, decision="approve")).status_code == 409  # drugi raz nie przejdzie
+    r = await post(no, decision="reject")
+    assert r.status_code == 422  # odrzucenie wymaga uwag
+    assert (await post(no, decision="reject", text="Zła kwota")).json()["status"] == "done"
+    assert (await post(ask, text="Tak, 12 szt.")).json()["status"] == "done"
+    r = await post(manual, decision="approve")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ext.task_not_inline"
+    async with container.db.sessionmaker() as s:
+        row = await s.get(human.HumanTask, no)
+        assert row.response == {"decision": "reject", "text": "Zła kwota"}
+        actions = set(await s.scalars(select(AuditLog.action)))
+    assert "ext.task_decide" in actions
+
+
+async def test_decision_needs_its_own_scope(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    tid = await _task(container)
+    tokens = await login(client, scope="processes.read tasks.read")
+    r = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"decision": "approve"}, headers=bearer(tokens)
+    )
+    assert r.status_code == 403 and r.json()["error"]["code"] == "ext.scope"
+
+
+async def test_uploaded_files_reach_the_agent_working_directory(client, container, echo):
+    await enable(client, **{"external_api.desktop.files": True})
+    pid = await process(
+        client, "Opisz załącznik", [{"kind": "desktop", "input_key": "tekst", "show_result": True}]
+    )
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    up = await client.post(
+        "/api/ext/v1/files", files={"file": ("zdjęcie.png", PNG, "image/png")}, headers=h
+    )
+    assert up.status_code == 201, up.text
+    ref = up.json()
+    assert ref["name"] == "zdjęcie.png" and ref["size"] == len(PNG)
+    # cudzy plik nie może być dołączony
+    async with container.db.sessionmaker() as s:
+        foreign = await files.save(s, PNG, "x.png", "image/png", created_by="ktos-inny")
+        await s.commit()
+        foreign_id = foreign.id
+    r = await client.post(
+        "/api/ext/v1/runs", json={"process_id": pid, "text": "t", "files": [foreign_id]}, headers=h
+    )
+    assert r.status_code == 404
+    r = await client.post(
+        "/api/ext/v1/runs",
+        json={"process_id": pid, "text": "Co to?", "files": [ref["id"]]},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    run_id = r.json()["id"]
+    await container.engine.wait(run_id)
+    assert "attachments/zdjęcie.png" in echo.prompts[0]
+    written = list(container.runs.runs_dir.glob("*/attachments/zdjęcie.png"))
+    assert len(written) == 1 and written[0].read_bytes() == PNG
+    async with container.db.sessionmaker() as s:
+        actions = set(await s.scalars(select(AuditLog.action)))
+    assert "ext.file_upload" in actions
+
+
+async def test_upload_rejects_empty_and_too_big(client):
+    await enable(client, **{"external_api.desktop.files": True})
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    r = await client.post(
+        "/api/ext/v1/files", files={"file": ("a.txt", b"", "text/plain")}, headers=h
+    )
+    assert r.status_code == 422
+    big = b"0" * (files.MAX_FILE_BYTES + 1)
+    r = await client.post(
+        "/api/ext/v1/files", files={"file": ("b.bin", big, "application/octet-stream")}, headers=h
+    )
+    assert r.status_code == 422

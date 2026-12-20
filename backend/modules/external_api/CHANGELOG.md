@@ -1,6 +1,10 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- Pulpit: zadania w aplikacji i pliki w poleceniu (włącza administrator, `external_api.desktop.tasks` i `.files`).
+  `GET /v1/tasks/{id}`, `POST /v1/tasks/{id}/decision`, `GET /v1/files/{id}`, `POST /v1/files`, pole `files` w `POST /v1/runs`,
+  `features` w `GET /v1/me`, zakresy `tasks.decide` i `files.write`. Silnik (A15) kopiuje pliki przebiegu do `attachments/`
+  katalogu roboczego agenta.
 - `state` do 2048 znaków (Auth Provider Salesforce wysyła ok. 800, wcześniej zgoda kończyła się błędem 422).
 - `GET /api/ext/v1/tasks` (nowy zakres `tasks.read`, także przez most): otwarte zadania, które osoba rozstrzyga,
   z linkiem `…/tasks?task=<id>`. Aplikacja na pulpicie odpytuje je i powiadamia o nowych.

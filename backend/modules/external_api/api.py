@@ -8,7 +8,8 @@ przez silnik (``Engine.start``), który sam sprawdza widoczność i wersję.
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Any, Literal
 from urllib.parse import quote
 
 from pydantic import BaseModel, Field
@@ -16,9 +17,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from modules import audit, engine, human, objects, processes, settings
+from modules import audit, engine, files, forms, human, objects, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
+from modules.human import HumanTask
 from modules.identity import Permission, Principal
 from modules.processes import ProcessSpec
 
@@ -28,6 +30,9 @@ FILLABLE = frozenset(
 )
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 MAX_TEXT = 20_000
+MAX_FILES = 10
+#: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (reszta: formularz albo naprawa, w XBPM)
+INLINE_KINDS = frozenset({"approval", "question", "review"})
 
 #: globalny przełącznik integracji kanału (Ustawienia, zakładka „Integracje”): wyłączona integracja
 #: chowa procesy tego kanału przed aplikacją (lista pusta, start 404)
@@ -58,6 +63,8 @@ class StartIn(BaseModel):
     text: str = Field(default="", max_length=MAX_TEXT)
     mail: MailIn | None = None
     values: dict[str, Any] = Field(default_factory=dict, max_length=50)
+    #: pliki wgrane wcześniej przez ``POST /v1/files`` (obrazy i dokumenty z promptu na pulpicie)
+    files: list[str] = Field(default_factory=list, max_length=MAX_FILES)
 
 
 def _field(f: Any) -> dict[str, Any]:
@@ -162,8 +169,16 @@ async def start(
             status_code=404,
         )
     text, values = _input(spec, client, body)
+    attached = await _owned_files(s, p, client, body.files)
     run = await runner.start(
-        s, p, process.id, text, "", values, {"kind": "app", "label": client.name}
+        s,
+        p,
+        process.id,
+        text,
+        "",
+        values,
+        {"kind": "app", "label": client.name},
+        files=attached,
     )
     audit.record(
         s,
@@ -172,7 +187,7 @@ async def start(
         actor_id=p.user_id,
         target_type="process_run",
         target_id=run.id,
-        data={"client": client.id, "process_id": process.id},
+        data={"client": client.id, "process_id": process.id, "files": len(attached)},
         ip=ip,
     )
     await s.commit()
@@ -249,3 +264,217 @@ async def read_record(
     rec = await objects.records.get_record(s, obj, record_id)
     data = objects.records.record_dict(rec)
     return {**data, "data": objects.records.masked(obj, data["data"])}
+
+
+# --- funkcje włączane przez administratora (pulpit) ----------------------------------------------
+
+
+async def features(s: AsyncSession, client: Client) -> dict[str, bool]:
+    """Co administrator włączył dla tej aplikacji (zadania w aplikacji, pliki w prompcie). Tylko pulpit."""
+    if client.channel != "desktop":
+        return {"tasks": False, "files": False}
+    return {
+        "tasks": bool(await settings.get_value(s, settings.EXT_DESKTOP_TASKS)),
+        "files": bool(await settings.get_value(s, settings.EXT_DESKTOP_FILES)),
+    }
+
+
+async def _require(s: AsyncSession, client: Client, name: Literal["tasks", "files"]) -> None:
+    if not (await features(s, client))[name]:
+        raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
+
+
+# --- pliki z promptu -------------------------------------------------------------------------------
+
+
+async def upload_file(
+    s: AsyncSession,
+    p: Principal,
+    client: Client,
+    name: str,
+    content_type: str,
+    data: bytes,
+    ip: str | None,
+) -> dict[str, Any]:
+    """Plik z promptu aplikacji. Należy do osoby, która go wgrała, i tylko ona może go dołączyć do przebiegu."""
+    await _require(s, client, "files")
+    p.require(Permission.PROCESS_RUN)
+    if not data:
+        raise DomainError("ext.file_empty", "Plik jest pusty.", status_code=422)
+    saved = await files.save(s, data, name, content_type, created_by=p.user_id)
+    audit.record(
+        s,
+        action="ext.file_upload",
+        actor_type="user",
+        actor_id=p.user_id,
+        target_type="file",
+        target_id=saved.id,
+        data={"client": client.id, "size": saved.size, "type": saved.content_type},
+        ip=ip,
+    )
+    await s.commit()
+    return files.ref(saved)
+
+
+async def _owned_files(
+    s: AsyncSession, p: Principal, client: Client, ids: list[str]
+) -> list[dict[str, Any]]:
+    """Opisy plików do dołączenia. Cudzy albo nieistniejący plik to 404, funkcja wyłączona to 404."""
+    if not ids:
+        return []
+    await _require(s, client, "files")
+    out: list[dict[str, Any]] = []
+    for fid in dict.fromkeys(ids):
+        f = await s.get(files.StoredFile, fid)
+        if f is None or f.created_by != p.user_id:
+            raise DomainError("not_found", "Nie znaleziono: plik.", status_code=404)
+        out.append(files.ref(f))
+    return out
+
+
+# --- zadania w aplikacji -----------------------------------------------------------------------------
+
+_FILE_LINK = re.compile(r"(?<![\w/])/api/files/([0-9a-f-]{32,36})")
+
+
+def _own_links(text: str) -> str:
+    """Pliki XBPM w treści zadania (``/api/files/ID``) mają w API aplikacji własny adres z tokenem."""
+    return _FILE_LINK.sub(lambda m: f"/api/ext/v1/files/{m.group(1)}", text)
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "tak" if value else "nie"
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_cell(v) for v in value)
+    if isinstance(value, dict):
+        if files.file_id(value) is not None:
+            inner = value.get("$file", value)
+            return str(inner.get("name") or "plik") if isinstance(inner, dict) else "plik"
+        return ", ".join(f"{k}: {_cell(v)}" for k, v in value.items())
+    text = str(value).replace("\r", "").replace("\n", " ").replace("|", "\\|").strip()
+    return text[:400]
+
+
+def _review_markdown(task: Any) -> str:
+    """Dane do sprawdzenia (zadanie „podgląd”) jako tabele Markdown, żeby aplikacja pokazała je tak jak treść."""
+    try:
+        form = forms.Form.model_validate(task.form)
+    except Exception:
+        return ""
+    prefill = task.prefill or {}
+    rows: list[str] = []
+    tables: list[str] = []
+    for f in form.input_fields():
+        value = prefill.get(f.key)
+        label = _cell(f.label or f.key)
+        if f.type == "table":
+            data = value.get("rows") if isinstance(value, dict) else value
+            if isinstance(data, list) and data and all(isinstance(r, dict) for r in data):
+                cols = list(dict.fromkeys(k for r in data[:200] for k in r))[:12]
+                head = "| " + " | ".join(_cell(c) for c in cols) + " |"
+                sep = "|" + "---|" * len(cols)
+                body = ["| " + " | ".join(_cell(r.get(c)) for c in cols) + " |" for r in data[:200]]
+                tables.append("\n".join([f"**{label}**", "", head, sep, *body]))
+            continue
+        if value in (None, "", []):
+            continue
+        rows.append(f"| {label} | {_cell(value)} |")
+    parts = []
+    if rows:
+        parts.append("\n".join(["| Pole | Wartość |", "|---|---|", *rows]))
+    parts.extend(tables)
+    return "\n\n".join(parts)
+
+
+async def task_detail(
+    s: AsyncSession, p: Principal, client: Client, web: str, task_id: str
+) -> dict[str, Any]:
+    await _require(s, client, "tasks")
+    task = await human.get(s, task_id, p)  # cudze zadanie = 404
+    names = await human.run_names(s, [task.run_id])
+    body = _own_links(task.body or "")
+    if task.kind == "review":
+        extra = _review_markdown(task)
+        body = f"{body}\n\n{extra}".strip()
+    decide = human.can_decide(task, p)
+    return {
+        "id": task.id,
+        "kind": task.kind,
+        "title": task.title,
+        "body": body,
+        "process_name": names.get(task.run_id, ""),
+        "run_id": task.run_id,
+        "created_at": task.created_at.isoformat(),
+        "status": task.status,
+        "can_decide": decide,
+        "inline": task.kind in INLINE_KINDS,
+        "allow_reject": task.kind != "review" or task.allow_reject,
+        "needs_reason": task.kind in ("approval", "review") and not task.final,
+        "assistant": (task.assistant or {}).get("name") if task.assistant else None,
+        "url": f"{web}/tasks?task={quote(task.id)}",
+    }
+
+
+class DecisionIn(BaseModel):
+    decision: Literal["approve", "reject"] | None = None
+    #: uwagi przy odrzuceniu albo odpowiedź na pytanie agenta
+    text: str = Field(default="", max_length=MAX_TEXT)
+
+
+async def decide_task(
+    s: AsyncSession,
+    p: Principal,
+    client: Client,
+    task_id: str,
+    body: DecisionIn,
+    ip: str | None,
+) -> HumanTask:
+    """Zatwierdzenie, odrzucenie albo odpowiedź: te same reguły co w UI (``human.complete``). Wołający po
+    ``commit`` budzi nasłuchiwaczy zadań, czyli silnik wznawia przebieg."""
+    await _require(s, client, "tasks")
+    task = await human.get(s, task_id, p)
+    if task.kind not in INLINE_KINDS:
+        raise DomainError(
+            "ext.task_not_inline",
+            "To zadanie wypełnia się w XBPM. Otwórz je w przeglądarce.",
+            status_code=409,
+        )
+    done = await human.complete(s, p, task_id, decision=body.decision, text=body.text)
+    audit.record(
+        s,
+        action="ext.task_decide",
+        actor_type="user",
+        actor_id=p.user_id,
+        target_type="task",
+        target_id=done.id,
+        run_id=done.run_id,
+        data={"client": client.id, "kind": done.kind, "decision": body.decision},
+        ip=ip,
+    )
+    await s.commit()
+    return done
+
+
+async def _task_shows_file(s: AsyncSession, p: Principal, file_id: str) -> bool:
+    """Plik jest w treści otwartego zadania, które ta osoba widzi (albo w jego danych, ``human.file_reader``)."""
+    if await human.file_reader(s, p, file_id):
+        return True
+    rows = list(
+        await s.scalars(select(HumanTask).where(HumanTask.body.like(f"%{file_id}%")).limit(50))
+    )
+    return bool(rows) and bool(await human.visible_set(s, rows, p))
+
+
+async def task_file(
+    s: AsyncSession, p: Principal, client: Client, file_id: str
+) -> tuple[Any, bytes]:
+    """Obraz albo plik z treści zadania: tylko dla osoby, która widzi to zadanie (``human.file_reader``)
+    albo sama go wgrała."""
+    await _require(s, client, "tasks")
+    f = await files.get(s, file_id)
+    if f.created_by != p.user_id and not await _task_shows_file(s, p, file_id):
+        raise DomainError("not_found", "Nie znaleziono: plik.", status_code=404)
+    return await files.content(s, file_id)

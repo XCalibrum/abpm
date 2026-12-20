@@ -21,6 +21,7 @@
     "A16",
     "A19",
     "A22",
+    "A25",
     "core (errors, ratelimit, db)"
   ],
   "api_requires": [

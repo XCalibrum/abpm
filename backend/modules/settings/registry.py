@@ -195,6 +195,10 @@ EXT_REDIRECTS_SALESFORCE = "external_api.redirects.xbpm-salesforce"
 EXT_CHANNELS_DESKTOP = "external_api.channels.desktop"
 EXT_CHANNELS_MAIL = "external_api.channels.mail"
 EXT_CHANNELS_SALESFORCE = "external_api.channels.salesforce"
+#: funkcje ośmiornicy na pulpicie włącza administrator (domyślnie wyłączone): zadania z procesów do zatwierdzania
+#: w aplikacji oraz pliki i obrazy dołączane do promptu
+EXT_DESKTOP_TASKS = "external_api.desktop.tasks"
+EXT_DESKTOP_FILES = "external_api.desktop.files"
 
 #: wykonawcy agentów: Claude CLI, GitHub Copilot CLI, Cursor CLI, API zgodne z OpenAI
 RUNTIMES = ("claude-cli", "copilot-cli", "cursor-cli", "openai-compatible")
@@ -268,6 +272,8 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(EXT_CHANNELS_DESKTOP, "bool", True),
         SettingDef(EXT_CHANNELS_MAIL, "bool", True),
         SettingDef(EXT_CHANNELS_SALESFORCE, "bool", True),
+        SettingDef(EXT_DESKTOP_TASKS, "bool", False),
+        SettingDef(EXT_DESKTOP_FILES, "bool", False),
         SettingDef(EXT_WEB_URL, "url", ""),
         SettingDef(EXT_CORS, "urls", ""),
         SettingDef(EXT_REDIRECTS_OUTLOOK, "urls", ""),

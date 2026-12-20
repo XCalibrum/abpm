@@ -187,7 +187,7 @@ export function RepairTask({ task, onDone, kept }: { task: HumanTask; onDone: ()
         </p>
       ))}
       {form && rows.length > 0 && (
-        <FormFill form={form} values={values} onChange={setValues} errors={errors} label={t("task.form")} undecided={task.undecided ?? []} decisionLabel={t("repair.needs_check")} />
+        <FormFill form={form} translateScope={meta?.kind === "start" && meta.process_id ? `process:${meta.process_id}:in` : undefined} values={values} onChange={setValues} errors={errors} label={t("task.form")} undecided={task.undecided ?? []} decisionLabel={t("repair.needs_check")} />
       )}
       <TextArea label={t("repair.reject_reason")} value={reason} onChange={setReason} rows={2} />
       <FormErrorSummary messages={messages} />

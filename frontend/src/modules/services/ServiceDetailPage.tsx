@@ -30,6 +30,8 @@ export function ServiceDetailPage() {
   const [test, setTest] = useState<TestResult | null>(null);
   const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // środowisko wybrane w przełączniku, któremu brakuje adresu: widok przełącza się od razu, włączenie po wpisaniu adresu
+  const [pendingEnv, setPendingEnv] = useState<"test" | "production" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,24 +61,30 @@ export function ServiceDetailPage() {
 
   const updateEnvironment = (environment: "test" | "production", changes: { base_url?: string | null; credential_id?: string | null }) => {
     if (!svc) return;
+    const activate = pendingEnv === environment && !!changes.base_url;
     const settings: ServiceSettings = {
       ...svc.settings,
+      ...(activate ? { mock: false, active_environment: environment } : {}),
       environments: {
         ...svc.settings.environments,
         [environment]: { ...svc.settings.environments[environment], ...changes },
       },
     };
-    void patch({ settings });
+    void patch({ settings }).then(() => {
+      if (activate) setPendingEnv(null);
+    });
   };
 
   const selectMode = (mode: Mode) => {
     if (!svc) return;
-    if (mode === "local") {
-      void patch({ settings: { ...svc.settings, mock: true } });
+    if (mode !== "local" && !svc.settings.environments[mode].base_url) {
+      setPendingEnv(mode);
+      setError(null);
       return;
     }
-    if (!svc.settings.environments[mode].base_url) {
-      setError(t("svc.environment.url_required"));
+    setPendingEnv(null);
+    if (mode === "local") {
+      void patch({ settings: { ...svc.settings, mock: true } });
       return;
     }
     void patch({ settings: { ...svc.settings, mock: false, active_environment: mode } });
@@ -105,7 +113,7 @@ export function ServiceDetailPage() {
 
   if (!svc) return error ? <Alert>{error}</Alert> : null;
   const activeEnvironment = svc.settings.active_environment;
-  const mode: Mode = svc.settings.mock ? "local" : activeEnvironment;
+  const mode: Mode = pendingEnv ?? (svc.settings.mock ? "local" : activeEnvironment);
 
   return (
     <PageLayout
@@ -164,6 +172,7 @@ export function ServiceDetailPage() {
                 summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
                 actions={environmentName === mode && <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span>}
                 className="bg-bg"
+                invalid={pendingEnv === environmentName && !config.base_url ? [t("svc.environment.url_required")] : undefined}
               >
                 <TextField
                   label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}

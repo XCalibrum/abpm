@@ -1885,7 +1885,7 @@ export const EN: Record<string, string> = {
   "svc.environment.active_tag": "active",
   "svc.environment.base_url": "Address ({environment})",
   "svc.environment.credential": "Credential ({environment})",
-  "svc.environment.url_required": "Provide the environment address before choosing it.",
+  "svc.environment.url_required": "Enter this environment address and it will be activated once saved.",
   "svc.delete": "Delete service",
   "svc.delete_title": "Delete service?",
   "svc.delete_confirm": "Service \"{name}\" and its operations will be deleted.",

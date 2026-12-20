@@ -1937,7 +1937,7 @@ const PL: Record<string, string> = {
   "svc.environment.active_tag": "aktywne",
   "svc.environment.base_url": "Adres ({environment})",
   "svc.environment.credential": "Poświadczenie ({environment})",
-  "svc.environment.url_required": "Podaj adres środowiska przed jego wyborem.",
+  "svc.environment.url_required": "Podaj adres tego środowiska, a włączy się po zapisaniu.",
   "svc.delete": "Usuń usługę",
   "svc.delete_title": "Usunąć usługę?",
   "svc.delete_confirm": "Usługa „{name}” i jej operacje zostaną usunięte.",

@@ -7,19 +7,20 @@ import { humanMessage } from "@/shared/api";
 import { DICTIONARIES, getOverrides, useLanguages, useT, type Language } from "@/shared/i18n";
 import { addLanguage, removeLanguage, resetText, saveText, setMainLanguages } from "@/shared/translations";
 import { COMMON_LANGUAGES } from "./commonLanguages";
+import { byArea, TEXT_AREAS, textArea, type TextArea } from "./textAreas";
 
 const SIZE = 25;
 export const LANGUAGES_PATH = "/settings?tab=languages";
 type Filter = "all" | "missing" | "changed";
 
-const ALL_KEYS = (): string[] => Object.keys(DICTIONARIES.pl).sort();
+const ALL_KEYS = (): string[] => byArea(Object.keys(DICTIONARIES.pl));
 
 /** Tekst klucza w języku tak, jak go widzi użytkownik (nadpisanie, słownik z kodu), bez cofania do polskiego. */
 function own(lang: string, key: string): string {
   return getOverrides()[lang]?.[key] ?? DICTIONARIES[lang]?.[key] ?? "";
 }
 
-/** Wybór języka z widoczną etykietą: przycisk z bieżącym językiem i okno z szukaniem (języków może przybywać). */
+/** Wybór z widoczną etykietą: przycisk z bieżącą wartością i okno z szukaniem (języki, miejsca w aplikacji). */
 function LanguagePick({ label, value, choices, onChange }: { label: string; value: string; choices: { value: string; label: string }[]; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-1">
@@ -132,6 +133,7 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
   const reference = refLang !== lang && languages.some((l) => l.code === refLang) ? refLang : fallbackRef;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>(DICTIONARIES[lang] ? "all" : "missing");
+  const [area, setArea] = useState<TextArea | "">("");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(SIZE);
   const over = getOverrides()[lang] ?? {};
@@ -140,7 +142,9 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
   const rows = keys.filter((k) => {
     if (filter === "changed" && !(k in over)) return false;
     if (filter === "missing" && own(lang, k) !== "") return false;
+    if (area && textArea(k) !== area) return false;
     if (!q) return true;
+    // klucz nie jest pokazywany, ale szukanie po nim zostaje (wklejony z błędu albo dokumentacji)
     return [k, own(lang, k), own(reference, k), DICTIONARIES.pl[k] ?? ""].some((x) => x.toLowerCase().includes(q));
   });
   const here = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
@@ -155,6 +159,12 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <TextField className="min-w-60 flex-1" label={t("langs.texts.search")} value={query} onCommit={(v) => (setQuery(v), setPage(1))} />
+        <LanguagePick
+          label={t("langs.texts.area")}
+          value={area}
+          onChange={(v) => (setArea(v as TextArea | ""), setPage(1))}
+          choices={[{ value: "", label: t("langs.texts.area.all") }, ...TEXT_AREAS.map((a) => ({ value: a, label: t(`langs.area.${a}`) }))]}
+        />
         <Segmented<Filter>
           label={t("langs.texts.filter")}
           value={filter}
@@ -169,11 +179,15 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
       <p className="text-xs text-muted">{t("langs.texts.hint")}</p>
       {shown.length === 0 && <p className="text-sm text-muted">{t("langs.texts.empty")}</p>}
       <ul className="flex flex-col gap-4">
-        {shown.map((k) => {
+        {shown.map((k, i) => {
           const label = own(reference, k) || DICTIONARIES.pl[k] || k;
           const value = own(lang, k);
+          // nagłówek miejsca w aplikacji na początku strony i przy każdej zmianie obszaru
+          const place = textArea(k);
+          const heading = i === 0 || textArea(shown[i - 1] ?? "") !== place;
           return (
             <li key={`${lang}:${k}:${over[k] ?? ""}`} className="flex flex-col gap-1">
+              {heading && <h3 className="border-b border-border pb-1 text-sm font-semibold">{t(`langs.area.${place}`)}</h3>}
               <TextField
                 label={label}
                 value={value}
@@ -183,14 +197,13 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
                   void onError(() => (v === original(k) || v === "" ? resetText(lang, k) : saveText(lang, k, v)));
                 }}
               />
-              <span className="flex flex-wrap items-center gap-2">
-                <code className="text-xs text-muted">{k}</code>
-                {k in over && original(k) !== "" && (
+              {k in over && original(k) !== "" && (
+                <span>
                   <Button variant="ghost" onClick={() => void onError(() => resetText(lang, k))}>
                     {t("langs.texts.reset")}
                   </Button>
-                )}
-              </span>
+                </span>
+              )}
             </li>
           );
         })}

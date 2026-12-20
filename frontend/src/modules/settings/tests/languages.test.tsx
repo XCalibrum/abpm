@@ -31,10 +31,11 @@ describe("Zakładka Języki w ustawieniach", () => {
     const mock = mockApi(routes({ languages: BASE, overrides: {} }, { "PUT /translations/pl/common.cancel": () => ({ status: 204, json: null }) }));
     renderApp(<App />, { route: "/settings?tab=languages" });
     const card = await screen.findByRole("region", { name: "Teksty aplikacji" });
-    await user.type(within(card).getByLabelText("Szukaj tekstu lub klucza"), "common.cancel{Enter}");
-    // etykieta to tekst w języku wzorcowym (dla polskiego: angielski), klucz jest pod polem
+    await user.type(within(card).getByLabelText("Szukaj tekstu"), "common.cancel{Enter}");
+    // etykieta to tekst w języku wzorcowym (dla polskiego: angielski), nad nią miejsce w aplikacji, bez klucza
     const field = await within(card).findByLabelText("Cancel");
-    expect(within(card).getByText("common.cancel")).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { name: "Wspólne elementy (menu, listy, okna)" })).toBeInTheDocument();
+    expect(within(card).queryByText("common.cancel")).not.toBeInTheDocument();
     await user.clear(field);
     await user.type(field, "Odpuść");
     await user.tab();
@@ -51,14 +52,25 @@ describe("Zakładka Języki w ustawieniach", () => {
     // nowy język zaczyna od tekstów bez tłumaczenia
     expect(within(card).getByRole("radio", { name: "Bez tłumaczenia" })).toBeChecked();
     await user.click(within(card).getByRole("radio", { name: "Wszystkie" }));
-    await user.type(within(card).getByLabelText("Szukaj tekstu lub klucza"), "common.save{Enter}");
+    await user.type(within(card).getByLabelText("Szukaj tekstu"), "common.save{Enter}");
     expect(await within(card).findByLabelText("Zapisz")).toHaveValue("Salva");
-    await user.clear(within(card).getByLabelText("Szukaj tekstu lub klucza"));
-    await user.type(within(card).getByLabelText("Szukaj tekstu lub klucza"), "common.cancel{Enter}");
+    await user.clear(within(card).getByLabelText("Szukaj tekstu"));
+    await user.type(within(card).getByLabelText("Szukaj tekstu"), "common.cancel{Enter}");
     const field = await within(card).findByLabelText("Anuluj");
     await user.type(field, "Annulla");
     await user.tab();
     expect(mock.find((c) => c.method === "PUT" && c.path === "/translations/it/common.cancel")?.body).toEqual({ value: "Annulla" });
+  });
+
+  it("miejsce w aplikacji zawęża teksty do jednej grupy", async () => {
+    const user = userEvent.setup();
+    mockApi(routes({ languages: BASE, overrides: {} }));
+    renderApp(<App />, { route: "/settings?tab=languages" });
+    const card = await screen.findByRole("region", { name: "Teksty aplikacji" });
+    await user.click(within(card).getByRole("button", { name: "Wybierz: Miejsce w aplikacji" }));
+    await user.click(await screen.findByRole("radio", { name: "Ustawienia" }));
+    expect(await within(card).findByRole("heading", { name: "Ustawienia" })).toBeInTheDocument();
+    expect(within(card).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Ustawienia"]);
   });
 
   it("dodanie języka z listy popularnych w podwidoku", async () => {

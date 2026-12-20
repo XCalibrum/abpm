@@ -24,6 +24,10 @@ const SPECS: Record<Exclude<Season, "none">, Spec> = {
   easter: { density: 2.2, colors: ["#ffe45e", "#ffd23f", "#fff0a0"], size: [11, 15], fall: [12, 24], drift: 14, shape: "chick" },
 };
 
+/** Po tylu ms bez ruchu myszy i klawiszy animacja wraca, znika płynnie w FADE_MS. */
+const IDLE_MS = 5000;
+const FADE_MS = 400;
+
 interface P {
   x: number;
   y: number;
@@ -146,12 +150,40 @@ export function SeasonLayer() {
       if (!calm) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
+
+    // Ruch myszy albo pisanie wygaszają animację, wraca po chwili bezczynności.
+    let running = true;
+    let stopTimer: ReturnType<typeof setTimeout> | undefined;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const resume = () => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      canvas.style.opacity = "1";
+      if (!calm) frame = requestAnimationFrame(tick);
+    };
+    const onActivity = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(resume, IDLE_MS);
+      if (!running || stopTimer) return;
+      canvas.style.opacity = "0";
+      stopTimer = setTimeout(() => {
+        stopTimer = undefined;
+        running = false;
+        cancelAnimationFrame(frame);
+      }, FADE_MS);
+    };
+    const events = ["mousemove", "pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, onActivity, { passive: true });
     return () => {
+      for (const e of events) window.removeEventListener(e, onActivity);
+      clearTimeout(stopTimer);
+      clearTimeout(idleTimer);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
     };
   }, [season]);
 
   if (season === "none") return null;
-  return <canvas ref={ref} aria-hidden data-season={season} className="pointer-events-none fixed inset-0 z-[5] h-full w-full" />;
+  return <canvas ref={ref} aria-hidden data-season={season} style={{ transition: `opacity ${FADE_MS}ms ease` }} className="pointer-events-none fixed inset-0 z-[5] h-full w-full" />;
 }

@@ -128,6 +128,9 @@ LOOKS = ("sea", "neuro")
 #: motyw sezonowy (dodatki do ośmiornicy i delikatna warstwa na ekranie), widoczny też przed zalogowaniem
 SEASON = "ui.season"
 SEASONS = ("none", "easter", "christmas", "spring", "summer", "autumn", "winter")
+#: domyślny wygląd (jasny, ciemny, systemowy) dla wszystkich; każdy użytkownik może go nadpisać u siebie w Moich ustawieniach
+THEME = "ui.theme"
+THEMES = ("light", "dark", "system")
 #: logo firmy (id obrazu z biblioteki, już przycięte do PNG); pokazywane też przed zalogowaniem
 LOGO = "ui.logo"
 OPENAI_BASE_URL = "runtime.openai_base_url"
@@ -232,6 +235,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIVE_AGENT_LOG, "bool", True),
         SettingDef(LOOK, "choice", "sea", choices=LOOKS),
         SettingDef(SEASON, "choice", "none", choices=SEASONS),
+        SettingDef(THEME, "choice", "light", choices=THEMES),
         SettingDef(LOGO, "text", ""),
         SettingDef(OPENAI_BASE_URL, "url", ""),
         SettingDef(OPENAI_CREDENTIAL, "text", ""),

@@ -8,10 +8,9 @@ import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs,
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
-import { savedLocally } from "@/shared/saveStatus";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { useTheme, type ThemePreference } from "@/shared/theme";
+import { setThemeDefault, THEME_KEY, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
 import { LimitsCard } from "./LimitsCard";
 import { ClaudePane, CopilotPane, CursorPane, OpenAiPane } from "./RuntimeTabs";
@@ -79,7 +78,6 @@ const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor", "openai"];
 
 export function SettingsPage() {
   const t = useT();
-  const { preference, setPreference } = useTheme();
   const { advanced, setAdvanced } = useAdvancedView();
   const [octopus, setOctopus] = useState(readOctopusVariant);
   const [loginShips, setLoginShips] = useState(readLoginShips);
@@ -88,6 +86,7 @@ export function SettingsPage() {
   const [liveEffects, setLiveEffects] = useState(readEffects);
   const { items, loadError, errors, save } = useSettings();
   const season: Season = isSeason(items[SEASON_KEY]?.value) ? (items[SEASON_KEY]?.value as Season) : "none";
+  const theme: ThemePreference = ["light", "dark", "system"].includes(String(items[THEME_KEY]?.value)) ? (items[THEME_KEY]?.value as ThemePreference) : "light";
   const look: Look = items[LOOK_KEY]?.value === "neuro" ? "neuro" : "sea";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
@@ -190,11 +189,11 @@ export function SettingsPage() {
       {tab === "system" && (
         <>
           <Card title={t("settings.look")} icon={Palette} collapseKey="settings-look">
-            <Row label={t("settings.theme")}>
+            <Row label={t("settings.theme_default")}>
               <Segmented<ThemePreference>
-                label={t("settings.theme")}
-                value={preference}
-                onChange={(p) => { setPreference(p); savedLocally(); }}
+                label={t("settings.theme_default")}
+                value={theme}
+                onChange={(p) => void save(THEME_KEY, p).then((ok) => ok && setThemeDefault(p))}
                 options={[
                   { value: "light", label: t("theme.light"), icon: Sun },
                   { value: "dark", label: t("theme.dark"), icon: Moon },

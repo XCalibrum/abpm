@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { syncTranslations } from "./translations";
 import { api } from "./api";
 import { isSeason, setSeason } from "./season";
+import { setThemeDefault } from "./theme";
 
 /**
  * Styl graficzny ekranu logowania, Zatoki i sceny w czacie: `sea` (morze, statki, ośmiornica z rysunku) albo
@@ -49,10 +50,11 @@ let loading: Promise<void> | null = null;
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ look?: string; logo?: string; season?: string }>("/settings/public").then(
+  loading = api<{ look?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);
       if (isSeason(r.season)) setSeason(r.season);
+      setThemeDefault(r.theme);
       setLogo(typeof r.logo === "string" ? r.logo : "");
     },
     () => undefined,

@@ -132,11 +132,14 @@ describe("Ustawienia", () => {
   });
 
   it("motyw i widok zaawansowany są w zakładce System; widok zaawansowany odsłania wersję, limity i ścieżkę CLI", async () => {
-    api({ "GET /processes": () => ({ json: { items: [] } }) });
+    api({
+      "GET /processes": () => ({ json: { items: [] } }),
+      "PUT /settings/ui.theme": (body) => ({ json: { key: "ui.theme", kind: "choice", value: (body as { value: string }).value, default: "light", advanced: false, choices: ["light", "dark", "system"] } }),
+    });
     const user = userEvent.setup();
     const { unmount } = renderApp(<App />, { route: "/settings?tab=system" });
     await user.click(await screen.findByRole("radio", { name: "Ciemny" }));
-    expect(document.documentElement).toHaveClass("dark");
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
     expect(screen.queryByTestId("app-version")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", { name: "Widok zaawansowany" }));
@@ -150,6 +153,7 @@ describe("Ustawienia", () => {
     renderApp(<App />, { route: "/settings?tab=system" });
     expect(await screen.findByRole("switch", { name: "Widok zaawansowany" })).toHaveAttribute("aria-checked", "true");
     await user.click(await screen.findByRole("radio", { name: "Jasny" }));
+    await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
   });
 
   it("podmenu: zakładki CLI (z podzakładkami Claude, Copilot, Cursor, API OpenAI), Procesy / Przebiegi i System", async () => {

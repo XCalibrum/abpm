@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useSyncExternalStore } from "react";
 
-/** Preferencja użytkownika; „system” podąża za ustawieniem systemu operacyjnego. */
+/** Wybór użytkownika; „system” podąża za ustawieniem systemu operacyjnego, „default” = domyślny motyw organizacji. */
+export type ThemeChoice = "default" | "light" | "dark" | "system";
+/** Motyw obowiązujący (własny albo domyślny organizacji). */
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
+export const THEME_KEY = "ui.theme";
 const KEY = "abpm.theme";
+const DEFAULT_KEY = "abpm.theme.default";
 const listeners = new Set<() => void>();
 
-function readPreference(): ThemePreference {
+const valid = (v: unknown): v is ThemePreference => v === "light" || v === "dark" || v === "system";
+
+function read(key: string): ThemePreference | null {
   try {
-    const v = localStorage.getItem(KEY);
-    if (v === "light" || v === "dark" || v === "system") return v;
+    const v = localStorage.getItem(key);
+    return valid(v) ? v : null;
   } catch {
-    /* pamięć przeglądarki niedostępna — domyślnie jasny */
+    return null; // pamięć przeglądarki niedostępna
   }
-  return "light";
 }
 
 function systemPrefersDark(): boolean {
@@ -27,37 +32,58 @@ export function resolveTheme(pref: ThemePreference): ResolvedTheme {
   return pref;
 }
 
-let preference: ThemePreference = readPreference();
+/** Własny wybór użytkownika (null = nie nadpisał) i domyślny motyw organizacji (ostatni znany z serwera). */
+let override: ThemePreference | null = read(KEY);
+let orgDefault: ThemePreference = read(DEFAULT_KEY) ?? "light";
+const effective = (): ThemePreference => override ?? orgDefault;
+
+function notify() {
+  apply();
+  listeners.forEach((l) => l());
+}
 
 function apply() {
-  const resolved = resolveTheme(preference);
+  const resolved = resolveTheme(effective());
   const root = document.documentElement;
   root.classList.toggle("dark", resolved === "dark");
   root.style.colorScheme = resolved;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0d0f15" : "#ffffff");
 }
 
-export function setThemePreference(next: ThemePreference): void {
-  preference = next;
+export function setThemePreference(next: ThemeChoice): void {
+  override = next === "default" ? null : next;
   try {
-    localStorage.setItem(KEY, next);
+    if (override) localStorage.setItem(KEY, override);
+    else localStorage.removeItem(KEY);
   } catch {
-    /* ignorujemy — preferencja obowiązuje do końca sesji */
+    /* ignorujemy, wybór obowiązuje do końca sesji */
   }
-  apply();
-  listeners.forEach((l) => l());
+  notify();
+}
+
+/** Domyślny motyw organizacji z serwera (`ui.theme`); obowiązuje, dopóki użytkownik nie wybrał własnego. */
+export function setThemeDefault(next: unknown): void {
+  if (!valid(next) || next === orgDefault) return;
+  orgDefault = next;
+  try {
+    localStorage.setItem(DEFAULT_KEY, next);
+  } catch {
+    /* tylko na tę sesję */
+  }
+  notify();
 }
 
 let watching = false;
 
 /** Wywołaj raz przed renderowaniem; dla „system” nasłuchuje zmian ustawienia OS (bez duplikatów przy ponownym wywołaniu). */
 export function initTheme(): void {
-  preference = readPreference();
+  override = read(KEY);
+  orgDefault = read(DEFAULT_KEY) ?? "light";
   apply();
   if (watching || typeof window.matchMedia !== "function") return;
   const mql = window.matchMedia("(prefers-color-scheme: dark)");
   const onChange = () => {
-    if (preference !== "system") return;
+    if (effective() !== "system") return;
     apply();
     listeners.forEach((l) => l());
   };
@@ -74,8 +100,8 @@ function subscribe(cb: () => void) {
   };
 }
 
-export function useTheme(): { preference: ThemePreference; resolved: ResolvedTheme; setPreference: (p: ThemePreference) => void } {
-  const pref = useSyncExternalStore(subscribe, () => preference, () => "light" as ThemePreference);
-  const resolved = useSyncExternalStore(subscribe, () => resolveTheme(preference), () => "light" as ResolvedTheme);
-  return { preference: pref, resolved, setPreference: setThemePreference };
+export function useTheme(): { choice: ThemeChoice; resolved: ResolvedTheme; setChoice: (c: ThemeChoice) => void } {
+  const choice = useSyncExternalStore(subscribe, () => override ?? "default", () => "default" as ThemeChoice);
+  const resolved = useSyncExternalStore(subscribe, () => resolveTheme(effective()), () => "light" as ResolvedTheme);
+  return { choice, resolved, setChoice: setThemePreference };
 }

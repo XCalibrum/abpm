@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Button, ChoiceList, PickerDialog, type PickerSource } from "@/modules/design_system";
+import type { Values } from "@/modules/forms";
+import type { ObjectSection } from "@/modules/objects/layout";
+import type { ObjectField, ObjectOption } from "@/modules/objects/ObjectsPage";
+import { RecordFields } from "@/modules/objects/RecordFields";
+import { api, ApiError, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { EMBED_DEFAULTS, type Component } from "./pagesApi";
+
+interface FormView {
+  object: string;
+  mode: "create" | "edit";
+  empty?: boolean;
+  missing?: boolean;
+  pick?: boolean;
+  fields?: ObjectField[];
+  sections?: ObjectSection[];
+  ref_options?: Record<string, ObjectOption[]>;
+  record_id?: string | null;
+  title?: string;
+  values?: Values;
+}
+interface PickItem {
+  id: string;
+  name: string;
+}
+
+const query = (params: Record<string, string>, extra: Record<string, string> = {}): string => {
+  const q = new URLSearchParams({ ...(Object.keys(params).length ? { params: JSON.stringify(params) } : {}), ...extra });
+  return q.toString() ? `?${q.toString()}` : "";
+};
+
+/**
+ * Komponent „Formularz”: nowy rekord albo zmiana rekordu obiektu (wybranego w oknie z szukaniem albo wskazanego filtrem
+ * strony). Pola, sekcje i opcje odwołań przychodzą z API strony, więc działa bez dostępu do obiektu.
+ */
+export function PageForm({ pageId, c, params, label }: { pageId: string; c: Component; params: Record<string, string>; label: string }) {
+  const t = useT();
+  const cfg = { ...EMBED_DEFAULTS, ...c };
+  const base = `/pages/${pageId}/components/${c.id}/form`;
+  const paramsKey = JSON.stringify(params);
+  const [view, setView] = useState<FormView | null>(null);
+  const [recordId, setRecordId] = useState("");
+  const [values, setValues] = useState<Values>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  const load = useCallback(
+    async (id: string) => {
+      try {
+        const v = await api<FormView>(`${base}${query(JSON.parse(paramsKey) as Record<string, string>, id ? { record_id: id } : {})}`);
+        setView(v);
+        setValues(v.values ?? {});
+        setErrors({});
+        setError(null);
+      } catch (e) {
+        setError(humanMessage(e));
+      }
+    },
+    [base, paramsKey],
+  );
+  useEffect(() => {
+    setSaved(false);
+    void load(recordId);
+  }, [load, recordId]);
+
+  const source = useMemo<PickerSource<PickItem>>(() => ({ path: `${base}/records${query(JSON.parse(paramsKey) as Record<string, string>)}`, toItem: (r) => ({ id: r.id, label: r.name }) }), [base, paramsKey]);
+
+  const target = view?.record_id ?? null;
+  const submit = async () => {
+    if (!view || busy) return;
+    setBusy(true);
+    setSaved(false);
+    setError(null);
+    setErrors({});
+    try {
+      const keys = new Set((view.fields ?? []).map((f) => f.key));
+      const data = Object.fromEntries(Object.entries(values).filter(([k]) => keys.has(k)));
+      const q = query(params);
+      if (view.mode === "create") {
+        await api(`${base}${q}`, { method: "POST", body: { data } });
+        setValues({});
+      } else if (target) {
+        await api(`${base}/${target}${q}`, { method: "PUT", body: { data } });
+      }
+      setSaved(true);
+    } catch (e) {
+      const issues = e instanceof ApiError ? e.issues : [];
+      setErrors(Object.fromEntries(issues.map((i) => [(i.path ?? "").replace(/^data\./, ""), i.message])));
+      setError(humanMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!view) return error ? <Alert>{error}</Alert> : <p className="text-sm text-muted">{t("pages.loading")}</p>;
+  if (view.empty) return <p className="text-sm text-muted">{t(view.missing ? "pages.record_missing" : "pages.record_pick")}</p>;
+  const editing = view.mode === "edit";
+  return (
+    <div className="space-y-3">
+      {view.pick && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => setPicking(true)} aria-label={`${t("pages.form.pick")}: ${label}`}>
+            <Search size={14} aria-hidden />
+            {view.title ?? t("pages.form.pick")}
+          </Button>
+          <PickerDialog
+            open={picking}
+            onOpenChange={setPicking}
+            title={t("pages.form.pick")}
+            source={source}
+            render={(rows) => (
+              <ChoiceList
+                label={t("pages.form.pick")}
+                value={recordId}
+                choices={rows.map((r) => ({ value: r.id, label: r.name }))}
+                onChange={(id) => {
+                  setRecordId(id);
+                  setPicking(false);
+                }}
+              />
+            )}
+          />
+        </div>
+      )}
+      {(!editing || target) && (
+        <>
+          <RecordFields fields={view.fields ?? []} sections={view.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={view.ref_options ?? {}} />
+          {error && <Alert>{error}</Alert>}
+          {saved && (
+            <p role="status" className="text-sm text-success">
+              {cfg.success_text || t(editing ? "pages.form.saved" : "pages.form.created")}
+            </p>
+          )}
+          <div className="flex justify-end">
+            <Button variant="primary" busy={busy} onClick={() => void submit()}>
+              {cfg.submit_label || t(editing ? "pages.form.save" : "pages.form.create")}
+            </Button>
+          </div>
+        </>
+      )}
+      {editing && !target && !view.pick && error && <Alert>{error}</Alert>}
+    </div>
+  );
+}

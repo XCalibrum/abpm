@@ -1,6 +1,7 @@
 # CHANGELOG — A11 chat
 
 ## Niewydane
+- Rozmowa ze strony (`Conversation.page_id`, `page_component`, migracja `0095`): `create_for_page`, `list_for_page`, `send(..., via_page=True)`. Lista rozmów agenta pomija rozmowy ze stron.
 - Nazwa załącznika będąca nazwą urządzenia Windows (`CON`, `NUL.txt`, `COM1`) dostaje przedrostek `_`.
 
 ## 0.5.0 — 2026-12-17

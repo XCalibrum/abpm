@@ -1,13 +1,14 @@
 {
   "id": "F12",
   "name": "pages",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
+    "Chat z agentem (PageChat), Formularz (PageForm), LayoutField",
     "PagesPage (lista: podgląd w „Pracy”, edycja w Konfiguracji), PageViewPage, PageEditorPage, PageSharePage",
     "wykresy SVG: BarChart, LineChart, PieChart"
   ],
-  "requires": ["design_system", "A23 (API /pages)", "A22 (API /objects)"],
+  "requires": ["design_system", "chat (EmbeddedChat)", "objects (RecordFields, layout)", "A23 (API /pages)", "A22 (API /objects)"],
   "tests": "vitest run src/modules/pages"
 }

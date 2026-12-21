@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## 0.20.0 — 2026-12-21
+- Karta „Układy rekordu” w edytorze obiektu: nazwane układy (sekcje, kolumny, pola w kolejności), jeden domyślny. Domyślny układ prowadzi formularz rekordu w Danych obiektu (wymagane pola spoza układu dochodzą na końcu, `withLayout`).
+- `RecordFields` przyjmuje gotowe `refOptions` (bez pobierania rekordów obiektów docelowych).
+
 ## 0.19.0 — 2026-12-20
 - „Procesy z tym rekordem” tylko w widoku zaawansowanym, zwijana sekcja bez ładowania do rozwinięcia: zbiorczo per proces, przebiegi procesu stronami, stan rekordu przy starcie po kliknięciu. Z widoku rekordu zniknął przycisk „Dodaj listę powiązaną” (listy dodaje się w edytorze obiektu).
 

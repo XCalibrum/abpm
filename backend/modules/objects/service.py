@@ -18,19 +18,63 @@ from modules.objects.spec import COMPATIBLE, MAX_OBJECTS, ObjectSpec
 
 
 def to_spec(obj: ObjectDef) -> ObjectSpec:
-    """Specyfikacja do edycji: bez pól ukrytych (usuniętych wcześniej)."""
+    """Specyfikacja do edycji: bez pól ukrytych (usuniętych wcześniej), układy bez usuniętych pól."""
+    fields = [f for f in obj.fields if not f.get("hidden")]
     return ObjectSpec.model_validate(
         {
             "name": obj.name,
             "description": obj.description,
-            "fields": [f for f in obj.fields if not f.get("hidden")],
+            "fields": fields,
             "sections": obj.sections,
+            "layouts": _pruned(obj.layouts, {f["key"] for f in fields}),
         }
     )
 
 
+def _pruned(layouts: list[dict[str, Any]] | None, keys: set[str]) -> list[dict[str, Any]]:
+    """Układy bez pól, których już nie ma w definicji (usunięte pole znika z układu)."""
+    return [
+        {
+            **x,
+            "sections": [
+                {**sec, "fields": [k for k in sec.get("fields", []) if k in keys]}
+                for sec in x.get("sections", [])
+            ],
+        }
+        for x in layouts or []
+    ]
+
+
 def _sections(spec: ObjectSpec) -> list[dict[str, Any]] | None:
     return [x.model_dump() for x in spec.sections] if spec.sections is not None else None
+
+
+def _layouts(spec: ObjectSpec) -> list[dict[str, Any]] | None:
+    return [x.model_dump() for x in spec.layouts] if spec.layouts is not None else None
+
+
+def layout_sections(obj: ObjectDef, key: str = "") -> list[dict[str, Any]] | None:
+    """Sekcje układu rekordu ``[{title, columns, keys}]``: wskazany kluczem albo, dla pustego klucza, domyślny.
+    ``None`` = układ z pól obiektu (bez nazwanego układu albo układ już nie istnieje)."""
+    layouts = obj.layouts or []
+    found = next(
+        (x for x in layouts if (x.get("key") == key if key else x.get("default"))),
+        None,
+    )
+    if found is None:
+        return None
+    return [
+        {
+            "title": sec.get("title", ""),
+            "columns": sec.get("columns", 2),
+            "keys": list(sec.get("fields", [])),
+        }
+        for sec in found.get("sections", [])
+    ]
+
+
+def layout_keys(obj: ObjectDef) -> set[str]:
+    return {str(x.get("key")) for x in obj.layouts or []}
 
 
 def _option(o: Any) -> Any:
@@ -57,6 +101,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "folder_id": obj.folder_id,
         "fields": upgrade_fields([f for f in obj.fields if not f.get("hidden")]),
         "sections": obj.sections,
+        "layouts": _pruned(obj.layouts, {f["key"] for f in obj.fields if not f.get("hidden")}),
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
@@ -194,6 +239,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         description=obj.description,
         fields=upgrade_fields(obj.published_fields),
         sections=obj.sections,
+        layouts=obj.layouts,
         version=obj.published_version or obj.version,
         owner_id=obj.owner_id,
         created_at=obj.created_at,
@@ -221,6 +267,7 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
         description=spec.description,
         fields=[f.model_dump() for f in spec.fields],
         sections=_sections(spec),
+        layouts=_layouts(spec),
         owner_id=actor.user_id,
         version=0,
     )
@@ -258,6 +305,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
     obj.name, obj.description = spec.name, spec.description
     if spec.sections is not None:
         obj.sections = _sections(spec)
+    if spec.layouts is not None:
+        obj.layouts = _layouts(spec)
     await s.flush()
     moved = {"key_from": old_key, "key_to": obj.key} if obj.key != old_key else {}
     _audit(s, actor, "object.update", obj, changed_fields=changed, **moved)

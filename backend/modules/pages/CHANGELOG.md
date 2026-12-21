@@ -1,5 +1,11 @@
 # Changelog: pages (A23)
 
+## 0.14.0 — 2026-12-21
+- Komponent `chat` (Chat z agentem): `agent_id`, `greeting`, `height`, `show_history`. API `GET/POST …/components/{cid}/chat`, `GET …/chat/{conv}`, `POST …/chat/{conv}/messages`, `POST …/chat/{conv}/stop`: rozmowa oglądającego z agentem dzięki udostępnieniu strony (bez `agent.run`). Agenta musi widzieć zapisujący stronę.
+- Komponent `form` (Formularz): `form_mode` create|edit, pola z `columns` albo `layout`, rekord z filtra strony (`param`, `key_field`) albo wybrany w oknie, `submit_label`, `success_text`. API `GET …/form`, `GET …/form/records`, `POST …/form`, `PUT …/form/{rid}` (walidacja i audyt modułu obiektów, edycja tylko rekordu spełniającego filtr komponentu).
+- Pole `layout` (record, form, timeline): nazwany układ rekordu obiektu, pusty = domyślny układ obiektu, gdy nie wybrano pól.
+- Plik strony wskazuje agenta czatu nazwą (`agent_name`).
+
 ## 0.13.0 — 2026-12-21
 - Komponent `timeline` (Oś czasu): `start_field`, `end_field`, `color_field`, `scale` auto|day|week|month|quarter|year, `orientation` horizontal|vertical, `show_now`, `box` (`[{key, label, show_label}]`), `detail_columns`. Dane przyjmują okno `window_from` i `window_to`.
 - `GET /api/pages/{id}/components/{cid}/records/{rid}`: pełny rekord osi czasu tylko do odczytu (filtr komponentu, bez pól poufnych, gdy `detail_columns` puste), odczyt w audycie.

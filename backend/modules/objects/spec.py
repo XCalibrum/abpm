@@ -145,6 +145,28 @@ class ObjectSection(_Strict):
     images: list[SectionImage] = Field(default_factory=list, max_length=MAX_SECTION_IMAGES)
 
 
+MAX_LAYOUTS = 20
+#: klucz układu rekordu (pusty = z nazwy, stały po zapisie, bo wskazują go komponenty stron)
+LAYOUT_KEY = r"^([a-z][a-z0-9_]{0,39})?$"
+
+
+class LayoutSection(_Strict):
+    """Sekcja nazwanego układu rekordu: nagłówek, liczba kolumn i pola w kolejności."""
+
+    title: str = Field(default="", max_length=80)
+    columns: int = Field(default=2, ge=1, le=4)
+    fields: list[str] = Field(default_factory=list, max_length=MAX_FIELDS)
+
+
+class RecordLayout(_Strict):
+    """Nazwany układ widoku rekordu: wybrane pola w sekcjach. Jeden może być domyślny (zamiast układu z pól)."""
+
+    key: str = Field(default="", pattern=LAYOUT_KEY)
+    name: str = Field(min_length=1, max_length=80)
+    default: bool = False
+    sections: list[LayoutSection] = Field(min_length=1, max_length=MAX_SECTIONS)
+
+
 class ObjectSpec(_Strict):
     #: ApiName obiektu: puste = z nazwy (przy tworzeniu) albo bez zmiany (przy zapisie); dawny klucz trafia do historii
     key: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
@@ -162,6 +184,50 @@ class ObjectSpec(_Strict):
             "Pominięte = bez zmiany."
         ),
     )
+    #: nazwane układy widoku rekordu (wygląd, bez wersji). Brak = bez zmiany
+    layouts: list[RecordLayout] | None = Field(
+        default=None,
+        max_length=MAX_LAYOUTS,
+        description=(
+            "Nazwane układy widoku rekordu: {key (puste = z nazwy, potem stały), name, default, sections: "
+            "[{title, columns 1 do 4, fields: klucze pól w kolejności}]}. Najwyżej jeden default: true, wtedy zastępuje "
+            "układ z pól w formularzu rekordu i na stronach. Komponenty stron (record, form, timeline) wskazują układ "
+            "kluczem w polu layout. Pominięte = bez zmiany, [] = bez układów."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _layouts(self) -> Self:
+        """Klucze układów z nazw, unikalne nazwy i klucze, jeden domyślny, pola tylko z definicji (bez powtórzeń)."""
+        if not self.layouts:
+            return self
+        if sum(1 for x in self.layouts if x.default) > 1:
+            raise ValueError("Tylko jeden układ rekordu może być domyślny.")
+        names = [x.name.lower() for x in self.layouts]
+        if len(set(names)) != len(names):
+            raise ValueError("Nazwy układów rekordu nie mogą się powtarzać.")
+        used = {x.key for x in self.layouts if x.key}
+        seen: set[str] = set()
+        known = {f.key for f in self.fields if f.key}
+        for layout in self.layouts:
+            if not layout.key:
+                base = forms.slugify(layout.name, "uklad")[:36]
+                key, n = base, 2
+                while key in used:
+                    key, n = f"{base}_{n}", n + 1
+                layout.key = key
+                used.add(key)
+            elif layout.key in seen:
+                raise ValueError(f"Klucz układu „{layout.key}” się powtarza.")
+            seen.add(layout.key)
+            placed: set[str] = set()
+            for sec in layout.sections:
+                unknown = [k for k in sec.fields if known and k not in known]
+                if unknown:
+                    raise ValueError(f"Układ „{layout.name}”: nieznane pole „{unknown[0]}”.")
+                sec.fields = [k for k in dict.fromkeys(sec.fields) if k not in placed]
+                placed.update(sec.fields)
+        return self
 
     @model_validator(mode="after")
     def _keys(self) -> Self:

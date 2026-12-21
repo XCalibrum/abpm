@@ -11,7 +11,7 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A22, core.
 
 ## (c) Jak działa
-1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`.
+1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`, `chat`, `form`.
    Wykres: serie z `series_by`, stos, top N z grupą `__other__`, suma narastająca, grupowanie dat (`date_unit`).
 2. Filtr strony ustawia parametr, a filtry komponentów odwołują się do niego wartością `param:<nazwa>`.
 3. `component_data` liczy agregacje (liczba, suma, średnia, min, max) na serwerze i zwraca tylko pola wskazane w konfiguracji.
@@ -19,10 +19,18 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 
 - Komponent `timeline` (Oś czasu): rekordy z datą początku (i końca) w oknie `window_from`/`window_to`, box z polami `box`,
   kolor według `color_field`. Kliknięcie boxa otwiera `…/records/{rid}` (tylko odczyt, rekord musi spełniać filtr komponentu).
+- Komponent `chat` (Chat z agentem, `page_chat.py`): rozmowa oglądającego z agentem `agent_id` przez
+  `…/components/{cid}/chat`. Dostęp daje udostępnienie strony (bez `agent.run`), rozmowa ma `page_id` i `page_component`
+  (A11) i nie pojawia się w zwykłym czacie agenta. Agenta przy zapisie strony musi widzieć zapisujący.
+- Komponent `form` (Formularz, `record_form.py`): `form_mode` create albo edit, pola z `layout` albo `columns` (puste =
+  wszystkie poza poufnymi, przy tworzeniu dochodzą wymagane). Rekord do edycji z filtra strony (`param`, `key_field`) albo
+  z okna wyboru (`…/form/records`), musi spełniać filtr komponentu. Zapis przez `objects.records` (walidacja, audyt).
+- `layout` (record, form, timeline): nazwany układ rekordu obiektu (`objects.layout_sections`), pusty = domyślny układ,
+  gdy nie wybrano pól (`data.laid_out`).
 - Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.
 
 ## (d) Granice
-- Nie zapisuje rekordów (A22). Edycja stron wymaga `object.manage`.
+- Rekordy zapisuje tylko komponent `form` przez API A22 (walidacja i audyt modułu obiektów). Edycja stron wymaga `object.manage`.
 
 ## (e) Testy
 - `cd backend && .venv/Scripts/python -m pytest modules/pages`

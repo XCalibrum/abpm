@@ -10,6 +10,8 @@ import { Markdown } from "@/shared/markdown";
 import { Chart, makeFormat, type ChartLook, type Point, type Series } from "./charts";
 import { Clock } from "./Clock";
 import { RecordSections, show, type RecordField, type RecordSection } from "./RecordSections";
+import { PageChat } from "./PageChat";
+import { PageForm } from "./PageForm";
 import { Timeline } from "./Timeline";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
 import { useLocalizedPage } from "./localize";
@@ -53,6 +55,8 @@ function useData<T>(pageId: string, componentId: string, params: Params, enabled
 
 /** komponenty bez danych z serwera */
 const STATIC = new Set<Component["type"]>(["markdown", "image", "clock"]);
+/** komponenty z własnym API (bez ``…/data``) */
+const OWN_API = new Set<Component["type"]>(["timeline", "chat", "form"]);
 
 const hasActions = (r: Record<string, unknown>) => typeof r._result === "string" || typeof r._run === "string";
 
@@ -150,11 +154,13 @@ function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; p
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && c.type !== "timeline", c.type === "table" && c.paginate ? offset : 0);
+  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && !OWN_API.has(c.type), c.type === "table" && c.paginate ? offset : 0);
   const title = c.title || t(`pages.type.${c.type}`);
   if (c.type === "markdown") return <Markdown text={c.text} />;
   if (c.type === "clock") return <Clock cfg={c} />;
   if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} />;
+  if (c.type === "chat") return <PageChat pageId={pageId} c={c} label={title} />;
+  if (c.type === "form") return <PageForm pageId={pageId} c={c} params={params} label={title} />;
   if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <p className="text-sm text-muted">{t("pages.loading")}</p>;

@@ -10,7 +10,7 @@ import { Modal } from "./Modal";
 import { ChoiceList } from "./ChoiceList";
 import { ToggleList } from "./ToggleList";
 
-/** Jak lista zasobów (`GET path?folder_id&q&ids&limit&offset` → `{items,total}`) wygląda w wyborze. */
+/** Jak lista zasobów (`GET path?folder_id&q&ids&limit&offset` → `{items,total}`) wygląda w wyborze. `path` może mieć własne parametry po `?`. */
 export interface PickerSource<T> {
   path: string;
   /** rodzaj folderów (drzewo w oknie); bez niego okno ma tylko listę i szukanie */
@@ -46,7 +46,7 @@ export function usePage<T>(source: PickerSource<T>, params: Record<string, strin
     if (skip) return;
     const ctrl = new AbortController();
     setError(null);
-    api<Page<T>>(`${source.path}?${key}`, { signal: ctrl.signal }).then(
+    api<Page<T>>(`${source.path}${source.path.includes("?") ? "&" : "?"}${key}`, { signal: ctrl.signal }).then(
       (r) => {
         setPage(r);
         remember(r.items);

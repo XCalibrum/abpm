@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Schemat strony opisuje komponenty `chat` (Chat z agentem) i `form` (Formularz rekordu) oraz pole `layout`, schemat obiektu nazwane układy rekordu (`layouts`) z przykładami. Usunięcie agenta używanego przez czat strony zgłasza tę stronę.
 - Schemat strony opisuje komponent `timeline` (oś czasu: pola początku i końca, kolor, zakres, kierunek, wskaźnik „teraz”, pola boxa i szczegółów) z przykładem.
 - Schemat strony (`builder_get_schema(page)`) opisuje komponent `clock` i nowe opcje wykresów (serie, stos, top N, paleta, legenda, format liczb, linia celu) z przykładem.
 - `builder_ui_languages` przyjmuje `field_ref` i zwraca wartości pola w innych językach (etap 8b).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, GanttChart, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -11,6 +11,7 @@ import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, pl
 import { CHART_DEFAULTS, COMPONENT_TYPES, METRICS, newComponent, problem, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { FieldsField } from "./FieldsField";
+import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
 import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
 
@@ -54,7 +55,7 @@ export function paramFor(field: string, taken: string[]): string {
 function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock";
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat";
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
@@ -68,6 +69,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
       <InputField label={t("pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "clock" && <ClockSettings c={c} onChange={onChange} />}
+      {c.type === "chat" && <ChatSettings c={c} onChange={onChange} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
         <div className="space-y-1">
@@ -75,7 +77,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}
@@ -90,7 +92,9 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
           {c.type === "kpi" && <NumberFormatSettings c={c} onChange={onChange} />}
           {c.type === "chart" && <ChartSettings c={c} fields={fields} onChange={onChange} />}
           {c.type === "timeline" && <TimelineSettings c={c} fields={fields} onChange={onChange} />}
-          {(c.type === "table" || c.type === "record") && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
+          {c.type === "form" && <FormSettings c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type === "record" && <LayoutField objectId={c.object_id} value={c.layout ?? ""} onChange={(layout) => onChange({ layout })} />}
+          {(c.type === "table" || (c.type === "record" && !c.layout)) && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
           {c.type === "table" && (
             <>
               {pick(t("pages.c.sort"), c.sort, (v) => onChange({ sort: v }), undefined, t("pages.c.sort_none"))}
@@ -170,6 +174,8 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   section: Columns3,
   clock: AlarmClock,
   timeline: GanttChart,
+  chat: MessagesSquare,
+  form: ClipboardPen,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -192,6 +198,10 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return c.title;
     case "timeline":
       return `${t(`pages.scale.${c.scale ?? "auto"}`)} · ${obj}`;
+    case "chat":
+      return t(c.show_history === false ? "pages.c.summary_chat" : "pages.c.summary_chat_history");
+    case "form":
+      return `${t(`pages.form_mode.${c.form_mode ?? "create"}`)} · ${obj}`;
     case "clock":
       return `${t(`pages.clock.${c.clock_style ?? "digital"}`)}${c.timezone ? ` · ${c.timezone}` : ""}`;
     default:
@@ -339,7 +349,15 @@ function Sketch({ c }: { c: Component }) {
         ))}
       </div>
     );
-  if (c.type === "record") return <RecordSketch c={c} />;
+  if (c.type === "record" || c.type === "form") return <RecordSketch c={c} />;
+  if (c.type === "chat")
+    return (
+      <div aria-hidden className="space-y-1.5">
+        <span className="block h-4 w-2/3 rounded-lg bg-raised" />
+        <span className="ml-auto block h-4 w-1/2 rounded-lg bg-accent/25" />
+        <span className="block h-6 w-full rounded-md border border-border" />
+      </div>
+    );
   if (c.type === "filter") return <div aria-hidden className="h-7 w-2/3 rounded-md border border-border bg-raised" />;
   return <div aria-hidden className="space-y-1.5"><span className={cn("block h-2.5 w-full", bar)} /><span className={cn("block h-2.5 w-2/3", bar)} /></div>;
 }

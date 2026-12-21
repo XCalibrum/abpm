@@ -69,6 +69,42 @@ async def create(
     return conv
 
 
+async def create_for_page(
+    s: AsyncSession, actor: Principal, agent_id: str, page_id: str, component_id: str
+) -> Conversation:
+    """Rozmowa z komponentu strony. Dostęp do agenta sprawdza wywołujący (udostępnienie strony), bo agenta wybrał
+    edytor strony, który go widzi."""
+    await agents.get(s, agent_id)
+    conv = Conversation(
+        agent_id=agent_id,
+        title=DEFAULT_TITLE,
+        owner_id=actor.user_id,
+        page_id=page_id,
+        page_component=component_id,
+    )
+    s.add(conv)
+    await s.flush()
+    return conv
+
+
+async def list_for_page(
+    s: AsyncSession, owner_id: str, page_id: str, component_id: str, agent_id: str, limit: int = 20
+) -> list[Conversation]:
+    """Rozmowy tej osoby z komponentu strony (z tym samym agentem), od najnowszej."""
+    rows = await s.scalars(
+        select(Conversation)
+        .where(
+            Conversation.owner_id == owner_id,
+            Conversation.page_id == page_id,
+            Conversation.page_component == component_id,
+            Conversation.agent_id == agent_id,
+        )
+        .order_by(Conversation.updated_at.desc())
+        .limit(limit)
+    )
+    return list(rows)
+
+
 async def get(s: AsyncSession, conv_id: str) -> Conversation:
     conv = await s.get(Conversation, conv_id)
     if conv is None:
@@ -96,7 +132,12 @@ async def list_for_agent(
     query: str = "",
 ) -> tuple[list[Conversation], int]:
     """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących."""
-    where = [Conversation.agent_id == agent_id, Conversation.owner_id == owner_id]
+    # rozmowy ze stron zostają na stronie (agent mógł być dostępny tylko przez udostępnienie strony)
+    where = [
+        Conversation.agent_id == agent_id,
+        Conversation.owner_id == owner_id,
+        Conversation.page_id.is_(None),
+    ]
     if favorite is not None:
         where.append(Conversation.favorite.is_(favorite))
     if query.strip():
@@ -349,10 +390,15 @@ async def send(
     text: str,
     attachment_ids: list[str],
     record_refs: list[tuple[str, str]] | None = None,
+    *,
+    via_page: bool = False,
 ) -> AgentRun:
+    """``via_page``: wiadomość z komponentu strony, dostęp sprawdził wywołujący (udostępnienie strony)."""
     if not text.strip() and not attachment_ids and not record_refs:
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
-    if conv.task_id is None:
+    if via_page and conv.page_id is None:
+        raise NotFound("rozmowa", conv.id)
+    if conv.task_id is None and not via_page:
         # agent mógł od założenia rozmowy stać się prywatny (asystenta zadania wybiera autor procesu)
         await agents.get_for(s, actor, conv.agent_id)
     busy = await s.scalar(

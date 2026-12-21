@@ -12,6 +12,7 @@ import { SOURCES_EN, SOURCES_PL } from "./i18n.sources";
 import { PUBFORM_EN, PUBFORM_PL } from "./i18n.pubform";
 import { IMAGES_EN, IMAGES_PL } from "./i18n.images";
 import { CHARTS_EN, CHARTS_PL } from "./i18n.charts";
+import { EMBED_EN, EMBED_PL } from "./i18n.embed";
 import { SHARING_EN, SHARING_PL } from "./i18n.sharing";
 import { GUIDES_EN, GUIDES_PL } from "./i18n.guides";
 import { GROUPS_EN, GROUPS_PL } from "./i18n.groups";
@@ -2790,6 +2791,8 @@ Object.assign(PL, LANGS_PL);
 Object.assign(EN, LANGS_EN);
 Object.assign(PL, CHARTS_PL);
 Object.assign(EN, CHARTS_EN);
+Object.assign(PL, EMBED_PL);
+Object.assign(EN, EMBED_EN);
 
 export const DICTIONARIES: Record<Locale, Record<string, string> | undefined> & { pl: Record<string, string>; en: Record<string, string> } = { pl: PL, en: EN };
 

@@ -19,7 +19,10 @@ Rozmowa z własnym agentem z załącznikami i kontynuacją sesji (Faza 2).
 3. Załączniki → `attachments/<bezpieczna nazwa>`; wysłane z wiadomością dopisują się do promptu
    jako lista ścieżek, a uruchomienie dostaje `Read` (ograniczony przez `--restricted`).
 4. Odpowiedź na żywo — SSE A09 (`/api/runs/{id}/stream`); wyniki plikowe — A17.
-5. Usunięcie rozmowy usuwa jej katalog (uruchomienia zostają w historii i audycie).
+5. Rozmowa ze strony (A23, komponent „Chat z agentem”): `page_id`, `page_component`. Zakłada ją i wysyła wiadomości
+   moduł stron (`create_for_page`, `send(..., via_page=True)`) po sprawdzeniu udostępnienia strony. Zwykłe API rozmów jej
+   nie listuje, a wiadomość przez nie wymaga widoczności agenta.
+6. Usunięcie rozmowy usuwa jej katalog (uruchomienia zostają w historii i audycie).
 
 ## (d) Granice — czego moduł NIE robi
 - „Uruchom proces” z czatu — Faza 3 (A15). Pamięć między rozmowami — A12.

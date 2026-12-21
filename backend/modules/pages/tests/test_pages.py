@@ -2,11 +2,18 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
+from modules.audit import AuditLog
 from modules.identity import principal_for
 from modules.identity.models import User
+from modules.runtime import ClaudeCliRuntime
+
+FAKE_CLI = Path(__file__).parents[2] / "runtime" / "tests" / "fake_claude.py"
 
 CLIENT = {
     "name": "Klient",
@@ -698,3 +705,247 @@ async def test_timeline_record_detail_is_read_only_filtered_and_audited(client, 
     assert ok.status_code == 200 and ok.json()["title"] == "Acme"
     await _act_as(client, container, ewa["id"])
     assert (await client.get(f"/api/pages/{pid}/components/os/records/{rid}")).status_code == 404
+
+
+# ---------------------------------------------------------------- układy rekordu, formularz, chat z agentem
+
+LAYOUTS = [
+    {
+        "name": "Krótki",
+        "sections": [
+            {"title": "Firma", "columns": 1, "fields": ["obrot", "nazwa_firmy"]},
+            {"title": "Inne", "columns": 2, "fields": ["segment", "nazwa_firmy"]},
+        ],
+    },
+    {"name": "Daty", "default": True, "sections": [{"title": "", "fields": ["od"]}]},
+]
+
+
+async def _with_layouts(client, world) -> None:
+    spec = (await client.get(f"/api/objects/{world['client']}")).json()
+    body = {"name": spec["name"], "fields": spec["fields"], "layouts": LAYOUTS}
+    r = await client.put(f"/api/objects/{world['client']}", json=body)
+    assert r.status_code == 200, r.text
+    assert [(x["key"], x["default"]) for x in r.json()["layouts"]] == [
+        ("krotki", False),
+        ("daty", True),
+    ]
+    # pole w kilku sekcjach zostaje tylko w pierwszej
+    assert r.json()["layouts"][0]["sections"][1]["fields"] == ["segment"]
+
+
+async def test_object_layouts_validate_keys_names_and_one_default(client, world):
+    spec = (await client.get(f"/api/objects/{world['client']}")).json()
+    base = {"name": spec["name"], "fields": spec["fields"]}
+    two = [{**x, "default": True} for x in LAYOUTS]
+    assert (
+        await client.put(f"/api/objects/{world['client']}", json={**base, "layouts": two})
+    ).status_code == 422
+    unknown = [{"name": "Zły", "sections": [{"fields": ["nie_ma"]}]}]
+    r = await client.put(f"/api/objects/{world['client']}", json={**base, "layouts": unknown})
+    assert r.status_code == 422 and "nie_ma" in r.text
+    await _with_layouts(client, world)
+    # zapis bez ``layouts`` ich nie zmienia, usunięte pole znika z układu
+    fields = [f for f in spec["fields"] if f["key"] != "obrot"]
+    r = await client.put(f"/api/objects/{world['client']}", json={**base, "fields": fields})
+    assert r.status_code == 200
+    assert r.json()["layouts"][0]["sections"][0]["fields"] == ["nazwa_firmy"]
+
+
+async def test_record_and_timeline_use_chosen_or_default_layout(client, world):
+    await _with_layouts(client, world)
+    page = await _create(client, world)
+    spec = _page(world)
+    card = next(c for c in spec["components"] if c["id"] == "karta")
+    card["columns"] = []
+    card["layout"] = "krotki"
+    r = await client.put(f"/api/pages/{page['id']}", json=spec)
+    assert r.status_code == 200, r.text
+    out = (await _data(client, page["id"], "karta", {"firma": "Acme"})).json()
+    assert [f["key"] for f in out["fields"]] == ["obrot", "nazwa_firmy", "segment"]
+    assert out["sections"] == [
+        {"title": "Firma", "columns": 1, "keys": ["obrot", "nazwa_firmy"]},
+        {"title": "Inne", "columns": 2, "keys": ["segment"]},
+    ]
+    # bez układu i bez wybranych pól: domyślny układ obiektu
+    card["layout"] = ""
+    await client.put(f"/api/pages/{page['id']}", json=spec)
+    out = (await _data(client, page["id"], "karta", {"firma": "Acme"})).json()
+    assert [f["key"] for f in out["fields"]] == ["od"]
+    card["layout"] = "nie_ma"
+    r = await client.put(f"/api/pages/{page['id']}", json=spec)
+    assert r.status_code == 422 and r.json()["error"]["issues"][0]["code"] == "pages.layout_missing"
+
+    pid = await _timeline_page(client, world, layout="krotki")
+    rid = (await _data(client, pid, "os")).json()["items"][0]["id"]
+    detail = (await client.get(f"/api/pages/{pid}/components/os/records/{rid}")).json()
+    assert [s["title"] for s in detail["sections"]] == ["Firma", "Inne"]
+
+
+async def _form_page(client, world, **extra) -> str:
+    spec = {
+        "name": f"Formularz {next(_CHARTS)}",
+        "components": [{"id": "f", "type": "form", "object_id": world["client"], **extra}],
+    }
+    r = await client.post("/api/pages", json=spec)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def test_form_creates_record_with_validation_and_audit(client, container, world):
+    pid = await _form_page(client, world, columns=["segment", "obrot"], submit_label="Dodaj")
+    view = (await client.get(f"/api/pages/{pid}/components/f/form")).json()
+    # wymagane pole spoza wyboru dochodzi przy tworzeniu
+    assert [f["key"] for f in view["fields"]] == ["segment", "obrot", "nazwa_firmy"]
+    assert view["mode"] == "create" and view["values"] == {}
+    bad = await client.post(f"/api/pages/{pid}/components/f/form", json={"data": {"obrot": 5}})
+    assert bad.status_code == 422
+    alien = await client.post(
+        f"/api/pages/{pid}/components/f/form",
+        json={"data": {"nazwa_firmy": "X", "od": "2026-01-01"}},
+    )
+    assert alien.status_code == 422 and "pages.form_field" in alien.text
+    ola = (await client.post("/api/users", json={"username": "ola", "roles": ["executor"]})).json()
+    ewa = (await client.post("/api/users", json={"username": "ewa", "roles": ["executor"]})).json()
+    await client.put(f"/api/pages/{pid}/shares", json={"users": [ola["id"]], "roles": []})
+    await _act_as(client, container, ola["id"])
+    ok = await client.post(
+        f"/api/pages/{pid}/components/f/form",
+        json={"data": {"nazwa_firmy": "Delta", "segment": "B", "obrot": "7"}},
+    )
+    assert ok.status_code == 201, ok.text
+    dup = await client.post(
+        f"/api/pages/{pid}/components/f/form", json={"data": {"nazwa_firmy": "Delta"}}
+    )
+    assert dup.status_code in (409, 422)  # pole unikalne
+    # edycja w formularzu tworzenia jest zablokowana
+    assert (
+        await client.put(f"/api/pages/{pid}/components/f/form/{ok.json()['id']}", json={"data": {}})
+    ).status_code == 409
+    await _act_as(client, container, ewa["id"])
+    assert (
+        await client.post(
+            f"/api/pages/{pid}/components/f/form", json={"data": {"nazwa_firmy": "E"}}
+        )
+    ).status_code == 404
+    async with container.db.sessionmaker() as s:
+        rows = await s.scalars(select(AuditLog).where(AuditLog.action == "object_record.create"))
+        assert any(r.actor_id == ola["id"] for r in rows)
+
+
+async def test_form_edits_only_records_matching_filter(client, container, world):
+    seg_a = {"op": "and", "items": [{"field": "segment", "op": "eq", "value": "A"}]}
+    pid = await _form_page(client, world, form_mode="edit", columns=["obrot"], filters=seg_a)
+    view = (await client.get(f"/api/pages/{pid}/components/f/form")).json()
+    assert view["pick"] is True and view["record_id"] is None
+    picked = (await client.get(f"/api/pages/{pid}/components/f/form/records")).json()
+    assert [x["name"] for x in picked["items"]] == ["Acme", "Beta"] and picked["total"] == 2
+    found = (await client.get(f"/api/pages/{pid}/components/f/form/records?q=bet")).json()
+    assert [x["name"] for x in found["items"]] == ["Beta"]
+    beta = found["items"][0]["id"]
+    view = (await client.get(f"/api/pages/{pid}/components/f/form?record_id={beta}")).json()
+    assert view["values"] == {"obrot": 50} and view["title"] == "Beta"
+    r = await client.put(f"/api/pages/{pid}/components/f/form/{beta}", json={"data": {"obrot": 55}})
+    assert r.status_code == 200, r.text
+    rec = (await client.get(f"/api/objects/{world['client']}/records/{beta}")).json()
+    assert rec["data"]["obrot"] == 55 and rec["data"]["nazwa_firmy"] == "Beta"
+    records = (await client.get(f"/api/objects/{world['client']}/records")).json()["items"]
+    gamma = next(x["id"] for x in records if x["data"]["nazwa_firmy"] == "Gamma")
+    assert (
+        await client.put(f"/api/pages/{pid}/components/f/form/{gamma}", json={"data": {"obrot": 1}})
+    ).status_code == 404
+    assert (
+        await client.put(
+            f"/api/pages/{pid}/components/f/form/{beta}", json={"data": {"segment": "B"}}
+        )
+    ).status_code == 422
+
+
+async def test_form_edit_from_page_filter_param(client, world):
+    spec = {
+        "name": "Edycja z filtra",
+        "components": [
+            {
+                "id": "wybor",
+                "type": "filter",
+                "object_id": world["client"],
+                "param": "firma",
+                "field": "nazwa_firmy",
+            },
+            {
+                "id": "f",
+                "type": "form",
+                "object_id": world["client"],
+                "form_mode": "edit",
+                "param": "firma",
+                "key_field": "nazwa_firmy",
+                "columns": ["obrot"],
+            },
+        ],
+    }
+    pid = (await client.post("/api/pages", json=spec)).json()["id"]
+    empty = (await client.get(f"/api/pages/{pid}/components/f/form")).json()
+    assert empty["empty"] is True and empty["missing"] is False
+    q = {"params": json.dumps({"firma": "Acme"})}
+    view = (await client.get(f"/api/pages/{pid}/components/f/form", params=q)).json()
+    assert view["pick"] is False and view["values"] == {"obrot": 100}
+    acme = view["record_id"]
+    r = await client.put(
+        f"/api/pages/{pid}/components/f/form/{acme}", params=q, json={"data": {"obrot": 1}}
+    )
+    assert r.status_code == 200
+    other = {"params": json.dumps({"firma": "Beta"})}
+    assert (
+        await client.put(
+            f"/api/pages/{pid}/components/f/form/{acme}", params=other, json={"data": {"obrot": 2}}
+        )
+    ).status_code == 404
+
+
+async def test_chat_component_lets_page_viewer_talk_to_private_agent(client, container, world):
+    container.runs.runtime = ClaudeCliRuntime([sys.executable, str(FAKE_CLI)])
+    agent = (await client.post("/api/agents", json={"name": "Doradca"})).json()["id"]
+    spec = {
+        "name": "Pomoc",
+        "components": [
+            {"id": "c", "type": "chat", "agent_id": agent, "greeting": "Dzień dobry", "height": 400}
+        ],
+    }
+    assert (
+        await client.post("/api/pages", json={**spec, "components": [{"id": "c", "type": "chat"}]})
+    ).status_code == 422
+    bad = {**spec, "components": [{**spec["components"][0], "agent_id": "nie-ma"}]}
+    r = await client.post("/api/pages", json=bad)
+    assert r.status_code == 422 and "pages.agent_missing" in r.text
+    pid = (await client.post("/api/pages", json=spec)).json()["id"]
+    ola = (await client.post("/api/users", json={"username": "ola", "roles": ["executor"]})).json()
+    ewa = (await client.post("/api/users", json={"username": "ewa", "roles": ["executor"]})).json()
+    await client.put(f"/api/pages/{pid}/shares", json={"users": [ola["id"]], "roles": []})
+
+    await _act_as(client, container, ola["id"])
+    base = f"/api/pages/{pid}/components/c/chat"
+    info = (await client.get(base)).json()
+    assert info["agent"]["name"] == "Doradca" and info["greeting"] == "Dzień dobry"
+    assert info["conversations"] == []
+    conv = (await client.post(base)).json()
+    sent = await client.post(f"{base}/{conv['id']}/messages", json={"text": "Pomóż mi"})
+    assert sent.status_code == 201, sent.text
+    await container.runs.wait(sent.json()["id"])
+    detail = (await client.get(f"{base}/{conv['id']}")).json()
+    assert detail["messages"][0]["status"] == "succeeded"
+    assert (await client.get(f"/api/conversations/{conv['id']}")).status_code == 200
+    assert [c["id"] for c in (await client.get(base)).json()["conversations"]] == [conv["id"]]
+    # poza stroną agent pozostaje niedostępny
+    direct = await client.post(
+        f"/api/conversations/{conv['id']}/messages", json={"text": "obejście", "attachment_ids": []}
+    )
+    assert direct.status_code == 404
+    assert (await client.post(f"/api/agents/{agent}/conversations", json={})).status_code == 404
+    assert (await client.post(f"{base}/{conv['id']}/stop")).status_code == 202
+
+    await _act_as(client, container, ewa["id"])
+    assert (await client.get(base)).status_code == 404
+    assert (await client.post(base)).status_code == 404
+    assert (
+        await client.post(f"{base}/{conv['id']}/messages", json={"text": "cudza"})
+    ).status_code == 404

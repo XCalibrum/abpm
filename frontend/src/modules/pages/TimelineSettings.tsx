@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, MoveHorizontal, MoveVertical, X, type LucideIcon } 
 import { ChoiceField, InputField, Segmented, Switch, type Choice } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { Group, Labeled, PalettePicker } from "./ChartSettings";
+import { LayoutField } from "./EmbedSettings";
 import { FieldsField, type FieldInfo } from "./FieldsField";
 import { movedTo, ORIENTATIONS, TIMELINE_DEFAULTS, TIMELINE_SCALES, type BoxField, type Component, type Orientation } from "./pagesApi";
 
@@ -78,7 +79,8 @@ export function TimelineSettings({ c, fields, onChange }: { c: Component; fields
         <BoxFields fields={fields} value={v.box} onChange={(box) => onChange({ box })} />
       </Group>
       <Group title={t("pages.c.detail")}>
-        <FieldsField label={t("pages.c.detail_fields")} empty={t("pages.c.detail_fields_all")} fields={fields} value={v.detail_columns} onChange={(detail_columns) => onChange({ detail_columns })} />
+        <LayoutField objectId={c.object_id} value={c.layout ?? ""} onChange={(layout) => onChange({ layout })} />
+        {!c.layout && <FieldsField label={t("pages.c.detail_fields")} empty={t("pages.c.detail_fields_all")} fields={fields} value={v.detail_columns} onChange={(detail_columns) => onChange({ detail_columns })} />}
       </Group>
     </>
   );

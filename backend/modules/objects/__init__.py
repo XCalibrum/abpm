@@ -19,6 +19,8 @@ from modules.objects.service import (
     get,
     get_live,
     ids_by_key,
+    layout_keys,
+    layout_sections,
     live,
     publish,
     search,
@@ -27,7 +29,7 @@ from modules.objects.service import (
     to_spec,
     update,
 )
-from modules.objects.spec import ObjectField, ObjectSpec
+from modules.objects.spec import ObjectField, ObjectSpec, RecordLayout
 from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
@@ -42,6 +44,7 @@ __all__ = [
     "ObjectRecord",
     "ObjectRelatedList",
     "ObjectSpec",
+    "RecordLayout",
     "RelatedListSpec",
     "VectorIndex",
     "abpm_data",
@@ -52,6 +55,8 @@ __all__ = [
     "get_live",
     "ids_by_key",
     "import_object",
+    "layout_keys",
+    "layout_sections",
     "live",
     "public_data",
     "publish",

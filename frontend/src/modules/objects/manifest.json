@@ -1,10 +1,11 @@
 {
   "id": "F11",
   "name": "objects",
-  "version": "0.18.0",
+  "version": "0.20.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
+    "RecordLayoutsCard, withLayout, defaultLayout",
     "ObjectsPage (lista obiektów), ObjectFormPage (nazwa i pola obiektu)",
     "ObjectDataPage (rekordy w widokach list, strony), ViewFormPage (kolumny, filtry i akcja widoku)",
     "QuickActionFormPage (szybka akcja: proces, dane wejściowe z rekordu, reguła widoczności), QuickActionsCard (lista w edytorze obiektu), QuickActionsMenu (menu na widoku rekordu)"

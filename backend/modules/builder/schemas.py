@@ -150,6 +150,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'opis pliku z wyniku usługi {"$file": {"id": …}} albo samo id pliku, w kroku zapisu wskaż pole body wyniku usługi). '
         'Usługa zwracająca obraz, PDF lub inny plik daje w wyniku body = {"$file": {id, name, content_type, size}}. Klucz pola powstaje z etykiety '
         "i jest stały. Opcje wyboru podajesz jako etykiety, a klucz opcji (zapisywana wartość) powstaje z etykiety. Przy aktualizacji zachowaj klucze istniejących pól.",
+        "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, sections: "
+        '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
+        '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '
+        "Domyślny układ zastępuje układ z pól w formularzu rekordu i na stronach. Komponenty stron record, form i timeline "
+        "wskazują układ polem layout. Pominięte layouts = bez zmiany, [] usuwa układy.",
         "widoki_list": "Widoki listy rekordów zapisuje builder_save_view po publikacji obiektu, np. spec "
         '{name: "Duzi klienci", columns: ["nazwa_firmy", "obrot"], filters: {op: "and", items: [{field: "obrot", '
         'op: "gte", value: 1000}]}, run_action: true}. Użytkownik wybiera widok na ekranie danych obiektu.',
@@ -229,6 +234,25 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 ],
             },
             {
+                "id": "pomoc",
+                "type": "chat",
+                "title": "Zapytaj doradcę",
+                "agent_id": "<id agenta>",
+                "greeting": "W czym mogę pomóc?",
+                "height": 480,
+                "show_history": True,
+            },
+            {
+                "id": "nowy_klient",
+                "type": "form",
+                "title": "Nowy klient",
+                "object_id": "<id obiektu>",
+                "form_mode": "create",
+                "layout": "krotki",
+                "submit_label": "Dodaj klienta",
+                "success_text": "Dziękujemy, klient zapisany.",
+            },
+            {
                 "id": "lista",
                 "type": "table",
                 "title": "Najwięksi klienci",
@@ -263,6 +287,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "palette default|cool|warm|mono, legend auto|bottom|right|none, show_values, grid, x_title, y_title, target i target_label = linia celu), "
         "kpi i chart: number_format auto|integer|decimal|compact|percent, prefix i suffix (np. suffix: zł), "
         "timeline (oś czasu z rekordów: start_field = pole daty początku, end_field = opcjonalny koniec, color_field = kolor boxa według wartości pola, scale auto|day|week|month|quarter|year, orientation horizontal|vertical, show_now = wskaźnik bieżącej chwili, box = lista {key, label, show_label} pól boxa w kolejności, detail_columns = pola szczegółów rekordu otwieranych kliknięciem boxa (puste = wszystkie poza poufnymi), limit = najwięcej rekordów, filters jak w innych), "
+        "chat (rozmowa oglądającego z agentem: agent_id z builder_list_agents, greeting = powitanie, height = wysokość w px 240 do 1200, show_history = lista wcześniejszych rozmów oglądającego, osoba z udostępnioną stroną rozmawia z agentem bez dostępu do niego poza stroną), "
+        "form (edytowalny rekord obiektu: form_mode create = nowy rekord, edit = zmiana rekordu wybranego przez oglądającego w oknie albo wskazanego filtrem strony przez param i key_field, pola z columns albo layout, puste = wszystkie poza poufnymi, przy tworzeniu dochodzą pola wymagane, filters zawęża rekordy do edycji, submit_label, success_text, zapis z walidacją i audytem), "
+        "layout (record, form, timeline) = klucz nazwanego układu rekordu obiektu (layouts w builder_get_object), pusty = domyślny układ, gdy columns puste, "
         "clock (zegar bez obiektu: clock_style digital|analog|text, timezone IANA np. Europe/Warsaw albo pusta = strefa oglądającego, hour12, seconds, show_date), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
     },
     "process": {

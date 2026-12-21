@@ -40,14 +40,14 @@ interface RefRecord {
 }
 
 /** Odwołania: rekordy obiektu docelowego jako lista do wyboru (nazwa rekordu = pierwsze pole tekstowe). */
-export function useRefOptions(fields: ObjectField[]): Record<string, ObjectOption[]> {
+export function useRefOptions(fields: ObjectField[], enabled = true): Record<string, ObjectOption[]> {
   const [refOptions, setRefOptions] = useState<Record<string, ObjectOption[]>>({});
-  const key = fields
+  const key = (enabled ? fields : [])
     .filter((f) => f.type === "reference" && f.ref_object)
     .map((f) => `${f.key}:${f.ref_object}`)
     .join(",");
   useEffect(() => {
-    const refFields = fields.filter((f) => f.type === "reference" && f.ref_object);
+    const refFields = enabled ? fields.filter((f) => f.type === "reference" && f.ref_object) : [];
     if (!refFields.length) return;
     let stop = false;
     void Promise.all(
@@ -72,8 +72,9 @@ export function useRefOptions(fields: ObjectField[]): Record<string, ObjectOptio
  * Pola rekordu obiektu: te same kontrolki co formularz rekordu w Danych obiektu (z polem Plik i Odwołanie).
  * Używane w formularzu rekordu i w zadaniu manualnym z formularzem obiektu.
  */
-export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string }) {
-  const refOptions = useRefOptions(fields);
+export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope, refOptions: given }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string; /** gotowe opcje odwołań (np. z serwera strony), bez pobierania rekordów obiektów docelowych */ refOptions?: Record<string, ObjectOption[]> }) {
+  const fetched = useRefOptions(fields, !given);
+  const refOptions = given ?? fetched;
   const form = useMemo(() => formFor(fields, refOptions, sections), [fields, refOptions, sections]);
   return (
     <>

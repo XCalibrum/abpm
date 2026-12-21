@@ -1,10 +1,10 @@
 {
   "id": "F05",
   "name": "chat",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "status": "DONE",
   "source": "nowy",
-  "provides": ["ChatPage (/agents/:id/chat, /agents/:id/chat/:conversationId)", "streamRun, toolLabel (chatApi)", "Markdown (shared/markdown, odnośniki wewnętrzne [nazwa](/ścieżka))"],
+  "provides": ["EmbeddedChat (czat osadzony, ChatEndpoints)", "ChatPage (/agents/:id/chat, /agents/:id/chat/:conversationId)", "streamRun, toolLabel (chatApi)", "Markdown (shared/markdown, odnośniki wewnętrzne [nazwa](/ścieżka))"],
   "requires": ["design_system", "live (ChatSea, readChatSea: mała scena zasilana strumieniem na żywo)", "shell (AdvancedOnly)", "agents (AgentAvatar)", "A11 (rozmowy, załączniki)", "A09 (SSE, przerwanie)", "A17 (artefakty)", "A21 (builder-items: panel Utworzone w tej rozmowie)", "A08 (katalog narzędzi — nazwy)"],
   "tests": "vitest run src/modules/chat"
 }

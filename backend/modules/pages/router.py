@@ -12,10 +12,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, ValidationFailed
-from app.deps import db_session, page_params
+from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.pages import data, portable, service
+from modules.pages import data, page_chat, portable, record_form, service
 from modules.pages.models import Page
 from modules.pages.spec import PageSpec
 
@@ -200,6 +200,179 @@ async def component_record(
         record_id,
         _params(params),
         actor_id=me.user_id,
+    )
+    await s.commit()
+    return out
+
+
+async def _viewed(
+    s: AsyncSession, me: Principal, page_id: str, draft: bool
+) -> tuple[Page, PageSpec]:
+    """Strona widoczna dla oglądającego i jej definicja (szkic tylko dla edytora z ``draft=true``)."""
+    page = await service.view_for(s, me, page_id)
+    use_draft = draft and me.can(Permission.OBJECT_MANAGE)
+    return page, service.to_spec(page, draft=use_draft)
+
+
+# ---------------------------------------------------------------- komponent „Chat z agentem”
+
+
+class ChatMessageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+@router.get("/{page_id}/components/{component_id}/chat")
+async def chat_overview(
+    page_id: str,
+    component_id: str,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Agent komponentu i wcześniejsze rozmowy oglądającego z nim na tej stronie."""
+    page, spec = await _viewed(s, me, page_id, draft)
+    return await page_chat.overview(s, me, page.id, spec, component_id)
+
+
+@router.post("/{page_id}/components/{component_id}/chat", status_code=201)
+async def chat_start(
+    page_id: str,
+    component_id: str,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Nowa rozmowa z agentem komponentu. Dostęp jak do strony, bez prawa uruchamiania agentów."""
+    page, spec = await _viewed(s, me, page_id, draft)
+    out = await page_chat.start(s, me, page.id, spec, component_id)
+    await s.commit()
+    return out
+
+
+@router.get("/{page_id}/components/{component_id}/chat/{conv_id}")
+async def chat_open(
+    page_id: str,
+    component_id: str,
+    conv_id: str,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    page, spec = await _viewed(s, me, page_id, draft)
+    return await page_chat.open_conversation(s, me, page.id, spec, component_id, conv_id)
+
+
+@router.post("/{page_id}/components/{component_id}/chat/{conv_id}/messages", status_code=201)
+async def chat_send(
+    page_id: str,
+    component_id: str,
+    conv_id: str,
+    body: ChatMessageIn,
+    request: Request,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Wiadomość do agenta komponentu w rozmowie oglądającego (odpowiedź na żywo: ``/api/runs/{id}/stream``)."""
+    page, spec = await _viewed(s, me, page_id, draft)
+    runs = get_container(request).runs
+    return await page_chat.send(s, runs, me, page.id, spec, component_id, conv_id, body.text)
+
+
+@router.post("/{page_id}/components/{component_id}/chat/{conv_id}/stop", status_code=202)
+async def chat_stop(
+    page_id: str,
+    component_id: str,
+    conv_id: str,
+    request: Request,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    page, spec = await _viewed(s, me, page_id, draft)
+    runs = get_container(request).runs
+    await page_chat.stop(s, runs, me, page.id, spec, component_id, conv_id)
+    return {"status": "cancelling"}
+
+
+# ---------------------------------------------------------------- komponent „Formularz”
+
+
+class FormIn(BaseModel):
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/{page_id}/components/{component_id}/form")
+async def form_view(
+    page_id: str,
+    component_id: str,
+    params: str = "",
+    record_id: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Pola formularza w układzie i, przy edycji, wartości rekordu (odczyt w audycie)."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    out = await record_form.view(
+        s, spec, component_id, _params(params), record_id[:36], actor_id=me.user_id
+    )
+    await s.commit()
+    return out
+
+
+@router.get("/{page_id}/components/{component_id}/form/records")
+async def form_records(
+    page_id: str,
+    component_id: str,
+    params: str = "",
+    q: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rekordy do wyboru w oknie z szukaniem i stronami (tylko spełniające filtr komponentu)."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    limit, offset = page_params(limit, offset, 100)
+    return await record_form.pick(s, spec, component_id, _params(params), q[:100], limit, offset)
+
+
+@router.post("/{page_id}/components/{component_id}/form", status_code=201)
+async def form_create(
+    page_id: str,
+    component_id: str,
+    body: FormIn,
+    params: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Nowy rekord z formularza strony. Dostęp jak do strony, walidacja i audyt jak w module obiektów."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    out = await record_form.save(
+        s, spec, component_id, _params(params), None, body.data, actor_id=me.user_id
+    )
+    await s.commit()
+    return out
+
+
+@router.put("/{page_id}/components/{component_id}/form/{record_id}")
+async def form_update(
+    page_id: str,
+    component_id: str,
+    record_id: str,
+    body: FormIn,
+    params: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zmiana rekordu z formularza strony: rekord musi spełniać filtr komponentu."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    out = await record_form.save(
+        s, spec, component_id, _params(params), record_id, body.data, actor_id=me.user_id
     )
     await s.commit()
     return out

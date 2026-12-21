@@ -1,6 +1,7 @@
 # CHANGELOG — F05 chat
 
 ## Niewydane
+- `EmbeddedChat`: czat osadzony w treści z wymiennym źródłem rozmów (`ChatEndpoints`), np. komponent strony.
 - Spinacz załącznika plików widoczny tylko dla agentów ze skilliem odczytu plików (wcześniej pokazywał się wyłączony z podpowiedzią).
 
 ## 0.4.1 — 2026-12-14

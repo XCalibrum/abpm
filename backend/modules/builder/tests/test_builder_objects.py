@@ -159,6 +159,12 @@ def test_page_scope_and_schema():
     for key in ("start_field", "end_field", "color_field", "detail_columns", "show_now"):
         assert key in text
     assert any(c["type"] == "timeline" for c in out["example"]["components"])
+    # chat z agentem, formularz rekordu i układy rekordu
+    for key in ("agent_id", "greeting", "show_history", "form_mode", "submit_label", "layout"):
+        assert key in text
+    assert {"chat", "form"} <= {c["type"] for c in out["example"]["components"]}
+    obj = json.dumps(builder.schema_for("object"), ensure_ascii=False)
+    assert "layouts" in obj and "uklady_rekordu" in obj
 
 
 async def test_builder_schemas_describe_process_service_and_page_features(client, container):
@@ -232,3 +238,13 @@ async def test_agent_adds_related_list(client, container):
     found = json.loads(text)
     assert [v["name"] for v in found["items"]] == ["Zamówienia"]
     assert [(c["object_id"], c["field"]) for c in found["candidates"]] == [(child, "klient")]
+
+
+async def test_agent_used_by_page_chat_is_reported_as_in_use(client, container):
+    from modules.builder.dependents import users_of
+
+    agent = (await client.post("/api/agents", json={"name": "Doradca stron"})).json()["id"]
+    page = {"name": "Pomoc", "components": [{"id": "c", "type": "chat", "agent_id": agent}]}
+    assert (await client.post("/api/pages", json=page)).status_code == 201
+    async with container.db.sessionmaker() as s:
+        assert await users_of(s, "agent", agent) == ["strona „Pomoc”"]

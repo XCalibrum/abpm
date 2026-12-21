@@ -16,7 +16,7 @@ import { RecordRuns } from "./RecordRuns";
 import { recordPath, RecordTable, useSelection, type RecordItem } from "./RecordTable";
 import { RelatedRecords } from "./RelatedRecords";
 import { BulkBar, RunForRecord } from "./RunForRecord";
-import type { ObjectSection } from "./layout";
+import { defaultLayout, withLayout, type ObjectSection, type RecordLayout } from "./layout";
 import { displayValue, type ObjectField } from "./ObjectsPage";
 
 export { formFor } from "./RecordFields";
@@ -28,6 +28,7 @@ interface ObjectDetail {
   name: string;
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
+  layouts?: RecordLayout[];
 }
 function useObject(objectId: string) {
   const [rawObject, setObject] = useState<ObjectDetail | null>(null);
@@ -318,7 +319,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           ) : undefined
         }
       >
-        {loaded && <RecordFields objectId={objectId} fields={raw?.fields ?? []} sections={raw?.sections} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
+        {loaded && <RecordFields objectId={objectId} {...withLayout(raw?.fields ?? [], raw?.sections, defaultLayout(raw?.layouts))} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />

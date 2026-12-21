@@ -45,3 +45,54 @@ export function layoutOf<F extends { section?: string }>(fields: F[], sections: 
   for (const f of fields) out.find((s) => s.title === (f.section ?? ""))?.fields.push(f);
   return out;
 }
+
+/** Sekcja nazwanego układu rekordu: nagłówek, liczba kolumn i pola w kolejności. */
+export interface LayoutSection {
+  title: string;
+  columns: number;
+  fields: string[];
+}
+/** Nazwany układ widoku rekordu (`ObjectSpec.layouts`): jeden może być domyślny zamiast układu z pól. */
+export interface RecordLayout {
+  key: string;
+  name: string;
+  default: boolean;
+  sections: LayoutSection[];
+}
+
+/**
+ * Pola i sekcje formularza rekordu według nazwanego układu: pola w kolejności układu z sekcją układu. Wymagane pola spoza
+ * układu dochodzą na końcu (`keepRequired`), żeby rekord dało się zapisać. Bez układu wynik jest bez zmian.
+ */
+export function withLayout<F extends { key: string; section?: string; required?: boolean }>(fields: F[], sections: ObjectSection[] | null | undefined, layout: RecordLayout | null | undefined, keepRequired = true): { fields: F[]; sections: ObjectSection[] | null | undefined } {
+  if (!layout) return { fields, sections };
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const used = new Set<string>();
+  const out: F[] = [];
+  const secs: ObjectSection[] = [];
+  const titles = new Set<string>();
+  layout.sections.forEach((s) => {
+    let title = s.title;
+    for (let n = 2; titles.has(title); n += 1) title = `${s.title || "·"} ${n}`.trim();
+    titles.add(title);
+    secs.push({ title, columns: clamp(s.columns) });
+    for (const k of s.fields) {
+      const f = byKey.get(k);
+      if (f && !used.has(k)) {
+        used.add(k);
+        out.push({ ...f, section: title });
+      }
+    }
+  });
+  const rest = keepRequired ? fields.filter((f) => f.required && !used.has(f.key)) : [];
+  if (rest.length) {
+    let title = "";
+    for (let n = 2; titles.has(title); n += 1) title = "·".repeat(n);
+    secs.push({ title, columns: 2 });
+    out.push(...rest.map((f) => ({ ...f, section: title })));
+  }
+  return { fields: out, sections: secs };
+}
+
+/** Domyślny nazwany układ obiektu (`null` = układ z pól). */
+export const defaultLayout = (layouts: RecordLayout[] | null | undefined): RecordLayout | null => (layouts ?? []).find((l) => l.default) ?? null;

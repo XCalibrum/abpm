@@ -79,6 +79,21 @@ def _labels(obj: Any) -> dict[str, dict[str, Any]]:
     return {f["key"]: f for f in objects.to_dict(obj)["fields"]}
 
 
+def laid_out(
+    obj: Any, layout: str, chosen: list[str], fallback: list[str]
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Pola i sekcje widoku rekordu komponentu. Wskazany układ (albo, gdy nic nie wybrano, domyślny układ obiektu)
+    daje pola, kolejność i sekcje. Inaczej pola z ``chosen`` (puste = ``fallback``) w sekcjach z definicji obiektu."""
+    known = _labels(obj)
+    named = objects.layout_sections(obj, layout) if layout or not chosen else None
+    if named is not None:
+        sections = [{**sec, "keys": [k for k in sec["keys"] if k in known]} for sec in named]
+        sections = [sec for sec in sections if sec["keys"]]
+        return [k for sec in sections for k in sec["keys"]], sections
+    keys = [k for k in (chosen or fallback) if k in known]
+    return keys, record_sections(obj, keys)
+
+
 def _cols(obj: Any, keys: list[str]) -> list[dict[str, str]]:
     fields = _labels(obj)
     chosen = keys or list(fields)
@@ -309,7 +324,8 @@ async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, An
     if not rows:
         return {"empty": True, "missing": True}
     rec = rows[0]
-    columns = _cols(obj, c.columns)
+    keys, sections = laid_out(obj, c.layout, c.columns, list(_labels(obj)))
+    columns = _cols(obj, keys)
     related = []
     for rel in c.related:
         rel_obj = await objects.get_live(s, rel.object_id)
@@ -366,7 +382,7 @@ async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, An
             {**col, "value": _label_of(obj, col["key"], rec.data.get(col["key"]))}
             for col in columns
         ],
-        "sections": record_sections(obj, [col["key"] for col in columns]),
+        "sections": sections,
         "related": related,
     }
 
@@ -482,7 +498,9 @@ async def record_detail(
         raise NotFound("rekord", record_id)
     objects.records.audit_read(s, obj, [rec.id], actor_id=actor_id, via="page")
     secret = objects.records.confidential_keys(obj)
-    keys = c.detail_columns or [k for k in _labels(obj) if k not in secret]
+    keys, sections = laid_out(
+        obj, c.layout, c.detail_columns, [k for k in _labels(obj) if k not in secret]
+    )
     columns = _cols(obj, keys)
     labels = await objects.records.labels_for(s, obj, [rec])
 
@@ -502,7 +520,7 @@ async def record_detail(
         "object": obj.name,
         "title": "" if title in (None, "") else str(title),
         "fields": [{**col, "value": value(col["key"])} for col in columns],
-        "sections": record_sections(obj, [col["key"] for col in columns]),
+        "sections": sections,
     }
 
 

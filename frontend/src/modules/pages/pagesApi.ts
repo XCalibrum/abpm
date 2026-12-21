@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "timeline", "markdown", "image", "clock"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "form", "timeline", "chat", "markdown", "image", "clock"];
+export const FORM_MODES = ["create", "edit"] as const;
+export type FormMode = (typeof FORM_MODES)[number];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
 export type Metric = (typeof METRICS)[number];
 export const CHARTS = ["column", "bar", "line", "area", "pie", "donut"] as const;
@@ -113,6 +115,17 @@ export interface Component {
   show_now: boolean;
   box: BoxField[];
   detail_columns: string[];
+  /** rekord, formularz, szczegóły osi czasu: nazwany układ rekordu obiektu (pusty = domyślny, gdy nie wybrano pól) */
+  layout: string;
+  /** chat z agentem: agent, powitanie, wysokość okna w px i lista wcześniejszych rozmów */
+  agent_id: string;
+  greeting: string;
+  height: number;
+  show_history: boolean;
+  /** formularz: nowy rekord albo edycja, napis na przycisku i komunikat po zapisie */
+  form_mode: FormMode;
+  submit_label: string;
+  success_text: string;
   param: string;
   key_field: string;
   related: Related[];
@@ -146,11 +159,12 @@ export const CHART_DEFAULTS = { series_by: "", stack: "none", date_unit: "none",
 export const CLOCK_DEFAULTS = { clock_style: "digital", timezone: "", hour12: false, seconds: true, show_date: true } satisfies Partial<Component>;
 
 export const TIMELINE_DEFAULTS = { start_field: "", end_field: "", color_field: "", scale: "auto", orientation: "horizontal", show_now: true, box: [], detail_columns: [] } satisfies Partial<Component>;
+export const EMBED_DEFAULTS = { layout: "", agent_id: "", greeting: "", height: 480, show_history: true, form_mode: "create", submit_label: "", success_text: "" } satisfies Partial<Component>;
 
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -159,12 +173,14 @@ export function problem(c: Component): string | null {
   if (c.type === "markdown") return c.text.trim() ? null : "text";
   if (c.type === "image") return c.image_id ? null : "image";
   if (c.type === "clock") return null;
+  if (c.type === "chat") return c.agent_id ? null : "agent";
   if (!c.object_id) return "object";
   if ((c.type === "kpi" || c.type === "chart") && c.metric !== "count" && !c.field) return "field";
   if (c.type === "chart" && !c.group_by) return "group_by";
   if (c.type === "chart" && c.series_by && c.series_by === c.group_by) return "series_by";
   if (c.type === "filter" && (!c.param || !c.field)) return "param";
   if (c.type === "record" && (!c.param || !c.key_field)) return "key_field";
+  if (c.type === "form" && c.form_mode === "edit" && !!c.param !== !!c.key_field) return "key_field";
   if (c.type === "timeline" && !c.start_field) return "start_field";
   if (c.type === "timeline" && c.end_field && c.end_field === c.start_field) return "end_field";
   return null;

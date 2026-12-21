@@ -48,6 +48,11 @@ async def users_of(s: AsyncSession, kind: str, resource_id: str) -> list[str]:
                 found.append(f"obiekt „{obj.name}”")
     elif kind == "agent":
         found += [f"proces „{n}”" for n in await processes.using_agent(s, resource_id)]
+        rows, _ = await pages.search(s, limit=10_000)
+        for page in rows:
+            used = [*(page.components or []), *(page.published_components or [])]
+            if any(c.get("type") == "chat" and c.get("agent_id") == resource_id for c in used):
+                found.append(f"strona „{page.name}”")
     return found
 
 

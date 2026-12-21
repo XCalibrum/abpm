@@ -46,6 +46,8 @@ class ObjectDef(Audited, Owned, Foldered, Base):
     published_fields: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     #: układ formularza rekordu: ``[{title, columns}]`` (wygląd, bez wersji). ``null`` = sekcje z pól
     sections: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    #: nazwane układy widoku rekordu ``[{key, name, default, sections: [{title, columns, fields}]}]`` (wygląd, bez wersji)
+    layouts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

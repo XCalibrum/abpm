@@ -16,7 +16,18 @@ MAX_GROUPS = 50
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
 
 ComponentType = Literal[
-    "table", "kpi", "chart", "record", "filter", "markdown", "section", "image", "clock", "timeline"
+    "table",
+    "kpi",
+    "chart",
+    "record",
+    "filter",
+    "markdown",
+    "section",
+    "image",
+    "clock",
+    "timeline",
+    "chat",
+    "form",
 ]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
@@ -42,7 +53,11 @@ MAX_TOP = 50
 Op = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
 #: wartość filtra: tekst, liczba albo ``param:<nazwa>`` (wartość z komponentu „Filtr” strony)
 PARAM_PREFIX = "param:"
-OBJECT_TYPES = frozenset({"table", "kpi", "chart", "record", "filter", "timeline"})
+OBJECT_TYPES = frozenset({"table", "kpi", "chart", "record", "filter", "timeline", "form"})
+#: formularz: nowy rekord albo edycja rekordu (wskazanego filtrem strony albo wybranego przez oglądającego)
+FormMode = Literal["create", "edit"]
+#: klucz nazwanego układu rekordu obiektu (pusty = układ domyślny obiektu)
+LAYOUT = r"^([a-z][a-z0-9_]{0,39})?$"
 
 
 class _Strict(BaseModel):
@@ -164,6 +179,17 @@ class Component(_Strict):
     show_now: bool = True
     box: list[BoxField] = Field(default_factory=list, max_length=MAX_BOX_FIELDS)
     detail_columns: list[str] = Field(default_factory=list, max_length=MAX_DETAIL_FIELDS)
+    #: rekord, formularz, szczegóły osi czasu: nazwany układ rekordu obiektu (pusty = domyślny, pola z ``columns``)
+    layout: str = Field(default="", max_length=40, pattern=LAYOUT)
+    #: chat z agentem: agent, powitanie, wysokość okna rozmowy w px i lista wcześniejszych rozmów oglądającego
+    agent_id: str = Field(default="", max_length=36)
+    greeting: str = Field(default="", max_length=2000)
+    height: int = Field(default=480, ge=240, le=1200)
+    show_history: bool = True
+    #: formularz: tryb, napis na przycisku i komunikat po zapisie (pola z ``columns`` albo ``layout``)
+    form_mode: FormMode = "create"
+    submit_label: str = Field(default="", max_length=60)
+    success_text: str = Field(default="", max_length=300)
     #: filtr strony: nazwa parametru (``param:<nazwa>`` w filtrach), pole obiektu z wartościami do wyboru
     param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
     #: rekord (Customer 360): pole obiektu, które porównujemy z parametrem strony, i powiązane obiekty
@@ -193,6 +219,10 @@ class Component(_Strict):
             raise ValueError("Wpisz tekst.")
         if t == "image" and not self.image_id:
             raise ValueError("Wybierz zdjęcie z biblioteki.")
+        if t == "chat" and not self.agent_id:
+            raise ValueError("Wybierz agenta, z którym można rozmawiać.")
+        if t == "form" and self.form_mode == "edit" and bool(self.param) != bool(self.key_field):
+            raise ValueError("Rekord z filtra strony potrzebuje parametru i pola klucza.")
         if t == "timeline" and not self.start_field:
             raise ValueError("Wybierz pole z datą początku.")
         if t == "timeline" and self.end_field and self.end_field == self.start_field:

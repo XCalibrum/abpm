@@ -1,5 +1,10 @@
 # Changelog: pages (F12)
 
+## 0.15.0 — 2026-12-21
+- Komponent „Chat z agentem”: agent z okna wyboru, powitanie, wysokość, wcześniejsze rozmowy oglądającego. Rozmowa przez API strony (`EmbeddedChat` z modułu chat), bez prawa uruchamiania agentów.
+- Komponent „Formularz”: nowy rekord albo zmiana rekordu wybranego w oknie z szukaniem lub wskazanego filtrem strony, pola z układu albo wybrane, napis na przycisku i komunikat po zapisie, błędy przy polach.
+- Rekord, Formularz i szczegóły osi czasu wskazują nazwany układ rekordu (`LayoutField`).
+
 ## 0.13.0 — 2026-12-21
 - Komponent „Zegar”: cyfrowy, analogowy i tekstowy, strefa czasowa, 12 albo 24 godziny, sekundy i data.
 - Wykresy: kolumny, obszar i pierścień, serie (obok siebie, w stosie, procentowo), paleta, legenda, wartości na wykresie, siatka, tytuły osi, linia celu, format liczb, kolejność, top N z grupą „Inne”, suma narastająca, grupowanie dat po dniu, tygodniu, miesiącu, kwartale i roku.

@@ -1,6 +1,7 @@
 # CHANGELOG — A10 agents
 
 ## Niewydane
+- `GET /api/agents` przyjmuje `ids`, `limit` i `offset` i zwraca `total` (okno wyboru agenta z szukaniem i stronami, np. komponent „Chat z agentem” stron).
 - Źródło wiedzy „katalog” z opcją `config.writable` („Agent może zmieniać pliki w tym katalogu”, np. projekt z kodem). Włącza ją tylko osoba z uprawnieniem do plików serwera (także po zmianie ścieżki), dla innych rodzajów źródeł błąd. `writable_knowledge_dirs(session, spec)` zwraca takie katalogi.
 - Poświadczenie źródła wiedzy podpina tylko jego właściciel, także po zmianie adresu. Nową operację zapisującą cudzej usługi dodaje do skilla tylko właściciel usługi.
 - Listy „używane przez” (`used_by`, `used_by_agents`, `used_by_skills`, użycie serwera MCP, sub-agenci) bez cudzych prywatnych elementów. Komunikat o blokadzie usunięcia podaje tylko ich liczbę. Dane z XBPM w skillu (włączenie, nowe obiekty, „wszystkie”) zapisuje osoba z `object.manage`.

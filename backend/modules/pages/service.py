@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
-from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
+from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.text import contains
-from modules import audit, identity, objects
+from modules import agents, audit, identity, objects
 from modules.identity import Principal
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.spec import Component, PageSpec
@@ -88,8 +88,9 @@ async def search(
     return rows[offset : offset + limit], len(rows)
 
 
-async def _check_refs(s: AsyncSession, spec: PageSpec) -> None:
-    """Obiekty i pola, do których odwołują się komponenty, muszą istnieć."""
+async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None:
+    """Obiekty, pola, układy rekordu i agenci, do których odwołują się komponenty, muszą istnieć. Agenta czatu musi
+    widzieć zapisujący (oglądający rozmawiają z nim dzięki udostępnieniu strony)."""
     issues: list[Issue] = []
     cache: dict[str, set[str] | None] = {}
 
@@ -127,6 +128,27 @@ async def _check_refs(s: AsyncSession, spec: PageSpec) -> None:
                 )
 
     for i, c in enumerate(spec.components):
+        if c.type == "chat" and c.agent_id:
+            try:
+                await agents.get_for(s, actor, c.agent_id)
+            except (NotFound, DomainError):
+                issues.append(
+                    Issue(
+                        "pages.agent_missing",
+                        "Agent komponentu nie istnieje albo nie masz do niego dostępu.",
+                        f"components.{i}.agent_id",
+                    )
+                )
+        if c.layout and c.object_id:
+            obj = await s.get(objects.ObjectDef, c.object_id)
+            if obj is not None and c.layout not in objects.layout_keys(obj):
+                issues.append(
+                    Issue(
+                        "pages.layout_missing",
+                        f"Obiekt nie ma układu rekordu „{c.layout}”.",
+                        f"components.{i}.layout",
+                    )
+                )
         await check(
             c,
             i,
@@ -172,7 +194,7 @@ async def create(s: AsyncSession, actor: Principal, spec: PageSpec) -> Page:
     if (await s.scalar(select(func.count()).select_from(Page)) or 0) >= MAX_PAGES:
         raise Conflict("pages.limit", f"Najwyżej {MAX_PAGES} stron.")
     await _check_name(s, spec.name, None)
-    await _check_refs(s, spec)
+    await _check_refs(s, spec, actor)
     page = Page(
         name=spec.name,
         description=spec.description,
@@ -190,7 +212,7 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
     """Zapis zmienia tylko szkic. Oglądający dalej widzą wersję opublikowaną."""
     page = await get(s, page_id)
     await _check_name(s, spec.name, page.id)
-    await _check_refs(s, spec)
+    await _check_refs(s, spec, actor)
     components = [c.model_dump() for c in spec.components]
     changed = components != page.components
     if changed:
@@ -203,7 +225,7 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
 
 async def publish(s: AsyncSession, actor: Principal, page_id: str, note: str = "") -> Page:
     page = await get(s, page_id)
-    await _check_refs(s, to_spec(page, draft=True))
+    await _check_refs(s, to_spec(page, draft=True), actor)
     if not has_unpublished_changes(page):
         raise Conflict("pages.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji.")
     page.version += 1

@@ -3,8 +3,14 @@
 
 from modules.chat.models import Attachment, Conversation
 from modules.chat.service import (
+    RECORDS_HEADER,
+    add_attachment,
+    attachments,
+    can_read_files,
     compose_prompt,
+    create,
     create_for_page,
+    delete,
     detail,
     get,
     get_own,
@@ -15,14 +21,23 @@ from modules.chat.service import (
     purge_old,
     safe_name,
     send,
+    set_tags,
+    tags_of,
     to_dict_conv,
+    update,
 )
 
 __all__ = [
+    "RECORDS_HEADER",
     "Attachment",
     "Conversation",
+    "add_attachment",
+    "attachments",
+    "can_read_files",
     "compose_prompt",
+    "create",
     "create_for_page",
+    "delete",
     "detail",
     "get",
     "get_own",
@@ -33,5 +48,8 @@ __all__ = [
     "purge_old",
     "safe_name",
     "send",
+    "set_tags",
+    "tags_of",
     "to_dict_conv",
+    "update",
 ]

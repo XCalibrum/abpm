@@ -124,7 +124,7 @@ async def get_own(s: AsyncSession, actor: Principal, conv_id: str) -> Conversati
 
 async def list_for_agent(
     s: AsyncSession,
-    agent_id: str,
+    agent_id: str | None,
     *,
     owner_id: str,
     limit: int | None = None,
@@ -132,14 +132,16 @@ async def list_for_agent(
     favorite: bool | None = None,
     query: str = "",
     tags: list[str] | None = None,
+    agent_ids: list[str] | None = None,
 ) -> tuple[list[Conversation], int]:
-    """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących. ``tags``: z którymkolwiek."""
+    """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących. ``tags``: z którymkolwiek.
+    Bez ``agent_id`` rozmowy ze wszystkimi agentami z ``agent_ids`` (historia w aplikacji na pulpicie)."""
     # rozmowy ze stron zostają na stronie (agent mógł być dostępny tylko przez udostępnienie strony)
-    where = [
-        Conversation.agent_id == agent_id,
-        Conversation.owner_id == owner_id,
-        Conversation.page_id.is_(None),
-    ]
+    where = [Conversation.owner_id == owner_id, Conversation.page_id.is_(None)]
+    if agent_id is not None:
+        where.append(Conversation.agent_id == agent_id)
+    if agent_ids is not None:
+        where.append(Conversation.agent_id.in_(agent_ids))
     if favorite is not None:
         where.append(Conversation.favorite.is_(favorite))
     if query.strip():
@@ -492,8 +494,10 @@ async def send(
     record_refs: list[tuple[str, str]] | None = None,
     *,
     via_page: bool = False,
+    source: str | None = None,
 ) -> AgentRun:
-    """``via_page``: wiadomość z komponentu strony, dostęp sprawdził wywołujący (udostępnienie strony)."""
+    """``via_page``: wiadomość z komponentu strony, dostęp sprawdził wywołujący (udostępnienie strony).
+    ``source``: źródło w zapisie zużycia AI (np. ``desktop``), domyślnie czat albo strona."""
     if not text.strip() and not attachment_ids and not record_refs:
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
     if via_page and conv.page_id is None:
@@ -535,7 +539,7 @@ async def send(
         owner_id=actor.user_id,
         conversation_id=conv.id,
         kind="chat",
-        source="page" if conv.page_id else None,
+        source=source or ("page" if conv.page_id else None),
         workdir_key=conv.id,
         session_id=conv.session_id,
         resume=resume,
@@ -554,6 +558,7 @@ async def send(
             "attachments": [a.name for a in pending],
             "records": [r for _, r in record_refs or []],
             "resume": resume,
+            **({"via": source} if source else {}),
         },
     )
     await s.commit()

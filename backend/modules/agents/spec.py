@@ -366,6 +366,14 @@ class AgentSpec(_Strict):
     memory_mode: Literal["remember", "forget"] = "remember"
     anonymize: bool = False
     output_template: str = Field(default="", max_length=20_000)
+    #: rozmowa z agentem w aplikacji XBPM na pulpicie (działa, gdy administrator włączy też funkcję w Ustawieniach)
+    desktop: bool = Field(
+        default=False,
+        description=(
+            "Dostępny w aplikacji desktop: osoba z dostępem do agenta może z nim rozmawiać w aplikacji XBPM na "
+            "pulpicie. Działa, gdy administrator włączy też „Rozmowy z agentami” w Ustawieniach (Aplikacje zewnętrzne, Pulpit)."
+        ),
+    )
 
     #: pola, które ta klasa odrzuca (``ResolvedAgentSpec`` przyjmuje uprawnienia zebrane ze skilli)
     legacy_fields: ClassVar[tuple[str, ...]] = tuple(LEGACY_FIELDS)

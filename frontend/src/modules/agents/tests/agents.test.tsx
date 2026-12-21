@@ -190,6 +190,17 @@ describe("Agenci", () => {
     expect(document.querySelector("svg[data-model=opus][data-memory=forget]")).not.toBeNull();
   });
 
+  it("szczegóły: przełącznik dostępności w aplikacji desktop", async () => {
+    const calls = api();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1" });
+    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    const toggle = within(details).getByRole("switch", { name: "Dostępny w aplikacji desktop" });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(lastPut(calls)).toMatchObject({ desktop: true }));
+  });
+
   it("wykonawca Copilot CLI: model domyślny jako standard, wybór konkretnego z listy w oknie, ostrzeżenie o izolacji", async () => {
     const list = ["claude-sonnet-5.5", "gpt-6.1-sol", "kimi-k3", "gpt-6.1-mini", "claude-opus-5"].map((id) => ({ id, label: id, detail: "" }));
     const calls = api({

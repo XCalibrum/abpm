@@ -47,6 +47,7 @@ SCOPES: dict[str, str] = {
     "tasks.read": "Widzieć Twoje zadania w procesach i powiadamiać o nowych",
     "tasks.decide": "Zatwierdzać i odrzucać Twoje zadania w procesach",
     "files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
+    "agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
 }
 DEFAULT_SCOPES = ("processes.read", "runs.start", "runs.read")
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})

@@ -1,6 +1,7 @@
 # CHANGELOG — A11 chat
 
 ## Niewydane
+- `send(..., source=)` (źródło zużycia AI, np. `desktop`, w audycie `chat.message` jako `via`), `list_for_agent` bez `agent_id` z `agent_ids` (historia rozmów ze wszystkimi agentami z listy). Publiczne API modułu eksportuje też `create`, `update`, `delete`, `set_tags`, `tags_of`, `attachments`, `add_attachment`, `can_read_files`, `RECORDS_HEADER` (rozmowy w aplikacji na pulpicie, A35).
 - Tagi rozmów (`ConversationTag`, tabela `conversation_tags`, migracja `0098`): `PATCH /api/conversations/{id}` z `tags` (cała lista, do 20 tagów po 40 znaków, bez dubli wielkości liter, pisownia z istniejącego tagu), `tags` w liście i szczególe rozmowy, filtr `?tag=` (powtarzalny, wystarczy jeden), `GET /api/conversation-tags[?agent_id=]` z liczbą rozmów. Tagi są prywatne, bo rozmowę widzi tylko właściciel.
 - Rozmowa ze strony (`Conversation.page_id`, `page_component`, migracja `0095`): `create_for_page`, `list_for_page`, `send(..., via_page=True)`. Lista rozmów agenta pomija rozmowy ze stron.
 - Nazwa załącznika będąca nazwą urządzenia Windows (`CON`, `NUL.txt`, `COM1`) dostaje przedrostek `_`.

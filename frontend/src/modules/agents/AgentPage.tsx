@@ -2,7 +2,7 @@
 import { BookOpen, Check, FileText, GitBranch, IdCard, ListChecks, MessageSquare, Network, Plus, Sparkles, Target, Terminal, Trash2, Undo2, Unlink, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, LinkButton, ModelField, Page, RelatedList, RichTextField, Segmented, Switch, TextField, PickerDialog, PickerField, ToggleList, useProbe, type PickerSource, type RelatedItem, IconField } from "@/modules/design_system";
+import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, InfoTip, LinkButton, ModelField, Page, RelatedList, RichTextField, Segmented, Switch, TextField, PickerDialog, PickerField, ToggleList, useProbe, type PickerSource, type RelatedItem, IconField } from "@/modules/design_system";
 import type { McpServerItem } from "@/modules/services/McpPage";
 import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { SubAgentPicker } from "./SubAgentPicker";
@@ -170,6 +170,10 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
                 <Switch checked={s.anonymize} onChange={(anonymize) => set({ anonymize })} label={t("agent.memory.anonymize")} />
               </div>
             </Labeled>
+            <span className="flex items-center gap-1">
+              <Switch checked={s.desktop === true} onChange={(desktop) => set({ desktop })} label={t("agent.desktop")} />
+              <InfoTip text={t("agent.desktop.info")} label={t("agent.desktop")} />
+            </span>
             <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
           </div>
           <IconField className="sm:col-span-2" owner={{ kind: "agent", id: agent.id }} fallback={<AgentAvatar name={s.name} color={s.avatar.color} size={60} />} />

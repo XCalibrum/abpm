@@ -22,6 +22,7 @@ TOOLS = [
     "builder_create_process",
     "builder_update_process",
     "builder_set_process_channels",
+    "builder_set_agent_desktop",
     "builder_get_agent",
     "builder_list_objects",
     "builder_get_object",
@@ -431,6 +432,24 @@ async def test_agent_can_attach_sub_agents_and_cycles_are_refused(client, contai
         spec=agent_spec("Pracownik", sub_agents=[{"agent_id": boss["id"], "hint": ""}]),
     )
     assert err and "sub_agents.0" in text
+
+
+async def test_set_agent_desktop_changes_only_the_switch(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(
+        client, h, "builder_create_agent", spec=agent_spec("Doradca", goal="Pomagaj")
+    )
+    agent = json.loads(text)["id"]
+    err, text = await _call(client, h, "builder_set_agent_desktop", id=agent, desktop=True)
+    assert not err, text
+    assert json.loads(text)["desktop"] is True and json.loads(text)["version"] == 2
+    spec = (await client.get(f"/api/agents/{agent}")).json()["spec"]
+    assert spec["desktop"] is True and spec["goal"] == "Pomagaj"
+    err, text = await _call(client, h, "builder_set_agent_desktop", id=agent, desktop="tak")
+    assert err
+    from modules.builder.schemas import schema_for
+
+    assert "builder_set_agent_desktop" in json.dumps(schema_for("agent"), ensure_ascii=False)
 
 
 async def test_set_process_channels_changes_only_channels(client, container):

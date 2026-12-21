@@ -37,6 +37,7 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.tasks.read": "Widzieć Twoje zadania w procesach i powiadamiać o nowych",
   "oauth.scope.tasks.decide": "Zatwierdzać i odrzucać Twoje zadania w procesach",
   "oauth.scope.files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
+  "oauth.scope.agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
 
   "ext.app.xbpm-desktop": "XBPM na pulpicie",
   "ext.app.xbpm-outlook": "XBPM w Outlooku",
@@ -65,6 +66,10 @@ export const EXTAPPS_PL: Record<string, string> = {
   "settings.ext.desktop.tasks.info": "Osoba dostaje swoje zadania z procesów w aplikacji na pulpicie, czyta ich treść z tabelami i obrazami i zatwierdza, odrzuca albo odpowiada bez otwierania XBPM. Wymaga ponownego zalogowania w aplikacji.",
   "settings.ext.desktop.files": "Pliki i obrazy w poleceniu",
   "settings.ext.desktop.files.info": "Osoba może wkleić (Ctrl+V) albo przeciągnąć pliki i obrazy do polecenia w aplikacji na pulpicie. Agent dostaje je w katalogu roboczym (odczytuje je, gdy ma umiejętność odczytu plików). Pliki do 10 MB, do 10 sztuk.",
+  "agent.desktop": "Dostępny w aplikacji desktop",
+  "agent.desktop.info": "Osoby z dostępem do agenta rozmawiają z nim w aplikacji XBPM na pulpicie (zakładka Agenci). Działa, gdy administrator włączył Rozmowy z agentami w Ustawieniach, w zakładce System, Aplikacje zewnętrzne, Pulpit.",
+  "settings.ext.desktop.agents": "Rozmowy z agentami",
+  "settings.ext.desktop.agents.info": "Aplikacja na pulpicie pokazuje zakładkę Agenci: osoba szuka agenta, rozmawia z nim w osobnym oknie i wraca do wcześniejszych rozmów. Widać tylko agentów z włączonym „Dostępny w aplikacji desktop”, do których osoba ma dostęp. Wymaga ponownego zalogowania w aplikacji.",
   "settings.ext.bridge": "Dostępne przez most",
   "settings.ext.bridge.info": "Gmail i Salesforce łączą się z chmury, więc potrzebują mostu. Ekran zgody zostaje w sieci firmy.",
 
@@ -108,6 +113,7 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.tasks.read": "See your tasks in processes and notify you about new ones",
   "oauth.scope.tasks.decide": "Approve and reject your tasks in processes",
   "oauth.scope.files.write": "Attach files and images to the processes you start",
+  "oauth.scope.agents.chat": "Chat on your behalf with the agents made available in the app",
 
   "ext.app.xbpm-desktop": "XBPM Desktop",
   "ext.app.xbpm-outlook": "XBPM for Outlook",
@@ -136,6 +142,10 @@ export const EXTAPPS_EN: Record<string, string> = {
   "settings.ext.desktop.tasks.info": "People get their process tasks in the desktop app, read them with tables and images and approve, reject or answer without opening XBPM. People have to sign in to the app again.",
   "settings.ext.desktop.files": "Files and images in the prompt",
   "settings.ext.desktop.files.info": "People can paste (Ctrl+V) or drag files and images into the prompt in the desktop app. The agent gets them in its working directory (it reads them when it has the file reading skill). Up to 10 files of 10 MB.",
+  "agent.desktop": "Available in the desktop app",
+  "agent.desktop.info": "People who may use this agent chat with it in the XBPM desktop app (Agents tab). Works when the administrator turned on Chats with agents in Settings, System tab, External apps, Desktop.",
+  "settings.ext.desktop.agents": "Chats with agents",
+  "settings.ext.desktop.agents.info": "The desktop app shows an Agents tab: people find an agent, chat with it in its own window and go back to earlier chats. Only agents with “Available in the desktop app” turned on, which the person may use, are listed. People sign in to the app again.",
   "settings.ext.bridge": "Available through the bridge",
   "settings.ext.bridge.info": "Gmail and Salesforce connect from the cloud, so they need the bridge. The consent page stays in the company network.",
 

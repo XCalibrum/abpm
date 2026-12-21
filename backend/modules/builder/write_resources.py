@@ -23,7 +23,7 @@ KNOWLEDGE_TOOLS = (
     "builder_list_knowledge_files",
 )
 SKILL_TOOLS = (*SKILL_ONLY_TOOLS, *KNOWLEDGE_TOOLS)
-AGENT_TOOLS = ("builder_create_agent", "builder_update_agent")
+AGENT_TOOLS = ("builder_create_agent", "builder_update_agent", "builder_set_agent_desktop")
 ESCALATION_SKILL = "Agent nie nadaje zakresu budowania (builder) skillom. Włącza go człowiek w UI."
 ESCALATION_CAPABILITY = (
     "Agent nie nadaje powłoki (shell) ani komend lokalnych (cmd:<id>). Zostaw je takie jak w builder_get_skill, "
@@ -257,6 +257,25 @@ def write_resource_tools(
 
         return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
 
+    async def set_agent_desktop(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        """„Dostępny w aplikacji desktop”: zmienia tylko ten przełącznik, reszta konfiguracji zostaje."""
+        agent_id = _id(args)
+        desktop = args.get("desktop")
+        if not isinstance(desktop, bool):
+            raise DomainError("builder.bad_args", "Podaj desktop jako true albo false.")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await agents.get_for(s, actor, agent_id, edit=True)
+            spec = parse(agents.AgentSpec, {**current.spec, "desktop": desktop}, "agent")
+            agent = await agents.update_agent(s, actor, agent_id, spec)
+            return (
+                "agent",
+                agent.id,
+                {"name": agent.name, "version": agent.version, "desktop": desktop},
+            )
+
+        return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
+
     # --- B5: procesy --------------------------------------------------------------------------
     async def _process_out(s: AsyncSession, process: Any) -> tuple[str, str, dict[str, Any]]:
         d = await processes.detail(s, process)
@@ -415,6 +434,18 @@ def write_resource_tools(
                 {"id": text, "spec": spec_arg},
                 ["id", "spec"],
                 update_agent,
+            ),
+            tool(
+                "builder_set_agent_desktop",
+                "Włącza albo wyłącza „Dostępny w aplikacji desktop”: osoby z dostępem do agenta rozmawiają z nim "
+                "w aplikacji XBPM na pulpicie (zakładka Agenci). Działa, gdy administrator włączył też "
+                "„Rozmowy z agentami” w Ustawieniach. Zapisuje nową wersję agenta, reszta konfiguracji zostaje.",
+                {
+                    "id": text,
+                    "desktop": {"type": "boolean", "description": "true = dostępny w aplikacji"},
+                },
+                ["id", "desktop"],
+                set_agent_desktop,
             ),
             tool(
                 "builder_create_process",

@@ -79,7 +79,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "uwaga": "Agent ma tylko skille. Narzędzia usług, serwery MCP i wiedzę dodajesz do skilla (builder_create_skill), "
         "a skill do agenta przez pole skills. Narzędzia wbudowane (builtin_tools) i Dane z XBPM (abpm_data) też należą do skilla. "
         "Pola tools, mcp_servers, knowledge, builtin_tools, builder i abpm_data na agencie są odrzucane. "
-        "Pole sub_agents (do 10) pozwala agentowi zlecać zadania innym agentom z katalogu. Agent nie może być swoim sub-agentem ani tworzyć cyklu.",
+        "Pole sub_agents (do 10) pozwala agentowi zlecać zadania innym agentom z katalogu. Agent nie może być swoim sub-agentem ani tworzyć cyklu. "
+        "Pole desktop (true/false) to „Dostępny w aplikacji desktop”: rozmowa z agentem w aplikacji XBPM na pulpicie, "
+        "gdy administrator włączył też tę funkcję. Sam przełącznik zmienia builder_set_agent_desktop.",
     },
     "form": {
         "read_only": True,

@@ -11,7 +11,7 @@ import { formatTime } from "./runsFormat";
 
 const PERIODS = { day: 1, week: 7, month: 30, quarter: 90, year: 365 } as const;
 type Period = keyof typeof PERIODS;
-const SOURCES = ["chat", "page", "builder", "process", "agent", "repair", "assist"] as const;
+const SOURCES = ["chat", "page", "desktop", "builder", "process", "agent", "repair", "assist"] as const;
 const TABS = ["process", "agent", "user", "model", "source", "calls"] as const;
 type Tab = (typeof TABS)[number];
 type GroupBy = Exclude<Tab, "calls">;

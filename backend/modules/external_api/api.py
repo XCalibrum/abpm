@@ -315,12 +315,14 @@ async def read_record(
 
 
 async def features(s: AsyncSession, client: Client) -> dict[str, bool]:
-    """Co administrator włączył dla tej aplikacji (zadania w aplikacji, pliki w prompcie). Tylko pulpit."""
+    """Co administrator włączył dla tej aplikacji (zadania w aplikacji, pliki w prompcie, rozmowy z agentami).
+    Tylko pulpit."""
     if client.channel != "desktop":
-        return {"tasks": False, "files": False}
+        return {"tasks": False, "files": False, "agents": False}
     return {
         "tasks": bool(await settings.get_value(s, settings.EXT_DESKTOP_TASKS)),
         "files": bool(await settings.get_value(s, settings.EXT_DESKTOP_FILES)),
+        "agents": bool(await settings.get_value(s, settings.EXT_DESKTOP_AGENTS)),
     }
 
 

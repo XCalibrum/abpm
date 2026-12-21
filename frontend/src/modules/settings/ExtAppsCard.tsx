@@ -22,6 +22,7 @@ const CHANNELS: { key: string; kind: "desktop" | "mail" | "salesforce" }[] = [
 const DESKTOP_FEATURES = [
   { key: KEYS.extDesktopTasks, name: "tasks" },
   { key: KEYS.extDesktopFiles, name: "files" },
+  { key: KEYS.extDesktopAgents, name: "agents" },
 ];
 
 /**

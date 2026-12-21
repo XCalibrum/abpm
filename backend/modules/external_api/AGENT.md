@@ -38,6 +38,18 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    `POST /v1/files` (`files.write`) zapisuje plik (A25, autor = osoba), `StartIn.files` dołącza własne pliki do przebiegu
    (`Engine.start(files=)`, stan `files`), a silnik kopiuje je do `attachments/` katalogu roboczego agenta i dopisuje
    do promptu ścieżki (agent bez „Odczyt plików” dostaje tylko informację).
+5b. Pulpit, rozmowy z agentami (`agent_chat.py`, zakres `agents.chat`, `features.agents`): działa, gdy administrator
+   włączył `external_api.desktop.agents`, agent ma „Dostępny w aplikacji desktop” (`spec.desktop`, dziedziczone jak
+   inne pola), a osoba widzi go w XBPM (`agents.get_for`) i ma `agent.run`. Inaczej 404 (brak prawa 403).
+   `GET /v1/agents` (`q` w nazwie, roli i opisie, `offset`, `limit`, `total`, `folder` = nazwa folderu osoby),
+   `POST /v1/agents/{id}/conversations`, `GET /v1/conversations` (historia: `agent_id`, `q`, `favorite`, `tag`, strony),
+   `GET/PATCH/DELETE /v1/conversations/{id}` (wiadomości `text`, `answer` w Markdown, `status`, `attachments`,
+   `active_run_id`, `can_attach`, gwiazdka, tagi), `POST .../messages` (`text`, `files` z `POST /v1/files` kopiowane
+   jako załączniki rozmowy przez `chat.add_attachment`, wymaga funkcji plików), `POST .../cancel`,
+   `GET .../messages/{run}/events` (SSE z `RunManager.stream`: `ready`, `text`, `tool`, `done` z całą wiadomością,
+   `revoked`). Wszystko przez moduł `chat` (ta sama rozmowa widoczna w czacie XBPM, ta sama sesja CLI, limity,
+   audyt `chat.message`), dodatkowo audyt `ext.chat_start`, `ext.chat_message`, `ext.chat_cancel`, a zużycie AI ma
+   źródło `desktop`. Rozmowy ze stron i asystenta zadania zostają w XBPM.
 6. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
 7. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
    `.cors_origins`, `.redirects.<klient>`.

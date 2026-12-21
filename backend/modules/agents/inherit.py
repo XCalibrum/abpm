@@ -25,6 +25,7 @@ OVERRIDABLE = (
     "memory_mode",
     "anonymize",
     "output_template",
+    "desktop",
 )
 
 

@@ -18,7 +18,7 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
@@ -30,7 +30,7 @@ from app.deps import db_session, get_container
 from app.version import VERSION
 from app.wiring import Container
 from modules import files, settings
-from modules.external_api import api, clients, oauth
+from modules.external_api import agent_chat, api, clients, oauth
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
 from modules.identity import Permission, Principal
@@ -477,6 +477,171 @@ async def upload_file(
         file.content_type or "",
         data,
         _ip(request),
+    )
+
+
+# --- rozmowy z agentami (pulpit, funkcja włączana przez administratora) ------------------------------
+
+
+@v1.get("/agents")
+async def list_agents(
+    q: str = Query(default="", max_length=100),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=agent_chat.PAGE_MAX),
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Agenci, z którymi osoba może rozmawiać w aplikacji: widoczni dla niej w XBPM, z prawem ``agent.run``
+    i z włączonym „Dostępny w aplikacji desktop”. ``q`` szuka w nazwie, roli i opisie, ``offset`` i ``limit``
+    to strona, ``total`` liczba wszystkich pasujących, ``folder`` nazwa folderu osoby (gdy agent w nim leży)."""
+    return await agent_chat.list_agents(s, caller.principal, caller.client, q, offset, limit)
+
+
+@v1.post("/agents/{agent_id}/conversations", status_code=201)
+async def start_conversation(
+    agent_id: str,
+    body: agent_chat.ConversationIn,
+    request: Request,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Nowa rozmowa z agentem (ta sama co czat w XBPM, widać ją też tam)."""
+    return await agent_chat.start(s, caller.principal, caller.client, agent_id, body, _ip(request))
+
+
+@v1.get("/conversations")
+async def list_conversations(
+    agent_id: str | None = Query(default=None, max_length=36),
+    q: str = Query(default="", max_length=100),
+    favorite: bool | None = None,
+    tag: list[str] | None = Query(default=None, max_length=50),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=30, ge=1, le=agent_chat.PAGE_MAX),
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Historia rozmów osoby z agentami dostępnymi w aplikacji, od najnowszej. ``agent_id`` zawęża do jednego
+    agenta, ``q`` szuka w tytule, ``favorite`` i ``tag`` (powtarzalny) jak w XBPM."""
+    return await agent_chat.list_conversations(
+        s,
+        caller.principal,
+        caller.client,
+        agent_id=agent_id,
+        q=q,
+        favorite=favorite,
+        tags=tag,
+        offset=offset,
+        limit=limit,
+    )
+
+
+@v1.get("/conversations/{conv_id}")
+async def get_conversation(
+    conv_id: str,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rozmowa z wiadomościami: ``text`` osoby, ``answer`` agenta (Markdown), ``status``, nazwy załączników.
+    ``active_run_id`` wskazuje odpowiedź w toku (strumień ``.../messages/{id}/events``)."""
+    return await agent_chat.get(s, caller.principal, caller.client, conv_id)
+
+
+@v1.patch("/conversations/{conv_id}")
+async def update_conversation(
+    conv_id: str,
+    body: agent_chat.ConversationPatch,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Tytuł, gwiazdka (``favorite``) albo cała lista tagów rozmowy."""
+    return await agent_chat.update(s, caller.principal, caller.client, conv_id, body)
+
+
+@v1.delete("/conversations/{conv_id}", status_code=204)
+async def delete_conversation(
+    conv_id: str,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> None:
+    await agent_chat.delete(s, c.runs, caller.principal, caller.client, conv_id)
+
+
+@v1.post("/conversations/{conv_id}/messages", status_code=201)
+async def send_message(
+    conv_id: str,
+    body: agent_chat.MessageIn,
+    request: Request,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """Wiadomość do agenta. ``files``: pliki z ``POST /v1/files`` (gdy włączone są pliki, a agent czyta pliki).
+    Zwraca wiadomość w toku, odpowiedź płynie strumieniem ``.../messages/{id}/events``. Druga wiadomość, gdy
+    agent jeszcze odpowiada, to 409."""
+    return await agent_chat.send(
+        s, c.runs, caller.principal, caller.client, conv_id, body, _ip(request)
+    )
+
+
+@v1.post("/conversations/{conv_id}/cancel")
+async def cancel_message(
+    conv_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """Przerywa odpowiedź agenta w toku (``cancelled: null``, gdy nic nie trwało)."""
+    run_id = await agent_chat.cancel(
+        s, c.runs, caller.principal, caller.client, conv_id, _ip(request)
+    )
+    return {"cancelled": run_id}
+
+
+@v1.get("/conversations/{conv_id}/messages/{run_id}/events")
+async def message_events(
+    conv_id: str,
+    run_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("agents.chat")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> StreamingResponse:
+    """Odpowiedź agenta na żywo (SSE): ``text`` z kolejnym kawałkiem tekstu (``{"text": ...}``), ``tool``
+    z nazwą użytego narzędzia, na końcu ``done`` z całą wiadomością (jak w ``GET /conversations/{id}``).
+    Zakończona odpowiedź od razu daje ``done``. Przez most nie działa: aplikacja odpytuje wtedy rozmowę."""
+    await agent_chat.message_run(s, caller.principal, caller.client, conv_id, run_id)
+    principal, client, grant_id = caller.principal, caller.client, caller.access.grant.id
+    await s.close()
+
+    async def stream() -> AsyncIterator[bytes]:
+        yield _sse("ready", {"id": run_id})
+        async for item in c.runs.stream(run_id):
+            if await request.is_disconnected():
+                return
+            kind = item.get("kind")
+            data = item.get("data") or {}
+            if kind == "ping":
+                async with c.db.sessionmaker() as ss:
+                    if not await oauth.grant_alive(ss, grant_id):
+                        yield _sse("revoked", {"id": run_id})
+                        return
+                yield b": ping\n\n"
+            elif kind == "text_delta":
+                yield _sse("text", {"text": str(data.get("text") or "")})
+            elif kind == "tool_use":
+                yield _sse("tool", {"name": str(data.get("name") or "")})
+            elif kind == "status":
+                break
+        async with c.db.sessionmaker() as ss:
+            run = await agent_chat.message_run(ss, principal, client, conv_id, run_id)
+            yield _sse("done", await agent_chat.message_view(ss, run))
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
 
 

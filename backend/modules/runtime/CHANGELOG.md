@@ -1,6 +1,7 @@
 # CHANGELOG — A09 runtime
 
 ## Niewydane
+- Źródło zużycia AI `desktop`: rozmowa z agentem w aplikacji na pulpicie.
 - Zużycie AI per wywołanie CLI (`usage.py`, tabela `ai_usage`, migracja `0099` z uzupełnieniem z `agent_runs` i `ai_calls`): źródło (chat, page, builder, process, agent, repair, assist), proces i przebieg procesu, agent, użytkownik, rozmowa, tokeny wejścia/wyjścia/pamięci podręcznej, koszt `total_cost_usd`, tury, czas wykonania. Wiersz przebiegu powstaje przy starcie (`start(source=...)`, delegacja dziedziczy po rodzicu), liczby dopisuje koniec przebiegu, krótkie zapytania (`complete`) zapisują liczby z wyniku CLI. Statystyki administratora (`usage_stats.py`, `usage_router.py`): `GET /api/usage/summary|groups|calls|models` (settings.manage).
 - Lider pracy w tle co 5 s kończy uruchomienia agentów z wygasłą dzierżawą (`recover_loop`), nie tylko przy objęciu pracy. Wcześniej przebieg węzła, który zginął po wyborze lidera, wisiał jako „running” (próba trzech węzłów na PostgreSQL).
 - Limity tokenów (`limits.py`, `limits_router.py`, tabela `token_limits`, kolumna `agent_runs.tokens`, migracja `0092`): limit dobowy lub miesięczny (UTC) per użytkownik, domyślny dla wszystkich, per wykonawca CLI i dla agentów systemowych (`repair`), wyłącznik `runtime.limits_enabled`. Start uruchomienia po przekroczeniu kończy się `429 limits.exceeded`, delegacje dziedziczą zgodę rodzica. API `/api/limits`, `/api/limits/me`.

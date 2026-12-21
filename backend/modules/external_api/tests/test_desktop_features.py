@@ -57,7 +57,7 @@ async def test_features_are_off_until_administrator_turns_them_on(client, contai
     await enable(client)
     tokens = await login(client, scope=ALL)
     me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
-    assert me["features"] == {"tasks": False, "files": False}
+    assert me["features"] == {"tasks": False, "files": False, "agents": False}
     assert me["season"] == "none"
     r = await client.put("/api/settings/ui.season", json={"value": "christmas"})
     assert r.status_code == 200, r.text
@@ -76,7 +76,7 @@ async def test_features_are_off_until_administrator_turns_them_on(client, contai
     assert r.status_code == 404
     await enable(client, **{"external_api.desktop.tasks": True})
     me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
-    assert me["features"] == {"tasks": True, "files": False}
+    assert me["features"] == {"tasks": True, "files": False, "agents": False}
 
 
 async def test_task_detail_shows_markdown_with_own_file_links(client, container):

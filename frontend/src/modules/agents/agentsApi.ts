@@ -112,10 +112,12 @@ export interface AgentSpec {
   memory_mode: "remember" | "forget";
   anonymize: boolean;
   output_template: string;
+  /** „Dostępny w aplikacji desktop”: rozmowa w aplikacji XBPM na pulpicie (gdy administrator włączył też funkcję) */
+  desktop?: boolean;
 }
 
 /** Pola, które child agent może nadpisać (reszta jest dziedziczona z parenta). */
-export const OVERRIDABLE = ["role", "description", "goal", "avatar", "model", "effort", "skills", "rules", "sub_agents", "memory_mode", "anonymize", "output_template"] as const;
+export const OVERRIDABLE = ["role", "description", "goal", "avatar", "model", "effort", "skills", "rules", "sub_agents", "memory_mode", "anonymize", "output_template", "desktop"] as const;
 
 export interface AgentSummary extends AuditInfo {
   id: string;

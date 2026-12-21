@@ -1,13 +1,14 @@
 {
   "id": "A35",
   "name": "external_api",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "status": "IN PROGRESS",
   "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
   "provides": [
     "OAuth 2.0 Authorization Code + PKCE (S256) dla klientów publicznych `xbpm-desktop` (loopback RFC 8252), `xbpm-outlook`, `xbpm-gmail`, `xbpm-salesforce` (adresy zwrotne z Ustawień): POST /api/ext/oauth/request i /authorize (strona zgody, sesja), POST /api/ext/oauth/token (kod, odświeżenie z rotacją), POST /api/ext/oauth/revoke, GET /.well-known/oauth-authorization-server",
     "token dostępu JWT ES256 (15 min, `aud` = `xbpm-ext`, klucze `triggers.sign_jwt`), zgoda `ExtGrant` unieważniana przy odebraniu, zmianie hasła, wyłączeniu konta, powtórnym użyciu kodu albo starego tokenu odświeżającego",
     "API /api/ext/v1 (Bearer z zakresem): GET /me, GET /processes (kanał klienta), POST /runs, GET /runs, GET /runs/{id}, GET /runs/{id}/events (SSE), GET /tasks (`tasks.read`, otwarte zadania osoby z linkiem do zadania, dla powiadomień), GET /objects/{id}/records/{id} (`data.read`), GET /openapi.json",
+    "rozmowy z agentami w aplikacji na pulpicie (`agents.chat`, przełącznik `external_api.desktop.agents` i `spec.desktop` agenta): GET /v1/agents (szukanie, strony), POST /v1/agents/{id}/conversations, GET /v1/conversations (historia), GET/PATCH/DELETE /v1/conversations/{id}, POST /v1/conversations/{id}/messages (pliki z POST /v1/files), POST /v1/conversations/{id}/cancel, GET /v1/conversations/{id}/messages/{run}/events (SSE: text, tool, done), zużycie AI ze źródłem `desktop`",
     "„Połączone aplikacje”: GET /api/ext/grants, DELETE /api/ext/grants/{id}",
     "most: /api/bridge/ext/oauth/token, /revoke, /v1/* i /api/bridge/.well-known/... (przełącznik `external_api.bridge`)",
     "CORS z listy `external_api.cors_origins` (`ExtCorsMiddleware`)"
@@ -16,6 +17,9 @@
     "A03",
     "A04",
     "A05",
+    "A09",
+    "A10",
+    "A11",
     "A14",
     "A15",
     "A16",

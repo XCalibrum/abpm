@@ -112,7 +112,7 @@ class AiUsage(Base):
     """Zużycie AI jednego wywołania CLI (przebieg agenta albo krótkie zapytanie): do statystyk administratora.
 
     Wiersz przebiegu powstaje przy starcie (źródło, proces, rozmowa), liczby dopisuje koniec przebiegu.
-    ``source``: chat | page | builder | process | agent | repair | assist. Delegacja dziedziczy źródło i proces rodzica.
+    ``source``: chat | page | desktop | builder | process | agent | repair | assist. Delegacja dziedziczy źródło i proces rodzica.
     """
 
     __tablename__ = "ai_usage"

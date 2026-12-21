@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Zapis zużycia AI per wywołanie CLI (tabela ``ai_usage``): start przebiegu, jego koniec i krótkie zapytania.
 
-Źródło wywołania (``SOURCES``) mówi, skąd przyszła praca: rozmowa, czat na stronie, Budowniczy (agent z zakresem
+Źródło wywołania (``SOURCES``) mówi, skąd przyszła praca: rozmowa, czat na stronie, rozmowa w aplikacji na pulpicie, Budowniczy (agent z zakresem
 budowania w XBPM), proces, ręczne uruchomienie agenta, asystent napraw albo pomoc AI przy tekście i polach.
 """
 
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.runtime.metrics import normalize_usage
 from modules.runtime.models import AgentRun, AiUsage
 
-SOURCES = ("chat", "page", "builder", "process", "agent", "repair", "assist")
+SOURCES = ("chat", "page", "desktop", "builder", "process", "agent", "repair", "assist")
 #: rodzaj przebiegu → źródło (delegacja dziedziczy po rodzicu)
 RUN_SOURCE = {"chat": "chat", "process": "process", "repair": "repair", "agent": "agent"}
 #: rodzaj krótkiego zapytania → źródło (``process_ai`` z przebiegiem procesu to proces)

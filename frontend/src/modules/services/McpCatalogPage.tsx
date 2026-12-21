@@ -135,9 +135,9 @@ export function McpCatalogPage() {
             <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <input type="search" aria-label={t("mcpcat.search")} placeholder={t("mcpcat.search")} value={q} onChange={(e) => filter(setQ)(e.target.value)} className="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm" />
           </label>
-          <ChoiceField modal label={t("mcpcat.filter.readiness")} value={readiness} onChange={filter(setReadiness)} choices={[{ value: "", label: all }, { value: "ready", label: t("mcpcat.ready") }, { value: "catalog", label: t("mcpcat.catalog_only") }]} />
-          <ChoiceField modal label={t("mcpcat.filter.kind")} value={kind} onChange={filter(setKind)} choices={[{ value: "", label: all }, ...Object.entries(data?.credential_kinds ?? {}).map(([k, label]) => ({ value: k, label }))]} />
-          <ChoiceField modal label={t("mcpcat.filter.provider")} value={provider} onChange={filter(setProvider)} choices={[{ value: "", label: all }, ...(data?.providers ?? []).map((p) => ({ value: p, label: p }))]} />
+          <ChoiceField modal label={t("mcpcat.filter.readiness")} buttonLabel={t("mcpcat.filter.readiness")} value={readiness || null} onChange={filter(setReadiness)} choices={[{ value: "", label: all }, { value: "ready", label: t("mcpcat.ready") }, { value: "catalog", label: t("mcpcat.catalog_only") }]} />
+          <ChoiceField modal label={t("mcpcat.filter.kind")} buttonLabel={t("mcpcat.filter.kind")} value={kind || null} onChange={filter(setKind)} choices={[{ value: "", label: all }, ...Object.entries(data?.credential_kinds ?? {}).map(([k, label]) => ({ value: k, label }))]} />
+          <ChoiceField modal label={t("mcpcat.filter.provider")} buttonLabel={t("mcpcat.filter.provider")} value={provider || null} onChange={filter(setProvider)} choices={[{ value: "", label: all }, ...(data?.providers ?? []).map((p) => ({ value: p, label: p }))]} />
         </div>
         <AlphaBar letters={letters} value={letter} onChange={filter(setLetter)} />
         {data && items.length === 0 && <p className="text-sm text-muted">{t("mcpcat.empty")}</p>}

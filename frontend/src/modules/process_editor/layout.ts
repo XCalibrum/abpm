@@ -404,8 +404,6 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     const s = steps.get(edge.source);
     const t = steps.get(edge.target);
     if (!s || !t) continue;
-    // przewód wewnątrz zwiniętej puli znika razem z jej krokami
-    if (s.pool === t.pool && isFolded(s.pool)) continue;
     const isBack = g.back.has(edge.id);
     const samePool = s.pool === t.pool;
     let pts: Pt[];

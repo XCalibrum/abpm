@@ -182,7 +182,7 @@ describe("układ kanwy", () => {
     expect(computeLayout(PIPELINE)).toEqual(l); // deterministyczny
   });
 
-  it("zwinięty pool: wąski pasek, przewody do jego kroków wchodzą w pasek, wewnętrzne znikają, bez „+” w środku", () => {
+  it("zwinięty pool: wąski pasek, przewody do jego kroków wchodzą w pasek, wewnętrzne widoczne, bez „+” w środku", () => {
     const open = computeLayout(PIPELINE);
     const l = computeLayout(PIPELINE, new Set(["dev"]));
     const dev = l.pools.find((p) => p.id === "dev")!;
@@ -200,8 +200,7 @@ describe("układ kanwy", () => {
     }
     const ids = l.routes.map((r) => r.id);
     expect(ids).toEqual(expect.arrayContaining(["e1", "e3", "e7", "e8"])); // wejścia i wyjścia z paska
-    expect(ids).not.toContain("e2"); // code → rev wewnątrz
-    expect(ids).not.toContain("e4"); // powrót wewnątrz
+    expect(ids).toEqual(expect.arrayContaining(["e2", "e4"])); // przewody wewnątrz paska też są widoczne
     const keys = l.points.map((p) => p.key);
     expect(keys).not.toContain("edge:e1");
     expect(keys.some((k) => k.startsWith("lane:") && k.endsWith(":dev"))).toBe(false);

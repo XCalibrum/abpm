@@ -300,7 +300,7 @@ TRANSPORTS: dict[str, dict[str, Any]] = {
         "args": ["-y", "mongodb-mcp-server"],
         "env": [("MDB_MCP_CONNECTION_STRING", "Ciąg połączenia MongoDB", True)],
         "source": "https://github.com/mongodb-js/mongodb-mcp-server",
-        "scopes": "Użytkownik bazy tylko do odczytu, chyba że agent ma zapisywać.",
+        "scopes": "Użytkownik bazy tylko do odczytu, chyba że agent ma zapisywać. Serwer wymaga Node.js w wersji 22.12 lub nowszej (na starszej kończy działanie z błędem ERR_REQUIRE_ESM).",
     },
     "stripe": {
         "kind": "stdio",
@@ -308,7 +308,7 @@ TRANSPORTS: dict[str, dict[str, Any]] = {
         "args": ["-y", "@stripe/mcp", "--tools=all"],
         "env": [("STRIPE_SECRET_KEY", "Ograniczony klucz API (rk_)", True)],
         "source": "https://github.com/stripe/agent-toolkit",
-        "scopes": "Ograniczony klucz API z uprawnieniami tylko do potrzebnych zasobów.",
+        "scopes": "Ograniczony klucz API z uprawnieniami tylko do potrzebnych zasobów. Serwer sprawdza klucz w Stripe zaraz po starcie, więc wykrycie narzędzi działa dopiero z prawdziwym kluczem (z kluczem próbnym też).",
     },
     "supabase": {
         "kind": "stdio",

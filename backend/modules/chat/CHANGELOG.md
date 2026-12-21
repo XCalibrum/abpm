@@ -1,6 +1,7 @@
 # CHANGELOG — A11 chat
 
 ## Niewydane
+- Tagi rozmów (`ConversationTag`, tabela `conversation_tags`, migracja `0098`): `PATCH /api/conversations/{id}` z `tags` (cała lista, do 20 tagów po 40 znaków, bez dubli wielkości liter, pisownia z istniejącego tagu), `tags` w liście i szczególe rozmowy, filtr `?tag=` (powtarzalny, wystarczy jeden), `GET /api/conversation-tags[?agent_id=]` z liczbą rozmów. Tagi są prywatne, bo rozmowę widzi tylko właściciel.
 - Rozmowa ze strony (`Conversation.page_id`, `page_component`, migracja `0095`): `create_for_page`, `list_for_page`, `send(..., via_page=True)`. Lista rozmów agenta pomija rozmowy ze stron.
 - Nazwa załącznika będąca nazwą urządzenia Windows (`CON`, `NUL.txt`, `COM1`) dostaje przedrostek `_`.
 

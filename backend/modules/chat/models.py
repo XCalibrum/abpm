@@ -35,6 +35,17 @@ class Conversation(Owned, Base):
     )
 
 
+class ConversationTag(Base):
+    """Tag rozmowy. Rozmowę widzi tylko jej właściciel, więc i tagi są prywatne dla tej osoby."""
+
+    __tablename__ = "conversation_tags"
+
+    conversation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    tag: Mapped[str] = mapped_column(String(40), primary_key=True, index=True)
+
+
 class Attachment(Base):
     """Plik dołączony do rozmowy — leży w ``<katalog rozmowy>/attachments/``."""
 

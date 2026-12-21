@@ -255,6 +255,41 @@ describe("Historia i ulubione rozmowy", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: "Pierwsza rozmowa" })).not.toBeInTheDocument());
   });
 
+  it("pełna lista rozmów: tagi dodawane z podpowiedzią, usuwane krzyżykiem i filtr tagów w zwijanym pasku", async () => {
+    let list = LIST.map((c) => ({ ...c, tags: c.id === "c2" ? ["pilne"] : [] }));
+    const calls = api({
+      "GET /agents/a1/conversations": () => ({ json: { items: list, total: list.length } }),
+      "GET /conversation-tags?agent_id=a1": () => ({ json: { items: [{ tag: "pilne", count: 1 }] } }),
+      "GET /conversation-tags": () => ({ json: { items: [{ tag: "pilne", count: 1 }, { tag: "Klient A", count: 3 }] } }),
+      "PATCH /conversations/c1": (b) => {
+        list = list.map((c) => (c.id === "c1" ? { ...c, tags: (b as { tags: string[] }).tags } : c));
+        return { json: list[0] };
+      },
+      "PATCH /conversations/c2": (b) => {
+        list = list.map((c) => (c.id === "c2" ? { ...c, tags: (b as { tags: string[] }).tags } : c));
+        return { json: list[1] };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1/chats" });
+    expect(await screen.findByText("#pilne")).toBeInTheDocument();
+    // podpowiedź z tagów tej osoby, wpisana inną wielkością liter przyjmuje istniejącą pisownię
+    await user.click(screen.getByRole("button", { name: "Dodaj tag: Pierwsza rozmowa" }));
+    const field = screen.getByLabelText("Nowy tag");
+    expect([...document.querySelectorAll(`#${CSS.escape(field.getAttribute("list") ?? "")} option`)].map((o) => o.getAttribute("value"))).toEqual(["pilne", "Klient A"]);
+    await user.type(field, "klient a{Enter}");
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/conversations/c1")?.body).toEqual({ tags: ["Klient A"] }));
+    expect(await screen.findByText("#Klient A")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Usuń tag pilne z rozmowy Raport kwartalny" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/conversations/c2")?.body).toEqual({ tags: [] }));
+    // filtr tagów jest schowany pod przyciskiem „Filtry” i podsumowany na nim
+    expect(screen.queryByRole("group", { name: "Tagi" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Filtry" }));
+    await user.click(within(screen.getByRole("group", { name: "Tagi" })).getByRole("button", { name: /#pilne/ }));
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith("/agents/a1/conversations") && c.path.includes("tag=pilne"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Filtry: #pilne" })).toBeInTheDocument();
+  });
+
   it("agent bez skilla z odczytem plików nie dostaje przycisku załącznika, model i kontekst są pod polem", async () => {
     api({
       "GET /agents/a1/conversations": () => ({ json: { items: [], total: 0 } }),

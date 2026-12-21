@@ -27,6 +27,8 @@ class ConversationIn(BaseModel):
 class ConversationPatch(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     favorite: bool | None = None
+    #: cała lista tagów rozmowy (zastępuje dotychczasowe)
+    tags: list[str] | None = Field(default=None, max_length=50)
 
 
 class RecordRef(BaseModel):
@@ -48,14 +50,34 @@ async def list_conversations(
     offset: int = Query(default=0, ge=0),
     favorite: bool | None = None,
     q: str = Query(default="", max_length=100),
+    tag: list[str] | None = Query(default=None, max_length=50),
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Rozmowy tej osoby z agentem. Bez ``limit`` wszystkie, z ``limit`` strona, ``favorite`` i ``q`` zawężają."""
+    """Rozmowy tej osoby z agentem. Bez ``limit`` wszystkie, z ``limit`` strona. ``favorite``, ``q`` i ``tag``
+    (powtarzalny, wystarczy jeden z podanych) zawężają."""
     rows, total = await service.list_for_agent(
-        s, agent_id, owner_id=p.user_id, limit=limit, offset=offset, favorite=favorite, query=q
+        s,
+        agent_id,
+        owner_id=p.user_id,
+        limit=limit,
+        offset=offset,
+        favorite=favorite,
+        query=q,
+        tags=tag,
     )
-    return {"items": [service.to_dict_conv(c) for c in rows], "total": total}
+    tags = await service.tags_of(s, [c.id for c in rows])
+    return {"items": [service.to_dict_conv(c, tags[c.id]) for c in rows], "total": total}
+
+
+@router.get("/conversation-tags")
+async def list_tags(
+    agent_id: str | None = Query(default=None, max_length=36),
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Tagi rozmów tej osoby z liczbą rozmów (z ``agent_id`` tylko rozmowy z tym agentem)."""
+    return {"items": await service.user_tags(s, p.user_id, agent_id)}
 
 
 @router.post("/agents/{agent_id}/conversations", status_code=201)
@@ -98,8 +120,12 @@ async def update_conversation(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     conv = await service.update(s, await service.get_own(s, p, conv_id), body.title, body.favorite)
+    if body.tags is not None:
+        tags = await service.set_tags(s, conv, body.tags)
+    else:
+        tags = (await service.tags_of(s, [conv.id]))[conv.id]
     await s.commit()
-    return service.to_dict_conv(conv)
+    return service.to_dict_conv(conv, tags)
 
 
 @router.post("/conversations/{conv_id}/messages", status_code=201)

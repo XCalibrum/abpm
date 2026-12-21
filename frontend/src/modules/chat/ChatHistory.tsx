@@ -2,13 +2,14 @@
 import { ChevronLeft, ChevronRight, List, MessageSquarePlus, Pencil, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, LinkButton, Modal, Page } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, FilterBar, LinkButton, Modal, Page, Switch } from "@/modules/design_system";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
-import type { ConversationPage, ConversationSummary } from "./chatApi";
+import type { ConversationPage, ConversationSummary, TagCount } from "./chatApi";
+import { ConversationTagsEdit, loadTags, TagFilter } from "./ConversationTags";
 
 /** Tyle ostatnich rozmów pokazuje panel historii, reszta jest na stronie „Wszystkie rozmowy”. */
 export const HISTORY_LIMIT = 8;
@@ -140,7 +141,7 @@ export function FavoritesDialog({ agentId, open, onOpenChange }: { agentId: stri
   );
 }
 
-/** Pełna lista rozmów agenta: szukanie, strony, gwiazdka, zmiana tytułu i usuwanie. */
+/** Pełna lista rozmów agenta: szukanie, filtr ulubionych i tagów, strony, gwiazdka, tagi, zmiana tytułu i usuwanie. */
 export function ConversationsPage({ agentId }: { agentId: string }) {
   const t = useT();
   const [agent, setAgent] = useState<AgentDetail | null>(null);
@@ -148,6 +149,9 @@ export function ConversationsPage({ agentId }: { agentId: string }) {
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState("");
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [agentTags, setAgentTags] = useState<TagCount[]>([]);
+  const [allTags, setAllTags] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ConversationSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,9 +163,20 @@ export function ConversationsPage({ agentId }: { agentId: string }) {
     const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
     if (query.trim()) params.set("q", query.trim());
     if (onlyFavorites) params.set("favorite", "true");
+    for (const tag of tagFilter) params.append("tag", tag);
     api<ConversationPage>(`/agents/${agentId}/conversations?${params.toString()}`).then(setPage, (e: unknown) => setError(humanMessage(e)));
-  }, [agentId, offset, query, onlyFavorites]);
+  }, [agentId, offset, query, onlyFavorites, tagFilter]);
   useEffect(load, [load]);
+  const loadTagList = useCallback(() => {
+    void loadTags(agentId).then(setAgentTags);
+    void loadTags().then((items) => setAllTags(items.map((x) => x.tag)));
+  }, [agentId]);
+  useEffect(loadTagList, [loadTagList]);
+  const filterTags = (next: string[]) => (setOffset(0), setTagFilter(next));
+  const tagsChanged = (c: ConversationSummary) => {
+    setPage((p) => p && { ...p, items: p.items.map((x) => (x.id === c.id ? { ...x, tags: c.tags } : x)) });
+    loadTagList();
+  };
 
   const remove = async () => {
     if (!removing) return;
@@ -185,32 +200,31 @@ export function ConversationsPage({ agentId }: { agentId: string }) {
       ]}
     >
       {error && <Alert>{error}</Alert>}
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          aria-label={t("chat.search")}
-          placeholder={t("chat.search")}
-          value={query}
-          onChange={(e) => (setOffset(0), setQuery(e.target.value))}
-          className="min-w-0 flex-1 rounded-md border border-field bg-surface px-3 py-1.5 text-sm"
-        />
-        <Button variant={onlyFavorites ? "primary" : "secondary"} aria-pressed={onlyFavorites} onClick={() => (setOffset(0), setOnlyFavorites(!onlyFavorites))}>
-          <Star size={14} aria-hidden />
-          {t("chat.favorites")}
-        </Button>
-      </div>
+      <FilterBar
+        search={query}
+        onSearch={(v) => (setOffset(0), setQuery(v))}
+        searchLabel={t("chat.search")}
+        label={t("filters.title")}
+        active={[...(onlyFavorites ? [t("chat.favorites")] : []), ...tagFilter.map((tag) => `#${tag}`)]}
+      >
+        <Switch checked={onlyFavorites} onChange={(on) => (setOffset(0), setOnlyFavorites(on))} label={t("chat.favorites")} />
+        <TagFilter tags={agentTags} selected={tagFilter} onChange={filterTags} />
+      </FilterBar>
       {page && page.items.length === 0 && <p className="text-sm text-muted">{t("chat.history.empty")}</p>}
       <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
         {page?.items.map((c) => (
           <li key={c.id} className="flex items-center gap-2 px-3 py-2">
             {agent && <AgentAvatar id={agent.id} name={agent.name} color={agent.avatar.color} size={24} />}
-            {editing === c.id ? (
-              <TitleEdit conv={c} onDone={(saved) => (setEditing(null), saved && load())} />
-            ) : (
-              <Link to={`/agents/${agentId}/chat/${c.id}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
-                {c.title}
-              </Link>
-            )}
+            <div className="min-w-0 flex-1 space-y-0.5">
+              {editing === c.id ? (
+                <TitleEdit conv={c} onDone={(saved) => (setEditing(null), saved && load())} />
+              ) : (
+                <Link to={`/agents/${agentId}/chat/${c.id}`} className="block truncate text-sm hover:underline">
+                  {c.title}
+                </Link>
+              )}
+              <ConversationTagsEdit conv={c} suggestions={allTags} onChanged={tagsChanged} onPick={(tag) => !tagFilter.includes(tag) && filterTags([...tagFilter, tag])} />
+            </div>
             <span className="shrink-0 text-xs text-muted">{new Date(c.updated_at).toLocaleString()}</span>
             <StarButton conv={c} onChange={() => load()} />
             <button type="button" aria-label={t("chat.rename", { title: c.title })} title={t("chat.rename", { title: c.title })} onClick={() => setEditing(c.id)} className="shrink-0 rounded p-1 text-muted hover:bg-raised hover:text-text">

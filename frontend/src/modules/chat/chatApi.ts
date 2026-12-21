@@ -38,8 +38,15 @@ export interface ConversationSummary {
   agent_id: string;
   title: string;
   favorite: boolean;
+  /** tagi tej osoby (prywatne), alfabetycznie */
+  tags?: string[];
   created_at: string;
   updated_at: string;
+}
+
+export interface TagCount {
+  tag: string;
+  count: number;
 }
 
 export interface ConversationPage {

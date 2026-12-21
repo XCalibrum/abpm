@@ -1,6 +1,7 @@
 # CHANGELOG — F05 chat
 
 ## Niewydane
+- „Wszystkie rozmowy”: tagi przy rozmowie (dodawanie z podpowiedzią tagów tej osoby, usuwanie krzyżykiem, klik w tag zawęża listę) i zwijany pasek filtrów (`FilterBar`) z ulubionymi i wyborem kilku tagów. Panel historii i ekran rozmowy bez zmian.
 - `EmbeddedChat`: czat osadzony w treści z wymiennym źródłem rozmów (`ChatEndpoints`), np. komponent strony.
 - Spinacz załącznika plików widoczny tylko dla agentów ze skilliem odczytu plików (wcześniej pokazywał się wyłączony z podpowiedzią).
 

@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import exists, func, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -23,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from modules import agents, audit, objects, settings
-from modules.chat.models import Attachment, Conversation
+from modules.chat.models import Attachment, Conversation, ConversationTag
 from modules.identity import Principal
 from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, metrics, to_dict
 
@@ -130,8 +131,9 @@ async def list_for_agent(
     offset: int = 0,
     favorite: bool | None = None,
     query: str = "",
+    tags: list[str] | None = None,
 ) -> tuple[list[Conversation], int]:
-    """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących."""
+    """Rozmowy agenta od najnowszej: strona wyników i liczba wszystkich pasujących. ``tags``: z którymkolwiek."""
     # rozmowy ze stron zostają na stronie (agent mógł być dostępny tylko przez udostępnienie strony)
     where = [
         Conversation.agent_id == agent_id,
@@ -143,6 +145,16 @@ async def list_for_agent(
     if query.strip():
         like = "%" + query.strip().replace("%", "").replace("_", "") + "%"
         where.append(Conversation.title.ilike(like))
+    wanted = {t.lower() for t in clean_tags(tags or [], strict=False)}
+    if wanted:
+        # porównanie bez wielkości liter w Pythonie: SQLite ``lower()`` nie zna polskich liter
+        spelled = [t for t in await user_tag_names(s, owner_id) if t.lower() in wanted]
+        where.append(
+            exists().where(
+                ConversationTag.conversation_id == Conversation.id,
+                ConversationTag.tag.in_(spelled),
+            )
+        )
     total = await s.scalar(select(func.count()).select_from(Conversation).where(*where))
     stmt = select(Conversation).where(*where).order_by(Conversation.updated_at.desc())
     if limit is not None:
@@ -171,6 +183,93 @@ async def update(
         )
         await s.refresh(conv)
     return conv
+
+
+MAX_TAGS = 20
+TAG_LENGTH = 40
+
+
+def clean_tags(raw: list[str], *, strict: bool = True) -> list[str]:
+    """Tagi bez nadmiarowych spacji i powtórzeń (wielkość liter bez znaczenia, zostaje pierwsza pisownia)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        tag = " ".join(str(item).split()).lstrip("#")
+        if not tag:
+            continue
+        if len(tag) > TAG_LENGTH:
+            if strict:
+                raise DomainError(
+                    "chat.tag_too_long",
+                    f"Tag może mieć najwyżej {TAG_LENGTH} znaków.",
+                    status_code=422,
+                )
+            tag = tag[:TAG_LENGTH]
+        if tag.lower() in seen:
+            continue
+        seen.add(tag.lower())
+        out.append(tag)
+    if strict and len(out) > MAX_TAGS:
+        raise DomainError(
+            "chat.too_many_tags", f"Rozmowa może mieć najwyżej {MAX_TAGS} tagów.", status_code=422
+        )
+    return out
+
+
+async def tags_of(s: AsyncSession, conv_ids: list[str]) -> dict[str, list[str]]:
+    """Tagi podanych rozmów, alfabetycznie."""
+    out: dict[str, list[str]] = {cid: [] for cid in conv_ids}
+    if not conv_ids:
+        return out
+    rows = await s.execute(
+        select(ConversationTag.conversation_id, ConversationTag.tag).where(
+            ConversationTag.conversation_id.in_(conv_ids)
+        )
+    )
+    for cid, tag in rows:
+        out[cid].append(tag)
+    for items in out.values():
+        items.sort(key=str.lower)
+    return out
+
+
+async def set_tags(s: AsyncSession, conv: Conversation, tags: list[str]) -> list[str]:
+    """Zastępuje tagi rozmowy. Pisownię bierze z tagu, którego ta osoba już używa (bez dubli „Pilne” i „pilne”)."""
+    clean = clean_tags(tags)
+    known = {t.lower(): t for t in await user_tag_names(s, conv.owner_id)}
+    clean = [known.get(t.lower(), t) for t in clean]
+    await s.execute(sa_delete(ConversationTag).where(ConversationTag.conversation_id == conv.id))
+    s.add_all(ConversationTag(conversation_id=conv.id, tag=t) for t in clean)
+    await s.flush()
+    return sorted(clean, key=str.lower)
+
+
+async def user_tag_names(s: AsyncSession, owner_id: str) -> list[str]:
+    rows = await s.scalars(
+        select(ConversationTag.tag)
+        .join(Conversation, Conversation.id == ConversationTag.conversation_id)
+        .where(Conversation.owner_id == owner_id)
+        .distinct()
+    )
+    return list(rows)
+
+
+async def user_tags(
+    s: AsyncSession, owner_id: str, agent_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Tagi tej osoby z liczbą rozmów, od najczęstszego. Z ``agent_id`` tylko z rozmów z tym agentem."""
+    where = [Conversation.owner_id == owner_id, Conversation.page_id.is_(None)]
+    if agent_id:
+        where.append(Conversation.agent_id == agent_id)
+    count = func.count(ConversationTag.conversation_id)
+    rows = await s.execute(
+        select(ConversationTag.tag, count)
+        .join(Conversation, Conversation.id == ConversationTag.conversation_id)
+        .where(*where)
+        .group_by(ConversationTag.tag)
+        .order_by(count.desc(), func.lower(ConversationTag.tag))
+    )
+    return [{"tag": tag, "count": int(n)} for tag, n in rows]
 
 
 RETENTION_DAYS = 30
@@ -245,8 +344,9 @@ def attachment_dict(a: Attachment) -> dict[str, Any]:
     }
 
 
-def to_dict_conv(conv: Conversation) -> dict[str, Any]:
+def to_dict_conv(conv: Conversation, tags: list[str] | None = None) -> dict[str, Any]:
     return {
+        "tags": tags or [],
         "id": conv.id,
         "agent_id": conv.agent_id,
         "title": conv.title,
@@ -264,7 +364,7 @@ async def detail(s: AsyncSession, conv: Conversation) -> dict[str, Any]:
     for f in files:
         by_run.setdefault(f.run_id, []).append(attachment_dict(f))
     return {
-        **to_dict_conv(conv),
+        **to_dict_conv(conv, (await tags_of(s, [conv.id]))[conv.id]),
         "messages": [{**to_dict(r), "attachments": by_run.get(r.id, [])} for r in runs],
         "pending_attachments": by_run.get(None, []),
         "can_read_files": await can_read_files(s, conv.agent_id),

@@ -23,6 +23,8 @@ Rozmowa z własnym agentem z załącznikami i kontynuacją sesji (Faza 2).
    moduł stron (`create_for_page`, `send(..., via_page=True)`) po sprawdzeniu udostępnienia strony. Zwykłe API rozmów jej
    nie listuje, a wiadomość przez nie wymaga widoczności agenta.
 6. Usunięcie rozmowy usuwa jej katalog (uruchomienia zostają w historii i audycie).
+7. Tagi (`conversation_tags`): dowolne, kilka na rozmowę, prywatne jak sama rozmowa. Ustawiane całą listą w `PATCH`,
+   filtr listy `?tag=` (którykolwiek), podpowiedzi z `GET /api/conversation-tags`. Zmiana tagów nie przesuwa rozmowy na liście.
 
 ## (d) Granice — czego moduł NIE robi
 - „Uruchom proces” z czatu — Faza 3 (A15). Pamięć między rozmowami — A12.

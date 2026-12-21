@@ -209,6 +209,74 @@ async def test_rename_favorite_and_paged_list_keep_order(client):
     assert found["total"] == 1
 
 
+async def test_tags_set_filter_and_suggest(client, container):
+    from modules.chat import Conversation
+    from modules.chat.service import set_tags
+
+    agent = await _agent(client)
+    ids = []
+    for title in ("Oferta", "Umowa", "Luźna"):
+        r = await client.post(f"/api/agents/{agent}/conversations", json={"title": title})
+        ids.append(r.json()["id"])
+    r = await client.patch(
+        f"/api/conversations/{ids[0]}", json={"tags": [" Klient  A ", "pilne", "PILNE", "#faktury"]}
+    )
+    assert r.status_code == 200 and r.json()["tags"] == ["faktury", "Klient A", "pilne"]
+    # istniejąca pisownia tagu wygrywa, tytuł i gwiazdka zostają
+    r = await client.patch(f"/api/conversations/{ids[1]}", json={"tags": ["Pilne"]})
+    assert r.json()["tags"] == ["pilne"] and r.json()["title"] == "Umowa"
+    page = (await client.get(f"/api/agents/{agent}/conversations?limit=10")).json()
+    # zmiana tagów nie przesuwa rozmowy na początek listy
+    assert [c["id"] for c in page["items"]] == [ids[2], ids[1], ids[0]]
+    assert page["items"][0]["tags"] == []
+    found = (await client.get(f"/api/agents/{agent}/conversations?tag=PILNE")).json()
+    assert found["total"] == 2
+    await client.patch(f"/api/conversations/{ids[2]}", json={"tags": ["Łódź"]})
+    found = (await client.get(f"/api/agents/{agent}/conversations?tag=łÓDŹ")).json()
+    assert [c["title"] for c in found["items"]] == ["Luźna"]
+    await client.patch(f"/api/conversations/{ids[2]}", json={"tags": []})
+    found = (
+        await client.get(f"/api/agents/{agent}/conversations?tag=faktury&tag=brak&favorite=false")
+    ).json()
+    assert [c["title"] for c in found["items"]] == ["Oferta"]
+    assert (await client.get(f"/api/conversations/{ids[0]}")).json()["tags"][0] == "faktury"
+
+    # tag innej osoby nie podpowiada się i nie pasuje do filtra
+    from modules import identity
+
+    async with container.db.sessionmaker() as s:
+        other = identity.User(username="inny-tagi", display_name="Inny")
+        s.add(other)
+        await s.flush()
+        foreign = Conversation(agent_id=agent, title="Cudza", owner_id=other.id)
+        s.add(foreign)
+        await s.flush()
+        await set_tags(s, foreign, ["tajny", "pilne"])
+        await s.commit()
+    tags = (await client.get(f"/api/conversation-tags?agent_id={agent}")).json()["items"]
+    assert tags == [
+        {"tag": "pilne", "count": 2},
+        {"tag": "faktury", "count": 1},
+        {"tag": "Klient A", "count": 1},
+    ]
+    assert (await client.get("/api/conversation-tags?agent_id=inny")).json()["items"] == []
+    assert (await client.get(f"/api/agents/{agent}/conversations?tag=tajny")).json()["total"] == 0
+
+    # usunięcie tagu i błędy
+    r = await client.patch(f"/api/conversations/{ids[1]}", json={"tags": []})
+    assert r.json()["tags"] == []
+    too_long = await client.patch(f"/api/conversations/{ids[0]}", json={"tags": ["x" * 41]})
+    assert too_long.status_code == 422
+    too_many = await client.patch(
+        f"/api/conversations/{ids[0]}", json={"tags": [f"t{i}" for i in range(21)]}
+    )
+    assert too_many.status_code == 422
+    # usunięcie rozmowy zabiera jej tagi
+    assert (await client.delete(f"/api/conversations/{ids[0]}")).status_code == 204
+    tags = (await client.get(f"/api/conversation-tags?agent_id={agent}")).json()["items"]
+    assert tags == []
+
+
 async def test_purge_removes_old_conversations_except_favorites(client, container):
     from datetime import timedelta
 

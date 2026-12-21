@@ -162,7 +162,7 @@ export function McpPackagePage() {
         }
         <Card title={t("mcpcat.guide")}>
           <div className="space-y-3 text-sm">
-            <p className="break-words">{pkg.guide.summary}</p>
+            <p className="whitespace-pre-line break-words">{pkg.guide.summary}</p>
             {pkg.guide.steps.length > 0 && <List items={pkg.guide.steps} />}
             {pkg.guide.credential_fields.length > 0 && (
               <ul className="space-y-2">

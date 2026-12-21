@@ -314,9 +314,13 @@ def _guide(slug: str, name: str, kind: str, transport: dict[str, Any] | None) ->
             for e in transport["env"]
         ]
     note = package_data.TRANSPORTS.get(slug, {}).get("scopes")
-    summary = f"Jak ustawić dostęp do {name}: {auth['label'].lower()}."
+    if transport and transport.get("env"):
+        summary = f"Dostęp do aplikacji {name}: wartości wpisywane przy instalacji."
+    else:
+        label = auth["label"]
+        summary = f"Dostęp do aplikacji {name}: {label if label[:2].isupper() else label.lower()}."
     if note:
-        summary += f" {note}"
+        summary += f"\nUwaga: {note}"
     return {
         "name": f"Dostęp do {name}",
         "summary": summary,
@@ -349,12 +353,16 @@ def _builtin_doc(name: str, provider: str, group: str, kind: str) -> dict[str, A
         }
         if spec["kind"] == "http":
             kind = spec["credential"]
-    description = f"Połączenie z aplikacją {name}."
-    description += (
-        " Serwer MCP jest gotowy do wypróbowania. Instalacja udaje się, gdy wykrycie narzędzi zadziała."
-        if transport
-        else " Podaj adres serwera MCP i token. Instalacja udaje się, gdy wykrycie narzędzi zadziała."
-    )
+    if transport and transport["kind"] == "stdio":
+        description = (
+            f"Połączenie z aplikacją {name} przez serwer MCP uruchamiany na serwerze XBPM."
+        )
+    elif transport:
+        description = f"Połączenie z aplikacją {name} przez zdalny serwer MCP dostawcy."
+    else:
+        description = (
+            f"Połączenie z aplikacją {name}. Podaj adres serwera MCP i wybierz poświadczenie."
+        )
     return {
         "slug": slug,
         "name": name,

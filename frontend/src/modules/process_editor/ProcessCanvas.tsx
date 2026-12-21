@@ -632,15 +632,16 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       const out = step.kind === "manual" && !spec.pools.find((p) => p.id === step.pool)?.system ? pools.find((p) => p.id === step.pool) : undefined;
       return out?.agent_name ? { name: out.agent_name, avatar: out.avatar } : null;
     };
-    const stepNodes: StepCanvasNode[] = [...layout.steps.values()].filter((place) => !foldedPools.has(place.pool)).map((place) => {
+    const stepNodes: StepCanvasNode[] = [...layout.steps.values()].map((place) => {
       const step = byId.get(place.id)!;
+      const mini = foldedPools.has(place.pool);
       return {
         id: `step:${step.id}`,
         type: "step",
         position: { x: place.rect.x, y: place.rect.y },
         width: place.rect.w,
         height: place.rect.h,
-        data: { step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail?.current && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).includes(trail.current) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
+        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail?.current && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).includes(trail.current) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
         draggable: false,
         selectable: false,
         focusable: false,

@@ -176,7 +176,8 @@ describe("Procesy", () => {
     await screen.findByRole("group", { name: "Agent Analityk, kroków: 1" });
     await user.click(screen.getByRole("button", { name: "Zwiń agenta Analityk" }));
     expect(screen.getByRole("group", { name: "Agent Analityk, kroków: 1 · zwinięty" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Zadanie · Analiza/ })).toBeNull();
+    // krok zostaje jako sama ikona z podpowiedzią (nazwa i rodzaj)
+    expect(screen.getByRole("button", { name: /Zadanie · Analiza/ })).toHaveAttribute("title", expect.stringContaining("Analiza"));
     expect(screen.queryByRole("button", { name: "Wstaw krok między „Analiza” a „Koniec”" })).toBeNull();
     expect(JSON.parse(localStorage.getItem("abpm.process.folded.w1") ?? "[]")).toEqual(["p1"]);
     // po ponownym otwarciu procesu pool zostaje zwinięty

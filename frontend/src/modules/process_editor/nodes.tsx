@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -10,7 +10,6 @@ import { useT } from "@/shared/i18n";
 import type { InsertPoint } from "./layout";
 import { dragStore, useDragPos, useDragState } from "./pointerDnd";
 import { formatMinutes, type LinkMode, type PoolOut, type Step, type StepKind, type Trigger } from "./processApi";
-import { TRIGGER_ICONS } from "./triggerIcons";
 
 export const KIND_ICONS: Record<StepKind, LucideIcon> = {
   task: ListTodo,
@@ -125,17 +124,21 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
         role="group"
         aria-label={[t("process.pool.aria", { name, n: count }), t("process.pool.folded")].join(" · ")}
         title={pool.description || undefined}
-        className={cn("flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-dashed py-2", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
+        className={cn("flex h-full w-full flex-col items-center gap-0.5 rounded-2xl border border-dashed py-1", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
         style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}1f` } : undefined}
       >
         <button type="button" aria-label={t("process.pool.unfold", { name })} title={t("process.pool.unfold", { name })} onClick={() => canvas.foldPool(pool.id, false)} style={{ pointerEvents: "auto" }} className={foldBtn}>
           <ChevronsLeftRight size={15} aria-hidden />
         </button>
-        <span aria-hidden className="rounded-full bg-surface/80 px-1.5 text-[11px] font-semibold text-muted">
-          {count}
-        </span>
-        <span aria-hidden className="min-h-0 truncate text-sm font-semibold text-text [writing-mode:vertical-rl]">
-          {name}
+        {/* kroki zostają jako ikony na pasku (podpowiedź po najechaniu), w nagłówku tylko awatar agenta */}
+        <span title={[name, pool.description].filter(Boolean).join(" · ")} className="grid h-6 w-6 shrink-0 place-items-center">
+          {pool.system ? (
+            <Cog size={16} aria-hidden className="text-muted" />
+          ) : pool.avatar ? (
+            <AgentAvatar id={pool.agent_id ?? undefined} name={pool.agent_name ?? name} color={pool.avatar.color} size={24} />
+          ) : (
+            <AlertTriangle size={16} aria-hidden className="text-warning" />
+          )}
         </span>
       </div>
     );
@@ -217,7 +220,7 @@ export const PoolNode = memo(PoolNodeImpl);
 // ---------------------------------------------------------------- krok
 
 export type StepGroupView = { expanded: boolean; items: { id: string; title: string }[] };
-export type StepNodeData = { step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null; /** zadanie manualne w torze agenta: agent pomaga człowiekowi */ assistant?: { name: string; avatar: PoolOut["avatar"] } | null };
+export type StepNodeData = { /** krok w zwiniętym poolu: sama ikona z podpowiedzią */ mini?: boolean; step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null; /** zadanie manualne w torze agenta: agent pomaga człowiekowi */ assistant?: { name: string; avatar: PoolOut["avatar"] } | null };
 export type StepCanvasNode = Node<StepNodeData, "step">;
 
 /**
@@ -242,6 +245,25 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
   const linkTarget = !!canvas.linking && !linkSource;
   // kotwice: „dalej” (każdy krok poza końcem), „gdy odrzucone” (zadanie z akceptacją człowieka)
   const anchors: LinkMode[] = step.kind === "end" ? [] : (step.kind === "task" && step.approval) || (step.kind === "review" && step.allow_reject !== false) ? ["next", "rework", "error"] : ["next", "error"];
+  if (data.mini) {
+    const tip = [step.title, t(`process.kind.${step.kind}`)].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
+    return (
+      <div data-dim={dim ? "" : undefined} className="h-full w-full" style={dim ? { opacity: canvas.dimLevel } : undefined}>
+        <button
+          type="button"
+          data-step-id={step.id}
+          aria-label={[t(`process.kind.${step.kind}`), step.title, issues.length ? t("process.step.issues", { count: issues.length }) : ""].filter(Boolean).join(" · ")}
+          title={issues.length ? `${tip}\n${issues.join("\n")}` : tip}
+          onClick={() => (canvas.linking ? canvas.finishLink(step.id) : canvas.openStep(step.id))}
+          style={{ pointerEvents: "auto" }}
+          className={cn("nopan relative grid h-full w-full place-items-center rounded-xl border bg-surface shadow-sm transition-[border-color,box-shadow] hover:border-accent hover:shadow-glow focus-visible:border-accent focus-visible:shadow-glow", issues.length ? "border-danger/60" : "border-field")}
+        >
+          <Icon size={20} aria-hidden className={KIND_TEXT[step.kind]} />
+          {issues.length > 0 && <span aria-hidden className="absolute -right-1.5 -top-1.5 h-3 w-3 rounded-full bg-danger" />}
+        </button>
+      </div>
+    );
+  }
   return (
     <div data-dim={dim ? "" : undefined} data-mark={mark} className={cn("group relative h-full w-full animate-fade-in transition-opacity motion-reduce:animate-none", isSource && "opacity-35 grayscale", mark && "rounded-lg ring-2 ring-offset-2 ring-offset-bg", mark === "current" && "ring-warning", mark === "selected" && "ring-accent")} style={dim && !isSource ? { opacity: canvas.dimLevel } : undefined}>
       <button
@@ -454,29 +476,23 @@ function StartNodeImpl({ data }: NodeProps<StartCanvasNode>) {
   const t = useT();
   const canvas = useCanvas();
   const { trigger, issues: problems } = data;
-  const Icon = TRIGGER_ICONS[trigger.kind];
   const detail = trigger.kind === "event" ? trigger.event : "";
+  const tip = [t("process.start"), detail || t(`process.trigger.${trigger.kind}`)].join(": ");
   return (
     <div className="relative h-full w-full animate-fade-in motion-reduce:animate-none">
       <button
         type="button"
         aria-label={[t("process.trigger.aria", { kind: t(`process.trigger.${trigger.kind}`), detail: detail ? `: ${detail}` : "" }), problems.length ? t("process.step.issues", { count: problems.length }) : ""].filter(Boolean).join(" · ")}
-        title={problems.join("\n") || undefined}
+        title={problems.length ? `${tip}\n${problems.join("\n")}` : tip}
         onClick={() => canvas.openStart()}
         style={{ pointerEvents: "auto" }}
         className={cn(
-          "nopan flex h-full w-full items-center gap-2 rounded-full border-2 bg-surface pl-1.5 pr-3 text-left shadow-sm",
+          "nopan grid h-full w-full place-items-center rounded-full border-2 bg-success text-bg shadow-sm",
           "transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-glow focus-visible:shadow-glow motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-          problems.length ? "border-danger/70" : "border-kind-event",
+          problems.length ? "border-danger" : "border-success",
         )}
       >
-        <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-kind-event text-bg">
-          <Icon size={15} />
-        </span>
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block text-[11px] font-semibold uppercase tracking-wide text-kind-event">{t("process.start")}</span>
-          <span className="block truncate text-xs text-text">{detail || t(`process.trigger.${trigger.kind}`)}</span>
-        </span>
+        <Play size={16} aria-hidden fill="currentColor" />
       </button>
       {problems.length > 0 && (
         <span aria-hidden className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-xs font-semibold text-bg shadow">

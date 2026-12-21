@@ -22,7 +22,7 @@ export const LAYOUT = {
   headerH: 56,
   topPad: 120,
   /** bloczek startowy nad pierwszym krokiem */
-  startW: 168,
+  startW: 40,
   startH: 40,
   startGap: 52,
   rowGap: 72,

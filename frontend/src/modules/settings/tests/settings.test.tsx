@@ -189,7 +189,7 @@ describe("Ustawienia", () => {
     expect(await screen.findByTestId("ai-new-agents-uses")).toHaveTextContent("Claude CLI · sonnet");
     expect(screen.getByTestId("ai-assist-uses")).toHaveTextContent("Claude CLI · haiku");
     expect(screen.getByTestId("ai-process-uses")).toHaveTextContent("Claude CLI · haiku");
-    const process = screen.getByRole("region", { name: "AI poola systemowego" });
+    const process = screen.getByRole("region", { name: "AI ścieżki systemowej" });
     expect(within(process).getByRole("radio", { name: "Jak Asystent AI" })).toBeChecked();
   });
 

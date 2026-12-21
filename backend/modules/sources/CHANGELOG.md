@@ -1,5 +1,8 @@
 # CHANGELOG: A27 sources
 
+## Niewydane
+- Komunikaty widoczne dla użytkownika: koncept „Pool” zastąpiony „Agent” (komunikat błędu ścieżki AI odsyła do ustawienia o nowej nazwie „AI ścieżki systemowej”).
+
 ## 0.12.0 (2026-12-21)
 - Źródło wiedzy „Pliki” (`kind: files`): wgrywanie wielu plików (PDF, DOCX, DOC, zdjęcia PNG/JPG/WEBP/GIF/BMP, pliki tekstowe), typ rozpoznawany po zawartości, tekst do indeksu (PDF po stronach, DOCX z nagłówkami i tabelami, DOC z tabeli fragmentów Worda, przy porażce czytelna uwaga), opis pliku w wyszukiwaniu, podgląd i pobranie oryginału, wersje (do 10) z podmianą i przywracaniem, usuwanie. Limity rozmiaru i rodzajów w ustawieniach źródła (`max_file_mb`, `file_types`). Migracja `0096`.
 - Katalog na serwerze indeksuje też PDF, DOCX i DOC (zawartość musi pasować do rozszerzenia).

@@ -149,18 +149,18 @@ def _pools(v: _V) -> None:
     for i, s in enumerate(v.spec.steps):
         pool = v.spec.pool(s.pool)
         if pool is None:
-            v.err("pool_missing", f"Krok {_name(s)} nie ma poola.", f"steps.{i}.pool", s)
+            v.err("pool_missing", f"Krok {_name(s)} nie ma toru.", f"steps.{i}.pool", s)
         elif s.kind not in ANY_POOL_KINDS and pool.system != (s.kind in SYSTEM_KINDS):
             v.err(
                 "system_pool",
-                f"Oczekiwanie, podgląd i kroki na danych stoją tylko w poolu systemowym. Przenieś krok {_name(s)}."
+                f"Oczekiwanie, podgląd i kroki na danych stoją tylko w ścieżce systemowej. Przenieś krok {_name(s)}."
                 if s.kind in SYSTEM_KINDS
-                else f"Pool systemowy nie ma agenta. Przenieś krok {_name(s)} do toru agenta.",
+                else f"Ścieżka systemowa nie ma agenta. Przenieś krok {_name(s)} do toru agenta.",
                 f"steps.{i}.pool",
                 s,
             )
     if len([p for p in v.spec.pools if p.system]) > 1:
-        v.err("system_pools", "Proces ma tylko jeden pool systemowy.", "pools")
+        v.err("system_pools", "Proces ma tylko jedną ścieżkę systemową.", "pools")
     seen_agents: set[str] = set()
     for i, p in enumerate(v.spec.pools):
         if not p.agent_id:
@@ -168,7 +168,7 @@ def _pools(v: _V) -> None:
         if p.agent_id in seen_agents:
             v.err(
                 "pool_agent_duplicate",
-                f"Agent z poola „{p.name or p.id}” ma już swój pool w tym procesie.",
+                f"Agent z toru „{p.name or p.id}” ma już swój tor w tym procesie.",
                 f"pools.{i}.agent_id",
             )
         seen_agents.add(p.agent_id)

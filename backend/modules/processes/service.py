@@ -112,7 +112,7 @@ async def issues(s: AsyncSession, spec: ProcessSpec, process_id: str | None = No
     missing = [
         Issue(
             "processes.agent_missing",
-            f"Agent poola „{p.name or p.id}” nie istnieje — wybierz innego.",
+            f"Agent z toru „{p.name or p.id}” nie istnieje — wybierz innego.",
             f"pools.{i}.agent_id",
             {"pool": p.id},
         )

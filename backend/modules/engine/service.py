@@ -2956,7 +2956,7 @@ class Engine:
             run.state = st
             await s.commit()
         if agent_id is None:
-            return await self._fail_step(run_id, rec_id, step, "Pool tego zadania nie ma agenta.")
+            return await self._fail_step(run_id, rec_id, step, "To zadanie nie ma agenta.")
         done, error = await self._call_agent(
             run_id,
             rec_id,

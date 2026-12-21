@@ -94,9 +94,9 @@ class Pool(_Strict):
     @model_validator(mode="after")
     def _owner(self) -> Self:
         if self.system and (self.agent_id or self.error):
-            raise ValueError("Pool systemowy nie ma agenta i nie jest ścieżką błędu")
+            raise ValueError("Ścieżka systemowa nie ma agenta i nie jest ścieżką błędu")
         if not self.system and not self.agent_id:
-            raise ValueError("Pool wymaga wybranego agenta")
+            raise ValueError("Tor wymaga wybranego agenta")
         return self
 
 

@@ -281,7 +281,7 @@ async def _agent(
             reply = None
         if not answer:
             raise SourceError(
-                "Agent systemowy nie odpowiedział. Sprawdź „AI poola systemowego” w Ustawieniach."
+                "Agent systemowy nie odpowiedział. Sprawdź „AI ścieżki systemowej” w Ustawieniach."
             )
         if not isinstance(reply, dict):
             history.append("Odpowiedz jednym obiektem JSON.")

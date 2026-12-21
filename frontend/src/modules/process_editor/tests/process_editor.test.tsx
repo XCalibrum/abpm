@@ -157,8 +157,8 @@ describe("Procesy", () => {
     api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
-    expect(await screen.findByRole("group", { name: "Pool Analityk, kroków: 1" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Pool Wdrożenia, kroków: 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Agent Analityk, kroków: 1" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Agent Wdrożenia, kroków: 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zadanie · Analiza · 1 do uzupełnienia" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start: Z rozmowy" })).toBeInTheDocument();
 
@@ -173,23 +173,23 @@ describe("Procesy", () => {
     const calls = api();
     const user = userEvent.setup();
     const view = renderApp(<App />, { route: "/processes/w1" });
-    await screen.findByRole("group", { name: "Pool Analityk, kroków: 1" });
-    await user.click(screen.getByRole("button", { name: "Zwiń pool Analityk" }));
-    expect(screen.getByRole("group", { name: "Pool Analityk, kroków: 1 · zwinięty" })).toBeInTheDocument();
+    await screen.findByRole("group", { name: "Agent Analityk, kroków: 1" });
+    await user.click(screen.getByRole("button", { name: "Zwiń agenta Analityk" }));
+    expect(screen.getByRole("group", { name: "Agent Analityk, kroków: 1 · zwinięty" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Zadanie · Analiza/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Wstaw krok między „Analiza” a „Koniec”" })).toBeNull();
     expect(JSON.parse(localStorage.getItem("abpm.process.folded.w1") ?? "[]")).toEqual(["p1"]);
     // po ponownym otwarciu procesu pool zostaje zwinięty
     view.unmount();
     renderApp(<App />, { route: "/processes/w1" });
-    await user.click(await screen.findByRole("button", { name: "Rozwiń pool Analityk" }));
+    await user.click(await screen.findByRole("button", { name: "Rozwiń agenta Analityk" }));
     expect(await screen.findByRole("button", { name: /Zadanie · Analiza/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zwiń pozostałe poole, zostaw Analityk" }));
-    expect(screen.getByRole("group", { name: "Pool Wdrożenia, kroków: 1 · zwinięty" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zwiń pozostałych agentów, zostaw Analityk" }));
+    expect(screen.getByRole("group", { name: "Agent Wdrożenia, kroków: 1 · zwinięty" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Zadanie · Analiza/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Rozwiń wszystkie poole" }));
-    expect(await screen.findByRole("group", { name: "Pool Wdrożenia, kroków: 1" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Rozwiń wszystkie poole" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Rozwiń wszystkich agentów" }));
+    expect(await screen.findByRole("group", { name: "Agent Wdrożenia, kroków: 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rozwiń wszystkich agentów" })).toBeNull();
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
   });
 
@@ -201,7 +201,7 @@ describe("Procesy", () => {
     const menu = screen.getByRole("menu", { name: "Wstaw krok" });
     expect(within(menu).queryByRole("menuitem", { name: /Koniec/ })).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: /Przegląd/ })).not.toBeInTheDocument();
-    await user.click(within(menu).getByRole("menuitem", { name: "Zadanie w poolu Analityk" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Zadanie u agenta Analityk" }));
     await waitFor(() => expect(lastPut(calls)).toBeDefined());
     const spec = lastPut(calls);
     expect(spec.steps.at(-1)).toMatchObject({ id: "s3", pool: "p1", kind: "task", title: "Zadanie" });
@@ -263,9 +263,9 @@ describe("Procesy", () => {
     const calls = api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
-    await user.click(await screen.findByRole("link", { name: "Nowy pool" }));
+    await user.click(await screen.findByRole("link", { name: "Nowy agent" }));
     await user.click(await screen.findByRole("button", { name: "Zapisz" }));
-    expect(await screen.findByText("Wybierz agenta poola.")).toBeInTheDocument();
+    expect(await screen.findByText("Wybierz agenta.")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Developer/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /Tester/ }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -389,11 +389,11 @@ describe("Procesy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
     await user.click(await screen.findByRole("button", { name: "Wstaw krok między „Analiza” a „Koniec”" }));
-    await user.click(within(screen.getByRole("menu", { name: "Wstaw krok" })).getByRole("menuitem", { name: "Oczekiwanie w poolu System" }));
+    await user.click(within(screen.getByRole("menu", { name: "Wstaw krok" })).getByRole("menuitem", { name: "Oczekiwanie u agenta System" }));
     await waitFor(() => expect(lastPut(calls)?.pools.at(-1)).toEqual({ id: "system", name: "", agent_id: null, system: true }));
     const wait = lastPut(calls).steps.at(-1)!;
     expect(wait).toMatchObject({ kind: "wait", pool: "system", wait_minutes: 5 });
-    const pool = await screen.findByRole("group", { name: /^Pool System/ });
+    const pool = await screen.findByRole("group", { name: /^Agent System/ });
     expect(within(pool).queryByRole("button", { name: /ustawienia/ })).not.toBeInTheDocument();
 
     // ponowienie = strzałka z kotwicy oczekiwania do wcześniejszego kroku (bez wskazywania w ustawieniach)
@@ -467,7 +467,7 @@ describe("Procesy", () => {
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).pools.find((p) => p.id === "p2")).toMatchObject({ error: true });
-    expect(screen.getByRole("group", { name: /^Pool Wdrożenia, kroków: 1 · Ścieżka błędu/ })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /^Agent Wdrożenia, kroków: 1 · Ścieżka błędu/ })).toBeInTheDocument();
   });
 
   it("krok usuwa się prosto z kanwy, a „Cofnij” go przywraca", async () => {

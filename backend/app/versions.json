@@ -179,6 +179,12 @@
       "date": "2026-12-21",
       "pl": "Wyzwalacze rekordów: proces startuje sam po utworzeniu albo zmianie rekordu",
       "en": "Record triggers: a process starts on its own after a record is created or changed"
+    },
+    {
+      "commits": 340,
+      "date": "2026-12-21",
+      "pl": "Katalog pakietów MCP: 100 aplikacji z listy n8n, wyszukiwanie, alfabet, instalacja z wykryciem narzędzi, import i eksport pakietów bez sekretów",
+      "en": "MCP package catalog: 100 apps from the n8n list, search, alphabet, install with tool discovery, package import and export without secrets"
     }
   ]
 }

@@ -18,6 +18,17 @@ describe("Markdown: linki z odpowiedzi agenta", () => {
     expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["https://example.com/x.png", "/api/artifacts/a-1/download"]);
   });
 
+  it("odwołanie do pliku z katalogu roboczego po nazwie trafia do wyników runu", () => {
+    const files = [
+      { id: "i1", name: "wykres.png", location: "out/wykres.png" },
+      { id: "d1", name: "raport.pdf", location: "raport.pdf" },
+    ];
+    const { container } = render(<Markdown files={files} text={"![wykres](out/wykres.png) [raport](./raport.pdf) ![brak](nie-ma.png) [x](nie-ma.pdf)"} />);
+    expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/api/artifacts/i1/preview"]);
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/api/artifacts/d1/download"]);
+    expect(container.textContent).toContain("brak");
+  });
+
   it("nie robi linku z adresu, który przeglądarka zamieni na inny serwer", () => {
     expect(links("[a](//zla.example) [b](/\\zla.example) [c](javascript:alert(1))")).toEqual([]);
   });

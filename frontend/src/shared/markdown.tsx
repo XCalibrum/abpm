@@ -13,7 +13,18 @@ import { Link, useInRouterContext } from "react-router-dom";
 // adres wewnętrzny zaczyna się od jednego ukośnika; „//” i „/\” przeglądarka czyta jako inny serwer (otwarte przekierowanie)
 // obraz `![opis](adres)`: tylko podgląd wyniku agenta (`/api/artifacts/<id>/preview`) jest wstawiany jako <img>;
 // obraz z internetu zostaje linkiem, bo automatyczne pobranie cudzego adresu pozwalałoby wyciec dane (np. z wstrzykniętego polecenia)
-const INLINE = /(!\[[^\]]*\]\((?:\/api\/artifacts\/[\w-]+\/preview|https?:\/\/[^)\s\\]+)\)|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/(?![/\\]))[^)\s\\]+\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
+// nazwa pliku z katalogu roboczego (`![wykres](wykres.png)`, `[raport](raport.pdf)`) działa tylko, gdy czat zna wyniki uruchomienia
+const INLINE = /(!\[[^\]]*\]\((?:\/api\/artifacts\/[\w-]+\/preview|https?:\/\/[^)\s\\]+|[\w.][^)\s\\:]*)\)|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:(?:https?:\/\/|\/(?![/\\]))[^)\s\\]+|[\w.][^)\s\\:]*)\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
+
+/** Plik wyniku uruchomienia, do którego agent może się odwołać nazwą lub ścieżką z katalogu roboczego. */
+export type ResultFile = { id: string; name: string; location: string };
+
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg)$/i;
+
+function findFile(files: ResultFile[], ref: string): ResultFile | undefined {
+  const path = ref.replace(/^\.\//, "");
+  return files.find((f) => f.location === path) ?? files.find((f) => f.name === path);
+}
 
 function link(href: string, label: string, key: number) {
   const clean = href.replace(/[.,;:!?]+$/, "");
@@ -38,7 +49,7 @@ function InternalLink({ to, label }: { to: string; label: string }) {
   );
 }
 
-export function inline(text: string): ReactNode[] {
+export function inline(text: string, files: ResultFile[] = []): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   let key = 0;
@@ -50,20 +61,25 @@ export function inline(text: string): ReactNode[] {
       const close = token.indexOf("](");
       const alt = token.slice(2, close);
       const src = token.slice(close + 2, -1);
-      out.push(
-        src.startsWith("/") ? (
-          <img key={key++} src={src} alt={alt} className="my-1 max-h-96 max-w-full rounded-md border border-border bg-white object-contain" />
-        ) : (
-          link(src, alt || src, key++)
-        ),
-      );
+      const file = /^(https?:|\/)/.test(src) ? undefined : findFile(files, src);
+      const img = (href: string) => <img key={key++} src={href} alt={alt} className="my-1 max-h-96 max-w-full rounded-md border border-border bg-white object-contain" />;
+      if (src.startsWith("/")) out.push(img(src));
+      else if (file && IMAGE_FILE.test(file.name)) out.push(img(`/api/artifacts/${file.id}/preview`));
+      else if (file) out.push(<a key={key++} href={`/api/artifacts/${file.id}/download`} className="link">{alt || file.name}</a>);
+      else if (/^https?:/.test(src)) out.push(link(src, alt || src, key++));
+      else out.push(alt || src);
     } else if (token.startsWith("**")) out.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
     else if (token.startsWith("`")) out.push(<code key={key++} className="rounded bg-raised px-1 font-mono text-[0.85em]">{token.slice(1, -1)}</code>);
     else if (token.startsWith("[")) {
       const close = token.indexOf("](");
       const href = token.slice(close + 2, -1);
       const label = token.slice(1, close);
-      out.push(href.startsWith("/") ? <InternalLink key={key++} to={href} label={label} /> : link(href, label, key++));
+      if (href.startsWith("/")) out.push(<InternalLink key={key++} to={href} label={label} />);
+      else if (/^https?:/.test(href)) out.push(link(href, label, key++));
+      else {
+        const file = findFile(files, href);
+        out.push(file ? <a key={key++} href={`/api/artifacts/${file.id}/download`} className="link">{label}</a> : label);
+      }
     } else {
       out.push(link(token, token, key++));
       const trailing = token.match(/[.,;:!?]+$/)?.[0];
@@ -75,7 +91,7 @@ export function inline(text: string): ReactNode[] {
   return out;
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, files = [] }: { text: string; files?: ResultFile[] }) {
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   let i = 0;
@@ -98,7 +114,7 @@ export function Markdown({ text }: { text: string }) {
     if (heading) {
       blocks.push(
         <p key={key++} className="font-semibold">
-          {inline(heading[2] ?? "")}
+          {inline(heading[2] ?? "", files)}
         </p>,
       );
       i += 1;
@@ -114,7 +130,7 @@ export function Markdown({ text }: { text: string }) {
       blocks.push(
         <List key={key++} className={ordered ? "list-decimal space-y-0.5 pl-5" : "list-disc space-y-0.5 pl-5"}>
           {items.map((item, j) => (
-            <li key={j}>{inline(item)}</li>
+            <li key={j}>{inline(item, files)}</li>
           ))}
         </List>,
       );
@@ -131,7 +147,7 @@ export function Markdown({ text }: { text: string }) {
         {para.map((p, j) => (
           <Fragment key={j}>
             {j > 0 && <br />}
-            {inline(p)}
+            {inline(p, files)}
           </Fragment>
         ))}
       </p>,

@@ -12,7 +12,7 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useLiveReload } from "@/shared/live";
-import { Markdown } from "@/shared/markdown";
+import { Markdown, type ResultFile } from "@/shared/markdown";
 import { ACTIVE, isImage, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationContext, type ConversationDetail, type ConversationPage, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
 import { FavoritesDialog, HISTORY_LIMIT, HistoryPanel } from "./ChatHistory";
 import { RecordAttachDialog, RecordChips, type RecordRef } from "@/modules/forms";
@@ -134,17 +134,21 @@ export function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<stri
     api<{ items: ArtifactItem[] }>(`/runs/${run.id}/artifacts`).then((r) => setArtifacts(r.items), () => setArtifacts([]));
   }, [run.id]);
   const seconds = run.started_at && run.finished_at ? Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000) : null;
+  // pliki, do których agent odwołał się w tekście (`![wykres](wykres.png)`), pokazują się w treści, nie drugi raz pod nią
+  const files: ResultFile[] = artifacts.filter((a) => a.kind === "file").map((a) => ({ id: a.id, name: a.name, location: a.location }));
+  const text = run.result_text ?? "";
+  const inText = new Set(files.filter((f) => text.includes(`](${f.location})`) || text.includes(`](./${f.location})`) || text.includes(`](${f.name})`)).map((f) => f.id));
   return (
     <div className="space-y-2">
       <ToolList tools={toolsFrom(events)} labels={labels} />
-      {run.result_text && <Markdown text={run.result_text} />}
+      {run.result_text && <Markdown text={run.result_text} files={files} />}
       {run.status !== "succeeded" && run.error && (
         <p role="alert" className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
           <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
           {run.error}
         </p>
       )}
-      <Artifacts items={artifacts} />
+      <Artifacts items={artifacts.filter((a) => !inText.has(a.id))} />
       <AdvancedOnly>
         <p className="text-[11px] text-muted" data-testid="run-meta">
           {[run.model, run.num_turns !== null && t("chat.meta.turns", { n: run.num_turns ?? 0 }), seconds !== null && `${seconds} s`, run.cost_usd !== null && `$${(run.cost_usd ?? 0).toFixed(4)}`, run.runtime_version && `CLI ${run.runtime_version}`].filter(Boolean).join(" · ")}

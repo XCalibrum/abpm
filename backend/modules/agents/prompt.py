@@ -60,6 +60,8 @@ def compose(
     parts.append(
         "# Praca\n"
         "- Gdy brakuje informacji potrzebnych do zadania, zadaj człowiekowi konkretne pytanie zamiast zgadywać.\n"
-        "- Na końcu napisz krótkie podsumowanie dla człowieka: co zrobiłeś, z czego skorzystałeś, co zostało do zrobienia."
+        "- Na końcu napisz krótkie podsumowanie dla człowieka: co zrobiłeś, z czego skorzystałeś, co zostało do zrobienia.\n"
+        "- Odpowiedź pisz w Markdown. Plik zapisany w katalogu roboczym możesz pokazać w treści po nazwie: "
+        "obraz jako ![opis](wykres.png), plik do pobrania jako [raport](raport.pdf)."
     )
     return "\n\n".join(parts)

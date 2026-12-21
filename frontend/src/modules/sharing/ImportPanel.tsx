@@ -76,7 +76,7 @@ export function ImportPanel() {
           <FileImportButton onLoad={(d) => void onLoad(d)} onError={(key) => setError(t(key))}>
             {t("sharing.import.choose")}
           </FileImportButton>
-          <LinkButton to="/config/sharing?tab=catalog" variant="secondary" className="ml-2">
+          <LinkButton to="/config/sharing/catalog" variant="secondary" className="ml-2">
             {t("mcpcat.pick_ready_packs")}
           </LinkButton>
         </Card>

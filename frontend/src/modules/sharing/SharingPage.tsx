@@ -5,27 +5,31 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { PortalCatalog } from "@/modules/services/McpPortalPage";
 import { ImportPanel } from "./ImportPanel";
 import { BASE, downloadUrl, type PackageSummary } from "./sharingApi";
 
-type Tab = "packages" | "import" | "catalog";
+type Tab = "packages" | "import";
 
 /** Współdzielenie: zapisane paczki do ponownego pobrania i import paczki z pliku. */
 export function SharingPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
-  const raw = params.get("tab");
-  const tab: Tab = raw === "import" || raw === "catalog" ? raw : "packages";
-  const setTab = (next: Tab) => setParams(next === "packages" ? {} : { tab: next }, { replace: true });
+  const tab: Tab = params.get("tab") === "import" ? "import" : "packages";
+  const setTab = (next: Tab) => setParams(next === "import" ? { tab: "import" } : {}, { replace: true });
   return (
     <Page
       title={t("nav.sharing")}
       actions={
-        <LinkButton to={`${BASE}/new`} variant="primary">
-          <PackagePlus size={14} aria-hidden />
-          {t("sharing.new")}
-        </LinkButton>
+        <>
+          <LinkButton to="/config/sharing/catalog">
+            <Library size={14} aria-hidden />
+            {t("sharing.catalog.title")}
+          </LinkButton>
+          <LinkButton to={`${BASE}/new`} variant="primary">
+            <PackagePlus size={14} aria-hidden />
+            {t("sharing.new")}
+          </LinkButton>
+        </>
       }
     >
       <Tabs<Tab>
@@ -34,11 +38,10 @@ export function SharingPage() {
         onChange={setTab}
         items={[
           { value: "packages", label: t("sharing.tab.packages"), icon: Package },
-          { value: "catalog", label: t("sharing.tab.catalog"), icon: Library },
           { value: "import", label: t("sharing.tab.import"), icon: Upload },
         ]}
       />
-      {tab === "packages" ? <PackageList /> : tab === "catalog" ? <PortalCatalog /> : <ImportPanel />}
+      {tab === "packages" ? <PackageList /> : <ImportPanel />}
     </Page>
   );
 }

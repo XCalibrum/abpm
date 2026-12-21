@@ -24,6 +24,7 @@ import { CredentialFormPage, CredentialsPage } from "@/modules/services/Credenti
 import { McpCatalogPage } from "@/modules/services/McpCatalogPage";
 import { McpImportPage } from "@/modules/services/McpImportPage";
 import { McpPackagePage } from "@/modules/services/McpPackagePage";
+import { PortalCatalogPage } from "@/modules/services/McpPortalPage";
 import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
 import { PackageBuilderPage } from "@/modules/sharing/PackageBuilderPage";
 import { PackageEditPage } from "@/modules/sharing/PackageEditPage";
@@ -150,6 +151,7 @@ export function App() {
           <Route path="config/credentials" element={<CredentialsPage />} />
           <Route path="config/credentials/:credentialId" element={<CredentialFormPage />} />
           <Route path="config/sharing" element={<SharingPage />} />
+          <Route path="config/sharing/catalog" element={<PortalCatalogPage />} />
           <Route path="config/sharing/new" element={<PackageBuilderPage />} />
           <Route path="config/sharing/:packageId/edit" element={<PackageEditPage />} />
           <Route path="config/sharing/:packageId" element={<PackagePage />} />

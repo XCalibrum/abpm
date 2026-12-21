@@ -248,3 +248,27 @@ async def test_agent_used_by_page_chat_is_reported_as_in_use(client, container):
     assert (await client.post("/api/pages", json=page)).status_code == 201
     async with container.db.sessionmaker() as s:
         assert await users_of(s, "agent", agent) == ["strona „Pomoc”"]
+
+
+async def test_agent_saves_record_trigger(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    oid = json.loads(text)["id"]
+    await _call(client, h, "builder_publish_object", id=oid)
+    spec = {
+        "label": "Powitanie",
+        "event": "both",
+        "process_id": "nie-ma",
+        "params": [{"key": "klient", "source": "record"}],
+    }
+    err, text = await _call(client, h, "builder_save_record_trigger", id=oid, spec=spec)
+    assert err and "Proces nie istnieje" in text
+    err, text = await _call(
+        client, h, "builder_save_record_trigger", id=oid, spec={**spec, "enabled": False}
+    )
+    assert not err, text
+    saved = json.loads(text)
+    assert saved["link"] == f"/config/objects/{oid}/record-triggers/{saved['id']}"
+    assert saved["enabled"] is False and saved["problems"]
+    err, text = await _call(client, h, "builder_list_record_triggers", id=oid)
+    assert not err and [t["label"] for t in json.loads(text)["items"]] == ["Powitanie"]

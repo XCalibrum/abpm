@@ -173,6 +173,12 @@
       "date": "2026-12-20",
       "pl": "Klaster sprawdzony na PostgreSQL i w Dockerze: lider kończy porzucone uruchomienia agentów, nginx widzi nowe repliki, do 100 równoległych agentów",
       "en": "Cluster tested on PostgreSQL and Docker: the leader ends abandoned agent runs, nginx sees new replicas, up to 100 parallel agents"
+    },
+    {
+      "commits": 330,
+      "date": "2026-12-21",
+      "pl": "Wyzwalacze rekordów: proces startuje sam po utworzeniu albo zmianie rekordu",
+      "en": "Record triggers: a process starts on its own after a record is created or changed"
     }
   ]
 }

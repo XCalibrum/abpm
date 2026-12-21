@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +27,28 @@ from modules.objects.spec import MAX_RECORDS, ObjectField
 Op = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
 MAX_SCAN = MAX_RECORDS
 MAX_EXPORT = 10_000
+
+
+@dataclass(frozen=True)
+class RecordChange:
+    """Utworzenie albo zmiana rekordu (dla wyzwalaczy rekordów). ``changed``: klucze pól o innej wartości niż
+    przed zapisem, ``run_id``: przebieg procesu, który zapisał rekord."""
+
+    object_id: str
+    record_id: str
+    kind: Literal["create", "update"]
+    changed: frozenset[str]
+    run_id: str | None
+    actor_id: str
+
+
+#: wołane w tej samej sesji po każdym utworzeniu i zmianie rekordu (np. wyzwalacze rekordów A34, wpięte w ``wiring``)
+CHANGE_HOOKS: list[Callable[[AsyncSession, RecordChange], Awaitable[None]]] = []
+
+
+async def _notify(s: AsyncSession, change: RecordChange) -> None:
+    for hook in CHANGE_HOOKS:
+        await hook(s, change)
 
 
 class Filter(BaseModel):
@@ -445,6 +469,7 @@ async def create_record(
     await _persist(s, obj, rec, clean)
     await indexing.index_record(s, obj, rec)
     _audit(s, created_by, "object_record.create", rec, run_id)
+    await _notify(s, RecordChange(obj.id, rec.id, "create", frozenset(clean), run_id, created_by))
     return rec
 
 
@@ -458,6 +483,7 @@ async def update_record(
     run_id: str | None = None,
 ) -> ObjectRecord:
     rec = await get_record(s, obj, record_id)
+    before = dict(rec.data or {})
     clean = _validated(obj, data, rec.data)
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
@@ -466,6 +492,9 @@ async def update_record(
     await _persist(s, obj, rec, clean)
     await indexing.index_record(s, obj, rec)
     _audit(s, actor_id, "object_record.update", rec, run_id)
+    changed = frozenset(k for k in {*before, *clean} if before.get(k) != clean.get(k))
+    if changed:
+        await _notify(s, RecordChange(obj.id, rec.id, "update", changed, run_id, actor_id))
     return rec
 
 

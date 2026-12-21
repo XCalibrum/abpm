@@ -7,7 +7,7 @@
   "provides": [
     "`ObjectSpec`/`ObjectField`, `create`, `update`, `get`, `search`, `delete`, `to_dict`, `to_spec`, `summary`, `ids_by_key` (ApiName obecny i dawne → id), `layout_sections`, `layout_keys`, `RecordLayout` (nazwane układy rekordu)",
     "encje `ObjectDef` (Owned), `ObjectDefVersion`",
-    "rekordy: `records.create_record|update_record|upsert_record|delete_record|query_records|export_csv`, encja `ObjectRecord`, `Filter`",
+    "rekordy: `records.create_record|update_record|upsert_record|delete_record|query_records|export_csv`, `records.CHANGE_HOOKS` (`RecordChange` po utworzeniu i zmianie), encja `ObjectRecord`, `Filter`",
     "API: GET/POST /api/objects/{id}/records, GET/PUT/DELETE …/records/{rid}, GET …/records.csv",
     "widoki list: `views.save_view|delete_view|list_views`, `ListViewSpec`, API GET/POST /api/objects/{id}/views, PUT/DELETE …/views/{vid}, `?view=` w records i records.csv",
     "listy powiązane: `related.save_list|delete_list|list_lists|candidates|describe`, `RelatedListSpec`, API GET/POST /api/objects/{id}/related-lists, PUT/DELETE …/related-lists/{lid}, GET …/related-candidates",

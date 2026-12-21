@@ -28,6 +28,8 @@ OBJECT_TOOLS = (
     "builder_save_related_list",
     "builder_list_quick_actions",
     "builder_save_quick_action",
+    "builder_list_record_triggers",
+    "builder_save_record_trigger",
 )
 PERMISSION = identity.Permission.OBJECT_MANAGE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -303,6 +305,38 @@ def object_tools(
             saved = await quick_actions.describe(s, actor, obj, item)
             return {**saved, "link": f"{link_for('object', obj.id)}/quick-actions/{item.id}"}
 
+    async def list_record_triggers(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            obj = await objects.get(s, object_id)
+            rows = await quick_actions.record_triggers.list_triggers(s, object_id)
+            return {
+                "items": [
+                    await quick_actions.record_triggers.describe(s, actor, obj, t) for t in rows
+                ]
+            }
+
+    async def save_record_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        spec = parse(quick_actions.RecordTriggerSpec, args.get("spec"), "wyzwalacz rekordu")
+        trigger_id = args.get("trigger_id")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            obj = await objects.get(s, object_id)
+            try:
+                item = await quick_actions.record_triggers.save(
+                    s, actor, obj, spec, str(trigger_id) if trigger_id else None
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.record_trigger_save", "object", obj.id)
+            await s.commit()
+            saved = await quick_actions.record_triggers.describe(s, actor, obj, item)
+            return {**saved, "link": f"{link_for('object', obj.id)}/record-triggers/{item.id}"}
+
     page = {
         "type": "object",
         "properties": {
@@ -490,6 +524,43 @@ def object_tools(
                     "required": ["id", "spec"],
                 },
                 handler=save_quick_action,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_list_record_triggers",
+                description=(
+                    "Wyzwalacze rekordów obiektu (proces startuje sam po utworzeniu albo zmianie rekordu) z "
+                    "uwagami (problems) i ostatnim uruchomieniem (last_run: status started, failed albo loop, "
+                    "run_id przebiegu)."
+                ),
+                input_schema=_ID,
+                handler=list_record_triggers,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_save_record_trigger",
+                description=(
+                    "Dodaje wyzwalacz rekordu obiektu albo zmienia istniejący (podaj trigger_id, spec zawsze w "
+                    "całości). spec: label, description, enabled (false wyłącza), event (create: po utworzeniu "
+                    "rekordu, update: po zmianie, both), process_id (opublikowany proces z parametrem typu "
+                    "record tego obiektu), params jak w builder_save_quick_action, w tym obowiązkowo "
+                    "{key: <parametr rekordu>, source: record}, condition: drzewo filtra na polach rekordu po "
+                    "zapisie (puste = każdy rekord), fields: klucze pól, których zmiana uruchamia proces przy "
+                    "update (puste = każda zmiana). Proces startuje w tle po zapisie rekordu z formularza, "
+                    "strony, API i procesu, w imieniu osoby zapisującej wyzwalacz. Łańcuch wyzwalaczy kończy "
+                    "się na głębokości "
+                    + str(quick_actions.record_triggers.MAX_DEPTH)
+                    + ". Działa od razu."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "description": "id obiektu"},
+                        "trigger_id": {"type": "string"},
+                        "spec": {"type": "object"},
+                    },
+                    "required": ["id", "spec"],
+                },
+                handler=save_record_trigger,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_create_object",

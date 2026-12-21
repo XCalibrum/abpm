@@ -17,7 +17,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFa
 from modules import audit, forms, objects, processes
 from modules.identity import Principal
 from modules.quick_actions.models import QuickAction
-from modules.quick_actions.spec import MAX_ACTIONS, QuickActionSpec
+from modules.quick_actions.spec import MAX_ACTIONS, Param, QuickActionSpec
 
 #: rodzaje startu, które da się wywołać z rekordu (jak „Uruchom proces” przy rekordzie)
 STARTABLE = ("manual", "form", "event", "object")
@@ -77,6 +77,18 @@ def problems(
     obj: objects.ObjectDef, spec: QuickActionSpec, info: dict[str, Any] | None
 ) -> list[Issue]:
     """Co nie pozwala uruchomić akcji (pusta lista: akcja gotowa)."""
+    return check(obj, spec.params, spec.visibility, info, "Reguła widoczności", "visibility")
+
+
+def check(
+    obj: objects.ObjectDef,
+    params: list[Param],
+    rule: filter_expr.FilterGroup,
+    info: dict[str, Any] | None,
+    rule_name: str,
+    rule_path: str,
+) -> list[Issue]:
+    """Proces i dane wejściowe z rekordu (wspólne dla szybkiej akcji i wyzwalacza rekordu)."""
     if info is None:
         return [
             Issue(
@@ -113,7 +125,7 @@ def problems(
     inputs = {i["key"]: i for i in info["inputs"]}
     fields = {f["key"]: f for f in object_fields(obj)}
     seen: set[str] = set()
-    for n, p in enumerate(spec.params):
+    for n, p in enumerate(params):
         path = f"params.{n}"
         target = inputs.get(p.key)
         if target is None:
@@ -187,13 +199,13 @@ def problems(
                     "params",
                 )
             )
-    for c in filter_expr.conditions(spec.visibility):
+    for c in filter_expr.conditions(rule):
         if c.field not in fields:
             out.append(
                 Issue(
                     "quick_actions.unknown_field",
-                    f"Reguła widoczności używa nieznanego pola „{c.field or '?'}”.",
-                    "visibility",
+                    f"{rule_name} używa nieznanego pola „{c.field or '?'}”.",
+                    rule_path,
                 )
             )
     return out
@@ -331,9 +343,15 @@ def values_for(
     spec: QuickActionSpec, info: dict[str, Any], record_id: str, data: dict[str, Any]
 ) -> dict[str, Any]:
     """Dane wejściowe procesu: pola rekordu, stałe i sam rekord. Puste pole rekordu nie trafia do danych."""
+    return param_values(spec.params, info, record_id, data)
+
+
+def param_values(
+    params: list[Param], info: dict[str, Any], record_id: str, data: dict[str, Any]
+) -> dict[str, Any]:
     inputs = {i["key"]: i for i in info["inputs"]}
     out: dict[str, Any] = {}
-    for p in spec.params:
+    for p in params:
         if p.source == "record":
             value: Any = record_id
         elif p.source == "field":

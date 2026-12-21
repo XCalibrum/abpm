@@ -33,7 +33,8 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { FilterGroup } from "@/modules/design_system";
+import type { FilterGroup, PickerSource } from "@/modules/design_system";
+import type { ObjectField } from "./ObjectsPage";
 
 export const QUICK_ICONS: Record<string, LucideIcon> = {
   zap: Zap,
@@ -114,4 +115,29 @@ export interface ProcessInfo {
   name: string;
   published: boolean;
   inputs: ProcessInput[];
+}
+
+interface ProcessItem {
+  id: string;
+  name: string;
+  folder_id?: string | null;
+}
+export const PROCESS_SOURCE: PickerSource<ProcessItem> = { path: "/processes", folderScope: "processes", toItem: (p) => ({ id: p.id, label: p.name, folder_id: p.folder_id }) };
+
+/** Pola rekordu, które pasują do parametru: dla parametru „Rekord” tylko „Odwołanie” do jego obiektu. */
+export const fieldsFor = (input: ProcessInput, fields: ObjectField[]) => (input.type === "record" ? fields.filter((f) => f.type === "reference" && f.ref_object === input.object_id) : fields.filter((f) => f.type !== "file"));
+
+/** Podpowiedź po wyborze procesu: rekord tego obiektu jako „Ten rekord”, pole o tym samym kluczu albo etykiecie jako pole rekordu. */
+export function guess(inputs: ProcessInput[], fields: ObjectField[], objectId: string): QuickParam[] {
+  const out: QuickParam[] = [];
+  for (const input of inputs) {
+    if (input.type === "record" && input.object_id === objectId) {
+      out.push({ key: input.key, source: "record" });
+      continue;
+    }
+    const label = input.label.trim().toLowerCase();
+    const same = fieldsFor(input, fields).find((f) => f.key === input.key || f.label.trim().toLowerCase() === label);
+    if (same) out.push({ key: input.key, source: "field", field: same.key });
+  }
+  return out;
 }

@@ -1,15 +1,26 @@
 {
   "id": "A34",
   "name": "quick_actions",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "DONE",
   "source": "nowy (todo/quickaction.md)",
   "provides": [
-    "`QuickActionSpec`, `Param`, `ICONS` (definicja akcji), `list_actions`, `get_action`, `save`, `delete`, `describe`, `to_spec`, `problems`, `process_info`, `for_record`, `values_for`",
-    "encja: `QuickAction` (tabela `object_quick_actions`)",
-    "API: GET/POST /api/objects/{id}/quick-actions, PUT/DELETE …/quick-actions/{aid}, PUT …/quick-actions/order, GET …/quick-actions/process/{pid} (object.manage); GET /api/objects/{id}/records/{rid}/quick-actions, POST …/quick-actions/{aid}/run (object.manage + process.run)"
+    "`QuickActionSpec`, `Param`, `ICONS` (definicja akcji), `list_actions`, `get_action`, `save`, `delete`, `describe`, `to_spec`, `problems`, `process_info`, `for_record`, `values_for`; wyzwalacze rekordów: `RecordTriggerSpec`, `RecordTriggers` (`container.record_triggers`, `note_change` w `objects.records.CHANGE_HOOKS`), `record_triggers` (`list_triggers`, `get_trigger`, `save`, `delete_trigger`, `describe`, `problems`, `list_runs`)",
+    "encje: `QuickAction` (tabela `object_quick_actions`), `RecordTrigger`, `RecordTriggerRun` (`object_record_triggers`, `object_record_trigger_runs`)",
+    "API: GET/POST /api/objects/{id}/quick-actions, PUT/DELETE …/quick-actions/{aid}, PUT …/quick-actions/order, GET …/quick-actions/process/{pid} (object.manage); GET /api/objects/{id}/records/{rid}/quick-actions, POST …/quick-actions/{aid}/run (object.manage + process.run); GET/POST /api/objects/{id}/record-triggers, PUT/DELETE …/record-triggers/{tid}, GET …/record-triggers/{tid}/runs (object.manage)"
   ],
-  "requires": ["A03", "A04", "A14", "A20", "A22", "core (db, errors, filter_expr)"],
-  "api_requires": ["A03 (deps: require)", "A15 (container.engine.start)"],
+  "requires": [
+    "A03",
+    "A04",
+    "A14",
+    "A15",
+    "A20",
+    "A22",
+    "core (db, errors, filter_expr)"
+  ],
+  "api_requires": [
+    "A03 (deps: require)",
+    "A15 (container.engine.start)"
+  ],
   "tests": "pytest modules/quick_actions"
 }

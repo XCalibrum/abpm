@@ -76,3 +76,32 @@ class QuickActionSpec(BaseModel):
         default_factory=FilterGroup,
         description="Warunki na polach rekordu, przy których akcja jest widoczna (puste: zawsze).",
     )
+
+
+MAX_TRIGGERS = 20
+TriggerEvent = Literal["create", "update", "both"]
+
+
+class RecordTriggerSpec(BaseModel):
+    """Wyzwalacz rekordu: proces startuje sam po utworzeniu albo zmianie rekordu."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    label: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500, description="Co robi wyzwalacz.")
+    enabled: bool = True
+    event: TriggerEvent = Field(
+        default="create",
+        description="create: po utworzeniu rekordu, update: po zmianie, both: po obu.",
+    )
+    process_id: str = Field(min_length=1, max_length=36)
+    params: list[Param] = Field(default_factory=list, max_length=MAX_PARAMS)
+    condition: FilterGroup = Field(
+        default_factory=FilterGroup,
+        description="Warunki na polach rekordu po zapisie, przy których proces startuje (puste: zawsze).",
+    )
+    fields: list[str] = Field(
+        default_factory=list,
+        max_length=MAX_PARAMS,
+        description="Zmiana rekordu uruchamia proces tylko, gdy zmieniło się któreś z tych pól (puste: każda zmiana).",
+    )

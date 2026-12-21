@@ -26,6 +26,7 @@ from modules.engine import Engine
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
 from modules.human import TaskListener
+from modules.quick_actions import RecordTriggers
 from modules.repair import Repair
 from modules.runtime import RunContext, RunManager, delegation
 from modules.services import ServiceGateway
@@ -44,6 +45,8 @@ class Container:
     engine: Engine
     triggers: Triggers
     repair: Repair
+    #: wyzwalacze rekordów (A34): proces po utworzeniu albo zmianie rekordu, start w tle po zapisie
+    record_triggers: RecordTriggers
     #: „Dane z XBPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
     vectors: objects.VectorIndex
     #: indeks źródeł wiedzy (A27) i narzędzia agenta
@@ -65,6 +68,7 @@ class Container:
     async def close(self) -> None:
         # zdarzenia w tle (zapis do bazy) zatrzymane przed zamknięciem puli połączeń
         await self.triggers.shutdown()
+        await self.record_triggers.drain()
         await self.services.close()
         await self.db.dispose()
 
@@ -147,6 +151,8 @@ def build_container(settings: Settings) -> Container:
         db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
     )
     repair = Repair(db.sessionmaker, engine, runs)
+    record_triggers = RecordTriggers(db.sessionmaker, engine)
+    objects.records.CHANGE_HOOKS[:] = [record_triggers.note_change]  # A34: wyzwalacze rekordów
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
     repair.event_done = triggers.repair_done
@@ -167,6 +173,7 @@ def build_container(settings: Settings) -> Container:
         engine=engine,
         triggers=triggers,
         repair=repair,
+        record_triggers=record_triggers,
         vectors=vectors,
         sources=sources,
         knowledge_tools=knowledge_tools,

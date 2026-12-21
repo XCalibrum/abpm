@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""API szybkich akcji: konfiguracja w obiekcie (``object.manage``), menu i uruchomienie z widoku rekordu."""
+"""API szybkich akcji: konfiguracja w obiekcie (``object.manage``), menu i uruchomienie z widoku rekordu.
+Wyzwalacze rekordów: konfiguracja i ślady uruchomień (``object.manage``)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,8 +16,8 @@ from app.wiring import Container
 from modules import objects
 from modules.identity import Permission, Principal
 from modules.identity.deps import require
-from modules.quick_actions import service
-from modules.quick_actions.spec import MAX_ACTIONS, QuickActionSpec
+from modules.quick_actions import record_triggers, service
+from modules.quick_actions.spec import MAX_ACTIONS, QuickActionSpec, RecordTriggerSpec
 
 router = APIRouter(prefix="/objects", tags=["quick_actions"])
 manage = require(Permission.OBJECT_MANAGE)
@@ -160,3 +161,65 @@ async def run_action(
         records=None if service.uses_record(spec) else [(object_id, record_id)],
     )
     return {"run_id": run.id}
+
+
+@router.get("/{object_id}/record-triggers")
+async def list_triggers(
+    object_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    obj = await objects.get(s, object_id)
+    rows = await record_triggers.list_triggers(s, object_id)
+    return {"items": [await record_triggers.describe(s, p, obj, t) for t in rows]}
+
+
+@router.post("/{object_id}/record-triggers", status_code=201)
+async def create_trigger(
+    object_id: str,
+    body: RecordTriggerSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await objects.get(s, object_id)
+    item = await record_triggers.save(s, p, obj, body)
+    await s.commit()
+    return await record_triggers.describe(s, p, obj, item)
+
+
+@router.put("/{object_id}/record-triggers/{trigger_id}")
+async def update_trigger(
+    object_id: str,
+    trigger_id: str,
+    body: RecordTriggerSpec,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await objects.get(s, object_id)
+    item = await record_triggers.save(s, p, obj, body, trigger_id)
+    await s.commit()
+    return await record_triggers.describe(s, p, obj, item)
+
+
+@router.delete("/{object_id}/record-triggers/{trigger_id}", status_code=204)
+async def delete_trigger(
+    object_id: str,
+    trigger_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    await record_triggers.delete_trigger(s, p, object_id, trigger_id)
+    await s.commit()
+
+
+@router.get("/{object_id}/record-triggers/{trigger_id}/runs")
+async def trigger_runs(
+    object_id: str,
+    trigger_id: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Ostatnie uruchomienia wyzwalacza: rekord, zdarzenie, przebieg albo powód, dla którego nie wystartował."""
+    await record_triggers.get_trigger(s, object_id, trigger_id)
+    items, total = await record_triggers.list_runs(s, trigger_id, limit, offset)
+    return {"items": items, "total": total}

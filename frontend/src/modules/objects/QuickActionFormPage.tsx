@@ -20,43 +20,17 @@ import {
   Switch,
   toFilterTree,
   type FilterGroup,
-  type PickerSource,
 } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { cn } from "@/shared/cn";
 import { useFilterValues } from "./filterValues";
 import type { ObjectField } from "./ObjectsPage";
-import { QUICK_ICONS, type ParamSource, type ProcessInfo, type ProcessInput, type QuickAction, type QuickParam } from "./quickActions";
+import { fieldsFor, guess, PROCESS_SOURCE, QUICK_ICONS, type ParamSource, type ProcessInfo, type ProcessInput, type QuickAction, type QuickParam } from "./quickActions";
 
 const BASE = "/config/objects";
 
-interface ProcessItem {
-  id: string;
-  name: string;
-  folder_id?: string | null;
-}
-const PROCESS_SOURCE: PickerSource<ProcessItem> = { path: "/processes", folderScope: "processes", toItem: (p) => ({ id: p.id, label: p.name, folder_id: p.folder_id }) };
-
 type Source = ParamSource | "none";
-
-/** Pola rekordu, które pasują do parametru: dla parametru „Rekord” tylko „Odwołanie” do jego obiektu. */
-const fieldsFor = (input: ProcessInput, fields: ObjectField[]) => (input.type === "record" ? fields.filter((f) => f.type === "reference" && f.ref_object === input.object_id) : fields.filter((f) => f.type !== "file"));
-
-/** Podpowiedź po wyborze procesu: rekord tego obiektu jako „Ten rekord”, pole o tym samym kluczu albo etykiecie jako pole rekordu. */
-function guess(inputs: ProcessInput[], fields: ObjectField[], objectId: string): QuickParam[] {
-  const out: QuickParam[] = [];
-  for (const input of inputs) {
-    if (input.type === "record" && input.object_id === objectId) {
-      out.push({ key: input.key, source: "record" });
-      continue;
-    }
-    const label = input.label.trim().toLowerCase();
-    const same = fieldsFor(input, fields).find((f) => f.key === input.key || f.label.trim().toLowerCase() === label);
-    if (same) out.push({ key: input.key, source: "field", field: same.key });
-  }
-  return out;
-}
 
 function ConstantValue({ input, value, onChange }: { input: ProcessInput; value: unknown; onChange: (v: unknown) => void }) {
   const t = useT();
@@ -68,7 +42,7 @@ function ConstantValue({ input, value, onChange }: { input: ProcessInput; value:
   return <InputField label={label} type={type} value={value === undefined || value === null ? "" : String(value)} onChange={(v) => onChange(type === "number" && v !== "" ? Number(v) : v)} />;
 }
 
-function ParamRow({ input, objectId, fields, param, onChange }: { input: ProcessInput; objectId: string; fields: ObjectField[]; param: QuickParam | undefined; onChange: (p: QuickParam | null) => void }) {
+export function ParamRow({ input, objectId, fields, param, onChange }: { input: ProcessInput; objectId: string; fields: ObjectField[]; param: QuickParam | undefined; onChange: (p: QuickParam | null) => void }) {
   const t = useT();
   const source: Source = param?.source ?? "none";
   const options: { value: Source; label: string }[] = [{ value: "none", label: t(input.required ? "quick.param.none_required" : "quick.param.none") }];

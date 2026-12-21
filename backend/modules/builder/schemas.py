@@ -167,6 +167,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'powitalny", icon: "mail", process_id: "<id>", params: [{key: "klient", source: "record"}, {key: '
         '"firma", source: "field", field: "nazwa_firmy"}, {key: "kanal", source: "value", value: "e-mail"}], '
         'visibility: {op: "and", items: [{field: "status", op: "eq", value: "nowy"}]}}.',
+        "wyzwalacze_rekordow": "Wyzwalacze rekordów (proces startuje sam po utworzeniu albo zmianie rekordu) zapisuje "
+        'builder_save_record_trigger, np. spec {label: "Powitanie nowego", event: "create", enabled: true, '
+        'process_id: "<id>", params: [{key: "klient", source: "record"}], condition: {op: "and", items: '
+        '[{field: "status", op: "eq", value: "nowy"}]}, fields: []}. Przy event "update" pole fields zawęża '
+        "start do zmiany wskazanych pól.",
     },
     "page": {
         "name": "Raport klientów",

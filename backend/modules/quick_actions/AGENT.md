@@ -25,6 +25,21 @@ Router woła `container.engine.start` (A15).
    „Szybka akcja: etykieta”. Bez parametru „Ten rekord” rekord jest dołączony do przebiegu (`records`).
 5. Usunięcie obiektu usuwa jego akcje (klucz obcy). Usunięty proces zostawia akcję z uwagą.
 
+## (c2) Wyzwalacze rekordów (`record_triggers.py`)
+1. `RecordTrigger`: nazwa, opis, `enabled`, `event` (`create`, `update`, `both`), proces z `params` jak w akcji
+   (wymagany parametr `source=record`, proces dostaje zapisany rekord), `condition` (filtr na polach po zapisie),
+   `fields` (zmiana uruchamia proces tylko, gdy zmieniło się któreś z pól). Proces startuje w imieniu `owner_id`
+   (kto ostatnio zapisał wyzwalacz, `engine.system_actor`). Włączony zapisuje się tylko bez uwag (422).
+2. `objects.records.create_record|update_record` wołają `CHANGE_HOOKS` (wpięte w `wiring`) w sesji zapisu z
+   `RecordChange` (zmienione pola, `run_id`). Zmiana bez różnicy w danych nic nie wywołuje. `note_change` dopisuje
+   pasujące wyzwalacze do `session.info`, a `after_commit` startuje je w tle (`asyncio` task, osobna sesja),
+   `after_rollback` je porzuca. Dotyczy każdej drogi zapisu: ekran rekordu, formularz strony, API zewnętrzne,
+   kroki procesu, Budowniczy, import.
+3. Pętla: ślad `RecordTriggerRun.depth`. Zapis rekordu przez przebieg z wyzwalacza (albo jego podproces, po
+   `state.parent`) daje głębokość +1, powyżej `MAX_DEPTH = 3` proces nie startuje (status `loop`).
+4. Ślad: `started` (z `run_id`), `failed` (uwagi albo błąd startu), `loop`. Zostaje 100 ostatnich na wyzwalacz,
+   audyt `object.record_trigger_run`, przebieg ma źródło `record_trigger` z nazwą wyzwalacza.
+
 ## (d) Granice
 - Nie zapisuje rekordów i nie zna kroków procesu. Uprawnienia: konfiguracja `object.manage`, uruchomienie
   dodatkowo `process.run` (bez niego menu jest puste).

@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
 import { QuickActionsCard } from "./QuickActionsCard";
+import { RecordTriggersCard } from "./RecordTriggersCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
 import { fromForm, toForm } from "./builder";
 import type { ObjectSection, RecordLayout } from "./layout";
@@ -221,6 +222,7 @@ export function ObjectFormPage() {
               {dialogs}
               {editing && <RecordLayoutsCard layouts={layouts} fields={allFields(form).filter((f) => f.saved && f.type !== "image").map((f) => ({ key: f.key, label: f.label, type: f.type }))} onChange={setLayouts} />}
               {editing && <QuickActionsCard objectId={objectId} />}
+              {editing && <RecordTriggersCard objectId={objectId} />}
             </>
           )
         }

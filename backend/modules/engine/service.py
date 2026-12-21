@@ -288,9 +288,20 @@ def system_actor(user_id: str) -> Principal:
     )
 
 
-#: ``app``: aplikacja zewnętrzna (``external_api``), etykieta = nazwa aplikacji
+#: ``app``: aplikacja zewnętrzna (``external_api``), etykieta = nazwa aplikacji,
+#: ``record_trigger``: wyzwalacz rekordu (A34), etykieta = nazwa wyzwalacza
 SOURCE_KINDS = frozenset(
-    {"manual", "chat", "event", "schedule", "web_form", "subprocess", "error", "app"}
+    {
+        "manual",
+        "chat",
+        "event",
+        "schedule",
+        "web_form",
+        "subprocess",
+        "error",
+        "app",
+        "record_trigger",
+    }
 )
 
 

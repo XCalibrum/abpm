@@ -5,6 +5,7 @@
 - Podwidok „Dostępny w aplikacjach” (`/processes/:id/channels`, ikona w nagłówku edytora): pulpit, poczta, Salesforce, parametr na tekst, mapowanie poczty, wynik od razu.
 - Podwidok „Dostępny w aplikacjach” respektuje globalne przełączniki integracji (Ustawienia, Integracje): wyłączony kanał nie jest wybierany, ikona w nagłówku znika, gdy wyłączone są wszystkie trzy.
 - Etykiety i komunikaty: koncept „Pool” zastąpiony w interfejsie „Agent” (nazwy torów, menu „＋”, ustawienia AI, komunikaty walidacji, pusty stan). Ścieżka systemowa i ścieżka błędu zachowują nazwy. Model danych, API i zapisany JSON bez zmian.
+- Podwidok „Nowy agent”: nazwa poola pochodzi z wybranego agenta (pole „Nazwa agenta” usunięte), selector agenta ma etykietę „Wybrany agent”, opis agenta w podpowiedzi po najechaniu (opcje listy wyboru oraz nagłówek poola na kanwie — `description` w `PoolOut`).
 
 ## 0.46.0 — 2026-12-16
 - Bloczek startowy: rodzaj „Z formularza” z odnośnikiem do nowej usługi wyzwalającej „Formularz”.

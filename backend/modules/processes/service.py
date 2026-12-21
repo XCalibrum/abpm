@@ -695,13 +695,15 @@ def _pool_out(spec: ProcessSpec, known: dict[str, agents.Agent]) -> list[dict[st
     out = []
     for p in spec.pools:
         agent = known.get(p.agent_id) if p.agent_id else None
-        avatar = agents.AgentSpec.model_validate(agent.spec).avatar.model_dump() if agent else None
+        agent_spec = agents.AgentSpec.model_validate(agent.spec) if agent else None
+        avatar = agent_spec.avatar.model_dump() if agent_spec else None
         out.append(
             {
                 "id": p.id,
                 "name": p.name or (agent.name if agent else ""),
                 "agent_id": p.agent_id,
                 "agent_name": agent.name if agent else None,
+                "description": agent_spec.description if agent_spec else "",
                 "avatar": avatar,
                 "system": p.system,
                 "error": p.error,

@@ -7,6 +7,8 @@ export interface Choice {
   value: string;
   label: string;
   detail?: ReactNode;
+  /** podpowiedź po najechaniu (np. opis agenta) */
+  title?: string;
 }
 
 /** Pionowa lista jednokrotnego wyboru (np. istniejące poświadczenie) — `radiogroup`, strzałki. */
@@ -42,6 +44,7 @@ export function ChoiceList({ label, value, choices, onChange }: { label: string;
             tabIndex={i === current ? 0 : -1}
             onClick={() => onChange(c.value)}
             onKeyDown={(e) => onKey(e, i)}
+            title={c.title}
             className={cn("flex w-full items-center gap-3 px-3 py-2 text-left text-sm", selected ? "bg-accent/10" : "hover:bg-raised")}
           >
             <span aria-hidden className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full border", selected ? "border-accent bg-accent text-surface" : "border-field")}>

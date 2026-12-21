@@ -2,6 +2,7 @@
 
 ## Niewydane
 - Komunikaty widoczne dla użytkownika walidatorów i serwisu (`pool_missing`, `system_pool`, `system_pools`, `agent_missing`): koncept „Pool” zastąpiony „Agent”. Model danych, pola API i zapisany JSON bez zmian.
+- Polla w odpowiedzi procesu (`pools`) mają `description` agenta toru (puste, gdy agenta nie ma); używane jako podpowiedź po najechaniu na pool na kanwie.
 
 ## 0.34.0 — 2026-12-18
 - Nowe kroki `loop_end` tylko zamykają pętlę i nie konfigurują liczenia zgodnych przejść. Istniejące procesy z `loop_check` zachowują dotychczasowe wykonanie.

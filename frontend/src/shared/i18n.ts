@@ -2672,7 +2672,7 @@ const PL: Record<string, string> = {
   "process.pool.folded_notice": "Zwinięto agenta {name}.",
   "process.pool.unfolded_notice": "Rozwinięto agenta {name}.",
   "process.pool.others_notice": "Zwinięto pozostałych agentów, widać {name}.",
-  "process.pool.name": "Nazwa agenta",
+  "process.pool.selected_agent": "Wybrany agent",
   "process.pool.pick_agent": "Wybierz agenta.",
   "process.pool.delete": "Usuń agenta",
   "process.pool.delete_title": "Usunąć agenta?",

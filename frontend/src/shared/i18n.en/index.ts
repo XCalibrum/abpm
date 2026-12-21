@@ -2616,7 +2616,7 @@ export const EN: Record<string, string> = {
   "process.pool.folded_notice": "Collapsed agent {name}.",
   "process.pool.unfolded_notice": "Expanded agent {name}.",
   "process.pool.others_notice": "Collapsed the other agents, {name} is visible.",
-  "process.pool.name": "Agent name",
+  "process.pool.selected_agent": "Selected agent",
   "process.pool.pick_agent": "Pick the agent.",
   "process.pool.delete": "Delete agent",
   "process.pool.delete_title": "Delete agent?",

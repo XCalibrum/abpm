@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
-import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, InputField, Switch } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, Switch } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { newId, removePool, tidySystemPool, type Pool, type ProcessDetail } from "./processApi";
@@ -19,7 +19,8 @@ function PoolForm({ process, poolId, agents, save, saveErrors }: { process: Proc
   const taken = new Set(spec.pools.filter((p) => p.id !== poolId && p.agent_id).map((p) => p.agent_id));
   agents = agents.filter((a) => !taken.has(a.id));
   const [agentId, setAgentId] = useState<string | null>(existing?.agent_id ?? null);
-  const [name, setName] = useState(existing?.name ?? "");
+  // nazwa poola pochodzi z agenta; istniejący zapis zachowuje wcześniejszą (ręczną) nazwę
+  const name = existing?.name ?? "";
   const [error, setError] = useState(!!existing?.error);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -44,7 +45,6 @@ function PoolForm({ process, poolId, agents, save, saveErrors }: { process: Proc
     setDeleting(false);
   };
 
-  const agentName = agents.find((a) => a.id === agentId)?.name;
   return (
     <FormPage
       title={existing ? process.pools.find((p) => p.id === poolId)?.name || t("process.pool.agent") : t("process.pool.new")}
@@ -72,9 +72,11 @@ function PoolForm({ process, poolId, agents, save, saveErrors }: { process: Proc
             </Link>
           </p>
         ) : (
-          <ChoiceField label={t("process.pool.agent")} value={agentId} onChange={setAgentId} choices={agents.map((a) => ({ value: a.id, label: a.name, detail: a.role }))} />
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-muted">{t("process.pool.selected_agent")}</span>
+            <ChoiceField label={t("process.pool.selected_agent")} value={agentId} onChange={setAgentId} choices={agents.map((a) => ({ value: a.id, label: a.name, detail: a.role, title: a.description }))} />
+          </div>
       )}
-      <InputField className="max-w-md" label={t("process.pool.name")} value={name} onChange={setName} placeholder={agentName} />
       <div>
         <Switch checked={error} onChange={setError} label={t("process.pool.error")} />
         <p className="pl-11 text-xs text-muted">{t("process.pool.error_hint")}</p>

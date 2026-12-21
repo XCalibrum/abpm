@@ -193,6 +193,8 @@ export interface PoolOut {
   system?: boolean;
   error?: boolean;
   agent_name: string | null;
+  /** opis agenta toru (pusty, gdy agenta nie ma) — podpowiedź po najechaniu na pool na kanwie */
+  description?: string;
   avatar: { color: AvatarColor; variant: number } | null;
   missing: boolean;
 }

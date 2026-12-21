@@ -124,6 +124,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       <div
         role="group"
         aria-label={[t("process.pool.aria", { name, n: count }), t("process.pool.folded")].join(" · ")}
+        title={pool.description || undefined}
         className={cn("flex h-full w-full flex-col items-center gap-2 rounded-2xl border border-dashed py-2", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
         style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}1f` } : undefined}
       >
@@ -144,6 +145,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
     <div
       role="group"
       aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
+      title={pool.description || undefined}
       className={cn(
         "relative h-full w-full rounded-2xl border border-dashed",
         others && "rounded-tr-none",

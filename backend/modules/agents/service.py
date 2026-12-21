@@ -461,6 +461,7 @@ def summary(
         "id": agent.id,
         "name": spec.name,
         "role": spec.role,
+        "description": spec.description,
         "avatar": spec.avatar.model_dump(),
         "model": spec.model,
         "runtime": spec.runtime,

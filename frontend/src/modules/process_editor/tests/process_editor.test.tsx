@@ -37,8 +37,8 @@ const SPEC: ProcessSpec = {
   start: "s1",
 };
 const POOLS: PoolOut[] = [
-  { id: "p1", name: "Analityk", agent_id: "a1", agent_name: "Analityk", avatar: { color: "teal", variant: 0 }, missing: false },
-  { id: "p2", name: "Wdrożenia", agent_id: "a2", agent_name: "Developer", avatar: { color: "violet", variant: 0 }, missing: false },
+  { id: "p1", name: "Analityk", agent_id: "a1", agent_name: "Analityk", description: "Zbiera wymagania i opisuje je dla zespołu.", avatar: { color: "teal", variant: 0 }, missing: false },
+  { id: "p2", name: "Wdrożenia", agent_id: "a2", agent_name: "Developer", description: "Pisze kod i poprawki według wymagań.", avatar: { color: "violet", variant: 0 }, missing: false },
 ];
 const ISSUE = { code: "processes.no_instructions", message: "Napisz, co ma zrobić agent w kroku „Analiza”.", path: "steps.0.instructions", params: { step: "s1" } };
 const PROCESS: ProcessDetail = {
@@ -57,9 +57,9 @@ const PROCESS: ProcessDetail = {
   issues: [ISSUE],
 };
 const AGENTS = [
-  { id: "a1", name: "Analityk", role: "Analityk biznesowy", avatar: { color: "teal", variant: 0 } },
-  { id: "a2", name: "Developer", role: "Senior", avatar: { color: "blue", variant: 0 } },
-  { id: "a3", name: "Tester", role: "QA", avatar: { color: "teal", variant: 1 } },
+  { id: "a1", name: "Analityk", role: "Analityk biznesowy", description: "Zbiera wymagania i opisuje je dla zespołu.", avatar: { color: "teal", variant: 0 } },
+  { id: "a2", name: "Developer", role: "Senior", description: "Pisze kod i poprawki według wymagań.", avatar: { color: "blue", variant: 0 } },
+  { id: "a3", name: "Tester", role: "QA", description: "Sprawdza jakość przed wdrożeniem.", avatar: { color: "teal", variant: 1 } },
 ];
 
 const AGENT_A1 = {
@@ -157,7 +157,7 @@ describe("Procesy", () => {
     api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
-    expect(await screen.findByRole("group", { name: "Agent Analityk, kroków: 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Agent Analityk, kroków: 1" })).toHaveAttribute("title", "Zbiera wymagania i opisuje je dla zespołu.");
     expect(screen.getByRole("group", { name: "Agent Wdrożenia, kroków: 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zadanie · Analiza · 1 do uzupełnienia" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start: Z rozmowy" })).toBeInTheDocument();
@@ -264,10 +264,14 @@ describe("Procesy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
     await user.click(await screen.findByRole("link", { name: "Nowy agent" }));
+    expect(screen.getByText("Wybrany agent")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nazwa agenta")).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Zapisz" }));
     expect(await screen.findByText("Wybierz agenta.")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Developer/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /Tester/ }));
+    const tester = screen.getByRole("radio", { name: /Tester/ });
+    expect(tester).toHaveAttribute("title", "Sprawdza jakość przed wdrożeniem.");
+    await user.click(tester);
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).pools.at(-1)).toEqual({ id: "p3", agent_id: "a3", name: "", error: false });

@@ -49,6 +49,7 @@ def _agent(**extra):
     body = {
         "name": "Analityk",
         "role": "Analityk biznesowy",
+        "description": "Opis agenta",
         "avatar": {"color": "teal", "variant": 2},
     }
     return {**body, **extra}
@@ -92,8 +93,8 @@ async def test_phase1_exit_service_tools_visible_and_agent_uses_them(client):
         }
     ]
     listing = (await client.get("/api/agents")).json()["items"]
-    assert [(a["name"], a["role"], a["avatar"]["color"]) for a in listing] == [
-        ("Analityk", "Analityk biznesowy", "teal")
+    assert [(a["name"], a["role"], a["description"], a["avatar"]["color"]) for a in listing] == [
+        ("Analityk", "Analityk biznesowy", "Opis agenta", "teal")
     ]
 
 

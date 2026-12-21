@@ -30,7 +30,9 @@ def test_legacy_loop_check_is_preserved_when_loading_process() -> None:
 
 
 async def _agent(client, name: str) -> str:
-    r = await client.post("/api/agents", json={"name": name, "role": name})
+    r = await client.post(
+        "/api/agents", json={"name": name, "role": name, "description": f"Opis: {name}"}
+    )
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -105,7 +107,11 @@ async def test_process_with_three_agents_review_and_human_options_is_ready(clien
     assert proc["issues"] == [] and proc["ready"] and proc["version"] == 0
     assert proc["step_count"] == 4
     pools = {p["id"]: p for p in proc["pools"]}
-    assert pools["ba"]["name"] == "Analityk" and pools["ba"]["avatar"]["color"]
+    assert (
+        pools["ba"]["name"] == "Analityk"
+        and pools["ba"]["description"] == "Opis: Analityk"
+        and pools["ba"]["avatar"]["color"]
+    )
     assert pools["dev"]["name"] == "Zespół dev" and "kind" not in pools["dev"]
     steps = {s["id"]: s for s in proc["spec"]["steps"]}
     assert (steps["analyze"]["ask_human"], steps["analyze"]["approval"]) == (True, False)

@@ -133,6 +133,8 @@ export interface AgentSummary extends AuditInfo {
   composite: boolean;
   name: string;
   role: string;
+  /** opis agenta — podpowiedź po najechaniu na wybór agenta (np. w edytorze procesu) */
+  description?: string;
   avatar: { color: AvatarColor; variant: number };
   model: string | null;
   /** wykonawca agenta (od niego zależy wygląd ośmiornicy) */

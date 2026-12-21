@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import OutboundDenied, OutboundPolicy
 from modules import audit
 from modules.identity import Principal
@@ -341,7 +341,7 @@ def _builtin_doc(name: str, provider: str, group: str, kind: str) -> dict[str, A
     description += (
         " Serwer MCP jest gotowy do wypróbowania. Instalacja udaje się, gdy wykrycie narzędzi zadziała."
         if transport
-        else " Pakiet jest w katalogu, ale transport MCP nie został jeszcze zweryfikowany, więc instalacja jest zablokowana."
+        else " Podaj adres serwera MCP i token. Instalacja udaje się, gdy wykrycie narzędzi zadziała."
     )
     return {
         "slug": slug,
@@ -527,15 +527,28 @@ async def install(
     env: dict[str, str] | None = None,
     credential_id: str | None = None,
     confirm_commands: bool = False,
+    url: str | None = None,
 ) -> dict[str, Any]:
-    """Tworzy serwer MCP z pakietu i wykrywa narzędzia. Przy błędzie wykrycia nic nie zostaje zapisane."""
+    """Tworzy serwer MCP z pakietu i wykrywa narzędzia. Przy błędzie wykrycia nic nie zostaje zapisane.
+
+    Pakiet bez zweryfikowanego transportu (``catalog``) instaluje się z adresem serwera podanym przez
+    użytkownika (HTTP z tokenem z sejfu). O powodzeniu decyduje wykrycie narzędzi (``tools/list``).
+    """
     doc = await get_doc(s, slug)
     transport = doc.get("transport")
-    if doc["readiness"] != "ready" or not transport:
-        raise Conflict(
-            "mcp.package_not_ready",
-            "Ten pakiet nie ma jeszcze zweryfikowanego transportu MCP, więc nie można go zainstalować.",
-        )
+    if not transport:
+        address = (url or "").strip()
+        if not address:
+            raise ValidationFailed(
+                "Podaj adres serwera MCP tej aplikacji.",
+                [Issue("mcp.url", "Podaj adres serwera MCP.", "url")],
+            )
+        if not re.match(r"^https?://[^\s]+$", address):
+            raise ValidationFailed(
+                "Adres serwera MCP jest nieprawidłowy.",
+                [Issue("mcp.url", "Adres musi zaczynać się od http:// lub https://.", "url")],
+            )
+        transport = {"kind": "http", "command": None, "args": [], "url": address, "env": []}
     env = {k: v for k, v in (env or {}).items() if v}
     known = {e["name"]: e for e in transport["env"]}
     issues = [

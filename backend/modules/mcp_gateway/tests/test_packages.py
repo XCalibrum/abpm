@@ -66,10 +66,10 @@ async def add(client, *docs):
     return r.json()
 
 
-async def test_catalog_has_100_unique_packages_with_guides_icons_and_sources(client):
+async def test_catalog_has_50_unique_packages_with_guides_icons_and_sources(client):
     docs = packages.builtin_docs()
-    assert len(docs) == 100 == len(package_data.APPS)
-    assert len({d["slug"] for d in docs}) == 100
+    assert len(docs) == 50 == len(package_data.APPS)
+    assert len({d["slug"] for d in docs}) == 50
     for d in docs:
         packages.parse_doc(d)  # każdy dokument przechodzi własną walidację
         assert d["icon"]["kind"] == "monogram" and d["icon"]["color"]
@@ -79,20 +79,35 @@ async def test_catalog_has_100_unique_packages_with_guides_icons_and_sources(cli
         text = json.dumps(d, ensure_ascii=False)
         assert "—" not in text and "; " not in text
     body = (await client.get("/api/mcp/packages?limit=100")).json()
-    assert body["total"] == 100 and len(body["items"]) == 100
+    assert body["total"] == 50 and len(body["items"]) == 50
 
 
-async def test_ready_packages_have_transport_and_catalog_ones_are_blocked(client):
+async def test_all_builtin_packages_have_a_remote_address(client):
     ready = (await client.get("/api/mcp/packages?readiness=ready&limit=100")).json()
     names = {x["slug"] for x in ready["items"]}
-    assert {"github", "notion", "slack", "stripe"} <= names and 0 < ready["total"] < 100
-    r = await client.post("/api/mcp/packages/gmail/install", json={})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "mcp.package_not_ready"
+    assert {"github", "notion", "slack", "stripe"} <= names and ready["total"] == 50
+    assert all(d["transport"] for d in packages.builtin_docs())
+
+
+async def test_package_without_transport_installs_from_given_address(client, remote):
+    await add(
+        client,
+        doc("bez-adresu", transport=None, readiness="catalog", credential={"kind": "none"}),
+    )
+    r = await client.post("/api/mcp/packages/bez-adresu/install", json={})
+    assert r.status_code == 422 and r.json()["error"]["issues"][0]["path"] == "url"
+    r = await client.post("/api/mcp/packages/bez-adresu/install", json={"url": "ftp://x"})
+    assert r.status_code == 422 and r.json()["error"]["issues"][0]["path"] == "url"
+    r = await client.post(
+        "/api/mcp/packages/bez-adresu/install", json={"url": "https://mcp.example.com/mcp"}
+    )
+    assert r.status_code == 201, r.text
+    assert [t["name"] for t in r.json()["tools"]] == ["search", "read"]
 
 
 async def test_list_search_alphabet_paging_sorting_and_filters(client):
     r = (await client.get("/api/mcp/packages?q=google&limit=100")).json()
-    assert r["total"] >= 10 and all(
+    assert r["total"] >= 9 and all(
         "google" in x["name"].lower() or "google" in x["provider"].lower() for x in r["items"]
     )
     page1 = (await client.get("/api/mcp/packages?limit=10&offset=0")).json()
@@ -105,11 +120,9 @@ async def test_list_search_alphabet_paging_sorting_and_filters(client):
     )
     g = (await client.get("/api/mcp/packages?letter=G&limit=100")).json()
     assert g["total"] and all(x["name"].upper().startswith("G") for x in g["items"])
-    assert g["letters"]["G"] == g["total"] and sum(g["letters"].values()) == 100
+    assert g["letters"]["G"] == g["total"] and sum(g["letters"].values()) == 50
     o = (await client.get("/api/mcp/packages?letter=O&limit=100")).json()
-    assert any(
-        x["name"] == "Obróbka obrazu" for x in o["items"]
-    )  # litera bez znaków diakrytycznych
+    assert any(x["name"] == "OpenWeatherMap" for x in o["items"])
     by_kind = (await client.get("/api/mcp/packages?credential_kind=oauth2&limit=100")).json()
     assert by_kind["total"] and {x["credential_kind"] for x in by_kind["items"]} == {"oauth2"}
     by_provider = (await client.get("/api/mcp/packages?provider=Atlassian&limit=100")).json()
@@ -225,7 +238,7 @@ async def test_export_has_no_secrets_and_round_trips(client):
     out = r.json()
     assert out["format"] == packages.PACKAGE_FORMAT and out["package"]["slug"] == "github"
     cat = (await client.get("/api/mcp/packages/export")).json()
-    assert cat["format"] == packages.CATALOG_FORMAT and len(cat["packages"]) == 100
+    assert cat["format"] == packages.CATALOG_FORMAT and len(cat["packages"]) == 50
     custom = doc(
         "pelny",
         icon={"kind": "image", "media_type": "image/png", "data": base64.b64encode(PNG).decode()},
@@ -346,11 +359,9 @@ async def test_agent_google_package_lists_servers_and_reports_missing_transports
     body = (await client.get("/api/mcp/agent-packages/agent-google")).json()
     assert [x["slug"] for x in body["servers"]] == package_data.AGENT_GOOGLE_MCP and len(
         body["servers"]
-    ) == 10
+    ) == 8
     assert body["system_prompt"] and body["rules"] and body["examples"]
-    assert (
-        body["installable"] is False and "Gmail" in body["missing_transports"]
-    )  # bez udawania oficjalnego MCP
+    assert body["installable"] is True and body["missing_transports"] == []
     assert len((await client.get("/api/mcp/agent-packages")).json()["items"]) == 1
     assert (await client.get("/api/mcp/agent-packages/brak")).status_code == 404
 

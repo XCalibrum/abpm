@@ -316,6 +316,7 @@ class PackageInstall(BaseModel):
     env: dict[str, str] = Field(default_factory=dict, max_length=40)
     credential_id: str | None = Field(default=None, max_length=36)
     confirm_commands: bool = False
+    url: str | None = Field(default=None, max_length=500)
 
 
 class PackageImport(BaseModel):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Dane katalogu pakietów MCP: 100 aplikacji z katalogu integracji n8n oraz paczki tematyczne agentów.
+"""Dane katalogu pakietów MCP: 100 popularnych aplikacji oraz paczki tematyczne agentów.
 
-Lista startowa pochodzi z https://n8n.io/integrations/ i nie jest dowodem dostępności MCP. Pakiet ma transport
+Sama obecność na liście nie jest dowodem dostępności MCP. Pakiet ma transport
 (``transport``) tylko tam, gdzie znany jest działający serwer MCP. Reszta ma gotowość ``catalog``: widać ją
 w katalogu i ma przewodnik poświadczeń, ale instalacja jest zablokowana, dopóki nie zostanie zweryfikowany transport.
 Zainstalować można dopiero wtedy, gdy wykrycie narzędzi zakończy się sukcesem (sprawdza to ``packages.install``).
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import Any
 
-SOURCE_LIST = "https://n8n.io/integrations/"
 LIST_CHECKED = "2026-12-21"
 
 # Rodzaje poświadczeń: klucz, nazwa, kroki zdobycia danych.
@@ -131,7 +130,7 @@ GROUPS: dict[str, str] = {
     "other": "Inne",
 }
 
-# (nazwa, dostawca, grupa, rodzaj poświadczenia) w kolejności katalogu n8n.
+# (nazwa, dostawca, grupa, rodzaj poświadczenia) w kolejności katalogu.
 APPS: list[tuple[str, str, str, str]] = [
     ("Google Sheets", "Google", "google", "oauth2"),
     ("Gmail", "Google", "google", "oauth2"),

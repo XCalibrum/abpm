@@ -19,6 +19,7 @@ from modules.builder.guard import guard_tools, session_tool
 from modules.builder.guides import GUIDE_TOOLS, guide_tools
 from modules.builder.icons import ICON_TOOL, icon_tool
 from modules.builder.images import IMAGE_TOOLS, image_tools
+from modules.builder.mcp_packages import MCP_PACKAGE_TOOLS, mcp_package_tools
 from modules.builder.mcp_servers import MCP_TOOLS, mcp_tools
 from modules.builder.objects import OBJECT_TOOLS, object_tools
 from modules.builder.packages import PACKAGE_TOOLS, package_tools
@@ -57,7 +58,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
-    "mcp": MCP_TOOLS,
+    "mcp": (*MCP_TOOLS, *MCP_PACKAGE_TOOLS),
     "skills": (*READ_TOOLS["skills"], *SKILL_ONLY_TOOLS, VISIBILITY_TOOL, SHARE_USERS_TOOL),
     "knowledge": KNOWLEDGE_TOOLS,
     "agents": (*READ_TOOLS["agents"], *AGENT_TOOLS),
@@ -155,6 +156,7 @@ def builtins(
         **activity_tools(sessionmaker),
         **delete_tools(sessionmaker),
         **mcp_tools(sessionmaker, gateway),
+        **mcp_package_tools(sessionmaker, gateway),
         SESSION_TOOL: session_tool(sessionmaker),
         ICON_TOOL: icon_tool(sessionmaker),
         **image_tools(sessionmaker),

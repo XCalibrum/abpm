@@ -30,7 +30,7 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
    z nagłówka trafia do nowego poświadczenia `bearer`, placeholder `${NAZWA}` w env zostawia wartość do uzupełnienia,
    a w nagłówku wskazuje poświadczenie o tej nazwie (`placeholder_name`). Eksport nie zawiera wartości env ani tokenów.
    Adres HTTP przechodzi `OutboundPolicy.precheck` (bez DNS), pełna kontrola SSRF zachodzi przy połączeniu.
-7. Katalog pakietów (`packages.py`, `package_data.py`): 100 aplikacji z listy n8n, każda z ikoną znakową, przewodnikiem poświadczeń
+7. Katalog pakietów (`packages.py`, `package_data.py`): 100 popularnych aplikacji, każda z ikoną znakową, przewodnikiem poświadczeń
    (`name`, `summary`, `steps`, `credential_fields`, `oauth`, `provider_setup`, `verification`, `common_errors`), wersją i źródłem.
    Gotowość `ready` tylko tam, gdzie znany jest serwer MCP (`TRANSPORTS`), reszta `catalog` i instalacja zwraca 409. Instalacja
    tworzy zwykły serwer MCP (`package_slug`), zapisuje go przed wykryciem (osobna sesja do odczytu poświadczenia) i przy błędzie

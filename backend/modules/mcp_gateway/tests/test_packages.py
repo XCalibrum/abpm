@@ -74,7 +74,7 @@ async def test_catalog_has_100_unique_packages_with_guides_icons_and_sources(cli
         packages.parse_doc(d)  # każdy dokument przechodzi własną walidację
         assert d["icon"]["kind"] == "monogram" and d["icon"]["color"]
         assert d["guide"]["steps"] or d["credential"]["kind"] == "none"
-        assert d["source"]["list_url"] and d["source"]["checked_at"] and d["version"]
+        assert d["source"]["checked_at"] and d["version"]
         assert d["credential"]["kind"] in package_data.AUTH
         text = json.dumps(d, ensure_ascii=False)
         assert "—" not in text and "; " not in text

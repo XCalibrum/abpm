@@ -501,7 +501,9 @@ def schema_for(kind: str) -> dict[str, Any]:
             },
             "uwaga": "Wartość ${NAZWA} to placeholder: w env zostaje do uzupełnienia, w nagłówku Bearer wskazuje "
             "poświadczenie o nazwie zapisanej wielkimi literami z podkreśleniami (Token wiki → TOKEN_WIKI). "
-            "Typ sse jest dodawany jako http. Pola inputs, disabled, timeout są pomijane.",
+            "Typ sse jest dodawany jako http. Pola inputs, disabled, timeout są pomijane. "
+            "Gotowe pakiety: builder_list_mcp_packages, builder_get_mcp_package i builder_install_mcp_package "
+            "(tylko HTTP bez zmiennych środowiskowych, reszta po stronie człowieka).",
         }
     if kind == "repair":
         return {

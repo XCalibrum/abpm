@@ -143,3 +143,67 @@ async def test_create_list_update_http_server(client, container):
         client, h, "builder_create_mcp_server", name="fs", url="x", transport="stdio"
     )
     assert err and "człowiek" in text
+
+
+PKG_TOOLS = [
+    "builder_list_mcp_packages",
+    "builder_get_mcp_package",
+    "builder_install_mcp_package",
+    "builder_uninstall_mcp_package",
+    "builder_export_mcp_package",
+    "builder_import_mcp_package",
+    "builder_list_agent_packages",
+    "builder_get_agent_package",
+]
+
+
+async def _pkg_headers(container, user_id):
+    async with container.db.sessionmaker() as s:
+        token = await mcp_gateway.issue(
+            s, tools=[], builtins=PKG_TOOLS, run_id="run-pkg", agent_id="agent-mcp", user_id=user_id
+        )
+        await s.commit()
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_package_catalog_tools(client, container):
+    h = await _pkg_headers(container, await _admin(container, client))
+    err, text = await _call(client, h, "builder_list_mcp_packages", q="gmail")
+    body = json.loads(text)
+    assert not err and body["total"] >= 1 and body["items"][0]["slug"]
+    assert "guide" not in body["items"][0]
+    err, text = await _call(client, h, "builder_get_mcp_package", slug=body["items"][0]["slug"])
+    assert not err and "guide" in json.loads(text)
+    err, text = await _call(client, h, "builder_get_mcp_package", slug="nie-ma-takiego")
+    assert err
+    err, text = await _call(client, h, "builder_list_agent_packages")
+    assert not err and json.loads(text)["items"]
+    err, text = await _call(client, h, "builder_export_mcp_package", slug=body["items"][0]["slug"])
+    assert not err and "mcp-package" in text
+    err, text = await _call(client, h, "builder_export_mcp_package")
+    assert not err and "mcp-catalog" in text
+
+
+async def test_package_install_needs_human_for_stdio_and_import_dry_run(client, container):
+    h = await _pkg_headers(container, await _admin(container, client))
+    err, text = await _call(client, h, "builder_list_mcp_packages", readiness="ready")
+    ready = json.loads(text)["items"]
+    stdio = next(x for x in ready if x["transport"] == "stdio")
+    err, text = await _call(client, h, "builder_install_mcp_package", slug=stdio["slug"])
+    assert err and "człowiek" in text
+    err, text = await _call(client, h, "builder_install_mcp_package", slug="gmail")
+    assert err
+    err, text = await _call(client, h, "builder_export_mcp_package", slug=stdio["slug"])
+    doc = json.loads(text)["file_text"]
+    err, text = await _call(client, h, "builder_import_mcp_package", text=doc)
+    assert not err, text
+    assert "nastepny_krok" in text and json.loads(text)["items"][0]["collision"]
+    err, text = await _call(
+        client, h, "builder_import_mcp_package", text=doc, dry_run=False, on_conflict="rename"
+    )
+    assert not err and json.loads(text)["items"][0]["result"] == "created"
+    err, text = await _call(client, h, "builder_uninstall_mcp_package", slug=stdio["slug"])
+    assert err
+    async with container.db.sessionmaker() as s:
+        actions = set(await s.scalars(select(AuditLog.action).where(AuditLog.run_id == "run-pkg")))
+    assert "builder.mcp_package.import" in actions

@@ -2797,6 +2797,7 @@ export const EN: Record<string, string> = {
   "mcpcat.open": "Package catalog",
   "mcpcat.pick_ready": "Choose from ready-made",
   "portal.title": "Packs from the portal",
+  "portal.loading": "Downloading the pack…",
   "portal.refresh": "Refresh catalog",
   "portal.offline": "Downloading the catalog from the internet is off. Turn it on in Settings:",
   "portal.fetched": "Last successful download: {date}",

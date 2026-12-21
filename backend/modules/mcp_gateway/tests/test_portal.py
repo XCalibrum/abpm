@@ -90,6 +90,19 @@ async def test_lists_caches_and_keeps_last_copy_on_portal_error(client, portal_e
     assert body["total"] == 2 and body["items"][0]["name"] == "Pack moj-pakiet"
 
 
+async def test_detail_of_one_pack(client, portal_env):
+    await online(client)
+    body = (await client.get("/api/mcp/portal/moj-pakiet?lang=en")).json()
+    assert body["slug"] == "moj-pakiet" and body["name"] == "Pack moj-pakiet"
+    assert (await client.get("/api/mcp/portal/nie-ma")).status_code == 404
+
+
+async def test_kind_filter_accepts_a_list(client, portal_env):
+    await online(client)
+    assert (await client.get("/api/mcp/portal?kind=agent")).json()["total"] == 0
+    assert (await client.get("/api/mcp/portal?kind=agent,mcp")).json()["total"] == 2
+
+
 async def test_search_letter_and_paging(client, portal_env):
     await online(client)
     body = (await client.get("/api/mcp/portal?q=NOWA")).json()

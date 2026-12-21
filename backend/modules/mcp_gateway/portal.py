@@ -253,8 +253,9 @@ def listing(
     needle = q.strip().casefold()
     if needle:
         rows = [r for r in rows if needle in r["name"].casefold()]
-    if kind:
-        rows = [r for r in rows if r["kind"] == kind]
+    kinds = {k.strip() for k in kind.split(",") if k.strip()}
+    if kinds:
+        rows = [r for r in rows if r["kind"] in kinds]
     letters: dict[str, int] = {}
     for r in rows:
         key = r["name"][:1].upper() or "#"

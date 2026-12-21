@@ -424,6 +424,18 @@ async def _portal_item(request: Request, s: AsyncSession, slug: str) -> dict[str
     raise NotFound("paczka z portalu", slug)
 
 
+@router.get("/mcp/portal/{slug}")
+async def portal_detail(
+    slug: str,
+    request: Request,
+    lang: str = "pl",
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Jedna paczka z katalogu portalu (pełny opis), bez pobierania pliku paczki."""
+    return portal.view(await _portal_item(request, s, slug), lang)
+
+
 @router.get("/mcp/portal/{slug}/pack")
 async def portal_pack(
     slug: str,

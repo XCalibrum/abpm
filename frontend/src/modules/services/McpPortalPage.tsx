@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { LayoutGrid, RefreshCw, Rows3, Search } from "lucide-react";
+import { BookOpen, Bot, Boxes, Compass, LayoutGrid, LayoutTemplate, Package, Plug, RefreshCw, Rows3, Search, Server, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { AlphaBar, Alert, Button, ChoiceField, Page, Pagination, Segmented } from "@/modules/design_system";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { AlphaBar, Alert, Button, Page, Pagination, Segmented, Tile, TileIcon } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -29,7 +29,13 @@ interface PortalPage {
 }
 
 export const SHARING_CATALOG_PATH = "/config/sharing/catalog";
-const KINDS = ["mcp", "agent", "process", "skill", "knowledge", "service", "page", "object", "guide", "bundle", "package"];
+const KIND_ICON: Record<string, LucideIcon> = { mcp: Plug, agent: Bot, process: Workflow, skill: Sparkles, knowledge: BookOpen, service: Server, page: LayoutTemplate, object: Boxes, guide: Compass, bundle: Package, package: Package };
+/** Katalog Współdzielenia pokazuje tylko paczki (zestawy elementów), pojedyncze elementy mają swoje katalogi. */
+function firstLine(text: string): string {
+  return text.split("\n").find((l) => l.trim() && !l.startsWith("#"))?.trim() ?? "";
+}
+
+const PACK_KINDS = "package,bundle";
 
 /**
  * Katalog paczek z portalu Calibrum (widok `/config/sharing/catalog`, wejście z przycisku we Współdzieleniu).
@@ -41,7 +47,6 @@ export function PortalCatalogPage() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [letter, setLetter] = useState("");
-  const [kind, setKind] = useState("");
   const [view, setView] = useState<"tiles" | "table">("tiles");
   const [size, setSize] = useState<number>(24);
   const [page, setPage] = useState(1);
@@ -51,7 +56,7 @@ export function PortalCatalogPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams({ q, kind, letter, limit: String(size), offset: String((page - 1) * size) });
+    const params = new URLSearchParams({ q, kind: PACK_KINDS, letter, limit: String(size), offset: String((page - 1) * size) });
     if (refresh > 0) params.set("refresh", "true");
     for (const [k, v] of [...params]) if (!v) params.delete(k);
     let live = true;
@@ -65,7 +70,7 @@ export function PortalCatalogPage() {
       live = false;
       clearTimeout(timer);
     };
-  }, [q, kind, letter, size, page, refresh]);
+  }, [q, letter, size, page, refresh]);
 
   const pick = async (item: PortalItem) => {
     setBusy(item.slug);
@@ -87,7 +92,6 @@ export function PortalCatalogPage() {
       {t("portal.choose")}
     </Button>
   );
-  const note = (p: PortalItem) => [t(`portal.kind.${p.kind}`), `v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean).join(" · ");
   return (
     <Page
       title={t("sharing.catalog.title")}
@@ -116,21 +120,13 @@ export function PortalCatalogPage() {
             <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <input type="search" aria-label={t("mcpcat.search")} placeholder={t("mcpcat.search")} value={q} onChange={(e) => filter(setQ)(e.target.value)} className="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm" />
           </label>
-          <ChoiceField modal label={t("sharing.catalog.kind")} buttonLabel={t("sharing.catalog.kind")} value={kind || null} onChange={filter(setKind)} choices={[{ value: "", label: t("mcpcat.filter.all") }, ...KINDS.map((k) => ({ value: k, label: t(`portal.kind.${k}`) }))]} />
         </div>
         <AlphaBar letters={Object.entries(data?.letters ?? {})} value={letter} onChange={filter(setLetter)} />
         {data && items.length === 0 && <p className="text-sm text-muted">{t("portal.empty")}</p>}
         {view === "tiles" ? (
           <ul aria-label={t("sharing.catalog.title")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((p) => (
-              <li key={p.slug} className="min-w-0 space-y-2 rounded-lg border border-border p-3">
-                <div className="min-w-0">
-                  <p className="break-words font-medium">{p.name}</p>
-                  <p className="line-clamp-2 text-xs text-muted">{p.description}</p>
-                  <p className="mt-1 text-xs text-muted">{note(p)}</p>
-                </div>
-                {choose(p)}
-              </li>
+              <Tile key={p.slug} to={`${SHARING_CATALOG_PATH}/${p.slug}`} mark={<TileIcon icon={KIND_ICON[p.kind] ?? Package} />} title={p.name} subtitle={firstLine(p.description)} meta={[`v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean)} />
             ))}
           </ul>
         ) : (
@@ -139,7 +135,6 @@ export function PortalCatalogPage() {
               <thead className="bg-raised text-xs text-muted">
                 <tr>
                   <th className="px-3 py-2">{t("mcpcat.col.name")}</th>
-                  <th className="hidden px-3 py-2 sm:table-cell">{t("sharing.catalog.kind")}</th>
                   <th className="hidden px-3 py-2 md:table-cell">{t("sharing.catalog.version")}</th>
                   <th className="px-3 py-2 text-right">{t("mcpcat.col.action")}</th>
                 </tr>
@@ -148,10 +143,9 @@ export function PortalCatalogPage() {
                 {items.map((p) => (
                   <tr key={p.slug} className="border-t border-border">
                     <td className="px-3 py-2">
-                      <p className="break-words font-medium">{p.name}</p>
-                      <p className="line-clamp-1 text-xs text-muted">{p.description}</p>
+                      <Link to={`${SHARING_CATALOG_PATH}/${p.slug}`} className="link break-words font-medium">{p.name}</Link>
+                      <p className="line-clamp-1 text-xs text-muted">{firstLine(p.description)}</p>
                     </td>
-                    <td className="hidden px-3 py-2 sm:table-cell">{t(`portal.kind.${p.kind}`)}</td>
                     <td className="hidden px-3 py-2 md:table-cell">{[`v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean).join(" · ")}</td>
                     <td className="px-3 py-2 text-right">{choose(p)}</td>
                   </tr>
@@ -162,6 +156,39 @@ export function PortalCatalogPage() {
         )}
         <Pagination page={page} size={size} total={data?.total ?? 0} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
       </div>
+    </Page>
+  );
+}
+
+/**
+ * Kliknięcie kafelka: od razu pobiera paczkę i przechodzi do podglądu importu (bez pośredniego ekranu).
+ * Widać tylko krótki stan ładowania albo błąd z powrotem do katalogu.
+ */
+export function PortalPackPage() {
+  const t = useT();
+  const navigate = useNavigate();
+  const { slug = "" } = useParams();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<Record<string, unknown>>(`/mcp/portal/${slug}/pack`).then(
+      (pack) => live && navigate("/config/sharing?tab=import", { state: { pack }, replace: true }),
+      (e: unknown) => live && setError(humanMessage(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [slug, navigate]);
+  return (
+    <Page title={t("sharing.catalog.title")} crumbs={[{ label: t("nav.sharing"), to: "/config/sharing" }]}>
+      {error ? (
+        <div className="space-y-3">
+          <Alert>{error}</Alert>
+          <Link to={SHARING_CATALOG_PATH} className="link">{t("sharing.catalog.title")}</Link>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{t("portal.loading")}</p>
+      )}
     </Page>
   );
 }

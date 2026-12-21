@@ -2062,6 +2062,7 @@ const PL: Record<string, string> = {
   "mcpcat.open": "Katalog paczek",
   "mcpcat.pick_ready": "Wybierz z gotowych",
   "portal.title": "Paczki z portalu",
+  "portal.loading": "Pobieranie paczki…",
   "portal.refresh": "Odśwież katalog",
   "portal.offline": "Pobieranie katalogu z internetu jest wyłączone. Włącz je w Ustawieniach:",
   "portal.fetched": "Ostatnie skuteczne pobranie: {date}",

@@ -104,23 +104,43 @@ export function useSavedViews<S>(key: string) {
   return { views, save, remove };
 }
 
-/** Sposób pokazania list z elementami: kafelki albo tabela. Jedno ustawienie na całą aplikację, zapamiętane w przeglądarce. */
+/** Sposób pokazania list z elementami: kafelki albo tabela. Wybór jest osobny dla każdej listy (ścieżki), zapamiętany w ciasteczku. */
 export type ListView = "tiles" | "table";
-const VIEW_KEY = "abpm.list.view";
+const VIEW_COOKIE = "abpm_list_views";
 const viewListeners = new Set<() => void>();
-const readView = (): ListView => (read(VIEW_KEY) === "table" ? "table" : "tiles");
+const readViews = (): Record<string, ListView> => {
+  try {
+    const hit = document.cookie.split("; ").find((c) => c.startsWith(`${VIEW_COOKIE}=`));
+    const raw = hit ? (JSON.parse(decodeURIComponent(hit.slice(VIEW_COOKIE.length + 1))) as unknown) : {};
+    return raw && typeof raw === "object" ? (raw as Record<string, ListView>) : {};
+  } catch {
+    return {};
+  }
+};
+const writeViews = (views: Record<string, ListView>) => {
+  try {
+    document.cookie = `${VIEW_COOKIE}=${encodeURIComponent(JSON.stringify(views))}; path=/; max-age=31536000; SameSite=Lax`;
+    savedLocally();
+  } catch {
+    /* ciasteczka niedostępne: wybór tylko do odświeżenia */
+  }
+};
 export function useListView(): [ListView, (view: ListView) => void] {
+  const path = typeof window === "undefined" ? "/" : window.location.pathname;
   const view = useSyncExternalStore(
     (cb) => {
       viewListeners.add(cb);
       return () => viewListeners.delete(cb);
     },
-    readView,
+    () => (readViews()[path] === "table" ? "table" : "tiles"),
     () => "tiles" as ListView,
   );
-  const set = useCallback((next: ListView) => {
-    write(VIEW_KEY, next);
-    viewListeners.forEach((cb) => cb());
-  }, []);
+  const set = useCallback(
+    (next: ListView) => {
+      writeViews({ ...readViews(), [path]: next });
+      viewListeners.forEach((cb) => cb());
+    },
+    [path],
+  );
   return [view, set];
 }

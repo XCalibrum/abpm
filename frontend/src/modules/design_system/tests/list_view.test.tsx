@@ -16,9 +16,11 @@ const list = (
 );
 
 describe("przełącznik kafelki / tabela", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    document.cookie = "abpm_list_views=; path=/; max-age=0";
+  });
 
-  it("domyślnie kafelki, po przełączeniu tabela z folderem bez uzupełnionych kolumn i pamięta wybór", () => {
+  it("domyślnie kafelki, po przełączeniu tabela z folderem bez uzupełnionych kolumn i pamięta wybór w ciasteczku", () => {
     const { unmount } = render(list);
     expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Tabela" }));

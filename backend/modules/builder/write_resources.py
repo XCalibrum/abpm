@@ -258,21 +258,20 @@ def write_resource_tools(
         return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
 
     async def set_agent_desktop(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
-        """„Dostępny w aplikacji desktop”: zmienia tylko ten przełącznik, reszta konfiguracji zostaje."""
+        """„Dostępny w aplikacji desktop” i „Dostępny w aplikacji mobilnej”: zmienia tylko podane przełączniki,
+        reszta konfiguracji zostaje."""
         agent_id = _id(args)
-        desktop = args.get("desktop")
-        if not isinstance(desktop, bool):
-            raise DomainError("builder.bad_args", "Podaj desktop jako true albo false.")
+        flags: dict[str, Any] = {k: args[k] for k in ("desktop", "mobile") if k in args}
+        if not flags or not all(isinstance(v, bool) for v in flags.values()):
+            raise DomainError(
+                "builder.bad_args", "Podaj desktop albo mobile (albo oba) jako true albo false."
+            )
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await agents.get_for(s, actor, agent_id, edit=True)
-            spec = parse(agents.AgentSpec, {**current.spec, "desktop": desktop}, "agent")
+            spec = parse(agents.AgentSpec, {**current.spec, **flags}, "agent")
             agent = await agents.update_agent(s, actor, agent_id, spec)
-            return (
-                "agent",
-                agent.id,
-                {"name": agent.name, "version": agent.version, "desktop": desktop},
-            )
+            return ("agent", agent.id, {"name": agent.name, "version": agent.version, **flags})
 
         return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
 
@@ -437,14 +436,22 @@ def write_resource_tools(
             ),
             tool(
                 "builder_set_agent_desktop",
-                "Włącza albo wyłącza „Dostępny w aplikacji desktop”: osoby z dostępem do agenta rozmawiają z nim "
-                "w aplikacji XBPM na pulpicie (zakładka Agenci). Działa, gdy administrator włączył też "
-                "„Rozmowy z agentami” w Ustawieniach. Zapisuje nową wersję agenta, reszta konfiguracji zostaje.",
+                "Włącza albo wyłącza „Dostępny w aplikacji desktop” i „Dostępny w aplikacji mobilnej”: osoby "
+                "z dostępem do agenta rozmawiają z nim w aplikacji XBPM na pulpicie albo w telefonie (zakładka "
+                "Agenci). Działa, gdy administrator włączył też „Rozmowy z agentami” dla tej aplikacji w "
+                "Ustawieniach. Podaj desktop, mobile albo oba. Zapisuje nową wersję agenta, reszta zostaje.",
                 {
                     "id": text,
-                    "desktop": {"type": "boolean", "description": "true = dostępny w aplikacji"},
+                    "desktop": {
+                        "type": "boolean",
+                        "description": "true = dostępny w aplikacji na pulpicie",
+                    },
+                    "mobile": {
+                        "type": "boolean",
+                        "description": "true = dostępny w aplikacji na telefon",
+                    },
                 },
-                ["id", "desktop"],
+                ["id"],
                 set_agent_desktop,
             ),
             tool(

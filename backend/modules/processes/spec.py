@@ -397,9 +397,10 @@ class Trigger(_Strict):
         return {k: v for k, v in data.items() if k not in ("schedule", "service_id")}
 
 
-#: aplikacje zewnętrzne, z których można uruchomić proces (``external_api``): ośmiornica na pulpicie, poczta, Salesforce
-ChannelKind = Literal["desktop", "mail", "salesforce"]
-CHANNEL_KINDS: tuple[ChannelKind, ...] = ("desktop", "mail", "salesforce")
+#: aplikacje zewnętrzne, z których można uruchomić proces (``external_api``): ośmiornica na pulpicie, poczta,
+#: Salesforce, aplikacja na telefon
+ChannelKind = Literal["desktop", "mail", "salesforce", "mobile"]
+CHANNEL_KINDS: tuple[ChannelKind, ...] = ("desktop", "mail", "salesforce", "mobile")
 
 
 class MailMap(_Strict):

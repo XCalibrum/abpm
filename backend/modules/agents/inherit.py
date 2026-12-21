@@ -26,6 +26,7 @@ OVERRIDABLE = (
     "anonymize",
     "output_template",
     "desktop",
+    "mobile",
 )
 
 

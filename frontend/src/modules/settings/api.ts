@@ -67,6 +67,11 @@ export const KEYS = {
   extDesktopTasks: "external_api.desktop.tasks",
   extDesktopFiles: "external_api.desktop.files",
   extDesktopAgents: "external_api.desktop.agents",
+  extChannelsMobile: "external_api.channels.mobile",
+  extMobileTasks: "external_api.mobile.tasks",
+  extMobileFiles: "external_api.mobile.files",
+  extMobileAgents: "external_api.mobile.agents",
+  extMobilePush: "external_api.mobile.push",
   extWebUrl: "external_api.web_url",
   extCors: "external_api.cors_origins",
   extRedirectsOutlook: "external_api.redirects.xbpm-outlook",
@@ -107,12 +112,13 @@ export function useSettings() {
 }
 
 /** Które integracje aplikacji są włączone (Ustawienia → System → „Aplikacje zewnętrzne”): wyłączony kanał nie jest wybierany w procesie. */
-export function useChannelKinds(): Record<"desktop" | "mail" | "salesforce", boolean> {
+export function useChannelKinds(): Record<"desktop" | "mail" | "salesforce" | "mobile", boolean> {
   const { items } = useSettings();
   return {
     desktop: items[KEYS.extChannelsDesktop]?.value === true,
     mail: items[KEYS.extChannelsMail]?.value === true,
     salesforce: items[KEYS.extChannelsSalesforce]?.value === true,
+    mobile: items[KEYS.extChannelsMobile]?.value === true,
   };
 }
 

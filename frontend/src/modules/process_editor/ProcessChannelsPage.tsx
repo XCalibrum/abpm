@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useState } from "react";
-import { Cloud, Mail, Monitor, type LucideIcon } from "lucide-react";
+import { Cloud, Mail, Monitor, Smartphone, type LucideIcon } from "lucide-react";
 import { Card, ChoiceField, Switch } from "@/modules/design_system";
 import { allFields, formOf } from "@/modules/forms";
 import { useChannelKinds } from "@/modules/settings/api";
@@ -8,7 +8,7 @@ import { useT } from "@/shared/i18n";
 import { CHANNEL_KINDS, MAIL_PARTS, newChannel, type Channel, type ChannelKind, type ProcessDetail } from "./processApi";
 import { ProcessForm } from "./ProcessFormPages";
 
-const ICONS: Record<ChannelKind, LucideIcon> = { desktop: Monitor, mail: Mail, salesforce: Cloud };
+const ICONS: Record<ChannelKind, LucideIcon> = { desktop: Monitor, mobile: Smartphone, mail: Mail, salesforce: Cloud };
 /** parametry, do których aplikacja może wpisać tekst */
 const TEXT_TYPES = new Set(["text", "textarea", "choice", "number", "date", "amount"]);
 

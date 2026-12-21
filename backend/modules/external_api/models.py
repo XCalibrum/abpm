@@ -60,3 +60,35 @@ class ExtGrant(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     refresh_expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class ExtPushDevice(Base):
+    """Telefon z aplikacją XBPM Mobile, który chce dostawać powiadomienia push (token Expo). Jedna instalacja to
+    jedna zgoda, więc usunięcie zgody usuwa urządzenie. ``seen_tasks`` to otwarte zadania znane przy ostatnim
+    przeglądzie (``None`` = jeszcze nie przejrzane, pierwszy przegląd niczego nie wysyła)."""
+
+    __tablename__ = "ext_push_devices"
+
+    token: Mapped[str] = mapped_column(String(200), primary_key=True)
+    grant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("ext_grants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    platform: Mapped[str] = mapped_column(String(10), nullable=False)
+    locale: Mapped[str] = mapped_column(String(10), nullable=False, default="pl")
+    seen_tasks: Mapped[list[str] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class ExtPushWatch(Base):
+    """Przebieg uruchomiony z telefonu: gdy się skończy albo zaczeka na osobę, telefon dostaje powiadomienie."""
+
+    __tablename__ = "ext_push_watches"
+
+    run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    grant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("ext_grants.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

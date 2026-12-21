@@ -174,6 +174,10 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
               <Switch checked={s.desktop === true} onChange={(desktop) => set({ desktop })} label={t("agent.desktop")} />
               <InfoTip text={t("agent.desktop.info")} label={t("agent.desktop")} />
             </span>
+            <span className="flex items-center gap-1">
+              <Switch checked={s.mobile === true} onChange={(mobile) => set({ mobile })} label={t("agent.mobile")} />
+              <InfoTip text={t("agent.mobile.info")} label={t("agent.mobile")} />
+            </span>
             <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
           </div>
           <IconField className="sm:col-span-2" owner={{ kind: "agent", id: agent.id }} fallback={<AgentAvatar name={s.name} color={s.avatar.color} size={60} />} />

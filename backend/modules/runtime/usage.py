@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.runtime.metrics import normalize_usage
 from modules.runtime.models import AgentRun, AiUsage
 
-SOURCES = ("chat", "page", "desktop", "builder", "process", "agent", "repair", "assist")
+SOURCES = ("chat", "page", "desktop", "mobile", "builder", "process", "agent", "repair", "assist")
 #: rodzaj przebiegu → źródło (delegacja dziedziczy po rodzicu)
 RUN_SOURCE = {"chat": "chat", "process": "process", "repair": "repair", "agent": "agent"}
 #: rodzaj krótkiego zapytania → źródło (``process_ai`` z przebiegiem procesu to proces)

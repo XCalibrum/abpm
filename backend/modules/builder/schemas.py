@@ -81,7 +81,8 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Pola tools, mcp_servers, knowledge, builtin_tools, builder i abpm_data na agencie są odrzucane. "
         "Pole sub_agents (do 10) pozwala agentowi zlecać zadania innym agentom z katalogu. Agent nie może być swoim sub-agentem ani tworzyć cyklu. "
         "Pole desktop (true/false) to „Dostępny w aplikacji desktop”: rozmowa z agentem w aplikacji XBPM na pulpicie, "
-        "gdy administrator włączył też tę funkcję. Sam przełącznik zmienia builder_set_agent_desktop.",
+        "gdy administrator włączył też tę funkcję. Pole mobile (true/false) to „Dostępny w aplikacji mobilnej” (telefon). "
+        "Same przełączniki zmienia builder_set_agent_desktop.",
     },
     "form": {
         "read_only": True,
@@ -390,7 +391,8 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
         "kanaly_aplikacji": "channels (Dostępny w): lista aplikacji zewnętrznych, z których osoba uruchomi proces, "
         "każdy rodzaj najwyżej raz. kind: desktop (ośmiornica na pulpicie, tekst zaznaczony w dowolnej aplikacji), "
-        "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce). input_key: klucz parametru z inputs, "
+        "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce), mobile (aplikacja na telefon: "
+        "tekst wpisany albo udostępniony z innej aplikacji). input_key: klucz parametru z inputs, "
         "do którego trafia tekst (pusty = dane wejściowe przebiegu). mail (tylko kind mail): {subject, body, sender, "
         "attachments} z kluczami parametrów, część bez klucza trafia do danych wejściowych. show_result: true = wynik "
         "wraca od razu do aplikacji. Aplikacja widzi proces tylko wtedy, gdy osoba widzi go w XBPM, jest opublikowany, a "

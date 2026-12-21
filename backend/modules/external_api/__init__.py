@@ -1,7 +1,16 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""A35 — API zewnętrzne i OAuth użytkownika dla aplikacji (pulpit, poczta, Salesforce). Publiczne API modułu."""
+"""A35 — API zewnętrzne i OAuth użytkownika dla aplikacji (pulpit, telefon, poczta, Salesforce). Publiczne API modułu."""
 
 from modules.external_api.clients import CLIENTS, SCOPES
-from modules.external_api.models import ExtAuthCode, ExtGrant
+from modules.external_api.models import ExtAuthCode, ExtGrant, ExtPushDevice, ExtPushWatch
+from modules.external_api.push import push_loop
 
-__all__ = ["CLIENTS", "SCOPES", "ExtAuthCode", "ExtGrant"]
+__all__ = [
+    "CLIENTS",
+    "SCOPES",
+    "ExtAuthCode",
+    "ExtGrant",
+    "ExtPushDevice",
+    "ExtPushWatch",
+    "push_loop",
+]

@@ -17,6 +17,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.openapi.utils import get_openapi
@@ -30,7 +31,7 @@ from app.deps import db_session, get_container
 from app.version import VERSION
 from app.wiring import Container
 from modules import files, settings
-from modules.external_api import agent_chat, api, clients, oauth
+from modules.external_api import agent_chat, api, clients, oauth, push
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
 from modules.identity import Permission, Principal
@@ -112,7 +113,8 @@ async def authorize_request(
         "client": {"id": req.client.id, "name": req.client.name},
         "scopes": [{"key": k, "label": clients.SCOPES[k]} for k in req.scopes],
         "user": {"username": me.username, "display_name": me.display_name},
-        "redirect_host": req.redirect_uri.split("/")[2],
+        # aplikacja na telefon ma adres bez hosta (``pl.calibrum.xbpm:/oauth``), wtedy pokazujemy schemat
+        "redirect_host": urlsplit(req.redirect_uri).netloc or urlsplit(req.redirect_uri).scheme,
     }
 
 
@@ -274,7 +276,30 @@ async def start_run(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     run = await api.start(s, c.engine, caller.principal, caller.client, body, _ip(request))
-    return api.brief(run, await web_base(request, s))
+    out = api.brief(run, await web_base(request, s))
+    await push.watch(s, caller.client, caller.access.grant.id, run.id)
+    return out
+
+
+@v1.put("/push", status_code=204)
+async def register_push(
+    body: push.DeviceIn,
+    caller: Caller = Depends(scope("processes.read")),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    """Token Expo telefonu (aplikacja XBPM Mobile, gdy administrator włączył powiadomienia push). Powiadomienia
+    o zadaniach wymagają zakresu ``tasks.read``, o przebiegach przychodzą dla procesów uruchomionych z telefonu."""
+    await push.register(s, caller.principal.user_id, caller.access.grant.id, caller.client, body)
+    return Response(status_code=204)
+
+
+@v1.delete("/push", status_code=204)
+async def unregister_push(
+    caller: Caller = Depends(scope("processes.read")), s: AsyncSession = Depends(db_session)
+) -> Response:
+    """Koniec powiadomień na tym telefonie (wylogowanie albo wyłączenie w aplikacji)."""
+    await push.unregister(s, caller.access.grant.id)
+    return Response(status_code=204)
 
 
 @v1.get("/runs")

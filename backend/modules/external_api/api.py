@@ -53,6 +53,7 @@ CHANNEL_SWITCH = {
     "desktop": settings.EXT_CHANNELS_DESKTOP,
     "mail": settings.EXT_CHANNELS_MAIL,
     "salesforce": settings.EXT_CHANNELS_SALESFORCE,
+    "mobile": settings.EXT_CHANNELS_MOBILE,
 }
 
 
@@ -314,16 +315,36 @@ async def read_record(
 # --- funkcje włączane przez administratora (pulpit) ----------------------------------------------
 
 
+#: funkcje aplikacji z klawiszami ustawień (pulpit i telefon, telefon ma też powiadomienia push)
+FEATURE_KEYS: dict[str, dict[str, str]] = {
+    "desktop": {
+        "tasks": settings.EXT_DESKTOP_TASKS,
+        "files": settings.EXT_DESKTOP_FILES,
+        "agents": settings.EXT_DESKTOP_AGENTS,
+    },
+    "mobile": {
+        "tasks": settings.EXT_MOBILE_TASKS,
+        "files": settings.EXT_MOBILE_FILES,
+        "agents": settings.EXT_MOBILE_AGENTS,
+        "push": settings.EXT_MOBILE_PUSH,
+    },
+}
+
+
+async def feature_on(s: AsyncSession, client: Client, name: str) -> bool:
+    key = FEATURE_KEYS.get(client.channel, {}).get(name)
+    return key is not None and bool(await settings.get_value(s, key))
+
+
 async def features(s: AsyncSession, client: Client) -> dict[str, bool]:
-    """Co administrator włączył dla tej aplikacji (zadania w aplikacji, pliki w prompcie, rozmowy z agentami).
-    Tylko pulpit."""
-    if client.channel != "desktop":
-        return {"tasks": False, "files": False, "agents": False}
-    return {
-        "tasks": bool(await settings.get_value(s, settings.EXT_DESKTOP_TASKS)),
-        "files": bool(await settings.get_value(s, settings.EXT_DESKTOP_FILES)),
-        "agents": bool(await settings.get_value(s, settings.EXT_DESKTOP_AGENTS)),
-    }
+    """Co administrator włączył dla tej aplikacji (zadania w aplikacji, pliki w prompcie, rozmowy z agentami,
+    na telefonie też push). Tylko pulpit i telefon."""
+    names = (
+        ("tasks", "files", "agents", "push")
+        if client.channel == "mobile"
+        else ("tasks", "files", "agents")
+    )
+    return {n: await feature_on(s, client, n) for n in names}
 
 
 async def _require(s: AsyncSession, client: Client, name: Literal["tasks", "files"]) -> None:

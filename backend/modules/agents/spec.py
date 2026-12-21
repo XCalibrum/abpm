@@ -374,6 +374,14 @@ class AgentSpec(_Strict):
             "pulpicie. Działa, gdy administrator włączy też „Rozmowy z agentami” w Ustawieniach (Aplikacje zewnętrzne, Pulpit)."
         ),
     )
+    #: rozmowa z agentem w aplikacji XBPM na telefon (iPhone, Android)
+    mobile: bool = Field(
+        default=False,
+        description=(
+            "Dostępny w aplikacji mobilnej: osoba z dostępem do agenta może z nim rozmawiać w aplikacji XBPM na "
+            "telefonie. Działa, gdy administrator włączy też „Rozmowy z agentami” w Ustawieniach (Aplikacje zewnętrzne, Telefon)."
+        ),
+    )
 
     #: pola, które ta klasa odrzuca (``ResolvedAgentSpec`` przyjmuje uprawnienia zebrane ze skilli)
     legacy_fields: ClassVar[tuple[str, ...]] = tuple(LEGACY_FIELDS)

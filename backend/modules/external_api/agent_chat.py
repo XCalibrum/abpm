@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Rozmowy z agentami w aplikacji na pulpicie (``/api/ext/v1/agents``, ``/conversations``).
+"""Rozmowy z agentami w aplikacji na pulpicie i na telefonie (``/api/ext/v1/agents``, ``/conversations``).
 
 Te same rozmowy co czat w XBPM (moduł ``chat``): ta sama sesja CLI, katalog, załączniki, tagi, gwiazdka, audyt
-i limity. Agent jest dostępny, gdy administrator włączył funkcję (``external_api.desktop.agents``), agent ma
-„Dostępny w aplikacji desktop” (``spec.desktop``), a osoba widzi go w XBPM i ma prawo ``agent.run``. Zużycie AI
-z aplikacji ma źródło ``desktop``.
+i limity. Agent jest dostępny, gdy administrator włączył funkcję (``external_api.desktop.agents`` albo
+``external_api.mobile.agents``), agent ma „Dostępny w aplikacji” tego kanału (``spec.desktop`` albo ``spec.mobile``),
+a osoba widzi go w XBPM i ma prawo ``agent.run``. Zużycie AI z aplikacji ma źródło równe kanałowi.
 """
 
 from __future__ import annotations
@@ -16,13 +16,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, NotFound
-from modules import agents, audit, chat, files, settings
+from modules import agents, audit, chat, files
+from modules.external_api.api import feature_on
 from modules.external_api.clients import Client
 from modules.identity import Folder, Permission, Principal
 from modules.runtime import ACTIVE, AgentRun, RunManager
 
-#: źródło w zapisie zużycia AI (Wykorzystanie AI, filtr „Źródło”)
-SOURCE = "desktop"
+#: źródła w zapisie zużycia AI (Wykorzystanie AI, filtr „Źródło”): kanał aplikacji
+SOURCES = ("desktop", "mobile")
 PAGE_MAX = 100
 #: dopisek, który czat dokleja do treści wiadomości z listą załączników (aplikacja pokazuje same nazwy)
 FILES_HEADER = "\n\nZałączniki (pliki w katalogu roboczym):"
@@ -46,9 +47,7 @@ class MessageIn(BaseModel):
 
 
 async def enabled(s: AsyncSession, client: Client) -> bool:
-    return client.channel == "desktop" and bool(
-        await settings.get_value(s, settings.EXT_DESKTOP_AGENTS)
-    )
+    return client.channel in SOURCES and await feature_on(s, client, "agents")
 
 
 async def _require(s: AsyncSession, client: Client) -> None:
@@ -56,13 +55,14 @@ async def _require(s: AsyncSession, client: Client) -> None:
         raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
 
 
-def _desktop(agent: Any) -> bool:
-    return bool((agent.spec or {}).get("desktop"))
+def _shown(agent: Any, client: Client) -> bool:
+    """Czy agent ma włączone „Dostępny w aplikacji” kanału klienta (``spec.desktop`` albo ``spec.mobile``)."""
+    return client.channel in SOURCES and bool((agent.spec or {}).get(client.channel))
 
 
-async def available(s: AsyncSession, p: Principal) -> list[Any]:
-    """Agenci, z którymi osoba może rozmawiać w aplikacji (widoczni dla niej i z włączonym pulpitem)."""
-    return [a for a in await agents.list_agents(s, p) if _desktop(a)]
+async def available(s: AsyncSession, p: Principal, client: Client) -> list[Any]:
+    """Agenci, z którymi osoba może rozmawiać w aplikacji (widoczni dla niej i włączeni w tym kanale)."""
+    return [a for a in await agents.list_agents(s, p) if _shown(a, client)]
 
 
 async def _agent(s: AsyncSession, p: Principal, client: Client, agent_id: str) -> Any:
@@ -70,7 +70,7 @@ async def _agent(s: AsyncSession, p: Principal, client: Client, agent_id: str) -
     await _require(s, client)
     p.require(Permission.AGENT_RUN)
     agent = await agents.get_for(s, p, agent_id)
-    if not _desktop(agent):
+    if not _shown(agent, client):
         raise NotFound("agent", agent_id)
     return agent
 
@@ -100,7 +100,7 @@ async def list_agents(
     """Agenci dostępni w aplikacji: szukanie po nazwie, roli i opisie, strony, nazwa folderu osoby."""
     await _require(s, client)
     p.require(Permission.AGENT_RUN)
-    found = await available(s, p)
+    found = await available(s, p, client)
     words = q.strip().lower().split()
     if words:
         found = [
@@ -220,7 +220,7 @@ async def list_conversations(
     p.require(Permission.AGENT_RUN)
     if agent_id:
         await _agent(s, p, client, agent_id)
-    pool = await available(s, p)
+    pool = await available(s, p, client)
     names = {a.id: str((a.spec or {}).get("name") or a.name) for a in pool}
     rows, total = await chat.list_for_agent(
         s,
@@ -244,9 +244,7 @@ async def _attach(
     """Pliki z ``POST /v1/files`` (tylko własne) jako załączniki rozmowy, jak przeciągnięte w czacie XBPM."""
     if not ids:
         return []
-    if not (
-        client.channel == "desktop" and await settings.get_value(s, settings.EXT_DESKTOP_FILES)
-    ):
+    if not await feature_on(s, client, "files"):
         raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
     out: list[str] = []
     for fid in dict.fromkeys(ids):
@@ -271,7 +269,7 @@ async def send(
     """Wiadomość do agenta: ta sama ścieżka co czat w XBPM (``chat.send``), źródło zużycia ``desktop``."""
     conv, _ = await _conversation(s, p, client, conv_id)
     attached = await _attach(s, p, client, runs, conv, body.files)
-    run = await chat.send(s, runs, p, conv, body.text, attached, source=SOURCE)
+    run = await chat.send(s, runs, p, conv, body.text, attached, source=client.channel)
     audit.record(
         s,
         action="ext.chat_message",

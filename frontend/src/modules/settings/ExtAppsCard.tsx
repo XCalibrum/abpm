@@ -12,22 +12,31 @@ const REDIRECTS = [
 ];
 
 /** kanały aplikacji: klucz ustawienia globalnego i jedno zdanie, co daje (tekst z i18n kanałów procesu) */
-const CHANNELS: { key: string; kind: "desktop" | "mail" | "salesforce" }[] = [
+const CHANNELS: { key: string; kind: "desktop" | "mobile" | "mail" | "salesforce" }[] = [
   { key: KEYS.extChannelsDesktop, kind: "desktop" },
+  { key: KEYS.extChannelsMobile, kind: "mobile" },
   { key: KEYS.extChannelsMail, kind: "mail" },
   { key: KEYS.extChannelsSalesforce, kind: "salesforce" },
 ];
 
-/** funkcje ośmiornicy na pulpicie, które włącza administrator (domyślnie wyłączone) */
-const DESKTOP_FEATURES = [
-  { key: KEYS.extDesktopTasks, name: "tasks" },
-  { key: KEYS.extDesktopFiles, name: "files" },
-  { key: KEYS.extDesktopAgents, name: "agents" },
-];
+/** funkcje aplikacji na pulpicie i na telefonie, które włącza administrator (domyślnie wyłączone) */
+const FEATURES: Partial<Record<string, { key: string; name: string }[]>> = {
+  desktop: [
+    { key: KEYS.extDesktopTasks, name: "tasks" },
+    { key: KEYS.extDesktopFiles, name: "files" },
+    { key: KEYS.extDesktopAgents, name: "agents" },
+  ],
+  mobile: [
+    { key: KEYS.extMobileTasks, name: "tasks" },
+    { key: KEYS.extMobileFiles, name: "files" },
+    { key: KEYS.extMobileAgents, name: "agents" },
+    { key: KEYS.extMobilePush, name: "push" },
+  ],
+};
 
 /**
- * Karta „Aplikacje zewnętrzne” (Ustawienia → System): włączenie API dla aplikacji, trzy kanały (pulpit, poczta,
- * Salesforce) jako przełączniki z jednym zdaniem o tym, co dają, oraz adresy (strona zgody, powroty, CORS, most).
+ * Karta „Aplikacje zewnętrzne” (Ustawienia → System): włączenie API dla aplikacji, cztery kanały (pulpit, telefon,
+ * poczta, Salesforce) jako przełączniki z jednym zdaniem o tym, co dają, oraz adresy (strona zgody, powroty, CORS, most).
  * Wyłączony kanał chowa wybór w edytorze procesu i wycina procesy tego kanału z API aplikacji.
  */
 export function ExtAppsCard({ items, errors, save }: { items: Record<string, SettingItem>; errors: Record<string, string | null>; save: (key: string, value: unknown) => Promise<boolean> }) {
@@ -47,7 +56,7 @@ export function ExtAppsCard({ items, errors, save }: { items: Record<string, Set
           {CHANNELS.map(({ key, kind }) => {
             const on = items[key]?.value === true;
             const redirects = REDIRECTS.filter((r) => r.kind === kind || (kind === "mail" && r.kind === "gmail"));
-            const bridge = (kind === "mail" || kind === "salesforce") && items[KEYS.bridgeEnabled]?.value === true;
+            const bridge = kind !== "desktop" && items[KEYS.bridgeEnabled]?.value === true;
             return (
               <section key={key} className="space-y-2 rounded-md border border-border p-3">
                 <Switch checked={on} onChange={(v) => void save(key, v)} label={t(`process.channels.kind.${kind}`)} ariaLabel={t("settings.ext.channel", { name: t(`process.channels.kind.${kind}`) })} />
@@ -58,13 +67,12 @@ export function ExtAppsCard({ items, errors, save }: { items: Record<string, Set
                     {redirects.map((r) => (
                       <TextField key={r.key} label={t("settings.ext.redirects", { name: r.name })} info={t("settings.ext.redirects.info")} rows={2} mono value={text(r.key)} onCommit={commit(r.key)} error={errors[r.key]} />
                     ))}
-                    {kind === "desktop" &&
-                      DESKTOP_FEATURES.map((f) => (
-                        <span key={f.key} className="flex items-center gap-1">
-                          <Switch checked={items[f.key]?.value === true} onChange={(v) => void save(f.key, v)} label={t(`settings.ext.desktop.${f.name}`)} />
-                          <InfoTip text={t(`settings.ext.desktop.${f.name}.info`)} label={t(`settings.ext.desktop.${f.name}`)} />
-                        </span>
-                      ))}
+                    {FEATURES[kind]?.map((f) => (
+                      <span key={f.key} className="flex items-center gap-1">
+                        <Switch checked={items[f.key]?.value === true} onChange={(v) => void save(f.key, v)} label={t(`settings.ext.${kind}.${f.name}`)} />
+                        <InfoTip text={t(`settings.ext.${kind}.${f.name}.info`)} label={t(`settings.ext.${kind}.${f.name}`)} />
+                      </span>
+                    ))}
                     {kind === "mail" && (
                       <TextField label={t("settings.ext.cors")} info={t("settings.ext.cors.info")} rows={2} mono value={text(KEYS.extCors)} onCommit={commit(KEYS.extCors)} error={errors[KEYS.extCors]} />
                     )}

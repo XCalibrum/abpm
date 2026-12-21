@@ -135,7 +135,7 @@ export interface Edge {
   when?: Rule | null;
 }
 
-export const CHANNEL_KINDS = ["desktop", "mail", "salesforce"] as const;
+export const CHANNEL_KINDS = ["desktop", "mobile", "mail", "salesforce"] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 export const MAIL_PARTS = ["subject", "body", "sender", "attachments"] as const;
 export type MailPart = (typeof MAIL_PARTS)[number];

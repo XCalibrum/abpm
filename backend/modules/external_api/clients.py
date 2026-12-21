@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Klienci wbudowani (publiczni, bez sekretu) i zakresy dostępu.
 
-Aplikacja na pulpicie odbiera kod na adresie loopback z dowolnym portem (RFC 8252 §7.3). Pozostali klienci mają
+Aplikacja na pulpicie odbiera kod na adresie loopback z dowolnym portem (RFC 8252 §7.3). Aplikacja na telefon ma
+stały adres ze schematu prywatnego (RFC 8252 §7.1), zapisany tutaj. Pozostali klienci mają
 adresy zwrotne zależne od organizacji (Microsoft 365, Google, Salesforce), więc wpisuje je administrator
 w Ustawieniach. Adres zwrotny porównujemy dokładnie, znak po znaku.
 """
@@ -15,6 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules import settings
 
+#: adres zwrotny aplikacji XBPM Mobile (schemat = odwrócona domena, jeden ukośnik, RFC 8252 §7.1)
+MOBILE_REDIRECT = "pl.calibrum.xbpm:/oauth"
+
 
 @dataclass(frozen=True)
 class Client:
@@ -24,12 +28,17 @@ class Client:
     redirects_key: str = ""
     #: kanał procesu, który aplikacja pokazuje
     channel: str = ""
+    #: stałe adresy zwrotne (aplikacja na telefon), mają pierwszeństwo przed ustawieniem i loopback
+    fixed_redirects: tuple[str, ...] = ()
 
 
 CLIENTS: dict[str, Client] = {
     c.id: c
     for c in (
         Client("xbpm-desktop", "XBPM na pulpicie", channel="desktop"),
+        Client(
+            "xbpm-mobile", "XBPM w telefonie", channel="mobile", fixed_redirects=(MOBILE_REDIRECT,)
+        ),
         Client("xbpm-outlook", "XBPM w Outlooku", settings.EXT_REDIRECTS_OUTLOOK, "mail"),
         Client("xbpm-gmail", "XBPM w Gmailu", settings.EXT_REDIRECTS_GMAIL, "mail"),
         Client(
@@ -81,6 +90,8 @@ def _loopback(uri: str) -> bool:
 async def redirect_allowed(s: AsyncSession, client: Client, uri: str) -> bool:
     if len(uri) > 500:
         return False
+    if client.fixed_redirects:
+        return uri in client.fixed_redirects
     if not client.redirects_key:
         return _loopback(uri)
     return uri in settings.url_lines(await settings.get_value(s, client.redirects_key))

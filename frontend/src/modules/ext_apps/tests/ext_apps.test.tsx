@@ -176,4 +176,25 @@ describe("Ustawienia: aplikacje zewnętrzne", () => {
     await user.tab();
     await waitFor(() => expect(calls.find((c) => c.path === "/settings/external_api.redirects.xbpm-outlook")?.body).toEqual({ value: "https://addin.example.com/auth" }));
   });
+
+  it("telefon ma własne funkcje z powiadomieniami push i bez adresów powrotu", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const user = userEvent.setup();
+    const values: Record<string, unknown> = { "external_api.enabled": true, "external_api.channels.mobile": true };
+    const item = (key: string) => ({ key, kind: "bool", default: false, advanced: false, value: values[key] ?? false, updated_at: null, updated_by: null });
+    const keys = ["external_api.enabled", "external_api.channels.mobile", "external_api.mobile.tasks", "external_api.mobile.files", "external_api.mobile.agents", "external_api.mobile.push"];
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /health": () => ({ json: { status: "ok", version: "1", checks: {} } }),
+      "GET /settings": () => ({ json: { items: keys.map(item) } }),
+      "PUT /settings/external_api.mobile.push": (body) => ((values["external_api.mobile.push"] = (body as { value: unknown }).value), { json: item("external_api.mobile.push") }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    expect(await screen.findByRole("switch", { name: "Włącz: Telefon (iPhone, Android)" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Rozmowy z agentami" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Zdjęcia i pliki w poleceniu" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Adresy powrotu/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Powiadomienia push" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/settings/external_api.mobile.push")?.body).toEqual({ value: true }));
+  });
 });

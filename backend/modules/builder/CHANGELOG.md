@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- `builder_set_agent_desktop` przyjmuje też `mobile` („Dostępny w aplikacji mobilnej”), wymagane jest tylko `id` i co najmniej jeden przełącznik. Schemat procesu zna kanał `mobile`.
 - Zakres `mcp`: `builder_install_agent_package` (skill i agent z paczki tematycznej, serwery MCP muszą być już zainstalowane).
 - Zakres `mcp`: `builder_list_portal_packages` (podgląd katalogu paczek z portalu z bufora, tylko odczyt).
 - Zakres `mcp`: narzędzia katalogu pakietów MCP `builder_list_mcp_packages`, `builder_get_mcp_package`, `builder_install_mcp_package` (tylko HTTP bez zmiennych środowiskowych, stdio i wartości zmiennych zostają człowiekowi), `builder_uninstall_mcp_package` (tylko w rozmowie przewodnika i tylko serwery z tej rozmowy), `builder_export_mcp_package` (plik w `file_text`), `builder_import_mcp_package` (domyślnie `dry_run`), `builder_list_agent_packages`, `builder_get_agent_package`. Klucze `credential*` w odpowiedziach są jako `auth*` (redakcja wyników maskuje poprzednie). Brak `builder_install_agent_package` do czasu instalacji paczek agentów (faza 6).

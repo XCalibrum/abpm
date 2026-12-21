@@ -151,6 +151,7 @@ export function App() {
           <Route path="config/credentials" element={<CredentialsPage />} />
           <Route path="config/credentials/:credentialId" element={<CredentialFormPage />} />
           <Route path="config/sharing" element={<SharingPage />} />
+          <Route path="config/sharing/portal" element={<McpPortalPage mode="sharing" />} />
           <Route path="config/sharing/new" element={<PackageBuilderPage />} />
           <Route path="config/sharing/:packageId/edit" element={<PackageEditPage />} />
           <Route path="config/sharing/:packageId" element={<PackagePage />} />

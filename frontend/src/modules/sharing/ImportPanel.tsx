@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AlertTriangle, Check, MessageSquare, Minus, X } from "lucide-react";
-import { useState } from "react";
-import { Alert, Button, Card, FileImportButton } from "@/modules/design_system";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Alert, Button, Card, FileImportButton, LinkButton } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -44,6 +45,12 @@ export function ImportPanel() {
       setError(reasons(e));
     }
   };
+  const location = useLocation();
+  const fromPortal = (location.state as { pack?: Record<string, unknown> } | null)?.pack;
+  useEffect(() => {
+    if (fromPortal) void onLoad(fromPortal);
+    // paczka z portalu wchodzi do podglądu raz, po przejściu z listy
+  }, [fromPortal]);
   const run = async () => {
     if (!file) return;
     setError(null);
@@ -69,6 +76,9 @@ export function ImportPanel() {
           <FileImportButton onLoad={(d) => void onLoad(d)} onError={(key) => setError(t(key))}>
             {t("sharing.import.choose")}
           </FileImportButton>
+          <LinkButton to="/config/sharing/portal" variant="secondary" className="ml-2">
+            {t("mcpcat.pick_ready_packs")}
+          </LinkButton>
         </Card>
       )}
       {phase === "preview" && preview && (

@@ -2802,6 +2802,8 @@ export const EN: Record<string, string> = {
   "portal.fetched": "Last successful download: {date}",
   "portal.empty": "No packs in the portal catalog.",
   "portal.fetch": "Download",
+  "portal.choose": "Choose",
+  "mcpcat.pick_ready_packs": "Choose from ready-made packs",
   "portal.unsupported": "needs XBPM {version}",
   "portal.other_kind": "This pack is installed in Sharing.",
   "portal.kind.mcp": "MCP",

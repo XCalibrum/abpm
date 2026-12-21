@@ -2067,6 +2067,8 @@ const PL: Record<string, string> = {
   "portal.fetched": "Ostatnie skuteczne pobranie: {date}",
   "portal.empty": "Brak paczek w katalogu z portalu.",
   "portal.fetch": "Pobierz",
+  "portal.choose": "Wybierz",
+  "mcpcat.pick_ready_packs": "Wybierz z gotowych paczek",
   "portal.unsupported": "wymaga XBPM {version}",
   "portal.other_kind": "Tę paczkę instaluje się we Współdzieleniu.",
   "portal.kind.mcp": "MCP",

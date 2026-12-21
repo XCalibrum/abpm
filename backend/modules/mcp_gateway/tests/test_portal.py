@@ -113,6 +113,14 @@ async def test_preview_and_install_from_portal_and_min_version(client, portal_en
     assert (await client.post("/api/mcp/portal/brak/preview")).status_code == 404
 
 
+async def test_raw_pack_for_sharing_and_min_version(client, portal_env):
+    await online(client)
+    raw = await client.get("/api/mcp/portal/moj-pakiet/pack")
+    assert raw.status_code == 200 and raw.json()["format"] == packages.PACKAGE_FORMAT
+    old = await client.get("/api/mcp/portal/nowa/pack")
+    assert old.status_code == 502 and "99.0.0" in old.json()["error"]["message"]
+
+
 def test_rejects_secrets_http_urls_and_unknown_fields():
     with pytest.raises(ValidationFailed):
         portal.parse_catalog(

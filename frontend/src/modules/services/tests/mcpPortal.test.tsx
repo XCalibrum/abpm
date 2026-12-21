@@ -29,6 +29,21 @@ describe("Paczki z portalu", () => {
     expect(installed).toBe(true);
   });
 
+  it("we Współdzieleniu wybór paczki każdego rodzaju przechodzi do podglądu importu", async () => {
+    const pack = { format: "abpm.package/1", name: "Agent X", items: [] };
+    let inspected: unknown = null;
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /mcp/portal?limit=24&offset=0": () => ({ json: PAGE }),
+      "GET /mcp/portal/agent-x/pack": () => ({ json: pack }),
+      "POST /transfer/packages/inspect": (b) => ((inspected = b), { json: { name: "Agent X", description: "", items: [{ kind: "agent", name: "Agent X", status: "new", allowed: true, comments: 0 }], missing: [] } }),
+    });
+    renderApp(<App />, { route: "/config/sharing/portal" });
+    await userEvent.click(await screen.findByRole("button", { name: "Wybierz: Agent X" }));
+    expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
+    expect(inspected).toEqual(pack);
+  });
+
   it("przy wyłączonym internecie podpowiada Ustawienia", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

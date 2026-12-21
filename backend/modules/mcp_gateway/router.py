@@ -403,7 +403,7 @@ async def portal_list(
     limit: int = 24,
     offset: int = 0,
     refresh: bool = False,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Gotowe paczki z portalu Calibrum (bufor, bez internetu zostaje ostatnia kopia). ``refresh`` odświeża ręcznie."""
@@ -422,6 +422,18 @@ async def _portal_item(request: Request, s: AsyncSession, slug: str) -> dict[str
             found: dict[str, Any] = item
             return found
     raise NotFound("paczka z portalu", slug)
+
+
+@router.get("/mcp/portal/{slug}/pack")
+async def portal_pack(
+    slug: str,
+    request: Request,
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> Any:
+    """Surowy plik paczki (dowolny rodzaj) do podglądu i importu we Współdzieleniu. Niczego nie zapisuje."""
+    item = await _portal_item(request, s, slug)
+    return await portal.fetch_pack(get_container(request).services.http, item)
 
 
 @router.post("/mcp/portal/{slug}/preview")

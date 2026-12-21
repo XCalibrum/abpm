@@ -36,7 +36,9 @@ export const PORTAL_PATH = "/config/mcp/portal";
  * używany tylko przy włączonym ustawieniu i ręcznym odświeżeniu. Paczka MCP po „Pobierz” trafia do katalogu
  * pakietów, a instalację serwera (poświadczenia, zatwierdzenie poleceń) człowiek kończy w jej szczegółach.
  */
-export function McpPortalPage() {
+export const SHARING_PORTAL_PATH = "/config/sharing/portal";
+
+export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
   const t = useT();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -78,11 +80,24 @@ export function McpPortalPage() {
     }
   };
 
+  const pick = async (item: PortalItem) => {
+    setBusy(item.slug);
+    setError(null);
+    try {
+      const pack = await api<Record<string, unknown>>(`/mcp/portal/${item.slug}/pack`);
+      navigate("/config/sharing?tab=import", { state: { pack } });
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const items = data?.items ?? [];
   return (
     <Page
       title={t("portal.title")}
-      crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }, { label: t("mcpcat.title"), to: CATALOG_BASE }]}
+      crumbs={mode === "sharing" ? [{ label: t("nav.sharing"), to: "/config/sharing?tab=import" }] : [{ label: t("nav.mcp"), to: "/config/mcp" }, { label: t("mcpcat.title"), to: CATALOG_BASE }]}
       actions={
         <Button variant="ghost" disabled={!data?.online} onClick={() => setRefresh((n) => n + 1)}>
           <RefreshCw size={14} aria-hidden />
@@ -115,7 +130,11 @@ export function McpPortalPage() {
                   {[t(`portal.kind.${p.kind}`), `v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              {p.kind === "mcp" ? (
+              {mode === "sharing" ? (
+                <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => void pick(p)}>
+                  {t("portal.choose")}
+                </Button>
+              ) : p.kind === "mcp" ? (
                 <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.fetch")}: ${p.name}`} onClick={() => void fetchPack(p)}>
                   {t("portal.fetch")}
                 </Button>

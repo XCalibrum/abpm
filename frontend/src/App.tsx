@@ -21,7 +21,9 @@ import { TemplatePage } from "@/modules/form_library/TemplatePage";
 import { TemplatesPage } from "@/modules/form_library/TemplatesPage";
 import { StepFormBuilderPage } from "@/modules/process_editor/StepFormBuilderPage";
 import { CredentialFormPage, CredentialsPage } from "@/modules/services/CredentialsPage";
+import { McpCatalogPage } from "@/modules/services/McpCatalogPage";
 import { McpImportPage } from "@/modules/services/McpImportPage";
+import { McpPackagePage } from "@/modules/services/McpPackagePage";
 import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
 import { PackageBuilderPage } from "@/modules/sharing/PackageBuilderPage";
 import { PackageEditPage } from "@/modules/sharing/PackageEditPage";
@@ -202,6 +204,8 @@ export function App() {
           <Route path="config/triggers/:serviceId/test" element={<TriggerTestPage />} />
           <Route path="config/mcp" element={<McpPage />} />
           <Route path="config/mcp/import" element={<McpImportPage />} />
+          <Route path="config/mcp/catalog" element={<McpCatalogPage />} />
+          <Route path="config/mcp/catalog/:slug" element={<McpPackagePage />} />
           <Route path="config/mcp/:serverId" element={<McpServerFormPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Home />} />

@@ -457,6 +457,10 @@ export function McpPage() {
       metaPath={(x) => `/mcp/servers/${x.id}`}
       extraActions={() => (
         <>
+          <LinkButton to="/config/mcp/catalog">
+            <Plug size={14} aria-hidden />
+            {t("mcpcat.open")}
+          </LinkButton>
           <LinkButton to="/config/mcp/import">
             <Upload size={14} aria-hidden />
             {t("transfer.import")}

@@ -135,13 +135,32 @@ def test_single_kind_file_is_wrapped_into_a_package():
     )
 
 
+def test_registry_versions_are_normalized_and_one_bad_item_is_skipped():
+    """Rejestr zapisuje wersje jak „1.0”, a jedna zła pozycja nie może psuć całego katalogu."""
+    items = portal.parse_catalog(
+        {
+            "format": portal.CATALOG_FORMAT,
+            "items": [
+                entry("dobra", version="1.0", min_version="0.1"),
+                entry("zla", pack_url="http://a.pl/p.json"),
+                entry("druga", version="2"),
+            ],
+        }
+    )
+    assert [(i["slug"], i["version"], i["min_version"]) for i in items] == [
+        ("dobra", "1.0.0", "0.1.0"),
+        ("druga", "2.0.0", None),
+    ]
+    assert portal.supported({"min_version": "0.1.0"})
+
+
 def test_rejects_secrets_http_urls_and_unknown_fields():
-    with pytest.raises(ValidationFailed):
-        portal.parse_catalog(
-            {"format": portal.CATALOG_FORMAT, "items": [entry("xx", pack_url="http://a.pl/p.json")]}
-        )
-    with pytest.raises(ValidationFailed):
-        portal.parse_catalog({"format": portal.CATALOG_FORMAT, "items": [entry("xx", extra=1)]})
+    assert not portal.parse_catalog(
+        {"format": portal.CATALOG_FORMAT, "items": [entry("xx", pack_url="http://a.pl/p.json")]}
+    )
+    assert not portal.parse_catalog(
+        {"format": portal.CATALOG_FORMAT, "items": [entry("xx", extra=1)]}
+    )
     with pytest.raises(ValidationFailed):
         portal.parse_catalog(
             {

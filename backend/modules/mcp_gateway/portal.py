@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app import version as app_version
 from app.core import local_dirs
@@ -41,7 +41,7 @@ KINDS = (
     "guide",
     "bundle",
 )
-_VERSION = r"^\d+\.\d+\.\d+$"
+_VERSION = r"^\d+(\.\d+){0,2}$"  # rejestr zapisuje też „1.0”, normalizujemy do x.y.z
 _SINGLE = re.compile(r"^abpm\.([a-z]+)/\d+$")
 
 
@@ -52,6 +52,13 @@ class _Strict(BaseModel):
 class Text(_Strict):
     pl: str = Field(default="", max_length=1000)
     en: str = Field(default="", max_length=1000)
+
+
+def _triple(value: str | None) -> str | None:
+    if value is None:
+        return None
+    parts = value.split(".")
+    return ".".join([*parts, *["0"] * (3 - len(parts))])
 
 
 class PortalItem(_Strict):
@@ -81,11 +88,16 @@ class PortalItem(_Strict):
     source: str | None = Field(default=None, max_length=500)
     verified_at: str | None = Field(default=None, max_length=10)
 
+    @field_validator("version", "min_version")
+    @classmethod
+    def _normalize(cls, value: str | None) -> str | None:
+        return _triple(value)
+
 
 class PortalCatalog(_Strict):
     format: Literal["abpm.portal-catalog/1"]
     generated_at: str | None = None
-    items: list[PortalItem] = Field(max_length=MAX_ITEMS)
+    items: list[dict[str, Any]] = Field(max_length=MAX_ITEMS)
 
 
 class PortalError(DomainError):
@@ -120,7 +132,11 @@ def parse_catalog(raw: Any) -> list[dict[str, Any]]:
         raise ValidationFailed("Katalog portalu ma błędy.", issues) from exc
     seen: set[str] = set()
     out = []
-    for item in doc.items:
+    for raw_item in doc.items:
+        try:
+            item = PortalItem.model_validate(raw_item)
+        except ValidationError:
+            continue  # jedna zła pozycja nie psuje całego katalogu
         if item.slug in seen:
             continue
         seen.add(item.slug)

@@ -360,7 +360,7 @@ def _builtin_doc(name: str, provider: str, group: str, kind: str) -> dict[str, A
             "url": spec["source"] if spec else None,
             "list_url": None,
             "checked_at": package_data.LIST_CHECKED,
-            "verified_at": None,
+            "verified_at": package_data.VERIFIED.get(slug),
         },
     }
 

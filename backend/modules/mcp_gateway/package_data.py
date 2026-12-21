@@ -12,6 +12,18 @@ from __future__ import annotations
 from typing import Any
 
 LIST_CHECKED = "2026-12-21"
+#: serwery, które 2026-12-21 uruchomiono na prawdziwym npx i wykryły narzędzia (atrapy zmiennych, bez kont).
+#: MongoDB i Stripe nie przeszły z atrapami (MongoDB kończy działanie, Stripe nie odpowiada), GitHub po HTTP
+#: wymaga prawdziwego tokenu, więc ich tu nie ma.
+VERIFIED = {
+    "slack": "2026-12-21",
+    "airtable": "2026-12-21",
+    "notion": "2026-12-21",
+    "supabase": "2026-12-21",
+    "hubspot": "2026-12-21",
+    "todoist": "2026-12-21",
+    "gitlab": "2026-12-21",
+}
 
 # Rodzaje poświadczeń: klucz, nazwa, kroki zdobycia danych.
 AUTH: dict[str, dict[str, Any]] = {

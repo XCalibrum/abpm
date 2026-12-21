@@ -353,3 +353,11 @@ async def test_agent_google_package_lists_servers_and_reports_missing_transports
     )  # bez udawania oficjalnego MCP
     assert len((await client.get("/api/mcp/agent-packages")).json()["items"]) == 1
     assert (await client.get("/api/mcp/agent-packages/brak")).status_code == 404
+
+
+def test_only_really_verified_servers_carry_a_verification_date():
+    docs = {d["slug"]: d for d in packages.builtin_docs()}
+    verified = {s for s, d in docs.items() if d["source"]["verified_at"]}
+    assert verified == set(package_data.VERIFIED)
+    assert all(docs[s]["readiness"] == "ready" for s in verified)
+    assert docs["mongodb"]["source"]["verified_at"] is None

@@ -1,18 +1,19 @@
 {
   "id": "F13",
   "name": "sources",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
-    "AddressAccessFields, IndexSettingsFields (pola formularza źródła wiedzy)",
+    "AddressAccessFields, IndexSettingsFields, FileLimitsFields (pola formularza źródła wiedzy)",
+    "FilesCard w SourceIndexPanel (źródło „Pliki”: przeciągnij i upuść wielu plików, lista z szukaniem i stronami, pobranie, usunięcie), KnowledgeFilePage (podgląd PDF i obrazu, tekst DOCX/DOC, opis, wersje, przywrócenie, podmiana)",
     "SourceIndexPanel (przepis MCP, linki ze stanem, drzewo wyboru, dokumenty, próbne wyszukiwanie)",
     "SourceDocumentPage (sekcje dokumentu i poprawianie kategorii)",
     "DEFAULT_CONFIG, INDEXED_KINDS, KnowledgeConfig"
   ],
   "requires": [
     "design_system",
-    "A27 (/api/knowledge/{id}/index|items|browse|documents|search|recipe, /api/knowledge-options)",
+    "A27 (/api/knowledge/{id}/index|items|browse|documents|search|recipe|files, /api/knowledge-options)",
     "A10 (GET /api/knowledge/{id})",
     "A08 (GET /api/mcp/servers)"
   ],

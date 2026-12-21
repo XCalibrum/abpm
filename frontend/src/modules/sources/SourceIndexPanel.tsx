@@ -7,6 +7,7 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { BrowseCard } from "./BrowseCard";
+import { FilesCard } from "./FilesCard";
 import { categoryNames, safeUrl, when, type CategoryFacet, type DocumentRow, type IndexOverview, type RecipeResult, type SearchHit, type SourceItem } from "./sourcesApi";
 
 const PAGE = 20;
@@ -54,6 +55,7 @@ export function SourceIndexPanel({ knowledgeId, kind, mcp, hasRecipe, dirtyAcces
   return (
     <>
       {error && <Alert>{error}</Alert>}
+      {kind === "files" && <FilesCard knowledgeId={knowledgeId} onChanged={() => void load().then(() => changed())} />}
       {mcp && <RecipeCard base={base} hasRecipe={hasRecipe} blocked={dirtyAccess} onRecipe={onRecipe} />}
       <ItemsCard base={base} kind={kind} overview={overview} onChanged={changed} reload={load} onError={setError} />
       {overview.browsable && <BrowseCard base={base} kind={kind} hierarchical={!!overview.hierarchical} mcp={mcp} items={overview.items} onChanged={changed} reload={load} />}

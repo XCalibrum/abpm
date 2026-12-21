@@ -22,7 +22,7 @@ export type BuilderScope = keyof typeof BUILDER_SCOPES;
 const EXTRA_SCOPES: BuilderScope[] = ["guides", "packages"];
 export const isGuideMode = (scopes: string[]): boolean => (Object.keys(BUILDER_SCOPES) as BuilderScope[]).filter((s) => !EXTRA_SCOPES.includes(s)).every((s) => scopes.includes(s));
 export type RuleKind = "focus" | "principle" | "on_error";
-export type KnowledgeKind = "dir" | "url" | "repo" | "text";
+export type KnowledgeKind = "dir" | "url" | "repo" | "text" | "files";
 
 export interface ToolRef {
   service_id: string;

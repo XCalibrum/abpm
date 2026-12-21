@@ -218,6 +218,10 @@ class CategoryDimension(_Strict):
     values: list[CategoryValue] = Field(default_factory=list, max_length=30)
 
 
+FileGroup = Literal["pdf", "docx", "doc", "image", "text"]
+FILE_GROUPS: tuple[FileGroup, ...] = ("pdf", "docx", "doc", "image", "text")
+
+
 class KnowledgeConfig(_Strict):
     #: co ile minut sprawdzać, czy treść się zmieniła
     check_minutes: int = Field(default=60, ge=5, le=10_080)
@@ -232,6 +236,10 @@ class KnowledgeConfig(_Strict):
     categories: list[CategoryDimension] = Field(default_factory=list, max_length=8)
     #: katalog: agent może w nim zmieniać pliki (np. projekt z kodem), domyślnie tylko odczyt
     writable: bool = False
+    #: pliki: największy przyjmowany plik w MB
+    max_file_mb: int = Field(default=20, ge=1, le=100)
+    #: pliki: przyjmowane rodzaje (po zawartości)
+    file_types: list[FileGroup] = Field(default_factory=lambda: list(FILE_GROUPS), max_length=5)
 
     @model_validator(mode="before")
     @classmethod
@@ -250,18 +258,26 @@ class KnowledgeConfig(_Strict):
 
 
 #: rodzaje źródeł, które trafiają do indeksu (A27)
-INDEXED_KINDS = ("text", "dir", "url")
+INDEXED_KINDS = ("text", "dir", "url", "files")
 
 
 class KnowledgeIn(_Strict):
-    """Źródło wiedzy z biblioteki (katalog, adres, repozytorium albo tekst)."""
+    """Źródło wiedzy z biblioteki (katalog, adres, repozytorium, tekst albo wgrane pliki)."""
 
-    kind: Literal["dir", "url", "repo", "text"]
+    kind: Literal["dir", "url", "repo", "text", "files"]
     title: str = Field(min_length=1, max_length=200)
-    value: str = Field(min_length=1, max_length=20_000)
+    #: pliki: wartość nie jest potrzebna (treścią są wgrane pliki)
+    value: str = Field(default="", max_length=20_000)
     credential_id: str | None = Field(default=None, max_length=36)
     #: ``None`` przy zmianie = bez zmian
     config: KnowledgeConfig | None = None
+
+    @field_validator("value")
+    @classmethod
+    def _value_needed(cls, value: str, info: Any) -> str:
+        if info.data.get("kind") != "files" and not value:
+            raise ValueError("Pole jest wymagane")
+        return value
 
     @model_validator(mode="after")
     def _credential_kind(self) -> Self:

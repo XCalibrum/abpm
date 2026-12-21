@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 
 import { EN } from "./i18n.en";
+import { KFILES_EN, KFILES_PL } from "./i18n.kfiles";
 import { SOURCES_EN, SOURCES_PL } from "./i18n.sources";
 import { PUBFORM_EN, PUBFORM_PL } from "./i18n.pubform";
 import { IMAGES_EN, IMAGES_PL } from "./i18n.images";
@@ -1620,6 +1621,7 @@ const PL: Record<string, string> = {
   "agent.knowledge.url": "Adres",
   "agent.knowledge.repo": "Repozytorium",
   "agent.knowledge.text": "Tekst",
+  "agent.knowledge.files": "Pliki",
   "agent.knowledge.value.dir": "Ścieżka katalogu na serwerze",
   "agent.knowledge.writable": "Agent może zmieniać pliki w tym katalogu",
   "agent.knowledge.writable.info": "Na przykład projekt z kodem, w którym agent robi zmiany. Bez tego katalog jest tylko do odczytu. Włącza administrator.",
@@ -2773,6 +2775,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 
 Object.assign(PL, SOURCES_PL);
 Object.assign(EN, SOURCES_EN);
+Object.assign(PL, KFILES_PL);
+Object.assign(EN, KFILES_EN);
 Object.assign(PL, PUBFORM_PL);
 Object.assign(PL, IMAGES_PL);
 Object.assign(EN, PUBFORM_EN);

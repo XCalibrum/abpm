@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.8.0 (2026-12-21)
+- Źródło wiedzy „Pliki”: karta plików z przeciąganiem i upuszczaniem wielu plików (PDF, DOCX, DOC, zdjęcia, tekst), odrzucone pliki z przyczyną, szukanie i strony, pobranie i usunięcie. Podwidok pliku (`/config/knowledge/:id/files/:fileId`) z podglądem PDF i obrazu, tekstem DOCX i DOC, opisem do wyszukiwania, wersjami (pobranie, przywrócenie) i podmianą. Limity rozmiaru i rodzajów w formularzu źródła (`FileLimitsFields`).
+
 ## 0.7.0 — 2026-12-08
 - Pole „Nowe linki” to zwykłe pole tekstowe, bo edytor WYSIWYG zmieniałby adresy.
 

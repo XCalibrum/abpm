@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { BookOpen, Bot, Boxes, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Boxes, Files, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
@@ -8,7 +8,7 @@ import type { CatalogTool } from "@/modules/services/McpPage";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as ApiPage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { CredentialPicker } from "@/modules/services/CredentialPicker";
-import { AddressAccessFields, DEFAULT_CONFIG, INDEXED_KINDS, IndexSettingsFields, SourceIndexPanel, useSourceKind, type KnowledgeConfig } from "@/modules/sources";
+import { AddressAccessFields, DEFAULT_CONFIG, FileLimitsFields, INDEXED_KINDS, IndexSettingsFields, SourceIndexPanel, useSourceKind, type KnowledgeConfig } from "@/modules/sources";
 import type { Credential } from "@/modules/services/credentialKinds";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { EmptyLibrary, McpServersPicker } from "./AgentPage";
@@ -19,8 +19,8 @@ import { LocalizedText } from "@/shared/LocalizedText";
 
 const SKILLS = "/config/skills";
 const KNOWLEDGE = "/config/knowledge";
-const KIND_ICONS: Record<KnowledgeKind, LucideIcon> = { dir: FolderOpen, url: Globe, repo: GitBranch, text: Type };
-const KINDS: KnowledgeKind[] = ["dir", "url", "repo", "text"];
+const KIND_ICONS: Record<KnowledgeKind, LucideIcon> = { dir: FolderOpen, url: Globe, repo: GitBranch, text: Type, files: Files };
+const KINDS: KnowledgeKind[] = ["dir", "url", "repo", "text", "files"];
 
 function usedBy(t: ReturnType<typeof useT>, names: string[]) {
   return (
@@ -333,7 +333,7 @@ export function KnowledgePage() {
       nameOf={(k) => k.title}
       folderOf={(k) => k.folder_id}
       metaPath={(k) => `/knowledge/${k.id}`}
-      renderTile={(k, { dnd, reload, fail }) => <Tile audit={k} to={`${KNOWLEDGE}/${k.id}`} mark={<TileIcon icon={KIND_ICONS[k.kind]} of={{ kind: "knowledge", id: k.id }} />} title={k.title} subtitle={k.kind === "text" ? k.value.split("\n")[0] : k.value} meta={[sourceKind(k.kind, k.config), usedBy(t, k.used_by)]} dnd={dnd} action={<TileActions sharing={{ visibility: k.visibility, path: `/knowledge/${k.id}`, onChanged: reload }} editTo={`${KNOWLEDGE}/${k.id}`} name={k.title} deletePath={`/knowledge/${k.id}`} deleteTitle={t("knowledge.delete_title")} deleteMessage={t("knowledge.delete_confirm", { name: k.title })} onDeleted={reload} onError={fail} />} />}
+      renderTile={(k, { dnd, reload, fail }) => <Tile audit={k} to={`${KNOWLEDGE}/${k.id}`} mark={<TileIcon icon={KIND_ICONS[k.kind]} of={{ kind: "knowledge", id: k.id }} />} title={k.title} subtitle={k.kind === "text" ? k.value.split("\n")[0] : k.kind === "files" ? undefined : k.value} meta={[sourceKind(k.kind, k.config), usedBy(t, k.used_by)]} dnd={dnd} action={<TileActions sharing={{ visibility: k.visibility, path: `/knowledge/${k.id}`, onChanged: reload }} editTo={`${KNOWLEDGE}/${k.id}`} name={k.title} deletePath={`/knowledge/${k.id}`} deleteTitle={t("knowledge.delete_title")} deleteMessage={t("knowledge.delete_confirm", { name: k.title })} onDeleted={reload} onError={fail} />} />}
     />
   );
 }
@@ -415,7 +415,8 @@ export function KnowledgeFormPage() {
       const folder = params.get("folder");
       if (!editing && folder) await api(`/knowledge/${result.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       // źródło systemu (MCP) jest puste, dopóki nie wybierze się treści
-      if (!editing && draft.kind === "url" && config.mcp_server_id) navigate(`${KNOWLEDGE}/${result.id}`, { replace: true });
+      // źródło systemu (MCP) i pliki są puste, dopóki nie wybierze się albo nie wgra treści
+      if (!editing && ((draft.kind === "url" && config.mcp_server_id) || draft.kind === "files")) navigate(`${KNOWLEDGE}/${result.id}`, { replace: true });
       else navigate(folder ? `${KNOWLEDGE}?folder=${folder}` : KNOWLEDGE, { replace: true });
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -498,7 +499,7 @@ export function KnowledgeFormPage() {
       )}
       <InputField label={t("agent.knowledge.title")} value={draft.title} onChange={(title) => setDraft({ ...draft, title })} required error={issue("title")} />
       {editing && <IconField owner={{ kind: "knowledge", id: itemId }} fallback={<TileIcon icon={KIND_ICONS[draft.kind]} />} />}
-      {draft.kind === "text" ? (
+      {draft.kind === "files" ? null : draft.kind === "text" ? (
         <TextArea label={t("agent.knowledge.text")} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} rows={8} error={issue("value")} />
       ) : (
         <InputField label={t(`agent.knowledge.value.${draft.kind}`)} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} required error={issue("value")} />
@@ -510,7 +511,8 @@ export function KnowledgeFormPage() {
       {draft.kind === "url" && (
         <AddressAccessFields config={config} onChange={setConfig} credential={credentialPicker} onUseMcp={() => setDraft((d) => ({ ...d, credential_id: null }))} />
       )}
-      {indexed && <IndexSettingsFields config={config} onChange={setConfig} />}
+      {draft.kind === "files" && <FileLimitsFields config={config} onChange={setConfig} />}
+      {indexed && <IndexSettingsFields config={config} onChange={setConfig} checks={draft.kind !== "files"} />}
     </FormPage>
   );
 }

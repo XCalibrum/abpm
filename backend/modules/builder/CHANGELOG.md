@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Źródło wiedzy `kind: files` w `builder_create_knowledge` i `builder_update_knowledge` (bez `value`, ustawienia `max_file_mb` i `file_types`). Nowe narzędzie `builder_list_knowledge_files` (tylko odczyt): pliki źródła i jego limity.
 - Schemat strony opisuje komponenty `chat` (Chat z agentem) i `form` (Formularz rekordu) oraz pole `layout`, schemat obiektu nazwane układy rekordu (`layouts`) z przykładami. Usunięcie agenta używanego przez czat strony zgłasza tę stronę.
 - Schemat strony opisuje komponent `timeline` (oś czasu: pola początku i końca, kolor, zakres, kierunek, wskaźnik „teraz”, pola boxa i szczegółów) z przykładem.
 - Schemat strony (`builder_get_schema(page)`) opisuje komponent `clock` i nowe opcje wykresów (serie, stos, top N, paleta, legenda, format liczb, linia celu) z przykładem.

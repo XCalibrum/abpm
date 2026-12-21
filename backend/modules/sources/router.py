@@ -15,6 +15,7 @@ from modules import agents, identity
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.sources import classify
+from modules.sources.files_router import router as files_router
 from modules.sources.index import Viewer
 from modules.sources.models import SourceChunk, SourceDocument
 from modules.sources.service import (
@@ -27,6 +28,7 @@ from modules.sources.service import (
 )
 
 router = APIRouter(tags=["sources"])
+router.include_router(files_router)
 manage = require(Permission.SKILL_MANAGE)
 
 

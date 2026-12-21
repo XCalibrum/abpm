@@ -1,16 +1,19 @@
 {
   "id": "A27",
   "name": "sources",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "`SourceIndex(sessionmaker, http, credential_headers, embed, model_name)`: pozycje, `sync_item`, `loop`, `search`, `documents`, `document`; konektory w `factories` wg rodzaju źródła",
     "`KnowledgeTools(...).builtins()` → `knowledge_search`, `knowledge_read`; `tools_for`, `prompt_for` (haki `RunManager`)",
     "encje `SourceItem`, `SourceDocument`, `SourceSection`, `SourceChunk` i FTS5 `source_fts`",
+    "źródło rodzaju `files`: encje `KnowledgeFile`, `KnowledgeFileVersion` (bajty wersji), moduł `uploads` (add, replace, restore, update, remove, page, versions, content, limits, file_out) i `extract` (sniff po zawartości, tekst z PDF, DOCX, DOC, wymiary obrazów); konektor katalogu czyta też PDF, DOCX i DOC",
+    "API plików: GET/POST /api/knowledge/{id}/files (multipart, wiele plików), GET/PATCH/DELETE …/files/{file}, GET …/files/{file}/content (?version, ?download), PUT …/content (nowa wersja), POST …/versions/{v}/restore",
+    "`knowledge_read` dla zdjęcia z bazy wiedzy zwraca `mcp_gateway.RichResult` z obrazem",
     "API: /api/knowledge/{id}/index, items (dodanie, usunięcie, check), check, documents, search; knowledge-options (role) i knowledge-options/users"
   ],
-  "requires": ["A03", "A04", "A07", "A08", "A10", "core (db, errors, outbound)"],
+  "requires": ["A03", "A04", "A07", "A08", "A10", "A25", "core (db, errors, outbound)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/sources"
 }

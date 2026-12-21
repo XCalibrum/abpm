@@ -26,6 +26,8 @@ dependencies = [
   "aio-pika>=9.4",
   "argon2-cffi>=23",
   "PyJWT>=2.9",
+  "pypdf>=5",
+  "olefile>=0.47",
 ]
 
 [project.optional-dependencies]
@@ -78,6 +80,10 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["alembic/", "\\.venv/", "tests/"]
+
+[[tool.mypy.overrides]]
+module = ["olefile"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["modules.*.tests.*", "tests.*"]

@@ -17,6 +17,7 @@ import httpx
 from app.core import local_dirs
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory, OutboundDenied
+from modules.sources import extract
 from modules.sources.markdown import html_to_markdown
 
 MAX_DOCUMENTS = 500
@@ -36,6 +37,9 @@ TEXT_SUFFIXES = {
     ".yml",
     ".csv",
 }
+#: dokumenty biurowe w katalogu: tekst wyciąga ``extract``
+DOCUMENT_SUFFIXES = {".pdf", ".docx", ".doc"}
+MAX_DOCUMENT_BYTES = 30_000_000
 SKIP_DIRS = {"node_modules", "__pycache__", "dist", "build", "target", "venv"}
 
 
@@ -198,7 +202,7 @@ class DirConnector:
             if path.is_dir():
                 if name not in SKIP_DIRS:
                     folders.append(Node(relative, name, "folder", expandable=True))
-            elif path.suffix.lower() in TEXT_SUFFIXES:
+            elif path.suffix.lower() in TEXT_SUFFIXES | DOCUMENT_SUFFIXES:
                 files.append(Node(relative, name, "file"))
         return folders + files
 
@@ -219,13 +223,16 @@ class DirConnector:
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
             for name in sorted(files):
                 path = Path(current) / name
-                if name.startswith(".") or path.suffix.lower() not in TEXT_SUFFIXES:
+                suffix = path.suffix.lower()
+                if name.startswith(".") or suffix not in TEXT_SUFFIXES | DOCUMENT_SUFFIXES:
                     continue
                 real = path.resolve()
                 if not real.is_relative_to(root):
                     continue
                 stat = real.stat()
-                if stat.st_size > MAX_BYTES:
+                if stat.st_size > (
+                    MAX_DOCUMENT_BYTES if suffix in DOCUMENT_SUFFIXES else MAX_BYTES
+                ):
                     continue
                 if len(found) >= MAX_DOCUMENTS:
                     self.notice = f"Wzięto pierwsze {MAX_DOCUMENTS} plików, reszta jest pominięta."
@@ -244,11 +251,14 @@ class DirConnector:
         path = (root / ref.external_id).resolve()
         if not path.is_relative_to(root):
             raise SourceError("Ścieżka wychodzi poza katalog źródła.")
-        try:
-            raw = await asyncio.to_thread(path.read_text, "utf-8", "replace")
-        except OSError as exc:
-            raise SourceError(f"Nie udało się odczytać pliku {ref.external_id}.") from exc
-        text = html_to_markdown(raw) if path.suffix.lower() in (".html", ".htm") else raw
+        if path.suffix.lower() in DOCUMENT_SUFFIXES:
+            text = await asyncio.to_thread(_document_text, path, ref.external_id)
+        else:
+            try:
+                raw = await asyncio.to_thread(path.read_text, "utf-8", "replace")
+            except OSError as exc:
+                raise SourceError(f"Nie udało się odczytać pliku {ref.external_id}.") from exc
+            text = html_to_markdown(raw) if path.suffix.lower() in (".html", ".htm") else raw
         return Document(
             ref.external_id,
             path.name,
@@ -257,6 +267,22 @@ class DirConnector:
             version=ref.version,
             attributes={"path": ref.external_id},
         )
+
+
+def _document_text(path: Path, name: str) -> str:
+    """Tekst PDF, DOCX albo DOC z katalogu. Rodzaj sprawdzany po zawartości, nie po rozszerzeniu."""
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise SourceError(f"Nie udało się odczytać pliku {name}.") from exc
+    kind = extract.sniff(data, name)
+    if kind not in ("pdf", "docx", "doc"):
+        raise SourceError(f"{name}: zawartość nie pasuje do rozszerzenia pliku.")
+    try:
+        result = extract.extract(kind, data)
+    except extract.ExtractError as exc:
+        raise SourceError(f"{name}: {exc.message}") from exc
+    return result.text or result.warning
 
 
 class UrlConnector:

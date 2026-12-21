@@ -15,6 +15,13 @@ Zobacz `manifest.json`. Definicja źródła należy do A10 (`LibraryKnowledge`, 
 - Treść ze źródeł to dane niezaufane: wynik narzędzia niesie ostrzeżenie `NOTICE`.
 - Pętla `loop()` działa tylko na węźle prowadzącym pracę w tle.
 
+## Pliki (rodzaj `files`)
+- Bajty każdej wersji w `knowledge_file_versions` (do 10 wersji), bieżący stan i wyciągnięty tekst w `knowledge_files`. Kaskada ze źródłem.
+- Typ tylko po zawartości (`extract.sniff`), limity z `config.max_file_mb` i `config.file_types`. Tekst wyciąga się przy wgraniu, indeks czyta go `FilesConnector` (bez sprawdzania w tle, wgranie zleca synchronizację).
+- DOC: tabela fragmentów Worda przez `olefile`. Gdy się nie uda, plik zostaje z uwagą (zapisz jako DOCX lub PDF).
+- Zdjęcia: w indeksie nazwa, wymiary i opis od człowieka. Bez OCR. `knowledge_read` oddaje obraz do obejrzenia (`mcp_gateway.RichResult`, do 5 MB, bez BMP).
+- Eksport źródła (transfer) nie zabiera plików.
+
 ## Ograniczenia
 - Wektory: kosinus w Pythonie po wszystkich fragmentach źródeł agenta. Dobre do kilkunastu tysięcy fragmentów.
 - Lista przebiegów z treścią zawężoną (blokada zapisu pamięci) jest w pamięci procesu.

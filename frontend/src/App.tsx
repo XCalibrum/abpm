@@ -4,7 +4,7 @@ import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
 import { SeasonLayer } from "@/modules/shell/SeasonLayer";
-import { SourceDocumentPage } from "@/modules/sources";
+import { KnowledgeFilePage, SourceDocumentPage } from "@/modules/sources";
 import { ChatPage } from "@/modules/chat/ChatPage";
 import { ConversationsRoute } from "@/modules/chat/ChatHistory";
 import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
@@ -129,6 +129,7 @@ export function App() {
           <Route path="config/knowledge" element={<KnowledgePage />} />
           <Route path="config/knowledge/:itemId" element={<KnowledgeFormPage />} />
           <Route path="config/knowledge/:itemId/documents/:docId" element={<SourceDocumentPage />} />
+          <Route path="config/knowledge/:itemId/files/:fileId" element={<KnowledgeFilePage />} />
           <Route path="config/services" element={<ServicesPage />} />
           <Route path="config/services/folders/new" element={<FolderFormPage base="/config/services" scope="services" titleKey="nav.services" />} />
           <Route path="config/services/folders/:folderId" element={<FolderFormPage base="/config/services" scope="services" titleKey="nav.services" />} />

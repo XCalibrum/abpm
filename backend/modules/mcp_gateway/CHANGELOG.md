@@ -1,6 +1,7 @@
 # CHANGELOG — A08 mcp_gateway
 
 ## Niewydane
+- `RichResult(value, images)`: narzędzie wbudowane może zwrócić obok tekstu obrazy (treść MCP `image`), np. zdjęcie z bazy wiedzy.
 - Serwer MCP HTTP pod adresem lokalnym (localhost, 127.0.0.1, ::1) dodaje i zmienia tylko administrator (`server.execute`), połączenie z pętlą zwrotną tylko dla takiego adresu (`is_local_url`).
 - Klucz w parametrze adresu serwera HTTP jest maskowany w API, eksporcie i audycie (`mask_url`), zapis zamaskowanego adresu zostawia zapisany klucz.
 - Poświadczenie serwera HTTP podpina tylko jego właściciel, także po zmianie adresu.

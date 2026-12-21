@@ -5,7 +5,7 @@ import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, Picke
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
-import { OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
+import { FILE_GROUPS, OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
 
 type Change = (patch: Partial<KnowledgeConfig>) => void;
 
@@ -170,7 +170,32 @@ function useNames(path: string, ids: string[]) {
 }
 
 /** Ustawienia indeksu: częstość sprawdzania, odbiorcy treści i kategorie. */
-export function IndexSettingsFields({ config, onChange }: { config: KnowledgeConfig; onChange: Change }) {
+/** Limity plików źródła „Pliki”: największy plik i przyjmowane rodzaje (serwer sprawdza typ po zawartości). */
+export function FileLimitsFields({ config, onChange }: { config: KnowledgeConfig; onChange: Change }) {
+  const t = useT();
+  const types = config.file_types ?? FILE_GROUPS;
+  return (
+    <Card title={t("kfiles.limits.title")} initialCollapsed summary={t("kfiles.limits.summary", { mb: config.max_file_mb ?? 20, count: types.length })}>
+      <div className="space-y-3">
+        <InputField
+          label={t("kfiles.max_mb")}
+          type="number"
+          min={1}
+          max={100}
+          value={String(config.max_file_mb ?? 20)}
+          onChange={(v) => onChange({ max_file_mb: Number(v) })}
+        />
+        <ToggleList
+          label={t("kfiles.types")}
+          items={FILE_GROUPS.map((g) => ({ key: g, label: t(`kfiles.group.${g}`), checked: types.includes(g) }))}
+          onToggle={(key, on) => onChange({ file_types: FILE_GROUPS.filter((g) => (g === key ? on : types.includes(g))) })}
+        />
+      </div>
+    </Card>
+  );
+}
+
+export function IndexSettingsFields({ config, onChange, checks = true }: { config: KnowledgeConfig; onChange: Change; /** źródło samo sprawdza zmiany (pliki wgrywa człowiek, więc nie) */ checks?: boolean }) {
   const t = useT();
   const [options, setOptions] = useState<KnowledgeOptions | null>(null);
   const [error, setError] = useState("");
@@ -189,14 +214,16 @@ export function IndexSettingsFields({ config, onChange }: { config: KnowledgeCon
   };
   return (
     <>
-      <InputField
-        label={t("src.check_minutes")}
-        type="number"
-        min={5}
-        max={10080}
-        value={String(config.check_minutes || "")}
-        onChange={(v) => onChange({ check_minutes: Number(v) })}
-      />
+      {checks && (
+        <InputField
+          label={t("src.check_minutes")}
+          type="number"
+          min={5}
+          max={10080}
+          value={String(config.check_minutes || "")}
+          onChange={(v) => onChange({ check_minutes: Number(v) })}
+        />
+      )}
       {error && <p className="text-sm text-danger">{error}</p>}
       <Card
         title={t("src.audience")}

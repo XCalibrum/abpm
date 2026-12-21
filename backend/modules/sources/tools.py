@@ -7,6 +7,7 @@ agenta (``Grant.user_id``).
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -14,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from modules import agents, identity, mcp_gateway
+from modules.sources import uploads
 from modules.sources.index import Viewer, citation_url
 from modules.sources.service import SourceIndex
 
@@ -73,6 +75,12 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: s
         "Odpowiadaj w języku pytania i zachowuj nazwy techniczne z dokumentów. Przy każdej informacji ze źródeł "
         "podaj odnośnik w postaci [tytuł strony, sekcja](adres) z pola `url`. Nie wymyślaj adresów. Gdy źródła "
         "nie wystarczają, powiedz to wprost i nie zgaduj."
+        + (
+            "\nPliki z bazy wiedzy (PDF, DOCX, zdjęcia) też czytasz przez `knowledge_read`, a zdjęcie "
+            "dostajesz wtedy do obejrzenia."
+            if any(k.kind == "files" for k in items)
+            else ""
+        )
         + ("\nŹródła:\n" + "\n".join(titles) if titles else "")
         + (
             f"\nWyniki możesz zawęzić polem `filters` po kategoriach:{categories}"
@@ -141,6 +149,12 @@ class KnowledgeTools:
             viewer = await self.viewer_for(s, grant.user_id)
             document, sections = await self.sources.document(s, ids, document_id, viewer)
             scope = (await self.sources.scopes(s, [document.knowledge_id]))[0]
+            file_id = str((document.attributes or {}).get("file_id") or "")
+            image = (
+                await uploads.image_for_agent(s, document.knowledge_id, file_id)
+                if file_id
+                else None
+            )
         audience = document.audience or scope.audience
         if grant.run_id and any(audience.values()):
             self.restricted_runs.add(grant.run_id)
@@ -151,7 +165,7 @@ class KnowledgeTools:
             f"## {' > '.join(x.heading_path)}\n{x.text}" if x.heading_path else x.text
             for x in sections
         )
-        return {
+        result = {
             "uwaga": NOTICE,
             "title": document.title,
             "url": citation_url(document.url, document.knowledge_id, document.id),
@@ -159,6 +173,14 @@ class KnowledgeTools:
             "text": body[:MAX_READ],
             "truncated": len(body) > MAX_READ,
         }
+        if image is None:
+            return result
+        # obraz z bazy wiedzy: model dostaje go do obejrzenia
+        mime, data = image
+        return mcp_gateway.RichResult(
+            {**result, "obraz": "Obraz jest dołączony do tej odpowiedzi."},
+            ((mime, base64.b64encode(data).decode("ascii")),),
+        )
 
     def builtins(self) -> dict[str, mcp_gateway.BuiltinTool]:
         return {
@@ -185,7 +207,8 @@ class KnowledgeTools:
             ),
             "knowledge_read": mcp_gateway.BuiltinTool(
                 "knowledge_read",
-                "Czyta dokument z bazy wiedzy (cały albo jedną sekcję) po document_id z wyszukiwania.",
+                "Czyta dokument z bazy wiedzy (cały albo jedną sekcję) po document_id z wyszukiwania. "
+                "Dla zdjęcia z bazy wiedzy zwraca też sam obraz do obejrzenia.",
                 {
                     "type": "object",
                     "properties": {

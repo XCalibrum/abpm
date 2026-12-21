@@ -36,6 +36,7 @@ from modules.sources.connectors import (
 )
 from modules.sources.mcp import Completer, McpConnector, build_recipe
 from modules.sources.models import SourceChunk, SourceDocument, SourceItem, SourceSection
+from modules.sources.uploads import FILES_REF, FilesConnector
 
 log = logging.getLogger("abpm.sources")
 
@@ -52,7 +53,7 @@ EMBED_PER_TICK = 160
 MAX_ITEMS = 500
 
 #: rodzaje, w których jedyna pozycja wynika z definicji źródła
-IMPLICIT_KINDS = ("text", "dir", "url")
+IMPLICIT_KINDS = ("text", "dir", "url", "files")
 #: rodzaje, w których można dodawać pozycje ręcznie
 LINK_KINDS = ("url", "dir")
 #: rodzaje, w których pozycje wkleja się jako adresy
@@ -83,7 +84,7 @@ def as_source(item: agents.LibraryKnowledge) -> Source:
 def item_out(item: SourceItem, documents: int = 0) -> dict[str, Any]:
     return {
         "id": item.id,
-        "ref": "" if item.implicit and item.ref == "text" else item.ref,
+        "ref": "" if item.implicit and item.ref in ("text", FILES_REF) else item.ref,
         "include_children": item.include_children,
         "implicit": item.implicit,
         "trail": item.trail or [],
@@ -115,9 +116,16 @@ class SourceIndex:
         self.complete = complete
         self.embed = embed
         self.model_name = model_name
-        self.factories = {**FACTORIES, "url": self._address}
+        self.factories = {
+            **FACTORIES,
+            "url": self._address,
+            "files": self._files,
+        }
         self.last_embed_error: str | None = None
         self._locks: dict[str, asyncio.Lock] = {}
+
+    def _files(self, source: Source, env: Env) -> Connector:
+        return FilesConnector(source, self.sessionmaker)
 
     def _address(self, source: Source, env: Env) -> Connector:
         """Adres: przez serwer MCP albo jako zwykła strona."""
@@ -181,7 +189,11 @@ class SourceIndex:
         """
         wanted = None
         if knowledge.kind in IMPLICIT_KINDS and self.supports(knowledge.kind):
-            wanted = "text" if knowledge.kind == "text" else knowledge.value.strip()[:2000]
+            wanted = (
+                knowledge.kind
+                if knowledge.kind in ("text", FILES_REF)
+                else knowledge.value.strip()[:2000]
+            )
         rows = list(
             await s.scalars(select(SourceItem).where(SourceItem.knowledge_id == knowledge.id))
         )
@@ -445,7 +457,7 @@ class SourceIndex:
             async with self.sessionmaker() as s:
                 await index.write_document(s, source.id, item_id, doc)
                 await s.commit()
-            if position == 0 and source.kind != "dir":
+            if position == 0 and source.kind not in ("dir", "files"):
                 root = (doc.title, doc.updated_at, doc.author)
         async with self.sessionmaker() as s:
             row = await s.get(SourceItem, item_id)

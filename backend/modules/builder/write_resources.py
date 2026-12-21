@@ -20,6 +20,7 @@ KNOWLEDGE_TOOLS = (
     "builder_add_knowledge_links",
     "builder_browse_knowledge",
     "builder_refresh_knowledge",
+    "builder_list_knowledge_files",
 )
 SKILL_TOOLS = (*SKILL_ONLY_TOOLS, *KNOWLEDGE_TOOLS)
 AGENT_TOOLS = ("builder_create_agent", "builder_update_agent")
@@ -38,7 +39,7 @@ ESCALATION_AGENT = (
 )
 #: ustawienia źródła, które wolno ustawić agentowi. Dostęp przez MCP, narzędzia, przepis, odbiorców
 #: wybiera wyłącznie człowiek w UI.
-KNOWLEDGE_SETTINGS = ("check_minutes", "categories")
+KNOWLEDGE_SETTINGS = ("check_minutes", "categories", "max_file_mb", "file_types")
 ESCALATION_KNOWLEDGE = (
     "W config ustawiasz tylko check_minutes i categories. Dostęp przez MCP, odbiorców treści i zmiany plików w katalogu "
     "ustawia człowiek w UI."
@@ -206,6 +207,25 @@ def write_resource_tools(
 
         return await save(grant, identity.Permission.SKILL_MANAGE, "update", work)
 
+    async def list_knowledge_files(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        item_id = _id(args)
+        uploads = sources_module.uploads
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, identity.Permission.SKILL_MANAGE)
+            try:
+                item = await agents.knowledge_for(s, actor, item_id)
+                rows, total = await uploads.page(
+                    s, item.id, str(args.get("q") or ""), 100, int(args.get("offset") or 0)
+                )
+            except DomainError as exc:
+                raise explain(exc) from None
+        return {
+            "items": [uploads.file_out(r) for r in rows],
+            "total": total,
+            "limits": uploads.limits(item.config or {}),
+            "note": "Pliki wgrywa człowiek w UI źródła (przeciągnij i upuść). Treść czyta agent przez knowledge_search.",
+        }
+
     # --- B4: agenci ---------------------------------------------------------------------------
     async def create_agent(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         spec = parse(agents.AgentSpec, args.get("spec"), "agent")
@@ -340,13 +360,13 @@ def write_resource_tools(
         "output_template": text,
     }
     know_props = {
-        "kind": {"type": "string", "enum": ["dir", "url", "repo", "text"]},
+        "kind": {"type": "string", "enum": ["dir", "url", "repo", "text", "files"]},
         "title": text,
         "value": text,
         "credential_id": text,
         "config": {
             "type": "object",
-            "description": "{check_minutes, categories: [{key: category, label: Kategorie, level: section, multi: true, values: [{value, description}]}]}. To jeden wymiar z kategoriami użytkownika, a model przypisuje treść do wielu z nich. Przy zmianie źródła kind musi zostać ten sam",
+            "description": "{check_minutes, categories: [{key: category, label: Kategorie, level: section, multi: true, values: [{value, description}]}], max_file_mb, file_types}. To jeden wymiar z kategoriami użytkownika, a model przypisuje treść do wielu z nich. Dla kind files: max_file_mb (1..100) i file_types (pdf, docx, doc, image, text) to limity wgrywanych plików. Przy zmianie źródła kind musi zostać ten sam",
         },
     }
     spec_arg = {"type": "object", "description": "pełna specyfikacja, zob. builder_get_schema"}
@@ -369,16 +389,17 @@ def write_resource_tools(
             ),
             tool(
                 "builder_create_knowledge",
-                "Dodaje źródło wiedzy (kind: dir|url|repo|text). Strony adresu dodaje builder_add_knowledge_links.",
+                "Dodaje źródło wiedzy (kind: dir|url|repo|text|files). Strony adresu dodaje builder_add_knowledge_links. "
+                "files to pliki wgrywane przez człowieka (PDF, DOCX, DOC, zdjęcia): value zostaw puste, listę pokazuje builder_list_knowledge_files.",
                 know_props,
-                ["kind", "title", "value"],
+                ["kind", "title"],
                 create_knowledge,
             ),
             tool(
                 "builder_update_knowledge",
                 "Zastępuje źródło wiedzy + id.",
                 {"id": text, **know_props},
-                ["id", "kind", "title", "value"],
+                ["id", "kind", "title"],
                 update_knowledge,
             ),
             tool(
@@ -456,6 +477,14 @@ def write_resource_tools(
             {"id": text, "ref": text},
             ["id"],
             browse_knowledge,
+        )
+        tools["builder_list_knowledge_files"] = tool(
+            "builder_list_knowledge_files",
+            "Pliki wgrane do źródła wiedzy rodzaju files (nazwa, rodzaj, rozmiar, wersja, opis, uwaga przy odczycie) "
+            "oraz limity źródła. q zawęża po nazwie, offset przewija po 100.",
+            {"id": text, "q": text, "offset": {"type": "integer", "minimum": 0}},
+            ["id"],
+            list_knowledge_files,
         )
         tools["builder_refresh_knowledge"] = tool(
             "builder_refresh_knowledge",

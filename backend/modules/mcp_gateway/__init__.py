@@ -22,7 +22,7 @@ from modules.mcp_gateway.importer import export as export_servers
 from modules.mcp_gateway.importer import preview as preview_import
 from modules.mcp_gateway.interchange import load as load_servers_file
 from modules.mcp_gateway.models import McpGrant, McpServer
-from modules.mcp_gateway.server import BuiltinTool
+from modules.mcp_gateway.server import BuiltinTool, RichResult
 
 __all__ = [
     "BuiltinTool",
@@ -30,6 +30,7 @@ __all__ = [
     "McpClientError",
     "McpGrant",
     "McpServer",
+    "RichResult",
     "ToolInfo",
     "ToolRef",
     "call_tool",

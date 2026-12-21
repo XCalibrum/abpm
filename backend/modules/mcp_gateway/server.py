@@ -42,6 +42,16 @@ BuiltinHandler = Callable[[Grant, dict[str, Any]], Awaitable[Any]]
 
 
 @dataclass(frozen=True)
+class RichResult:
+    """Wynik narzędzia wbudowanego z obrazem: wartość jak zwykle (tekst/JSON) i obrazy do obejrzenia przez model.
+
+    ``images`` to pary (typ zawartości, dane w base64)."""
+
+    value: Any
+    images: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class BuiltinTool:
     """Narzędzie wbudowane XBPM (np. ``memory_search`` z A12) — rejestrowane w ``app/wiring.py``."""
 
@@ -111,7 +121,14 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     if builtin is not None and name in ctx.grant.builtins:
         args = _check_args(builtin.input_schema, arguments or {})
         try:
-            return _text_result(await builtin.handler(ctx.grant, args), is_error=False)
+            value = await builtin.handler(ctx.grant, args)
+            if isinstance(value, RichResult):
+                result = _text_result(value.value, is_error=False)
+                result["content"] += [
+                    {"type": "image", "data": data, "mimeType": mime} for mime, data in value.images
+                ]
+                return result
+            return _text_result(value, is_error=False)
         except DomainError as exc:
             return _text_result(exc.message, is_error=True)
     tool = next((t for t in await _service_tools(ctx) if t.name == name), None)

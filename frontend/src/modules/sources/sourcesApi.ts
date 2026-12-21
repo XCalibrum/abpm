@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Typy API indeksu wiedzy (moduł backendu `sources`) i konfiguracji źródła. */
 
-export const INDEXED_KINDS = ["text", "dir", "url"];
+export const INDEXED_KINDS = ["text", "dir", "url", "files"];
 
 export interface CategoryValue {
   value: string;
@@ -47,7 +47,77 @@ export interface KnowledgeConfig {
   categories: CategoryDimension[];
   /** katalog: agent może zmieniać w nim pliki */
   writable?: boolean;
+  /** pliki: największy plik w MB */
+  max_file_mb?: number;
+  /** pliki: przyjmowane rodzaje */
+  file_types?: FileGroup[];
 }
+
+export type FileGroup = "pdf" | "docx" | "doc" | "image" | "text";
+export const FILE_GROUPS: FileGroup[] = ["pdf", "docx", "doc", "image", "text"];
+
+/** plik wgrany do źródła wiedzy rodzaju „Pliki” */
+export interface KnowledgeFile {
+  id: string;
+  name: string;
+  kind: string;
+  group: FileGroup | "";
+  content_type: string;
+  size: number;
+  version: number;
+  description: string;
+  /** uwaga przy wyciąganiu tekstu (skan PDF, stary DOC) */
+  warning: string;
+  has_text: boolean;
+  pages: number;
+  width: number;
+  height: number;
+  /** przeglądarka pokaże plik (PDF, obraz) */
+  inline: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeFileVersion {
+  id: string;
+  number: number;
+  name: string;
+  size: number;
+  current: boolean;
+  created_at: string;
+}
+
+export interface KnowledgeFileDetail extends KnowledgeFile {
+  knowledge_title: string;
+  text: string;
+  text_truncated: boolean;
+  versions: KnowledgeFileVersion[];
+}
+
+export interface KnowledgeFilePage {
+  items: KnowledgeFile[];
+  total: number;
+  limits: { max_file_mb: number; file_types: FileGroup[] };
+}
+
+export interface UploadResult {
+  items: KnowledgeFile[];
+  errors: { name: string; message: string }[];
+}
+
+export const fileContentUrl = (knowledgeId: string, fileId: string, opts: { version?: string; download?: boolean } = {}): string => {
+  const params = new URLSearchParams();
+  if (opts.version) params.set("version", opts.version);
+  if (opts.download) params.set("download", "1");
+  const query = params.toString();
+  return `/api/knowledge/${knowledgeId}/files/${fileId}/content${query ? `?${query}` : ""}`;
+};
+
+export const sizeText = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 export const DEFAULT_CONFIG: KnowledgeConfig = {
   check_minutes: 60,
@@ -56,6 +126,8 @@ export const DEFAULT_CONFIG: KnowledgeConfig = {
   mcp_tools: [],
   recipe: null,
   categories: [],
+  max_file_mb: 20,
+  file_types: [...FILE_GROUPS],
 };
 
 export interface KnowledgeOptions {

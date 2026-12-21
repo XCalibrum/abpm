@@ -17,7 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import new_id
@@ -114,3 +114,59 @@ class SourceChunk(Base):
     #: znormalizowany wektor float32 albo brak (bez modelu osadzeń)
     vector: Mapped[bytes | None] = mapped_column(LargeBinary)
     model: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+
+
+class KnowledgeFile(Base):
+    """Plik wgrany do źródła wiedzy rodzaju ``files``: bieżąca wersja, tekst do indeksu i opis."""
+
+    __tablename__ = "knowledge_files"
+    __table_args__ = (Index("ix_knowledge_files_name", "knowledge_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    knowledge_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("library_knowledge.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: rodzaj po zawartości: pdf, docx, doc, png, jpeg, webp, gif, bmp, text
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: numer bieżącej wersji (rośnie przy podmianie)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    version_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: opis od człowieka (np. co jest na zdjęciu), trafia do wyszukiwania
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    #: tekst wyciągnięty z bieżącej wersji
+    text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    #: uwaga przy wyciąganiu tekstu (skan, stary DOC)
+    warning: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    pages: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    width: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class KnowledgeFileVersion(Base):
+    """Wersja pliku wiedzy z bajtami. Bieżąca wersja też tu leży."""
+
+    __tablename__ = "knowledge_file_versions"
+    __table_args__ = (Index("ix_knowledge_file_versions_file", "file_id", "number"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    file_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("knowledge_files.id", ondelete="CASCADE"), nullable=False
+    )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(300), nullable=False)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    created_by: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

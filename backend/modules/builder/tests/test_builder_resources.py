@@ -16,6 +16,7 @@ TOOLS = [
     "builder_add_knowledge_links",
     "builder_browse_knowledge",
     "builder_refresh_knowledge",
+    "builder_list_knowledge_files",
     "builder_create_agent",
     "builder_update_agent",
     "builder_create_process",
@@ -461,3 +462,27 @@ async def test_set_process_channels_changes_only_channels(client, container):
     from modules.builder.schemas import schema_for
 
     assert "builder_set_process_channels" in json.dumps(schema_for("process"), ensure_ascii=False)
+
+
+async def test_files_knowledge_is_created_and_its_files_listed(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(
+        client,
+        h,
+        "builder_create_knowledge",
+        kind="files",
+        title="Umowy",
+        config={"max_file_mb": 5, "file_types": ["pdf", "docx"]},
+    )
+    assert not err, text
+    kid = json.loads(text)["id"]
+    r = await client.post(
+        f"/api/knowledge/{kid}/files",
+        files=[("files", ("notatka.md", b"# Umowa\nTermin 30 dni", "text/markdown"))],
+    )
+    assert r.status_code == 201 and r.json()["errors"][0]["name"] == "notatka.md"
+    err, text = await _call(client, h, "builder_list_knowledge_files", id=kid)
+    assert not err, text
+    listed = json.loads(text)
+    assert listed["total"] == 0
+    assert listed["limits"] == {"max_file_mb": 5, "file_types": ["pdf", "docx"]}

@@ -1,5 +1,10 @@
 # CHANGELOG: A27 sources
 
+## 0.12.0 (2026-12-21)
+- Źródło wiedzy „Pliki” (`kind: files`): wgrywanie wielu plików (PDF, DOCX, DOC, zdjęcia PNG/JPG/WEBP/GIF/BMP, pliki tekstowe), typ rozpoznawany po zawartości, tekst do indeksu (PDF po stronach, DOCX z nagłówkami i tabelami, DOC z tabeli fragmentów Worda, przy porażce czytelna uwaga), opis pliku w wyszukiwaniu, podgląd i pobranie oryginału, wersje (do 10) z podmianą i przywracaniem, usuwanie. Limity rozmiaru i rodzajów w ustawieniach źródła (`max_file_mb`, `file_types`). Migracja `0096`.
+- Katalog na serwerze indeksuje też PDF, DOCX i DOC (zawartość musi pasować do rozszerzenia).
+- `knowledge_read` dla zdjęcia z bazy wiedzy dołącza obraz do obejrzenia przez model.
+
 ## 0.11.1 (2026-12-14)
 - Agent cytuje źródła bez adresu www (katalog, tekst) odnośnikiem do dokumentu w XBPM zamiast ścieżki `file:` na serwerze.
 

@@ -427,17 +427,17 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "przydzial_zadania": "Zadanie z kroku manual albo review widzą osoby z dostępem do procesu. Krok może mieć "
         "assignees {user_ids, group_ids, only, sources, split}: wskazane osoby i grupy użytkowników widzą zadanie dodatkowo, a przy "
         "only=true tylko one (i administrator). Grupy i ich członków zakłada administrator w Konfiguracji (Grupy), "
-        "ich id zwraca builder_list_groups. sources: osoby i grupy z danych przebiegu, np. [\"input:odbiorcy\"] "
+        'ich id zwraca builder_list_groups. sources: osoby i grupy z danych przebiegu, np. ["input:odbiorcy"] '
         "(parametr inputs typu user albo group, wartość to id osoby albo grupy), także field:<krok>.<pole> i "
         "data:<krok>.<ścieżka>. split=true (tylko manual): każda osoba, także każdy członek grupy, dostaje własne "
         "zadanie, a krok idzie dalej, gdy wszyscy odpowiedzą. split=false: jedno wspólne zadanie.",
         "powiadomienie_dla_grupy": "Zadanie do odhaczenia: krok manual z ack=true (bez formularza), title i "
-        "instructions to tytuł i treść, które mogą zawierać wstawki {input:<parametr>}, np. title \"{input:tytul}\". "
+        'instructions to tytuł i treść, które mogą zawierać wstawki {input:<parametr>}, np. title "{input:tytul}". '
         "Człowiek widzi treść i przycisk „Zrobione”. notify=true (manual i review): ośmiornica na pulpicie pokazuje "
         "nowe zadanie jako powiadomienie systemowe. Gotowy wzorzec: inputs [{label: Odbiorcy, key: odbiorcy, type: "
         "group}, {label: Tytuł, key: tytul, type: text}, {label: Treść, key: tresc, type: textarea}], pool systemowy, "
-        "krok manual {ack: true, notify: true, title: \"{input:tytul}\", instructions: \"{input:tresc}\", assignees: "
-        "{sources: [\"input:odbiorcy\"], split: true}} i krok end. Parametr type user to jedna osoba.",
+        'krok manual {ack: true, notify: true, title: "{input:tytul}", instructions: "{input:tresc}", assignees: '
+        '{sources: ["input:odbiorcy"], split: true}} i krok end. Parametr type user to jedna osoba.',
         "element_obiekt": "Formularz kroku manual może zawierać pole typu object {label, type: object, object_id, "
         "filters: drzewo filtra jak record_filters (wartości to źródła input:, step:, field:, const:) albo "
         "records_from: id kroku object_read tego obiektu, save: true, editable: true}. Człowiek widzi rekordy obiektu "

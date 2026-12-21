@@ -185,6 +185,12 @@
       "date": "2026-12-21",
       "pl": "Katalog pakietów MCP: 100 popularnych aplikacji, wyszukiwanie, alfabet, instalacja z wykryciem narzędzi, import i eksport pakietów bez sekretów",
       "en": "MCP package catalog: 100 popular apps, search, alphabet, install with tool discovery, package import and export without secrets"
+    },
+    {
+      "commits": 350,
+      "date": "2026-12-21",
+      "pl": "Katalog gotowych paczek MCP i integracji: 100 aplikacji z przewodnikami, paczki z portalu xbpm.pl, wybór z gotowych w Współdzieleniu i paczki agentów tematycznych",
+      "en": "Ready-made MCP pack catalog: 100 apps with guides, packs from the xbpm.pl portal, picking ready packs in Sharing and themed agent packs"
     }
   ]
 }

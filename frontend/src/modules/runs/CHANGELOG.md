@@ -111,3 +111,6 @@
 - Pierwsza wersja: lista i szczegóły przebiegu, skrzynka zadań, start procesu (też z czatu).
 
 - Lista przebiegów bez przycisku „Uruchom proces”, szukanie w danych i wynikach. Szczegóły przebiegu pokazują tylko odtwarzacz (bez drugiej listy kroków).
+
+## 0.29.0 — 2026-12-21
+- Ekran „Wykorzystanie AI” (`/usage`, tylko administrator, menu Monitoring): kafelki (koszt z CLI, tokeny, wywołania, średni i najdłuższy czas) za wybrany okres, wykres w czasie (koszt, tokeny albo wywołania), zakładki Procesy, Agenci, Użytkownicy, Modele, Źródła i Wywołania z sortowaniem i stronami, zwijane filtry (proces, agent, użytkownik w oknach wyboru, model, źródło), klik w grupę pokazuje jej wywołania, wywołanie prowadzi do przebiegu procesu albo rozmowy.

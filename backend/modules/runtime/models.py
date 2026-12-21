@@ -108,6 +108,52 @@ class TokenLimit(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
+class AiUsage(Base):
+    """Zużycie AI jednego wywołania CLI (przebieg agenta albo krótkie zapytanie): do statystyk administratora.
+
+    Wiersz przebiegu powstaje przy starcie (źródło, proces, rozmowa), liczby dopisuje koniec przebiegu.
+    ``source``: chat | page | builder | process | agent | repair | assist. Delegacja dziedziczy źródło i proces rodzica.
+    """
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (
+        Index("ix_ai_usage_created", "created_at"),
+        Index("ix_ai_usage_agent", "agent_id", "created_at"),
+        Index("ix_ai_usage_owner", "owner_id", "created_at"),
+        Index("ix_ai_usage_process", "process_id", "created_at"),
+        Index("ix_ai_usage_run", "run_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: rodzaj przebiegu (``AgentRun.kind``) albo krótkiego zapytania (``AiCall.kind``)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    runtime: Mapped[str | None] = mapped_column(String(32))
+    model: Mapped[str | None] = mapped_column(String(80))
+    owner_id: Mapped[str | None] = mapped_column(String(36))
+    agent_id: Mapped[str | None] = mapped_column(String(36))
+    #: przebieg agenta (brak dla krótkich zapytań)
+    run_id: Mapped[str | None] = mapped_column(String(36))
+    #: rozmowa czatu (źródła chat, page, builder)
+    conversation_id: Mapped[str | None] = mapped_column(String(36))
+    process_id: Mapped[str | None] = mapped_column(String(36))
+    process_run_id: Mapped[str | None] = mapped_column(String(36))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    #: suma czterech liczników wyżej (do sortowania)
+    tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    #: koszt podany przez CLI (``total_cost_usd``), brak gdy wykonawca go nie zwraca
+    cost_usd: Mapped[float | None] = mapped_column(Float)
+    num_turns: Mapped[int | None] = mapped_column(Integer)
+    #: czas wykonania (bez czekania w kolejce)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
 class AiCall(Base):
     """Krótkie wywołanie AI bez agenta (pomoc przy tekście, asystent napraw, opisy wyników): ślad do dziennika."""
 

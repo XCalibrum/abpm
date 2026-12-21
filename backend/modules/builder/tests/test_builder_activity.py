@@ -120,3 +120,44 @@ async def test_agent_reads_ui_languages(client, container):
     err, text = await _call(client, h, "builder_ui_languages", field_ref="agent:a1:name")
     assert not err
     assert json.loads(text)["field_values"] == {"en": "Assistant"}
+
+
+async def test_admin_agent_reads_ai_usage(client, container):
+    from modules.runtime import AiUsage
+
+    await client.get("/api/agents")
+    async with container.db.sessionmaker() as s:
+        uid = (await identity.resolve_principal(s)).user_id
+        for agent, tokens, cost in (("a-1", 100, 0.5), ("a-2", 900, 0.1)):
+            s.add(
+                AiUsage(
+                    source="chat",
+                    kind="chat",
+                    status="succeeded",
+                    owner_id=uid,
+                    agent_id=agent,
+                    input_tokens=tokens,
+                    output_tokens=0,
+                    cache_read_tokens=0,
+                    cache_write_tokens=0,
+                    tokens=tokens,
+                    cost_usd=cost,
+                    duration_ms=10,
+                )
+            )
+        token = await mcp_gateway.issue(
+            s,
+            tools=[],
+            builtins=["builder_ai_usage"],
+            run_id="run-u",
+            agent_id="agent-u",
+            user_id=uid,
+        )
+        await s.commit()
+    h = {"Authorization": f"Bearer {token}"}
+    err, text = await _call(client, h, "builder_ai_usage", sort="tokens")
+    assert not err
+    out = json.loads(text)
+    assert out["total"]["calls"] == 2 and out["total"]["units_total"] == 1000
+    assert out["total"]["cost_usd"] == 0.6 and out["view"] == "/usage"
+    assert [g["id"] for g in out["groups"]] == ["a-2", "a-1"]

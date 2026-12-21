@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzie `builder_ai_usage` (zakres `processes`, tylko odczyt, tylko administrator): sumy wykorzystania AI za ostatnie dni (wywołania, tokeny, koszt z CLI, średni i najdłuższy czas, błędy) i grupy po procesie, agencie, użytkowniku, modelu albo źródle z sortowaniem i filtrami.
 - Narzędzia `builder_list_record_triggers` i `builder_save_record_trigger` (zakres `objects`, moduł `quick_actions`): wyzwalacze rekordów (proces po utworzeniu albo zmianie rekordu), schemat `wyzwalacze_rekordow` w `builder_get_schema(object)`.
 - Źródło wiedzy `kind: files` w `builder_create_knowledge` i `builder_update_knowledge` (bez `value`, ustawienia `max_file_mb` i `file_types`). Nowe narzędzie `builder_list_knowledge_files` (tylko odczyt): pliki źródła i jego limity.
 - Schemat strony opisuje komponenty `chat` (Chat z agentem) i `form` (Formularz rekordu) oraz pole `layout`, schemat obiektu nazwane układy rekordu (`layouts`) z przykładami. Usunięcie agenta używanego przez czat strony zgłasza tę stronę.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A09 — wykonawca agentów (port ``AgentRuntime``, implementacja ``claude-cli``). Publiczne API."""
 
-from modules.runtime import delegation, limits, metrics, visibility
+from modules.runtime import delegation, limits, metrics, usage_stats, visibility
 from modules.runtime.cli import AgentRuntime, ClaudeCliRuntime, RunOutcome, RunSpec, build_argv
 from modules.runtime.live import LiveEvent, LiveHub
 from modules.runtime.manager import (
@@ -14,7 +14,7 @@ from modules.runtime.manager import (
     server_key,
     to_dict,
 )
-from modules.runtime.models import ACTIVE, AgentRun, AiCall, RunEvent, TokenLimit
+from modules.runtime.models import ACTIVE, AgentRun, AiCall, AiUsage, RunEvent, TokenLimit
 from modules.runtime.stream import RuntimeEvent, parse, parse_line
 
 __all__ = [
@@ -22,6 +22,7 @@ __all__ = [
     "AgentRun",
     "AgentRuntime",
     "AiCall",
+    "AiUsage",
     "BuiltinProvider",
     "ClaudeCliRuntime",
     "LiveEvent",
@@ -44,5 +45,6 @@ __all__ = [
     "parse_line",
     "server_key",
     "to_dict",
+    "usage_stats",
     "visibility",
 ]

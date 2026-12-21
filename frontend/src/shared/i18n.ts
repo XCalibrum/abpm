@@ -19,6 +19,7 @@ import { GUIDES_EN, GUIDES_PL } from "./i18n.guides";
 import { GROUPS_EN, GROUPS_PL } from "./i18n.groups";
 import { EXTAPPS_EN, EXTAPPS_PL } from "./i18n.extapps";
 import { LIMITS_EN, LIMITS_PL } from "./i18n.limits";
+import { USAGE_EN, USAGE_PL } from "./i18n.usage";
 import { LANGS_EN, LANGS_PL } from "./i18n.langs";
 
 const PL: Record<string, string> = {
@@ -2847,6 +2848,8 @@ Object.assign(PL, EXTAPPS_PL);
 Object.assign(EN, EXTAPPS_EN);
 Object.assign(PL, LIMITS_PL);
 Object.assign(EN, LIMITS_EN);
+Object.assign(PL, USAGE_PL);
+Object.assign(EN, USAGE_EN);
 Object.assign(PL, LANGS_PL);
 Object.assign(EN, LANGS_EN);
 Object.assign(PL, CHARTS_PL);

@@ -535,6 +535,7 @@ async def send(
         owner_id=actor.user_id,
         conversation_id=conv.id,
         kind="chat",
+        source="page" if conv.page_id else None,
         workdir_key=conv.id,
         session_id=conv.session_id,
         resume=resume,

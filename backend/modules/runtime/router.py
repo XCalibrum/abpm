@@ -24,14 +24,23 @@ from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
 from modules.runtime import agent_home, metrics, visibility
 from modules.runtime.catalog import page as catalog_page
-from modules.runtime.limits_router import router as limits_router  # noqa: F401  (ponowny eksport dla app.main)
+from modules.runtime.limits_router import router as limits_router
 from modules.runtime.manager import to_dict
 from modules.runtime.models import ACTIVE, AgentRun, AiCall
+from modules.runtime.usage_router import router as usage_router
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 activity_router = APIRouter(prefix="/agents", tags=["runs"])
 models_router = APIRouter(prefix="/models", tags=["models"])
 live_router = APIRouter(prefix="/live", tags=["live"])
+__all__ = [
+    "activity_router",
+    "limits_router",
+    "live_router",
+    "models_router",
+    "router",
+    "usage_router",
+]
 run_perm = require(Permission.AGENT_RUN)
 manage = require(Permission.AGENT_MANAGE)
 MAX_PROMPT = 100_000

@@ -35,7 +35,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import redact, redact_message
 from modules import agents, audit, mcp_gateway, settings
-from modules.runtime import agent_home, delegation, limits
+from modules.runtime import agent_home, delegation, limits, usage
 from modules.runtime.catalog import ModelCatalog
 from modules.runtime.cli import (
     AgentRuntime,
@@ -266,6 +266,7 @@ class RunManager:
         delegation_task: str | None = None,
         kind: str = "agent",
         context_ref: str | None = None,
+        source: str | None = None,
     ) -> AgentRun:
         if not prompt.strip():
             raise DomainError("runs.empty_prompt", "Napisz, co agent ma zrobić.", status_code=422)
@@ -301,6 +302,9 @@ class RunManager:
             s.add(run)
             await s.flush()
             run.workdir = workdir_key or run.id
+            if source is None and kind == "chat" and not parent_run_id:
+                source = await self._chat_source(s, agent.id, agent.version)
+            await usage.start_run(s, run, source)
             await s.commit()
             avatar = dict(agent.spec.get("avatar") or {})
         self._live(
@@ -364,7 +368,9 @@ class RunManager:
             outcome = await runner.run(spec, ignore, asyncio.Event())
         except Exception:
             log.warning("Jednorazowe zapytanie do AI nie powiodło się", exc_info=True)
-            await self._record_call(kind, owner_id, context_ref, status, runtime, model, started)
+            await self._record_call(
+                kind, owner_id, context_ref, status, runtime, model, started, None
+            )
             return ""
         text = ""
         if outcome.status == "succeeded" and outcome.result:
@@ -372,7 +378,9 @@ class RunManager:
         status = (
             "succeeded" if text else ("cancelled" if outcome.status == "cancelled" else "failed")
         )
-        await self._record_call(kind, owner_id, context_ref, status, runtime, model, started)
+        await self._record_call(
+            kind, owner_id, context_ref, status, runtime, model, started, outcome.result
+        )
         return text
 
     async def _record_call(
@@ -384,10 +392,25 @@ class RunManager:
         runtime: str,
         model: str | None,
         started: float,
+        result: dict[str, Any] | None,
     ) -> None:
-        """Ślad krótkiego wywołania AI do dziennika. Błąd zapisu nie psuje pracy, tylko trafia do logu."""
+        """Ślad krótkiego wywołania AI do dziennika i statystyk zużycia. Błąd zapisu nie psuje pracy, tylko trafia
+        do logu."""
+        took = int((time.monotonic() - started) * 1000)
         try:
             async with self.sessionmaker() as s:
+                await usage.record_call(
+                    s,
+                    kind=kind,
+                    owner_id=owner_id,
+                    context_ref=context_ref,
+                    status=status,
+                    runtime=runtime or None,
+                    model=model,
+                    duration_ms=took,
+                    result=result,
+                    now=utcnow(),
+                )
                 s.add(
                     AiCall(
                         kind=kind,
@@ -396,12 +419,21 @@ class RunManager:
                         status=status,
                         runtime=runtime or None,
                         model=model,
-                        duration_ms=int((time.monotonic() - started) * 1000),
+                        duration_ms=took,
                     )
                 )
                 await s.commit()
         except Exception:
             log.warning("Nie zapisano wywołania AI w dzienniku", exc_info=True)
+
+    @staticmethod
+    async def _chat_source(s: AsyncSession, agent_id: str, version: int) -> str:
+        """Rozmowa z agentem, który ma zakres budowania w XBPM, to praca Budowniczego."""
+        try:
+            spec = await agents.resolve(s, await agents.get_version(s, agent_id, version))
+        except DomainError:
+            return "chat"
+        return "builder" if spec.builder else "chat"
 
     @staticmethod
     async def assist_choice(
@@ -558,6 +590,7 @@ class RunManager:
                 return 0
             for run_id in ids:
                 await mcp_gateway.revoke_run(s, run_id)
+            await usage.mark_failed(s, ids, "failed", now)
             await s.commit()
         files = [self.secrets_dir / f"{i}{suffix}" for i in ids for suffix in SECRET_SUFFIXES]
         await asyncio.to_thread(remove_files, files)
@@ -1085,6 +1118,7 @@ class RunManager:
                 run.num_turns = result.get("num_turns")
                 run.usage = result.get("usage") or {}
                 run.tokens = limits.count_tokens(run.usage)
+            await usage.finish_run(s, run)
             agent_row = await s.get(agents.Agent, run.agent_id)
             audit.record(
                 s,

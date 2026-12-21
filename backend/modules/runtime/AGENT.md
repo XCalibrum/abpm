@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.12.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
+**wersja kontraktu:** 0.24.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
 Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
@@ -29,6 +29,11 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
 4. Zdarzenia: `session`, `tool_use`, `tool_result`, `text`, `result` zapisywane (`RunEvent`,
    przez `redact`), `text_delta` tylko na żywo; SSE `GET /runs/{id}/stream` = zapisane + na żywo + `status`.
 5. Koniec zawsze: unieważnienie przepustki, wynik/koszt/tury, audyt `agent.run`, haki `post_run`.
+   Zużycie AI (`usage.py`, tabela `ai_usage`): wiersz przy starcie przebiegu (źródło: `chat`, `page` gdy rozmowa jest
+   na stronie, `builder` gdy agent ma zakres budowania w XBPM, `process`, `agent`, `repair`, delegacja dziedziczy po
+   rodzicu, proces z `process_runs`), liczby z wyniku CLI na końcu (tokeny, `total_cost_usd`, tury, czas wykonania).
+   Krótkie zapytania (`complete`) zapisują wiersz ze źródłem `assist`, `repair` albo `process`. Statystyki tylko dla
+   administratora: `usage_stats.py`, `GET /api/usage/summary|groups|calls|models`, ekran „Wykorzystanie AI” (`/usage`).
    Błędy dla człowieka: brak/niezalogowane CLI (z A05), limit czasu, przerwanie, błąd agenta.
 6. Delegacja ([ADR-004](../../../docs/adr/ADR-004-delegacja-do-sub-agentow.md)): agent z `sub_agents` ma narzędzia
    `delegate_to_agent` i `list_sub_agents`. Sub-agent to osobny przebieg z `parent_run_id` i `depth`, omija kolejkę,

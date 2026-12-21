@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 /** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
 export type Requirement = string | string[];
@@ -18,7 +18,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Menu: System (Procesy, Agenci, Zadania) · Praca (Formularze, Strony) · Monitoring (Przebiegi, Dziennik na żywo) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
+/** Menu: System (Procesy, Agenci, Zadania) · Praca (Formularze, Strony) · Monitoring (Przebiegi, Dziennik na żywo, Wykorzystanie AI) · Konfiguracja (Skille, Wiedza, Usługi zewnętrzne, Poświadczenia, MCP) · Ustawienia. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: "nav.group.system",
@@ -41,6 +41,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/runs", labelKey: "nav.runs", icon: Play, permission: ["monitor.view", "audit.read"] },
       { to: "/log", labelKey: "nav.log", icon: Radio, permission: ["monitor.view", "audit.read"] },
+      { to: "/usage", labelKey: "nav.usage", icon: BarChart3, permission: "settings.manage" },
     ],
   },
   {

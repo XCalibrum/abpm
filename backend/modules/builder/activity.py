@@ -4,15 +4,22 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.db import utcnow
 from modules import identity, mcp_gateway, runtime, translations
 from modules.builder.helpers import actor_for
 
-ACTIVITY_TOOLS = ("builder_list_ai_activity", "builder_token_limits", "builder_ui_languages")
+ACTIVITY_TOOLS = (
+    "builder_list_ai_activity",
+    "builder_token_limits",
+    "builder_ui_languages",
+    "builder_ai_usage",
+)
 PERMISSION = identity.Permission.PROCESS_RUN
 KINDS = (
     "process",
@@ -24,6 +31,24 @@ KINDS = (
     "process_ai",
     "designer",
 )
+USAGE_GROUPS = ("process", "agent", "user", "model", "source")
+USAGE_SORTS = ("cost", "tokens", "calls", "avg_ms", "max_ms")
+USAGE_SOURCES = ("chat", "page", "builder", "process", "agent", "repair", "assist")
+
+
+def _plain_usage(row: dict[str, Any]) -> dict[str, Any]:
+    """Liczby zużycia bez słowa „token” w kluczach: redakcja sekretów zamaskowałaby wartości."""
+    return {
+        "calls": row["calls"],
+        "units_total": row["tokens"],
+        "units_in": row["input_tokens"],
+        "units_out": row["output_tokens"],
+        "units_cache_read": row["cache_read_tokens"],
+        "units_cache_write": row["cache_write_tokens"],
+        "cost_usd": row["cost_usd"],
+        "avg_ms": row["avg_ms"],
+        "max_ms": row["max_ms"],
+    }
 
 
 def activity_tools(
@@ -123,7 +148,69 @@ def activity_tools(
             "admin_view": "/settings?tab=languages",
         }
 
+    async def ai_usage(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        days = max(1, min(int(args.get("days") or 30), 366))
+        by = str(args.get("group_by") or "agent")
+        sort = str(args.get("sort") or "cost")
+        source = str(args.get("source") or "") or None
+        f = runtime.usage_stats.Filters(
+            since=utcnow() - timedelta(days=days),
+            process_id=str(args.get("process_id") or "") or None,
+            agent_id=str(args.get("agent_id") or "") or None,
+            user_id=str(args.get("user_id") or "") or None,
+            model=str(args.get("model") or "") or None,
+            source=source if source in USAGE_SOURCES else None,
+        )
+        async with sessionmaker() as s:
+            await actor_for(s, grant, identity.Permission.SETTINGS_MANAGE)
+            total = await runtime.usage_stats.summary(s, f)
+            top = await runtime.usage_stats.groups(
+                s,
+                f,
+                by if by in USAGE_GROUPS else "agent",  # type: ignore[arg-type]
+                sort if sort in USAGE_SORTS else "cost",
+                True,
+                max(1, min(int(args.get("limit") or 10), 50)),
+            )
+        return {
+            "days": days,
+            "total": {**_plain_usage(total), "errors": total["errors"]},
+            "group_by": by,
+            "groups": [
+                {"id": g["key"], "name": g["name"], **_plain_usage(g)} for g in top["items"]
+            ],
+            "groups_total": top["total"],
+            "view": "/usage",
+        }
+
     return {
+        "builder_ai_usage": mcp_gateway.BuiltinTool(
+            name="builder_ai_usage",
+            description=(
+                "Statystyki wykorzystania AI (tylko odczyt, tylko administrator, ekran Wykorzystanie AI /usage): "
+                "sumy za ostatnie days dni (domyślnie 30): liczba wywołań CLI, units_* to tokeny (wejście, "
+                "wyjście, odczyt i zapis pamięci podręcznej), koszt w USD podany przez CLI, średni i najdłuższy "
+                "czas w ms, błędy. Do tego grupy group_by (process, agent, user, model, source) posortowane "
+                "malejąco według sort (cost, tokens, calls, avg_ms, max_ms). Filtry: process_id, agent_id, "
+                "user_id, model, source (chat, page, builder, process, agent, repair, assist)."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "days": {"type": "integer"},
+                    "group_by": {"type": "string", "enum": list(USAGE_GROUPS)},
+                    "sort": {"type": "string", "enum": list(USAGE_SORTS)},
+                    "limit": {"type": "integer"},
+                    "process_id": {"type": "string"},
+                    "agent_id": {"type": "string"},
+                    "user_id": {"type": "string"},
+                    "model": {"type": "string"},
+                    "source": {"type": "string", "enum": list(USAGE_SOURCES)},
+                },
+            },
+            handler=ai_usage,
+            read_only=True,
+        ),
         "builder_ui_languages": mcp_gateway.BuiltinTool(
             name="builder_ui_languages",
             description=(

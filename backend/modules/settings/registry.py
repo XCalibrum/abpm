@@ -175,6 +175,9 @@ PROCESS_MODEL = "processes.system_model"
 #: „Dane z XBPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
 EMBEDDING_MODEL = "objects.embedding_model"
 
+#: gotowe paczki i integracje: czy XBPM może pobierać katalog z portalu Calibrum (domyślnie nie, tylko na żądanie)
+PACKS_ONLINE = "packs.online"
+
 #: most (aplikacja ``bridge``) dla wyzwalaczy z internetu: czy jest uruchomiony i pod jakim adresem publicznym
 #: (pusty = ``ABPM_BRIDGE_PUBLIC_URL``)
 BRIDGE_ENABLED = "triggers.bridge_enabled"
@@ -267,6 +270,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
         SettingDef(EMBEDDING_MODEL, "text", ""),
+        SettingDef(PACKS_ONLINE, "bool", False),
         SettingDef(BRIDGE_ENABLED, "bool", False),
         SettingDef(BRIDGE_URL, "url", ""),
         SettingDef(EXT_ENABLED, "bool", False),

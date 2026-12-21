@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import identity, mcp_gateway, services
+from modules import identity, mcp_gateway, services, settings
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
 
@@ -27,6 +27,7 @@ MCP_PACKAGE_TOOLS = (
     "builder_import_mcp_package",
     "builder_list_agent_packages",
     "builder_get_agent_package",
+    "builder_list_portal_packages",
 )
 CATALOG_LINK = "/config/mcp"
 _PERM = identity.Permission.MCP_MANAGE
@@ -109,6 +110,42 @@ def mcp_package_tools(
                 "uwaga": "readiness=ready oznacza znany transport MCP, catalog oznacza pozycję bez zweryfikowanego "
                 "serwera (nie da się jej zainstalować).",
             }
+
+    async def list_portal(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        try:
+            limit = max(1, min(int(args.get("limit", 20)), 50))
+            offset = max(0, int(args.get("offset", 0)))
+        except (TypeError, ValueError):
+            raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
+        async with sessionmaker() as s:
+            await actor_for(s, grant, _PERM)
+            online = bool(await settings.get_value(s, settings.PACKS_ONLINE))
+        state = await mcp_gateway.portal.load(gateway.http, online=online)
+        result = mcp_gateway.portal.listing(
+            state,
+            q=_opt(args, "q"),
+            kind=_opt(args, "kind"),
+            letter=_opt(args, "letter")[:1],
+            limit=limit,
+            offset=offset,
+        )
+        items = [
+            {
+                k: x[k]
+                for k in ("slug", "kind", "name", "category", "version", "min_version", "supported")
+            }
+            for x in result["items"]
+        ]
+        return {
+            "items": items,
+            "total": result["total"],
+            "has_more": offset + len(items) < result["total"],
+            "online": result["online"],
+            "fetched_at": result["fetched_at"],
+            "error": result["error"],
+            "uwaga": "Katalog z portalu jest tylko do przeglądania. Instaluje je człowiek w Konfiguracja, MCP, "
+            "Wybierz z gotowych. Pobieranie z internetu włącza administrator w Ustawieniach.",
+        }
 
     async def get_package(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
@@ -290,6 +327,25 @@ def mcp_package_tools(
                 },
             },
             handler=list_packages,
+            read_only=True,
+        ),
+        "builder_list_portal_packages": mcp_gateway.BuiltinTool(
+            name="builder_list_portal_packages",
+            description=(
+                "Gotowe paczki z portalu Calibrum (tylko podgląd z bufora, bez instalacji). Szukanie po nazwie (q), "
+                "rodzaju (kind), literze, strony limit i offset. Pokazuje, czy paczka działa z tą wersją XBPM."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "q": text,
+                    "kind": {"type": "string", "enum": list(mcp_gateway.portal.KINDS)},
+                    "letter": {"type": "string", "description": "pierwsza litera nazwy"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                    "offset": {"type": "integer", "minimum": 0},
+                },
+            },
+            handler=list_portal,
             read_only=True,
         ),
         "builder_get_mcp_package": mcp_gateway.BuiltinTool(

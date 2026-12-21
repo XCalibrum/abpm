@@ -154,6 +154,7 @@ PKG_TOOLS = [
     "builder_import_mcp_package",
     "builder_list_agent_packages",
     "builder_get_agent_package",
+    "builder_list_portal_packages",
 ]
 
 
@@ -178,6 +179,9 @@ async def test_package_catalog_tools(client, container):
     assert err
     err, text = await _call(client, h, "builder_list_agent_packages")
     assert not err and json.loads(text)["items"]
+    err, text = await _call(client, h, "builder_list_portal_packages")
+    portal = json.loads(text)
+    assert not err and portal["online"] is False and portal["items"] == [] and portal["error"]
     err, text = await _call(client, h, "builder_export_mcp_package", slug=body["items"][0]["slug"])
     assert not err and "mcp-package" in text
     err, text = await _call(client, h, "builder_export_mcp_package")

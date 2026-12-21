@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A08 — brama MCP: serwer MCP XBPM, narzędzia z usług, zewnętrzne serwery MCP. Publiczne API."""
 
+from modules.mcp_gateway import portal
 from modules.mcp_gateway.catalog import ToolInfo, ToolRef, list_tools, slug, tools_for
 from modules.mcp_gateway.external import (
     McpClientError,
@@ -63,6 +64,7 @@ __all__ = [
     "list_packages",
     "list_tools",
     "load_servers_file",
+    "portal",
     "preview_import",
     "preview_packages",
     "revoke_run",

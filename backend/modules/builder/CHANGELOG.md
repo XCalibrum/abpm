@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Zakres `mcp`: `builder_list_portal_packages` (podgląd katalogu paczek z portalu z bufora, tylko odczyt).
 - Zakres `mcp`: narzędzia katalogu pakietów MCP `builder_list_mcp_packages`, `builder_get_mcp_package`, `builder_install_mcp_package` (tylko HTTP bez zmiennych środowiskowych, stdio i wartości zmiennych zostają człowiekowi), `builder_uninstall_mcp_package` (tylko w rozmowie przewodnika i tylko serwery z tej rozmowy), `builder_export_mcp_package` (plik w `file_text`), `builder_import_mcp_package` (domyślnie `dry_run`), `builder_list_agent_packages`, `builder_get_agent_package`. Klucze `credential*` w odpowiedziach są jako `auth*` (redakcja wyników maskuje poprzednie). Brak `builder_install_agent_package` do czasu instalacji paczek agentów (faza 6).
 - Narzędzie `builder_set_agent_desktop` (zakres `agents`): włącza albo wyłącza „Dostępny w aplikacji desktop” agenta bez zmiany reszty konfiguracji. Schemat agenta opisuje pole `desktop`.
 - Narzędzie `builder_list_groups` (zakres `processes`, odczyt): grupy użytkowników z id do `assignees`. Schemat procesu opisuje `assignees.sources` i `split`, krok manual `ack` i `notify`, parametry typu `user` i `group` oraz wzorzec „Powiadomienie dla grupy”.

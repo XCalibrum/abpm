@@ -1,6 +1,7 @@
 # CHANGELOG — A05 settings
 
 ## Niewydane
+- `packs.online` (domyślnie wyłączone): czy XBPM może pobierać katalog gotowych paczek z portalu Calibrum.
 - `runtime.max_parallel_runs` do 100 (było 10): po ADR-005 to limit dla całego klastra, więc przy kilku węzłach potrzeba więcej.
 - Rodzaj `urls` (adresy po jednym w wierszu, walidacja przy zapisie, `url_lines`). Ustawienia API zewnętrznego `external_api.enabled`, `.bridge`, `.web_url`, `.cors_origins`, `.redirects.xbpm-outlook|xbpm-gmail|xbpm-salesforce`.
 - Ustawienia rodzaju `path` (ścieżki CLI) zmienia tylko osoba z `server.execute`. Ścieżka w katalogu danych XBPM jest odrzucana.

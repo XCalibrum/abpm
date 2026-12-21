@@ -1,7 +1,7 @@
 {
   "id": "A08",
   "name": "mcp_gateway",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/mcp (server.py: handle/_error/kody/limity; client.py: rpc/discover_tools/parse_tools); nowe: przepustki, stdio, katalog z usług",
   "provides": [
@@ -11,7 +11,7 @@
     "encje `McpGrant`, `McpServer` (Owned)",
     "API: POST /api/mcp (JSON-RPC: initialize, ping, tools/list, tools/call; Bearer = przepustka), GET /api/mcp/tools, GET/POST /api/mcp/servers, POST /api/mcp/servers/{id}/discover, DELETE /api/mcp/servers/{id} (mcp.manage)",
     "import i eksport `mcpServers`: `preview_import`, `import_servers`, `export_servers`, `load_servers_file`, a dla A24 i A21 `export_spec`, `import_spec`, `get_server`, `discover`. API: POST /api/mcp/servers/import/preview, POST /api/mcp/servers/import, GET /api/mcp/servers/export (mcp.manage)",
-    "katalog pakietów MCP (`packages.py`, `package_data.py`): `list_packages`, `get_package`, `install_package`, `uninstall_package`, `export_package_doc`, `export_package_catalog`, `preview_packages`, `import_packages`, `agent_packages`, `agent_package_view`, encja `McpPackage`. API: GET /api/mcp/packages (+ /{slug}, /{slug}/export, /export), POST /api/mcp/packages/{slug}/install, DELETE /api/mcp/packages/{slug}/install, POST /api/mcp/packages/import/preview i /import, GET /api/mcp/agent-packages (mcp.manage)"
+    "katalog pakietów MCP (`packages.py`, `package_data.py`): `list_packages`, `get_package`, `install_package`, `uninstall_package`, `export_package_doc`, `export_package_catalog`, `preview_packages`, `import_packages`, `agent_packages`, `agent_package_view`, encja `McpPackage`. API: GET /api/mcp/packages (+ /{slug}, /{slug}/export, /export), POST /api/mcp/packages/{slug}/install, DELETE /api/mcp/packages/{slug}/install, POST /api/mcp/packages/import/preview i /import, GET /api/mcp/agent-packages, katalog z portalu (`portal.py`): GET /api/mcp/portal, POST /api/mcp/portal/{slug}/preview i /install (mcp.manage)"
   ],
   "requires": [
     "A03",
@@ -21,7 +21,8 @@
     "core (crypto, outbound, errors, redaction)"
   ],
   "api_requires": [
-    "A03 (deps: current_user, require)"
+    "A03 (deps: current_user, require)",
+    "A05 (settings: packs.online)"
   ],
   "tests": "pytest modules/mcp_gateway"
 }

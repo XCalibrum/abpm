@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import Issue, NotFound, ValidationFailed
 from app.deps import db_session, get_container
-from modules import services
+from modules import services, settings
 from modules.identity import (
     Permission,
     Principal,
@@ -23,7 +24,16 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import current_user, require, resource_guard
-from modules.mcp_gateway import catalog, external, grants, importer, interchange, packages, server
+from modules.mcp_gateway import (
+    catalog,
+    external,
+    grants,
+    importer,
+    interchange,
+    packages,
+    portal,
+    server,
+)
 from modules.mcp_gateway.models import McpServer
 
 router = APIRouter(
@@ -378,6 +388,80 @@ async def import_packages(
         body.document,
         get_container(request).services.http.policy,
         on_conflict=body.on_conflict,
+    )
+    await s.commit()
+    return result
+
+
+@router.get("/mcp/portal")
+async def portal_list(
+    request: Request,
+    q: str = "",
+    kind: str = "",
+    letter: str = "",
+    lang: str = "pl",
+    limit: int = 24,
+    offset: int = 0,
+    refresh: bool = False,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Gotowe paczki z portalu Calibrum (bufor, bez internetu zostaje ostatnia kopia). ``refresh`` odświeża ręcznie."""
+    online = bool(await settings.get_value(s, settings.PACKS_ONLINE))
+    state = await portal.load(get_container(request).services.http, online=online, refresh=refresh)
+    return portal.listing(
+        state, q=str(q)[:100], kind=kind, letter=letter[:1], lang=lang, limit=limit, offset=offset
+    )
+
+
+async def _portal_item(request: Request, s: AsyncSession, slug: str) -> dict[str, Any]:
+    online = bool(await settings.get_value(s, settings.PACKS_ONLINE))
+    state = await portal.load(get_container(request).services.http, online=online)
+    for item in state["items"]:
+        if item["slug"] == slug:
+            found: dict[str, Any] = item
+            return found
+    raise NotFound("paczka z portalu", slug)
+
+
+@router.post("/mcp/portal/{slug}/preview")
+async def portal_preview(
+    slug: str,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Podgląd paczki MCP z portalu: pobiera ``pack.json``, niczego nie zapisuje ani nie uruchamia."""
+    item = await _portal_item(request, s, slug)
+    if item["kind"] != "mcp":
+        raise ValidationFailed(
+            "Ten rodzaj paczki instaluje się we Współdzieleniu.",
+            [Issue("mcp.portal", "Zły rodzaj.")],
+        )
+    http = get_container(request).services.http
+    raw = await portal.fetch_pack(http, item)
+    return await packages.import_preview(s, raw, http.policy)
+
+
+@router.post("/mcp/portal/{slug}/install", status_code=201)
+async def portal_install(
+    slug: str,
+    body: dict[str, Any],
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zapis paczki MCP z portalu przez zwykły import (kolizje wg ``on_conflict``), instalacja serwera osobno."""
+    item = await _portal_item(request, s, slug)
+    if item["kind"] != "mcp":
+        raise ValidationFailed(
+            "Ten rodzaj paczki instaluje się we Współdzieleniu.",
+            [Issue("mcp.portal", "Zły rodzaj.")],
+        )
+    http = get_container(request).services.http
+    raw = await portal.fetch_pack(http, item)
+    result = await packages.import_apply(
+        s, p, raw, http.policy, on_conflict=str(body.get("on_conflict", "skip"))[:8]
     )
     await s.commit()
     return result

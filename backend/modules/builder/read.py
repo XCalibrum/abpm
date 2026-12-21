@@ -23,6 +23,7 @@ READ_TOOLS: dict[str, tuple[str, ...]] = {
         "builder_list_processes",
         "builder_get_process",
         "builder_list_process_versions",
+        "builder_list_groups",
     ),
 }
 
@@ -245,6 +246,15 @@ def read_tools(
 
         return await run(grant, identity.Permission.PROCESS_MANAGE, work)
 
+    async def list_groups(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q, limit, offset = _page(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            found = await identity.groups.find(s, q, limit, offset)
+            return _listing(found["items"], found["total"], offset)
+
+        return await run(grant, identity.Permission.PROCESS_MANAGE, work)
+
     def tool(
         name: str, description: str, schema: dict[str, Any], handler: Any
     ) -> mcp_gateway.BuiltinTool:
@@ -311,6 +321,13 @@ def read_tools(
                 "Opublikowane wersje procesu (numer, notatka, data).",
                 _ID,
                 list_process_versions,
+            ),
+            tool(
+                "builder_list_groups",
+                "Grupy użytkowników (id, nazwa, liczba osób) do przydziału zadań w kroku manual albo review "
+                "(assignees.group_ids) i do wartości parametru typu group.",
+                page,
+                list_groups,
             ),
         )
     }

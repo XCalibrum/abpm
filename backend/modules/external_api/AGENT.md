@@ -24,6 +24,12 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    te same funkcje co UI (`processes.get_for`, `engine.visibility`).
 5. Zadania: `GET /v1/tasks` (`tasks.read`) zwraca otwarte zadania, które osoba rozstrzyga (te same funkcje co lista
    „Zadania”), z linkiem do zadania w XBPM. Aplikacje odpytują je (działa też przez most) i powiadamiają o nowych.
+   Każde zadanie ma `kind`, `title`, `summary` (do 200 znaków zwykłego tekstu z treści) i `notify` (krok procesu
+   prosi o powiadomienie systemowe). `GET /v1/tasks/events` (SSE): `ready`, `tasks` (`count`, `ids`, od drugiego
+   zdarzenia `new` z nowymi zadaniami w tym samym kształcie), `ping`, `revoked`, `timeout`. Zadanie do odhaczenia
+   (`kind: ack`, np. z procesu „Powiadomienie dla grupy”) zamyka `POST /v1/tasks/{id}/decision` z `{"decision": "approve"}`
+   (odrzucenie 422). Osobne zadanie przydzielone innej osobie (`assignees.only` z jedną osobą) nie trafia do aplikacji
+   administratora.
 5a. Pulpit, funkcje włączane przez administratora (`external_api.desktop.tasks`, `.files`, domyślnie wyłączone,
    `GET /me` zwraca `features`): `GET /v1/tasks/{id}` oddaje treść w Markdown (tabele, linki, obrazy, dane podglądu
    jako tabela, `/api/files/ID` przepisane na `/api/ext/v1/files/ID`), `POST /v1/tasks/{id}/decision` (`tasks.decide`)

@@ -1,6 +1,7 @@
 # CHANGELOG A35 external_api
 
 ## Niewydane
+- Powiadomienia: `GET /v1/tasks` i `GET /v1/tasks/{id}` zwracają `summary` (krótka treść bez Markdown) i `notify`, strumień `GET /v1/tasks/events` od drugiego zdarzenia `tasks` dodaje `new` (nowe zadania z tymi polami). Zadanie do odhaczenia (`kind: ack`) zamyka się w aplikacji `{"decision": "approve"}`. Osobne zadanie innej osoby nie trafia do aplikacji administratora.
 - Zadania asystenta napraw (`repair`, `repair_process`) rozstrzygane w aplikacji: `GET /v1/tasks/{id}` zwraca `modes` i `repair`, zmiany procesu dopisane do treści; `POST .../decision` przyjmuje `values.mode`.
 - Zadania manualne i podglądy z formularzem wypełniane w aplikacji: `GET /v1/tasks/{id}` zwraca `form` (pola, wartości wstępne,
   co wolno zmienić), `POST /v1/tasks/{id}/decision` przyjmuje `values` (tabela = numery wierszy). Formularz z polem „rekord”

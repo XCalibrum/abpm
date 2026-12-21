@@ -53,6 +53,10 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
         if not isinstance(raw, str) or len(raw) > 36:
             return bad("wskaż rekord")
         return raw, None
+    if f.type in ("user", "group"):
+        if not isinstance(raw, str) or not raw.strip() or len(raw.strip()) > 36:
+            return bad("wskaż osobę" if f.type == "user" else "wskaż grupę")
+        return raw.strip(), None
     if f.type == "table":
         if not isinstance(raw, list) or len(raw) > MAX_TABLE_ROWS:
             return bad("wybierz wiersze z tabeli")

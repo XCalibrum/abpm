@@ -1,6 +1,7 @@
 # CHANGELOG — A15 engine
 
 ## Niewydane
+- Krok manual: `ack` (zadanie do odhaczenia), `notify`, przydział z danych przebiegu (`assignees.sources`, np. parametr typu „Użytkownik” albo „Grupa”) i `assignees.split` (osobne zadanie dla każdej osoby i członka grupy, krok czeka na wszystkie, wynik wymienia odpowiedzi). Tytuł i treść zadania przyjmują wstawki `{input:…}`, `{field:…}`, `{data:…}`. Brak istniejących odbiorców kończy krok błędem.
 - Źródło startu `record_trigger` (wyzwalacz rekordu A34, etykieta = nazwa wyzwalacza).
 - Komunikaty widoczne dla użytkownika: koncept „Pool” zastąpiony „Agent” (komunikat porażki kroku rekordu bez agenta: „To zadanie nie ma agenta.”).
 

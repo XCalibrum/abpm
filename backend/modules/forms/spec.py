@@ -33,7 +33,12 @@ FieldType = Literal[
     "object",
     #: parametr wejściowy procesu: jeden rekord obiektu ``object_id``, wartość to id rekordu
     "record",
+    #: parametr wejściowy procesu: osoba (wartość to id użytkownika) albo grupa użytkowników (id grupy)
+    "user",
+    "group",
 ]
+#: pola z wyborem osoby albo grupy (okno z szukaniem i stronami), wartość to identyfikator
+PRINCIPAL_TYPES = ("user", "group")
 OPTION_TYPES = ("choice", "multi")
 #: pola wyniku tylko do odczytu: status (wartość na etykietę i kolor), kwota (liczba z walutą w ``unit``),
 #: dane (pary klucz i wartość z obiektu), JSON (zwijany, do skopiowania)

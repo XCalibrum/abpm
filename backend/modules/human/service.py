@@ -53,11 +53,13 @@ async def create(
     allow_reject: bool = True,
     assistant: dict[str, Any] | None = None,
     assignees: dict[str, Any] | None = None,
+    notify: bool = False,
 ) -> HumanTask:
-    """Nowe zadanie; jeśli ten krok ma już otwarte zadanie tego rodzaju — zwraca je (idempotencja)."""
+    """Nowe zadanie. Jeśli ten krok ma już otwarte zadanie tego rodzaju dla tych samych wskazanych osób,
+    zwraca je (idempotencja, także przy osobnym zadaniu dla każdej osoby)."""
     if kind not in KINDS:
         raise ValueError(kind)
-    existing = await s.scalar(
+    existing = await s.scalars(
         select(HumanTask).where(
             HumanTask.run_id == run_id,
             HumanTask.step_id == step_id,
@@ -65,8 +67,9 @@ async def create(
             HumanTask.status == "open",
         )
     )
-    if existing is not None:
-        return existing
+    for task in existing:
+        if (task.assignees or {}) == (assignees or {}):
+            return task
     task = HumanTask(
         owner_id=owner_id,
         run_id=run_id,
@@ -81,6 +84,7 @@ async def create(
         allow_reject=allow_reject,
         assistant=assistant or {},
         assignees=assignees or {},
+        notify=notify,
     )
     s.add(task)
     await s.flush()
@@ -247,6 +251,10 @@ async def complete(
         if not text:
             raise _invalid("Napisz odpowiedź na pytanie agenta.", "text")
         response = {"text": text}
+    elif task.kind == "ack":
+        if decision == "reject":
+            raise _invalid("Zadanie do odhaczenia można tylko potwierdzić.", "decision")
+        response = {"decision": "approve", "done": True, "text": text, "by": actor.user_id}
     elif task.kind == "approval":
         if decision not in ("approve", "reject"):
             raise _invalid("Zaakceptuj wynik albo odrzuć go z uwagami.", "decision")
@@ -389,6 +397,7 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "final": task.final,
         "assignees": task.assignees or None,
         "allow_reject": task.allow_reject,
+        "notify": task.notify,
         "assistant": (
             {k: task.assistant.get(k) for k in ("agent_id", "name", "color")}
             if task.assistant

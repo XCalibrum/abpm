@@ -336,3 +336,53 @@ async def test_repair_tasks_are_decided_in_the_app(client, container, monkeypatc
     assert (await post(proc, decision="approve")).status_code == 422  # trzeba wybrać sposób
     r = await post(proc, decision="approve", values={"mode": "apply"})
     assert r.status_code == 200, r.text
+
+
+async def test_ack_task_is_listed_as_notification_and_closed_in_the_app(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    tid = await _task(
+        container,
+        kind="ack",
+        title="Przerwa serwisowa",
+        body="**Serwer** stoi o 18. [Szczegóły](https://example.com)",
+        notify=True,
+    )
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    [item] = (await client.get("/api/ext/v1/tasks", headers=h)).json()["items"]
+    assert item["kind"] == "ack" and item["notify"] is True
+    assert item["summary"] == "Serwer stoi o 18. Szczegóły"
+    detail = (await client.get(f"/api/ext/v1/tasks/{tid}", headers=h)).json()
+    assert detail["inline"] and detail["notify"] and detail["allow_reject"] is False
+    r = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"decision": "reject"}, headers=h
+    )
+    assert r.status_code == 422
+    r = await client.post(
+        f"/api/ext/v1/tasks/{tid}/decision", json={"decision": "approve"}, headers=h
+    )
+    assert r.json()["status"] == "done"
+    assert (await client.get("/api/ext/v1/tasks", headers=h)).json()["items"] == []
+
+
+async def test_task_stream_sends_new_tasks_with_notification_fields(client, container, monkeypatch):
+    from modules.external_api import api as ext_api
+    from modules.external_api import router as ext_router
+
+    monkeypatch.setattr(ext_router, "TASK_POLL", 0.05)
+    monkeypatch.setattr(ext_router, "SSE_SECONDS", 0.4)
+    await enable(client, **{"external_api.desktop.tasks": True})
+    original = ext_api.open_task_ids
+    calls = {"n": 0}
+
+    async def later(s, p):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            await _task(container, kind="ack", title="Nowe", body="Treść", notify=True)
+        return await original(s, p)
+
+    monkeypatch.setattr(ext_api, "open_task_ids", later)
+    tokens = await login(client, scope=ALL)
+    r = await client.get("/api/ext/v1/tasks/events", headers=bearer(tokens))
+    events = [ln for ln in r.text.splitlines() if ln.startswith("data:") and '"new"' in ln]
+    assert events and '"notify": true' in events[0] and '"title": "Nowe"' in events[0]

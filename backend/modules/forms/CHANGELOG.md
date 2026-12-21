@@ -1,5 +1,8 @@
 # CHANGELOG — forms
 
+## 0.15.0 — 2026-12-21
+- Typy pól `user` (Użytkownik) i `group` (Grupa użytkowników) dla parametrów wejściowych procesu: wartość to id osoby albo grupy, `PRINCIPAL_TYPES`.
+
 ## 0.14.0 — 2026-12-15
 - Pole `image` (Grafika): `image_id` zdjęcia z biblioteki, `crop {x, y, w, h}` w ułamkach oryginału i `width` w px. Pole tylko do wyświetlania, bez wartości w wynikach. `forms.ImageCrop`.
 

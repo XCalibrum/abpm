@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.filter_expr import FilterGroup, Op
 from modules.forms import Form, FormField
@@ -174,6 +174,27 @@ class Assignees(_Strict):
     group_ids: list[str] = Field(default_factory=list, max_length=20)
     #: True = zadanie widzą tylko wskazane osoby i grupy (oraz administrator), nie wszyscy z dostępem do procesu
     only: bool = False
+    #: osoby i grupy z danych przebiegu: ``input:<parametr>`` (parametr typu „Użytkownik” albo „Grupa”),
+    #: ``field:<krok>.<pole>`` albo ``data:<krok>.<ścieżka>``; wartość to id osoby albo grupy (albo ich lista)
+    sources: list[str] = Field(default_factory=list, max_length=10)
+    #: True = każda wskazana osoba (także każdy członek grupy) dostaje własne zadanie, krok czeka na wszystkie;
+    #: False = jedno wspólne zadanie, rozstrzyga je pierwsza osoba
+    split: bool = False
+
+    @field_validator("sources")
+    @classmethod
+    def _sources(cls, raw: list[str]) -> list[str]:
+        kept = list(dict.fromkeys(x.strip() for x in raw if x.strip()))
+        for x in kept:
+            if x.split(":", 1)[0] not in ("input", "field", "data") or len(x) > 300:
+                raise ValueError(
+                    "Źródło osób: input:<parametr>, field:<krok>.<pole> albo data:<krok>.<ścieżka>"
+                )
+        return kept
+
+    @property
+    def given(self) -> bool:
+        return bool(self.user_ids or self.group_ids or self.sources)
 
 
 class Rule(_Strict):
@@ -222,6 +243,12 @@ class Step(_Strict):
     allow_reject: bool = True
     #: zadanie manualne i podgląd: komu przydzielić zadanie (poza osobami z dostępem do procesu)
     assignees: Assignees = Field(default_factory=Assignees)
+    #: zadanie manualne „do odhaczenia”: człowiek widzi tytuł i treść (``instructions``) i potwierdza przyciskiem
+    #: „Zrobione”, bez formularza
+    ack: bool = False
+    #: zadanie manualne i podgląd: aplikacje (ośmiornica na pulpicie) pokazują nowe zadanie jako powiadomienie
+    #: systemowe
+    notify: bool = False
     #: podproces: proces uruchamiany z tego kroku (``instructions`` = opis wejścia dla niego)
     process_id: str | None = Field(default=None, min_length=1, max_length=36)
     #: podproces: nazwa pola wejścia → krok, którego wynik je zasila (np. ``{"klient": "krok_1"}``)

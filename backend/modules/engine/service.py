@@ -386,12 +386,62 @@ def _previous(st: dict[str, Any], step: Step) -> str:
     return next((r["text"] for r in st["results"] if r["step"] == step.id), "")
 
 
-def _assignees(step: Step) -> dict[str, Any]:
-    """Komu przydzielić zadanie z tego kroku (puste = tylko osoby z dostępem do procesu)."""
+#: najwięcej osobnych zadań z jednego kroku (każda osoba z grupy dostaje własne)
+MAX_SPLIT_TASKS = 200
+#: wstawki w tytule i treści zadania człowieka, np. ``{input:tytul}`` (inne nawiasy klamrowe zostają)
+_TASK_SLOT = re.compile(r"\{((?:input|field|data|system):[^{}\n]{1,200})\}")
+
+
+def _people_ids(value: Any) -> list[str]:
+    """Identyfikatory osób i grup z wartości z danych przebiegu: tekst (także po przecinku), lista, obiekt z ``id``."""
+    if isinstance(value, dict):
+        value = value.get("id")
+    if isinstance(value, str):
+        return [x.strip() for x in value.split(",") if x.strip()]
+    if isinstance(value, list):
+        return [i for v in value[:500] for i in _people_ids(v)]
+    return []
+
+
+async def _task_assignees(
+    s: AsyncSession, step: Step, st: dict[str, Any], *, split: bool
+) -> list[dict[str, Any]]:
+    """Komu przydzielić zadanie z tego kroku: jedno przydzielenie na zadanie (puste = tylko osoby z dostępem do
+    procesu). Osoby i grupy z kroku oraz ze źródeł w danych przebiegu (parametr „Użytkownik” albo „Grupa”).
+    ``split``: każda osoba (także każdy członek grupy) dostaje własne zadanie."""
     given = step.assignees
-    if not (given.user_ids or given.group_ids):
-        return {}
-    return given.model_dump()
+    if not given.given:
+        return [{}]
+    picked: list[str] = []
+    for src in given.sources:
+        picked += _people_ids(Engine._resolve(src, st))
+    users, groups = await identity.groups.resolve_people(s, picked)
+    user_ids = list(dict.fromkeys([*given.user_ids, *users]))
+    group_ids = list(dict.fromkeys([*given.group_ids, *groups]))
+    if given.sources and not (users or groups) and not (given.user_ids or given.group_ids):
+        raise DomainError(
+            "engine.no_assignees",
+            f"Krok „{step.title}”: dane przebiegu nie wskazują żadnej istniejącej osoby ani grupy.",
+        )
+    if not (split and given.split):
+        return [{"user_ids": user_ids, "group_ids": group_ids, "only": given.only}]
+    people = list(dict.fromkeys([*user_ids, *await identity.groups.member_ids(s, group_ids)]))
+    if not people:
+        raise DomainError(
+            "engine.no_assignees", f"Krok „{step.title}”: wskazane grupy nie mają członków."
+        )
+    if len(people) > MAX_SPLIT_TASKS:
+        raise DomainError(
+            "engine.too_many_assignees",
+            f"Krok „{step.title}”: najwyżej {MAX_SPLIT_TASKS} osób dostaje osobne zadania, "
+            f"a wskazano {len(people)}.",
+        )
+    return [{"user_ids": [u], "group_ids": [], "only": True} for u in people]
+
+
+def _task_text(text: str, st: dict[str, Any]) -> str:
+    """Tytuł albo treść zadania z wartościami z przebiegu w miejscu wstawek ``{input:…}``."""
+    return _TASK_SLOT.sub(lambda m: _value_text(Engine._resolve(m.group(1), st)), text)
 
 
 def _next_target(spec: ProcessSpec, step: Step) -> str | None:
@@ -817,9 +867,34 @@ class Engine:
                 return
             st = copy.deepcopy(run.state)
             pending = st.get("pending") or {}
-            if pending.get("task") != task.id:
+            split = pending.get("tasks")
+            if split:
+                # osobne zadania dla kilku osób: krok idzie dalej, gdy wszystkie są zamknięte
+                if task.id not in split:
+                    return
+                rows = list(
+                    await s.scalars(select(human.HumanTask).where(human.HumanTask.id.in_(split)))
+                )
+                if any(r.status == "open" for r in rows):
+                    return
+                order = {tid: i for i, tid in enumerate(split)}
+                answers = [
+                    {
+                        **(r.response or {}),
+                        "by": ((r.assignees or {}).get("user_ids") or [""])[0],
+                        "status": r.status,
+                    }
+                    for r in sorted(rows, key=lambda r: order.get(r.id, 0))
+                ]
+                done = [a for a in answers if a["status"] == "done"]
+                pending["response"] = {
+                    "values": (done[-1].get("values") if done else None) or {},
+                    "answers": answers,
+                }
+            elif pending.get("task") != task.id:
                 return
-            pending["response"] = task.response
+            else:
+                pending["response"] = task.response
             st["pending"] = pending
             run.state, run.status = st, "running"
             await s.commit()
@@ -2117,7 +2192,12 @@ class Engine:
             pending = st.get("pending") or {}
             if pending.get("phase") == "manual" and "response" in pending:
                 resp = pending["response"]
-                output = summarize(step.form, resp.get("values", {}))
+                if resp.get("answers"):
+                    output = await self._answers_text(s, step, resp["answers"])
+                elif step.ack:
+                    output = "Potwierdzono: zrobione."
+                else:
+                    output = summarize(step.form, resp.get("values", {}))
                 records: dict[str, Any] = {}
                 if "objects" in resp:
                     try:
@@ -2150,9 +2230,13 @@ class Engine:
                 return True
             rec = await self._record(s, run, step)
             try:
-                prefill, _undecided = await self._populate(s, run.id, st, step)
-                for f in _object_elements(step):
-                    prefill[f.key] = await self._object_payload(s, st, f)
+                if step.ack:
+                    prefill: dict[str, Any] = {}
+                else:
+                    prefill, _undecided = await self._populate(s, run.id, st, step)
+                    for f in _object_elements(step):
+                        prefill[f.key] = await self._object_payload(s, st, f)
+                targets = await _task_assignees(s, step, st, split=True)
             except _TableError as exc:
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, str(exc))
@@ -2161,25 +2245,53 @@ class Engine:
                 return await self._fail_step(run_id, rec.id, step, exc.message)
             if not await self._still_open(s, run, rec):
                 return False
-            assistant = await self._task_assistant(s, run, spec, st, step)
-            task = await human.create(
-                s,
-                assistant=assistant,
-                owner_id=run.owner_id,
-                run_id=run.id,
-                step_id=step.id,
-                kind="manual",
-                title=f"{step.title}{self._loop_suffix(st)}",
-                body=step.instructions,
-                form=step.form,
-                prefill=prefill,
-                assignees=_assignees(step),
-            )
+            assistant = None if step.ack else await self._task_assistant(s, run, spec, st, step)
+            tasks = [
+                await human.create(
+                    s,
+                    assistant=assistant,
+                    owner_id=run.owner_id,
+                    run_id=run.id,
+                    step_id=step.id,
+                    kind="ack" if step.ack else "manual",
+                    title=f"{_task_text(step.title, st)}{self._loop_suffix(st)}",
+                    body=_task_text(step.instructions, st),
+                    form=None if step.ack else step.form,
+                    prefill=prefill,
+                    assignees=who,
+                    notify=step.notify,
+                )
+                for who in targets
+            ]
             rec.status = "waiting"
-            st["pending"] = {"phase": "manual", "task": task.id, "record": rec.id}
+            st["pending"] = {"phase": "manual", "task": tasks[0].id, "record": rec.id}
+            if len(tasks) > 1:
+                st["pending"]["tasks"] = [t.id for t in tasks]
             run.state, run.status = st, "waiting_human"
             await s.commit()
         return False
+
+    @staticmethod
+    async def _answers_text(s: AsyncSession, step: Step, answers: list[dict[str, Any]]) -> str:
+        """Wynik kroku z osobnymi zadaniami: kto odpowiedział (albo czyje zadanie anulowano) i co wpisał."""
+        ids = [a["by"] for a in answers if a.get("by")]
+        rows = await s.execute(
+            select(identity.User.id, identity.User.display_name).where(identity.User.id.in_(ids))
+        )
+        names = {uid: name for uid, name in rows.all()}
+        lines = []
+        for a in answers:
+            who = names.get(a.get("by") or "", "?")
+            if a.get("status") != "done":
+                lines.append(f"- {who}: anulowane")
+                continue
+            parts = ["zrobione" if step.ack else "wypełnione"]
+            if not step.ack and a.get("values"):
+                parts.append(summarize(step.form, a["values"]).replace("\n", "; "))
+            if a.get("text"):
+                parts.append(f"komentarz: {a['text']}")
+            lines.append(f"- {who}: {', '.join(parts)}")
+        return f"Odpowiedzi ({len(answers)}):\n" + "\n".join(lines)
 
     @staticmethod
     async def _task_assistant(
@@ -2566,9 +2678,13 @@ class Engine:
             rec = await self._record(s, run, step)
             try:
                 prefill, undecided = await self._populate(s, run.id, st, step)
+                targets = await _task_assignees(s, step, st, split=False)
             except _TableError as exc:
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, str(exc))
+            except DomainError as exc:
+                await s.commit()
+                return await self._fail_step(run_id, rec.id, step, exc.message)
             if not await self._still_open(s, run, rec):
                 return False
             task = await human.create(
@@ -2583,7 +2699,8 @@ class Engine:
                 prefill=prefill,
                 undecided=undecided,
                 allow_reject=step.allow_reject,
-                assignees=_assignees(step),
+                assignees=targets[0],
+                notify=step.notify,
             )
             rec.status = "waiting"
             st["pending"] = {"phase": "review", "task": task.id, "record": rec.id}

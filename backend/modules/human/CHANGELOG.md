@@ -1,5 +1,10 @@
 # CHANGELOG — A16 human
 
+## 0.14.0 — 2026-12-21
+- Rodzaj zadania `ack` (do odhaczenia): tytuł, treść i przycisk „Zrobione”, odpowiedź `{decision: approve, done: true, text, by}`, odrzucenie 422.
+- Pole `notify` zadania (aplikacje pokazują nowe zadanie jako powiadomienie systemowe), `create(..., notify=)`, `to_dict` zwraca `notify`. Migracja `0100`.
+- `create` jest idempotentne po kroku, rodzaju i wskazanych osobach, więc krok może mieć osobne otwarte zadanie dla każdej osoby.
+
 ## 0.13.0 — 2026-12-18
 - Zadanie z osobami albo grupami wskazanymi w kroku rozstrzygają tylko one i administrator (`can_decide`, `get_to_decide`). Pozostali z dostępem do procesu je widzą, `GET /api/tasks` i `GET /api/tasks/{id}` zwracają `can_decide`. Szkic, propozycje asystenta i odpowiedź dostają 403.
 

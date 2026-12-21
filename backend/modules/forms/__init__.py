@@ -4,6 +4,7 @@
 from modules.forms.spec import (
     MAX_OPTIONS,
     OPTION_TYPES,
+    PRINCIPAL_TYPES,
     RESULT_TYPES,
     FieldType,
     Form,
@@ -19,6 +20,7 @@ from modules.forms.values import summarize, table_text, validate_values
 __all__ = [
     "MAX_OPTIONS",
     "OPTION_TYPES",
+    "PRINCIPAL_TYPES",
     "RESULT_TYPES",
     "FieldType",
     "Form",

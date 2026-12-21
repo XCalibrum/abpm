@@ -1,7 +1,7 @@
 {
   "id": "A20",
   "name": "forms",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "adaptacja: xbpm editor/formbuilder (model), human/responses (walidacja) — bez zmiennych API: klucz pola z etykiety",
   "provides": [

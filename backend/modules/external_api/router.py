@@ -355,7 +355,8 @@ async def open_tasks(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Otwarte zadania osoby. Aplikacja odpytuje je co chwilę (działa też przez most, który nie przenosi
-    strumieni) i powiadamia o nowych."""
+    strumieni) i powiadamia o nowych. Każde zadanie ma ``kind`` (``ack`` = do odhaczenia), ``title``,
+    ``summary`` (krótka treść bez Markdown) i ``notify`` (pokaż jako powiadomienie systemowe)."""
     return {"items": await api.open_tasks(s, caller.principal, await web_base(request, s))}
 
 
@@ -367,10 +368,11 @@ async def task_events(
     c: Container = Depends(get_container),
 ) -> StreamingResponse:
     """Strumień SSE zmian w zadaniach osoby: ``ready`` na początek, ``tasks`` (liczba i identyfikatory) przy każdej
-    zmianie zbioru otwartych zadań, ``ping`` co kilkanaście sekund. Aplikacja po zdarzeniu pyta o listę, więc
-    powiadomienie przychodzi po kilku sekundach zamiast po minucie. Przez most nie działa (most buforuje
-    odpowiedź), aplikacja wraca wtedy do odpytywania."""
+    zmianie zbioru otwartych zadań, ``ping`` co kilkanaście sekund. Od drugiego zdarzenia ``tasks`` ma też ``new``:
+    nowe zadania jak w ``GET /v1/tasks`` (``title``, ``summary``, ``notify``), więc aplikacja pokaże powiadomienie
+    systemowe od razu. Przez most nie działa (most buforuje odpowiedź), aplikacja wraca wtedy do odpytywania."""
     principal, grant_id = caller.principal, caller.access.grant.id
+    web = await web_base(request, s)
     await s.close()
 
     async def stream() -> AsyncIterator[bytes]:
@@ -387,9 +389,14 @@ async def task_events(
                     yield _sse("revoked", {})
                     return
                 ids = await api.open_task_ids(ss, principal)
+                fresh = [] if last is None or ids == last else [i for i in ids if i not in last]
+                new = await api.new_tasks(ss, principal, web, fresh)
             if ids != last:
+                event: dict[str, Any] = {"count": len(ids), "ids": ids[:50]}
+                if last is not None:
+                    event["new"] = new
                 last = ids
-                yield _sse("tasks", {"count": len(ids), "ids": ids[:50]})
+                yield _sse("tasks", event)
             elif loop.time() >= ping_at:
                 ping_at = loop.time() + 15
                 yield _sse("ping", {})
@@ -425,6 +432,8 @@ async def decide_task(
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
+    """Odpowiedź na zadanie: ``approve`` albo ``reject`` z ``text``, odpowiedź na pytanie w ``text``, wartości
+    formularza w ``values``. Zadanie do odhaczenia (``kind = ack``) zamyka ``{"decision": "approve"}``."""
     task = await api.decide_task(s, caller.principal, caller.client, task_id, body, _ip(request))
     for listener in c.task_listeners:  # silnik wznawia proces (A15), jak po odpowiedzi w UI
         await listener(task)

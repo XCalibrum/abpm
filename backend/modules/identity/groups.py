@@ -140,6 +140,32 @@ async def ids_of_user(s: AsyncSession, user_id: str) -> frozenset[str]:
     return frozenset(rows)
 
 
+async def resolve_people(s: AsyncSession, ids: list[str]) -> tuple[list[str], list[str]]:
+    """Identyfikatory osób albo grup (pomieszane, np. z parametrów procesu): ``(osoby, grupy)`` istniejące,
+    aktywne osoby, bez powtórzeń i w kolejności podania. Nieznane identyfikatory odpadają."""
+    wanted = list(dict.fromkeys(i for i in ids if i))[:500]
+    if not wanted:
+        return [], []
+    users = set(
+        await s.scalars(select(User.id).where(User.id.in_(wanted), User.is_active.is_(True)))
+    )
+    groups = set(await s.scalars(select(UserGroup.id).where(UserGroup.id.in_(wanted))))
+    return [i for i in wanted if i in users], [i for i in wanted if i in groups]
+
+
+async def member_ids(s: AsyncSession, group_ids: list[str]) -> list[str]:
+    """Aktywni członkowie grup (bez powtórzeń), do osobnego zadania dla każdej osoby."""
+    if not group_ids:
+        return []
+    rows = await s.scalars(
+        select(UserGroupMember.user_id)
+        .join(User, User.id == UserGroupMember.user_id)
+        .where(UserGroupMember.group_id.in_(group_ids), User.is_active.is_(True))
+        .order_by(func.lower(User.display_name))
+    )
+    return list(dict.fromkeys(rows))
+
+
 __all__ = [
     "MAX_MEMBERS",
     "create",
@@ -147,6 +173,8 @@ __all__ = [
     "find",
     "get",
     "ids_of_user",
+    "member_ids",
+    "resolve_people",
     "to_dict",
     "update",
 ]

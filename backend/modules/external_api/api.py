@@ -33,7 +33,12 @@ MAX_TEXT = 20_000
 MAX_FILES = 10
 #: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (naprawy w XBPM); formularz tylko z polami, które
 #: aplikacja umie pokazać (``form_support``)
-INLINE_KINDS = frozenset({"approval", "question", "review", "manual", "repair", "repair_process"})
+INLINE_KINDS = frozenset(
+    {"approval", "question", "review", "manual", "repair", "repair_process", "ack"}
+)
+#: krótka treść zadania do powiadomienia systemowego (dymek na pulpicie)
+SUMMARY_CHARS = 200
+_MARKDOWN = re.compile(r"!\[[^\]]*\]\([^)]*\)|[*_`#>|]+|\[([^\]]*)\]\([^)]*\)")
 #: formularz, którego aplikacja nie pokaże (rekord, obiekt, tabela w naprawie): zadanie zostaje w XBPM
 UNSUPPORTED: Any = object()
 #: pola formularza zadania, które aplikacja pokazuje i wypełnia (rekord i obiekt wymagają XBPM)
@@ -244,23 +249,55 @@ async def recent_runs(s: AsyncSession, p: Principal, web: str, limit: int) -> li
     return [brief(r, web) for r in rows]
 
 
+def summary(body: str) -> str:
+    """Treść zadania jako krótki zwykły tekst (bez Markdown i obrazów), do powiadomienia systemowego."""
+    text = _MARKDOWN.sub(lambda m: m.group(1) or " ", body or "")
+    text = " ".join(text.split())
+    return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1].rstrip() + "…"
+
+
+def task_brief(t: HumanTask, names: dict[str, str], web: str) -> dict[str, Any]:
+    """Zadanie na liście aplikacji. ``notify`` = pokaż je jako powiadomienie systemowe (``title`` i ``summary``)."""
+    return {
+        "id": t.id,
+        "kind": t.kind,
+        "title": t.title,
+        "summary": summary(t.body),
+        "notify": t.notify,
+        "process_name": names.get(t.run_id, ""),
+        "run_id": t.run_id,
+        "created_at": t.created_at.isoformat(),
+        "url": f"{web}/tasks?task={quote(t.id)}",
+    }
+
+
+async def _own_open(s: AsyncSession, p: Principal) -> list[HumanTask]:
+    """Otwarte zadania, które ta osoba rozstrzyga. Zadanie przydzielone osobno innej osobie (krok z osobnym
+    zadaniem dla każdego) nie trafia do aplikacji administratora, choć administrator je widzi w XBPM."""
+    return [
+        t
+        for t in await human.list_tasks(s, viewer=p)
+        if human.can_decide(t, p) and not _someone_elses(t, p)
+    ]
+
+
+def _someone_elses(t: HumanTask, p: Principal) -> bool:
+    given = t.assignees or {}
+    users = given.get("user_ids") or []
+    return (
+        bool(given.get("only"))
+        and len(users) == 1
+        and not given.get("group_ids")
+        and (users[0] != p.user_id)
+    )
+
+
 async def open_tasks(s: AsyncSession, p: Principal, web: str) -> list[dict[str, Any]]:
     """Otwarte zadania, które ta osoba rozstrzyga (te same funkcje co lista „Zadania” w XBPM), najnowsze
     pierwsze. Aplikacja porównuje identyfikatory i powiadamia o nowych, ``url`` otwiera zadanie w XBPM."""
-    tasks = [t for t in await human.list_tasks(s, viewer=p) if human.can_decide(t, p)]
+    tasks = await _own_open(s, p)
     names = await human.run_names(s, [t.run_id for t in tasks])
-    return [
-        {
-            "id": t.id,
-            "kind": t.kind,
-            "title": t.title,
-            "process_name": names.get(t.run_id, ""),
-            "run_id": t.run_id,
-            "created_at": t.created_at.isoformat(),
-            "url": f"{web}/tasks?task={quote(t.id)}",
-        }
-        for t in tasks
-    ]
+    return [task_brief(t, names, web) for t in tasks]
 
 
 async def read_record(
@@ -501,6 +538,8 @@ async def task_detail(
         "kind": task.kind,
         "title": task.title,
         "body": body,
+        "summary": summary(task.body),
+        "notify": task.notify,
         "process_name": names.get(task.run_id, ""),
         "run_id": task.run_id,
         "created_at": task.created_at.isoformat(),
@@ -510,7 +549,8 @@ async def task_detail(
         "form": form,
         "modes": modes,
         "repair": task.kind in ("repair", "repair_process"),
-        "allow_reject": task.kind != "review" or task.allow_reject,
+        "allow_reject": task.kind not in ("review", "ack")
+        or (task.kind == "review" and task.allow_reject),
         "needs_reason": task.kind in ("approval", "review") and not task.final,
         "assistant": (task.assistant or {}).get("name") if task.assistant else None,
         "url": f"{web}/tasks?task={quote(task.id)}",
@@ -573,7 +613,18 @@ async def _task_shows_file(s: AsyncSession, p: Principal, file_id: str) -> bool:
 
 async def open_task_ids(s: AsyncSession, p: Principal) -> list[str]:
     """Identyfikatory otwartych zadań osoby (do strumienia zmian, bez treści)."""
-    return sorted(t.id for t in await human.list_tasks(s, viewer=p) if human.can_decide(t, p))
+    return sorted(t.id for t in await _own_open(s, p))
+
+
+async def new_tasks(
+    s: AsyncSession, p: Principal, web: str, ids: list[str]
+) -> list[dict[str, Any]]:
+    """Nowe zadania ze strumienia zmian (``tasks.new``), żeby aplikacja pokazała powiadomienie bez pytania o listę."""
+    if not ids:
+        return []
+    rows = list(await s.scalars(select(HumanTask).where(HumanTask.id.in_(ids[:20]))))
+    names = await human.run_names(s, [t.run_id for t in rows])
+    return [task_brief(t, names, web) for t in rows]
 
 
 async def task_file(

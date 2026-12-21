@@ -300,10 +300,19 @@ def _routing(v: _V) -> None:
         objects_shown = [f for f in s.form.all_fields() if f.type == "object"]
         for fld in objects_shown:
             _object_element(v, s, fld, path)
+        if s.kind in ("manual", "review"):
+            _assignee_sources(v, s, path)
+        if s.kind == "manual" and s.ack and not s.instructions.strip():
+            v.err(
+                "ack_body",
+                f"Krok {_name(s)}: wpisz treść zadania do odhaczenia.",
+                f"{path}.instructions",
+                s,
+            )
         if (
             s.kind in ("manual", "review", "publish")
             and s.form.empty
-            and not (s.kind == "manual" and objects_shown)
+            and not (s.kind == "manual" and (objects_shown or s.ack))
         ):
             v.err(
                 "manual_form",
@@ -336,6 +345,24 @@ def _routing(v: _V) -> None:
                 "many_rework",
                 f"Krok {_name(s)} ma kilka dróg „gdy odrzucone” — zostaw jedną.",
                 path,
+                s,
+            )
+
+
+def _assignee_sources(v: _V, s: Step, path: str) -> None:
+    """Osoby i grupy z parametrów: parametr istnieje i ma typ „Użytkownik” albo „Grupa”."""
+    params = {f.key: f for f in v.spec.inputs.input_fields()}
+    for src in s.assignees.sources:
+        kind, _, key = src.partition(":")
+        if kind != "input":
+            continue
+        fld = params.get(key)
+        if fld is None or fld.type not in ("user", "group"):
+            v.err(
+                "assignee_source",
+                f"Krok {_name(s)}: zadanie przydziela parametr „{key}”, którego nie ma albo nie jest typu "
+                "„Użytkownik” ani „Grupa”.",
+                f"{path}.assignees.sources",
                 s,
             )
 

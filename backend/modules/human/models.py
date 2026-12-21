@@ -13,7 +13,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import Owned, new_id
 
-KINDS = ("question", "approval", "manual", "review", "repair", "repair_process")
+#: ``ack``: zadanie do odhaczenia (tytuł, treść i przycisk „Zrobione”), np. powiadomienie dla grupy osób
+KINDS = ("question", "approval", "manual", "review", "repair", "repair_process", "ack")
 #: zadania asystenta napraw: wznowienie z danymi (uprawnienie do uruchamiania) i zmiana procesu (do edycji)
 REPAIR_KINDS = ("repair", "repair_process")
 
@@ -50,6 +51,10 @@ class HumanTask(Owned, Base):
     #: z dostępem do procesu (chyba że ``only``)
     assignees: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, server_default="{}", nullable=False
+    )
+    #: aplikacje (ośmiornica na pulpicie) pokazują nowe zadanie jako powiadomienie systemowe
+    notify: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=sa.false(), nullable=False
     )
     #: szkic odpowiedzi przed wysłaniem (``modules/human/draft.py``)
     draft: Mapped[dict[str, Any]] = mapped_column(

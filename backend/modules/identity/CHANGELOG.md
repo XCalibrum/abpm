@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- `groups.resolve_people` (pomieszane id osób i grup z danych przebiegu → istniejące osoby i grupy) i `groups.member_ids` (aktywni członkowie grup).
 - Sesja wygasa po `session_idle_minutes` (domyślnie 120) bez użycia, użycie przesuwa termin, najdalej do `session_hours` od logowania.
 - `POST /api/auth/login` zwraca token tylko z `bearer: true` (klient API), przeglądarce wystarcza ciasteczko HttpOnly. Losowe hasło pierwszego administratora jest tymczasowe, zmiana hasła konta `admin` usuwa plik z hasłem. Wyszukiwanie po fragmencie i tagach bez symboli wieloznacznych LIKE.
 - Blokada logowania na parę login i adres (`login_max_failures`), konto blokuje się dopiero po dziesięciokrotności z wielu adresów. Nieistniejące konto dostaje te same odpowiedzi (429). Odblokowanie czyści też licznik w pamięci.

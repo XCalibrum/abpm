@@ -3,6 +3,7 @@ export { FormBuilder, TYPE_ICONS, type RecordMode, type SourceStep } from "./For
 export { FormFill } from "./FormFill";
 export { useLocalizedForm } from "./formTranslations";
 export { FormPickPreview } from "./FormPickPreview";
+export { PrincipalInput } from "./PrincipalInput";
 export { ObjectChoice, RecordAttachDialog, RecordChips, type RecordRef } from "./RecordPicker";
 export { ObjectFormPreview } from "./ObjectForm";
 export { useObjectForm, useObjectFields, type ObjectColumn } from "./objectFormModel";

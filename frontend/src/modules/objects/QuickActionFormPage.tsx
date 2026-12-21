@@ -21,6 +21,7 @@ import {
   toFilterTree,
   type FilterGroup,
 } from "@/modules/design_system";
+import { PrincipalInput } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { cn } from "@/shared/cn";
@@ -36,6 +37,7 @@ function ConstantValue({ input, value, onChange }: { input: ProcessInput; value:
   const t = useT();
   const label = t("quick.param.value");
   if (input.type === "boolean") return <Switch label={label} checked={value === true} onChange={onChange} />;
+  if (input.type === "user" || input.type === "group") return <PrincipalInput field={{ key: input.key, label, type: input.type, required: false, help: "", options: [] }} value={value} onChange={onChange} />;
   if (input.type === "choice" && input.options.length)
     return <ChoiceField label={label} choices={input.options.map((o) => ({ value: o.key, label: o.label }))} value={typeof value === "string" ? value : null} onChange={onChange} />;
   const type = input.type === "number" ? "number" : input.type === "date" ? "date" : "text";

@@ -23,6 +23,15 @@ VERIFIED = {
     "hubspot": "2026-12-21",
     "todoist": "2026-12-21",
     "gitlab": "2026-12-21",
+    "deepl": "2026-12-21",
+    "mailgun": "2026-12-21",
+    "discord": "2026-12-21",
+    "graphql": "2026-12-21",
+    "twitter": "2026-12-21",
+    "jira-software": "2026-12-21",
+    "pipedrive": "2026-12-21",
+    "zendesk": "2026-12-21",
+    "sendgrid": "2026-12-21",
 }
 
 # Rodzaje poświadczeń: klucz, nazwa, kroki zdobycia danych.
@@ -293,6 +302,105 @@ TRANSPORTS: dict[str, dict[str, Any]] = {
         "env": [("AIRTABLE_API_KEY", "Token osobisty Airtable", True)],
         "source": "https://github.com/domdomegg/airtable-mcp-server",
         "scopes": "data.records:read, data.records:write, schema.bases:read.",
+    },
+    "deepl": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "deepl-mcp-server@1.3.16"],
+        "env": [
+            ("DEEPL_API_KEY", "Klucz API DeepL", True),
+        ],
+        "source": "https://github.com/DeepL/deepl-mcp-server",
+        "scopes": "Klucz DeepL API (Free albo Pro). Serwer od producenta usługi.",
+    },
+    "mailgun": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mailgun/mcp-server@2.5.0"],
+        "env": [
+            ("MAILGUN_API_KEY", "Klucz API Mailgun", True),
+            ("MAILGUN_API_REGION", "Region (us albo eu)", False),
+        ],
+        "source": "https://github.com/mailgun/mailgun-mcp-server",
+        "scopes": "Klucz API z uprawnieniami tylko do potrzebnych domen. Serwer od producenta usługi.",
+    },
+    "discord": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "mcp-discord@1.5.4"],
+        "env": [
+            ("DISCORD_TOKEN", "Token bota Discord", True),
+        ],
+        "source": "https://github.com/barryyip0625/mcp-discord",
+        "scopes": "Bot z uprawnieniami tylko do potrzebnych kanałów. Serwer społecznościowy (autor barryyip0625, licencja MIT), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "graphql": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "mcp-graphql@2.0.4"],
+        "env": [
+            ("ENDPOINT", "Adres punktu GraphQL", True),
+            ("HEADERS", "Nagłówki JSON, np. Authorization", False),
+        ],
+        "source": "https://github.com/blurrah/mcp-graphql",
+        "scopes": "Domyślnie serwer tylko odpytuje schemat i wykonuje zapytania, mutacje są wyłączone. Serwer społecznościowy (autor blurrah, licencja MIT), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "twitter": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "@enescinar/twitter-mcp@0.3.0"],
+        "env": [
+            ("API_KEY", "Klucz API", True),
+            ("API_SECRET_KEY", "Sekret klucza API", True),
+            ("ACCESS_TOKEN", "Token dostępu", True),
+            ("ACCESS_TOKEN_SECRET", "Sekret tokenu dostępu", True),
+        ],
+        "source": "https://github.com/EnesCinr/twitter-mcp",
+        "scopes": "Aplikacja deweloperska z dostępem do odczytu i zapisu postów. Serwer społecznościowy (autor enescinar, licencja MIT), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "jira-software": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "@aashari/mcp-server-atlassian-jira@3.3.0"],
+        "env": [
+            ("ATLASSIAN_SITE_NAME", "Nazwa witryny (część przed .atlassian.net)", True),
+            ("ATLASSIAN_USER_EMAIL", "E-mail konta", True),
+            ("ATLASSIAN_API_TOKEN", "Token API Atlassian", True),
+        ],
+        "source": "https://github.com/aashari/mcp-server-atlassian-jira",
+        "scopes": "Token z konta, które ma dostęp tylko do potrzebnych projektów. Serwer społecznościowy (autor aashari, licencja ISC), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "pipedrive": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "@iamsamuelfraga/mcp-pipedrive@2.3.0"],
+        "env": [
+            ("PIPEDRIVE_API_TOKEN", "Token API Pipedrive", True),
+        ],
+        "source": "https://github.com/iamsamuelfraga/mcp-pipedrive",
+        "scopes": "Token użytkownika z uprawnieniami potrzebnymi agentowi. Serwer społecznościowy (autor iamsamuelfraga, licencja MIT), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "zendesk": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "zendesk-mcp-server@1.2.2"],
+        "env": [
+            ("ZENDESK_SUBDOMAIN", "Subdomena Zendesk", True),
+            ("ZENDESK_EMAIL", "E-mail agenta", True),
+            ("ZENDESK_API_TOKEN", "Token API Zendesk", True),
+        ],
+        "source": "https://github.com/markusvankempen/zendesk-mcp",
+        "scopes": "Token API konta agenta z minimalną rolą. Serwer społecznościowy (autor markusvankempen, licencja Apache-2.0), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
+    },
+    "sendgrid": {
+        "kind": "stdio",
+        "command": "npx",
+        "args": ["-y", "sendgrid-mcp@1.4.0"],
+        "env": [
+            ("SENDGRID_API_KEY", "Klucz API SendGrid", True),
+        ],
+        "source": "https://github.com/deyikong/sendgrid-mcp",
+        "scopes": "Klucz z uprawnieniem tylko do wysyłki, jeśli agent nie zarządza kontem. Serwer społecznościowy (autor deyikong, licencja ISC), nie od producenta usługi. Przed użyciem przejrzyj jego kod, wersja jest przypięta.",
     },
     "mongodb": {
         "kind": "stdio",

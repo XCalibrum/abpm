@@ -38,7 +38,7 @@ export function GroupsTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      <FilterBar search={query} onSearch={setQuery} searchLabel={t("group.search")} label={t("filters.title")} active={[]} />
+      <FilterBar viewToggle search={query} onSearch={setQuery} searchLabel={t("group.search")} label={t("filters.title")} active={[]} />
       {list.bar}
       {items && items.length === 0 && <EmptyState icon={UsersRound} text={t("empty.groups")} />}
       {items && items.length > 0 && (

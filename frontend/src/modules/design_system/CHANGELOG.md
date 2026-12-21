@@ -1,6 +1,7 @@
 # CHANGELOG — design_system
 
 ## Niewydane
+- Listy z kafelkami: przełącznik kafelki / tabela (`FilterBar viewToggle`, `useListView`, jedno ustawienie w przeglądarce). `TileGrid` i `Tile` same renderują tabelę (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
 - `InputField`: opcjonalne `translateRef` (ikona wartości w innych językach), `Tile`: `title` może być węzłem.
 - `TextField`: opcjonalne `info` (ikona (i) przy etykiecie).
 

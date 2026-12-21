@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { savedLocally } from "@/shared/saveStatus";
 
 /** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
@@ -102,4 +102,25 @@ export function useSavedViews<S>(key: string) {
   };
   const remove = (id: string) => commit(views.filter((v) => v.id !== id));
   return { views, save, remove };
+}
+
+/** Sposób pokazania list z elementami: kafelki albo tabela. Jedno ustawienie na całą aplikację, zapamiętane w przeglądarce. */
+export type ListView = "tiles" | "table";
+const VIEW_KEY = "abpm.list.view";
+const viewListeners = new Set<() => void>();
+const readView = (): ListView => (read(VIEW_KEY) === "table" ? "table" : "tiles");
+export function useListView(): [ListView, (view: ListView) => void] {
+  const view = useSyncExternalStore(
+    (cb) => {
+      viewListeners.add(cb);
+      return () => viewListeners.delete(cb);
+    },
+    readView,
+    () => "tiles" as ListView,
+  );
+  const set = useCallback((next: ListView) => {
+    write(VIEW_KEY, next);
+    viewListeners.forEach((cb) => cb());
+  }, []);
+  return [view, set];
 }

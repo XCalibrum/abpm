@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Search, SlidersHorizontal } from "lucide-react";
+import { LayoutGrid, Search, SlidersHorizontal, Table2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
+import { useListView } from "./listState";
+import { Segmented } from "./Segmented";
 
 /**
  * Pasek filtrów w jednej linii: szukanie + przycisk „Filtry”. Aktywne filtry (`active`) są podsumowane na przycisku
  * (np. „Filtry: Moje, Singleton”); szczegółowe kontrolki (`children`) rozwijają się dopiero po kliknięciu.
  */
-export function FilterBar({ search, onSearch, searchLabel, label, active, children }: { search: string; onSearch: (v: string) => void; searchLabel: string; label: string; active: string[]; children?: ReactNode }) {
+export function FilterBar({ search, onSearch, searchLabel, label, active, children, viewToggle }: { /** przełącznik kafelki / tabela (lista z kafelkami) */ viewToggle?: boolean; search: string; onSearch: (v: string) => void; searchLabel: string; label: string; active: string[]; children?: ReactNode }) {
+  const t = useT();
+  const [view, setView] = useListView();
   const [open, setOpen] = useState(false);
   const panel = useId();
   return (
@@ -29,6 +34,9 @@ export function FilterBar({ search, onSearch, searchLabel, label, active, childr
           <SlidersHorizontal size={14} aria-hidden className="shrink-0" />
           <span className="truncate">{active.length ? `${label}: ${active.join(", ")}` : label}</span>
         </button>
+        )}
+        {viewToggle && (
+          <Segmented<"tiles" | "table"> iconOnly label={t("list.view")} value={view} onChange={setView} options={[{ value: "tiles", label: t("list.view.tiles"), icon: LayoutGrid }, { value: "table", label: t("list.view.table"), icon: Table2 }]} />
         )}
       </div>
       {open && children && (

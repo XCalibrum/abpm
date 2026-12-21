@@ -229,7 +229,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>
-          <FilterBar search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : []), ...toggleOn.map((t) => t.label)]}>
+          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : []), ...toggleOn.map((t) => t.label)]}>
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
             <Segmented label={t("sort.label")} value={sort} onChange={changed(setSort)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
             {(toggles ?? []).map((t) => (

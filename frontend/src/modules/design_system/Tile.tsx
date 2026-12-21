@@ -1,30 +1,68 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { PencilLine, type LucideIcon } from "lucide-react";
-import { useState, type DragEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { createContext, useContext, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AuthorLine, type AuditInfo } from "./AuthorLine";
 import { useElementIcon, type IconOwner } from "./elementIcons";
+import { useListView, type ListView } from "./listState";
 import type { VersionState } from "./VersionKit";
 
-/** Lista elementów jako siatka kafelków (każda zakładka tak samo): w wierszu kafelki mają równą wysokość. */
+/** Sposób pokazania bieżącej listy; kafelki i ich ikony czytają go z najbliższego `TileGrid`. */
+const ViewContext = createContext<ListView>("tiles");
+
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("pl-PL") : "");
+const who = (p: { name: string } | null | undefined, iso?: string) => [p?.name, day(iso)].filter(Boolean).join(", ");
+
+/**
+ * Lista elementów jako siatka kafelków (każda zakładka tak samo): w wierszu kafelki mają równą wysokość.
+ * Gdy użytkownik wybrał widok tabeli (przełącznik w pasku szukania), ta sama lista jest tabelą: każdy `Tile`
+ * staje się wierszem (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
+ */
 export function TileGrid({ label, children }: { label: string; children: ReactNode }) {
+  const [view] = useListView();
+  const t = useT();
+  if (view === "table") {
+    const th = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted";
+    return (
+      <ViewContext.Provider value="table">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <table aria-label={label} className="w-full border-collapse text-sm">
+            <thead className="border-b border-border bg-raised">
+              <tr>
+                <th scope="col" className={th}>{t("list.col.name")}</th>
+                <th scope="col" className={th}>{t("list.col.description")}</th>
+                <th scope="col" className={th}>{t("list.col.info")}</th>
+                <th scope="col" className={th}>{t("audit.created")}</th>
+                <th scope="col" className={th}>{t("audit.updated")}</th>
+                <th scope="col" className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
+              </tr>
+            </thead>
+            <tbody>{children}</tbody>
+          </table>
+        </div>
+      </ViewContext.Provider>
+    );
+  }
   return (
-    <ul aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(25.5rem,1fr))] gap-[1.125rem]">
-      {children}
-    </ul>
+    <ViewContext.Provider value="tiles">
+      <ul aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(25.5rem,1fr))] gap-[1.125rem]">
+        {children}
+      </ul>
+    </ViewContext.Provider>
   );
 }
 
-/** Ikona kafelka, ten sam rozmiar co awatar agenta. `of`: element z własną ikoną (obraz, nieco większy od ikony domyślnej). */
+/** Ikona kafelka, ten sam rozmiar co awatar agenta (w tabeli mała). `of`: element z własną ikoną (obraz, nieco większy od ikony domyślnej). */
 export function TileIcon({ icon: Icon, of }: { icon: LucideIcon; of?: IconOwner }) {
   const url = useElementIcon(of);
-  if (url) return <img src={url} alt="" className="h-[4.5rem] w-[4.5rem] shrink-0 rounded-xl bg-accent/10 object-cover" />;
+  const table = useContext(ViewContext) === "table";
+  if (url) return <img src={url} alt="" className={cn("shrink-0 object-cover bg-accent/10", table ? "h-7 w-7 rounded-md" : "h-[4.5rem] w-[4.5rem] rounded-xl")} />;
   return (
-    <span className="grid h-[3.75rem] w-[3.75rem] shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-      <Icon size={30} aria-hidden />
+    <span className={cn("grid shrink-0 place-items-center bg-accent/10 text-accent", table ? "h-7 w-7 rounded-md" : "h-[3.75rem] w-[3.75rem] rounded-xl")}>
+      <Icon size={table ? 16 : 30} aria-hidden />
     </span>
   );
 }
@@ -80,6 +118,57 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
       /* upuszczono coś, co nie jest elementem XBPM */
     }
   };
+  const table = useContext(ViewContext) === "table";
+  const navigate = useNavigate();
+  if (table) {
+    const folder = variant === "folder";
+    const cell = "px-3 py-2 align-middle";
+    const open = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest("a,button,input,[role=dialog]")) return;
+      navigate(to);
+    };
+    return (
+      <tr
+        className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-raised", folder && "bg-raised/40", publication === "unpublished" && "border-dashed")}
+        draggable={!!dnd?.item}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragLeave={() => setOver(false)}
+        onDrop={onDrop}
+        onClick={open}
+      >
+        <td className={cn(cell, "min-w-0", over && "bg-accent/10 ring-2 ring-inset ring-accent/40")}>
+          <Link to={to} draggable={false} className="flex items-center gap-3 font-medium hover:text-accent">
+            {mark}
+            <span className="min-w-0 break-words">{title}</span>
+            {marked && (
+              <span className="flex shrink-0 items-center gap-1 rounded-full border border-warning/60 px-2 py-0.5 text-xs font-medium text-warning">
+                <PencilLine size={12} aria-hidden />
+                {publication === "unpublished" ? t("version.tile.unpublished") : `v${version?.published_version} · ${t("version.tile.draft")}`}
+              </span>
+            )}
+          </Link>
+        </td>
+        <td className={cn(cell, "max-w-[22rem] text-muted")} title={folder ? undefined : subtitle}>
+          {!folder && <span className="line-clamp-2 break-words">{subtitle}</span>}
+        </td>
+        <td className={cn(cell, "text-muted")}>
+          {!folder && items.length > 0 && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {items.map((m, i) => (
+                <span key={i} className="flex min-w-0 items-center gap-1.5 break-words">
+                  {m}
+                </span>
+              ))}
+            </span>
+          )}
+        </td>
+        <td className={cn(cell, "text-xs text-muted")}>{!folder && audit?.created_at ? who(audit.created_by, audit.created_at) : ""}</td>
+        <td className={cn(cell, "text-xs text-muted")}>{!folder && audit?.created_at ? who(audit.updated_by, audit.updated_at) : ""}</td>
+        <td className={cn(cell, "w-px whitespace-nowrap text-right")}>{action}</td>
+      </tr>
+    );
+  }
   return (
     <li className="relative flex flex-col" draggable={!!dnd?.item} onDragStart={onDragStart} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <Link to={to} draggable={false} className={cn("relative flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", (action || marked) && "pt-12", publication === "unpublished" && "tile-unpublished border-dashed !border-warning/50", publication === "draft" && "tile-draft", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>

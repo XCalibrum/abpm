@@ -105,7 +105,7 @@ export function ResultsPage() {
     >
       {!process && <TasksTabs current="results" unread={unread} />}
       {error && <Alert>{error}</Alert>}
-      <FilterBar
+      <FilterBar viewToggle
         search={query}
         onSearch={(v) => {
           setQuery(v);

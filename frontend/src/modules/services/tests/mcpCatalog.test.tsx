@@ -22,27 +22,12 @@ function api(extra: Record<string, Handler> = {}) {
     "GET /me": () => ({ json: ADMIN }),
     "GET /mcp/packages?limit=24&offset=0": () => ({ json: LIST }),
     "GET /credentials?limit=100": () => ({ json: { items: [], total: 0 } }),
-    "GET /mcp/agent-packages": () => ({ json: { items: [] } }),
     "GET /mcp/packages/github": () => ({ json: DETAIL }),
     ...extra,
   });
 }
 
 describe("Katalog paczek MCP", () => {
-  it("paczka agenta: przycisk włączony po instalacji serwerów, tworzy agenta i otwiera go", async () => {
-    let called = false;
-    const pack = { slug: "agent-probny", name: "Agent próbny", description: "Opis", servers: [{ slug: "github", name: "GitHub", readiness: "ready", installed: true }], installable: true, ready_to_install: true };
-    api({
-      "GET /mcp/agent-packages": () => ({ json: { items: [pack, { ...pack, slug: "agent-google", name: "Agent Google", installable: false, ready_to_install: false }] } }),
-      "POST /agents/packages/agent-probny/install": () => ((called = true), { status: 201, json: { agent_id: "a1", skill_id: "s1", name: "Agent próbny" } }),
-      "GET /agents/a1": () => ({ json: { id: "a1", name: "Agent próbny" } }),
-    });
-    renderApp(<App />, { route: "/config/mcp/catalog" });
-    expect(await screen.findByRole("button", { name: "Utwórz agenta: Agent Google" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Utwórz agenta: Agent próbny" }));
-    await waitFor(() => expect(called).toBe(true));
-  });
-
   it("pokazuje paczki i przełącza widok na tabelę", async () => {
     api();
     renderApp(<App />, { route: "/config/mcp/catalog" });

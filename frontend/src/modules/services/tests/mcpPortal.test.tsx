@@ -19,16 +19,16 @@ describe("Paczki z portalu", () => {
       "GET /mcp/portal/moj-pakiet/pack": () => ((fetched = true), { json: { format: "abpm.package/1", name: "Paczka MCP", items: [] } }),
       "POST /transfer/packages/inspect": () => ({ json: { name: "Paczka MCP", description: "", items: [{ kind: "mcp", name: "Serwer", status: "new", allowed: true, comments: 0, command: "npx -y x" }], missing: [] } }),
     });
-    renderApp(<App />, { route: "/config/mcp/portal" });
+    renderApp(<App />, { route: "/config/sharing?tab=catalog" });
     expect(await screen.findByText("Paczka MCP")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pobierz: Nowa paczka" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Pobierz: Paczka MCP" }));
+    expect(screen.getByRole("button", { name: "Wybierz: Nowa paczka" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Wybierz: Paczka MCP" }));
     expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
     expect(screen.getByText("npx -y x")).toBeInTheDocument();
     expect(fetched).toBe(true);
   });
 
-  it("we Współdzieleniu wybór paczki każdego rodzaju przechodzi do podglądu importu", async () => {
+  it("wybór paczki każdego rodzaju przechodzi do podglądu importu", async () => {
     const pack = { format: "abpm.package/1", name: "Agent X", items: [] };
     let inspected: unknown = null;
     mockApi({
@@ -37,7 +37,7 @@ describe("Paczki z portalu", () => {
       "GET /mcp/portal/agent-x/pack": () => ({ json: pack }),
       "POST /transfer/packages/inspect": (b) => ((inspected = b), { json: { name: "Agent X", description: "", items: [{ kind: "agent", name: "Agent X", status: "new", allowed: true, comments: 0 }], missing: [] } }),
     });
-    renderApp(<App />, { route: "/config/sharing/portal" });
+    renderApp(<App />, { route: "/config/sharing?tab=catalog" });
     await userEvent.click(await screen.findByRole("button", { name: "Wybierz: Agent X" }));
     expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
     expect(inspected).toEqual(pack);
@@ -48,7 +48,7 @@ describe("Paczki z portalu", () => {
       "GET /me": () => ({ json: ADMIN }),
       "GET /mcp/portal?limit=24&offset=0": () => ({ json: { ...PAGE, items: [], total: 0, online: false, fetched_at: null, error: "wyłączone" } }),
     });
-    renderApp(<App />, { route: "/config/mcp/portal" });
+    renderApp(<App />, { route: "/config/sharing?tab=catalog" });
     expect(await screen.findByText(/Pobieranie katalogu z internetu jest wyłączone/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Odśwież katalog" })).toBeDisabled();
   });

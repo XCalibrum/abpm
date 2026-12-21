@@ -2,10 +2,9 @@
 import { RefreshCw, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlphaBar, Alert, Button, Page, Pagination } from "@/modules/design_system";
+import { AlphaBar, Alert, Button, Pagination } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { CATALOG_BASE } from "./McpCatalogPage";
 
 interface PortalItem {
   slug: string;
@@ -36,9 +35,7 @@ export const PORTAL_PATH = "/config/mcp/portal";
  * używany tylko przy włączonym ustawieniu i ręcznym odświeżeniu. Paczka MCP po „Pobierz” trafia do katalogu
  * pakietów, a instalację serwera (poświadczenia, zatwierdzenie poleceń) człowiek kończy w jej szczegółach.
  */
-export const SHARING_PORTAL_PATH = "/config/sharing/portal";
-
-export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
+export function PortalCatalog() {
   const t = useT();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -82,17 +79,13 @@ export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
 
   const items = data?.items ?? [];
   return (
-    <Page
-      title={t("portal.title")}
-      crumbs={mode === "sharing" ? [{ label: t("nav.sharing"), to: "/config/sharing?tab=import" }] : [{ label: t("nav.mcp"), to: "/config/mcp" }, { label: t("mcpcat.title"), to: CATALOG_BASE }]}
-      actions={
-        <Button variant="ghost" disabled={!data?.online} onClick={() => setRefresh((n) => n + 1)}>
-          <RefreshCw size={14} aria-hidden />
-          {t("portal.refresh")}
-        </Button>
-      }
-    >
-      <div className="space-y-4">
+    <div className="space-y-4">
+        <div className="flex justify-end">
+          <Button variant="ghost" disabled={!data?.online} onClick={() => setRefresh((n) => n + 1)}>
+            <RefreshCw size={14} aria-hidden />
+            {t("portal.refresh")}
+          </Button>
+        </div>
         {error && <Alert>{error}</Alert>}
         {data && !data.online && (
           <Alert>
@@ -117,14 +110,13 @@ export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
                   {[t(`portal.kind.${p.kind}`), `v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t(mode === "sharing" ? "portal.choose" : "portal.fetch")}: ${p.name}`} onClick={() => void pick(p)}>
-                {t(mode === "sharing" ? "portal.choose" : "portal.fetch")}
+              <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => void pick(p)}>
+                {t("portal.choose")}
               </Button>
             </li>
           ))}
         </ul>
         <Pagination page={page} size={size} total={data?.total ?? 0} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
-      </div>
-    </Page>
+    </div>
   );
 }

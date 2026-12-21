@@ -22,7 +22,6 @@ import { TemplatesPage } from "@/modules/form_library/TemplatesPage";
 import { StepFormBuilderPage } from "@/modules/process_editor/StepFormBuilderPage";
 import { CredentialFormPage, CredentialsPage } from "@/modules/services/CredentialsPage";
 import { McpCatalogPage } from "@/modules/services/McpCatalogPage";
-import { McpPortalPage } from "@/modules/services/McpPortalPage";
 import { McpImportPage } from "@/modules/services/McpImportPage";
 import { McpPackagePage } from "@/modules/services/McpPackagePage";
 import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
@@ -151,7 +150,6 @@ export function App() {
           <Route path="config/credentials" element={<CredentialsPage />} />
           <Route path="config/credentials/:credentialId" element={<CredentialFormPage />} />
           <Route path="config/sharing" element={<SharingPage />} />
-          <Route path="config/sharing/portal" element={<McpPortalPage mode="sharing" />} />
           <Route path="config/sharing/new" element={<PackageBuilderPage />} />
           <Route path="config/sharing/:packageId/edit" element={<PackageEditPage />} />
           <Route path="config/sharing/:packageId" element={<PackagePage />} />
@@ -207,7 +205,6 @@ export function App() {
           <Route path="config/mcp" element={<McpPage />} />
           <Route path="config/mcp/import" element={<McpImportPage />} />
           <Route path="config/mcp/catalog" element={<McpCatalogPage />} />
-          <Route path="config/mcp/portal" element={<McpPortalPage />} />
           <Route path="config/mcp/catalog/:slug" element={<McpPackagePage />} />
           <Route path="config/mcp/:serverId" element={<McpServerFormPage />} />
           <Route path="settings" element={<SettingsPage />} />

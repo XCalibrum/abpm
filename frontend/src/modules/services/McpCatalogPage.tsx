@@ -2,9 +2,8 @@
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlphaBar, Alert, Button, ChoiceField, LinkButton, Page, Pagination, Segmented, Tile } from "@/modules/design_system";
+import { AlphaBar, Alert, Button, ChoiceField, Page, Pagination, Segmented, Tile } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
-import { AgentPackages } from "./AgentPackages";
 import { useT } from "@/shared/i18n";
 
 export interface PackageIcon {
@@ -128,10 +127,9 @@ export function McpCatalogPage() {
   const open = (p: PackageItem) => navigate(`${CATALOG_BASE}/${p.slug}`);
 
   return (
-    <Page title={t("mcpcat.title")} crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]} actions={<><LinkButton to="/config/mcp/portal">{t("portal.title")}</LinkButton><Segmented<"tiles" | "table"> label={t("mcpcat.view")} iconOnly value={view} onChange={changeView} options={[{ value: "tiles", label: t("mcpcat.view.tiles"), icon: LayoutGrid }, { value: "table", label: t("mcpcat.view.table"), icon: Rows3 }]} /></>}>
+    <Page title={t("mcpcat.title")} crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]} actions={<Segmented<"tiles" | "table"> label={t("mcpcat.view")} iconOnly value={view} onChange={changeView} options={[{ value: "tiles", label: t("mcpcat.view.tiles"), icon: LayoutGrid }, { value: "table", label: t("mcpcat.view.table"), icon: Rows3 }]} />}>
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <AgentPackages />
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-60 flex-1">
             <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />

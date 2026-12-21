@@ -67,19 +67,6 @@ export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
     };
   }, [q, letter, size, page, refresh]);
 
-  const fetchPack = async (item: PortalItem) => {
-    setBusy(item.slug);
-    setError(null);
-    try {
-      await api(`/mcp/portal/${item.slug}/install`, { method: "POST", body: {} });
-      navigate(`${CATALOG_BASE}/${item.slug}`);
-    } catch (e) {
-      setError(humanMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const pick = async (item: PortalItem) => {
     setBusy(item.slug);
     setError(null);
@@ -130,17 +117,9 @@ export function McpPortalPage({ mode = "mcp" }: { mode?: "mcp" | "sharing" }) {
                   {[t(`portal.kind.${p.kind}`), `v${p.version}`, p.supported ? "" : t("portal.unsupported", { version: p.min_version ?? "" })].filter(Boolean).join(" · ")}
                 </p>
               </div>
-              {mode === "sharing" ? (
-                <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => void pick(p)}>
-                  {t("portal.choose")}
-                </Button>
-              ) : p.kind === "mcp" ? (
-                <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.fetch")}: ${p.name}`} onClick={() => void fetchPack(p)}>
-                  {t("portal.fetch")}
-                </Button>
-              ) : (
-                <p className="text-xs text-muted">{t("portal.other_kind")}</p>
-              )}
+              <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t(mode === "sharing" ? "portal.choose" : "portal.fetch")}: ${p.name}`} onClick={() => void pick(p)}>
+                {t(mode === "sharing" ? "portal.choose" : "portal.fetch")}
+              </Button>
             </li>
           ))}
         </ul>

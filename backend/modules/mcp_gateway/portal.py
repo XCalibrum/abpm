@@ -9,6 +9,7 @@ nie instaluje. Do paczki nie trafiają sekrety (te same kontrole co przy imporci
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,6 +42,7 @@ KINDS = (
     "bundle",
 )
 _VERSION = r"^\d+\.\d+\.\d+$"
+_SINGLE = re.compile(r"^abpm\.([a-z]+)/\d+$")
 
 
 class _Strict(BaseModel):
@@ -260,4 +262,19 @@ async def fetch_pack(http: HttpFactory, item: dict[str, Any]) -> Any:
         raise PortalError(
             f"Paczka wymaga XBPM w wersji {item['min_version']} lub nowszej.",
         )
-    return await _download(http, item["pack_url"])
+    return wrap(await _download(http, item["pack_url"]), item)
+
+
+def wrap(raw: Any, item: dict[str, Any]) -> Any:
+    """Pojedynczy plik ``abpm.<rodzaj>/N`` (np. serwer MCP) to paczka jednego elementu: import ma jedną drogę."""
+    match = _SINGLE.match(str(raw.get("format", ""))) if isinstance(raw, dict) else None
+    if match is None or match[1] in ("package", "bundle") or match[1] not in KINDS:
+        return raw
+    name = str(raw.get("name") or raw.get("title") or item["name"]["pl"]).strip()
+    return {
+        "format": "abpm.package/1",
+        "name": item["name"]["pl"],
+        "description": item["description"]["pl"],
+        "min_version": raw.get("min_version") or item.get("min_version") or "",
+        "items": [{"kind": match[1], "name": name, "file": raw}],
+    }

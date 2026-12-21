@@ -121,6 +121,20 @@ async def test_raw_pack_for_sharing_and_min_version(client, portal_env):
     assert old.status_code == 502 and "99.0.0" in old.json()["error"]["message"]
 
 
+def test_single_kind_file_is_wrapped_into_a_package():
+    item = entry("serwer-x", min_version="0.1.8")
+    single = {"format": "abpm.mcp/1", "name": "Serwer X", "transport": "http"}
+    wrapped = portal.wrap(single, item)
+    assert wrapped["format"] == "abpm.package/1" and wrapped["min_version"] == "0.1.8"
+    assert wrapped["items"] == [{"kind": "mcp", "name": "Serwer X", "file": single}]
+    pkg = {"format": "abpm.package/1", "items": []}
+    assert portal.wrap(pkg, item) is pkg
+    assert (
+        portal.wrap({"format": packages.PACKAGE_FORMAT, "package": {}}, item)["format"]
+        == packages.PACKAGE_FORMAT
+    )
+
+
 def test_rejects_secrets_http_urls_and_unknown_fields():
     with pytest.raises(ValidationFailed):
         portal.parse_catalog(

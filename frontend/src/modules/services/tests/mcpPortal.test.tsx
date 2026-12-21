@@ -11,22 +11,21 @@ const AGENT = { ...ITEM, slug: "agent-x", kind: "agent", name: "Agent X" };
 const PAGE = { items: [ITEM, OLD, AGENT], total: 3, letters: { A: 1, N: 1, P: 1 }, online: true, fetched_at: "2026-12-21T10:00:00+00:00", error: null, stale: false };
 
 describe("Paczki z portalu", () => {
-  it("pokazuje paczki, blokuje niewspierane i pobiera paczkę MCP", async () => {
-    let installed = false;
+  it("pokazuje paczki, blokuje niewspierane i pobiera paczkę MCP do podglądu importu", async () => {
+    let fetched = false;
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /mcp/portal?limit=24&offset=0": () => ({ json: PAGE }),
-      "POST /mcp/portal/moj-pakiet/install": () => ((installed = true), { status: 201, json: {} }),
-      "GET /mcp/packages/moj-pakiet": () => ({ status: 404, json: { error: { code: "not_found", message: "x" } } }),
-      "GET /credentials?limit=100": () => ({ json: { items: [], total: 0 } }),
+      "GET /mcp/portal/moj-pakiet/pack": () => ((fetched = true), { json: { format: "abpm.package/1", name: "Paczka MCP", items: [] } }),
+      "POST /transfer/packages/inspect": () => ({ json: { name: "Paczka MCP", description: "", items: [{ kind: "mcp", name: "Serwer", status: "new", allowed: true, comments: 0, command: "npx -y x" }], missing: [] } }),
     });
     renderApp(<App />, { route: "/config/mcp/portal" });
     expect(await screen.findByText("Paczka MCP")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pobierz: Nowa paczka" })).toBeDisabled();
-    expect(screen.getByText("Tę paczkę instaluje się we Współdzieleniu.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Pobierz: Paczka MCP" }));
-    await vi_waitFor(() => installed);
-    expect(installed).toBe(true);
+    expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
+    expect(screen.getByText("npx -y x")).toBeInTheDocument();
+    expect(fetched).toBe(true);
   });
 
   it("we Współdzieleniu wybór paczki każdego rodzaju przechodzi do podglądu importu", async () => {
@@ -55,6 +54,3 @@ describe("Paczki z portalu", () => {
   });
 });
 
-async function vi_waitFor(check: () => boolean) {
-  for (let i = 0; i < 50 && !check(); i++) await new Promise((r) => setTimeout(r, 20));
-}

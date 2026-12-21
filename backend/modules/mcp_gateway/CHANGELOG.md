@@ -1,6 +1,7 @@
 # CHANGELOG — A08 mcp_gateway
 
 ## Niewydane
+- Paczki z portalu: pojedynczy plik `abpm.<rodzaj>/N` (np. `abpm.mcp/1`, tylko takie przyjmuje rejestr) jest zawijany w `abpm.package/1`, więc pobranie z portalu zawsze idzie przez import ze Współdzielenia (`portal.wrap`).
 - `agent_package_plan` i pole `ready_to_install` w widoku paczki agenta.
 - `GET /api/mcp/portal` i `GET /api/mcp/portal/{slug}/pack` (surowy plik paczki do importu we Współdzieleniu) dla każdego zalogowanego, podgląd i instalacja paczki MCP zostają pod `mcp.manage`.
 - Katalog gotowych paczek z portalu Calibrum (`portal.py`, format `abpm.portal-catalog/1`): `GET /api/mcp/portal` (q, rodzaj, litera, język, strony, `refresh` ręcznie), `POST /api/mcp/portal/{slug}/preview` i `/install` (paczki MCP przez zwykły import `abpm.mcp-package/1`). Bufor w `<data_dir>/portal-catalog.json` (15 minut), błąd portalu zostawia ostatnią kopię, bez internetu zostaje bufor, paczka z `min_version` nowszym niż XBPM jest oznaczona jako niewspierana i nie da się jej pobrać. Rodzaje paczek jak w portalu (package, agent, process, mcp, skill, knowledge, service, page, object, guide, bundle). Paczka MCP z portalu musi być w formacie `abpm.mcp-package/1`, inne formaty instaluje się we Współdzieleniu. Katalog przyjmuje tylko adresy https, odrzuca nieznane pola i teksty podobne do sekretów.

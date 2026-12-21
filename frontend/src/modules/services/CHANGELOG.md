@@ -1,6 +1,7 @@
 # CHANGELOG — services
 
 ## Niewydane
+- Paczki z portalu: „Pobierz” przechodzi do podglądu importu (polecenia stdio do zatwierdzenia, braki poświadczeń) dla każdego rodzaju paczki.
 - Katalog paczek: sekcja „Paczki agentów” z przyciskiem „Utwórz agenta” (włączony po instalacji serwerów MCP paczki).
 - Paczki z portalu (`/config/mcp/portal`): wyszukiwanie, alfabet, strony, oznaczenie wersji niewspieranej, „Pobierz” dla paczek MCP (zapis przez import, dalej szczegóły paczki), ręczne odświeżenie, podpowiedź przy wyłączonym pobieraniu. Link z katalogu paczek.
 - Formularz nowego serwera MCP: przycisk „Wybierz z gotowych” otwiera katalog paczek.

@@ -295,10 +295,22 @@ def _guide(slug: str, name: str, kind: str, transport: dict[str, Any] | None) ->
     steps = list(auth["steps"])
     fields = [{"name": n, "label": label, "where": where} for n, label, where in auth["fields"]]
     if transport and transport.get("env"):
-        env = ", ".join(e["label"] for e in transport["env"])
-        steps.append(f"Przy instalacji uzupełnij wartości: {env}.")
+        # wartości wpisuje się w formularzu instalacji, bez osobnego poświadczenia
+        steps = [
+            "Zdobądź wartości wymienione niżej. Przy każdej jest opis, gdzie ją znaleźć.",
+            "Wpisz je w polach sekcji „Instalacja” na tej stronie. Nie tworzysz osobnego poświadczenia.",
+        ]
+        if transport.get("kind") == "stdio":
+            steps.append("Włącz zatwierdzenie polecenia, które XBPM uruchomi na serwerze.")
+        steps.append("Kliknij „Zainstaluj”. Instalacja uda się, gdy wykrycie narzędzi zadziała.")
         fields = [
-            {"name": e["name"], "label": e["label"], "where": "Panel dostawcy"}
+            {
+                "name": e["name"],
+                "label": e["label"] + ("" if e["required"] else " (opcjonalne)"),
+                "where": package_data.ENV_HINTS.get(
+                    e["name"], "Wartość znajdziesz w panelu dostawcy."
+                ),
+            }
             for e in transport["env"]
         ]
     note = package_data.TRANSPORTS.get(slug, {}).get("scopes")

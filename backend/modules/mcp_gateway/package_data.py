@@ -34,6 +34,42 @@ VERIFIED = {
     "sendgrid": "2026-12-21",
 }
 
+#: Gdzie znaleźć wartość zmiennej instalacji (pole „where” w przewodniku). Brak wpisu daje opis ogólny.
+ENV_HINTS: dict[str, str] = {
+    "SLACK_BOT_TOKEN": "Na api.slack.com/apps otwórz swoją aplikację, potem OAuth & Permissions i skopiuj Bot User OAuth Token (zaczyna się od xoxb-).",
+    "SLACK_TEAM_ID": "Identyfikator workspace'u zaczyna się od T. Znajdziesz go w adresie przeglądarkowego Slacka (app.slack.com/client/T.../...).",
+    "GITLAB_PERSONAL_ACCESS_TOKEN": "GitLab, Preferencje, Access Tokens. Nadaj zakres api albo read_api.",
+    "GITLAB_API_URL": "Tylko dla własnej instalacji GitLab, na przykład https://gitlab.firma.pl/api/v4. Puste oznacza gitlab.com.",
+    "DEEPL_API_KEY": "Konto DeepL, Account, sekcja Authentication Key for DeepL API.",
+    "MAILGUN_API_KEY": "Mailgun, Settings, API Security, klucz prywatny API.",
+    "MAILGUN_API_REGION": "us albo eu, zależnie od regionu domeny w Mailgun.",
+    "DISCORD_TOKEN": "discord.com/developers/applications, aplikacja, zakładka Bot, Reset Token.",
+    "ENDPOINT": "Adres punktu GraphQL udostępnionego przez usługę, na przykład https://api.example.com/graphql.",
+    "HEADERS": 'Obiekt JSON z nagłówkami, na przykład {"Authorization": "Bearer TOKEN"}. Zostaw puste, gdy punkt jest publiczny.',
+    "API_KEY": "developer.x.com, projekt i aplikacja, zakładka Keys and tokens, API Key.",
+    "API_SECRET_KEY": "developer.x.com, aplikacja, Keys and tokens, API Key Secret.",
+    "ACCESS_TOKEN": "developer.x.com, aplikacja, Keys and tokens, Access Token (z uprawnieniem odczytu i zapisu, jeśli agent ma publikować).",
+    "ACCESS_TOKEN_SECRET": "developer.x.com, aplikacja, Keys and tokens, Access Token Secret.",
+    "ATLASSIAN_SITE_NAME": "Część adresu Jira przed .atlassian.net, na przykład firma w firma.atlassian.net.",
+    "ATLASSIAN_USER_EMAIL": "Adres e-mail konta Atlassian, na którym utworzysz token.",
+    "ATLASSIAN_API_TOKEN": "id.atlassian.com/manage-profile/security/api-tokens, Create API token.",
+    "PIPEDRIVE_API_TOKEN": "Pipedrive, ikona profilu, Personal preferences, zakładka API.",
+    "ZENDESK_SUBDOMAIN": "Część adresu Zendesk przed .zendesk.com.",
+    "ZENDESK_EMAIL": "Adres e-mail agenta, na którym utworzysz token.",
+    "ZENDESK_API_TOKEN": "Zendesk, Admin Center, Apps and integrations, APIs, Zendesk API, Add API token.",
+    "SENDGRID_API_KEY": "SendGrid, Settings, API Keys, Create API Key.",
+    "NOTION_TOKEN": "notion.so/profile/integrations, utwórz integrację i skopiuj Internal Integration Secret. Potem udostępnij integracji strony, z których ma korzystać agent.",
+    "AIRTABLE_API_KEY": "airtable.com/create/tokens, utwórz token osobisty z zakresami i bazami dla agenta.",
+    "MDB_MCP_CONNECTION_STRING": "Ciąg połączenia z MongoDB, na przykład mongodb+srv://użytkownik:hasło@klaster.mongodb.net/baza. W Atlas: Connect, Drivers.",
+    "STRIPE_SECRET_KEY": "dashboard.stripe.com/apikeys, Create restricted key (rk_), z uprawnieniami tylko do odczytu, jeśli to wystarczy.",
+    "SUPABASE_ACCESS_TOKEN": "supabase.com/dashboard/account/tokens, Generate new token.",
+    "PRIVATE_APP_ACCESS_TOKEN": "HubSpot, Ustawienia, Integracje, Aplikacje prywatne, utwórz aplikację i skopiuj token.",
+    "TODOIST_API_KEY": "Todoist, Ustawienia, Integracje, Programista, token API.",
+    "AWS_ACCESS_KEY_ID": "AWS IAM, Użytkownicy, wybrany użytkownik, Poświadczenia zabezpieczeń, Utwórz klucz dostępu.",
+    "AWS_SECRET_ACCESS_KEY": "Pokazywany tylko raz, razem z identyfikatorem klucza dostępu, przy tworzeniu klucza w IAM.",
+    "AWS_REGION": "Kod regionu, na przykład eu-central-1. Puste oznacza us-east-1.",
+}
+
 # Rodzaje poświadczeń: klucz, nazwa, kroki zdobycia danych.
 AUTH: dict[str, dict[str, Any]] = {
     "api_key": {
@@ -202,12 +238,25 @@ APPS: list[tuple[str, str, str, str]] = [
     ("Bubble", "Bubble", "other", "bearer"),
     ("DeepL", "DeepL", "ai", "header_token"),
     ("Google Analytics", "Google", "google", "oauth2"),
+    ("AWS", "Amazon", "cloud", "api_key"),
     ("Coda", "Coda", "productivity", "bearer"),
 ]
 
 # Znane serwery MCP: slug → transport. ``env`` to nazwy zmiennych (bez wartości), ``source`` to strona projektu.
 # Gotowość „ready” znaczy: jest transport do wypróbowania. Prawdziwą weryfikacją jest wykrycie narzędzi przy instalacji.
 TRANSPORTS: dict[str, dict[str, Any]] = {
+    "aws": {
+        "kind": "stdio",
+        "command": "uvx",
+        "args": ["mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp"],
+        "env": [
+            ("AWS_ACCESS_KEY_ID", "Identyfikator klucza dostępu", True),
+            ("AWS_SECRET_ACCESS_KEY", "Tajny klucz dostępu", True),
+            ("AWS_REGION", "Region (domyślnie us-east-1)", False),
+        ],
+        "source": "https://pypi.org/project/mcp-proxy-for-aws/",
+        "scopes": "Serwer AWS MCP podpisuje żądania SigV4, więc XBPM uruchamia oficjalny most. Wymaga programu uv na serwerze XBPM. Użytkownik IAM powinien mieć tylko potrzebne uprawnienia.",
+    },
     "google-sheets": {
         "kind": "http",
         "url": "https://sheetsmcp.googleapis.com/mcp/v1",

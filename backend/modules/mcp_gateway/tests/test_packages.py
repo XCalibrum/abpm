@@ -66,10 +66,10 @@ async def add(client, *docs):
     return r.json()
 
 
-async def test_catalog_has_50_unique_packages_with_guides_icons_and_sources(client):
+async def test_catalog_has_51_unique_packages_with_guides_icons_and_sources(client):
     docs = packages.builtin_docs()
-    assert len(docs) == 50 == len(package_data.APPS)
-    assert len({d["slug"] for d in docs}) == 50
+    assert len(docs) == 51 == len(package_data.APPS)
+    assert len({d["slug"] for d in docs}) == 51
     for d in docs:
         packages.parse_doc(d)  # każdy dokument przechodzi własną walidację
         assert d["icon"]["kind"] == "monogram" and d["icon"]["color"]
@@ -79,13 +79,13 @@ async def test_catalog_has_50_unique_packages_with_guides_icons_and_sources(clie
         text = json.dumps(d, ensure_ascii=False)
         assert "—" not in text and "; " not in text
     body = (await client.get("/api/mcp/packages?limit=100")).json()
-    assert body["total"] == 50 and len(body["items"]) == 50
+    assert body["total"] == 51 and len(body["items"]) == 51
 
 
 async def test_all_builtin_packages_have_a_remote_address(client):
     ready = (await client.get("/api/mcp/packages?readiness=ready&limit=100")).json()
     names = {x["slug"] for x in ready["items"]}
-    assert {"github", "notion", "slack", "stripe"} <= names and ready["total"] == 50
+    assert {"github", "notion", "slack", "stripe"} <= names and ready["total"] == 51
     assert all(d["transport"] for d in packages.builtin_docs())
 
 
@@ -120,7 +120,7 @@ async def test_list_search_alphabet_paging_sorting_and_filters(client):
     )
     g = (await client.get("/api/mcp/packages?letter=G&limit=100")).json()
     assert g["total"] and all(x["name"].upper().startswith("G") for x in g["items"])
-    assert g["letters"]["G"] == g["total"] and sum(g["letters"].values()) == 50
+    assert g["letters"]["G"] == g["total"] and sum(g["letters"].values()) == 51
     o = (await client.get("/api/mcp/packages?letter=O&limit=100")).json()
     assert any(x["name"] == "OpenWeatherMap" for x in o["items"])
     by_kind = (await client.get("/api/mcp/packages?credential_kind=oauth2&limit=100")).json()
@@ -238,7 +238,7 @@ async def test_export_has_no_secrets_and_round_trips(client):
     out = r.json()
     assert out["format"] == packages.PACKAGE_FORMAT and out["package"]["slug"] == "github"
     cat = (await client.get("/api/mcp/packages/export")).json()
-    assert cat["format"] == packages.CATALOG_FORMAT and len(cat["packages"]) == 50
+    assert cat["format"] == packages.CATALOG_FORMAT and len(cat["packages"]) == 51
     custom = doc(
         "pelny",
         icon={"kind": "image", "media_type": "image/png", "data": base64.b64encode(PNG).decode()},

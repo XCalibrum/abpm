@@ -24,7 +24,7 @@ interface PackageDetail extends PackageItem {
 
 function List({ items }: { items: string[] }) {
   return (
-    <ol className="list-decimal space-y-1 pl-5 text-sm">
+    <ol className="list-decimal space-y-1.5 pl-5 text-sm">
       {items.map((x, i) => (
         <li key={i} className="break-words">
           {x}
@@ -165,11 +165,11 @@ export function McpPackagePage() {
             <p className="break-words">{pkg.guide.summary}</p>
             {pkg.guide.steps.length > 0 && <List items={pkg.guide.steps} />}
             {pkg.guide.credential_fields.length > 0 && (
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {pkg.guide.credential_fields.map((f) => (
                   <li key={f.name} className="break-words">
-                    <span className="font-medium">{f.label}</span>
-                    {f.where ? <span className="text-muted">{`: ${f.where}`}</span> : null}
+                    <p className="font-medium">{f.label}</p>
+                    {f.where ? <p className="text-muted">{f.where}</p> : null}
                   </li>
                 ))}
               </ul>

@@ -17,7 +17,7 @@ import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
 import { letterCounts, matchesLetter, pageCount, pageSlice, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsBar } from "./ListControls";
-import { Tile, TileGrid, TileIcon, type DragItem, type TileDnd } from "./Tile";
+import { Tile, TileGrid, TileIcon, type TableSort, type DragItem, type TileDnd } from "./Tile";
 
 export type Scope = "all" | "mine" | "public";
 
@@ -25,10 +25,16 @@ export type Scope = "all" | "mine" | "public";
 interface ListState {
   query: string;
   scope: Scope;
-  sort: "name" | "updated";
+  sort: SortKey;
+  /** kierunek; w widokach zapisanych przed jego dodaniem brak, wtedy domyślny dla klucza */
+  dir?: SortDir;
   letter: string;
 }
-const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", letter: "" };
+type SortKey = "name" | "updated" | "created";
+type SortDir = "asc" | "desc";
+/** nazwy od A, daty od najnowszych */
+const defaultDir = (key: SortKey): SortDir => (key === "name" ? "asc" : "desc");
+const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", dir: "asc", letter: "" };
 
 export interface ListToggle<T> {
   id: string;
@@ -85,7 +91,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
-  const [sort, setSort] = useState<"name" | "updated">("name");
+  const [sort, setSort] = useState<SortKey>("name");
+  const [dir, setDir] = useState<SortDir>("asc");
   const [letter, setLetter] = useState("");
   const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
   const [viewId, setViewId] = useState("");
@@ -133,27 +140,33 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   };
   const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
   const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && toggleOn.every((t) => t.match(i)));
-  const updatedOf = (i: T) => (i as { updated_at?: string }).updated_at ?? "";
+  const dateOf = (field: "updated_at" | "created_at") => (i: T) => (i as Record<string, string | undefined>)[field] ?? "";
   const subfoldersAll = searching ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
   const letters = letterCounts([...inScope.map(nameOf), ...subfoldersAll.map((f) => f.name)]);
   const matching = inScope.filter((i) => matchesLetter(nameOf(i), letter));
-  const sorted = sort === "updated" ? [...matching].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a))) : [...matching].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "pl"));
-  const foldersShown = subfoldersAll.filter((f) => matchesLetter(f.name, letter)).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+  const sign = dir === "asc" ? 1 : -1;
+  const byDate = dateOf(sort === "created" ? "created_at" : "updated_at");
+  const sorted = [...matching].sort((a, b) => sign * (sort === "name" ? nameOf(a).localeCompare(nameOf(b), "pl") : byDate(a).localeCompare(byDate(b))) || nameOf(a).localeCompare(nameOf(b), "pl"));
+  const foldersField = sort === "name" ? null : sort === "created" ? "created_at" : "updated_at";
+  const foldersShown = subfoldersAll
+    .filter((f) => matchesLetter(f.name, letter))
+    .sort((a, b) => sign * (foldersField ? (a[foldersField] ?? "").localeCompare(b[foldersField] ?? "") : a.name.localeCompare(b.name, "pl")) || a.name.localeCompare(b.name, "pl"));
   // jedna lista stron: najpierw foldery, potem zasoby
   const entries: ({ folder: FolderItem } | { item: T })[] = [...foldersShown.map((folder) => ({ folder })), ...sorted.map((item) => ({ item }))];
   const pages = pageCount(entries.length, size);
   const here_page = Math.min(page, pages);
   const pageEntries = pageSlice(entries, here_page, size);
-  const state: ListState = { query, scope, sort, letter };
+  const state: ListState = { query, scope, sort, dir, letter };
   const activeView = saved.views.find((v) => v.id === viewId);
-  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && a.letter === b.letter;
+  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter;
   const dirty = activeView ? !same(activeView.state, state) : !same(DEFAULT_STATE, state);
   const apply = (view: SavedView<ListState> | null) => {
     const s = view?.state ?? DEFAULT_STATE;
     setQuery(s.query);
     setScope(s.scope);
     setSort(s.sort);
+    setDir(s.dir ?? defaultDir(s.sort));
     setLetter(s.letter);
     setViewId(view?.id ?? "");
     setPage(1);
@@ -162,6 +175,22 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const changed = <V,>(set: (v: V) => void) => (v: V) => {
     set(v);
     setPage(1);
+  };
+  const pickSort = (key: SortKey) => {
+    setSort(key);
+    setDir(defaultDir(key));
+    setPage(1);
+  };
+  // klik w nagłówek tabeli: nowa kolumna sortuje od domyślnego kierunku, ta sama odwraca
+  const headerSort: TableSort = {
+    keys: ["name", "created", "updated"],
+    key: sort,
+    dir,
+    onSort: (key) => {
+      if (key === sort) setDir(dir === "asc" ? "desc" : "asc");
+      else pickSort(key as SortKey);
+      setPage(1);
+    },
   };
   const countIn = (folderId: string) => (items ?? []).filter((i) => folderOf(i) === folderId).length + folders.filter((f) => f.parent_id === folderId).length;
 
@@ -229,9 +258,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>
-          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" ? [t("sort.updated")] : []), ...toggleOn.map((t) => t.label)]}>
+          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
-            <Segmented label={t("sort.label")} value={sort} onChange={changed(setSort)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+            <Segmented label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
             {(toggles ?? []).map((t) => (
               <Switch key={t.id} label={t.label} checked={Boolean(toggleState[t.id])} onChange={(on) => { setToggleState((prev) => ({ ...prev, [t.id]: on })); setPage(1); }} />
             ))}
@@ -252,7 +281,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       )}
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
       {items && !nothing && (
-        <TileGrid label={here?.name ?? title}>
+        <TileGrid label={here?.name ?? title} sort={headerSort}>
           {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
             if ("item" in entry) {

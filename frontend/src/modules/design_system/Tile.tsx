@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { PencilLine, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, PencilLine, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/cn";
@@ -16,27 +16,49 @@ const ViewContext = createContext<ListView>("tiles");
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("pl-PL") : "");
 const who = (p: { name: string } | null | undefined, iso?: string) => [p?.name, day(iso)].filter(Boolean).join(", ");
 
+/** Sortowanie listy z nagłówków tabeli: `keys` — kolumny, po których można sortować; `onSort` dostaje klucz klikniętej kolumny. */
+export interface TableSort {
+  keys: string[];
+  key: string;
+  dir: "asc" | "desc";
+  onSort: (key: string) => void;
+}
+
 /**
  * Lista elementów jako siatka kafelków (każda zakładka tak samo): w wierszu kafelki mają równą wysokość.
  * Gdy użytkownik wybrał widok tabeli (przełącznik w pasku szukania), ta sama lista jest tabelą: każdy `Tile`
  * staje się wierszem (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
  */
-export function TileGrid({ label, children }: { label: string; children: ReactNode }) {
+export function TileGrid({ label, children, sort }: { label: string; children: ReactNode; sort?: TableSort }) {
   const [view] = useListView();
   const t = useT();
   if (view === "table") {
     const th = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted";
+    // nagłówek kolumny, po której można sortować: kliknięcie sortuje rosnąco, ponowne odwraca kierunek
+    const head = (key: string, text: string) => {
+      if (!sort?.keys.includes(key)) return <th scope="col" className={th}>{text}</th>;
+      const on = sort.key === key;
+      const Arrow = !on ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+      return (
+        <th scope="col" className={th} aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+          <button type="button" onClick={() => sort.onSort(key)} className={cn("flex items-center gap-1 uppercase tracking-wide hover:text-text", on && "text-text")}>
+            {text}
+            <Arrow size={12} aria-hidden className={cn(!on && "opacity-50")} />
+          </button>
+        </th>
+      );
+    };
     return (
       <ViewContext.Provider value="table">
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
           <table aria-label={label} className="w-full border-collapse text-sm">
             <thead className="border-b border-border bg-raised">
               <tr>
-                <th scope="col" className={th}>{t("list.col.name")}</th>
-                <th scope="col" className={th}>{t("list.col.description")}</th>
-                <th scope="col" className={th}>{t("list.col.info")}</th>
-                <th scope="col" className={th}>{t("audit.created")}</th>
-                <th scope="col" className={th}>{t("audit.updated")}</th>
+                {head("name", t("list.col.name"))}
+                {head("description", t("list.col.description"))}
+                {head("info", t("list.col.info"))}
+                {head("created", t("audit.created"))}
+                {head("updated", t("audit.updated"))}
                 <th scope="col" className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
               </tr>
             </thead>

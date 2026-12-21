@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FilterBar } from "../FilterBar";
 import { Tile, TileGrid } from "../Tile";
 
@@ -37,5 +37,25 @@ describe("przełącznik kafelki / tabela", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Kafelki" }));
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("sortowanie z nagłówków tabeli", () => {
+  it("klikalne są tylko wskazane kolumny, aria-sort pokazuje kierunek", () => {
+    document.cookie = "abpm_list_views=%7B%7D; path=/";
+    const onSort = vi.fn();
+    render(
+      <MemoryRouter>
+        <FilterBar viewToggle search="" onSearch={() => undefined} searchLabel="Szukaj" label="Filtry" active={[]} />
+        <TileGrid label="Lista" sort={{ keys: ["name", "updated"], key: "name", dir: "asc", onSort }}>
+          <Tile to="/a" mark={null} title="Agent" />
+        </TileGrid>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Tabela" }));
+    expect(screen.getByRole("columnheader", { name: /Nazwa/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getByRole("columnheader", { name: /Opis/ })).not.toHaveAttribute("aria-sort");
+    fireEvent.click(screen.getByRole("button", { name: /Zmienił/ }));
+    expect(onSort).toHaveBeenCalledWith("updated");
   });
 });

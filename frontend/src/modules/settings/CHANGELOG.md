@@ -1,6 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## Niewydane
+- Ustawienia, System: karta „Gotowe paczki i integracje” z przyciskiem otwierającym katalog paczek MCP (dla uprawnienia do serwerów MCP).
 - Języki, Teksty aplikacji: teksty pogrupowane według miejsca w aplikacji (Agenci, Procesy, Ustawienia i inne, `textAreas.ts`) z nagłówkami i filtrem „Miejsce w aplikacji”. Klucze tekstów nie są już pokazywane.
 - Ustawienia, System: Modele AI, Wyzwalacze z internetu, Aplikacje zewnętrzne, Komendy lokalne, Dziennik aplikacji i Dane z XBPM widać tylko w widoku zaawansowanym. „O programie” weszło do karty „System” (wersja i stan bazy w niej w widoku zaawansowanym).
 - Ustawienia, System: karta „Aplikacje zewnętrzne” — włączenie API dla aplikacji, trzy kanały integracji (pulpit, poczta, Salesforce) jako przełączniki z jednym zdaniem o tym, co dają, oraz adresy: strona zgody, powroty Outlook, Gmail, Salesforce, CORS, most. Wyłączony kanał chowa wybór w edytorze procesu („Dostępny w aplikacjach”) i wycina procesy tego kanału z API aplikacji. (Osobna zakładka „Integracje” z commitu `1dad7c8`/`092c7d8` została scalona z tą kartą.)

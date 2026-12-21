@@ -1,6 +1,7 @@
 # CHANGELOG — services
 
 ## Niewydane
+- Formularz nowego serwera MCP: przycisk „Wybierz z gotowych” otwiera katalog paczek.
 - Katalog paczek MCP (`/config/mcp/catalog`): wyszukiwanie, alfabet, filtry gotowości, poświadczenia i dostawcy, strony z serwera, kafelki albo tabela (wybór zapamiętany), podwidok szczegółów i instalacji paczki z przewodnikiem, zatwierdzeniem polecenia stdio i odinstalowaniem.
 - Poświadczenie z logowaniem w przeglądarce: przycisk „Odłącz konto”, kafelek i filtr „Wymaga autoryzacji” obejmują też odłączone.
 

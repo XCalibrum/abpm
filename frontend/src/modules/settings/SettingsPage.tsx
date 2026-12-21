@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Package, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
+import { Alert, Card, ChoiceField, LinkButton, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
@@ -225,6 +225,17 @@ export function SettingsPage() {
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AutostartCard />
+          {can("mcp.manage") && (
+            <Card title={t("settings.packs")} icon={Package} collapseKey="settings-packs">
+              <p className="text-sm text-muted">{t("settings.packs.note")}</p>
+              <div>
+                <LinkButton to="/config/mcp/catalog">
+                  <Package size={14} aria-hidden />
+                  {t("settings.packs")}
+                </LinkButton>
+              </div>
+            </Card>
+          )}
           <AboutCard>
             <AdvancedOnly>
               <Row label={t("settings.version")}>

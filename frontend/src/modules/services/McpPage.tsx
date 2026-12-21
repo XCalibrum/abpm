@@ -192,7 +192,12 @@ export function McpServerFormPage() {
       errors={errors}
       submitLabel={t("mcp.save_and_discover")}
       extraActions={
-        loaded && (
+        !editing ? (
+          <LinkButton to="/config/mcp/catalog">
+            <Plug size={14} aria-hidden />
+            {t("mcpcat.pick_ready")}
+          </LinkButton>
+        ) : loaded && (
           <>
             <ExportLink kind="mcp" id={loaded.id} name={loaded.name} />
             <Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>

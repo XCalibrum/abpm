@@ -38,6 +38,13 @@ describe("Katalog paczek MCP", () => {
     expect(screen.getByRole("button", { name: "Szczegóły: Gmail" })).toBeInTheDocument();
   });
 
+  it("formularz nowego serwera ma przycisk „Wybierz z gotowych” prowadzący do katalogu", async () => {
+    api();
+    renderApp(<App />, { route: "/config/mcp/new" });
+    await userEvent.click(await screen.findByRole("link", { name: "Wybierz z gotowych" }));
+    expect((await screen.findAllByText(/Repozytoria/)).length).toBeGreaterThan(0);
+  });
+
   it("instalacja wymaga zatwierdzenia polecenia i wysyła zmienne", async () => {
     let body: unknown = null;
     api({

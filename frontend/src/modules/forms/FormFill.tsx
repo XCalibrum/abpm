@@ -6,6 +6,7 @@ import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { useLocalizedForm } from "./formTranslations";
 import { useObjectForm } from "./objectFormModel";
+import { PrincipalInput } from "./PrincipalInput";
 import { RecordChoice } from "./RecordPicker";
 import { ResultValue } from "./ResultValue";
 import { TableView } from "./TableView";
@@ -80,6 +81,9 @@ function FieldInput({ field, value, onChange, error }: { field: FormField; value
   switch (field.type) {
     case "record":
       return <RecordInput field={field} value={value} onChange={onChange} error={error} />;
+    case "user":
+    case "group":
+      return <PrincipalInput field={field} value={value} onChange={onChange} error={error} />;
     case "table":
       return <TableInput field={field} value={value} onChange={onChange} error={error} readOnly={false} />;
     case "textarea":

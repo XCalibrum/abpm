@@ -166,6 +166,19 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
     );
   }
 
+  if (task.kind === "ack") {
+    return (
+      <div className="space-y-3">
+        <Markdown text={task.body} />
+        <FormErrorSummary messages={messages} />
+        <Button variant="primary" busy={busy} onClick={() => void send({ decision: "approve" })}>
+          <Check size={14} aria-hidden />
+          {t("task.ack_done")}
+        </Button>
+      </div>
+    );
+  }
+
   if (task.kind === "approval") {
     return (
       <div className="space-y-3">

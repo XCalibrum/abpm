@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.28.0 — 2026-12-21
+- Zadanie do odhaczenia (`kind: ack`): treść i przycisk „Zrobione”. `HumanTask.notify`.
+
 ## 0.27.0 — 2026-12-14
 - Zadanie manualne: mały pasek „Szablon” (wypełnij z szablonu z cofnięciem, zapisz dane jako szablon).
 

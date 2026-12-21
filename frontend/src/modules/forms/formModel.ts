@@ -6,7 +6,7 @@
 
 import { pruneFilter, toFilterTree, type FilterGroup } from "@/modules/design_system/filterExpr";
 
-export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "image" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file" | "record";
+export type FieldType = "text" | "textarea" | "number" | "date" | "boolean" | "choice" | "multi" | "spacer" | "info" | "image" | "table" | "status" | "amount" | "data" | "json" | "object" | "reference" | "file" | "record" | "user" | "group";
 /** Pola wyniku tylko do odczytu: status (etykieta i kolor), kwota (waluta w `unit`), dane (pary klucz i wartość), JSON. */
 export const RESULT_TYPES: FieldType[] = ["status", "amount", "data", "json"];
 
@@ -148,7 +148,7 @@ export const FIELD_GROUPS: { id: string; types: FieldType[] }[] = [
   { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
   { id: "choice", types: ["choice", "multi"] },
   { id: "layout", types: ["spacer", "info", "image"] },
-  { id: "data", types: ["table", "object", "record"] },
+  { id: "data", types: ["table", "object", "record", "user", "group"] },
   { id: "result", types: ["status", "amount", "data", "json"] },
 ];
 /** Opcje z kluczami: pusty klucz powstaje z etykiety (unikalny w polu) — tak samo jak zrobi to serwer przy zapisie. */

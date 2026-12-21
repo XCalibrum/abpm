@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileText, Sparkles, Trash2 } from "lucide-react";
-import { Alert, Button, Card, ChoiceField, ConfirmDialog, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, ConfirmDialog, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
 import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
@@ -46,6 +46,8 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const [instructions, setInstructions] = useState(step.instructions);
   const [allowReject, setAllowReject] = useState(step.allow_reject !== false);
   const [assignees, setAssignees] = useState<Assignees>({ ...NO_ASSIGNEES, ...step.assignees });
+  const [ack, setAck] = useState(!!step.ack);
+  const [notify, setNotify] = useState(!!step.notify);
   const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
   const [deleting, setDeleting] = useState(false);
   const pool = process.spec.pools.find((p) => p.id === step.pool);
@@ -59,7 +61,8 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
   const [library, setLibrary] = useState(false);
-  const found = problems(form);
+  const found = manual && ack ? [] : problems(form);
+  const peopleParams = allFields(formOf(process.spec.inputs)).filter((f) => f.type === "user" || f.type === "group").map((f) => ({ key: f.key, label: f.label }));
   // odrzucenie można wyłączyć tylko w widoku tylko do odczytu
   const canReject = !form.read_only || allowReject;
 
@@ -100,10 +103,12 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
     const base: Step = {
       ...step,
       title: title.trim() || t(`process.kind.${step.kind}`),
-      form: cleanForm(form, savedKeys),
+      form: manual && ack ? { ...form, sections: [] } : cleanForm(form, savedKeys),
+      ...(manual ? { ack } : {}),
+      ...(manual || step.kind === "review" ? { notify } : {}),
       ...(step.kind === "manual" ? { instructions } : {}),
       ...(step.kind === "review" ? { allow_reject: canReject } : {}),
-      ...(manual || step.kind === "review" ? { assignees: assignees.user_ids.length || assignees.group_ids.length ? assignees : NO_ASSIGNEES } : {}),
+      ...(manual || step.kind === "review" ? { assignees: assignees.user_ids.length || assignees.group_ids.length || assignees.sources?.length ? assignees : NO_ASSIGNEES } : {}),
     };
     const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
     // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
@@ -131,7 +136,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
               {t("process.form.suggest")}
             </Button>
           )}
-          {manual && allows("form.use") && (
+          {manual && !ack && allows("form.use") && (
             <Button onClick={() => setLibrary(true)}>
               <FileText size={14} aria-hidden />
               {t("forms_lib.from_library")}
@@ -153,8 +158,20 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       {suggestError && <Alert>{suggestError}</Alert>}
       <Card>
         <StepKindHeader kind={step.kind} title={title} setTitle={setTitle} />
-        {step.kind === "manual" && <RichTextField label={t("process.instructions.manual")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.manual_placeholder")} minRows={2} />}
+        {step.kind === "manual" && <RichTextField label={t(ack ? "task.ack_body" : "process.instructions.manual")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.manual_placeholder")} minRows={2} />}
         {manual && (
+          <div className="flex items-center gap-1">
+            <Switch checked={ack} onChange={setAck} label={t("task.ack")} />
+            <InfoTip text={t("task.ack_hint")} />
+          </div>
+        )}
+        {(manual || step.kind === "review") && (
+          <div className="flex items-center gap-1">
+            <Switch checked={notify} onChange={setNotify} label={t("task.notify")} />
+            <InfoTip text={t("task.notify_hint")} />
+          </div>
+        )}
+        {manual && !ack && (
           <div className="space-y-1">
             <p className="text-sm text-muted">{t("process.assistant")}</p>
             <ChoiceField modal label={t("process.assistant")} value={assistant} onChange={setAssistantId} choices={[{ value: "", label: t("process.assistant.none") }, ...agents.map((a) => ({ value: a.id, label: a.name, detail: a.role }))]} />
@@ -178,11 +195,11 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       </Card>
       {(manual || step.kind === "review") && (
         <Card>
-          <AssigneesField value={assignees} onChange={setAssignees} />
+          <AssigneesField value={assignees} onChange={setAssignees} params={peopleParams} canSplit={manual} />
         </Card>
       )}
       {step.kind === "publish" && <PublishFields spec={process.spec} step={step} draft={publishDraft} setDraft={setPublishDraft} />}
-      <FormBuilder translateScope={`process:${process.id}:step:${step.id}`} form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />
+      {!(manual && ack) && <FormBuilder translateScope={`process:${process.id}:step:${step.id}`} form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />}
       <TemplatePicker open={library} onOpenChange={setLibrary} onPick={(item) => void insert(item.id)} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.step.delete_title")} message={t("process.step.delete_confirm", { name: step.title })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>

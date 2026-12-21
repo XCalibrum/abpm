@@ -28,15 +28,24 @@ function useNames<T>(source: PickerSource<T>, ids: string[], enabled: boolean) {
   return { names: names.current, remember };
 }
 
-/** Komu poza osobami z dostępem do procesu pokazać zadanie: osoby i grupy z jednego okna, opcjonalnie tylko im. */
-export function AssigneesField({ value, onChange }: { value: Assignees; onChange: (next: Assignees) => void }) {
+/** Parametr wejściowy procesu typu „Użytkownik” albo „Grupa”, z którego krok bierze osoby. */
+export interface PeopleParam {
+  key: string;
+  label: string;
+}
+
+/** Komu poza osobami z dostępem do procesu pokazać zadanie: osoby i grupy z jednego okna albo z parametrów procesu,
+ * opcjonalnie tylko im i osobno każdej osobie (`split`, tylko zadanie manualne). */
+export function AssigneesField({ value, onChange, params = [], canSplit = false }: { value: Assignees; onChange: (next: Assignees) => void; params?: PeopleParam[]; canSplit?: boolean }) {
   const t = useT();
   const { allows } = useAccess();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>("users");
   const users = useNames(PERSON_SOURCE, value.user_ids, true);
   const groups = useNames(GROUP_SOURCE, value.group_ids, true);
-  const none = value.user_ids.length === 0 && value.group_ids.length === 0;
+  const sources = value.sources ?? [];
+  const none = value.user_ids.length === 0 && value.group_ids.length === 0 && sources.length === 0;
+  const toggleSource = (src: string, on: boolean) => onChange({ ...value, sources: on ? [...sources.filter((x) => x !== src), src] : sources.filter((x) => x !== src) });
   const toggle = (key: "user_ids" | "group_ids") => (id: string, on: boolean) =>
     onChange({ ...value, [key]: on ? [...value[key].filter((x) => x !== id), id] : value[key].filter((x) => x !== id) });
   const usersSel = useMemo(() => new Set(value.user_ids), [value.user_ids]);
@@ -70,10 +79,27 @@ export function AssigneesField({ value, onChange }: { value: Assignees; onChange
           ))}
         </ul>
       )}
+      {params.length > 0 && (
+        <div className="space-y-1">
+          <span className="flex items-center gap-1 text-sm text-muted">
+            {t("task.assignees_params")}
+            <InfoTip text={t("task.assignees_params_hint")} />
+          </span>
+          {params.map((p) => (
+            <Switch key={p.key} checked={sources.includes(`input:${p.key}`)} onChange={(on) => toggleSource(`input:${p.key}`, on)} label={p.label} />
+          ))}
+        </div>
+      )}
       {!none && (
         <div className="flex items-center gap-1">
           <Switch checked={value.only} onChange={(only) => onChange({ ...value, only })} label={t("task.assignees_only")} />
           <InfoTip text={t("task.assignees_only_hint")} />
+        </div>
+      )}
+      {!none && canSplit && (
+        <div className="flex items-center gap-1">
+          <Switch checked={!!value.split} onChange={(split) => onChange({ ...value, split })} label={t("task.assignees_split")} />
+          <InfoTip text={t("task.assignees_split_hint")} />
         </div>
       )}
       <Modal open={open} onOpenChange={setOpen} title={t("task.assignees")}>

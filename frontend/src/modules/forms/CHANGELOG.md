@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## 0.31.0 — 2026-12-21
+- Parametry procesu typu „Użytkownik” (`user`) i „Grupa użytkowników” (`group`): w palecie tylko przy parametrach wejściowych, w `FormFill` wybór w oknie z szukaniem i stronami (`PrincipalInput`), wartość to identyfikator.
+
 ## 0.30.0 — 2026-12-15
 - Element „Grafika” (`image`) w palecie kreatora (też w szablonach, wyzwalaczu Formularz i polach obiektu jako grafika sekcji), render w `FormFill` z kadrem i szerokością.
 

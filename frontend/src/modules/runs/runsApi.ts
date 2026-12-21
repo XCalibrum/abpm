@@ -109,7 +109,7 @@ export interface RunStep {
   finished_at: string | null;
 }
 
-export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process";
+export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process" | "ack";
 /** Zmiana zaproponowana przez asystenta zadania; wchodzi dopiero po zgodzie człowieka. */
 export interface TaskProposal {
   id: string;
@@ -137,6 +137,8 @@ export interface HumanTask {
   prefill?: Record<string, unknown> | null;
   undecided?: string[] | null;
   final: boolean;
+  /** aplikacje pokazują nowe zadanie jako powiadomienie systemowe */
+  notify?: boolean;
   /** podgląd: czy można odrzucić (brak = tak) */
   allow_reject?: boolean;
   /** zadanie manualne w torze agenta: agent pomaga w wykonaniu */

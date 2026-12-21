@@ -31,6 +31,10 @@ export interface Assignees {
   user_ids: string[];
   group_ids: string[];
   only: boolean;
+  /** osoby i grupy z danych przebiegu, np. `input:odbiorcy` (parametr typu „Użytkownik” albo „Grupa”) */
+  sources?: string[];
+  /** każda osoba (także każdy członek grupy) dostaje własne zadanie, krok czeka na wszystkie */
+  split?: boolean;
 }
 
 export const NO_ASSIGNEES: Assignees = { user_ids: [], group_ids: [], only: false };
@@ -53,6 +57,10 @@ export interface Step {
   allow_reject?: boolean;
   /** zadanie manualne i podgląd: komu przydzielić zadanie poza osobami z dostępem do procesu */
   assignees?: Assignees;
+  /** zadanie manualne do odhaczenia: tytuł, treść i przycisk „Zrobione”, bez formularza */
+  ack?: boolean;
+  /** zadanie manualne i podgląd: aplikacje pokazują nowe zadanie jako powiadomienie systemowe */
+  notify?: boolean;
   /** zadanie manualne: formularz, który wypełnia człowiek (`instructions` = jego polecenie) */
   form?: Form;
   /** podproces: uruchamiany proces (`instructions` = opis wejścia dla niego) */

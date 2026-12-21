@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AI_FIELD_TYPES, AiFieldAssistant } from "./AiFieldAssistant";
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Image as ImageIcon, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowDown, ArrowUp, Braces, Calendar, Coins, FileJson, ChevronsLeftRight, ChevronsRightLeft, Copy, Database, GripVertical, Paperclip, Hash, Image as ImageIcon, Info, LayoutList, Link2, ListChecks, ListTodo, ListTree, Lock, LockOpen, Minus, MoveHorizontal, Pencil, Waypoints, FileBox, Plus, Space, Table2, Tag, ToggleLeft, Trash2, Type, User, Users, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Card, ConfirmDialog, InfoTip, ImageSetupField, InputField, Modal, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
@@ -70,6 +70,8 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   reference: Waypoints,
   file: Paperclip,
   record: FileBox,
+  user: User,
+  group: Users,
 };
 
 /** Paleta pól obiektu: tylko to, co obiekt przechowuje. */
@@ -518,7 +520,7 @@ function FormBuilderInner({
   const [savedKeys] = useState(() => new Map(form.sections.flatMap((sec) => sec.fields).map((f) => [f.key, new Set(f.options.map((o) => o.key).filter(Boolean))])));
   // pole, w którym ktoś opisuje dla AI, jak ma wyglądać: wtedy bez „Stałej wartości” (wzajemnie się wykluczają)
   const [describing, setDescribing] = useState<string | null>(null);
-  const offered = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => (type !== "object" || !!object) && (type !== "record" || purpose === "params")) }));
+  const offered = record ? RECORD_GROUPS : (purpose === "params" ? FIELD_GROUPS.filter((g) => g.id === "basic" || g.id === "data") : FIELD_GROUPS).map((g) => ({ ...g, types: g.types.filter((type) => (type !== "object" || !!object) && ((type !== "record" && type !== "user" && type !== "group") || purpose === "params")) }));
   const groups = allowed ? offered.map((g) => ({ ...g, types: g.types.filter((type) => allowed.includes(type)) })).filter((g) => g.types.length > 0 || g.id === "layout") : offered;
   const [deletingSection, setDeletingSection] = useState<number | null>(null);
   const [preview, setPreview] = useState<Values>(() => initialValues(form));

@@ -4,13 +4,16 @@ import { Link, useInRouterContext } from "react-router-dom";
 
 /**
  * Bezpieczny, mały renderer Markdown dla odpowiedzi agentów (bez `innerHTML`):
- * nagłówki, akapity, listy, bloki kodu, **pogrubienie**, `kod`, [link](adres) i gołe adresy.
+ * nagłówki, akapity, listy, bloki kodu, **pogrubienie**, `kod`, [link](adres), gołe adresy
+ * i obrazy `![opis](/api/artifacts/id/preview)` (obraz spoza XBPM staje się zwykłym linkiem).
  * Linki http(s) otwierają się w nowej karcie bez dostępu do okna XBPM, a odnośniki do ekranów XBPM
  * (`[nazwa](/agents/id)`, adres od jednego ukośnika) prowadzą wewnątrz aplikacji.
  */
 
 // adres wewnętrzny zaczyna się od jednego ukośnika; „//” i „/\” przeglądarka czyta jako inny serwer (otwarte przekierowanie)
-const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/(?![/\\]))[^)\s\\]+\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
+// obraz `![opis](adres)`: tylko podgląd wyniku agenta (`/api/artifacts/<id>/preview`) jest wstawiany jako <img>;
+// obraz z internetu zostaje linkiem, bo automatyczne pobranie cudzego adresu pozwalałoby wyciec dane (np. z wstrzykniętego polecenia)
+const INLINE = /(!\[[^\]]*\]\((?:\/api\/artifacts\/[\w-]+\/preview|https?:\/\/[^)\s\\]+)\)|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/(?![/\\]))[^)\s\\]+\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
 
 function link(href: string, label: string, key: number) {
   const clean = href.replace(/[.,;:!?]+$/, "");
@@ -43,7 +46,18 @@ export function inline(text: string): ReactNode[] {
     const token = m[0];
     const at = m.index ?? 0;
     if (at > last) out.push(text.slice(last, at));
-    if (token.startsWith("**")) out.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
+    if (token.startsWith("![")) {
+      const close = token.indexOf("](");
+      const alt = token.slice(2, close);
+      const src = token.slice(close + 2, -1);
+      out.push(
+        src.startsWith("/") ? (
+          <img key={key++} src={src} alt={alt} className="my-1 max-h-96 max-w-full rounded-md border border-border bg-white object-contain" />
+        ) : (
+          link(src, alt || src, key++)
+        ),
+      );
+    } else if (token.startsWith("**")) out.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
     else if (token.startsWith("`")) out.push(<code key={key++} className="rounded bg-raised px-1 font-mono text-[0.85em]">{token.slice(1, -1)}</code>);
     else if (token.startsWith("[")) {
       const close = token.indexOf("](");

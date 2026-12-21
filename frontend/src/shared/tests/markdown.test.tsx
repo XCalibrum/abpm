@@ -12,6 +12,12 @@ describe("Markdown: linki z odpowiedzi agenta", () => {
     expect(links("[agent](/agents/a1) oraz [strona](https://example.com/x)")).toEqual(["/agents/a1", "https://example.com/x"]);
   });
 
+  it("wstawia obraz wyniku agenta, a obraz z internetu zamienia w link", () => {
+    const { container } = render(<Markdown text={"![wykres](/api/artifacts/a-1/preview) ![zdalny](https://example.com/x.png) ![zły](/api/artifacts/a-1/download)"} />);
+    expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/api/artifacts/a-1/preview"]);
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["https://example.com/x.png", "/api/artifacts/a-1/download"]);
+  });
+
   it("nie robi linku z adresu, który przeglądarka zamieni na inny serwer", () => {
     expect(links("[a](//zla.example) [b](/\\zla.example) [c](javascript:alert(1))")).toEqual([]);
   });

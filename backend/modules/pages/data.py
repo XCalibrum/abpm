@@ -7,7 +7,7 @@ Komponent dostaje tylko pola, które sam wskazuje w konfiguracji, więc dostęp 
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +16,14 @@ from app.core import filter_expr
 from app.core.errors import DomainError, NotFound
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
-from modules.pages.spec import MAX_GROUPS, MAX_SERIES, PARAM_PREFIX, Component, PageSpec
+from modules.pages.spec import (
+    MAX_GROUPS,
+    MAX_SERIES,
+    PARAM_PREFIX,
+    BoxField,
+    Component,
+    PageSpec,
+)
 
 Params = dict[str, str]
 SCAN = 100_000
@@ -364,13 +371,155 @@ async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, An
     }
 
 
+def moment(value: Any) -> datetime | None:
+    """Data albo data z godziną z pola rekordu (ISO), bez strefy: strefa jest zamieniana na UTC."""
+    if value is None or value == "" or isinstance(value, bool):
+        return None
+    text = str(value).strip().replace("Z", "+00:00")
+    try:
+        out = datetime.fromisoformat(text) if len(text) > 10 else None
+        if out is None:
+            d = date.fromisoformat(text)
+            out = datetime(d.year, d.month, d.day)
+    except ValueError:
+        return None
+    if out.tzinfo is not None:
+        out = out.astimezone(UTC).replace(tzinfo=None)
+    return out
+
+
+Window = tuple[datetime | None, datetime | None]
+
+
+def _box_columns(obj: Any, c: Component) -> list[dict[str, Any]]:
+    fields = _labels(obj)
+    chosen = c.box or [BoxField(key=k) for k in list(fields)[:1]]
+    return [
+        {
+            "key": b.key,
+            "label": b.label or fields[b.key]["label"],
+            "type": fields[b.key]["type"],
+            "show_label": b.show_label,
+        }
+        for b in chosen
+        if b.key in fields
+    ]
+
+
+async def _timeline(
+    s: AsyncSession, c: Component, params: Params, window: Window
+) -> dict[str, Any]:
+    """Oś czasu: rekordy z datą początku (i końca) w oknie widoku, posortowane po początku, najwyżej ``limit``."""
+    obj, rows = await _all(s, c, params)
+    lo, hi = window
+    items: list[tuple[datetime, Any, datetime | None]] = []
+    for r in rows:
+        start = moment(r.data.get(c.start_field))
+        if start is None:
+            continue
+        end = moment(r.data.get(c.end_field)) if c.end_field else None
+        if end is not None and end < start:
+            end = None
+        if hi is not None and start > hi:
+            continue
+        if lo is not None and (end or start) < lo:
+            continue
+        items.append((start, r, end))
+    items.sort(key=lambda x: (x[0], x[1].id))
+    columns = _box_columns(obj, c)
+    labels = await objects.records.labels_for(s, obj, [r for _, r, _ in items[: c.limit]])
+
+    def value(r: Any, key: str) -> Any:
+        raw = r.data.get(key)
+        names = labels.get(key)
+        if names is not None and raw not in (None, ""):
+            return names.get(str(raw), raw)
+        return _label_of(obj, key, raw)
+
+    out = []
+    for _, r, end in items[: c.limit]:
+        color = value(r, c.color_field) if c.color_field else None
+        out.append(
+            {
+                "id": r.id,
+                "start": str(r.data.get(c.start_field)),
+                "end": str(r.data.get(c.end_field)) if end is not None else None,
+                "color": None if color in (None, "") else str(color),
+                "values": {col["key"]: value(r, col["key"]) for col in columns},
+            }
+        )
+    return {
+        "columns": columns,
+        "items": out,
+        "total": len(items),
+        "truncated": len(items) > c.limit,
+    }
+
+
+async def record_detail(
+    s: AsyncSession,
+    spec: PageSpec,
+    component_id: str,
+    record_id: str,
+    params: Params,
+    *,
+    actor_id: str,
+) -> dict[str, Any]:
+    """Pełny rekord do podglądu (tylko odczyt) z komponentu osi czasu: rekord musi spełniać filtr komponentu,
+    pola z ``detail_columns`` (puste = wszystkie poza poufnymi) w układzie sekcji obiektu."""
+    c = next((x for x in spec.components if x.id == component_id), None)
+    if c is None or c.type != "timeline":
+        raise NotFound("komponent", component_id)
+    try:
+        obj = await _object(s, c.object_id)
+    except NotFound:
+        raise DomainError(
+            "pages.object_missing",
+            "Obiekt tego komponentu został usunięty. Zmień konfigurację strony.",
+        ) from None
+    rec = await objects.records.get_record(s, obj, record_id)
+    if not objects.records.matches(_filters(c.filters, params), rec.data):
+        raise NotFound("rekord", record_id)
+    objects.records.audit_read(s, obj, [rec.id], actor_id=actor_id, via="page")
+    secret = objects.records.confidential_keys(obj)
+    keys = c.detail_columns or [k for k in _labels(obj) if k not in secret]
+    columns = _cols(obj, keys)
+    labels = await objects.records.labels_for(s, obj, [rec])
+
+    def value(key: str) -> Any:
+        raw = rec.data.get(key)
+        names = labels.get(key)
+        if names is not None and raw not in (None, ""):
+            return names.get(str(raw), raw)
+        if isinstance(raw, dict) and "content_type" in raw:
+            return raw.get("name", "")
+        return _label_of(obj, key, raw)
+
+    box = _box_columns(obj, c)
+    title = value(box[0]["key"]) if box else None
+    return {
+        "id": rec.id,
+        "object": obj.name,
+        "title": "" if title in (None, "") else str(title),
+        "fields": [{**col, "value": value(col["key"])} for col in columns],
+        "sections": record_sections(obj, [col["key"] for col in columns]),
+    }
+
+
 async def component_data(
-    s: AsyncSession, spec: PageSpec, component_id: str, params: Params, offset: int = 0
+    s: AsyncSession,
+    spec: PageSpec,
+    component_id: str,
+    params: Params,
+    offset: int = 0,
+    window: Window = (None, None),
 ) -> dict[str, Any]:
     c = next((x for x in spec.components if x.id == component_id), None)
     if c is None:
         raise NotFound("komponent", component_id)
     try:
+        if c.type == "timeline":
+            return await _timeline(s, c, params, window)
         if c.type == "table":
             return await _table(s, c, params, offset)
         if c.type == "kpi":

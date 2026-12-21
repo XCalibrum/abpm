@@ -601,3 +601,100 @@ async def test_clock_component_needs_no_object_and_checks_timezone(client):
         json={"name": "Zły zegar", "components": [{**clock, "clock_style": "wodny"}]},
     )
     assert style.status_code == 422
+
+
+async def _timeline_page(client, world, **extra) -> str:
+    spec = {
+        "name": f"Oś czasu {next(_CHARTS)}",
+        "components": [
+            {
+                "id": "os",
+                "type": "timeline",
+                "object_id": world["client"],
+                "start_field": "od",
+                **extra,
+            }
+        ],
+    }
+    r = await client.post("/api/pages", json=spec)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def test_timeline_returns_boxes_in_window_sorted_by_start(client, world):
+    pid = await _timeline_page(
+        client,
+        world,
+        color_field="segment",
+        box=[{"key": "nazwa_firmy", "show_label": False}, {"key": "obrot", "label": "Kwota"}],
+        filters={"op": "and", "items": [{"field": "obrot", "op": "gte", "value": 40}]},
+    )
+    data = (await _data(client, pid, "os")).json()
+    assert [c["label"] for c in data["columns"]] == ["Nazwa firmy", "Kwota"]
+    assert data["columns"][0]["show_label"] is False
+    assert [(i["start"], i["values"]["nazwa_firmy"], i["color"]) for i in data["items"]] == [
+        ("2026-01-10", "Acme", "A"),
+        ("2026-01-20", "Beta", "A"),
+    ]
+    assert data["items"][0]["values"] == {"nazwa_firmy": "Acme", "obrot": 100}
+    window = await client.get(
+        f"/api/pages/{pid}/components/os/data",
+        params={"window_from": "2026-01-15", "window_to": "2026-01-31T23:59"},
+    )
+    assert [i["values"]["nazwa_firmy"] for i in window.json()["items"]] == ["Beta"]
+    bad = await client.get(f"/api/pages/{pid}/components/os/data", params={"window_from": "jutro"})
+    assert bad.status_code == 422
+    # limit przycina listę i zaznacza to w odpowiedzi
+    pid = await _timeline_page(client, world, limit=1)
+    data = (await _data(client, pid, "os")).json()
+    assert (len(data["items"]), data["total"], data["truncated"]) == (1, 3, True)
+
+
+async def test_timeline_needs_start_field_and_known_fields(client, world):
+    base = {"id": "os", "type": "timeline", "object_id": world["client"]}
+    for extra in ({}, {"start_field": "od", "end_field": "od"}):
+        r = await client.post("/api/pages", json={"name": "Zła", "components": [{**base, **extra}]})
+        assert r.status_code == 422
+    ghost = {**base, "start_field": "od", "box": [{"key": "nie_ma"}]}
+    r = await client.post("/api/pages", json={"name": "Zła", "components": [ghost]})
+    assert r.status_code == 422 and r.json()["error"]["issues"][0]["code"] == "pages.field_missing"
+
+
+async def test_timeline_record_detail_is_read_only_filtered_and_audited(client, container, world):
+    pid = await _timeline_page(
+        client,
+        world,
+        detail_columns=["nazwa_firmy", "segment", "obrot"],
+        filters={"op": "and", "items": [{"field": "segment", "op": "eq", "value": "A"}]},
+    )
+    items = (await _data(client, pid, "os")).json()["items"]
+    rid = items[0]["id"]
+    r = await client.get(f"/api/pages/{pid}/components/os/records/{rid}")
+    assert r.status_code == 200, r.text
+    detail = r.json()
+    assert detail["title"] == "Acme" and detail["object"] == "Klient"
+    assert [(f["key"], f["value"]) for f in detail["fields"]] == [
+        ("nazwa_firmy", "Acme"),
+        ("segment", "A"),
+        ("obrot", 100),
+    ]
+    assert detail["sections"] and detail["sections"][0]["keys"]
+    # rekord spoza filtra komponentu nie otwiera się przez stronę
+    records = (await client.get(f"/api/objects/{world['client']}/records")).json()["items"]
+    gamma = next(x["id"] for x in records if x["data"]["nazwa_firmy"] == "Gamma")
+    assert (await client.get(f"/api/pages/{pid}/components/os/records/{gamma}")).status_code == 404
+    assert (
+        await client.get(f"/api/pages/{pid}/components/nie_ma/records/{rid}")
+    ).status_code == 404
+    audit = (await client.get("/api/audit?limit=100")).json()["items"]
+    assert any(e["action"] == "object_record.read" and e["target_id"] == rid for e in audit)
+
+    # osoba z udostępnioną stroną widzi szczegóły bez dostępu do obiektu, inna nie
+    ola = (await client.post("/api/users", json={"username": "ola", "roles": ["executor"]})).json()
+    ewa = (await client.post("/api/users", json={"username": "ewa", "roles": ["executor"]})).json()
+    await client.put(f"/api/pages/{pid}/shares", json={"users": [ola["id"]], "roles": []})
+    await _act_as(client, container, ola["id"])
+    ok = await client.get(f"/api/pages/{pid}/components/os/records/{rid}")
+    assert ok.status_code == 200 and ok.json()["title"] == "Acme"
+    await _act_as(client, container, ewa["id"])
+    assert (await client.get(f"/api/pages/{pid}/components/os/records/{rid}")).status_code == 404

@@ -9,17 +9,13 @@ import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { Chart, makeFormat, type ChartLook, type Point, type Series } from "./charts";
 import { Clock } from "./Clock";
+import { RecordSections, show, type RecordField, type RecordSection } from "./RecordSections";
+import { Timeline } from "./Timeline";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
 import { useLocalizedPage } from "./localize";
 import { CHART_DEFAULTS, type Component, type PageDetail } from "./pagesApi";
 
 type Params = Record<string, string>;
-/** sekcja karty rekordu z API: układ z definicji obiektu */
-interface RecordSection {
-  title: string;
-  columns: number;
-  keys: string[];
-}
 interface Column {
   key: string;
   label: string;
@@ -31,7 +27,6 @@ interface TableData {
   total: number;
 }
 
-const show = (v: unknown): string => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "tak" : "nie") : Array.isArray(v) ? v.join(", ") : typeof v === "number" ? new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(v) : String(v));
 
 function useData<T>(pageId: string, componentId: string, params: Params, enabled: boolean, offset = 0) {
   const [data, setData] = useState<T | null>(null);
@@ -155,10 +150,11 @@ function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; p
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type), c.type === "table" && c.paginate ? offset : 0);
+  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && c.type !== "timeline", c.type === "table" && c.paginate ? offset : 0);
   const title = c.title || t(`pages.type.${c.type}`);
   if (c.type === "markdown") return <Markdown text={c.text} />;
   if (c.type === "clock") return <Clock cfg={c} />;
+  if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} />;
   if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <p className="text-sm text-muted">{t("pages.loading")}</p>;
@@ -207,30 +203,11 @@ function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; p
   }
   // record: jeden rekord w układzie obiektu (sekcje i kolumny z definicji)
   if (data.empty) return <p className="text-sm text-muted">{t(data.missing ? "pages.record_missing" : "pages.record_pick")}</p>;
-  const fields = (data.fields as (Column & { value: unknown })[]) ?? [];
+  const fields = (data.fields as RecordField[]) ?? [];
   const related = (data.related as (TableData & { title: string })[]) ?? [];
-  const byKey = new Map(fields.map((f) => [f.key, f]));
-  const sections = (data.sections as RecordSection[] | undefined) ?? [{ title: "", columns: 1, keys: fields.map((f) => f.key) }];
   return (
     <div className="space-y-4">
-      {sections.map((sec, k) => (
-        <div key={k} className="space-y-2">
-          {sec.title && <h3 className="border-b border-border pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{sec.title}</h3>}
-          <dl className={cn("grid gap-x-6 gap-y-2", COLUMNS_CLASS[Math.max(1, Math.min(4, sec.columns))])}>
-            {sec.keys.flatMap((key) => {
-              const f = byKey.get(key);
-              return f
-                ? [
-                    <div key={f.key} className="min-w-0">
-                      <dt className="text-xs text-muted">{f.label}</dt>
-                      <dd className="truncate text-sm">{show(f.value) || "—"}</dd>
-                    </div>,
-                  ]
-                : [];
-            })}
-          </dl>
-        </div>
-      ))}
+      <RecordSections fields={fields} sections={data.sections as RecordSection[] | undefined} />
       {related.map((r) => (
         <div key={r.title} className="space-y-1">
           <h3 className="text-sm font-semibold">

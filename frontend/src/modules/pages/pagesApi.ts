@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "markdown", "image", "clock"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "timeline", "markdown", "image", "clock"];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
 export type Metric = (typeof METRICS)[number];
 export const CHARTS = ["column", "bar", "line", "area", "pie", "donut"] as const;
@@ -20,6 +20,16 @@ export const NUMBER_FORMATS = ["auto", "integer", "decimal", "compact", "percent
 export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 export const CLOCK_STYLES = ["digital", "analog", "text"] as const;
 export type ClockStyle = (typeof CLOCK_STYLES)[number];
+export const TIMELINE_SCALES = ["auto", "day", "week", "month", "quarter", "year"] as const;
+export type TimelineScale = (typeof TIMELINE_SCALES)[number];
+export const ORIENTATIONS = ["horizontal", "vertical"] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+/** pole w boxie rekordu na osi czasu: własna etykieta (pusta = etykieta pola) i czy ją pokazać */
+export interface BoxField {
+  key: string;
+  label: string;
+  show_label: boolean;
+}
 /** rodzaje wykresu, które dzielą grupy na serie (koło nie) */
 export const SERIES_CHARTS: ChartKind[] = ["column", "bar", "line", "area"];
 
@@ -94,6 +104,15 @@ export interface Component {
   hour12: boolean;
   seconds: boolean;
   show_date: boolean;
+  /** oś czasu: pola dat, kolor według pola, zakres, kierunek, wskaźnik „teraz”, pola boxa i szczegółów */
+  start_field: string;
+  end_field: string;
+  color_field: string;
+  scale: TimelineScale;
+  orientation: Orientation;
+  show_now: boolean;
+  box: BoxField[];
+  detail_columns: string[];
   param: string;
   key_field: string;
   related: Related[];
@@ -126,10 +145,12 @@ export interface PageDetail extends PageSpec, AuditInfo, VersionState {
 export const CHART_DEFAULTS = { series_by: "", stack: "none", date_unit: "none", order: "auto", top: 0, others: false, skip_empty: false, cumulative: false, palette: "default", legend: "auto", show_values: false, grid: true, x_title: "", y_title: "", target: null, target_label: "", number_format: "auto", prefix: "", suffix: "" } satisfies Partial<Component>;
 export const CLOCK_DEFAULTS = { clock_style: "digital", timezone: "", hour12: false, seconds: true, show_date: true } satisfies Partial<Component>;
 
+export const TIMELINE_DEFAULTS = { start_field: "", end_field: "", color_field: "", scale: "auto", orientation: "horizontal", show_now: true, box: [], detail_columns: [] } satisfies Partial<Component>;
+
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -144,6 +165,8 @@ export function problem(c: Component): string | null {
   if (c.type === "chart" && c.series_by && c.series_by === c.group_by) return "series_by";
   if (c.type === "filter" && (!c.param || !c.field)) return "param";
   if (c.type === "record" && (!c.param || !c.key_field)) return "key_field";
+  if (c.type === "timeline" && !c.start_field) return "start_field";
+  if (c.type === "timeline" && c.end_field && c.end_field === c.start_field) return "end_field";
   return null;
 }
 

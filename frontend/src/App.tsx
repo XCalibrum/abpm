@@ -37,6 +37,7 @@ import { SettingsPage } from "@/modules/settings/SettingsPage";
 import { ResourceVersionPage } from "@/modules/design_system";
 import { PageEditorPage } from "@/modules/pages/PageEditor";
 import { PageViewPage } from "@/modules/pages/PageView";
+import { PageRecordPage } from "@/modules/pages/RecordPage";
 import { PagesPage, PageSharePage } from "@/modules/pages/PagesPage";
 import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
 import { ViewFormPage } from "@/modules/objects/ViewFormPage";
@@ -168,6 +169,7 @@ export function App() {
           <Route path="forms/folders/:folderId" element={<FolderFormPage base="/forms" scope="forms" titleKey="nav.forms" />} />
           <Route path="pages" element={<PagesPage />} />
           <Route path="pages/:pageId" element={<PageViewPage />} />
+          <Route path="pages/:pageId/records/:componentId/:recordId" element={<PageRecordPage />} />
           <Route path="config/pages" element={<PagesPage config />} />
           <Route path="config/pages/new" element={<PageEditorPage />} />
           <Route path="config/pages/:pageId" element={<PageEditorPage />} />

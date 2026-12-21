@@ -215,6 +215,20 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 "timezone": "Europe/Warsaw",
             },
             {
+                "id": "harmonogram",
+                "type": "timeline",
+                "title": "Umowy",
+                "object_id": "<id obiektu>",
+                "start_field": "od",
+                "end_field": "do",
+                "color_field": "segment",
+                "scale": "month",
+                "box": [
+                    {"key": "nazwa_firmy", "show_label": False},
+                    {"key": "obrot", "label": "Kwota"},
+                ],
+            },
+            {
                 "id": "lista",
                 "type": "table",
                 "title": "Najwięksi klienci",
@@ -248,6 +262,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "top = tylko N największych grup i others=true zbiera resztę w grupę „Inne”, skip_empty pomija puste, cumulative = suma narastająca, "
         "palette default|cool|warm|mono, legend auto|bottom|right|none, show_values, grid, x_title, y_title, target i target_label = linia celu), "
         "kpi i chart: number_format auto|integer|decimal|compact|percent, prefix i suffix (np. suffix: zł), "
+        "timeline (oś czasu z rekordów: start_field = pole daty początku, end_field = opcjonalny koniec, color_field = kolor boxa według wartości pola, scale auto|day|week|month|quarter|year, orientation horizontal|vertical, show_now = wskaźnik bieżącej chwili, box = lista {key, label, show_label} pól boxa w kolejności, detail_columns = pola szczegółów rekordu otwieranych kliknięciem boxa (puste = wszystkie poza poufnymi), limit = najwięcej rekordów, filters jak w innych), "
         "clock (zegar bez obiektu: clock_style digital|analog|text, timezone IANA np. Europe/Warsaw albo pusta = strefa oglądającego, hour12, seconds, show_date), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
     },
     "process": {

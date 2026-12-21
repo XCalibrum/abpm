@@ -17,7 +17,7 @@ export const CHART_ICONS: Record<ChartKind, LucideIcon> = { column: BarChart3, b
 const CLOCK_ICONS: Record<ClockStyle, LucideIcon> = { digital: AlarmClock, analog: AlarmClock, text: Type };
 const DATE_TYPES = ["date", "datetime"];
 
-function Labeled({ label, children }: { label: string; children: ReactNode }) {
+export function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <span className="block text-sm text-muted">{label}</span>
@@ -26,7 +26,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="space-y-3 rounded-lg border border-border p-3">
       <legend className="px-1 text-sm font-semibold">{title}</legend>
@@ -49,6 +49,28 @@ export function NumberFormatSettings({ c, onChange }: { c: Component; onChange: 
         <InputField className="w-40" label={t("pages.c.suffix")} value={v.suffix} onChange={(suffix) => onChange({ suffix: suffix.slice(0, 12) })} />
       </div>
     </>
+  );
+}
+
+/** Wybór palety kolorów (wykres, kolory boxów osi czasu). */
+export function PalettePicker({ c, onChange }: { c: Component; onChange: Patch }) {
+  const t = useT();
+  const v = { ...CHART_DEFAULTS, ...c };
+  return (
+    <Labeled label={t("pages.c.palette")}>
+      <div role="radiogroup" aria-label={t("pages.c.palette")} className="flex flex-wrap gap-2">
+        {PALETTES.map((p) => (
+          <button key={p} type="button" role="radio" aria-checked={v.palette === p} onClick={() => onChange({ palette: p })} className={`flex items-center gap-2 rounded-md border px-2 py-1 text-sm ${v.palette === p ? "border-accent bg-accent/10" : "border-border hover:border-field"}`}>
+            <span aria-hidden className="flex">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span key={i} className="h-3 w-3 first:rounded-l-sm last:rounded-r-sm" style={{ backgroundColor: paletteColor(p, i) }} />
+              ))}
+            </span>
+            {t(`pages.palette.${p}`)}
+          </button>
+        ))}
+      </div>
+    </Labeled>
   );
 }
 
@@ -99,20 +121,7 @@ export function ChartSettings({ c, fields, onChange }: { c: Component; fields: F
         </div>
       </Group>
       <Group title={t("pages.c.look")}>
-        <Labeled label={t("pages.c.palette")}>
-          <div role="radiogroup" aria-label={t("pages.c.palette")} className="flex flex-wrap gap-2">
-            {PALETTES.map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={v.palette === p} onClick={() => onChange({ palette: p })} className={`flex items-center gap-2 rounded-md border px-2 py-1 text-sm ${v.palette === p ? "border-accent bg-accent/10" : "border-border hover:border-field"}`}>
-                <span aria-hidden className="flex">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <span key={i} className="h-3 w-3 first:rounded-l-sm last:rounded-r-sm" style={{ backgroundColor: paletteColor(p, i) }} />
-                  ))}
-                </span>
-                {t(`pages.palette.${p}`)}
-              </button>
-            ))}
-          </div>
-        </Labeled>
+        <PalettePicker c={c} onChange={onChange} />
         <Labeled label={t("pages.c.legend")}>
           <Segmented label={t("pages.c.legend")} value={v.legend} onChange={(legend) => onChange({ legend })} options={LEGENDS.map((l) => ({ value: l, label: t(`pages.legend.${l}`) }))} />
         </Labeled>

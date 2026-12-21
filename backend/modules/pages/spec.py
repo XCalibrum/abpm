@@ -16,7 +16,7 @@ MAX_GROUPS = 50
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
 
 ComponentType = Literal[
-    "table", "kpi", "chart", "record", "filter", "markdown", "section", "image", "clock"
+    "table", "kpi", "chart", "record", "filter", "markdown", "section", "image", "clock", "timeline"
 ]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
@@ -30,6 +30,11 @@ ChartLegend = Literal["auto", "bottom", "right", "none"]
 Palette = Literal["default", "cool", "warm", "mono"]
 NumberFormat = Literal["auto", "integer", "decimal", "compact", "percent"]
 ClockStyle = Literal["digital", "analog", "text"]
+#: oś czasu: zakres widoku (``auto`` = dopasowany do rekordów) i kierunek osi
+TimelineScale = Literal["auto", "day", "week", "month", "quarter", "year"]
+Orientation = Literal["horizontal", "vertical"]
+MAX_BOX_FIELDS = 12
+MAX_DETAIL_FIELDS = 100
 #: strefa czasowa IANA (np. ``Europe/Warsaw``), pusta = strefa przeglądarki oglądającego
 TIMEZONE = r"^([A-Za-z][A-Za-z0-9_+\-]{0,30}(/[A-Za-z0-9_+\-]{1,30}){0,2})?$"
 MAX_SERIES = 8
@@ -37,7 +42,7 @@ MAX_TOP = 50
 Op = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
 #: wartość filtra: tekst, liczba albo ``param:<nazwa>`` (wartość z komponentu „Filtr” strony)
 PARAM_PREFIX = "param:"
-OBJECT_TYPES = frozenset({"table", "kpi", "chart", "record", "filter"})
+OBJECT_TYPES = frozenset({"table", "kpi", "chart", "record", "filter", "timeline"})
 
 
 class _Strict(BaseModel):
@@ -79,6 +84,14 @@ class Related(_Strict):
     run_field: str = Field(default="", max_length=40)
     retry_field: str = Field(default="", max_length=40)
     retry_value: str = Field(default="", max_length=80)
+
+
+class BoxField(_Strict):
+    """Pole w boxie rekordu na osi czasu: kolejność jak na liście, własna etykieta (pusta = etykieta pola)."""
+
+    key: str = Field(min_length=1, max_length=40)
+    label: str = Field(default="", max_length=60)
+    show_label: bool = True
 
 
 class Component(_Strict):
@@ -141,6 +154,16 @@ class Component(_Strict):
     hour12: bool = False
     seconds: bool = True
     show_date: bool = True
+    #: oś czasu: pola początku i końca (pusty koniec = punkt w czasie), kolor boxa według wartości pola,
+    #: zakres widoku, kierunek osi, wskaźnik „teraz”, pola boxa i pola szczegółów (puste = wszystkie poza poufnymi)
+    start_field: str = Field(default="", max_length=40)
+    end_field: str = Field(default="", max_length=40)
+    color_field: str = Field(default="", max_length=40)
+    scale: TimelineScale = "auto"
+    orientation: Orientation = "horizontal"
+    show_now: bool = True
+    box: list[BoxField] = Field(default_factory=list, max_length=MAX_BOX_FIELDS)
+    detail_columns: list[str] = Field(default_factory=list, max_length=MAX_DETAIL_FIELDS)
     #: filtr strony: nazwa parametru (``param:<nazwa>`` w filtrach), pole obiektu z wartościami do wyboru
     param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
     #: rekord (Customer 360): pole obiektu, które porównujemy z parametrem strony, i powiązane obiekty
@@ -170,6 +193,10 @@ class Component(_Strict):
             raise ValueError("Wpisz tekst.")
         if t == "image" and not self.image_id:
             raise ValueError("Wybierz zdjęcie z biblioteki.")
+        if t == "timeline" and not self.start_field:
+            raise ValueError("Wybierz pole z datą początku.")
+        if t == "timeline" and self.end_field and self.end_field == self.start_field:
+            raise ValueError("Pole końca musi być inne niż pole początku.")
         if t == "chart" and self.series_by and self.series_by == self.group_by:
             raise ValueError("Pole serii musi być inne niż pole grupujące.")
         if t != "image":

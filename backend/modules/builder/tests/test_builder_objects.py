@@ -156,6 +156,9 @@ def test_page_scope_and_schema():
     for key in ("clock_style", "timezone", "series_by", "stack", "date_unit", "number_format"):
         assert key in text
     assert any(c["type"] == "clock" for c in out["example"]["components"])
+    for key in ("start_field", "end_field", "color_field", "detail_columns", "show_now"):
+        assert key in text
+    assert any(c["type"] == "timeline" for c in out["example"]["components"])
 
 
 async def test_builder_schemas_describe_process_service_and_page_features(client, container):

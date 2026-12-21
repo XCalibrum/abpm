@@ -1,5 +1,9 @@
 # Changelog: pages (A23)
 
+## 0.13.0 — 2026-12-21
+- Komponent `timeline` (Oś czasu): `start_field`, `end_field`, `color_field`, `scale` auto|day|week|month|quarter|year, `orientation` horizontal|vertical, `show_now`, `box` (`[{key, label, show_label}]`), `detail_columns`. Dane przyjmują okno `window_from` i `window_to`.
+- `GET /api/pages/{id}/components/{cid}/records/{rid}`: pełny rekord osi czasu tylko do odczytu (filtr komponentu, bez pól poufnych, gdy `detail_columns` puste), odczyt w audycie.
+
 ## 0.12.0 — 2026-12-21
 - Komponent `clock` (Zegar): `clock_style` digital|analog|text, `timezone`, `hour12`, `seconds`, `show_date`.
 - Wykres: rodzaje `column`, `area`, `donut`, serie z `series_by`, `stack`, `date_unit`, `order`, `top` z `others`, `skip_empty`, `cumulative`, `palette`, `legend`, `show_values`, `grid`, `x_title`, `y_title`, `target`, `target_label`. Dane wykresu mają `series`.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, GanttChart, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, ToggleList, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -10,6 +10,8 @@ import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
 import { CHART_DEFAULTS, COMPONENT_TYPES, METRICS, newComponent, problem, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
+import { FieldsField } from "./FieldsField";
+import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
 
 interface ObjField {
@@ -40,64 +42,6 @@ function useFields(objectId: string | null): ObjField[] {
 }
 
 const fieldChoices = (fields: ObjField[], types?: string[]): Choice[] => fields.filter((f) => !types || types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }));
-
-/** Wybór wielu pól obiektu: wybrane w kolejności i okno z szukaniem, bo pól bywa dużo. */
-function FieldsField({ label, fields, value, onChange, empty }: { label: string; fields: ObjField[]; value: string[]; onChange: (keys: string[]) => void; empty?: string }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const needle = q.trim().toLowerCase();
-  const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
-  const found = needle ? fields.filter((f) => f.label.toLowerCase().includes(needle)) : fields;
-  return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted">{label}</span>
-        <Button aria-label={`${t("pages.c.pick_fields")}: ${label}`} onClick={() => setOpen(true)} className="h-7 px-2 text-xs">
-          <Search size={13} aria-hidden />
-          {t("pages.c.pick_fields")}
-        </Button>
-      </div>
-      {value.length === 0 ? (
-        <p className="text-sm text-muted">{empty ?? t("pages.c.fields_none")}</p>
-      ) : (
-        <ul aria-label={label} className="flex flex-wrap gap-1.5">
-          {value.map((k) => (
-            <li key={k} className="flex items-center gap-1 rounded-full border border-border bg-raised py-0.5 pl-2.5 pr-1 text-xs">
-              {labelOf(k)}
-              <button type="button" aria-label={t("picker.remove", { name: labelOf(k) })} onClick={() => onChange(value.filter((x) => x !== k))} className="grid h-5 w-5 place-items-center rounded-full text-muted hover:text-text">
-                <X size={12} aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Modal
-        open={open}
-        onOpenChange={setOpen}
-        title={label}
-        actions={
-          <Button variant="primary" onClick={() => setOpen(false)}>
-            {t("filter.done")}
-          </Button>
-        }
-      >
-        <div className="space-y-3">
-          <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-            <Search size={14} aria-hidden className="text-muted" />
-            <input aria-label={t("filter.search_field")} placeholder={t("filter.search_field")} value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-          </label>
-          {found.length === 0 ? (
-            <p className="text-sm text-muted">{t("picker.no_results")}</p>
-          ) : (
-            <ToggleList label={label} items={found.map((f) => ({ key: f.key, label: f.label, checked: value.includes(f.key) }))} onToggle={(k, on) => onChange(on ? [...value.filter((x) => x !== k), k] : value.filter((x) => x !== k))} />
-          )}
-        </div>
-      </Modal>
-    </div>
-  );
-}
-
 
 /** Unikalna nazwa parametru filtra strony z klucza pola (nazwa API nie jest pokazywana w formularzu). */
 export function paramFor(field: string, taken: string[]): string {
@@ -131,7 +75,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}
@@ -145,6 +89,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
           )}
           {c.type === "kpi" && <NumberFormatSettings c={c} onChange={onChange} />}
           {c.type === "chart" && <ChartSettings c={c} fields={fields} onChange={onChange} />}
+          {c.type === "timeline" && <TimelineSettings c={c} fields={fields} onChange={onChange} />}
           {(c.type === "table" || c.type === "record") && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
           {c.type === "table" && (
             <>
@@ -224,6 +169,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   image: ImageIcon,
   section: Columns3,
   clock: AlarmClock,
+  timeline: GanttChart,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -244,6 +190,8 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return t("pages.c.columns_layout", { n: c.layout_columns });
     case "image":
       return c.title;
+    case "timeline":
+      return `${t(`pages.scale.${c.scale ?? "auto"}`)} · ${obj}`;
     case "clock":
       return `${t(`pages.clock.${c.clock_style ?? "digital"}`)}${c.timezone ? ` · ${c.timezone}` : ""}`;
     default:
@@ -366,6 +314,20 @@ function Sketch({ c }: { c: Component }) {
       <div className={cn("font-semibold tabular-nums text-muted/60", c.clock_style === "text" ? "text-base" : "text-3xl")}>{c.hour12 ? "2:30 PM" : "14:30"}</div>
     );
   if (c.type === "chart") return <ChartSketch c={c} />;
+  if (c.type === "timeline")
+    return (
+      <div aria-hidden className="relative h-16">
+        {[
+          [5, 35, 0],
+          [30, 30, 1],
+          [55, 40, 0],
+          [70, 25, 2],
+        ].map(([left, width, lane], i) => (
+          <span key={i} className={cn("absolute h-3.5", bar)} style={{ left: `${left}%`, width: `${width}%`, top: (lane ?? 0) * 20 + 4 }} />
+        ))}
+        <span className="absolute inset-y-0 left-[62%] border-l-2 border-danger/60" />
+      </div>
+    );
   if (c.type === "table")
     return (
       <div aria-hidden className="space-y-1.5">

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -147,15 +148,61 @@ async def component_data(
     params: str = "",
     offset: int = 0,
     draft: bool = False,
+    window_from: str = "",
+    window_to: str = "",
     me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Dane jednego komponentu (agregacje po stronie serwera). Dostęp jak do samej strony."""
+    """Dane jednego komponentu (agregacje po stronie serwera). Dostęp jak do samej strony. Oś czasu przyjmuje
+    okno widoku ``window_from`` i ``window_to`` (ISO)."""
     page = await service.view_for(s, me, page_id)
     use_draft = draft and me.can(Permission.OBJECT_MANAGE)
     return await data.component_data(
-        s, service.to_spec(page, draft=use_draft), component_id, _params(params), max(0, offset)
+        s,
+        service.to_spec(page, draft=use_draft),
+        component_id,
+        _params(params),
+        max(0, offset),
+        (_moment(window_from, "window_from"), _moment(window_to, "window_to")),
     )
+
+
+def _moment(raw: str, path: str) -> datetime | None:
+    if not raw:
+        return None
+    value = data.moment(raw[:40])
+    if value is None:
+        raise ValidationFailed(
+            "Popraw zakres osi czasu.",
+            [Issue("pages.bad_window", "Data ma niepoprawny format.", path)],
+        )
+    return value
+
+
+@router.get("/{page_id}/components/{component_id}/records/{record_id}")
+async def component_record(
+    page_id: str,
+    component_id: str,
+    record_id: str,
+    params: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Pełny rekord z osi czasu do podglądu tylko do odczytu. Dostęp jak do strony, rekord musi spełniać filtr
+    komponentu. Odczyt trafia do audytu."""
+    page = await service.view_for(s, me, page_id)
+    use_draft = draft and me.can(Permission.OBJECT_MANAGE)
+    out = await data.record_detail(
+        s,
+        service.to_spec(page, draft=use_draft),
+        component_id,
+        record_id,
+        _params(params),
+        actor_id=me.user_id,
+    )
+    await s.commit()
+    return out
 
 
 @router.get("/{page_id}/shares")

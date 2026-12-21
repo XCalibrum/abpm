@@ -138,6 +138,11 @@ async def _check_refs(s: AsyncSession, spec: PageSpec) -> None:
                 ("field", c.field),
                 ("group_by", c.group_by),
                 ("key_field", c.key_field),
+                ("start_field", c.start_field),
+                ("end_field", c.end_field),
+                ("color_field", c.color_field),
+                *((f"box.{n}.key", b.key) for n, b in enumerate(c.box)),
+                *((f"detail_columns.{n}", k) for n, k in enumerate(c.detail_columns)),
             ],
         )
         for n, rel in enumerate(c.related):

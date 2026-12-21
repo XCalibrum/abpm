@@ -137,7 +137,7 @@ def page_tools(
                 name="builder_create_page",
                 description=(
                     "Tworzy stronę jako SZKIC z pełnej definicji (nazwa, komponenty: table, kpi, chart, record, filter, "
-                    "markdown, image). Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
+                    "markdown, image, clock). Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
                 ),
                 input_schema={
                     "type": "object",

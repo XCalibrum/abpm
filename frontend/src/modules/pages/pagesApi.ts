@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "markdown", "image"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "markdown", "image", "clock"];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
 export type Metric = (typeof METRICS)[number];
-export const CHARTS = ["bar", "line", "pie"] as const;
+export const CHARTS = ["column", "bar", "line", "area", "pie", "donut"] as const;
 export type ChartKind = (typeof CHARTS)[number];
+export const DATE_UNITS = ["none", "day", "week", "month", "quarter", "year"] as const;
+export type DateUnit = (typeof DATE_UNITS)[number];
+export const CHART_ORDERS = ["auto", "label_asc", "label_desc", "value_desc", "value_asc"] as const;
+export type ChartOrder = (typeof CHART_ORDERS)[number];
+export const STACKS = ["none", "stacked", "percent"] as const;
+export type ChartStack = (typeof STACKS)[number];
+export const LEGENDS = ["auto", "bottom", "right", "none"] as const;
+export type ChartLegend = (typeof LEGENDS)[number];
+export const PALETTES = ["default", "cool", "warm", "mono"] as const;
+export type Palette = (typeof PALETTES)[number];
+export const NUMBER_FORMATS = ["auto", "integer", "decimal", "compact", "percent"] as const;
+export type NumberFormat = (typeof NUMBER_FORMATS)[number];
+export const CLOCK_STYLES = ["digital", "analog", "text"] as const;
+export type ClockStyle = (typeof CLOCK_STYLES)[number];
+/** rodzaje wykresu, które dzielą grupy na serie (koło nie) */
+export const SERIES_CHARTS: ChartKind[] = ["column", "bar", "line", "area"];
 
 export interface FilterSpec {
   field: string;
@@ -50,6 +66,34 @@ export interface Component {
   group_by: string;
   by_month: boolean;
   chart: ChartKind;
+  /** wykres: drugie pole grupujące (serie), stos, grupowanie dat, kolejność, top N i „Inne” */
+  series_by: string;
+  stack: ChartStack;
+  date_unit: DateUnit;
+  order: ChartOrder;
+  top: number;
+  others: boolean;
+  skip_empty: boolean;
+  cumulative: boolean;
+  /** wykres: wygląd */
+  palette: Palette;
+  legend: ChartLegend;
+  show_values: boolean;
+  grid: boolean;
+  x_title: string;
+  y_title: string;
+  target: number | null;
+  target_label: string;
+  /** karta wartości i wykres: format liczb */
+  number_format: NumberFormat;
+  prefix: string;
+  suffix: string;
+  /** zegar */
+  clock_style: ClockStyle;
+  timezone: string;
+  hour12: boolean;
+  seconds: boolean;
+  show_date: boolean;
   param: string;
   key_field: string;
   related: Related[];
@@ -79,10 +123,13 @@ export interface PageDetail extends PageSpec, AuditInfo, VersionState {
   can_edit: boolean;
 }
 
+export const CHART_DEFAULTS = { series_by: "", stack: "none", date_unit: "none", order: "auto", top: 0, others: false, skip_empty: false, cumulative: false, palette: "default", legend: "auto", show_values: false, grid: true, x_title: "", y_title: "", target: null, target_label: "", number_format: "auto", prefix: "", suffix: "" } satisfies Partial<Component>;
+export const CLOCK_DEFAULTS = { clock_style: "digital", timezone: "", hour12: false, seconds: true, show_date: true } satisfies Partial<Component>;
+
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -90,9 +137,11 @@ export function problem(c: Component): string | null {
   if (c.type === "section") return c.title.trim() ? null : "title";
   if (c.type === "markdown") return c.text.trim() ? null : "text";
   if (c.type === "image") return c.image_id ? null : "image";
+  if (c.type === "clock") return null;
   if (!c.object_id) return "object";
   if ((c.type === "kpi" || c.type === "chart") && c.metric !== "count" && !c.field) return "field";
   if (c.type === "chart" && !c.group_by) return "group_by";
+  if (c.type === "chart" && c.series_by && c.series_by === c.group_by) return "series_by";
   if (c.type === "filter" && (!c.param || !c.field)) return "param";
   if (c.type === "record" && (!c.param || !c.key_field)) return "key_field";
   return null;

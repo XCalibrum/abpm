@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, LineChart as LineChartIcon, Minus, Pencil, PieChart as PieChartIcon, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Search, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, X, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, ToggleList, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -8,7 +8,8 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
-import { CHARTS, COMPONENT_TYPES, METRICS, newComponent, problem, type ChartKind, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { CHART_DEFAULTS, COMPONENT_TYPES, METRICS, newComponent, problem, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { componentTitleRef } from "./localize";
 
 interface ObjField {
@@ -97,8 +98,6 @@ function FieldsField({ label, fields, value, onChange, empty }: { label: string;
   );
 }
 
-const CHART_ICONS: Record<ChartKind, LucideIcon> = { bar: BarChart3, line: LineChartIcon, pie: PieChartIcon };
-const DATE_TYPES = ["date"];
 
 /** Unikalna nazwa parametru filtra strony z klucza pola (nazwa API nie jest pokazywana w formularzu). */
 export function paramFor(field: string, taken: string[]): string {
@@ -111,21 +110,20 @@ export function paramFor(field: string, taken: string[]): string {
 function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image";
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock";
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
       <ChoiceField modal label={label} value={value || (none ? "" : null)} onChange={set} choices={[...(none ? [{ value: "", label: none }] : []), ...fieldChoices(fields, types)]} />
     </div>
   );
-  const typeOf = (key: string) => fields.find((f) => f.key === key)?.type ?? "";
-  const groupIsDate = DATE_TYPES.includes(typeOf(c.group_by));
   const filterFields = c.type === "filter" ? [c.field, ...c.columns].filter(Boolean) : [];
   const pageParams = params.filter((p) => p !== c.param);
   return (
     <div className="space-y-3">
       <InputField label={t("pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
+      {c.type === "clock" && <ClockSettings c={c} onChange={onChange} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
         <div className="space-y-1">
@@ -133,7 +131,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", by_month: false, key_field: "", related: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [] })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}
@@ -145,13 +143,8 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
               {c.metric !== "count" && pick(t("pages.c.field"), c.field, (v) => onChange({ field: v }), ["number"])}
             </>
           )}
-          {c.type === "chart" && (
-            <>
-              <Segmented<ChartKind> label={t("pages.c.chart")} value={c.chart} onChange={(v) => onChange({ chart: v })} options={CHARTS.map((k) => ({ value: k, label: t(`pages.chart.${k}`), icon: CHART_ICONS[k] }))} />
-              {pick(t("pages.c.group_by"), c.group_by, (v) => onChange({ group_by: v, by_month: DATE_TYPES.includes(typeOf(v)) && c.by_month }))}
-              {groupIsDate && <Switch checked={c.by_month} onChange={(v) => onChange({ by_month: v })} label={t("pages.c.by_month")} />}
-            </>
-          )}
+          {c.type === "kpi" && <NumberFormatSettings c={c} onChange={onChange} />}
+          {c.type === "chart" && <ChartSettings c={c} fields={fields} onChange={onChange} />}
           {(c.type === "table" || c.type === "record") && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
           {c.type === "table" && (
             <>
@@ -230,6 +223,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   markdown: Type,
   image: ImageIcon,
   section: Columns3,
+  clock: AlarmClock,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -250,6 +244,8 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return t("pages.c.columns_layout", { n: c.layout_columns });
     case "image":
       return c.title;
+    case "clock":
+      return `${t(`pages.clock.${c.clock_style ?? "digital"}`)}${c.timezone ? ` · ${c.timezone}` : ""}`;
     default:
       return c.text.replace(/[#*_`>]/g, "").slice(0, 80);
   }
@@ -308,15 +304,24 @@ function ChartSketch({ c }: { c: Component }) {
   const fields = useFields(c.object_id);
   const labelOf = (k: string) => fields.find((f) => f.key === k)?.label ?? k;
   const bar = "rounded bg-accent/25";
-  const x = c.group_by ? `${labelOf(c.group_by)}${c.by_month ? ` (${t("pages.c.month")})` : ""}` : "?";
-  const y = `${t(`pages.metric.${c.metric}`)}${c.metric !== "count" && c.field ? `: ${labelOf(c.field)}` : ""}`;
-  const shape =
-    c.chart === "pie" ? (
-      <div aria-hidden className="mx-auto h-16 w-16 rounded-full border-8 border-accent/30 border-t-accent/70" />
-    ) : c.chart === "line" ? (
+  const v = { ...CHART_DEFAULTS, ...c };
+  const unit = v.date_unit !== "none" ? v.date_unit : c.by_month ? "month" : "none";
+  const x = c.group_by ? `${labelOf(c.group_by)}${unit !== "none" ? ` (${t(`pages.date_unit.${unit}`)})` : ""}` : "?";
+  const y = `${t(`pages.metric.${c.metric}`)}${c.metric !== "count" && c.field ? `: ${labelOf(c.field)}` : ""}${v.series_by ? ` · ${t("pages.c.series_by")}: ${labelOf(v.series_by)}` : ""}`;
+  const pie = c.chart === "pie" || c.chart === "donut";
+  const shape = pie ? (
+      <div aria-hidden className={cn("mx-auto h-16 w-16 rounded-full border-accent/30 border-t-accent/70", c.chart === "donut" ? "border-[10px]" : "border-[32px]")} />
+    ) : c.chart === "line" || c.chart === "area" ? (
       <svg aria-hidden viewBox="0 0 100 30" className="h-16 w-full text-accent/60">
+        {c.chart === "area" && <polygon fill="currentColor" fillOpacity="0.35" points="0,30 0,25 20,15 40,20 60,8 80,12 100,3 100,30" />}
         <polyline fill="none" stroke="currentColor" strokeWidth="2" points="0,25 20,15 40,20 60,8 80,12 100,3" />
       </svg>
+    ) : c.chart === "bar" ? (
+      <div aria-hidden className="space-y-1.5">
+        {[90, 70, 45, 30].map((w, i) => (
+          <span key={i} className={cn("block h-2.5", bar)} style={{ width: `${w}%` }} />
+        ))}
+      </div>
     ) : (
       <div aria-hidden className="flex h-16 items-end gap-2">
         {[60, 90, 40, 75, 55].map((h, i) => (
@@ -329,10 +334,10 @@ function ChartSketch({ c }: { c: Component }) {
       {shape}
       <p className="flex flex-wrap gap-x-3 text-[11px] text-muted">
         <span>
-          {t(c.chart === "pie" ? "pages.c.slices" : "pages.c.axis_x")}: <span className="text-text">{x}</span>
+          {t(pie ? "pages.c.slices" : "pages.c.axis_x")}: <span className="text-text">{x}</span>
         </span>
         <span>
-          {t(c.chart === "pie" ? "pages.c.size" : "pages.c.axis_y")}: <span className="text-text">{y}</span>
+          {t(pie ? "pages.c.size" : "pages.c.axis_y")}: <span className="text-text">{y}</span>
         </span>
       </p>
     </div>
@@ -350,7 +355,16 @@ function Sketch({ c }: { c: Component }) {
         ))}
       </div>
     );
-  if (c.type === "kpi") return <div className="text-3xl font-semibold text-muted/60">123</div>;
+  if (c.type === "kpi") return <div className="text-3xl font-semibold text-muted/60">{`${c.prefix ?? ""}123${c.suffix ?? ""}`}</div>;
+  if (c.type === "clock")
+    return c.clock_style === "analog" ? (
+      <div aria-hidden className="relative mx-auto h-14 w-14 rounded-full border-2 border-accent/50">
+        <span className="absolute left-1/2 top-2 h-5 w-0.5 -translate-x-1/2 bg-accent/60" />
+        <span className="absolute left-1/2 top-1/2 h-0.5 w-4 bg-accent/60" />
+      </div>
+    ) : (
+      <div className={cn("font-semibold tabular-nums text-muted/60", c.clock_style === "text" ? "text-base" : "text-3xl")}>{c.hour12 ? "2:30 PM" : "14:30"}</div>
+    );
   if (c.type === "chart") return <ChartSketch c={c} />;
   if (c.type === "table")
     return (

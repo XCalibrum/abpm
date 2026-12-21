@@ -151,6 +151,11 @@ def test_page_scope_and_schema():
     )
     out = builder.schema_for("page")
     assert out["schema"]["properties"]["components"] and out["example"]["components"]
+    # zegar i rozbudowane wykresy: pola w schemacie, opis w uwadze i przykład
+    text = json.dumps(out, ensure_ascii=False)
+    for key in ("clock_style", "timezone", "series_by", "stack", "date_unit", "number_format"):
+        assert key in text
+    assert any(c["type"] == "clock" for c in out["example"]["components"])
 
 
 async def test_builder_schemas_describe_process_service_and_page_features(client, container):

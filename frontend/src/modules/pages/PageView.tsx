@@ -5,12 +5,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, Button, Card, ConfirmDialog, ImageView, InputField, Page, Segmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
-import { useT } from "@/shared/i18n";
+import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
-import { BarChart, LineChart, PieChart, type Point } from "./charts";
+import { Chart, makeFormat, type ChartLook, type Point, type Series } from "./charts";
+import { Clock } from "./Clock";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
 import { useLocalizedPage } from "./localize";
-import type { Component, PageDetail } from "./pagesApi";
+import { CHART_DEFAULTS, type Component, type PageDetail } from "./pagesApi";
 
 type Params = Record<string, string>;
 /** sekcja karty rekordu z API: układ z definicji obiektu */
@@ -54,6 +55,9 @@ function useData<T>(pageId: string, componentId: string, params: Params, enabled
   }, [pageId, componentId, key, enabled, offset]);
   return { data, error };
 }
+
+/** komponenty bez danych z serwera */
+const STATIC = new Set<Component["type"]>(["markdown", "image", "clock"]);
 
 const hasActions = (r: Record<string, unknown>) => typeof r._result === "string" || typeof r._run === "string";
 
@@ -147,23 +151,28 @@ function DataTable({ columns, rows, label }: { columns: Column[]; rows: Record<s
 
 function Body({ pageId, c, params, setParam }: { pageId: string; c: Component; params: Params; setParam: (name: string, value: string) => void }) {
   const t = useT();
+  const locale = useLocale();
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, c.type !== "markdown" && c.type !== "image", c.type === "table" && c.paginate ? offset : 0);
+  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type), c.type === "table" && c.paginate ? offset : 0);
   const title = c.title || t(`pages.type.${c.type}`);
   if (c.type === "markdown") return <Markdown text={c.text} />;
+  if (c.type === "clock") return <Clock cfg={c} />;
   if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <p className="text-sm text-muted">{t("pages.loading")}</p>;
   if (c.type === "kpi") {
     const value = data.value as number | null;
-    return <p className="text-3xl font-semibold tabular-nums" aria-label={`${title}: ${show(value)}`}>{value === null ? "—" : show(value)}</p>;
+    const text = value === null ? "—" : makeFormat(c, locale)(value);
+    return <p className="text-3xl font-semibold tabular-nums" aria-label={`${title}: ${text}`}>{text}</p>;
   }
   if (c.type === "chart") {
     const points = (data.points as Point[]) ?? [];
     if (points.length === 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
-    return c.chart === "pie" ? <PieChart points={points} label={title} /> : c.chart === "line" ? <LineChart points={points} label={title} /> : <BarChart points={points} label={title} />;
+    const cfg = { ...CHART_DEFAULTS, ...c };
+    const look: ChartLook = { kind: cfg.chart, stack: cfg.stack, palette: cfg.palette, legend: cfg.legend, show_values: cfg.show_values, grid: cfg.grid, x_title: cfg.x_title, y_title: cfg.y_title, target: cfg.target ?? null, target_label: cfg.target_label };
+    return <Chart points={points} series={(data.series as Series[] | undefined) ?? []} look={look} fmt={makeFormat(cfg, locale)} label={title} />;
   }
   if (c.type === "table") {
     const d = data as unknown as TableData;
@@ -264,7 +273,7 @@ export function PageViewPage() {
                   // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
                   <div key={k} className={cn("min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
                     {column.map(({ c }) =>
-                      (c.type === "markdown" || c.type === "image") && !c.title ? (
+                      STATIC.has(c.type) && !c.title ? (
                         <Body key={c.id} pageId={pageId} c={c} params={active} setParam={setParam} />
                       ) : (
                         <Card key={c.id} title={c.title || t(`pages.type.${c.type}`)}>

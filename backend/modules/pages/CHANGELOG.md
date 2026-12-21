@@ -1,5 +1,10 @@
 # Changelog: pages (A23)
 
+## 0.12.0 — 2026-12-21
+- Komponent `clock` (Zegar): `clock_style` digital|analog|text, `timezone`, `hour12`, `seconds`, `show_date`.
+- Wykres: rodzaje `column`, `area`, `donut`, serie z `series_by`, `stack`, `date_unit`, `order`, `top` z `others`, `skip_empty`, `cumulative`, `palette`, `legend`, `show_values`, `grid`, `x_title`, `y_title`, `target`, `target_label`. Dane wykresu mają `series`.
+- Karta wartości i wykres: `number_format`, `prefix`, `suffix`.
+
 ## 0.11.0 — 2026-12-15
 - Komponent `image` (Grafika): `image_id`, `crop`, `width`.
 

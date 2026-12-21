@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Schemat strony (`builder_get_schema(page)`) opisuje komponent `clock` i nowe opcje wykresów (serie, stos, top N, paleta, legenda, format liczb, linia celu) z przykładem.
 - `builder_ui_languages` przyjmuje `field_ref` i zwraca wartości pola w innych językach (etap 8b).
 - Narzędzie `builder_ui_languages` (zakres processes, tylko odczyt): języki interfejsu, dwa główne i liczba poprawionych tekstów.
 - Narzędzie `builder_token_limits` (zakres processes, tylko odczyt): limity tokenów osoby ze zużyciem, wyłącznik, dla administratora także limity agentów systemowych.

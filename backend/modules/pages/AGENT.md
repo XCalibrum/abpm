@@ -11,7 +11,8 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A22, core.
 
 ## (c) Jak działa
-1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`.
+1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce).
+   Wykres: serie z `series_by`, stos, top N z grupą `__other__`, suma narastająca, grupowanie dat (`date_unit`).
 2. Filtr strony ustawia parametr, a filtry komponentów odwołują się do niego wartością `param:<nazwa>`.
 3. `component_data` liczy agregacje (liczba, suma, średnia, min, max) na serwerze i zwraca tylko pola wskazane w konfiguracji.
 4. Dostęp: autor, `object.manage` albo `PageShare` (użytkownik lub rola). Brak dostępu daje 404.

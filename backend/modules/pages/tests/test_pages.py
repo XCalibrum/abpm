@@ -482,3 +482,122 @@ async def test_image_component_needs_image_and_keeps_crop(client):
         },
     )
     assert outside.status_code == 422
+
+
+_CHARTS = iter(range(1000))
+
+
+async def _chart_page(client, world, **chart) -> str:
+    spec = {
+        "name": f"Wykresy {next(_CHARTS)}",
+        "components": [
+            {"id": "w", "type": "chart", "object_id": world["client"], **chart},
+        ],
+    }
+    r = await client.post("/api/pages", json=spec)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def test_chart_series_cumulative_and_date_units(client, world):
+    pid = await _chart_page(
+        client,
+        world,
+        chart="column",
+        group_by="od",
+        date_unit="month",
+        series_by="segment",
+        metric="sum",
+        field="obrot",
+        stack="stacked",
+    )
+    data = (await _data(client, pid, "w")).json()
+    assert data["points"] == [
+        {"label": "2026-01", "value": 150},
+        {"label": "2026-02", "value": 30},
+    ]
+    assert data["series"] == [{"label": "A", "values": [150, 0]}, {"label": "B", "values": [0, 30]}]
+    pid = await _chart_page(
+        client,
+        world,
+        chart="area",
+        group_by="od",
+        date_unit="month",
+        series_by="segment",
+        cumulative=True,
+    )
+    data = (await _data(client, pid, "w")).json()
+    assert [p["value"] for p in data["points"]] == [2, 3]
+    assert data["series"] == [{"label": "A", "values": [2, 2]}, {"label": "B", "values": [0, 1]}]
+    for unit, labels in (
+        ("quarter", ["2026-Q1"]),
+        ("week", ["2026-W02", "2026-W04", "2026-W06"]),
+        ("year", ["2026"]),
+    ):
+        pid = await _chart_page(client, world, chart="line", group_by="od", date_unit=unit)
+        assert [p["label"] for p in (await _data(client, pid, "w")).json()["points"]] == labels
+
+
+async def test_chart_top_groups_with_others_and_order(client, world):
+    common = {"group_by": "nazwa_firmy", "metric": "sum", "field": "obrot"}
+    pid = await _chart_page(client, world, top=2, others=True, **common)
+    assert (await _data(client, pid, "w")).json()["points"] == [
+        {"label": "Acme", "value": 100},
+        {"label": "Beta", "value": 50},
+        {"label": "__other__", "value": 30},
+    ]
+    pid = await _chart_page(client, world, top=1, **common)
+    assert [p["label"] for p in (await _data(client, pid, "w")).json()["points"]] == ["Acme"]
+    pid = await _chart_page(client, world, order="label_desc", **common)
+    labels = [p["label"] for p in (await _data(client, pid, "w")).json()["points"]]
+    assert labels == ["Gamma", "Beta", "Acme"]
+    # koło nie dzieli na serie
+    pid = await _chart_page(client, world, chart="donut", series_by="segment", **common)
+    assert (await _data(client, pid, "w")).json()["series"] == []
+    bad = await client.post(
+        "/api/pages",
+        json={
+            "name": "Zła",
+            "components": [
+                {
+                    "id": "w",
+                    "type": "chart",
+                    "object_id": world["client"],
+                    "group_by": "segment",
+                    "series_by": "segment",
+                }
+            ],
+        },
+    )
+    assert bad.status_code == 422
+
+
+async def test_clock_component_needs_no_object_and_checks_timezone(client):
+    clock = {
+        "id": "zegar",
+        "type": "clock",
+        "clock_style": "analog",
+        "timezone": "Europe/Warsaw",
+        "hour12": True,
+        "seconds": False,
+        "show_date": False,
+    }
+    ok = await client.post("/api/pages", json={"name": "Z zegarem", "components": [clock]})
+    assert ok.status_code == 201, ok.text
+    got = (await client.get(f"/api/pages/{ok.json()['id']}")).json()["components"][0]
+    assert (got["clock_style"], got["timezone"], got["hour12"], got["seconds"]) == (
+        "analog",
+        "Europe/Warsaw",
+        True,
+        False,
+    )
+    bad = await client.post(
+        "/api/pages",
+        json={"name": "Zły zegar", "components": [{**clock, "timezone": "../etc"}]},
+    )
+    assert bad.status_code == 422
+    style = await client.post(
+        "/api/pages",
+        json={"name": "Zły zegar", "components": [{**clock, "clock_style": "wodny"}]},
+    )
+    assert style.status_code == 422

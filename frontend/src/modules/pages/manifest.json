@@ -1,7 +1,7 @@
 {
   "id": "F12",
   "name": "pages",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "status": "DONE",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [

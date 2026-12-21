@@ -15,9 +15,25 @@ MAX_ROWS = 200
 MAX_GROUPS = 50
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
 
-ComponentType = Literal["table", "kpi", "chart", "record", "filter", "markdown", "section", "image"]
+ComponentType = Literal[
+    "table", "kpi", "chart", "record", "filter", "markdown", "section", "image", "clock"
+]
 Metric = Literal["count", "sum", "avg", "min", "max"]
-ChartKind = Literal["bar", "line", "pie"]
+#: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
+ChartKind = Literal["bar", "column", "line", "area", "pie", "donut"]
+#: grupowanie dat (``none`` = wartość bez zmian, dawne ``by_month`` działa jak ``month``)
+DateUnit = Literal["none", "day", "week", "month", "quarter", "year"]
+#: kolejność grup: ``auto`` = po etykiecie dla dat i linii, inaczej od największej wartości
+ChartOrder = Literal["auto", "label_asc", "label_desc", "value_asc", "value_desc"]
+ChartStack = Literal["none", "stacked", "percent"]
+ChartLegend = Literal["auto", "bottom", "right", "none"]
+Palette = Literal["default", "cool", "warm", "mono"]
+NumberFormat = Literal["auto", "integer", "decimal", "compact", "percent"]
+ClockStyle = Literal["digital", "analog", "text"]
+#: strefa czasowa IANA (np. ``Europe/Warsaw``), pusta = strefa przeglądarki oglądającego
+TIMEZONE = r"^([A-Za-z][A-Za-z0-9_+\-]{0,30}(/[A-Za-z0-9_+\-]{1,30}){0,2})?$"
+MAX_SERIES = 8
+MAX_TOP = 50
 Op = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains"]
 #: wartość filtra: tekst, liczba albo ``param:<nazwa>`` (wartość z komponentu „Filtr” strony)
 PARAM_PREFIX = "param:"
@@ -94,6 +110,37 @@ class Component(_Strict):
     group_by: str = Field(default="", max_length=40)
     by_month: bool = False
     chart: ChartKind = "bar"
+    #: wykres: drugie pole grupujące dzieli każdą grupę na serie (słupki, kolumny, linia, obszar)
+    series_by: str = Field(default="", max_length=40)
+    stack: ChartStack = "none"
+    date_unit: DateUnit = "none"
+    order: ChartOrder = "auto"
+    #: tylko tyle największych grup (0 = wszystkie), reszta znika albo trafia do grupy „Inne”
+    top: int = Field(default=0, ge=0, le=MAX_TOP)
+    others: bool = False
+    #: pomija rekordy bez wartości pola grupującego
+    skip_empty: bool = False
+    #: suma narastająca w kolejności grup
+    cumulative: bool = False
+    palette: Palette = "default"
+    legend: ChartLegend = "auto"
+    show_values: bool = False
+    grid: bool = True
+    x_title: str = Field(default="", max_length=60)
+    y_title: str = Field(default="", max_length=60)
+    #: linia celu na osi wartości
+    target: float | None = None
+    target_label: str = Field(default="", max_length=60)
+    #: karta wartości i wykres: format liczb, przedrostek i przyrostek (np. waluta)
+    number_format: NumberFormat = "auto"
+    prefix: str = Field(default="", max_length=12)
+    suffix: str = Field(default="", max_length=12)
+    #: zegar: styl, strefa czasowa, format 12 godzin, sekundy i data
+    clock_style: ClockStyle = "digital"
+    timezone: str = Field(default="", max_length=64, pattern=TIMEZONE)
+    hour12: bool = False
+    seconds: bool = True
+    show_date: bool = True
     #: filtr strony: nazwa parametru (``param:<nazwa>`` w filtrach), pole obiektu z wartościami do wyboru
     param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
     #: rekord (Customer 360): pole obiektu, które porównujemy z parametrem strony, i powiązane obiekty
@@ -123,6 +170,8 @@ class Component(_Strict):
             raise ValueError("Wpisz tekst.")
         if t == "image" and not self.image_id:
             raise ValueError("Wybierz zdjęcie z biblioteki.")
+        if t == "chart" and self.series_by and self.series_by == self.group_by:
+            raise ValueError("Pole serii musi być inne niż pole grupujące.")
         if t != "image":
             self.image_id, self.crop, self.width = "", None, 0
         return self

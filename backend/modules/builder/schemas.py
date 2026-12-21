@@ -200,6 +200,19 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 "group_by": "segment",
                 "metric": "sum",
                 "field": "obrot",
+                "series_by": "region",
+                "stack": "stacked",
+                "top": 8,
+                "others": True,
+                "show_values": True,
+                "suffix": " zł",
+            },
+            {
+                "id": "zegar",
+                "type": "clock",
+                "title": "Warszawa",
+                "clock_style": "analog",
+                "timezone": "Europe/Warsaw",
             },
             {
                 "id": "lista",
@@ -230,8 +243,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "uwaga": "Komponenty układają się w dół, size=half dzieli wiersz z sąsiednim half. Klucze pól to klucze pól "
         "obiektu (builder_get_object). Filtr strony ustawia parametr, a filtr komponentu odwołuje się do niego "
         'wartością "param:<nazwa>". filters komponentu: ' + FILTER_TREE + " "
-        "W related można dodać result_field (pole, którego wartość otwiera wyniki zadań rekordu), run_field (pole z id przebiegu, link „Przebieg”) oraz retry_field i retry_value (wiersz o tej wartości ma przycisk „Ponów”, który uruchamia proces jeszcze raz z tymi samymi danymi). Typy: table (columns, sort, desc, limit, paginate=true dzieli wiersze na strony), kpi (metric count|sum|avg|min|max), chart (bar|line|pie, group_by, "
-        "by_month dla dat), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
+        "W related można dodać result_field (pole, którego wartość otwiera wyniki zadań rekordu), run_field (pole z id przebiegu, link „Przebieg”) oraz retry_field i retry_value (wiersz o tej wartości ma przycisk „Ponów”, który uruchamia proces jeszcze raz z tymi samymi danymi). Typy: table (columns, sort, desc, limit, paginate=true dzieli wiersze na strony), kpi (metric count|sum|avg|min|max), chart (chart bar=słupki poziome|column=pionowe|line|area|pie|donut, group_by, date_unit none|day|week|month|quarter|year dla dat, "
+        "series_by = drugie pole dzielące grupy na serie (nie dla pie i donut), stack none|stacked|percent, order auto|label_asc|label_desc|value_asc|value_desc, "
+        "top = tylko N największych grup i others=true zbiera resztę w grupę „Inne”, skip_empty pomija puste, cumulative = suma narastająca, "
+        "palette default|cool|warm|mono, legend auto|bottom|right|none, show_values, grid, x_title, y_title, target i target_label = linia celu), "
+        "kpi i chart: number_format auto|integer|decimal|compact|percent, prefix i suffix (np. suffix: zł), "
+        "clock (zegar bez obiektu: clock_style digital|analog|text, timezone IANA np. Europe/Warsaw albo pusta = strefa oglądającego, hour12, seconds, show_date), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
     },
     "process": {
         "uwaga": "Kroki object_save i object_read stoją w poolu systemowym. object_save: object_id, record_mode "

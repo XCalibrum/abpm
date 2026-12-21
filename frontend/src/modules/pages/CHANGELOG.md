@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.13.0 — 2026-12-21
+- Komponent „Zegar”: cyfrowy, analogowy i tekstowy, strefa czasowa, 12 albo 24 godziny, sekundy i data.
+- Wykresy: kolumny, obszar i pierścień, serie (obok siebie, w stosie, procentowo), paleta, legenda, wartości na wykresie, siatka, tytuły osi, linia celu, format liczb, kolejność, top N z grupą „Inne”, suma narastająca, grupowanie dat po dniu, tygodniu, miesiącu, kwartale i roku.
+
 ## 0.12.0 — 2026-12-15
 - Komponent „Grafika”: wybór zdjęcia, kadr i szerokość w ustawieniach, render bez ramki karty gdy nie ma tytułu.
 

@@ -7,6 +7,7 @@ Komponent dostaje tylko pola, które sam wskazuje w konfiguracji, więc dostęp 
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,7 @@ from app.core import filter_expr
 from app.core.errors import DomainError, NotFound
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
-from modules.pages.spec import MAX_GROUPS, PARAM_PREFIX, Component, PageSpec
+from modules.pages.spec import MAX_GROUPS, MAX_SERIES, PARAM_PREFIX, Component, PageSpec
 
 Params = dict[str, str]
 SCAN = 100_000
@@ -143,32 +144,129 @@ async def _kpi(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
     return {"value": value, "metric": c.metric, "count": len(rows)}
 
 
-def _bucket(value: Any, by_month: bool) -> str:
+EMPTY = "—"
+#: etykieta grupy i serii zbierającej resztę (UI pokazuje ją jako „Inne”)
+OTHER = "__other__"
+
+
+def _unit(c: Component) -> str:
+    return c.date_unit if c.date_unit != "none" else ("month" if c.by_month else "none")
+
+
+def _bucket(value: Any, unit: str) -> str:
     if value is None or value == "":
-        return "—"
+        return EMPTY
     if isinstance(value, bool):
         return "tak" if value else "nie"
     text = str(value)
-    return text[:7] if by_month else text
+    if unit == "none":
+        return text
+    try:
+        d = date.fromisoformat(text[:10])
+    except ValueError:
+        return text[:7] if unit == "month" else text
+    if unit == "day":
+        return d.isoformat()
+    if unit == "week":
+        year, week, _ = d.isocalendar()
+        return f"{year}-W{week:02d}"
+    if unit == "quarter":
+        return f"{d.year}-Q{(d.month - 1) // 3 + 1}"
+    if unit == "year":
+        return str(d.year)
+    return d.isoformat()[:7]
+
+
+def _buckets(raw: Any, unit: str) -> set[str]:
+    """Grupy wartości: pole wielokrotnego wyboru liczy rekord w każdej z wybranych grup."""
+    if isinstance(raw, list) and raw:
+        return {_bucket(v, unit) for v in raw}
+    return {_bucket(raw, unit)}
+
+
+def _ordered(c: Component, points: list[dict[str, Any]], unit: str) -> None:
+    order = c.order
+    if order == "auto":
+        order = "label_asc" if c.chart in ("line", "area") or unit != "none" else "value_desc"
+    if order.startswith("label"):
+        points.sort(key=lambda p: str(p["label"]), reverse=order == "label_desc")
+    else:
+        points.sort(key=lambda p: float(p["value"]), reverse=order == "value_desc")
+
+
+def _running(values: list[float | int]) -> list[float | int]:
+    out: list[float | int] = []
+    total: float | int = 0
+    for v in values:
+        total += v
+        out.append(round(total, 2) if isinstance(total, float) else total)
+    return out
 
 
 async def _chart(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
+    """Wykres: grupy (oś X), opcjonalnie serie z drugiego pola, kolejność, „top N” z grupą „Inne” i suma narastająca."""
     obj, rows = await _all(s, c, params)
-    groups: dict[str, list[Any]] = defaultdict(list)
-    counts: dict[str, int] = defaultdict(int)
+    unit = _unit(c)
+    with_series = bool(c.series_by) and c.chart not in ("pie", "donut")
+    vals: dict[str, list[Any]] = defaultdict(list)
+    cells: dict[tuple[str, str], list[Any]] = defaultdict(list)
+    per_series: dict[str, list[Any]] = defaultdict(list)
     for r in rows:
-        raw = _label_of(obj, c.group_by, r.data.get(c.group_by))
-        # pole wielokrotnego wyboru liczy rekord w każdej z wybranych grup
-        for key in (
-            {_bucket(v, c.by_month) for v in raw}
-            if isinstance(raw, list) and raw
-            else {_bucket(raw, c.by_month)}
-        ):
-            groups[key].append(r.data.get(c.field))
-            counts[key] += 1
-    points = [{"label": k, "value": _measure(c.metric, groups[k], counts[k]) or 0} for k in groups]
-    points.sort(key=lambda p: p["label"] if c.chart == "line" else -float(p["value"]))
-    return {"kind": c.chart, "points": points[:MAX_GROUPS], "truncated": len(points) > MAX_GROUPS}
+        xs = _buckets(_label_of(obj, c.group_by, r.data.get(c.group_by)), unit)
+        ss = (
+            _buckets(_label_of(obj, c.series_by, r.data.get(c.series_by)), "none")
+            if with_series
+            else {""}
+        )
+        if c.skip_empty:
+            xs.discard(EMPTY)
+            ss.discard(EMPTY)
+        if not xs or not ss:
+            continue
+        v = r.data.get(c.field)
+        for x in xs:
+            vals[x].append(v)
+            for sname in ss:
+                cells[(x, sname)].append(v)
+        for sname in ss:
+            per_series[sname].append(v)
+
+    def measure(values: list[Any]) -> float | int:
+        return _measure(c.metric, values, len(values)) or 0
+
+    points: list[dict[str, Any]] = [{"label": k, "value": measure(v)} for k, v in vals.items()]
+    _ordered(c, points, unit)
+    members = {str(p["label"]): [str(p["label"])] for p in points}
+    if c.top and len(points) > c.top:
+        rest = [str(p["label"]) for p in points[c.top :]]
+        points = points[: c.top]
+        if c.others:
+            points.append({"label": OTHER, "value": measure([v for k in rest for v in vals[k]])})
+            members[OTHER] = rest
+    truncated = len(points) > MAX_GROUPS
+    points = points[:MAX_GROUPS]
+
+    series: list[dict[str, Any]] = []
+    if with_series:
+        names = sorted(per_series)
+        groups = {n: [n] for n in names}
+        if len(names) > MAX_SERIES:
+            big = sorted(names, key=lambda n: -float(measure(per_series[n])))[: MAX_SERIES - 1]
+            kept = sorted(big)
+            groups = {n: [n] for n in kept}
+            groups[OTHER] = [n for n in names if n not in big]
+        for name, parts in groups.items():
+            values = [
+                measure(
+                    [v for x in members[str(p["label"])] for sn in parts for v in cells[(x, sn)]]
+                )
+                for p in points
+            ]
+            series.append({"label": name, "values": _running(values) if c.cumulative else values})
+    if c.cumulative:
+        for p, v in zip(points, _running([p["value"] for p in points]), strict=True):
+            p["value"] = v
+    return {"kind": c.chart, "points": points, "series": series, "truncated": truncated}
 
 
 async def _filter(s: AsyncSession, c: Component) -> dict[str, Any]:

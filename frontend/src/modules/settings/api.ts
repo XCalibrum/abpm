@@ -49,6 +49,7 @@ export const KEYS = {
   repairAgent: "repair.agent_id",
   embeddingModel: "objects.embedding_model",
   bridgeEnabled: "triggers.bridge_enabled",
+  packsOnline: "packs.online",
   bridgeUrl: "triggers.bridge_url",
   assistRuntime: "runtime.assist_runtime",
   assistModel: "runtime.assist_model",

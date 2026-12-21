@@ -48,6 +48,19 @@ const models = (runtime: string, items: unknown[], problem: string | null = null
 });
 
 describe("Ustawienia", () => {
+  it("karta Gotowe paczki i integracje: włącza pobieranie katalogu i pokazuje stan", async () => {
+    const saved: unknown[] = [];
+    api({
+      "GET /mcp/portal?limit=1": () => ({ json: { items: [], total: 0, online: false, fetched_at: null, error: null, stale: false } }),
+      "PUT /settings/packs.online": (b) => (saved.push(b), { json: { key: "packs.online", kind: "bool", value: true, default: false, advanced: false } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "Gotowe paczki i integracje" });
+    expect(await within(card).findByTestId("packs-state")).toHaveTextContent("pobieranie wyłączone");
+    await userEvent.click(within(card).getByRole("switch", { name: "Pobieraj katalog gotowych paczek z internetu" }));
+    await waitFor(() => expect(saved).toEqual([{ value: true }]));
+  });
+
   it("O programie w zakładce System: wersja, właściciel praw i warunki licencji, bez linku przed startem portalu", async () => {
     api({
       "GET /about": () => ({ json: { version: "0.1.0", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm Noncommercial 1.0.0", commercial_price_eur_year: 120, portal_url: "" } }),

@@ -23,7 +23,7 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import current_user, require, resource_guard
-from modules.mcp_gateway import catalog, external, grants, importer, interchange, server
+from modules.mcp_gateway import catalog, external, grants, importer, interchange, packages, server
 from modules.mcp_gateway.models import McpServer
 
 router = APIRouter(
@@ -295,4 +295,145 @@ async def delete_server(
     server_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> None:
     await external.delete(s, server_id, p)
+    await s.commit()
+
+
+# ---------------------------------------------------------------- katalog pakietów MCP
+
+
+class PackageInstall(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    env: dict[str, str] = Field(default_factory=dict, max_length=40)
+    credential_id: str | None = Field(default=None, max_length=36)
+    confirm_commands: bool = False
+
+
+class PackageImport(BaseModel):
+    document: dict[str, Any]
+    on_conflict: str = Field(default="skip", max_length=8)
+
+
+@router.get("/mcp/packages")
+async def list_packages(
+    q: str = "",
+    letter: str = "",
+    group: str = "",
+    provider: str = "",
+    credential_kind: str = "",
+    readiness: str = "",
+    installed: str = "",
+    sort: str = "name",
+    desc: bool = False,
+    limit: int = 24,
+    offset: int = 0,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Katalog pakietów: wyszukiwanie po nazwie, litera alfabetu, filtry, sortowanie i strony."""
+    return await packages.list_packages(
+        s,
+        q=str(q)[:100],
+        letter=letter[:1],
+        group=group,
+        provider=provider,
+        credential_kind=credential_kind,
+        readiness=readiness,
+        installed=installed,
+        sort=sort,
+        desc=desc,
+        limit=max(1, min(limit, 100)),
+        offset=max(0, offset),
+    )
+
+
+@router.get("/mcp/packages/export")
+async def export_catalog(
+    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await packages.export_catalog(s)
+
+
+@router.post("/mcp/packages/import/preview")
+async def import_packages_preview(
+    body: PackageImport,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await packages.import_preview(
+        s, body.document, get_container(request).services.http.policy
+    )
+
+
+@router.post("/mcp/packages/import", status_code=201)
+async def import_packages(
+    body: PackageImport,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    result = await packages.import_apply(
+        s,
+        p,
+        body.document,
+        get_container(request).services.http.policy,
+        on_conflict=body.on_conflict,
+    )
+    await s.commit()
+    return result
+
+
+@router.get("/mcp/agent-packages")
+async def list_agent_packages(
+    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return {
+        "items": [
+            await packages.agent_package_view(s, x["slug"]) for x in packages.agent_packages()
+        ]
+    }
+
+
+@router.get("/mcp/agent-packages/{slug}")
+async def get_agent_package(
+    slug: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await packages.agent_package_view(s, slug)
+
+
+@router.get("/mcp/packages/{slug}")
+async def get_package(
+    slug: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await packages.get_view(s, slug)
+
+
+@router.get("/mcp/packages/{slug}/export")
+async def export_package(
+    slug: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await packages.export_package(s, slug)
+
+
+@router.post("/mcp/packages/{slug}/install", status_code=201)
+async def install_package(
+    slug: str,
+    body: PackageInstall,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Instalacja z katalogu: serwer zostaje tylko po udanym wykryciu narzędzi."""
+    result = await packages.install(
+        s, p, slug, gateway=get_container(request).services, **body.model_dump()
+    )
+    await s.commit()
+    return result
+
+
+@router.delete("/mcp/packages/{slug}/install", status_code=204)
+async def uninstall_package(
+    slug: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await packages.uninstall(s, p, slug)
     await s.commit()

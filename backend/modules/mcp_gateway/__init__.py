@@ -21,7 +21,15 @@ from modules.mcp_gateway.importer import apply as import_servers
 from modules.mcp_gateway.importer import export as export_servers
 from modules.mcp_gateway.importer import preview as preview_import
 from modules.mcp_gateway.interchange import load as load_servers_file
-from modules.mcp_gateway.models import McpGrant, McpServer
+from modules.mcp_gateway.models import McpGrant, McpPackage, McpServer
+from modules.mcp_gateway.packages import agent_package_view, agent_packages, list_packages
+from modules.mcp_gateway.packages import export_catalog as export_package_catalog
+from modules.mcp_gateway.packages import export_package as export_package_doc
+from modules.mcp_gateway.packages import get_view as get_package
+from modules.mcp_gateway.packages import import_apply as import_packages
+from modules.mcp_gateway.packages import import_preview as preview_packages
+from modules.mcp_gateway.packages import install as install_package
+from modules.mcp_gateway.packages import uninstall as uninstall_package
 from modules.mcp_gateway.server import BuiltinTool, RichResult
 
 __all__ = [
@@ -29,29 +37,40 @@ __all__ = [
     "Grant",
     "McpClientError",
     "McpGrant",
+    "McpPackage",
     "McpServer",
     "RichResult",
     "ToolInfo",
     "ToolRef",
+    "agent_package_view",
+    "agent_packages",
     "call_tool",
     "client_config",
     "create_server",
     "credential_usage",
     "discover",
+    "export_package_catalog",
+    "export_package_doc",
     "export_servers",
     "export_spec",
+    "get_package",
     "get_server",
+    "import_packages",
     "import_servers",
     "import_spec",
+    "install_package",
     "issue",
+    "list_packages",
     "list_tools",
     "load_servers_file",
     "preview_import",
+    "preview_packages",
     "revoke_run",
     "search_servers",
     "server_view",
     "slug",
     "tools_for",
+    "uninstall_package",
     "update_server",
     "verify",
 ]

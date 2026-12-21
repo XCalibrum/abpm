@@ -53,4 +53,23 @@ class McpServer(Audited, Owned, Shared, Foldered, Base):
     tools: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
     discovered_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     last_error: Mapped[str | None] = mapped_column(Text)
+    #: pakiet katalogu, z którego powstał serwer (instalacja z katalogu), i jego wersja w chwili instalacji
+    package_slug: Mapped[str | None] = mapped_column(String(80), index=True)
+    package_version: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class McpPackage(Base):
+    """Pakiet MCP dodany przez import (``abpm.mcp-package/1``). Pakiety wbudowane żyją w ``package_data``.
+
+    Dokument niesie tylko konfigurację i metadane: nigdy wartości sekretów.
+    """
+
+    __tablename__ = "mcp_packages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    doc: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    source: Mapped[str] = mapped_column(String(16), default="import", nullable=False)
+    owner_id: Mapped[str | None] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

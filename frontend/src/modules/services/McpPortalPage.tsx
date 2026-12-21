@@ -2,9 +2,10 @@
 import { BookOpen, Bot, Boxes, Compass, LayoutGrid, LayoutTemplate, Package, Plug, RefreshCw, Rows3, Search, Server, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlphaBar, Alert, Button, Page, Pagination, Segmented, Tile, TileIcon } from "@/modules/design_system";
+import { AlphaBar, Alert, Button, Page, Pagination, RichTextView, Segmented, Tile, TileIcon } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { ImportPanel } from "@/modules/sharing/ImportPanel";
 
 interface PortalItem {
   slug: string;
@@ -16,6 +17,7 @@ interface PortalItem {
   min_version: string | null;
   featured: boolean;
   supported: boolean;
+  verified_at?: string | null;
 }
 
 interface PortalPage {
@@ -53,7 +55,6 @@ export function PortalCatalogPage() {
   const [refresh, setRefresh] = useState(0);
   const [data, setData] = useState<PortalPage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams({ q, kind: PACK_KINDS, letter, limit: String(size), offset: String((page - 1) * size) });
@@ -72,23 +73,10 @@ export function PortalCatalogPage() {
     };
   }, [q, letter, size, page, refresh]);
 
-  const pick = async (item: PortalItem) => {
-    setBusy(item.slug);
-    setError(null);
-    try {
-      const pack = await api<Record<string, unknown>>(`/mcp/portal/${item.slug}/pack`);
-      navigate("/config/sharing?tab=import", { state: { pack } });
-    } catch (e) {
-      setError(humanMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const items = data?.items ?? [];
   const filter = <T,>(set: (v: T) => void) => (v: T) => (set(v), setPage(1));
   const choose = (p: PortalItem) => (
-    <Button variant="ghost" disabled={!p.supported || busy === p.slug} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => void pick(p)}>
+    <Button variant="ghost" disabled={!p.supported} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => navigate(`${SHARING_CATALOG_PATH}/${p.slug}`)}>
       {t("portal.choose")}
     </Button>
   );
@@ -161,34 +149,32 @@ export function PortalCatalogPage() {
 }
 
 /**
- * Kliknięcie kafelka: od razu pobiera paczkę i przechodzi do podglądu importu (bez pośredniego ekranu).
- * Widać tylko krótki stan ładowania albo błąd z powrotem do katalogu.
+ * Strona jednej paczki z katalogu (`/config/sharing/catalog/<slug>`, własny adres): opis i lista tego, co paczka
+ * zawiera (elementy, polecenia serwerów MCP, braki), a w nagłówku „Anuluj” (wraca do katalogu) i „Zainstaluj”
+ * (uruchamia import). Podgląd i import to ten sam panel co przy imporcie z pliku.
  */
 export function PortalPackPage() {
   const t = useT();
-  const navigate = useNavigate();
   const { slug = "" } = useParams();
+  const [item, setItem] = useState<PortalItem | null>(null);
+  const [pack, setPack] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    let live = true;
-    api<Record<string, unknown>>(`/mcp/portal/${slug}/pack`).then(
-      (pack) => live && navigate("/config/sharing?tab=import", { state: { pack }, replace: true }),
-      (e: unknown) => live && setError(humanMessage(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [slug, navigate]);
+    api<PortalItem>(`/mcp/portal/${slug}`).then(setItem, (e: unknown) => setError(humanMessage(e)));
+    api<Record<string, unknown>>(`/mcp/portal/${slug}/pack`).then(setPack, (e: unknown) => setError(humanMessage(e)));
+  }, [slug]);
   return (
-    <Page title={t("sharing.catalog.title")} crumbs={[{ label: t("nav.sharing"), to: "/config/sharing" }]}>
-      {error ? (
-        <div className="space-y-3">
-          <Alert>{error}</Alert>
-          <Link to={SHARING_CATALOG_PATH} className="link">{t("sharing.catalog.title")}</Link>
-        </div>
-      ) : (
-        <p className="text-sm text-muted">{t("portal.loading")}</p>
-      )}
+    <Page title={item?.name ?? slug} crumbs={[{ label: t("nav.sharing"), to: "/config/sharing" }, { label: t("sharing.catalog.title"), to: SHARING_CATALOG_PATH }]}>
+      <div className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        {item && (
+          <>
+            <p className="text-sm text-muted">{[`v${item.version}`, item.verified_at ? t("portal.verified", { date: item.verified_at }) : "", item.supported ? "" : t("portal.unsupported", { version: item.min_version ?? "" })].filter(Boolean).join(" · ")}</p>
+            <RichTextView value={item.description} label={item.name} />
+          </>
+        )}
+        {pack && <ImportPanel pack={pack} cancelTo={SHARING_CATALOG_PATH} />}
+      </div>
     </Page>
   );
 }

@@ -47,6 +47,7 @@ export function McpPackagePage() {
   const [credId, setCredId] = useState<string | null>(null);
   const [env, setEnv] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState(false);
+  const [url, setUrl] = useState("");
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -70,16 +71,15 @@ export function McpPackagePage() {
   }
   const cfg = pkg.config;
   const issue = (path: string) => issues.find((i) => i.path === path)?.message;
-  const installable = pkg.readiness === "ready" && !!cfg;
-  const needsCredential = cfg?.kind === "http" && pkg.credential_kind !== "none";
+  const custom = !cfg;
+  const needsCredential = (custom || cfg?.kind === "http") && pkg.credential_kind !== "none";
 
   const submit = async () => {
-    if (!installable) return;
     setBusy(true);
     setErrors([]);
     setIssues([]);
     try {
-      await api(`/mcp/packages/${slug}/install`, { method: "POST", body: { env, credential_id: credId, confirm_commands: confirm } });
+      await api(`/mcp/packages/${slug}/install`, { method: "POST", body: { env, credential_id: credId, confirm_commands: confirm, ...(custom ? { url } : {}) } });
       navigate("/config/mcp", { replace: true });
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -127,7 +127,7 @@ export function McpPackagePage() {
             </p>
           </div>
         </div>
-        {!installable && <Alert>{t("mcpcat.not_ready")}</Alert>}
+        {custom && <Alert>{t("mcpcat.not_ready")}</Alert>}
         {pkg.installed.length > 0 && (
           <p className="text-sm text-success" data-testid="mcp-pkg-installed">
             {t("mcpcat.installed_as")}{" "}
@@ -138,14 +138,15 @@ export function McpPackagePage() {
             ))}
           </p>
         )}
-        {installable && cfg && (
+        {
           <Card title={t("mcpcat.setup")}>
             <div className="space-y-3">
+              {custom && <InputField label={`${t("mcpcat.url")} *`} value={url} onChange={setUrl} placeholder="https://" error={issue("url")} />}
               {needsCredential && <CredentialPicker label={t("mcpcat.credential")} value={credId} creds={creds} onChange={setCredId} error={issue("credential_id")} />}
-              {cfg.env.map((e) => (
+              {cfg?.env.map((e) => (
                 <InputField key={e.name} label={`${e.label}${e.required ? " *" : ""}`} type="password" autoComplete="off" value={env[e.name] ?? ""} onChange={(v) => setEnv({ ...env, [e.name]: v })} error={issue(`env.${e.name}`)} />
               ))}
-              {cfg.kind === "stdio" && (
+              {cfg?.kind === "stdio" && (
                 <div className="space-y-1">
                   <p className="text-sm font-medium">{t("mcpcat.command")}</p>
                   <p className="break-all rounded-md bg-raised px-2 py-1 font-mono text-xs" data-testid="mcp-pkg-command">
@@ -155,10 +156,10 @@ export function McpPackagePage() {
                   {issue("confirm_commands") && <p className="text-xs text-danger">{issue("confirm_commands")}</p>}
                 </div>
               )}
-              {cfg.kind === "http" && cfg.url && <p className="break-all font-mono text-xs text-muted">{cfg.url}</p>}
+              {cfg?.kind === "http" && cfg.url && <p className="break-all font-mono text-xs text-muted">{cfg.url}</p>}
             </div>
           </Card>
-        )}
+        }
         <Card title={t("mcpcat.guide")}>
           <div className="space-y-3 text-sm">
             <p className="break-words">{pkg.guide.summary}</p>

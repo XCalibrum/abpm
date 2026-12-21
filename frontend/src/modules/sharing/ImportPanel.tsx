@@ -18,7 +18,7 @@ function reasons(e: unknown): string {
 }
 
 /** Import paczki: plik, podgląd tego, co powstanie, scena skoków i wynik dla każdego elementu. */
-export function ImportPanel() {
+export function ImportPanel({ pack, cancelTo }: { pack?: Record<string, unknown>; cancelTo?: string } = {}) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>("pick");
   const [file, setFile] = useState<Record<string, unknown> | null>(null);
@@ -46,7 +46,7 @@ export function ImportPanel() {
     }
   };
   const location = useLocation();
-  const fromPortal = (location.state as { pack?: Record<string, unknown> } | null)?.pack;
+  const fromPortal = pack ?? (location.state as { pack?: Record<string, unknown> } | null)?.pack;
   useEffect(() => {
     if (fromPortal) void onLoad(fromPortal);
     // paczka z portalu wchodzi do podglądu raz, po przejściu z listy
@@ -86,11 +86,15 @@ export function ImportPanel() {
           title={preview.name || t("sharing.import.title")}
           actions={
             <>
-              <Button variant="ghost" onClick={reset}>
-                {t("sharing.import.other")}
-              </Button>
+              {cancelTo ? (
+                <LinkButton to={cancelTo}>{t("common.cancel")}</LinkButton>
+              ) : (
+                <Button variant="ghost" onClick={reset}>
+                  {t("sharing.import.other")}
+                </Button>
+              )}
               <Button variant="primary" onClick={() => void run()} disabled={!preview.items.some((i) => i.status === "new" && i.allowed)}>
-                {t("sharing.import.run")}
+                {t(cancelTo ? "portal.install" : "sharing.import.run")}
               </Button>
             </>
           }

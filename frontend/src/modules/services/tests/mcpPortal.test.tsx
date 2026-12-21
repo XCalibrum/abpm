@@ -16,6 +16,7 @@ describe("Paczki z portalu", () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /mcp/portal?kind=package%2Cbundle&limit=24&offset=0": () => ({ json: PAGE }),
+      "GET /mcp/portal/moj-pakiet": () => ({ json: ITEM }),
       "GET /mcp/portal/moj-pakiet/pack": () => ((fetched = true), { json: { format: "abpm.package/1", name: "Paczka MCP", items: [] } }),
       "POST /transfer/packages/inspect": () => ({ json: { name: "Paczka MCP", description: "", items: [{ kind: "mcp", name: "Serwer", status: "new", allowed: true, comments: 0, command: "npx -y x" }], missing: [] } }),
     });
@@ -25,7 +26,7 @@ describe("Paczki z portalu", () => {
     expect(screen.getByRole("button", { name: "Wybierz: Nowa paczka" })).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: "Kafelki" }));
     await userEvent.click(await screen.findByRole("link", { name: /Paczka MCP/ }));
-    expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Zainstaluj" })).toBeInTheDocument();
     expect(screen.getByText("npx -y x")).toBeInTheDocument();
     expect(fetched).toBe(true);
   });
@@ -36,12 +37,13 @@ describe("Paczki z portalu", () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /mcp/portal?kind=package%2Cbundle&limit=24&offset=0": () => ({ json: PAGE }),
+      "GET /mcp/portal/agent-x": () => ({ json: AGENT }),
       "GET /mcp/portal/agent-x/pack": () => ({ json: pack }),
       "POST /transfer/packages/inspect": (b) => ((inspected = b), { json: { name: "Agent X", description: "", items: [{ kind: "agent", name: "Agent X", status: "new", allowed: true, comments: 0 }], missing: [] } }),
     });
     renderApp(<App />, { route: "/config/sharing/catalog" });
     await userEvent.click(await screen.findByRole("link", { name: /Agent X/ }));
-    expect(await screen.findByRole("button", { name: "Importuj" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Zainstaluj" })).toBeInTheDocument();
     expect(inspected).toEqual(pack);
   });
 

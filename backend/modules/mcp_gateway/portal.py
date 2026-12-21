@@ -27,7 +27,19 @@ CATALOG_FORMAT = "abpm.portal-catalog/1"
 PORTAL_CATALOG_URL = "https://xbpm.pl/marketplace/catalog.json"
 TTL_SECONDS = 15 * 60
 MAX_ITEMS = 500
-KINDS = ("mcp", "agent", "service", "process", "guide", "bundle", "marketplace")
+KINDS = (
+    "package",
+    "agent",
+    "process",
+    "mcp",
+    "skill",
+    "knowledge",
+    "service",
+    "page",
+    "object",
+    "guide",
+    "bundle",
+)
 _VERSION = r"^\d+\.\d+\.\d+$"
 
 
@@ -42,7 +54,19 @@ class Text(_Strict):
 
 class PortalItem(_Strict):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,78}$")
-    kind: Literal["mcp", "agent", "service", "process", "guide", "bundle", "marketplace"]
+    kind: Literal[
+        "package",
+        "agent",
+        "process",
+        "mcp",
+        "skill",
+        "knowledge",
+        "service",
+        "page",
+        "object",
+        "guide",
+        "bundle",
+    ]
     name: Text
     description: Text = Field(default_factory=Text)
     icon: str | None = Field(default=None, max_length=70000)

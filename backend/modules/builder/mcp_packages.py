@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import identity, mcp_gateway, services, settings
+from modules import agents, identity, mcp_gateway, services, settings
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
 
@@ -28,6 +28,7 @@ MCP_PACKAGE_TOOLS = (
     "builder_list_agent_packages",
     "builder_get_agent_package",
     "builder_list_portal_packages",
+    "builder_install_agent_package",
 )
 CATALOG_LINK = "/config/mcp"
 _PERM = identity.Permission.MCP_MANAGE
@@ -146,6 +147,53 @@ def mcp_package_tools(
             "uwaga": "Katalog z portalu jest tylko do przeglądania. Instaluje je człowiek w Konfiguracja, MCP, "
             "Wybierz z gotowych. Pobieranie z internetu włącza administrator w Ustawieniach.",
         }
+
+    async def install_agent_package(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        slug = _str(args, "slug")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, _PERM)
+            try:
+                await ensure_quota(s, grant)
+                plan = await mcp_gateway.agent_package_plan(s, slug)
+                spec = plan["spec"]
+                name = _opt(args, "name").strip() or spec["name"]
+                rules = "\n".join(f"- {r}" for r in spec["rules"])
+                examples = "\n".join(f"- {x}" for x in spec["examples"])
+                skill = await agents.create_skill(
+                    s,
+                    actor,
+                    agents.SkillIn(
+                        name=name,
+                        instructions=f"{spec['system_prompt']}\n\nZasady:\n{rules}\n\nPrzykładowe zadania:\n{examples}",
+                        mcp_servers=plan["server_ids"],
+                    ),
+                )
+                agent = await agents.create_agent(
+                    s,
+                    actor,
+                    agents.AgentSpec(
+                        name=name,
+                        description=spec["description"],
+                        goal=spec["system_prompt"],
+                        model=spec["model"],
+                        skills=[skill.id],
+                    ),
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(
+                s, grant, "builder.agent_package.install", "agent_package", slug, agent_id=agent.id
+            )
+            await session.register(s, grant, "skill", skill.id, name, link_for("skill", skill.id))
+            await session.register(s, grant, "agent", agent.id, name, link_for("agent", agent.id))
+            await s.commit()
+            return {
+                "agent_id": agent.id,
+                "skill_id": skill.id,
+                "name": name,
+                "link": link_for("agent", agent.id),
+            }
 
     async def get_package(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
@@ -347,6 +395,20 @@ def mcp_package_tools(
             },
             handler=list_portal,
             read_only=True,
+        ),
+        "builder_install_agent_package": mcp_gateway.BuiltinTool(
+            name="builder_install_agent_package",
+            description=(
+                "Tworzy agenta z paczki tematycznej (np. agent-google): skill z instrukcjami i serwerami MCP paczki "
+                "oraz agenta z tym skillem. Serwery MCP paczki muszą być już zainstalowane "
+                "(builder_install_mcp_package, poświadczenia podaje człowiek). Opcjonalnie name."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"slug": text, "name": text},
+                "required": ["slug"],
+            },
+            handler=install_agent_package,
         ),
         "builder_get_mcp_package": mcp_gateway.BuiltinTool(
             name="builder_get_mcp_package",

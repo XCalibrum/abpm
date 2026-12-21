@@ -1,6 +1,7 @@
 # CHANGELOG — A10 agents
 
 ## Niewydane
+- `POST /api/agents/packages/{slug}/install`: paczka agenta tematycznego jako jedna operacja (skill z instrukcjami, zasadami i serwerami MCP paczki oraz agent z tym skillem). Wymaga zainstalowanych serwerów MCP paczki i uprawnienia `mcp.manage`, nazwa zajęta daje błąd (opcjonalne `name`).
 - Pole `desktop` w specyfikacji agenta („Dostępny w aplikacji desktop”, domyślnie wyłączone, child może je nadpisać): rozmowa z agentem w aplikacji XBPM na pulpicie, gdy administrator włączył `external_api.desktop.agents`.
 - Źródło wiedzy rodzaju `files` (wgrane pliki, `value` niepotrzebne) i ustawienia `config.max_file_mb` (1..100, domyślnie 20) oraz `config.file_types` (pdf, docx, doc, image, text). `INDEXED_KINDS` obejmuje `files`.
 - `GET /api/agents` przyjmuje `ids`, `limit` i `offset` i zwraca `total` (okno wyboru agenta z szukaniem i stronami, np. komponent „Chat z agentem” stron).

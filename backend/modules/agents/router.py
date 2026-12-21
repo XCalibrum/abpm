@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import Issue, ValidationFailed
 from app.deps import db_session
+from modules import mcp_gateway
 from modules.agents import library, service
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import AgentSpec, KnowledgeIn, SkillIn
@@ -75,6 +77,52 @@ async def detach_link(
     await service.get_for(s, p, agent_id, edit=True)
     await service.detach(s, p, agent_id, field, item_id)
     await s.commit()
+
+
+class AgentPackageInstall(BaseModel):
+    name: str = Field(default="", max_length=120)
+
+
+@router.post("/agents/packages/{slug}/install", status_code=201)
+async def install_agent_package(
+    slug: str,
+    body: AgentPackageInstall,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Paczka agenta tematycznego jako jedna operacja: skill z instrukcjami i serwerami MCP oraz agent z tym skillem."""
+    if not p.can(Permission.MCP_MANAGE.value):
+        raise ValidationFailed(
+            "Instalacja paczki agenta wymaga uprawnienia do serwerów MCP.",
+            [Issue("mcp.agent_package_perm", "Brak uprawnienia.")],
+        )
+    plan = await mcp_gateway.agent_package_plan(s, slug)
+    spec = plan["spec"]
+    name = body.name.strip() or spec["name"]
+    rules = "\n".join(f"- {r}" for r in spec["rules"])
+    examples = "\n".join(f"- {x}" for x in spec["examples"])
+    skill = await library.create_skill(
+        s,
+        p,
+        SkillIn(
+            name=name,
+            instructions=f"{spec['system_prompt']}\n\nZasady:\n{rules}\n\nPrzykładowe zadania:\n{examples}",
+            mcp_servers=plan["server_ids"],
+        ),
+    )
+    agent = await service.create(
+        s,
+        p,
+        AgentSpec(
+            name=name,
+            description=spec["description"],
+            goal=spec["system_prompt"],
+            model=spec["model"],
+            skills=[skill.id],
+        ),
+    )
+    await s.commit()
+    return {"agent_id": agent.id, "skill_id": skill.id, "name": name}
 
 
 @router.post("/agents", status_code=201)

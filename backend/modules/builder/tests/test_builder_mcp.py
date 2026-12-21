@@ -155,6 +155,7 @@ PKG_TOOLS = [
     "builder_list_agent_packages",
     "builder_get_agent_package",
     "builder_list_portal_packages",
+    "builder_install_agent_package",
 ]
 
 
@@ -179,6 +180,8 @@ async def test_package_catalog_tools(client, container):
     assert err
     err, text = await _call(client, h, "builder_list_agent_packages")
     assert not err and json.loads(text)["items"]
+    err, text = await _call(client, h, "builder_install_agent_package", slug="agent-google")
+    assert err and "Najpierw zainstaluj serwery MCP" in text
     err, text = await _call(client, h, "builder_list_portal_packages")
     portal = json.loads(text)
     assert not err and portal["online"] is False and portal["items"] == [] and portal["error"]

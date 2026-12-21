@@ -756,6 +756,32 @@ def agent_packages() -> list[dict[str, Any]]:
     return package_data.AGENT_PACKAGES
 
 
+async def agent_package_plan(s: AsyncSession, slug: str) -> dict[str, Any]:
+    """Co trzeba, by utworzyć agenta z paczki: specyfikacja i identyfikatory zainstalowanych serwerów MCP.
+
+    Błąd, gdy któryś serwer paczki nie jest zainstalowany (instaluje się go osobno, z poświadczeniem).
+    """
+    spec = next((p for p in agent_packages() if p["slug"] == slug), None)
+    if spec is None:
+        raise NotFound("paczka agenta", slug)
+    installs = await _installs(s)
+    ids: list[str] = []
+    missing: list[str] = []
+    docs = {d["slug"]: d for d in await _all_docs(s)}
+    for mcp_slug in spec["mcp"]:
+        found = installs.get(mcp_slug)
+        if found:
+            ids.append(found[0].id)
+        else:
+            missing.append(docs[mcp_slug]["name"] if mcp_slug in docs else mcp_slug)
+    if missing:
+        raise ValidationFailed(
+            "Najpierw zainstaluj serwery MCP tej paczki: " + ", ".join(missing) + ".",
+            [Issue("mcp.agent_package_missing", "Brak zainstalowanego serwera MCP.", "mcp")],
+        )
+    return {"spec": {k: v for k, v in spec.items() if k != "mcp"}, "server_ids": ids}
+
+
 async def agent_package_view(s: AsyncSession, slug: str) -> dict[str, Any]:
     spec = next((p for p in agent_packages() if p["slug"] == slug), None)
     if spec is None:
@@ -780,4 +806,5 @@ async def agent_package_view(s: AsyncSession, slug: str) -> dict[str, Any]:
         "servers": servers,
         "installable": not missing,
         "missing_transports": missing,
+        "ready_to_install": all(x["installed"] for x in servers),
     }

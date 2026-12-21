@@ -23,7 +23,12 @@ from modules.mcp_gateway.importer import export as export_servers
 from modules.mcp_gateway.importer import preview as preview_import
 from modules.mcp_gateway.interchange import load as load_servers_file
 from modules.mcp_gateway.models import McpGrant, McpPackage, McpServer
-from modules.mcp_gateway.packages import agent_package_view, agent_packages, list_packages
+from modules.mcp_gateway.packages import (
+    agent_package_plan,
+    agent_package_view,
+    agent_packages,
+    list_packages,
+)
 from modules.mcp_gateway.packages import export_catalog as export_package_catalog
 from modules.mcp_gateway.packages import export_package as export_package_doc
 from modules.mcp_gateway.packages import get_view as get_package
@@ -43,6 +48,7 @@ __all__ = [
     "RichResult",
     "ToolInfo",
     "ToolRef",
+    "agent_package_plan",
     "agent_package_view",
     "agent_packages",
     "call_tool",

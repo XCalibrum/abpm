@@ -420,7 +420,9 @@ STDIO_DENIED = (
 )
 
 
-LOCAL_DENIED = "Serwer MCP pod adresem lokalnym (localhost, 127.0.0.1) dodaje i zmienia tylko administrator."
+LOCAL_DENIED = (
+    "Serwer MCP pod adresem lokalnym (localhost, 127.0.0.1) dodaje i zmienia tylko administrator."
+)
 
 
 def _ensure_stdio(actor: Principal) -> None:

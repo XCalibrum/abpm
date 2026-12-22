@@ -105,10 +105,15 @@ export function ProcessEditorPage() {
           icon={Workflow}
           text={t("empty.pools")}
           action={
-            <LinkButton to={`${base}/pools/new`} variant="primary">
-              <Plus size={14} aria-hidden />
-              {t("process.pool.new")}
-            </LinkButton>
+            <>
+              <LinkButton to={`${base}/pools/new`} variant="primary">
+                <Plus size={14} aria-hidden />
+                {t("process.pool.new")}
+              </LinkButton>
+              <Button variant="secondary" onClick={() => void save({ ...s, pools: [{ id: "system", name: "", agent_id: null, system: true }] })}>
+                {t("process.pool.no_agent")}
+              </Button>
+            </>
           }
         />
       ) : (

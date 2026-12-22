@@ -109,6 +109,22 @@ describe("Połączone aplikacje", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/ext/grants/g1")).toBe(true));
     expect(await screen.findByText("Żadna aplikacja nie ma dostępu do Twojego konta.")).toBeInTheDocument();
   });
+
+  it("kod QR z adresem serwera dla aplikacji w telefonie", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /ext/grants": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/account/settings" });
+    expect(screen.queryByRole("img", { name: /Kod QR/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Pokaż kod QR dla telefonu" }));
+    const code = screen.getByRole("img", { name: `Kod QR z adresem ${window.location.origin}` });
+    expect(code.querySelectorAll("rect").length).toBeGreaterThan(50);
+    expect(screen.getByText(window.location.origin)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ukryj kod QR" }));
+    expect(screen.queryByRole("img", { name: /Kod QR/ })).not.toBeInTheDocument();
+  });
 });
 
 const SPEC: ProcessSpec = {

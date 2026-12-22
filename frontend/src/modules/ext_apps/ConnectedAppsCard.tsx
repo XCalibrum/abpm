@@ -5,6 +5,7 @@ import { Alert, Button, Card, ConfirmDialog } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { appName } from "./appName";
+import { ServerQr } from "./ServerQr";
 
 export interface Grant {
   id: string;
@@ -71,6 +72,7 @@ export function ConnectedAppsCard({ userId }: { userId?: string } = {}) {
           ))}
         </ul>
       )}
+      {!userId && <ServerQr />}
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}

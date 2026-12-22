@@ -55,6 +55,10 @@ export const EXTAPPS_PL: Record<string, string> = {
   "ext.connected.confirm": "Aplikacja {name} od razu straci dostęp. Żeby znów jej używać, trzeba się w niej zalogować.",
   "ext.connected.since": "Połączono {date}",
   "ext.connected.used": "ostatnio użyto {date}",
+  "ext.qr.show": "Pokaż kod QR dla telefonu",
+  "ext.qr.hide": "Ukryj kod QR",
+  "ext.qr.label": "Kod QR z adresem {address}",
+  "ext.qr.how": "W aplikacji XBPM na telefonie wybierz „Skanuj kod QR” i skieruj aparat na ten kod. Adres wpisze się sam.",
 
   "settings.ext": "Aplikacje zewnętrzne",
   "settings.ext.info": "Ośmiornica na pulpicie, aplikacja na telefon, dodatki poczty i komponent Salesforce uruchamiają procesy w imieniu zalogowanej osoby.",
@@ -148,6 +152,10 @@ export const EXTAPPS_EN: Record<string, string> = {
   "ext.connected.confirm": "{name} loses access right away. To use it again, sign in to it again.",
   "ext.connected.since": "Connected {date}",
   "ext.connected.used": "last used {date}",
+  "ext.qr.show": "Show a QR code for the phone",
+  "ext.qr.hide": "Hide the QR code",
+  "ext.qr.label": "QR code with the address {address}",
+  "ext.qr.how": "In the XBPM app on the phone choose “Scan a QR code” and point the camera at this code. The address fills in by itself.",
 
   "settings.ext": "External apps",
   "settings.ext.info": "The desktop octopus, the phone app, mail add-ins and the Salesforce component start processes on behalf of the signed-in person.",

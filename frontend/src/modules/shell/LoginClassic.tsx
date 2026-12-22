@@ -9,7 +9,7 @@ import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
-import { CompanyLogo } from "./CompanyLogo";
+import { useLogo } from "@/shared/look";
 
 
 /** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
@@ -34,6 +34,7 @@ function Field({ label, icon: Icon, value, onChange, type = "text", autoComplete
 /** Lewy panel: płynące kolory, neuronowa ośmiornica z biegnącymi impulsami i jedno hasło. */
 function Hero() {
   const t = useT();
+  const company = useLogo();
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
       <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
@@ -41,7 +42,7 @@ function Hero() {
       <NeuralOctopus className="absolute inset-0 h-full w-full" />
       <div aria-hidden className="absolute left-12 top-10 flex items-center gap-3 text-text">
         <LogoMark size={36} />
-        <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>
+        {!company && <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>}
       </div>
       <p className="lc-rise absolute inset-x-12 bottom-14 text-5xl font-bold leading-[1.1] tracking-tight text-text">
         {t("auth.classic.tagline.work")}
@@ -97,7 +98,6 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
           <div className="lc-card space-y-5 p-8">
           <div className="flex flex-col items-center gap-3">
             <LogoMark size={56} className="drop-shadow-lg" />
-            <CompanyLogo height={40} />
           </div>
           <h1 id={titleId} className="sr-only">
             {domain && onDomain ? t("auth.domain_title", { domain }) : t("app.name")}

@@ -8,6 +8,7 @@ import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
 import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
+import { useLogo } from "@/shared/look";
 import { LoginOctopus, OceanBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -260,6 +261,7 @@ function TurnView({ turn, form, token, label }: { turn: Turn; form: Form; token:
 /** Zwykła strona albo „Morze”: tło z ekranu logowania, nagłówek z logo XBPM, ośmiornica w rogu i stopka. */
 function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "ocean" | "plain"; mood: OctoMood }) {
   const t = useT();
+  const company = useLogo();
   if (theme === "plain") {
     return (
       <main className="grid min-h-screen place-items-start justify-items-center bg-bg p-4 sm:p-8">
@@ -278,10 +280,9 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
       </div>
       <header className="relative z-10 flex items-center justify-between gap-3 p-3 sm:p-4">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 shadow-md backdrop-blur">
-          <LogoMark size={22} />
-          <span className="text-sm font-semibold tracking-widest text-slate-900">{name}</span>
+          <LogoMark size={company ? 30 : 22} />
+          {!company && <span className="text-sm font-semibold tracking-widest text-slate-900">{name}</span>}
         </span>
-        <CompanyLogo height={36} className="rounded-md bg-white/80 p-1 backdrop-blur" />
         <LocaleSwitcher inline />
       </header>
       <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-6 pt-[8vh] sm:px-8 [&>section]:shadow-2xl [&>section]:shadow-black/40">{children}</main>

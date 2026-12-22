@@ -9,7 +9,6 @@ import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useAccess } from "./access";
 import { Logo, LogoMark } from "./Logo";
-import { CompanyLogo } from "./CompanyLogo";
 import { NAV_GROUPS } from "./nav";
 import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
@@ -148,7 +147,6 @@ export function AppShell() {
             )}
           >
             {wide && <div className={cn("flex h-12 shrink-0 items-center", narrow ? "justify-center" : "px-3")}>{narrow ? <LogoMark size={24} /> : <Logo name={t("app.name")} />}</div>}
-            {wide && !narrow && <CompanyLogo height={32} className="mx-3 mb-1 self-start" />}
             <ul className="flex-1 space-y-1 p-1.5">
               {NAV_GROUPS.filter((g) => g.items.some((item) => allows(item.permission))).map(({ labelKey, items }, index) => (
                 <li key={labelKey || `group-${index}`} className={cn(index > 0 && "border-t border-border pt-1.5")}>

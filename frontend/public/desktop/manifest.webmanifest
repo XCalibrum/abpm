@@ -1,0 +1,23 @@
+{
+  "id": "/desktop/",
+  "name": "XBPM Desktop",
+  "short_name": "XBPM",
+  "description": "Ośmiornica XBPM: uruchamiaj procesy, zadania i rozmowy z agentami. Run XBPM processes, tasks and agent chats.",
+  "lang": "pl",
+  "start_url": "/desktop/?source=pwa",
+  "scope": "/desktop/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06283d",
+  "theme_color": "#06283d",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Zadania", "short_name": "Zadania", "url": "/desktop/#tasks", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

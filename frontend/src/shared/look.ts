@@ -30,7 +30,7 @@ function cached(): Look {
 let current: Look = cached();
 
 /**
- * Styl „ołówek” dla looku `sea`: wspólny filtr SVG (drżąca kreska i ziarno papieru), do którego odwołuje się
+ * Styl „ołówek” dla looku `sea`: wspólny filtr SVG (drżąca kreska i przygaszone kolory), do którego odwołuje się
  * `index.css` przy ośmiornicach i płótnach. Atrybut `data-look` na `<html>` włącza go wszędzie naraz.
  */
 function applyLook(look: Look): void {
@@ -44,10 +44,7 @@ function applyLook(look: Look): void {
     '<svg width="0" height="0"><filter id="abpm-pencil" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">' +
     '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="wob"/>' +
     '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="shaky"/>' +
-    '<feColorMatrix in="shaky" type="saturate" values="0.62" result="soft"/>' +
-    '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="grain"/>' +
-    '<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 1.45" result="holes"/>' +
-    '<feComposite in="soft" in2="holes" operator="in"/></filter></svg>';
+    '<feColorMatrix in="shaky" type="saturate" values="0.62"/></filter></svg>';
   host.id = "abpm-pencil";
   document.body.appendChild(host);
 }

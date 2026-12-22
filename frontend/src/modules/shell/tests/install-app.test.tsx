@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { detectPlatform } from "@/shared/pwa";
 import { InstallAppCard } from "../InstallAppCard";
 
@@ -13,6 +13,17 @@ it("rozpoznaje system, z którego osoba instaluje aplikację", () => {
   expect(detectPlatform("Mozilla/5.0 (Windows NT 10.0) Chrome/120", 0, "Win32")).toBe("desktop");
   // iPad w trybie „strona na komputer” podaje się jako Mac, ale ma ekran dotykowy
   expect(detectPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", 5, "MacIntel")).toBe("ios-safari");
+});
+
+it("na telefonie karta prowadzi do instalacji XBPM Desktop, nie samego XBPM", () => {
+  const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/120");
+  try {
+    render(<InstallAppCard />);
+    expect(screen.getByRole("link", { name: "Zainstaluj XBPM Desktop" })).toHaveAttribute("href", "/desktop/");
+    expect(screen.queryByRole("button", { name: "Zainstaluj aplikację" })).not.toBeInTheDocument();
+  } finally {
+    ua.mockRestore();
+  }
 });
 
 it("karta instalacji pokazuje ikonę, wskazówkę z menu przeglądarki i link do XBPM Desktop", () => {

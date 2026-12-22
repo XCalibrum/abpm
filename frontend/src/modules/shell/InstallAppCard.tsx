@@ -22,11 +22,11 @@ function Step({ n, icon, title, hint }: { n: number; icon: ReactNode; title: str
 }
 
 /** Podgląd ikony tak, jak pojawi się na ekranie głównym (zaokrąglony kafelek z nazwą). */
-function IconPreview({ label }: { label: string }) {
+function IconPreview({ label, name = "XBPM" }: { label: string; name?: string }) {
   return (
     <figure className="flex shrink-0 flex-col items-center gap-1" aria-label={label}>
       <img src="/icons/maskable-192.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[1.1rem] border border-border shadow-md" />
-      <figcaption className="text-xs">XBPM</figcaption>
+      <figcaption className="text-xs">{name}</figcaption>
     </figure>
   );
 }
@@ -46,6 +46,27 @@ export function InstallAppCard() {
       setBusy(false);
     }
   };
+
+  // Na telefonie instalujemy XBPM Desktop, nie sam XBPM: instalacja dzieje się na stronie /desktop/.
+  if (pwa.platform !== "desktop" && !pwa.installed) {
+    return (
+      <Card title={t("pwa.title")} icon={AppWindow} collapseKey="pwa-install">
+        <div className="flex flex-wrap items-start gap-4">
+          <IconPreview label={t("pwa.preview")} name="XBPM Desktop" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <p className="text-sm text-muted">{t("pwa.phone.lead")}</p>
+            <a
+              href="/desktop/"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+            >
+              <Download size={16} aria-hidden /> {t("pwa.phone.install")}
+            </a>
+            {pwa.platform === "ios-other" && <Alert>{t("pwa.ios.other")}</Alert>}
+          </div>
+        </div>
+      </Card>
+    );
+  }
 
   let body: ReactNode;
   if (pwa.installed || result === "done") {

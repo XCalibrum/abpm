@@ -88,8 +88,9 @@ class ProcessJob:
         ) and kernel32.AssignProcessToJobObject(job, int(proc._handle))  # type: ignore[attr-defined]
         if not ok:
             log.warning(
-                "Nie udało się objąć CLI agenta Job Object (błąd %s).", ctypes.get_last_error()
-            )  # type: ignore[attr-defined,unused-ignore]
+                "Nie udało się objąć CLI agenta Job Object (błąd %s).",
+                ctypes.get_last_error(),  # type: ignore[attr-defined,unused-ignore]
+            )
             kernel32.CloseHandle(job)
             return None
         return int(job)

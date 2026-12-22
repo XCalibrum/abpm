@@ -75,7 +75,8 @@ describe("Zadanie manualne w edytorze procesu", () => {
     renderApp(<App />, { route: `/processes/w1/steps/${id}/form` });
     await user.click(await screen.findByRole("button", { name: "Dodaj pole: Wybór jednej opcji" }));
     expect(screen.getByRole("button", { name: "Zapisz" })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Dodaj co najmniej jedną opcję.");
+    // obok błędu pola może pojawić się powiadomienie o zapisie (też role=alert), więc szukamy po treści
+    expect(screen.getByText("Dodaj co najmniej jedną opcję.")).toHaveAttribute("role", "alert");
   });
 
   it("krok podglądu: „Zaproponuj widok z AI” wstawia formularz zaproponowany przez AI do kreatora", async () => {

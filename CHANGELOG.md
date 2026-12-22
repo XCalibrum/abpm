@@ -3,6 +3,20 @@
 Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą zmieniać zachowanie bez
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
+## 0.3.2 (2026-12-22)
+
+- Katalog paczek MCP i integracji: aplikacje z przewodnikami (po sprawdzeniu sondą zostały te ze zdalnym serwerem MCP), strona paczki z opisem i listą zawartości, wybór gotowych paczek w formularzu serwera i w Ustawieniach, narzędzia Budowniczego (lista, szczegóły, instalacja, eksport, import), tryb bez internetu z buforem.
+- Współdzielenie: katalog paczek z portalu jako osobny widok (kafelki i tabela, szukanie, filtr rodzaju, alfabet, strony), pojedyncze pliki zawijane w paczkę, paczki agentów tematycznych instalowane jako skill i agent.
+- XBPM jako aplikacja przeglądarkowa (PWA): manifest, ikony, service worker i karta instalacji w Moich ustawieniach. XBPM Desktop w przeglądarce pod `/desktop/` (także przez most), z ekranem logowania bez historii i ustawień przed zalogowaniem. Okno aplikacji bez przełącznika ukrywania paska tytułu.
+- Aplikacja na telefon, etap 0: klient `xbpm-mobile` ze stałym adresem zwrotnym, kanał procesu Telefon i funkcje telefonu w Aplikacjach zewnętrznych.
+- Aplikacja na pulpicie: zadania i formularze rozstrzygane w aplikacji, rozmowy z agentami (lista, historia, odpowiedź na żywo, pliki), zadania dla osób i grup z parametrów Użytkownik i Grupa, strumień zmian zadań, motyw sezonowy w API.
+- Edytor procesów: pool zastąpiony pojęciem Agent, zwinięty pool zostawia ikony kroków i widoczne przewody, nowy agent z nazwą wybranego agenta.
+- Obiekty i strony: wyzwalacze rekordów (proces po utworzeniu i zmianie), procesy rekordu w widoku zaawansowanym, komponenty Zegar, Oś czasu i Chat z agentem, formularz rekordu i nazwane układy.
+- Czat i wiedza: tagi rozmów, obrazy wyników agenta w odpowiedzi, źródło wiedzy z plików (PDF, DOCX, DOC, zdjęcia), odbiorcy treści także jako grupy.
+- Listy: przełącznik kafelki i tabela zapamiętany osobno dla każdej listy, sortowanie po kolumnie przez kliknięcie nagłówka.
+- Wykorzystanie AI: zapis zużycia per wywołanie CLI i dashboard administratora.
+- Naprawy i porządki: kontrole CI zielone także na PostgreSQL (testy paczek z prawdziwym katalogiem, blokada klastra), kopie PWA poza kontrolą nagłówków licencji, zgodność importów między modułami z architekturą.
+
 ## 0.3.1 (2026-12-20)
 
 - Języki i teksty interfejsu: moduł translations (dowolne języki, dwa główne, nadpisania tekstów), osobna zakładka Ustawień z dodawaniem w podwidoku i tekstami obok języka wzorcowego. Wartości pól w innych językach (agenci, procesy, usługi, obiekty, widoki, strony, przewodniki, formularze publiczne z `?lang=`) z tłumaczeniem przez AI.

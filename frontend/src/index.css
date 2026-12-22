@@ -326,3 +326,24 @@ main { transition: padding-right 0.3s ease-out; }
 @keyframes lc-spin { to { rotate: 360deg; } }
 @keyframes lc-shine { 40%, 100% { translate: 120% 0; } }
 @media (prefers-reduced-motion: reduce) { .lc-glow::before, .lc-go::after { animation: none !important; } }
+
+/* Styl „ołówek” (look sea): ośmiornice wszędzie, gdzie występują, i morskie płótna dostają drżącą kreskę, przygaszone
+   kolory i ziarno papieru z hatchingiem. Filtr #abpm-pencil wstawia shared/look.ts. */
+html[data-look="sea"] svg.login-octo,
+html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
+html[data-look="sea"] canvas.login-ocean,
+html[data-look="sea"] .sea-pencil canvas { filter: saturate(0.6) contrast(1.06) sepia(0.16); }
+html[data-look="sea"] :has(> canvas.login-ocean)::after,
+html[data-look="sea"] .sea-pencil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 250;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  background-image:
+    repeating-linear-gradient(55deg, rgb(40 40 50 / 0.09) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-35deg, rgb(40 40 50 / 0.05) 0 1px, transparent 1px 9px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.2 0 0 0 0 0.25 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}

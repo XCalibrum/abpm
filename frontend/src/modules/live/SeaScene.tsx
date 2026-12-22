@@ -311,7 +311,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : "bg-[#17608f]"} ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}

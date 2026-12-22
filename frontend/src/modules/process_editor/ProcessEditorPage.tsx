@@ -105,15 +105,14 @@ export function ProcessEditorPage() {
           icon={Workflow}
           text={t("empty.pools")}
           action={
-            <>
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <LinkButton to={`${base}/pools/new`} variant="primary">
-                <Plus size={14} aria-hidden />
-                {t("process.pool.new")}
+                {t("process.pool.pick")}
               </LinkButton>
               <Button variant="secondary" onClick={() => void save({ ...s, pools: [{ id: "system", name: "", agent_id: null, system: true }] })}>
                 {t("process.pool.no_agent")}
               </Button>
-            </>
+            </div>
           }
         />
       ) : (

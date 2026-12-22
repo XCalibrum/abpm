@@ -2617,6 +2617,7 @@ export const EN: Record<string, string> = {
   "form.problem.no_source": "A read-only form field must have a data source.",
   "form.fill": "Form to fill in",
   "process.pool.agent": "Agent",
+  "process.pool.pick": "Choose an agent",
   "process.pool.no_agent": "Without an agent (system lane)",
   "process.pool.system": "System",
   "process.pool.system_hint": "system path, not editable",

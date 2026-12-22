@@ -2743,6 +2743,7 @@ const PL: Record<string, string> = {
   "form.problem.no_source": "Pole w formularzu tylko do odczytu musi mieć źródło danych.",
   "form.fill": "Formularz do wypełnienia",
   "process.pool.agent": "Agent",
+  "process.pool.pick": "Wybierz agenta",
   "process.pool.no_agent": "Bez agenta (ścieżka systemowa)",
   "process.pool.system": "System",
   "process.pool.system_hint": "ścieżka systemowa, nie edytowalna",

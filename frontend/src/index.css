@@ -327,9 +327,11 @@ main { transition: padding-right 0.3s ease-out; }
 @keyframes lc-shine { 40%, 100% { translate: 120% 0; } }
 @media (prefers-reduced-motion: reduce) { .lc-glow::before, .lc-go::after { animation: none !important; } }
 
-/* Styl „ołówek” (look sea): ośmiornice wszędzie, gdzie występują, i morskie płótna dostają drżącą kreskę, przygaszone
-   kolory (bez tekstur). Filtr #abpm-pencil wstawia shared/look.ts. */
+/* Styl „ołówek” (look sea): czarny rysik, tylko kontury bez wypełnień, różne odcienie grafitu zależnie od siły krawędzi.
+   Ośmiornice wszędzie, gdzie występują, mają drżącą kreskę, a morskie płótna sam kontur na papierze. Filtry wstawia shared/look.ts. */
 html[data-look="sea"] svg.login-octo,
 html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
 html[data-look="sea"] canvas.login-ocean,
-html[data-look="sea"] .sea-pencil canvas { filter: saturate(0.6) contrast(1.06) sepia(0.16); }
+html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
+html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }
+html[data-look="sea"] :has(> canvas.login-ocean) { background-color: #f7f4ec; }

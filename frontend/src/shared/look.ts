@@ -36,16 +36,31 @@ let current: Look = cached();
 function applyLook(look: Look): void {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.look = look;
-  if (document.getElementById("abpm-pencil")) return;
+  if (document.getElementById("abpm-filters")) return;
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   host.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+  // Rysik jak czarny ołówek: tylko kontury (krawędzie koloru i sylwetki), bez wypełnień. Siła krawędzi daje odcień
+  // grafitu. `abpm-pencil` dodatkowo drży (ręka), `abpm-lines` jest samym konturem (duże, animowane płótna).
+  const edges = (slope: number, cut: number) =>
+    '<feFlood flood-color="#8a8a8a" result="bg"/>' +
+    '<feComposite in="SRC" in2="bg" operator="over" result="flat"/>' +
+    '<feConvolveMatrix in="flat" order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true" edgeMode="duplicate" result="e1"/>' +
+    '<feConvolveMatrix in="flat" order="3" kernelMatrix="1 1 1 1 -8 1 1 1 1" preserveAlpha="true" edgeMode="duplicate" result="e2"/>' +
+    '<feComposite in="e1" in2="e2" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>' +
+    '<feColorMatrix type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.1  0 0 0 0 0.12  2.4 2.4 2.4 0 0"/>' +
+    `<feComponentTransfer><feFuncA type="linear" slope="${slope}" intercept="${-cut}"/></feComponentTransfer>`;
   host.innerHTML =
-    '<svg width="0" height="0"><filter id="abpm-pencil" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">' +
+    '<svg width="0" height="0"><defs>' +
+    '<filter id="abpm-pencil" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">' +
     '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="wob"/>' +
-    '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="shaky"/>' +
-    '<feColorMatrix in="shaky" type="saturate" values="0.62"/></filter></svg>';
-  host.id = "abpm-pencil";
+    '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="SRC"/>' +
+    edges(1.8, 0.42) +
+    '</filter>' +
+    '<filter id="abpm-lines" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+    edges(3, 0.6).replace('in="SRC" in2="bg" operator="over" result="flat"/>', 'in="SourceGraphic" in2="bg" operator="over" result="flat0"/><feGaussianBlur in="flat0" stdDeviation="1.3" result="flat"/>') +
+    '</filter></defs></svg>';
+  host.id = "abpm-filters";
   document.body.appendChild(host);
 }
 if (typeof document !== "undefined") {

@@ -335,3 +335,15 @@ html[data-look="sea"] canvas.login-ocean,
 html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
 html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }
 html[data-look="sea"] :has(> canvas.login-ocean) { background-color: #f7f4ec; }
+/* Statek na logowaniu w tym samym stylu: kadłub, maszt, reja, koło i sterówka konturem, chorągwie i tabliczki jako obrys na papierze. */
+html[data-look="sea"] .login-ship svg[viewBox="0 0 352 200"],
+html[data-look="sea"] .login-ship .login-wheel,
+html[data-look="sea"] .login-helm-post { filter: url(#abpm-pencil); }
+html[data-look="sea"] .login-mast,
+html[data-look="sea"] .login-yard,
+html[data-look="sea"] .login-helm-post { background: none; box-shadow: none; border: 1.5px solid rgb(40 40 48 / 0.7); }
+html[data-look="sea"] .login-flag { clip-path: none; background: #fbf8f0; border: 1.5px solid rgb(40 40 48 / 0.75); border-radius: 3px 8px 3px 8px; }
+html[data-look="sea"] .login-flag::before { background: rgb(40 40 48 / 0.75); width: 2px; }
+html[data-look="sea"] .login-note { background: #fbf8f0; border: 1.5px solid rgb(40 40 48 / 0.75); box-shadow: none; }
+html[data-look="sea"] .login-helm-label { background: #fbf8f0; color: #26262c; border: 1.5px solid rgb(40 40 48 / 0.75); box-shadow: none; }
+html[data-look="sea"] .login-helm:hover .login-helm-label { background: #f0ebde; }

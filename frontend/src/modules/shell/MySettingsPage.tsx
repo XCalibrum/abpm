@@ -6,6 +6,7 @@ import { ConnectedAppsCard } from "@/modules/ext_apps";
 import { MyLimitsCard } from "@/modules/runs";
 import { savedLocally } from "@/shared/saveStatus";
 import { useTheme, type ThemeChoice } from "@/shared/theme";
+import { InstallAppCard } from "./InstallAppCard";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 
 /** Ustawienia aktualnego użytkownika (podwidok otwierany z menu użytkownika). Zmiany działają od razu. */
@@ -35,6 +36,7 @@ export function MySettingsPage() {
           />
         </div>
       </Card>
+      <InstallAppCard />
       <MyLimitsCard />
       <ConnectedAppsCard />
     </>

@@ -42,6 +42,7 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
 
   "ext.app.xbpm-desktop": "XBPM na pulpicie",
+  "ext.app.xbpm-desktop-web": "XBPM Desktop w przeglądarce",
   "ext.app.xbpm-mobile": "XBPM w telefonie",
   "ext.app.xbpm-outlook": "XBPM w Outlooku",
   "ext.app.xbpm-gmail": "XBPM w Gmailu",
@@ -131,6 +132,7 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.agents.chat": "Chat on your behalf with the agents made available in the app",
 
   "ext.app.xbpm-desktop": "XBPM Desktop",
+  "ext.app.xbpm-desktop-web": "XBPM Desktop in the browser",
   "ext.app.xbpm-mobile": "XBPM Mobile",
   "ext.app.xbpm-outlook": "XBPM for Outlook",
   "ext.app.xbpm-gmail": "XBPM for Gmail",

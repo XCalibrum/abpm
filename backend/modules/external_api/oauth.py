@@ -87,12 +87,14 @@ class AuthRequest:
         return f"{self.redirect_uri}{sep}{urlencode({**params, 'state': self.state})}"
 
 
-async def check_request(s: AsyncSession, q: dict[str, str]) -> AuthRequest:
+async def check_request(
+    s: AsyncSession, q: dict[str, str], own_origins: frozenset[str] = frozenset()
+) -> AuthRequest:
     """Sprawdza żądanie autoryzacji. Nieznany klient albo obcy adres zwrotny: błąd na stronie XBPM (nigdy
     przekierowanie, bo adres mógł podać napastnik). Pozostałe błędy wracają do aplikacji (``RedirectError``)."""
     client = clients.get(q.get("client_id", ""))
     redirect_uri = q.get("redirect_uri", "")
-    if client is None or not await clients.redirect_allowed(s, client, redirect_uri):
+    if client is None or not await clients.redirect_allowed(s, client, redirect_uri, own_origins):
         raise DomainError(
             "ext.bad_client",
             "Ta aplikacja nie jest dopuszczona w XBPM albo podała nieznany adres powrotu. "

@@ -18,6 +18,8 @@ from modules import settings
 
 #: adres zwrotny aplikacji XBPM Mobile (schemat = odwrócona domena, jeden ukośnik, RFC 8252 §7.1)
 MOBILE_REDIRECT = "pl.calibrum.xbpm:/oauth"
+#: strona XBPM Desktop jako PWA (serwowana pod adresem XBPM), jej adres to adres zwrotny
+WEB_DESKTOP_PATH = "/desktop/"
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,8 @@ class Client:
     channel: str = ""
     #: stałe adresy zwrotne (aplikacja na telefon), mają pierwszeństwo przed ustawieniem i loopback
     fixed_redirects: tuple[str, ...] = ()
+    #: ścieżka strony aplikacji webowej (PWA) serwowanej przez sam XBPM: adres zwrotny to jej adres na własnym źródle
+    web_path: str = ""
 
 
 CLIENTS: dict[str, Client] = {
@@ -39,6 +43,7 @@ CLIENTS: dict[str, Client] = {
         Client(
             "xbpm-mobile", "XBPM w telefonie", channel="mobile", fixed_redirects=(MOBILE_REDIRECT,)
         ),
+        Client("xbpm-desktop-web", "XBPM Desktop w przeglądarce", channel="desktop", web_path=WEB_DESKTOP_PATH),
         Client("xbpm-outlook", "XBPM w Outlooku", settings.EXT_REDIRECTS_OUTLOOK, "mail"),
         Client("xbpm-gmail", "XBPM w Gmailu", settings.EXT_REDIRECTS_GMAIL, "mail"),
         Client(
@@ -87,9 +92,31 @@ def _loopback(uri: str) -> bool:
     )
 
 
-async def redirect_allowed(s: AsyncSession, client: Client, uri: str) -> bool:
+def _own_web_page(uri: str, path: str, own_origins: frozenset[str]) -> bool:
+    """``{źródło XBPM}{path}`` bez zapytania i fragmentu. Źródłem jest tylko adres samego XBPM, więc obca strona nie
+    odbierze kodu (a PKCE i tak wiąże kod z aplikacją, która zaczęła logowanie)."""
+    try:
+        parts = urlsplit(uri)
+    except ValueError:
+        return False
+    origin = f"{parts.scheme}://{parts.netloc}".lower()
+    return (
+        parts.scheme in ("http", "https")
+        and origin in own_origins
+        and parts.path == path
+        and not parts.query
+        and not parts.fragment
+        and "@" not in parts.netloc
+    )
+
+
+async def redirect_allowed(
+    s: AsyncSession, client: Client, uri: str, own_origins: frozenset[str] = frozenset()
+) -> bool:
     if len(uri) > 500:
         return False
+    if client.web_path:
+        return _own_web_page(uri, client.web_path, own_origins)
     if client.fixed_redirects:
         return uri in client.fixed_redirects
     if not client.redirects_key:

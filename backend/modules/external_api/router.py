@@ -91,6 +91,17 @@ class AuthorizeIn(BaseModel):
     approve: bool = False
 
 
+async def own_origins(request: Request, s: AsyncSession) -> frozenset[str]:
+    """Źródła samego XBPM: adres z Ustawień, adres żądania i źródło strony, z której przeglądarka woła API."""
+    found = {await web_base(request, s), str(request.base_url).rstrip("/"), request.headers.get("origin", "")}
+    out: set[str] = set()
+    for url in found:
+        parts = urlsplit(url.strip())
+        if parts.scheme and parts.netloc:
+            out.add(f"{parts.scheme}://{parts.netloc}".lower())
+    return frozenset(out)
+
+
 def _query(body: AuthorizeIn) -> dict[str, str]:
     return body.model_dump(exclude={"approve"})
 
@@ -106,7 +117,7 @@ async def authorize_request(
     ``redirect`` (strona przekierowuje bez pytania)."""
     await ensure_enabled(request, s)
     try:
-        req = await oauth.check_request(s, _query(body))
+        req = await oauth.check_request(s, _query(body), await own_origins(request, s))
     except oauth.RedirectError as exc:
         return {"redirect": exc.redirect}
     return {
@@ -128,7 +139,7 @@ async def authorize(
     """Zgoda albo odmowa. Zwraca adres powrotu do aplikacji (z kodem albo z ``error=access_denied``)."""
     await ensure_enabled(request, s)
     try:
-        req = await oauth.check_request(s, _query(body))
+        req = await oauth.check_request(s, _query(body), await own_origins(request, s))
     except oauth.RedirectError as exc:
         return {"redirect": exc.redirect}
     if not body.approve:

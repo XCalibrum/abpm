@@ -43,6 +43,22 @@ GUIDES: dict[str, Any] = {
 }
 
 
+@pytest.fixture
+def repo_dir(tmp_path_factory) -> Path:
+    """Osobny katalog, który XBPM może udostępnić (nie leży w katalogu danych próby i go nie zawiera)."""
+    return tmp_path_factory.mktemp("repo")
+
+
+def _real_dirs(file: dict[str, Any], folder: Path) -> dict[str, Any]:
+    """Wzorcowa ścieżka katalogu w paczce (np. `C:\\sciezka\\...`) nie jest bezwzględna na każdym systemie, więc
+    w próbie import dostaje prawdziwy katalog, tak jak zrobiłaby to osoba wpisująca własną ścieżkę."""
+    for item in file["items"]:
+        body = item["file"]
+        if item["kind"] == "knowledge" and body.get("kind") == "dir":
+            body["value"] = str(folder)
+    return file
+
+
 async def _import(client, file: dict[str, Any]):
     """Import paczki. Gdy w tle akurat zapisuje silnik, SQLite odpowiada 503 (cały import wycofany), więc ponawiamy."""
     for _ in range(5):
@@ -65,8 +81,8 @@ def _texts(value: Any):
 
 
 @pytest.mark.parametrize("slug", sorted(PACKS))
-async def test_pack_imports_completely_and_is_clean(client, slug):
-    file = PACKS[slug].build()
+async def test_pack_imports_completely_and_is_clean(client, slug, repo_dir):
+    file = _real_dirs(PACKS[slug].build(), repo_dir)
     if os.environ.get("MARKET_WRITE"):
         target = ROOT / "docs" / "marketplace" / slug
         target.mkdir(parents=True, exist_ok=True)
@@ -106,11 +122,13 @@ async def test_pack_imports_completely_and_is_clean(client, slug):
     assert {r["status"] for r in again.json()["results"]} == {"skipped"}
 
 
-async def _run_dev(client, container, agent_reply, example: str) -> tuple[list[str], dict]:
+async def _run_dev(
+    client, container, agent_reply, example: str, folder: Path
+) -> tuple[list[str], dict]:
     reply = agent_reply(
         lambda prompt: "Zrobione. Gałąź feature/DEMO-12, MR: https://github.com/x/y/pull/1"
     )
-    imported = await _import(client, dev.build())
+    imported = await _import(client, _real_dirs(dev.build(), folder))
     assert imported.status_code == 201, imported.text
     assert all(r["status"] == "created" for r in imported.json()["results"]), imported.json()
     for cred in (await client.get("/api/credentials")).json()["items"]:
@@ -136,16 +154,20 @@ async def _run_dev(client, container, agent_reply, example: str) -> tuple[list[s
     return reply.prompts, state
 
 
-async def test_dev_process_stops_cheaply_when_jira_has_nothing(client, container, agent_reply):
-    prompts, state = await _run_dev(client, container, agent_reply, "Brak zgłoszeń")
+async def test_dev_process_stops_cheaply_when_jira_has_nothing(
+    client, container, agent_reply, repo_dir
+):
+    prompts, state = await _run_dev(client, container, agent_reply, "Brak zgłoszeń", repo_dir)
     assert state["status"] == "succeeded", state
     assert prompts == []  # agent (tokeny) nie ruszył
     done = {s["step_id"] for s in state["steps"] if s["status"] == "done"}
     assert "brak" in done and "praca" not in done
 
 
-async def test_dev_process_hands_issue_to_agent_and_records_result(client, container, agent_reply):
-    prompts, state = await _run_dev(client, container, agent_reply, "Jest zgłoszenie")
+async def test_dev_process_hands_issue_to_agent_and_records_result(
+    client, container, agent_reply, repo_dir
+):
+    prompts, state = await _run_dev(client, container, agent_reply, "Jest zgłoszenie", repo_dir)
     assert state["status"] == "succeeded", state
     assert len(prompts) == 1 and "DEMO-12" in prompts[0]
     objects = (await client.get("/api/objects")).json()["items"]

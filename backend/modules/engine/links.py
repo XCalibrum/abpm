@@ -72,7 +72,9 @@ async def link(
     return row
 
 
-def _scope(object_id: str, record_id: str, viewer: Principal | None) -> Select[Any]:
+def _scope(
+    object_id: str, record_id: str, viewer: Principal | None
+) -> Select[RunRecord, ProcessRun]:
     """Powiązania rekordu z przebiegami. Z ``viewer`` tylko przebiegi własne i procesów, które ta osoba widzi."""
     stmt = (
         select(RunRecord, ProcessRun)
@@ -88,7 +90,7 @@ def _scope(object_id: str, record_id: str, viewer: Principal | None) -> Select[A
 
 def _item(link_row: RunRecord, run: ProcessRun, *, snapshot: bool) -> dict[str, Any]:
     step = ProcessSpec.model_validate(run.spec).step(run.current_step or "")
-    item = {
+    item: dict[str, Any] = {
         "id": link_row.id,
         "run_id": run.id,
         "process_id": run.process_id,

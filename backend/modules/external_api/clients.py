@@ -43,7 +43,12 @@ CLIENTS: dict[str, Client] = {
         Client(
             "xbpm-mobile", "XBPM w telefonie", channel="mobile", fixed_redirects=(MOBILE_REDIRECT,)
         ),
-        Client("xbpm-desktop-web", "XBPM Desktop w przeglądarce", channel="desktop", web_path=WEB_DESKTOP_PATH),
+        Client(
+            "xbpm-desktop-web",
+            "XBPM Desktop w przeglądarce",
+            channel="desktop",
+            web_path=WEB_DESKTOP_PATH,
+        ),
         Client("xbpm-outlook", "XBPM w Outlooku", settings.EXT_REDIRECTS_OUTLOOK, "mail"),
         Client("xbpm-gmail", "XBPM w Gmailu", settings.EXT_REDIRECTS_GMAIL, "mail"),
         Client(

@@ -13,10 +13,13 @@ const STYLES = [
   [/\.css$/, (t) => `/* ${t} */`],
 ];
 
+// zbudowane kopie XBPM Desktop (PWA) z innego repozytorium: to wynik budowania, nie nasz kod źródłowy
+const COPIES = ["frontend/public/desktop/", "bridge/abpm_bridge/static/desktop/"];
+
 // także pliki jeszcze niedodane do gita (ale nie ignorowane)
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" })
   .split("\0")
-  .filter(Boolean);
+  .filter((file) => file && !COPIES.some((prefix) => file.startsWith(prefix)));
 
 const fix = process.argv.includes("--fix");
 const missing = [];

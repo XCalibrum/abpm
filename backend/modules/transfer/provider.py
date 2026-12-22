@@ -18,8 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from modules import agents
-from modules.agents import prompt
-from modules.agents.spec import AgentSpec, SkillIn
+from modules.agents import AgentSpec, SkillIn, prompt
 from modules.identity import Principal, access
 
 #: dostawca → (nazwa do pokazania, katalog agentów, przyrostek pliku agenta, katalog skilli)

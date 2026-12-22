@@ -729,3 +729,23 @@ def test_source_from_step_after_or_on_other_branch_is_unreachable():
     )
     assert reachable_before(err, "h") == {"a", "z"}
     assert "source_unreachable" not in _codes(err)
+
+
+def test_gate_in_system_pool_decides_from_data_only():
+    """Proces bez agentów: bramka w ścieżce systemowej działa na danych, bez agenta i bez tokenów."""
+    pools = [{"id": "system", "system": True}]
+    steps = [
+        {"id": "a", "kind": "wait", "pool": "system", "wait_minutes": 1},
+        {"id": "g", "kind": "gate", "pool": "system", "instructions": ""},
+        {"id": "b", "kind": "wait", "pool": "system", "wait_minutes": 1},
+        {"id": "z", "kind": "end", "pool": "system"},
+    ]
+    rule = {"when": {"source": "system:now", "op": "contains", "value": "2"}}
+    ok = [("a", "g"), ("g", "b", rule), ("g", "z"), ("b", "z")]
+    assert _codes(_spec(steps, ok, pools=pools)) == []
+    verbal = [("a", "g"), ("g", "b", {"condition": "duża"}), ("g", "z"), ("b", "z")]
+    assert "gate_system_data" in _codes(_spec(steps, verbal, pools=pools))
+    # w torze agenta bramka słowna nadal jest poprawna
+    in_agent = [{**s, "pool": "ag"} if s["id"] == "g" else s for s in steps]
+    both = [{"id": "ag", "agent_id": "x"}, *pools]
+    assert "gate_system_data" not in _codes(_spec(in_agent, verbal, pools=both))

@@ -141,8 +141,9 @@ def _trigger(v: _V) -> None:
 
 #: rodzaje, które mogą stać w poolu systemowym albo w torze agenta. „Uruchom proces”: tylko układ. Zadanie manualne
 #: w torze agenta nadal wykonuje człowiek, a agent toru jest jego asystentem (rozmowa i wypełnianie pól).
-#: Koniec może stać też w poolu systemowym (proces bez agentów, np. quiz z samymi zadaniami manualnymi)
-ANY_POOL_KINDS = frozenset({"subprocess", "manual", "end"})
+#: Koniec może stać też w poolu systemowym (proces bez agentów, np. quiz z samymi zadaniami manualnymi).
+#: Bramka w poolu systemowym rozstrzyga wyłącznie z danych (bez agenta, bez tokenów), zob. ``_gates``
+ANY_POOL_KINDS = frozenset({"subprocess", "manual", "end", "gate"})
 
 
 def _pools(v: _V) -> None:
@@ -172,6 +173,11 @@ def _pools(v: _V) -> None:
                 f"pools.{i}.agent_id",
             )
         seen_agents.add(p.agent_id)
+
+
+def pool_is_system(v: _V, s: Step) -> bool:
+    pool = v.spec.pool(s.pool)
+    return bool(pool and pool.system)
 
 
 def _edges(v: _V) -> None:
@@ -244,7 +250,14 @@ def _routing(v: _V) -> None:
                 )
             for n, e in enumerate(data, 1):
                 _gate_rule(v, s, e.when, n, path)
-            if not data and not s.instructions:
+            if not data and pool_is_system(v, s):
+                v.err(
+                    "gate_system_data",
+                    f"Bramka {_name(s)} stoi w ścieżce systemowej, więc nie ma agenta. Ustaw warunki z danych albo przenieś ją do toru agenta.",
+                    path,
+                    s,
+                )
+            elif not data and not s.instructions:
                 v.err(
                     "gate_question",
                     f"Napisz, co rozstrzyga bramka {_name(s)}.",

@@ -266,7 +266,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
           <X size={13} aria-hidden />
         </button>
       </div>
-      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: SYSTEM_KINDS.filter((k) => k !== "loop_end") }].map((pool) => (
+      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: [...SYSTEM_KINDS.filter((k) => k !== "loop_end"), "gate" as StepKind] }].map((pool) => (
         <div key={pool.id} className="border-t border-border py-1">
           <p className="truncate px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{poolName(pool.id)}</p>
           {pool.kinds

@@ -1,6 +1,7 @@
 # CHANGELOG — A14 processes
 
 ## Niewydane
+- Bramka z warunkami z danych może stać w ścieżce systemowej, więc proces da się zbudować bez żadnego agenta i wykonać bez tokenów. Bramka słowna w ścieżce systemowej to uwaga `gate_system_data`. Edytor: bramka w palecie ścieżki systemowej, formularz bez trybu AI.
 - Komunikaty widoczne dla użytkownika walidatorów i serwisu (`pool_missing`, `system_pool`, `system_pools`, `agent_missing`): koncept „Pool” zastąpiony „Agent”. Model danych, pola API i zapisany JSON bez zmian.
 - Polla w odpowiedzi procesu (`pools`) mają `description` agenta toru (puste, gdy agenta nie ma); używane jako podpowiedź po najechaniu na pool na kanwie.
 

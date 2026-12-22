@@ -360,3 +360,12 @@ describe("grupowanie jednakowych akcji na schemacie", () => {
     expect(findGroups(withError)).toEqual([]);
   });
 });
+
+describe("bramka w ścieżce systemowej", () => {
+  it("zostaje w ścieżce systemowej, gdy proces nie ma agentów", async () => {
+    const { poolFor, SYSTEM_POOL } = await import("../processApi");
+    const spec = { pools: [], steps: [], edges: [] } as never;
+    expect(poolFor(spec, {} as never, "gate")).toBe(SYSTEM_POOL);
+    expect(poolFor(spec, { pool: SYSTEM_POOL } as never, "gate")).toBe(SYSTEM_POOL);
+  });
+});

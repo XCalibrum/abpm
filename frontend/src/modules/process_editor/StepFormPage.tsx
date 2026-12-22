@@ -108,7 +108,7 @@ interface Branch {
  * Gałęzie bramki: warunki słowne (drogę wybiera AI) albo warunki z danych (porównanie bez AI). Gałąź bez warunku
  * to „w pozostałych przypadkach”.
  */
-function GateFields({ byData, setByData, branches, setBranches, question, setQuestion }: { byData: boolean; setByData: (v: boolean) => void; branches: Branch[]; setBranches: (v: Branch[]) => void; question: string; setQuestion: (v: string) => void }) {
+function GateFields({ dataOnly, byData, setByData, branches, setBranches, question, setQuestion }: { dataOnly: boolean; byData: boolean; setByData: (v: boolean) => void; branches: Branch[]; setBranches: (v: Branch[]) => void; question: string; setQuestion: (v: string) => void }) {
   const t = useT();
   const { resolved: theme } = useTheme();
   const palette = BRANCH_COLORS[theme];
@@ -116,7 +116,7 @@ function GateFields({ byData, setByData, branches, setBranches, question, setQue
   const dot = (i: number, className: string) => <span aria-hidden className={`${className} h-3 w-3 shrink-0 rounded-full`} style={{ backgroundColor: palette[i % palette.length] }} />;
   return (
     <>
-      {branches.length > 0 && (
+      {branches.length > 0 && !dataOnly && (
         <Segmented
           label={t("process.gate.mode")}
           value={byData ? "data" : "ai"}
@@ -127,7 +127,7 @@ function GateFields({ byData, setByData, branches, setBranches, question, setQue
           ]}
         />
       )}
-      {!byData && <TextArea label={t("process.instructions.gate")} value={question} onChange={setQuestion} rows={2} />}
+      {!byData && !dataOnly && <TextArea label={t("process.instructions.gate")} value={question} onChange={setQuestion} rows={2} />}
       <fieldset className="space-y-3">
         <legend className="mb-1 text-sm text-muted">{t("process.gate.branches")}</legend>
         {branches.length === 0 && <p className="text-sm text-muted">{t("process.gate.no_branches")}</p>}
@@ -284,7 +284,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
         </fieldset>
       )}
 
-      {kind === "gate" && <GateFields byData={byData} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
+      {kind === "gate" && <GateFields dataOnly={!!spec.pools.find((p) => p.id === existing.pool)?.system} byData={byData || !!spec.pools.find((p) => p.id === existing.pool)?.system} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
       {kind === "task" && (human.approval || hasRework) && (
         <AdvancedOnly>
           <InputField className="max-w-xs" type="number" label={t("process.step.max_rounds")} value={maxRounds} onChange={setMaxRounds} />

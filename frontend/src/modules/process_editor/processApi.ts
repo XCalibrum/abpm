@@ -250,7 +250,7 @@ export const isSystemKind = (kind: StepKind) => SYSTEM_KINDS.includes(kind);
  * Rodzaje, które mogą stać też w torze agenta. „Uruchom proces” obok agenta, który zaczyna podproces: tylko układ.
  * Zadanie manualne nadal wykonuje człowiek, a agent toru jest jego asystentem.
  */
-export const ANY_POOL_KINDS: StepKind[] = ["subprocess", "manual"];
+export const ANY_POOL_KINDS: StepKind[] = ["subprocess", "manual", "gate"];
 /** Kroki z drogą `rework`: zadanie — „gdy odrzucone”, oczekiwanie — ponowienie. */
 export const REWORK_SOURCES: StepKind[] = ["task", "wait", "review"];
 export const SYSTEM_POOL = "system";
@@ -261,7 +261,7 @@ export const isSystem = (pool: { system?: boolean } | undefined) => !!pool?.syst
 export function tidySystemPool(spec: ProcessSpec): ProcessSpec {
   const pools = spec.pools.filter((p) => !p.system);
   const system = spec.pools.find((p) => p.system) ?? systemPool;
-  const needed = spec.steps.some((s) => isSystemKind(s.kind) && (s.pool === system.id || !spec.pools.some((p) => p.id === s.pool && !p.system)));
+  const needed = spec.steps.some((s) => (isSystemKind(s.kind) || s.pool === system.id) && (s.pool === system.id || !spec.pools.some((p) => p.id === s.pool && !p.system)));
   return needed ? { ...spec, pools: [...pools, system] } : { ...spec, pools };
 }
 
@@ -325,6 +325,8 @@ export function poolFor(spec: ProcessSpec, slot: Slot, kind: StepKind): string |
   const explicit = kind !== "manual" || slot.assistant || !(slot.edge || slot.after || slot.before);
   if (explicit && ANY_POOL_KINDS.includes(kind) && slot.pool && spec.pools.some((p) => p.id === slot.pool && !p.system)) return slot.pool;
   if (isSystemKind(kind)) return SYSTEM_POOL;
+  // bramka z danych nie potrzebuje agenta: zostaje w ścieżce systemowej, gdy tam ją upuszczono albo gdy proces nie ma agentów
+  if (kind === "gate" && (slot.pool === SYSTEM_POOL || !spec.pools.some((p) => !p.system))) return SYSTEM_POOL;
   const near = [slot.pool, ...[edge?.source, edge?.target, slot.after, slot.before].map((id) => spec.steps.find((s) => s.id === id)?.pool)];
   const agents = spec.pools.filter((p) => !p.system);
   return near.find((id) => agents.some((p) => p.id === id)) ?? agents[0]?.id ?? null;

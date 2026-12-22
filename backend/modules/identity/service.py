@@ -145,43 +145,43 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     Role.ADMINISTRATOR: frozenset({"*"}),
 }
 
-#: katalog uprawnień dla UI administratora: grupa → uprawnienia (etykiety PL w frontendzie)
+#: katalog uprawnień dla UI administratora: grupa (jak w menu) → uprawnienia (etykiety PL w frontendzie)
 PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
-    "run": (
-        Permission.AGENT_RUN,
+    "system": (
         Permission.PROCESS_RUN,
-        Permission.TASK_WORK,
-        Permission.FORM_USE,
-        Permission.GUIDE_USE,
-        Permission.PAGE_USE,
-    ),
-    "create": (
-        Permission.AGENT_MANAGE,
-        Permission.SKILL_VIEW,
-        Permission.SKILL_MANAGE,
         Permission.PROCESS_MANAGE,
         Permission.PROCESS_PUBLISH,
+        Permission.AGENT_RUN,
+        Permission.AGENT_MANAGE,
+        Permission.TASK_WORK,
+    ),
+    "work": (
+        Permission.FORM_USE,
+        Permission.PAGE_USE,
+        Permission.GUIDE_USE,
+        Permission.GUIDE_MANAGE,
+    ),
+    "monitoring": (Permission.MONITOR_VIEW, Permission.AUDIT_READ, Permission.USAGE_VIEW),
+    "configuration": (
+        Permission.SKILL_VIEW,
+        Permission.SKILL_MANAGE,
+        Permission.SERVICE_VIEW,
+        Permission.SERVICE_MANAGE,
+        Permission.CREDENTIAL_VIEW,
+        Permission.CREDENTIAL_MANAGE,
+        Permission.MCP_VIEW,
+        Permission.MCP_MANAGE,
+        Permission.TRIGGER_VIEW,
+        Permission.TRIGGER_MANAGE,
         Permission.OBJECT_VIEW,
         Permission.OBJECT_MANAGE,
         Permission.RECORD_VIEW,
         Permission.RECORD_MANAGE,
-        Permission.GUIDE_MANAGE,
-    ),
-    "config": (
-        Permission.SERVICE_VIEW,
-        Permission.SERVICE_MANAGE,
-        Permission.TRIGGER_VIEW,
-        Permission.TRIGGER_MANAGE,
-        Permission.MCP_VIEW,
-        Permission.MCP_MANAGE,
-        Permission.CREDENTIAL_VIEW,
-        Permission.CREDENTIAL_MANAGE,
         Permission.SHARING_VIEW,
         Permission.SHARING_MANAGE,
-        Permission.SETTINGS_MANAGE,
     ),
-    "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW, Permission.USAGE_VIEW),
     "admin": (
+        Permission.SETTINGS_MANAGE,
         Permission.USER_MANAGE,
         Permission.COMMAND_MANAGE,
         Permission.AGENT_SHELL,

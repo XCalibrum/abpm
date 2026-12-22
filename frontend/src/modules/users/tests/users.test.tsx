@@ -9,8 +9,8 @@ import type { UserItem } from "../usersApi";
 
 const WORKER: UserItem = { id: "u2", username: "wykonawca", display_name: "Wykonawca", is_active: true, locked: false, has_password: true, roles: ["executor"], permissions: ["agent.run", "process.run", "task.work"], custom_permissions: false };
 const GROUPS = [
-  { group: "run", permissions: ["agent.run", "process.run", "task.work"] },
-  { group: "create", permissions: ["agent.manage", "skill.manage", "process.manage", "object.manage"] },
+  { group: "system", permissions: ["agent.run", "process.run", "task.work"] },
+  { group: "configuration", permissions: ["agent.manage", "skill.manage", "process.manage", "object.manage"] },
 ];
 
 function api(extra: Record<string, Handler> = {}) {
@@ -58,8 +58,8 @@ describe("Użytkownicy", () => {
     const calls = api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/users/u2" });
-    const create = await screen.findByRole("region", { name: "Tworzenie" });
-    await user.click(within(create).getByRole("switch", { name: "Tworzenie agentów" }));
+    const create = await screen.findByRole("region", { name: "Konfiguracja" });
+    await user.click(within(create).getByRole("switch", { name: "Agenci: tworzenie" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ permissions: ["agent.run", "process.run", "task.work", "agent.manage"] }));
     await user.click(screen.getByRole("radio", { name: "Konfigurator" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ roles: ["configurator"] }));

@@ -69,6 +69,27 @@ async def web_base(request: Request, s: AsyncSession) -> str:
     return configured or str(request.base_url).rstrip("/")
 
 
+async def bridge_public_url(request: Request, s: AsyncSession) -> str:
+    """Publiczny adres mostu (Ustawienia, a gdy pusty ``ABPM_BRIDGE_PUBLIC_URL``) albo pusty napis."""
+    configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
+    return (configured or get_container(request).settings.bridge_public_url or "").rstrip("/")
+
+
+async def desktop_web_on_bridge(request: Request, s: AsyncSession) -> bool:
+    """Administrator udostępnił XBPM Desktop (PWA) przez most: API, most, kanał pulpitu i sam przełącznik włączone."""
+    keys = (
+        settings.EXT_ENABLED,
+        settings.EXT_BRIDGE,
+        settings.BRIDGE_ENABLED,
+        settings.EXT_CHANNELS_DESKTOP,
+        settings.EXT_DESKTOP_WEB_BRIDGE,
+    )
+    for key in keys:
+        if not await settings.get_value(s, key):
+            return False
+    return bool(await bridge_public_url(request, s))
+
+
 async def api_base(request: Request, s: AsyncSession) -> str:
     """Adres, pod którym aplikacja woła API: przez most jego publiczny adres, inaczej adres żądania."""
     if getattr(request.state, "via_bridge", False):
@@ -93,7 +114,13 @@ class AuthorizeIn(BaseModel):
 
 async def own_origins(request: Request, s: AsyncSession) -> frozenset[str]:
     """Źródła samego XBPM: adres z Ustawień, adres żądania i źródło strony, z której przeglądarka woła API."""
-    found = {await web_base(request, s), str(request.base_url).rstrip("/"), request.headers.get("origin", "")}
+    found = {
+        await web_base(request, s),
+        str(request.base_url).rstrip("/"),
+        request.headers.get("origin", ""),
+    }
+    if await desktop_web_on_bridge(request, s):
+        found.add(await bridge_public_url(request, s))
     out: set[str] = set()
     for url in found:
         parts = urlsplit(url.strip())
@@ -751,6 +778,18 @@ async def _mark_bridge(request: Request, s: AsyncSession = Depends(db_session)) 
 #: (most buforuje odpowiedź), więc aplikacje z chmury odpytują stan przebiegu.
 bridge = APIRouter(prefix="/bridge", dependencies=[Depends(_mark_bridge)])
 bridge.include_router(public)
+
+
+async def desktop_web_status(request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    """Pytanie mostu, czy ma udostępniać stronę XBPM Desktop: 204, gdy tak, inaczej 404 jak nieistniejący adres."""
+    if not await desktop_web_on_bridge(request, s):
+        raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
+    return Response(status_code=204)
+
+
+bridge.add_api_route(
+    "/ext/desktop-web", desktop_web_status, methods=["GET"], include_in_schema=False
+)
 bridge.add_api_route(
     "/.well-known/oauth-authorization-server", metadata, methods=["GET"], include_in_schema=False
 )

@@ -9,6 +9,7 @@ dalej bez zmian. Poza listą ``ROUTES`` nie da się przez most sięgnąć do ża
 from __future__ import annotations
 
 import logging
+import mimetypes
 import re
 import ssl
 import time
@@ -22,9 +23,10 @@ from urllib.parse import urlsplit
 
 import httpx
 from starlette.applications import Starlette
+from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect, Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 log = logging.getLogger("abpm.bridge")
@@ -50,6 +52,23 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/ext/v1/runs", ("GET", "POST", "OPTIONS")),
     ("/api/ext/v1/runs/{token}", ("GET", "OPTIONS")),
     ("/api/ext/v1/tasks", ("GET", "OPTIONS")),
+    # reszta API aplikacji XBPM Desktop (PWA pod adresem mostu): zadania, pliki, agenci, rozmowy i powiadomienia.
+    # Strumienie zdarzeń (``.../events``) most przekazuje na bieżąco, a XBPM dopuszcza je tylko po włączeniu
+    # w Ustawieniach (przełącznik „przez most”).
+    ("/api/ext/v1/push", ("PUT", "DELETE")),
+    ("/api/ext/v1/runs/{run_id}/events", ("GET",)),
+    ("/api/ext/v1/tasks/events", ("GET",)),
+    ("/api/ext/v1/tasks/{task_id}", ("GET",)),
+    ("/api/ext/v1/tasks/{task_id}/decision", ("POST",)),
+    ("/api/ext/v1/files", ("POST",)),
+    ("/api/ext/v1/files/{file_id}", ("GET",)),
+    ("/api/ext/v1/agents", ("GET",)),
+    ("/api/ext/v1/agents/{agent_id}/conversations", ("POST",)),
+    ("/api/ext/v1/conversations", ("GET",)),
+    ("/api/ext/v1/conversations/{conv_id}", ("GET", "PATCH", "DELETE")),
+    ("/api/ext/v1/conversations/{conv_id}/messages", ("POST",)),
+    ("/api/ext/v1/conversations/{conv_id}/cancel", ("POST",)),
+    ("/api/ext/v1/conversations/{conv_id}/messages/{run_id}/events", ("GET",)),
     ("/api/ext/v1/objects/{object_id}/records/{token}", ("GET", "OPTIONS")),
     ("/api/ext/v1/openapi.json", ("GET",)),
     ("/.well-known/oauth-authorization-server", ("GET",)),
@@ -89,6 +108,13 @@ _KEEP_RESPONSE = (
     "access-control-max-age",
     "vary",
 )
+#: strumienie zdarzeń (SSE): przekazywane na bieżąco, nie buforowane
+_STREAM_SUFFIX = "/events"
+#: jak długo most czeka na kolejną porcję strumienia (XBPM trzyma strumień do 10 minut)
+_STREAM_READ_TIMEOUT = 660.0
+#: jak długo most pamięta odpowiedź XBPM na pytanie, czy wolno udostępniać XBPM Desktop
+_DESKTOP_TTL = 30.0
+_DESKTOP_DIR = Path(__file__).parent / "static" / "desktop"
 _SAFE_HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
 
 
@@ -247,10 +273,23 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         client: httpx.AsyncClient = request.app.state.client
         # w logu bez tokena: adres webhooka jest sekretem
         shown = request.scope["path"].replace(token, "***") if token else request.scope["path"]
+        stream = request.scope["path"].endswith(_STREAM_SUFFIX)
         try:
-            upstream = await client.request(
-                request.method, url, headers=_forward_headers(request), content=body
-            )
+            if stream:
+                upstream = await client.send(
+                    client.build_request(
+                        request.method,
+                        url,
+                        headers=_forward_headers(request),
+                        content=body,
+                        timeout=httpx.Timeout(config.timeout, read=_STREAM_READ_TIMEOUT),
+                    ),
+                    stream=True,
+                )
+            else:
+                upstream = await client.request(
+                    request.method, url, headers=_forward_headers(request), content=body
+                )
         except httpx.TimeoutException:
             log.warning("%s %s: XBPM nie odpowiedział w czasie", request.method, shown)
             return _error(504, "bridge.timeout", "Usługa nie odpowiedziała. Ponów za chwilę.")
@@ -266,7 +305,63 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         for name in _KEEP_RESPONSE:
             if value := upstream.headers.get(name):
                 headers[name.title()] = value
+        if stream:
+            headers["X-Accel-Buffering"] = "no"
+            return StreamingResponse(
+                upstream.aiter_raw(),
+                status_code=upstream.status_code,
+                headers=headers,
+                background=BackgroundTask(upstream.aclose),
+            )
         return Response(upstream.content, status_code=upstream.status_code, headers=headers)
+
+    desktop_seen: list[float | bool] = [0.0, False]
+
+    async def desktop_allowed(request: Request) -> bool:
+        """XBPM decyduje (Ustawienia), czy most udostępnia stronę XBPM Desktop. Odpowiedź żyje chwilę w pamięci."""
+        now = time.monotonic()
+        if now - float(desktop_seen[0]) < _DESKTOP_TTL:
+            return bool(desktop_seen[1])
+        client: httpx.AsyncClient = request.app.state.client
+        try:
+            reply = await client.get(f"{config.target}/api/bridge/ext/desktop-web")
+            allowed = reply.status_code == 204
+        except httpx.HTTPError:
+            allowed = False
+        desktop_seen[0], desktop_seen[1] = now, allowed
+        return allowed
+
+    async def desktop_redirect(_: Request) -> Response:
+        return RedirectResponse("/desktop/", status_code=308)
+
+    async def desktop_page(request: Request) -> Response:
+        """Kopia XBPM Desktop (PWA). Adres bez pliku daje ``index.html`` (aplikacja sama czyta adres po ``#``)."""
+        if not limiter.allow(request.client.host if request.client else ""):
+            return _error(429, "bridge.rate_limited", "Zbyt wiele żądań. Zwolnij.")
+        if not await desktop_allowed(request):
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        rel = request.path_params.get("path", "")
+        root = _DESKTOP_DIR.resolve()
+        target = (root / rel).resolve() if rel else root / "index.html"
+        if not target.is_relative_to(root):
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        if not target.is_file():
+            if "." in rel.rsplit("/", 1)[-1]:
+                return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+            target = root / "index.html"
+            if not target.is_file():
+                return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        media = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if target.suffix == ".webmanifest":
+            media = "application/manifest+json"
+        headers = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+        immutable = rel.startswith("assets/")
+        headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if immutable else "no-cache"
+        )
+        if target.name == "sw.js":
+            headers["Service-Worker-Allowed"] = "/desktop/"
+        return Response(target.read_bytes(), media_type=media, headers=headers)
 
     async def health(_: Request) -> Response:
         return JSONResponse({"ok": True}, headers=_SAFE_HEADERS)
@@ -296,6 +391,9 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
             Route("/health", health, methods=["GET"]),
             Route("/public/form/{token}", form_page, methods=["GET"]),
             Route("/public/assets/{asset}", asset, methods=["GET"]),
+            Route("/desktop", desktop_redirect, methods=["GET"]),
+            Route("/desktop/", desktop_page, methods=["GET"]),
+            Route("/desktop/{path:path}", desktop_page, methods=["GET"]),
             *(Route(path, forward, methods=list(methods)) for path, methods in ROUTES),
         ],
         exception_handlers={HTTPException: http_error},

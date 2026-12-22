@@ -16,6 +16,8 @@ wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z wł�
 | `GET`, `POST /api/public-forms/{token}` | pola formularza i ich wysłanie |
 | `GET /api/public-forms/{token}/answers/{event_id}` i `…/files/{artifact_id}` | rozmowa w formularzu: odpowiedź procesu i pliki jego wyniku |
 | `POST`, `OPTIONS /api/form-api/{token}`, `GET …/openapi.json` | API formularza i jego opis OpenAPI, także ze skryptu na stronie z listy usługi (CORS) |
+| `GET /desktop/…` | strona XBPM Desktop (PWA) do zainstalowania na telefonie, tylko gdy administrator włączy „XBPM Desktop w przeglądarce przez most” (karta „Aplikacje zewnętrzne”) |
+| `…/api/ext/v1/{push,tasks,files,agents,conversations,runs/…/events}` | reszta API aplikacji Desktop. Strumienie `…/events` idą na bieżąco |
 | `GET /health` | czy most żyje |
 
 Ścieżki są takie same jak w XBPM, więc u nadawcy zmienia się tylko host. Uwierzytelnienie działa jak bez mostu:

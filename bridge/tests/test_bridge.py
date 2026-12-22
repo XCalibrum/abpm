@@ -142,7 +142,6 @@ async def test_app_api_routes_are_forwarded_but_not_consent():
         ("POST", "/api/ext/oauth/authorize"),
         ("POST", "/api/ext/oauth/request"),
         ("GET", "/api/ext/grants"),
-        ("GET", "/api/ext/v1/runs/abc/events"),
         ("GET", "/api/ext/v1/objects/o%201/records/r1"),
     ):
         r = await _call(up, method, path)

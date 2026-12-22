@@ -64,6 +64,7 @@ export const KEYS = {
   extChannelsDesktop: "external_api.channels.desktop",
   extChannelsMail: "external_api.channels.mail",
   extChannelsSalesforce: "external_api.channels.salesforce",
+  extDesktopWebBridge: "external_api.desktop.web_bridge",
   extDesktopTasks: "external_api.desktop.tasks",
   extDesktopFiles: "external_api.desktop.files",
   extDesktopAgents: "external_api.desktop.agents",

@@ -82,6 +82,17 @@ export function ExtAppsCard({ items, errors, save }: { items: Record<string, Set
                         <InfoTip text={t("settings.ext.bridge.info")} label={t("settings.ext.bridge")} />
                       </span>
                     )}
+                    {kind === "desktop" && items[KEYS.bridgeEnabled]?.value === true && (
+                      <span className="flex items-center gap-1">
+                        <Switch checked={items[KEYS.extDesktopWebBridge]?.value === true} onChange={(v) => void (v && items[KEYS.extBridge]?.value !== true ? save(KEYS.extBridge, true) : Promise.resolve(true)).then(() => save(KEYS.extDesktopWebBridge, v))} label={t("settings.ext.desktop.web_bridge")} />
+                        <InfoTip text={t("settings.ext.desktop.web_bridge.info")} label={t("settings.ext.desktop.web_bridge")} />
+                      </span>
+                    )}
+                    {kind === "desktop" && items[KEYS.extDesktopWebBridge]?.value === true && text(KEYS.bridgeUrl) && (
+                      <p className="text-xs text-muted">
+                        {t("settings.ext.desktop.web_bridge.link")} <span className="select-all font-mono">{`${text(KEYS.bridgeUrl).replace(/\/+$/, "")}/desktop/`}</span>
+                      </p>
+                    )}
                   </div>
                 )}
               </section>

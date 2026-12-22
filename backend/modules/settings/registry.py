@@ -201,6 +201,7 @@ EXT_CHANNELS_SALESFORCE = "external_api.channels.salesforce"
 EXT_CHANNELS_MOBILE = "external_api.channels.mobile"
 #: funkcje ośmiornicy na pulpicie włącza administrator (domyślnie wyłączone): zadania z procesów do zatwierdzania
 #: w aplikacji oraz pliki i obrazy dołączane do promptu
+EXT_DESKTOP_WEB_BRIDGE = "external_api.desktop.web_bridge"
 EXT_DESKTOP_TASKS = "external_api.desktop.tasks"
 EXT_DESKTOP_FILES = "external_api.desktop.files"
 #: rozmowy z agentami w aplikacji na pulpicie (agent musi mieć też włączone „Dostępny w aplikacji desktop”)
@@ -285,6 +286,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(EXT_CHANNELS_MAIL, "bool", True),
         SettingDef(EXT_CHANNELS_SALESFORCE, "bool", True),
         SettingDef(EXT_CHANNELS_MOBILE, "bool", True),
+        SettingDef(EXT_DESKTOP_WEB_BRIDGE, "bool", False),
         SettingDef(EXT_DESKTOP_TASKS, "bool", False),
         SettingDef(EXT_DESKTOP_FILES, "bool", False),
         SettingDef(EXT_DESKTOP_AGENTS, "bool", False),

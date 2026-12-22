@@ -61,3 +61,30 @@ async def test_web_desktop_refuses_other_addresses(client, uri):
     uri = uri.format(own=str(client.base_url).rstrip("/"))
     r = await client.post("/api/ext/oauth/request", json=_body(uri))
     assert r.status_code == 400, r.text
+
+
+BRIDGE = "https://most.example.com"
+
+
+async def test_web_desktop_on_bridge_needs_admin_switch(client):
+    """Strona na adresie mostu jest adresem zwrotnym i pytaniem mostu dopiero po włączeniu przełącznika."""
+    await enable(
+        client,
+        **{
+            "triggers.bridge_enabled": True,
+            "triggers.bridge_url": BRIDGE,
+            "external_api.bridge": True,
+        },
+    )
+    page = BRIDGE + "/desktop/"
+    assert (await client.get("/api/bridge/ext/desktop-web")).status_code == 404
+    assert (await client.post("/api/ext/oauth/request", json=_body(page))).status_code == 400
+    await enable(client, **{"external_api.desktop.web_bridge": True})
+    assert (await client.get("/api/bridge/ext/desktop-web")).status_code == 204
+    r = await client.post("/api/ext/oauth/authorize", json=_body(page, approve=True))
+    assert r.status_code == 200, r.text
+    assert r.json()["redirect"].startswith(page + "?")
+    # most nie otwiera obcych adresów
+    assert (
+        await client.post("/api/ext/oauth/request", json=_body("https://obca.example.com/desktop/"))
+    ).status_code == 400

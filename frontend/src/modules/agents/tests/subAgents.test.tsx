@@ -90,6 +90,32 @@ describe("Sub-agenci", () => {
     await waitFor(() => expect(put()?.sub_agents).toEqual([{ agent_id: "b1", hint: "Gdy trzeba policzyć" }]));
   });
 
+  it("wskazówka: AI proponuje treść na podstawie ustawień sub-agenta", async () => {
+    let current = detail("a1", "Szef", { sub_agents: [{ agent_id: "b1", hint: "" }] }, { resolved_sub_agents: [{ agent_id: "b1", name: "Pracownik", role: "Analityk", hint: "", missing: false }] });
+    const calls = mockApi(
+      base({
+        "GET /agents/a1": () => ({ json: current }),
+        "GET /agents/a1/activity": () => activity(0),
+        "GET /agents/b1": () => ({ json: detail("b1", "Pracownik", { goal: "Liczy faktury" }) }),
+        "POST /forms/assist-text": () => ({ json: { text: "- gdy trzeba policzyć faktury" } }),
+        "PUT /agents/a1": (body) => {
+          current = { ...current, spec: body as AgentSpec };
+          return { json: current };
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/agents/a1" });
+    const card = await screen.findByRole("region", { name: "Sub-agenci" });
+    await user.click(await within(card).findByRole("button", { name: "Asystent AI: Kiedy zlecać" }));
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Zaproponuj na podstawie ustawień sub-agenta" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/forms/assist-text"))).toBe(true));
+    const sent = calls.find((c) => c.path.endsWith("/forms/assist-text"))?.body as { context: string; format: string };
+    expect(sent.format).toBe("markdown");
+    expect(sent.context).toContain("Liczy faktury");
+    await waitFor(() => expect((calls.filter((c) => c.method === "PUT").at(-1)?.body as AgentSpec).sub_agents?.[0].hint).toBe("- gdy trzeba policzyć faktury"));
+  });
+
   it("lista agentów: przycisk Dodaj otwiera podwidok z breadcrumbem, szukaniem po nazwie, roli i modelu oraz limitem", async () => {
     const many = Array.from({ length: 12 }, (_, i) => detail(`b${i}`, `Agent ${i}`, {}, { role: i === 7 ? "Księgowy" : "Analityk", model: i === 3 ? "opus" : null }));
     let current = detail("a1", "Szef");

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AiAssist } from "./AiAssist";
+import { AiAssist, type AiSuggestion } from "./AiAssist";
 import { FieldTranslations } from "./FieldTranslations";
 import { Markdown } from "@tiptap/markdown";
 import { Placeholder } from "@tiptap/extensions";
@@ -301,10 +301,10 @@ export function RichTextView({ value, label, className }: { value: string; label
 }
 
 /** RichTextField: asystent AI w wierszu etykiety (domyślnie włączony, `assist={false}` wyłącza). */
-export function RichTextField({ assist = true, className, ...props }: Parameters<typeof RichTextFieldBase>[0] & { assist?: boolean }) {
+export function RichTextField({ assist = true, suggestion, className, ...props }: Parameters<typeof RichTextFieldBase>[0] & { assist?: boolean; suggestion?: AiSuggestion }) {
   if (!assist) return <RichTextFieldBase {...props} className={className} />;
   return (
-    <AiAssist inline className={className} label={props.label} value={props.value} format="markdown" onApply={(text) => { props.onChange?.(text); props.onCommit?.(text); }}>
+    <AiAssist inline className={className} suggestion={suggestion} label={props.label} value={props.value} format="markdown" onApply={(text) => { props.onChange?.(text); props.onCommit?.(text); }}>
       {(_busy, trigger) => <RichTextFieldBase {...props} extra={trigger} />}
     </AiAssist>
   );

@@ -31,7 +31,7 @@ export { FormPage, type FormPageProps } from "./FormPage";
 export { FullScreenView } from "./FullScreenView";
 export { InputField, type InputFieldProps } from "./InputField";
 export { Modal } from "./Modal";
-export { AiAssist, NoAiAssist } from "./AiAssist";
+export { AiAssist, NoAiAssist, type AiSuggestion } from "./AiAssist";
 export { ModelField } from "./ModelField";
 export { Alert, CardGrid, Page } from "./Page";
 export { PageHeader, type Crumb } from "./PageHeader";

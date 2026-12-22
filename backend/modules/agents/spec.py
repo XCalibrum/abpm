@@ -325,7 +325,7 @@ class SubAgentRef(_Strict):
 
     agent_id: str = Field(min_length=1, max_length=36)
     #: kiedy delegować (trafia do promptu agenta nadrzędnego)
-    hint: str = Field(default="", max_length=500)
+    hint: str = Field(default="", max_length=2000)
 
 
 class AgentSpec(_Strict):

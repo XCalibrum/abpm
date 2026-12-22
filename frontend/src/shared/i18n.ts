@@ -1526,6 +1526,8 @@ const PL: Record<string, string> = {
   "agent.sub_agents.empty": "Agent nie ma sub-agentów. Dodaj ich, żeby mógł zlecać im zadania.",
   "agent.sub_agents.hint": "Kiedy zlecać",
   "agent.sub_agents.hint_placeholder": "Np. gdy trzeba sprawdzić dane w CRM",
+  "agent.sub_agents.suggest": "Zaproponuj na podstawie ustawień sub-agenta",
+  "agent.sub_agents.suggest_instruction": "Napisz wskazówkę dla agenta „{parent}”, kiedy warto zlecać zadania temu sub-agentowi. Oprzyj się na jego ustawieniach z kontekstu: rola, opis, cel, skille i zasady. Wypisz krótko, w jakich sytuacjach delegować, a w jakich nie. Najwyżej 1500 znaków, wypunktowanie, bez wstępu.",
   "agent.sub_agents.missing": "Agent usunięty",
   "agent.sub_agents.cycle_note": "Agent nie może być swoim sub-agentem ani tworzyć cyklu.",
   "agent.sub_agents.limit": "Najwyżej 10 sub-agentów.",

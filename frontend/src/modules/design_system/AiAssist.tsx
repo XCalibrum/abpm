@@ -25,9 +25,12 @@ export function AiAssist(props: AiAssistProps) {
   return <Assist {...props} />;
 }
 
-interface AiAssistProps { label: string; value: string; format?: "plain" | "markdown"; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }
+/** Gotowa propozycja w oknie asystenta: jeden przycisk wysyła `instruction` razem z tłem z `getContext` (np. ustawienia sub-agenta). */
+export interface AiSuggestion { label: string; instruction: string; getContext: () => Promise<string> | string }
 
-function Assist({ label, value, format = "plain", inline, className, onApply, children }: AiAssistProps) {
+interface AiAssistProps { label: string; value: string; format?: "plain" | "markdown"; suggestion?: AiSuggestion; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }
+
+function Assist({ label, value, format = "plain", suggestion, inline, className, onApply, children }: AiAssistProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -35,15 +38,16 @@ function Assist({ label, value, format = "plain", inline, className, onApply, ch
   const [error, setError] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
 
-  const send = async () => {
-    const text = instruction.trim();
+  const send = async (preset?: AiSuggestion) => {
+    const text = (preset ? preset.instruction : instruction).trim();
     if (text.length < 2 || busy) return;
     setOpen(false);
     setBusy(true);
     setError(null);
     const before = value;
     try {
-      const r = await api<{ text: string }>("/forms/assist-text", { method: "POST", body: { instruction: text, text: value, format } });
+      const context = preset ? await preset.getContext() : "";
+      const r = await api<{ text: string }>("/forms/assist-text", { method: "POST", body: { instruction: text, text: value, format, ...(context ? { context } : {}) } });
       setPrevious(before);
       setInstruction("");
       onApply(r.text);
@@ -115,6 +119,12 @@ function Assist({ label, value, format = "plain", inline, className, onApply, ch
                 className="w-full rounded-md border border-field bg-surface px-3 py-2 text-sm"
               />
               <p className="mt-1.5 text-xs text-muted">{t("ai.assist.enter")}</p>
+              {suggestion && (
+                <button type="button" onClick={() => void send(suggestion)} className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
+                  <Sparkles size={14} aria-hidden />
+                  {suggestion.label}
+                </button>
+              )}
             </Dialog.Content>
           </ModalLayer>
         </Dialog.Portal>

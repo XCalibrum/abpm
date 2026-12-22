@@ -509,7 +509,9 @@ class RunManager:
             )
         return result
 
-    async def assist_text(self, instruction: str, text: str, fmt: str, owner_id: str) -> str:
+    async def assist_text(
+        self, instruction: str, text: str, fmt: str, owner_id: str, context: str = ""
+    ) -> str:
         """Asystent pola tekstowego: poprawia tekst według polecenia (domyślny model z Ustawień). Widoczny na zatoce
         jako krótki przebieg agenta „Asystent tekstu”. Odpowiedź w formacie pola: Markdown edytora albo czysty tekst."""
         run_id = f"assist-{uuid.uuid4()}"
@@ -517,7 +519,10 @@ class RunManager:
         self.live.started(run_id, None, None)
         start = time.monotonic()
         system = ASSIST_SYSTEM + (ASSIST_MARKDOWN if fmt == "markdown" else ASSIST_PLAIN)
-        prompt = f"Polecenie:\n{instruction.strip()}\n\nObecny tekst:\n<<<\n{text}\n>>>"
+        background = ""
+        if context.strip():
+            background = f"Kontekst (tylko do wykorzystania, nie przepisuj go):\n<<<\n{context.strip()}\n>>>\n\n"
+        prompt = f"{background}Polecenie:\n{instruction.strip()}\n\nObecny tekst:\n<<<\n{text}\n>>>"
         result = await self.complete(
             prompt, system=system, timeout=120.0, kind="text_assist", owner_id=owner_id
         )

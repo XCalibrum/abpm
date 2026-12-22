@@ -167,6 +167,8 @@ class AssistTextIn(BaseModel):
     instruction: str = Field(min_length=2, max_length=1000)
     text: str = Field(default="", max_length=20_000)
     format: Literal["plain", "markdown"] = "plain"
+    #: tło dla AI (np. ustawienia sub-agenta), nie jest częścią edytowanego tekstu
+    context: str = Field(default="", max_length=12_000)
 
 
 @forms_router.post("/assist-text")
@@ -176,7 +178,11 @@ async def assist_text(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Asystent AI pola tekstowego: nowy tekst według polecenia (nic nie jest zapisywane, pole podmienia UI)."""
-    return {"text": await c.runs.assist_text(body.instruction, body.text, body.format, p.user_id)}
+    return {
+        "text": await c.runs.assist_text(
+            body.instruction, body.text, body.format, p.user_id, context=body.context
+        )
+    }
 
 
 @forms_router.post("/suggest-field")

@@ -1503,6 +1503,8 @@ export const EN: Record<string, string> = {
   "agent.sub_agents.empty": "The agent has no sub-agents. Add some so it can delegate tasks to them.",
   "agent.sub_agents.hint": "When to delegate",
   "agent.sub_agents.hint_placeholder": "E.g. when data in the CRM must be checked",
+  "agent.sub_agents.suggest": "Suggest from the sub-agent settings",
+  "agent.sub_agents.suggest_instruction": "Write a hint for the agent \"{parent}\" on when it is worth delegating tasks to this sub-agent. Base it on the sub-agent settings from the context: role, description, goal, skills and rules. List briefly when to delegate and when not to. At most 1500 characters, bullet points, no introduction. Write in English.",
   "agent.sub_agents.missing": "Agent removed",
   "agent.sub_agents.cycle_note": "An agent cannot be its own sub-agent or create a cycle.",
   "agent.sub_agents.limit": "At most 10 sub-agents.",

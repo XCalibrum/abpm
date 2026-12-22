@@ -74,3 +74,26 @@ async def _admin(client, container):
     await client.get("/api/agents")
     async with container.db.sessionmaker() as s:
         return await identity.resolve_principal(s)
+
+
+async def test_assist_context_goes_to_prompt_as_background(client, agent_reply):
+    seen: list[str] = []
+
+    def reply(prompt: str) -> str:
+        seen.append(prompt)
+        return "- gdy trzeba policzyć"
+
+    agent_reply(reply)
+    r = await client.post(
+        "/api/forms/assist-text",
+        json={
+            "instruction": "Zaproponuj wskazówkę",
+            "text": "",
+            "format": "markdown",
+            "context": "# Księgowy\n## Cel\nLiczy faktury",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert "Liczy faktury" in seen[0] and seen[0].index("Liczy faktury") < seen[0].index(
+        "Polecenie:"
+    )

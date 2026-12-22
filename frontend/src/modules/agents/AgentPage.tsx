@@ -235,6 +235,25 @@ function SkillsCard({ spec, save }: { spec: AgentSpec; save: (s: AgentSpec) => v
 
 const MAX_SUB_AGENTS = 10;
 
+/** Ustawienia sub-agenta w skrócie: tło dla AI, która proponuje, kiedy mu zlecać zadania. */
+async function subAgentContext(id: string, t: (key: string) => string): Promise<string> {
+  const d = await api<AgentDetail>(`/agents/${id}`);
+  const s = d.spec;
+  const part = (title: string, body: string | undefined) => (body?.trim() ? [`## ${title}`, body.trim().slice(0, 3000)] : []);
+  const rules = (kind: RuleKind) => rulesToMarkdown(s.rules.filter((r) => r.kind === kind).map((r) => r.text));
+  return [
+    `# ${d.name}`,
+    ...part(t("agent.role"), s.role),
+    ...part(t("agent.description"), s.description),
+    ...part(t("agent.goal"), s.goal),
+    ...part(t("agent.block.skills"), d.resolved_skills.filter((k) => !k.missing).map((k) => `- ${k.name}`).join("\n")),
+    ...part(t("agent.rules.focus"), rules("focus")),
+    ...part(t("agent.rules.principle"), rules("principle")),
+    ...part(t("agent.rules.on_error"), rules("on_error")),
+    ...part(t("agent.output.template"), s.output_template),
+  ].join("\n\n").slice(0, 11_000);
+}
+
 /** Sub-agenci: agenci, którym ten agent może zlecać zadania. Przy każdym wskazówka, kiedy to robić. */
 function SubAgentsCard({ agent, spec, save }: { agent: AgentDetail; spec: AgentSpec; save: (s: AgentSpec) => void }) {
   const t = useT();
@@ -272,7 +291,14 @@ function SubAgentsCard({ agent, spec, save }: { agent: AgentDetail; spec: AgentS
                   )}
                   {info?.role && <span className="ml-2 text-xs font-normal text-muted">{info.role}</span>}
                 </p>
-                <TextField label={t("agent.sub_agents.hint")} value={r.hint} placeholder={t("agent.sub_agents.hint_placeholder")} onCommit={(hint) => setHint(r.agent_id, hint.trim())} />
+                <RichTextField
+                  label={t("agent.sub_agents.hint")}
+                  value={r.hint}
+                  placeholder={t("agent.sub_agents.hint_placeholder")}
+                  minRows={3}
+                  onCommit={(hint) => setHint(r.agent_id, hint.trim())}
+                  suggestion={info?.missing ? undefined : { label: t("agent.sub_agents.suggest"), instruction: t("agent.sub_agents.suggest_instruction", { parent: agent.name }), getContext: () => subAgentContext(r.agent_id, t) }}
+                />
               </li>
             );
           })}

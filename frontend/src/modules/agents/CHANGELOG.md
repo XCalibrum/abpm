@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.25.0 — 2026-12-22
+- „Kiedy zlecać” przy sub-agencie to edytor WYSIWYG z przełącznikiem na tekst (limit wskazówki 2000 znaków). Asystent AI pola ma przycisk „Zaproponuj na podstawie ustawień sub-agenta”: AI dostaje rolę, opis, cel, skille i zasady sub-agenta (`POST /forms/assist-text` z polem `context`).
+
 ## 0.24.0 — 2026-12-20
 - Dodatek wykonawcy zawsze widoczny, także w motywie sezonowym i w każdym stylu (rysunek, Zatoka, neuro): leży na wierzchu dodatku sezonowego, czapka w Wigilię dostaje białe futerko i pompon zamiast czapki Mikołaja, a kurczaczek siada obok niej. Czapka i muszka są większe, okulary w stylu neuro mają kolor tekstu motywu (widać je na jasnym tle). Ośmiornice Zatoki w stylu morskim noszą też dodatek sezonowy (`WornAccessory`).
 

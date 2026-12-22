@@ -29,6 +29,7 @@ router = APIRouter(
     dependencies=[Depends(resource_guard(Service, "svc_id", "usługa", use=("test", "call")))],
 )
 manage = require(Permission.SERVICE_MANAGE)
+view = require(Permission.SERVICE_VIEW)
 MAX_TEXT = 2_100_000
 
 
@@ -183,7 +184,7 @@ async def list_services(
     offset: int = 0,
     folder_id: str | None = None,
     scope: str = "all",
-    p: Principal = Depends(manage),
+    p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
@@ -222,7 +223,7 @@ async def create_service(
 
 @router.get("/{svc_id}")
 async def get_service(
-    svc_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    svc_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return catalog.to_dict(await catalog.get(s, svc_id), with_operations=True)
 

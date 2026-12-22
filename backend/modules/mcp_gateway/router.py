@@ -42,6 +42,7 @@ router = APIRouter(
     dependencies=[Depends(resource_guard(McpServer, "server_id", "serwer MCP"))],
 )
 manage = require(Permission.MCP_MANAGE)
+view = require(Permission.MCP_VIEW)
 MAX_BODY = 500_000
 
 
@@ -165,7 +166,7 @@ async def list_servers(
     limit: int = 200,
     offset: int = 0,
     scope: str = "all",
-    p: Principal = Depends(manage),
+    p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = max(1, min(limit, 200)), max(0, offset)
@@ -337,7 +338,7 @@ async def list_packages(
     desc: bool = False,
     limit: int = 24,
     offset: int = 0,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Katalog pakietów: wyszukiwanie po nazwie, litera alfabetu, filtry, sortowanie i strony."""
@@ -494,7 +495,7 @@ async def portal_install(
 
 @router.get("/mcp/agent-packages")
 async def list_agent_packages(
-    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return {
         "items": [
@@ -505,14 +506,14 @@ async def list_agent_packages(
 
 @router.get("/mcp/agent-packages/{slug}")
 async def get_agent_package(
-    slug: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    slug: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return await packages.agent_package_view(s, slug)
 
 
 @router.get("/mcp/packages/{slug}")
 async def get_package(
-    slug: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    slug: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return await packages.get_view(s, slug)
 

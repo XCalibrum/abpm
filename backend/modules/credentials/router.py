@@ -31,6 +31,7 @@ router = APIRouter(
     dependencies=[Depends(resource_guard(Credential, "cred_id", "poświadczenie"))],
 )
 manage = require(Permission.CREDENTIAL_MANAGE)
+view = require(Permission.CREDENTIAL_VIEW)
 
 
 async def _with_usage(
@@ -69,7 +70,7 @@ async def list_credentials(
     limit: int = 50,
     offset: int = 0,
     scope: str = "all",
-    p: Principal = Depends(manage),
+    p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
@@ -78,7 +79,7 @@ async def list_credentials(
 
 
 @router.get("/kinds")
-async def list_kinds(_: Principal = Depends(manage)) -> dict[str, Any]:
+async def list_kinds(_: Principal = Depends(view)) -> dict[str, Any]:
     return {
         "items": [
             {
@@ -234,7 +235,7 @@ async def oauth_callback(
 async def get_credential(
     cred_id: str,
     request: Request,
-    p: Principal = Depends(manage),
+    p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     return await _with_usage(request, s, await service.get(s, cred_id), p)

@@ -218,7 +218,11 @@ export function UserPage() {
             <h3 className="text-xs font-medium text-muted">{t(`perm.group.${g.group}`)}</h3>
             <ToggleList
               label={t(`perm.group.${g.group}`)}
-              items={g.permissions.map((p) => ({ key: p, label: t(`perm.${p}`), checked: isAdmin || user.permissions.includes(p), disabled: isAdmin }))}
+              items={g.permissions.map((p) => {
+                // zmiana obejmuje podgląd tego samego zasobu: pole podglądu jest wtedy zaznaczone i zablokowane
+                const implied = p.endsWith(".view") && user.permissions.includes(`${p.slice(0, -5)}.manage`);
+                return { key: p, label: t(`perm.${p}`), checked: isAdmin || implied || user.permissions.includes(p), disabled: isAdmin || implied };
+              })}
               onToggle={(p, on) => void patch({ permissions: on ? [...user.permissions, p] : user.permissions.filter((x) => x !== p) })}
             />
           </section>

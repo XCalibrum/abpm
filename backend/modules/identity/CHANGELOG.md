@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- Podgląd osobno od zmian: nowe uprawnienia `skill.view`, `service.view`, `mcp.view`, `credential.view`, `object.view`, `trigger.view`/`trigger.manage`, `sharing.view`/`sharing.manage`, `usage.view` (Wykorzystanie AI, dotąd `settings.manage`) oraz `record.view`/`record.manage` (rekordy obiektów, dotąd w `object.manage`). `Principal.can("x.view")` zachodzi też przy `x.manage`. Migracja 0103 nadaje nowe uprawnienia kontom z ręcznym zestawem, żeby nic im nie ubyło.
 - `groups.resolve_people` (pomieszane id osób i grup z danych przebiegu → istniejące osoby i grupy) i `groups.member_ids` (aktywni członkowie grup).
 - Sesja wygasa po `session_idle_minutes` (domyślnie 120) bez użycia, użycie przesuwa termin, najdalej do `session_hours` od logowania.
 - `POST /api/auth/login` zwraca token tylko z `bearer: true` (klient API), przeglądarce wystarcza ciasteczko HttpOnly. Losowe hasło pierwszego administratora jest tymczasowe, zmiana hasła konta `admin` usuwa plik z hasłem. Wyszukiwanie po fragmencie i tagach bez symboli wieloznacznych LIKE.

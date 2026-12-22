@@ -16,7 +16,7 @@ export const COMMAND_PREFIX = "cmd:";
 /** nazwa pozycji narzędzi wbudowanych dla człowieka: grupy są tłumaczone, komenda pokazuje swój identyfikator */
 export const builtinLabel = (t: (key: string) => string, key: string): string => (key.startsWith(COMMAND_PREFIX) ? key.slice(COMMAND_PREFIX.length) : t(`agent.builtin.${key}`));
 /** Zakresy „Budowniczego XBPM” (agent tworzy zasoby z uprawnieniami człowieka) → uprawnienie potrzebne do włączenia. */
-export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "service.manage", pages: "object.manage", objects: "object.manage", guides: "guide.manage", packages: "agent.manage" } as const;
+export const BUILDER_SCOPES = { processes: "process.manage", agents: "agent.manage", skills: "skill.manage", knowledge: "skill.manage", services: "service.manage", mcp: "mcp.manage", triggers: "trigger.manage", pages: "object.manage", objects: "object.manage", guides: "guide.manage", packages: "agent.manage" } as const;
 export type BuilderScope = keyof typeof BUILDER_SCOPES;
 /** Zakresy, których komplet włącza tryb przewodnika (guides i packages są dodatkowe). */
 const EXTRA_SCOPES: BuilderScope[] = ["guides", "packages"];

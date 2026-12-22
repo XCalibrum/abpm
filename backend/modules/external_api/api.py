@@ -304,8 +304,8 @@ async def open_tasks(s: AsyncSession, p: Principal, web: str) -> list[dict[str, 
 async def read_record(
     s: AsyncSession, p: Principal, object_id: str, record_id: str
 ) -> dict[str, Any]:
-    """Rekord obiektu z tą samą kontrolą co w UI (``object.manage``). Pola poufne zawsze zamaskowane."""
-    p.require(Permission.OBJECT_MANAGE)
+    """Rekord obiektu z tą samą kontrolą co w UI (``record.view``). Pola poufne zawsze zamaskowane."""
+    p.require(Permission.RECORD_VIEW)
     obj = await objects.get_live(s, object_id)
     rec = await objects.records.get_record(s, obj, record_id)
     data = objects.records.record_dict(rec)

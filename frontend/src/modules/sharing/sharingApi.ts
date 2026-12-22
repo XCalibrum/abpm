@@ -28,7 +28,7 @@ export const KIND_META: Record<SharingKind, KindMeta> = {
   agent: { icon: Bot, permission: "agent.manage", hue: 12, jump: "arc" },
   process: { icon: Workflow, permission: "process.manage", hue: 225, jump: "slide" },
   page: { icon: LayoutDashboard, permission: "object.manage", hue: 95, jump: "flop" },
-  trigger: { icon: CalendarClock, permission: "service.manage", hue: 175, jump: "arc" },
+  trigger: { icon: CalendarClock, permission: "trigger.manage", hue: 175, jump: "arc" },
   guide: { icon: Compass, permission: "guide.manage", hue: 290, jump: "spin" },
 };
 

@@ -3,7 +3,7 @@
 
 export const GUIDES_PL: Record<string, string> = {
   "nav.guides": "Przewodnik",
-  "perm.guide.manage": "Przewodniki",
+  "perm.guide.manage": "Tworzenie przewodników",
   "perm.guide.use": "Przewodniki (oglądanie)",
   "perm.page.use": "Strony (oglądanie)",
   "guides.new": "Nowy przewodnik",
@@ -97,7 +97,7 @@ export const GUIDES_PL: Record<string, string> = {
 
 export const GUIDES_EN: Record<string, string> = {
   "nav.guides": "Guide",
-  "perm.guide.manage": "Guides",
+  "perm.guide.manage": "Creating guides",
   "perm.guide.use": "Guides (viewing)",
   "perm.page.use": "Pages (viewing)",
   "guides.new": "New guide",

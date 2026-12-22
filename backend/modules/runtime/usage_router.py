@@ -17,7 +17,7 @@ from modules.runtime import usage_stats
 from modules.runtime.usage import SOURCES
 
 router = APIRouter(prefix="/usage", tags=["usage"])
-admin = require(Permission.SETTINGS_MANAGE)
+admin = require(Permission.USAGE_VIEW)
 
 
 def _date(value: str | None) -> datetime | None:

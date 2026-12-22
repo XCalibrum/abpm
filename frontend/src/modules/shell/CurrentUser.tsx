@@ -95,7 +95,12 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => setUser(await api<Me>("/me")), []);
 
-  const can = (permission: string) => !!user && (user.permissions.includes("*") || user.permissions.includes(permission));
+  // zmiana (`x.manage`) obejmuje podgląd (`x.view`), tak samo jak na serwerze
+  const can = (permission: string) =>
+    !!user &&
+    (user.permissions.includes("*") ||
+      user.permissions.includes(permission) ||
+      (permission.endsWith(".view") && user.permissions.includes(`${permission.slice(0, -5)}.manage`)));
   // Provider tylko dostarcza dane sesji (`user`, `login`, `logout`, `can`, `expired`, `needsLogin`).
   // Decyzja, co renderować (logowanie / ładowanie / aplikacja), należy do `AuthGate` (ADR-001 D9) —
   // dzięki temu `renderApp` w testach komponentowych (bez `<App/>`) renderuje synchronicznie, nie czekając na `/me`.

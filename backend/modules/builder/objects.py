@@ -136,7 +136,7 @@ def object_tools(
         except (TypeError, ValueError):
             raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            await actor_for(s, grant, identity.Permission.RECORD_VIEW)
             obj = await objects.get_live(s, object_id)
             await objects.records.get_record(s, obj, record_id)
             rows, total = await audit.query(
@@ -163,7 +163,7 @@ def object_tools(
             ) from None
         sort = args.get("sort")
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            await actor_for(s, grant, identity.Permission.RECORD_VIEW)
             obj = await objects.get_live(s, object_id)
             try:
                 rows, total = await objects.records.query_records(
@@ -192,7 +192,7 @@ def object_tools(
             raise DomainError("builder.bad_args", "data musi być obiektem {klucz_pola: wartość}.")
         record_id = args.get("record_id")
         async with sessionmaker() as s:
-            actor = await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, identity.Permission.RECORD_MANAGE)
             await ensure_quota(s, grant)
             obj = await objects.get_live(s, object_id)
             try:

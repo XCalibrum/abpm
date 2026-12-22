@@ -28,7 +28,7 @@ ICON_PERMS: dict[str, identity.Permission] = {
     "process": _P.PROCESS_MANAGE,
     "object": _P.OBJECT_MANAGE,
     "page": _P.OBJECT_MANAGE,
-    "trigger": _P.SERVICE_MANAGE,
+    "trigger": _P.TRIGGER_MANAGE,
     "mcp": _P.MCP_MANAGE,
 }
 

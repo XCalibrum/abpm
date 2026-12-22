@@ -40,6 +40,37 @@ def test_role_permission_matrix():
     assert {"skill.manage", "process.manage"} <= both
 
 
+def test_manage_includes_view_but_not_the_other_way():
+    from modules.identity.service import Principal
+
+    editor = Principal("u1", "e", "E", permissions=frozenset({"trigger.manage", "object.manage"}))
+    assert editor.can("trigger.view") and editor.can("object.view") and editor.can("trigger.manage")
+    # rekordy to osobne uprawnienie: definicje obiektów ich nie dają
+    assert not editor.can("record.view") and not editor.can("record.manage")
+    viewer = Principal(
+        "u2", "v", "V", permissions=frozenset({"trigger.view", "record.view", "usage.view"})
+    )
+    assert viewer.can("trigger.view") and viewer.can("record.view") and viewer.can("usage.view")
+    assert not viewer.can("trigger.manage") and not viewer.can("record.manage")
+    assert not viewer.can("settings.manage")
+
+
+async def test_view_only_user_reads_but_cannot_change(client, container):
+    user = await _user(client, "podglad", ["executor"])
+    r = await client.patch(
+        f"/api/users/{user['id']}",
+        json={"permissions": ["trigger.view", "record.view", "usage.view"]},
+    )
+    assert r.status_code == 200, r.text
+    await _act_as(client, container, user["id"])
+    assert (await client.get("/api/trigger-services")).status_code == 200
+    assert (await client.post("/api/trigger-services", json={})).status_code == 403
+    assert (await client.get("/api/usage/summary")).status_code == 200
+    assert (await client.get("/api/services")).status_code == 403
+    assert (await client.get("/api/objects")).status_code == 200  # rekordy wymagają listy obiektów
+    assert (await client.post("/api/objects/x/records", json={"data": {}})).status_code == 403
+
+
 async def test_stub_admin_keeps_all_permissions_via_administrator_role(client):
     me = (await client.get("/api/me")).json()
     assert me["roles"] == ["administrator"] and me["permissions"] == ["*"]

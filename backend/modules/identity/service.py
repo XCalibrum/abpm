@@ -60,6 +60,23 @@ class Permission(StrEnum):
     SERVER_FILES = "server.files"
     #: klucz podpisujący tokeny OAuth wydawane przez XBPM: tylko administrator
     SECURITY_KEYS = "security.keys"
+    # Podgląd osobno od zmian: ``*.manage`` zawsze obejmuje też ``*.view`` (``Principal.can``), odwrotnie nie.
+    SKILL_VIEW = "skill.view"
+    SERVICE_VIEW = "service.view"
+    MCP_VIEW = "mcp.view"
+    CREDENTIAL_VIEW = "credential.view"
+    OBJECT_VIEW = "object.view"
+    #: rekordy obiektów (konkretne instancje): podgląd i tworzenie/zmiana/usuwanie
+    RECORD_VIEW = "record.view"
+    RECORD_MANAGE = "record.manage"
+    #: usługi wyzwalające (Konfiguracja → Wyzwalacze)
+    TRIGGER_VIEW = "trigger.view"
+    TRIGGER_MANAGE = "trigger.manage"
+    #: współdzielenie paczek: eksport i podgląd, import
+    SHARING_VIEW = "sharing.view"
+    SHARING_MANAGE = "sharing.manage"
+    #: wykorzystanie AI (zużycie, koszty, modele)
+    USAGE_VIEW = "usage.view"
 
 
 class Role(StrEnum):
@@ -94,7 +111,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.PROCESS_PUBLISH,
             Permission.AGENT_MANAGE,
             Permission.OBJECT_MANAGE,
+            Permission.RECORD_MANAGE,
             Permission.GUIDE_MANAGE,
+            Permission.SHARING_MANAGE,
         }
     ),
     Role.AGENT_AUTHOR: frozenset(
@@ -108,6 +127,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.SERVICE_MANAGE,
             Permission.MCP_MANAGE,
             Permission.CREDENTIAL_MANAGE,
+            Permission.TRIGGER_MANAGE,
+            Permission.SHARING_MANAGE,
+            Permission.USAGE_VIEW,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -135,19 +157,30 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
     ),
     "create": (
         Permission.AGENT_MANAGE,
+        Permission.SKILL_VIEW,
         Permission.SKILL_MANAGE,
         Permission.PROCESS_MANAGE,
         Permission.PROCESS_PUBLISH,
+        Permission.OBJECT_VIEW,
         Permission.OBJECT_MANAGE,
+        Permission.RECORD_VIEW,
+        Permission.RECORD_MANAGE,
         Permission.GUIDE_MANAGE,
     ),
     "config": (
+        Permission.SERVICE_VIEW,
         Permission.SERVICE_MANAGE,
+        Permission.TRIGGER_VIEW,
+        Permission.TRIGGER_MANAGE,
+        Permission.MCP_VIEW,
         Permission.MCP_MANAGE,
+        Permission.CREDENTIAL_VIEW,
         Permission.CREDENTIAL_MANAGE,
+        Permission.SHARING_VIEW,
+        Permission.SHARING_MANAGE,
         Permission.SETTINGS_MANAGE,
     ),
-    "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW),
+    "oversight": (Permission.AUDIT_READ, Permission.MONITOR_VIEW, Permission.USAGE_VIEW),
     "admin": (
         Permission.USER_MANAGE,
         Permission.COMMAND_MANAGE,
@@ -184,7 +217,11 @@ class Principal:
     group_ids: frozenset[str] = field(default_factory=frozenset)
 
     def can(self, permission: Permission | str) -> bool:
-        return "*" in self.permissions or str(permission) in self.permissions
+        perm = str(permission)
+        if "*" in self.permissions or perm in self.permissions:
+            return True
+        # zmiana zawsze obejmuje podgląd tego samego zasobu
+        return perm.endswith(".view") and f"{perm[:-5]}.manage" in self.permissions
 
     def require(self, permission: Permission | str) -> None:
         if not self.can(permission):

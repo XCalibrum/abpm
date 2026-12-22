@@ -59,7 +59,7 @@ PERMISSIONS: dict[str, Permission] = {
     "mcp": Permission.MCP_MANAGE,
     "object": Permission.OBJECT_MANAGE,
     "page": Permission.OBJECT_MANAGE,
-    "trigger": Permission.SERVICE_MANAGE,
+    "trigger": Permission.TRIGGER_MANAGE,
     "guide": Permission.GUIDE_MANAGE,
     "command": Permission.COMMAND_MANAGE,
 }

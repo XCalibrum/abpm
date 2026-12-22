@@ -15,12 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFound
 from app.deps import db_session, get_container
 from modules import mcp_gateway
-from modules.identity import Principal
-from modules.identity.deps import current_user
+from modules.identity import Permission, Principal
+from modules.identity.deps import current_user, require
 from modules.transfer import packages, service
 from modules.transfer import provider as provider_export
 
 router = APIRouter(prefix="/transfer", tags=["transfer"])
+#: Współdzielenie (paczki): podgląd i pobieranie osobno od tworzenia, importu i usuwania
+sharing_view = require(Permission.SHARING_VIEW)
+sharing_manage = require(Permission.SHARING_MANAGE)
 
 
 def _check(kind: str, p: Principal) -> None:
@@ -67,7 +70,7 @@ async def list_items(
     q: str = "",
     limit: int = 20,
     offset: int = 0,
-    p: Principal = Depends(current_user),
+    p: Principal = Depends(sharing_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     return await packages.list_items(s, p, kind, q[:100], max(1, min(limit, 100)), max(0, offset))
@@ -75,7 +78,7 @@ async def list_items(
 
 @router.post("/resolve")
 async def resolve_selection(
-    body: ResolveIn, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    body: ResolveIn, p: Principal = Depends(sharing_manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     found = await packages.resolve(
         s, p, [i.model_dump() for i in body.items], body.with_dependencies
@@ -85,14 +88,14 @@ async def resolve_selection(
 
 @router.get("/packages")
 async def list_packages(
-    p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    p: Principal = Depends(sharing_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return {"items": [packages.to_summary(x) for x in await packages.list_packages(s, p)]}
 
 
 @router.post("/packages", status_code=201)
 async def create_package(
-    body: PackageIn, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    body: PackageIn, p: Principal = Depends(sharing_manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     pkg, external = await packages.create(
         s,
@@ -110,7 +113,7 @@ async def create_package(
 async def update_package(
     package_id: str,
     body: PackageUpdateIn,
-    p: Principal = Depends(current_user),
+    p: Principal = Depends(sharing_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     pkg, external = await packages.update(
@@ -130,7 +133,7 @@ async def update_package(
 @router.post("/packages/inspect")
 async def inspect_package(
     body: dict[str, Any],
-    p: Principal = Depends(current_user),
+    p: Principal = Depends(sharing_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     return await packages.inspect(s, p, body)
@@ -140,7 +143,7 @@ async def inspect_package(
 async def import_package(
     body: dict[str, Any],
     request: Request,
-    p: Principal = Depends(current_user),
+    p: Principal = Depends(sharing_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     results = await packages.import_package(s, p, body)
@@ -163,14 +166,14 @@ async def import_package(
 
 @router.get("/packages/{package_id}")
 async def get_package(
-    package_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    package_id: str, p: Principal = Depends(sharing_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return packages.to_summary(await packages.get(s, p, package_id))
 
 
 @router.get("/packages/{package_id}/download")
 async def download_package(
-    package_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    package_id: str, p: Principal = Depends(sharing_view), s: AsyncSession = Depends(db_session)
 ) -> Response:
     pkg = await packages.get(s, p, package_id)
     return JSONResponse(
@@ -181,7 +184,7 @@ async def download_package(
 
 @router.delete("/packages/{package_id}", status_code=204)
 async def delete_package(
-    package_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    package_id: str, p: Principal = Depends(sharing_manage), s: AsyncSession = Depends(db_session)
 ) -> Response:
     await s.delete(await packages.get(s, p, package_id))
     await s.commit()
@@ -206,7 +209,7 @@ def _attachment_as(file: str) -> str:
 @router.post("/bundle/import", status_code=201)
 async def import_bundle(
     body: dict[str, Any],
-    p: Principal = Depends(current_user),
+    p: Principal = Depends(sharing_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, list[str]]:
     result = await service.import_bundle(s, p, body)

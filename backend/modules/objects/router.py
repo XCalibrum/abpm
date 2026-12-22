@@ -11,18 +11,28 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
-from app.core.errors import Issue, ValidationFailed
+from app.core.errors import Forbidden, Issue, ValidationFailed
 from app.core.filter_expr import FilterGroup
 from app.deps import db_session, get_container, page_params
 from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
-from modules.identity.deps import require
+from modules.identity.deps import current_user, require
 from modules.objects import portable, records, related, service, views
 from modules.objects.models import ObjectDef
 from modules.objects.spec import ObjectSpec
 
 router = APIRouter(prefix="/objects", tags=["objects"], route_class=audited_route(ObjectDef))
 manage = require(Permission.OBJECT_MANAGE)
+view = require(Permission.OBJECT_VIEW)
+record_view = require(Permission.RECORD_VIEW)
+record_manage = require(Permission.RECORD_MANAGE)
+
+
+async def definition_view(p: Principal = Depends(current_user)) -> Principal:
+    """Definicje obiektów (pola, widoki, listy powiązane) czyta też ten, kto tylko przegląda rekordy."""
+    if not (p.can(Permission.OBJECT_VIEW) or p.can(Permission.RECORD_VIEW)):
+        raise Forbidden()
+    return p
 
 
 @router.get("")
@@ -31,7 +41,7 @@ async def list_objects(
     limit: int = 50,
     offset: int = 0,
     folder_id: str | None = None,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(definition_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
@@ -60,7 +70,7 @@ async def create_object(
 
 @router.get("/{object_id}/export")
 async def export_object(
-    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     return portable.export_object(await service.get(s, object_id))
 
@@ -92,7 +102,7 @@ async def vector_index_rebuild(
 async def get_object(
     object_id: str,
     live: bool = False,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(definition_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Szkic pól (edytor) albo, z ``live=true``, opublikowane pola (wprowadzanie i przeglądanie rekordów)."""
@@ -178,7 +188,7 @@ async def discard_object_draft(
 
 @router.get("/{object_id}/versions")
 async def list_versions(
-    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     obj = await service.get(s, object_id)
     rows = await service.versions(s, object_id)
@@ -216,7 +226,7 @@ def _filters(raw: str) -> FilterGroup | None:
 
 @router.get("/{object_id}/views")
 async def list_list_views(
-    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    object_id: str, _: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     await service.get(s, object_id)
     return {"items": [views.to_dict(v) for v in await views.list_views(s, object_id)]}
@@ -260,7 +270,7 @@ async def delete_list_view(
 
 @router.get("/{object_id}/related-lists")
 async def list_related_lists(
-    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    object_id: str, _: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     await service.get(s, object_id)
     rows = await related.list_lists(s, object_id)
@@ -269,7 +279,7 @@ async def list_related_lists(
 
 @router.get("/{object_id}/related-candidates")
 async def related_candidates(
-    object_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     await service.get(s, object_id)
     return {"items": await related.candidates(s, object_id)}
@@ -320,7 +330,7 @@ async def list_records(
     desc: bool = False,
     limit: int = 50,
     offset: int = 0,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     obj = await service.get_live(s, object_id)
@@ -344,7 +354,7 @@ async def record_access(
     record_id: str,
     limit: int = 50,
     offset: int = 0,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Historia dostępu do rekordu: odczyty przez agentów i kroki procesów (z ``run_id`` przebiegu) oraz zmiany."""
@@ -365,7 +375,7 @@ async def export_records(
     object_id: str,
     view: str = "",
     filters: str = "",
-    _: Principal = Depends(manage),
+    _: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
     """Z ``view``: filtr widoku i tylko jego kolumny w jego kolejności."""
@@ -385,7 +395,7 @@ async def export_records(
 async def create_record(
     object_id: str,
     body: RecordIn,
-    p: Principal = Depends(manage),
+    p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     obj = await service.get_live(s, object_id)
@@ -398,7 +408,7 @@ async def create_record(
 async def get_record(
     object_id: str,
     record_id: str,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     obj = await service.get_live(s, object_id)
@@ -411,7 +421,7 @@ async def update_record(
     object_id: str,
     record_id: str,
     body: RecordIn,
-    p: Principal = Depends(manage),
+    p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     obj = await service.get_live(s, object_id)
@@ -424,7 +434,7 @@ async def update_record(
 async def delete_record(
     object_id: str,
     record_id: str,
-    p: Principal = Depends(manage),
+    p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> None:
     obj = await service.get_live(s, object_id)

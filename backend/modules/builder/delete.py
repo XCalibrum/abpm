@@ -175,7 +175,7 @@ def delete_tools(
             obj = await objects.get_live(s, object_id)
             await objects.records.delete_record(s, obj, record_id, actor_id=actor.user_id)
 
-        return await remove(grant, P.OBJECT_MANAGE, "record", record_id, work)
+        return await remove(grant, P.RECORD_MANAGE, "record", record_id, work)
 
     async def delete_view(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         object_id, view_id = _str(args, "id"), _str(args, "view_id")
@@ -218,7 +218,7 @@ def delete_tools(
             identity.access.ensure_edit(actor, svc, "usługa wyzwalająca")
             await triggers.delete_service(s, item_id)
 
-        return await remove(grant, P.SERVICE_MANAGE, "trigger", item_id, work, use_check="trigger")
+        return await remove(grant, P.TRIGGER_MANAGE, "trigger", item_id, work, use_check="trigger")
 
     text = {"type": "string"}
 

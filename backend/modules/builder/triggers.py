@@ -20,7 +20,7 @@ TRIGGER_TOOLS = (
     "builder_list_trigger_events",
     "builder_replay_trigger_events",
 )
-PERMISSION = identity.Permission.SERVICE_MANAGE
+PERMISSION = identity.Permission.TRIGGER_MANAGE
 
 _SAMPLE = {
     "type": ["object", "null"],

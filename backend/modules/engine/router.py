@@ -66,7 +66,7 @@ async def runs_by_record(
     limit: int = links.PAGE_SIZE,
     offset: int = 0,
     process_id: str | None = None,
-    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    p: Principal = Depends(require(Permission.RECORD_VIEW)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Strona procesów uruchomionych z kontekstem rekordu (stan przebiegu, bez migawki), opcjonalnie jednego procesu."""
@@ -79,7 +79,7 @@ async def runs_by_record(
 async def runs_by_record_summary(
     object_id: str,
     record_id: str,
-    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    p: Principal = Depends(require(Permission.RECORD_VIEW)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Procesy rekordu zebrane per proces: liczba przebiegów, rozkład stanów, ostatni przebieg."""
@@ -91,7 +91,7 @@ async def run_record_snapshot(
     link_id: str,
     object_id: str,
     record_id: str,
-    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    p: Principal = Depends(require(Permission.RECORD_VIEW)),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Stan rekordu z chwili powiązania z przebiegiem, ładowany dopiero na żądanie."""
@@ -229,7 +229,7 @@ async def start_run(
 ) -> dict[str, Any]:
     if body.records:
         # treść rekordu widzi tylko ten, kto widzi dane obiektów
-        p.require(Permission.OBJECT_MANAGE)
+        p.require(Permission.RECORD_VIEW)
     run = await c.engine.start(
         s,
         p,
@@ -252,7 +252,7 @@ async def start_bulk(
 ) -> dict[str, Any]:
     """Jeden przebieg na każdy rekord. Nadmiar czeka w kolejce na miejsce w puli, a błąd jednego
     rekordu nie zatrzymuje pozostałych."""
-    p.require(Permission.OBJECT_MANAGE)
+    p.require(Permission.RECORD_VIEW)
     accepting = await processes.accepting_record(s, p, body.object_id)
     target = next((a for a in accepting if a["id"] == body.process_id), None)
     if target is None or not target["direct"]:

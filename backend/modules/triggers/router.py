@@ -59,7 +59,8 @@ router = APIRouter(
     ],
 )
 public = APIRouter(tags=["triggers"])
-manage = require(Permission.SERVICE_MANAGE)
+manage = require(Permission.TRIGGER_MANAGE)
+view = require(Permission.TRIGGER_VIEW)
 #: najwyżej tyle zdarzeń na minutę na jeden odbiornik (ochrona przed zalaniem)
 _limiter = RateLimiter(limit=300, window=60.0)
 #: odrzucenia ponad limit trafiają do dziennika zdarzeń najwyżej tyle razy na minutę (zalanie nie zapcha bazy)
@@ -119,7 +120,7 @@ def _closed_for_bridge(request: Request, svc: TriggerService | None) -> bool:
 async def list_services(
     request: Request,
     scope: str = "all",
-    p: Principal = Depends(manage),
+    p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     rows = [
@@ -246,9 +247,7 @@ async def sample_from_last(
 
 
 @router.get("/cron-preview")
-async def cron_preview(
-    expr: str, request: Request, _: Principal = Depends(manage)
-) -> dict[str, Any]:
+async def cron_preview(expr: str, request: Request, _: Principal = Depends(view)) -> dict[str, Any]:
     """Najbliższe trzy terminy wyrażenia cron (podgląd w formularzu harmonogramu). Zły cron = pusta lista."""
     tz = get_container(request).triggers.timezone
     return {"timezone": tz, "runs": service.upcoming_runs(" ".join(expr.split()), tz)}
@@ -256,7 +255,7 @@ async def cron_preview(
 
 @router.get("/bridge")
 async def bridge_status(
-    request: Request, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    request: Request, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     """Czy jest most (włączany w Ustawieniach) i jego publiczny adres: bez tego UI nie pokazuje opcji „z zewnątrz”."""
     return {"enabled": await _bridge_enabled(s), "public_url": await _public_base(request, s)}
@@ -266,7 +265,7 @@ async def bridge_status(
 async def get_service(
     service_id: str,
     request: Request,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     svc = await service.get(s, service_id)
@@ -448,7 +447,7 @@ async def list_events(
     limit: int = 30,
     offset: int = 0,
     status: str | None = None,
-    _: Principal = Depends(manage),
+    _: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Dziennik zdarzeń usługi (od najnowszych): każda odebrana wiadomość, także odrzucona i bez odbiorcy."""

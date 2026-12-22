@@ -18,6 +18,16 @@ const EXCEPTIONS: [RegExp, Requirement | undefined][] = [
   [/^\/guides\/(new|folders)(\/|$)/, "guide.manage"],
   // odnośniki do dokumentów wiedzy stoją w odpowiedziach agentów
   [/^\/config\/knowledge\/[^/]+\/documents\//, undefined],
+  // rekordy obiektów mają własne uprawnienia, osobne od definicji
+  [/^\/config\/objects\/[^/]+\/data(\/|$)/, "record.view"],
+  // tworzenie, import i publikowanie wymagają zmiany, samo wejście do listy i karty tylko podglądu
+  [/^\/config\/(objects|pages)\/(new|[^/]+\/publish|folders\/new)(\/|$)/, "object.manage"],
+  [/^\/config\/services\/(new|new-broker|import)(\/|$)/, "service.manage"],
+  [/^\/config\/mcp\/(import|folders\/new)(\/|$)/, "mcp.manage"],
+  [/^\/config\/credentials\/folders\/new(\/|$)/, "credential.manage"],
+  [/^\/config\/skills\/folders\/new(\/|$)/, "skill.manage"],
+  [/^\/config\/knowledge\/folders\/new(\/|$)/, "skill.manage"],
+  [/^\/config\/sharing\/(new|[^/]+\/edit)(\/|$)/, "sharing.manage"],
   // podgląd przebiegu z Dziennika na żywo
   [/^\/live\/run\//, ["monitor.view", "audit.read"]],
 ];

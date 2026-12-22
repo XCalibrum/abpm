@@ -605,7 +605,7 @@ class Engine:
                 raise DomainError("engine.bad_inputs", bad[0].message, issues=bad, status_code=422)
             if fresh:
                 if (source or {}).get("kind", "manual") in ("manual", "chat"):
-                    actor.require(Permission.OBJECT_MANAGE)
+                    actor.require(Permission.RECORD_MANAGE)
                 for key, (field, data) in fresh.items():
                     params[key] = await self._create_input_record(s, actor, field, data)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)

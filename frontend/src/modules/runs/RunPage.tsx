@@ -226,7 +226,7 @@ export function RunPage() {
         <div className="flex items-center gap-3">
           <StatusMark status={run.status} size={22} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{t(run.waiting_lock ? "run.status.waiting_lock" : `run.status.${run.status}`)}</p>
+            <p className="text-sm font-medium">{t(run.waiting_lock ? "run.status.waiting_lock" : run.status === "waiting_time" && !run.wake_at && run.branches?.length ? "run.status.waiting_branches" : `run.status.${run.status}`)}</p>
             {run.parent_run_id && (
               <Link to={`/runs/${run.parent_run_id}`} className="text-xs link">
                 {t("run.branch_of", { name: run.branch_name ?? "" })}

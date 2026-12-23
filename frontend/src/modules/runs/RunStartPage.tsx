@@ -54,6 +54,7 @@ export function RunStartPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [records, setRecords] = useState<RecordRef[]>(carried.records ?? []);
+  const [stopAt, setStopAt] = useState<string | null>(null);
 
   useEffect(() => {
     if (fixed) return;
@@ -64,6 +65,7 @@ export function RunStartPage() {
   }, [fixed]);
   useEffect(() => {
     setChosen(null);
+    setStopAt(null);
     if (!processId) return;
     api<ProcessDetail>(`/processes/${processId}`).then(
       (p) => {
@@ -101,8 +103,8 @@ export function RunStartPage() {
     try {
       const input = [talk ? transcript(talk, t("run.you"), t("run.agent")) : "", carried.input ?? "", base ? knowledge(base, (k) => t(`run.knowledge.${k}`)) : "", extra.trim() ? `---\n\n${extra.trim()}` : "", describe ? description.trim() : ""].filter(Boolean).join("\n\n");
       const files = talk ? await conversationFiles(talk) : [];
-      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", values: form ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), ...(files.length ? { files } : {}), input } });
-      navigate(runPath(chosen, run.id), { replace: true });
+      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", values: form ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), ...(files.length ? { files } : {}), ...(stopAt ? { stop_at: stopAt } : {}), input } });
+      navigate(stopAt ? `/runs/${run.id}` : runPath(chosen, run.id), { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
     } finally {
@@ -122,6 +124,9 @@ export function RunStartPage() {
       {form && <FormFill form={form} translateScope={`process:${processId}:in`} values={values} onChange={setValues} label={t("run.inputs")} />}
       {base && <RichTextField label={t("run.continue_prompt")} value={extra} onChange={setExtra} minRows={4} placeholder={t("run.continue_prompt_placeholder")} />}
       {describe && <RichTextField label={t("run.describe")} value={description} onChange={setDescription} minRows={6} />}
+      {chosen && kind !== "event" && (chosen.spec.steps?.length ?? 0) > 1 && (
+        <ChoiceField modal label={t("run.stop_before")} buttonLabel={t("run.stop_never")} value={stopAt} onChange={(v) => setStopAt(v || null)} choices={[{ value: "", label: t("run.stop_never") }, ...chosen.spec.steps.filter((s) => s.id !== chosen.spec.start).map((s) => ({ value: s.id, label: s.title }))]} />
+      )}
       {records.length > 0 && <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />}
     </FormPage>
   );

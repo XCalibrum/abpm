@@ -274,6 +274,10 @@ async def test_detail_and_timeline_show_branches(client, container, agent_reply)
         ("Ryzyko", "succeeded"),
     ]
     assert run["rolled_back"] == 0 and run["lost_race"] is False
+    first = run["branches"][0]
+    assert [x["title"] for x in first["output_data"]] == ["Lewa"]
+    assert [x["title"] for x in first["steps"]] == ["Lewa"]
+    assert first["input_data"] == []
     events = (await client.get(f"/api/process-runs/{run_id}/timeline")).json()["events"]
     lanes = {e["title"]: e["branch"] for e in events}
     assert lanes["Lewa"] == "Analiza" and lanes["Prawa"] == "Ryzyko"

@@ -72,7 +72,7 @@ from modules.engine.rewind import (
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access
-from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step
+from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
 from modules.runtime import AgentRun, RunEvent, RunManager, metrics
 
 log = logging.getLogger("abpm.engine")
@@ -3551,6 +3551,39 @@ async def list_runs(
     return [to_dict(r, _current_title(r)) for r in await s.scalars(stmt)], total or 0
 
 
+async def _branch_path(s: AsyncSession, spec: ProcessSpec, branch: ProcessRun) -> dict[str, Any]:
+    """Dane przejścia gałęzi: wyniki, z którymi weszła na „Rozdziel”, to, co niesie na „Połącz”, i jej kroki."""
+    fork = analyze_forks(spec).get(branch.branch_of or "")
+    index = branch.branch_index or 0
+    body = fork.branches[index].steps if fork and index < len(fork.branches) else set()
+    results = [r for r in branch.state.get("results", []) if r["step"] != "_error" and r["text"]]
+    records = await s.scalars(
+        select(StepRun)
+        .where(StepRun.run_id == branch.id, StepRun.voided.is_(False))
+        .order_by(StepRun.seq)
+    )
+    return {
+        "input_data": [
+            {"title": r["title"], "text": _safe(r["text"])}
+            for r in results
+            if r["step"] not in body
+        ],
+        "output_data": [
+            {"title": r["title"], "text": _safe(r["text"])} for r in results if r["step"] in body
+        ],
+        "steps": [
+            {
+                "id": r.id,
+                "title": r.title,
+                "status": r.status,
+                "started_at": r.started_at.isoformat(),
+                "finished_at": r.finished_at.isoformat() if r.finished_at else None,
+            }
+            for r in records
+        ],
+    }
+
+
 async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
     """Przebieg dla człowieka: co zrobiono w kolejnych krokach (agent, wynik, linki), na co czeka, wynik końcowy."""
     spec = ProcessSpec.model_validate(run.spec)
@@ -3610,6 +3643,7 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
                 "parent_run_id": b.parent_run_id,
                 "fork_step": b.branch_of,
                 "fork_title": step.title if (step := spec.step(b.branch_of or "")) else "",
+                **await _branch_path(s, spec, b),
             }
             for b in tree
         ],

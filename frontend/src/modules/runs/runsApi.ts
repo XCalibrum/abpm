@@ -70,6 +70,10 @@ export interface RunSummary {
 export interface RunBranch extends RunSummary {
   fork_step: string;
   fork_title: string;
+  /** wyniki, z którymi gałąź weszła na „Rozdziel”, i to, co niesie na „Połącz” */
+  input_data?: { title: string; text: string }[];
+  output_data?: { title: string; text: string }[];
+  steps?: { id: string; title: string; status: string; started_at: string; finished_at: string | null }[];
 }
 
 /** Zdarzenie z uruchomienia agenta (`GET /runs/:id`). */

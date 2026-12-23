@@ -75,6 +75,34 @@ const TONE: Record<string, string> = {
   running: "border-accent/50",
 };
 
+/** Równoległe pasy: jeden na przebieg i gałąź, kroki ułożone wg czasu. */
+function Lanes({ events, index, onPick }: { events: TimelineEvent[]; index: number; onPick: (i: number) => void }) {
+  const t = useT();
+  if (!events.some((e) => e.branch)) return null;
+  const start = Math.min(...events.map((e) => Date.parse(e.started_at)));
+  const end = Math.max(...events.map((e) => Date.parse(e.finished_at ?? e.started_at)));
+  const span = Math.max(1, end - start);
+  const lanes = [null, ...new Set(events.flatMap((e) => (e.branch ? [e.branch] : [])))];
+  return (
+    <div role="group" aria-label={t("run.player.lanes")} className="space-y-1">
+      {lanes.map((lane) => (
+        <div key={lane ?? ""} className="flex items-center gap-2 text-xs">
+          <span className="w-28 shrink-0 truncate text-muted">{lane ?? t("run.player.main_lane")}</span>
+          <div className="relative h-5 min-w-0 flex-1 rounded bg-raised">
+            {events.map((e, i) => {
+              if ((e.branch ?? null) !== lane) return null;
+              const left = ((Date.parse(e.started_at) - start) / span) * 100;
+              // trwający krok sięga do końca osi
+              const width = (((e.finished_at ? Date.parse(e.finished_at) : end) - Date.parse(e.started_at)) / span) * 100;
+              return <button key={`${e.run_id}:${e.seq}`} type="button" title={e.title} aria-label={`${lane ?? t("run.player.main_lane")}: ${e.title}`} onClick={() => onPick(i)} style={{ left: `${Math.min(left, 99)}%`, width: `${Math.max(width, 1)}%` }} className={cn("absolute inset-y-0.5 rounded border bg-surface", TONE[e.status] ?? "border-border", i > index && "opacity-40", i === index && "bg-accent/30")} />;
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Odtwarzacz zapisanego przebiegu: kolejne kroki po drodze, którą przeszedł proces, z osią czasu i podsumowaniem. */
 export function RunPlayer({ runId, processId }: { runId: string; processId?: string | null }) {
   const t = useT();
@@ -175,6 +203,8 @@ export function RunPlayer({ runId, processId }: { runId: string; processId?: str
           </span>
         </div>
         <input type="range" min={0} max={last} value={index} aria-label={t("run.player.timeline")} onChange={(e) => { setPlaying(false); go(Number(e.target.value)); }} className="w-full accent-[rgb(var(--accent))]" />
+
+        <Lanes events={events} index={index} onPick={(i) => { setPlaying(false); go(i); }} />
 
         {data.spec && (
           <div className="h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">

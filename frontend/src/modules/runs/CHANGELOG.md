@@ -1,6 +1,7 @@
 # CHANGELOG — F07 runs
 
 ## Niewydane
+- Gałęzie mają zwijane kroki i dane wejścia i wyjścia, oś czasu ma równoległe pasy, a start procesu pozwala wskazać krok, przed którym przebieg się zatrzyma.
 - Bramka równoległa w przebiegu: lista gałęzi ze stanem, kroki gałęzi na osi czasu i na schemacie, stany „Zatrzymany”, „Czeka na blokadę” i liczba cofniętych zapisów, „Wznów od kroku” i „Zatrzymaj przed krokiem” w oknie z szukaniem, „Idź dalej” z punktu zatrzymania.
 - Start procesu pokazuje od razu to, co wynika z bloczka startowego: „Z rozmowy” czat z agentem, „Z formularza” i „Z obiektu” same parametry. Bez pól „Podsumowanie” i „Dane wejściowe”. Proces ze zdarzenia nie ma startu ręcznego.
 

@@ -150,7 +150,7 @@ function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, st
   const lid = smiling || mood === "happy" ? 6 : mood === "oops" ? -2 : mood === "look-down" ? 2 : 0;
 
   const suckers = (d: string) => (
-    <g fill={c.sucker} stroke={c.spot} strokeWidth={0.6}>
+    <g className="octo-detail" fill={c.sucker} stroke={c.spot} strokeWidth={0.6}>
       {suckersAlong(d).map((s, k) => (
         <circle key={k} cx={s.x} cy={s.y} r={s.r} />
       ))}
@@ -213,7 +213,7 @@ function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, st
               ))}
             </g>
           )}
-          <g fill={c.spot}>
+          <g className="octo-detail" fill={c.spot}>
             {(realistic ? [] : SPOTS).map(([x, y, r]) => (
               <g key={`${x}-${y}`}>
                 <circle cx={x} cy={y} r={r} opacity={0.28} />
@@ -222,8 +222,8 @@ function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, st
             ))}
           </g>
           <path d={HEAD} fill={`url(#${id}-shine)`} />
-          {!realistic && <ellipse cx={92} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
-          {!realistic && <ellipse cx={148} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
+          {!realistic && <ellipse className="octo-detail" cx={92} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
+          {!realistic && <ellipse className="octo-detail" cx={148} cy={80} rx={8} ry={4.5} fill={c.cheek} opacity={0.45} />}
           {realistic && (
             <g className="login-octo-eyes">
               {[104, 136].map((cx) => (

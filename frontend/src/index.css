@@ -332,6 +332,7 @@ main { transition: padding-right 0.3s ease-out; }
 html[data-look="sea"] svg.login-octo,
 html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
 html[data-look="sea"] svg.login-octo.octo-small { filter: url(#abpm-pencil-small); }
+html[data-look="sea"] svg.login-octo.octo-small .octo-detail { display: none; }
 html[data-look="sea"] canvas.login-ocean,
 html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
 html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }

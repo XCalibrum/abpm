@@ -60,7 +60,7 @@ def _parallel(agent: str, a: dict, b: dict, mode: str = "all", **fork: Any) -> d
 async def _settle(container) -> None:
     """Czeka, aż żaden przebieg nie pracuje (przebieg główny i gałęzie)."""
     for _ in range(100):
-        busy = [t for t in container.engine._tasks.values() if not t.done()]
+        busy = [t for t in container.engine._driving if not t.done()]
         if not busy:
             return
         await asyncio.wait(busy, timeout=5)

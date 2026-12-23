@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.24.0 — 2026-12-23
+- `locks`: blokady rekordów i dziennik cofania dla transakcji procesu. Zapis i usunięcie zablokowanego rekordu kończy się błędem `objects.record_locked`, odczyt nie czeka.
+
 ## Niewydane
 - `records.CHANGE_HOOKS` i `RecordChange`: po utworzeniu i zmianie rekordu (z różnicą w danych) moduły dostają w tej samej sesji zmienione pola i przebieg zapisu (wyzwalacze rekordów A34).
 - Nazwane układy widoku rekordu: `ObjectSpec.layouts` (`[{key, name, default, sections: [{title, columns, fields}]}]`, kolumna `object_defs.layouts`, migracja `0095`), `layout_sections(obj, key)` i `layout_keys(obj)`. Usunięte pole znika z układów.

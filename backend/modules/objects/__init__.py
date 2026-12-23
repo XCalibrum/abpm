@@ -2,7 +2,7 @@
 """A22 — baza obiektów użytkownika: definicje (faza A). Publiczne API modułu."""
 
 from app.core.filter_expr import FilterGroup
-from modules.objects import abpm_data, records, related, vectors, views
+from modules.objects import abpm_data, locks, records, related, vectors, views
 from modules.objects.models import (
     ObjectDef,
     ObjectDefVersion,
@@ -58,6 +58,7 @@ __all__ = [
     "layout_keys",
     "layout_sections",
     "live",
+    "locks",
     "public_data",
     "publish",
     "records",

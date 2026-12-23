@@ -20,7 +20,7 @@ from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import audit, files, forms
 from modules.identity import new_id
-from modules.objects import indexing
+from modules.objects import indexing, locks
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
 
@@ -81,7 +81,7 @@ def to_form(obj: ObjectDef) -> forms.Form:
     sections: dict[str, list[forms.FormField]] = {}
     for f in _visible(obj):
         if f["type"] == "file":
-            continue  # pliki sprawdza ``_files`` (formularze nie mają takiego typu)
+            continue  # pliki sprawdza ``_files`` (opis i prawo do pliku)
         sections.setdefault(str(f.get("section") or ""), []).append(_form_field(f))
     ordered = [(title, fields) for title, fields in sections.items()]
     return forms.Form(
@@ -468,6 +468,7 @@ async def create_record(
     s.add(rec)
     await _persist(s, obj, rec, clean)
     await indexing.index_record(s, obj, rec)
+    await locks.claim(s, obj, rec, created=True, before={})
     _audit(s, created_by, "object_record.create", rec, run_id)
     await _notify(s, RecordChange(obj.id, rec.id, "create", frozenset(clean), run_id, created_by))
     return rec
@@ -483,11 +484,13 @@ async def update_record(
     run_id: str | None = None,
 ) -> ObjectRecord:
     rec = await get_record(s, obj, record_id)
+    await locks.ensure_free(s, rec.id, run_id)
     before = dict(rec.data or {})
     clean = _validated(obj, data, rec.data)
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, rec.id)
+    await locks.claim(s, obj, rec, created=False, before=seal_values(obj, before, rec.id))
     rec.def_version, rec.updated_at = obj.version, utcnow()
     await _persist(s, obj, rec, clean)
     await indexing.index_record(s, obj, rec)
@@ -588,6 +591,7 @@ async def upsert_by_keys(
 
 async def delete_record(s: AsyncSession, obj: ObjectDef, record_id: str, *, actor_id: str) -> None:
     rec = await get_record(s, obj, record_id)
+    await locks.ensure_free(s, rec.id)
     rec.deleted_at = utcnow()
     await indexing.drop_record(s, rec.id)
     await s.flush()

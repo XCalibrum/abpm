@@ -2,6 +2,7 @@
 
 ## 0.50.0 — 2026-12-23
 - Rozgałęzienie równoległe (kroki `fork` i `join`): każda gałąź to przebieg potomny (`parent_run_id`, `branch_of`, `branch_name`), przebieg nadrzędny czeka na kroku „Rozdziel”. Tryb `all` (błąd gałęzi anuluje pozostałe i kończy krok błędem) i `first` (pierwsza udana, reszta anulowana). Ustawienie `processes.max_parallel_branches` (domyślnie 5). Lista przebiegów pokazuje tylko przebiegi główne. Migracja 0104.
+- Transakcja na rozgałęzieniu (`fork.transaction`): blokady rekordów do „Połącz”, czekanie bez zajmowania wątku, limit czasu i wykrywanie zakleszczeń na ścieżkę błędu, dziennik cofania i rollback (także przy anulowaniu i po restarcie). Migracja 0105.
 - Wznawianie od wybranego kroku (`resume` z `from_step`, także po sukcesie, dalsze kroki zostają jako unieważnione) i punkt zatrzymania (`stop_at` przy starcie i wznowieniu, status `paused`, `POST /{id}/continue`). Wznowiona gałąź otwiera przebieg nadrzędny. Powtórzony zapis do obiektu aktualizuje rekord utworzony wcześniej przez przebieg.
 
 ## Niewydane

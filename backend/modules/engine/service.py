@@ -60,6 +60,7 @@ from modules import (
 )
 from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
+from modules.engine.locking import Locking
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.parallel import Parallel
 from modules.engine.rewind import (
@@ -509,7 +510,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel, Rewind):
+class Engine(Parallel, Rewind, Locking):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -521,6 +522,8 @@ class Engine(Parallel, Rewind):
         #: wywołania usług z kroku „Wywołaj usługę” (bez agenta); bez bramy krok kończy się błędem
         self.gateway = gateway
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        #: wszystkie żyjące zadania przebiegów, także te, które jeszcze powiadamiają przebieg nadrzędny
+        self._driving: set[asyncio.Task[None]] = set()
         #: limit równoległych agentów gałęzi, po przebiegu głównym
         self._slots: dict[str, asyncio.Semaphore] = {}
         self._again: set[str] = set()
@@ -884,7 +887,9 @@ class Engine(Parallel, Rewind):
         if task is not None and not task.done():
             self._again.add(run_id)  # wznowienie w trakcie pracy — pętla obejdzie się jeszcze raz
             return
-        self._tasks[run_id] = asyncio.create_task(self._drive(run_id))
+        task = self._tasks[run_id] = asyncio.create_task(self._drive(run_id))
+        self._driving.add(task)
+        task.add_done_callback(self._driving.discard)
 
     async def on_task_done(self, task: human.HumanTask) -> None:
         """Nasłuchiwacz A16: odpowiedź człowieka budzi przebieg, który na nią czekał."""
@@ -960,6 +965,11 @@ class Engine(Parallel, Rewind):
                 await self.tick()
             except Exception:
                 log.exception("Cykl silnika zawiódł")
+            try:
+                await self._sweep_locks()
+                await self._wake_lock_waiters()
+            except Exception:
+                log.exception("Sprzątanie blokad rekordów zawiodło")
             try:
                 await self._wake_forks()
             except Exception:
@@ -1083,6 +1093,12 @@ class Engine(Parallel, Rewind):
             or (run.state or {}).get("voided")
         ):
             raise Conflict("engine.not_resumable", "Tego przebiegu nie da się wznowić.")
+        if run.parent_run_id and (run.state or {}).get("tx"):
+            raise Conflict(
+                "engine.branch_in_transaction",
+                "Zapisy tej gałęzi zostały cofnięte razem z odcinkiem transakcji. Wznów przebieg nadrzędny "
+                "od kroku „Rozdziel”.",
+            )
         # nieudane rozgałęzienie rusza od nowa z nowymi gałęziami
         if from_step is None and current is not None and current.kind == "fork":
             from_step = current.id
@@ -1250,9 +1266,10 @@ class Engine(Parallel, Rewind):
         return len(rows)
 
     async def shutdown(self) -> None:
-        for task in list(self._tasks.values()):
+        tasks = list(self._driving)
+        for task in tasks:
             task.cancel()
-        await asyncio.gather(*self._tasks.values(), return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     # ---------------------------------------------------------------- pętla
 
@@ -1280,6 +1297,7 @@ class Engine(Parallel, Rewind):
             await self._release(run_id)
         await self._reap(run_id)
         await self._notify_parent(run_id)
+        await self._wake_lock_waiters()
 
     async def _advance(self, run_id: str) -> bool:
         """Jeden ruch przebiegu; ``True`` = idź dalej, ``False`` = przebieg czeka albo się skończył."""
@@ -1293,14 +1311,21 @@ class Engine(Parallel, Rewind):
                 await self._finish(s, run, "failed", MESSAGES["no_step"])
                 await s.commit()
                 return False
-            kind = step.kind
             state = run.state or {}
             # koniec gałęzi na „Połącz” nie jest zatrzymaniem (robi to przebieg nadrzędny)
             own_end = run.parent_run_id is not None and state.get("join") == step.id
-            if state.get("stop_at") == step.id and not state.get("pending") and not own_end:
+            idle = not state.get("pending") and not state.get("lock_wait")
+            if state.get("stop_at") == step.id and idle and not own_end:
                 run.status, run.wake_at = "paused", None
                 await s.commit()
                 return False
+        try:
+            return await self._dispatch(run_id, spec, step)
+        except objects.locks.RecordLocked as locked:
+            return await self._lock_wait(run_id, step, locked)
+
+    async def _dispatch(self, run_id: str, spec: ProcessSpec, step: Step) -> bool:
+        kind = step.kind
         if kind == "fork":
             return await self._at_fork(run_id, step)
         if kind == "join":
@@ -1376,6 +1401,7 @@ class Engine(Parallel, Rewind):
     def _go(run: ProcessRun, st: dict[str, Any], target: str | None) -> None:
         st["pending"] = None
         st.pop("resume", None)
+        st.pop("lock_wait", None)
         st["restarts"] = 0  # krok ukończony — kolejne restarty liczą się od zera
         run.state = st
         run.current_step = target
@@ -1392,7 +1418,10 @@ class Engine(Parallel, Rewind):
         run.status, run.error, run.finished_at, run.wake_at = status, error, utcnow(), None
         st = copy.deepcopy(run.state)
         st["pending"] = None
+        st.pop("lock_wait", None)
         run.state = st
+        if status in ("failed", "cancelled"):
+            await self._undo_run(s, run)
         await human.cancel_for_run(s, run.id)
         for rec in await s.scalars(
             select(StepRun).where(
@@ -1680,16 +1709,24 @@ class Engine(Parallel, Rewind):
         failure = ""
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
-            rec = await self._record(s, run, step)
+            waited = (st.get("lock_wait") or {}).get("rec")
+            rec = await s.get(StepRun, waited) if waited else None
+            if rec is None:
+                rec = await self._record(s, run, step)
+            else:
+                rec.status, rec.note = "running", ""
             st["at_seq"] = rec.seq
             try:
                 if step.object_id is None:
                     raise DomainError("engine.object", "Krok nie ma wybranego obiektu.")
                 obj = await objects.get_live(s, step.object_id)
                 if step.kind == "object_save":
-                    output = await self._save_records(s, run, st, step, obj)
+                    with objects.locks.writing(self._writer(run, st)):
+                        output = await self._save_records(s, run, st, step, obj)
                 else:
                     output = await self._read_records(s, run, st, step, obj)
+            except objects.locks.RecordLocked:
+                raise  # przebieg poczeka na blokadę (``_lock_wait``)
             except DomainError as exc:
                 await s.rollback()  # zapisy tego kroku (rekordy, wpis historii) są wycofane
                 detail = "; ".join(i.message for i in exc.issues[:5])
@@ -1965,6 +2002,8 @@ class Engine(Parallel, Rewind):
                     )
                 else:
                     saved, new = await self._create_or_reuse(s, run, st, step, obj, data)
+            except objects.locks.RecordLocked:
+                raise
             except DomainError as exc:
                 where = f" (wiersz {n})" if step.record_rows else ""
                 detail = "; ".join(i.message for i in exc.issues[:5]) or exc.message
@@ -2339,7 +2378,8 @@ class Engine(Parallel, Rewind):
                 if "objects" in resp:
                     try:
                         for f in _object_elements(step):
-                            records[f.key], text = await self._apply_object(s, run, st, f, resp)
+                            with objects.locks.writing(self._writer(run, st)):
+                                records[f.key], text = await self._apply_object(s, run, st, f, resp)
                             output = f"{output}\n\n{text}".strip()
                     except DomainError as exc:
                         await s.rollback()
@@ -3065,6 +3105,8 @@ class Engine(Parallel, Rewind):
                     st.get("event") is not None
                 ):  # podproces czyta te same dane zdarzenia (``input:a.b``)
                     child.state = {**child.state, "event": st["event"]}
+                if st.get("tx"):
+                    child.state = {**child.state, "tx": st["tx"]}
             except DomainError as exc:
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, exc.message)

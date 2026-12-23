@@ -176,3 +176,37 @@ class ObjectRecordVector(Base):
     record_updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     fields_sig: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class RecordLock(Base):
+    """Rekord zmieniany w transakcji przebiegu procesu (do „Połącz”): inni czekają z zapisem."""
+
+    __tablename__ = "record_locks"
+
+    record_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    object_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: przebieg, który otworzył transakcję, i jego krok „Rozdziel”
+    scope_run_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    fork_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: przebieg, który ostatnio pisał
+    owner_run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    holder: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class RunWriteJournal(Base):
+    """Obraz rekordu sprzed zapisu w transakcji: z niego odtwarza się stan przy cofaniu."""
+
+    __tablename__ = "run_write_journal"
+
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scope_run_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    fork_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    branch_run_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    object_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    record_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: created | updated
+    op: Mapped[str] = mapped_column(String(8), nullable=False)
+    before: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    def_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

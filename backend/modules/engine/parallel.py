@@ -14,11 +14,12 @@ import contextlib
 import copy
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import settings
+from modules import objects, settings
+from modules.audit import AuditLog
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.identity import new_id
 from modules.processes import ProcessSpec, Step, analyze_forks
@@ -80,6 +81,9 @@ class Parallel:
             actor_id: str | None = None,
         ) -> None: ...
         def spawn(self, run_id: str) -> None: ...
+        async def _descendants(self, s: AsyncSession, ids: list[str]) -> list[ProcessRun]: ...
+        async def _external_effects(self, s: AsyncSession, run_ids: list[str]) -> list[str]: ...
+        async def _wake_lock_waiters(self) -> None: ...
         @staticmethod
         def _go(run: ProcessRun, st: dict[str, Any], target: str | None) -> None: ...
         @staticmethod
@@ -166,6 +170,12 @@ class Parallel:
                     "lineage": st.get("lineage") or [],
                 },
             )
+            if step.transaction and not st.get("tx"):
+                state["tx"] = {
+                    "scope": run.id,
+                    "fork": step.id,
+                    "timeout": step.lock_timeout_seconds,
+                }
             child = ProcessRun(
                 id=child_id,
                 owner_id=run.owner_id,
@@ -245,7 +255,11 @@ class Parallel:
             losers = [c.id for c in children if c.status in OPEN_STATUSES]
         for child_id in losers:
             await self._cancel_branch(child_id, reason)
+        #: transakcję otworzyło to rozgałęzienie (zagnieżdżone należy do zewnętrznej)
+        owns_tx = step.transaction and not st.get("tx")
         if failure:
+            if owns_tx:
+                failure = await self._undo_segment(run_id, step.id, pending["children"], failure)
             return await self._fail_step(run_id, pending["record"], step, failure.strip())
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
@@ -273,8 +287,35 @@ class Parallel:
             self._end_rec(rec, "done", note="\n".join(notes))
             edges = spec.outgoing(join_id, "next")
             self._go(run, st, edges[0].target if edges else None)
+            if owns_tx:  # zatwierdzenie: zapisy zostają, blokady znikają
+                await objects.locks.release(s, run.id, step.id)
             await s.commit()
+        await self._wake_lock_waiters()
         return True
+
+    async def _undo_segment(
+        self, run_id: str, fork_id: str, children: list[str], failure: str
+    ) -> str:
+        """Cofa zapisy odcinka przed ścieżką błędu i dopisuje do komunikatu, co cofnięto, a czego się nie da."""
+        async with self.sessionmaker() as s:
+            await objects.locks.rollback(s, run_id, fork_id)
+            below = [r.id for r in await self._descendants(s, children)]
+            # także zapisy cofnięte wcześniej, przy błędzie albo anulowaniu pojedynczej gałęzi
+            total = await s.scalar(
+                select(func.count(func.distinct(AuditLog.target_id))).where(
+                    AuditLog.action == "object_record.rollback",
+                    AuditLog.run_id.in_([*children, *below]),
+                )
+            )
+            effects = await self._external_effects(s, [*children, *below])
+            await s.commit()
+        await self._wake_lock_waiters()
+        parts = [failure.strip().rstrip(".") + "."]
+        if total:
+            parts.append(f"Cofnięto zapisy rekordów: {total}.")
+        if effects:
+            parts.append(f"Nie da się cofnąć: {', '.join(effects)}.")
+        return " ".join(parts)
 
     @staticmethod
     def _merge_branches(
@@ -325,6 +366,7 @@ class Parallel:
             agent_run, child = pending.get("agent_run"), pending.get("child")
             await self._finish(s, run, "cancelled", reason)
             await s.commit()
+        await self._wake_lock_waiters()
         await self._cancel_below(run_id, reason)
         if child:
             await self._cancel_branch(child, reason)

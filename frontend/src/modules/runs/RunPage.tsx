@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Brain, Download, ExternalLink, FileText, Network, Wrench, Play, RotateCw, Square, Trash2 } from "lucide-react";
+import { Brain, Download, ExternalLink, FastForward, FileText, Network, Wrench, Play, RotateCw, Square, StepForward, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Page } from "@/modules/design_system";
@@ -7,6 +7,8 @@ import { AdvancedOnly, useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { RunBranches } from "./RunBranches";
+import { resumable, RewindDialog } from "./RunRewind";
 import { RepairCaseList, useRepairCases } from "./RepairCases";
 import { RunInput } from "./RunInput";
 import { RunMetricsCard } from "./RunMetrics";
@@ -131,10 +133,11 @@ export function RunPage() {
     return () => clearInterval(timer);
   }, [load, open]);
 
-  const resume = async () => {
+  const [rewind, setRewind] = useState<"resume" | "continue" | null>(null);
+  const post = async (path: "resume" | "continue") => {
     setBusy(true);
     try {
-      setRun(await api<RunDetail>(`/process-runs/${runId}/resume`, { method: "POST" }));
+      setRun(await api<RunDetail>(`/process-runs/${runId}/${path}`, { method: "POST" }));
       setError(null);
     } catch (e) {
       setError(humanMessage(e));
@@ -168,22 +171,41 @@ export function RunPage() {
 
   if (!run) return error ? <Alert>{error}</Alert> : null;
   const artifacts = run.steps.flatMap((s) => s.artifacts);
+  const paused = run.status === "paused" || !!run.branches?.some((b) => b.status === "paused");
+  const goOn = paused && (
+    <>
+      <Button variant="primary" onClick={() => void post("continue")} busy={busy}>
+        <FastForward size={14} aria-hidden />
+        {t("run.go_on")}
+      </Button>
+      <Button onClick={() => setRewind("continue")}>{t("run.stop_before")}</Button>
+    </>
+  );
   return (
     <Page
       title={run.name}
       crumbs={[{ label: t("nav.runs"), to: "/runs" }]}
       actions={
         open ? (
-          <Button onClick={() => void cancel()} busy={busy}>
-            <Square size={14} aria-hidden />
-            {t("run.cancel")}
-          </Button>
+          <>
+            {goOn}
+            <Button onClick={() => void cancel()} busy={busy}>
+              <Square size={14} aria-hidden />
+              {t("run.cancel")}
+            </Button>
+          </>
         ) : (
           <>
             {run.current_step && (run.status === "failed" || run.status === "cancelled") && (
-              <Button variant="primary" onClick={() => void resume()} busy={busy}>
+              <Button variant="primary" onClick={() => void post("resume")} busy={busy}>
                 <RotateCw size={14} aria-hidden />
                 {t("run.resume")}
+              </Button>
+            )}
+            {resumable(run).length > 0 && (
+              <Button onClick={() => setRewind("resume")}>
+                <StepForward size={14} aria-hidden />
+                {t("run.resume_from")}
               </Button>
             )}
           <Link to={`/runs/new?from_run=${run.id}`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface">
@@ -198,12 +220,19 @@ export function RunPage() {
       }
     >
       {error && <Alert>{error}</Alert>}
+      <RewindDialog run={run} mode={rewind} onClose={() => setRewind(null)} onDone={setRun} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("run.delete_title")} message={t("run.delete_confirm", { name: run.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
       <Card>
         <div className="flex items-center gap-3">
           <StatusMark status={run.status} size={22} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{t(`run.status.${run.status}`)}</p>
+            <p className="text-sm font-medium">{t(run.waiting_lock ? "run.status.waiting_lock" : `run.status.${run.status}`)}</p>
+            {run.parent_run_id && (
+              <Link to={`/runs/${run.parent_run_id}`} className="text-xs link">
+                {t("run.branch_of", { name: run.branch_name ?? "" })}
+              </Link>
+            )}
+            {run.waiting_lock && <p className="text-xs text-muted">{t("run.waiting_lock", { holder: run.waiting_lock })}</p>}
             <p className="truncate text-xs text-muted">
               {run.status === "running" && run.current_title
                 ? t("run.now", { step: run.current_title })
@@ -237,6 +266,8 @@ export function RunPage() {
           </ul>
         )}
         {run.error && (run.status === "failed" || run.status === "cancelled") && <Alert>{run.error}</Alert>}
+        {!!run.rolled_back && <p className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">{t("run.rolled_back", { count: run.rolled_back })}</p>}
+        {run.lost_race && <p className="text-xs text-muted">{t("run.lost_race")}</p>}
         {run.repair && run.status === "failed" && (
           <p className="rounded-md border border-accent/50 bg-accent/10 px-3 py-2 text-sm">
             {t("repair.run_waiting")}{" "}
@@ -262,6 +293,7 @@ export function RunPage() {
           <Artifacts items={artifacts} />
         </Card>
       )}
+      <RunBranches branches={run.branches ?? []} />
       {run.steps.length > 0 && <RunPlayer runId={run.id} processId={run.process_id} />}
       {repairs && repairs.length > 0 && (
         <Card title={t("nav.repairs")} collapseKey="run.repairs">

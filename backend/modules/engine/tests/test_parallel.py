@@ -256,3 +256,43 @@ async def test_nested_forks(client, container, agent_reply):
     await _settle(container)
     run = await _run(client, run_id)
     assert run["status"] == "succeeded", run
+
+
+async def test_detail_and_timeline_show_branches(client, container, agent_reply):
+    _fake, run_id = await _launch(
+        client,
+        container,
+        agent_reply,
+        _by_title,
+        _task("lewa"),
+        _task("prawa"),
+        branch_names=["Analiza", "Ryzyko"],
+    )
+    run = await _run(client, run_id)
+    assert [(b["branch_name"], b["status"]) for b in run["branches"]] == [
+        ("Analiza", "succeeded"),
+        ("Ryzyko", "succeeded"),
+    ]
+    assert run["rolled_back"] == 0 and run["lost_race"] is False
+    events = (await client.get(f"/api/process-runs/{run_id}/timeline")).json()["events"]
+    lanes = {e["title"]: e["branch"] for e in events}
+    assert lanes["Lewa"] == "Analiza" and lanes["Prawa"] == "Ryzyko"
+    assert [e["started_at"] for e in events] == sorted(e["started_at"] for e in events)
+    child = run["branches"][0]
+    detail = await client.get(f"/api/process-runs/{child['id']}")
+    assert detail.json()["parent_run_id"] == run_id
+
+
+async def test_loser_of_first_wins_is_marked(client, container, agent_reply):
+    _fake, run_id = await _launch(
+        client,
+        container,
+        agent_reply,
+        _by_title,
+        _task("lewa"),
+        _ack("odhacz"),
+        mode="first",
+    )
+    run = await _run(client, run_id)
+    loser = next(b for b in run["branches"] if b["status"] == "cancelled")
+    assert (await client.get(f"/api/process-runs/{loser['id']}")).json()["lost_race"] is True

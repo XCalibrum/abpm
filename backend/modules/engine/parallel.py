@@ -57,6 +57,45 @@ def _join_mode(spec: ProcessSpec, join_id: str) -> str:
     return join.join_mode if join is not None else "all"
 
 
+async def branch_tree(s: AsyncSession, run_id: str) -> list[ProcessRun]:
+    """Przebiegi gałęzi pod przebiegiem (także zagnieżdżone), bez unieważnionych przy wznowieniu."""
+    found: list[ProcessRun] = []
+    level = [run_id]
+    while level:
+        rows = await s.scalars(
+            select(ProcessRun)
+            .where(ProcessRun.parent_run_id.in_(level))
+            .order_by(ProcessRun.branch_index, ProcessRun.created_at)
+        )
+        alive = [r for r in rows if not (r.state or {}).get("voided")]
+        found += alive
+        level = [r.id for r in alive]
+    return found
+
+
+async def rolled_back(s: AsyncSession, run_ids: list[str]) -> int:
+    """Ile rekordów przywrócono po zapisach tych przebiegów."""
+    total = await s.scalar(
+        select(func.count(func.distinct(AuditLog.target_id))).where(
+            AuditLog.action == "object_record.rollback", AuditLog.run_id.in_(run_ids)
+        )
+    )
+    return total or 0
+
+
+async def lost_race(s: AsyncSession, run: ProcessRun) -> bool:
+    """Gałąź, która przegrała „pierwsza wygrywa”: jej wznowienie nie zmienia przebiegu nadrzędnego."""
+    if not run.parent_run_id or run.status == "succeeded":
+        return False
+    parent = await s.get(ProcessRun, run.parent_run_id)
+    if parent is None:
+        return False
+    info = ((parent.state or {}).get("forks") or {}).get(run.branch_of or "")
+    if not info or _join_mode(ProcessSpec.model_validate(parent.spec), info["join"]) != "first":
+        return False
+    return any(c.status == "succeeded" for c in await _children(s, info["children"]))
+
+
 class Parallel:
     """Część silnika (``Engine``) odpowiedzialna za rozgałęzienia."""
 

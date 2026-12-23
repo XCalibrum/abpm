@@ -16,6 +16,7 @@ export const STATUS_ICONS: Record<RunStatus, { icon: typeof Play; tone: string; 
   running: { icon: Loader2, tone: "text-accent", spin: true },
   waiting_human: { icon: MessageCircleQuestion, tone: "text-warning" },
   waiting_time: { icon: Hourglass, tone: "text-muted" },
+  paused: { icon: CirclePause, tone: "text-warning" },
   succeeded: { icon: CheckCircle2, tone: "text-success" },
   failed: { icon: AlertTriangle, tone: "text-danger" },
   cancelled: { icon: Square, tone: "text-muted" },
@@ -31,19 +32,20 @@ const PILL: Record<RunStatus, string> = {
   running: "bg-accent/10 text-accent",
   waiting_human: "bg-warning/10 text-warning",
   waiting_time: "bg-raised text-muted",
+  paused: "bg-warning/10 text-warning",
   succeeded: "bg-success/10 text-success",
   failed: "bg-danger/10 text-danger",
   cancelled: "bg-raised text-muted",
 };
 
 /** Status jako plakietka: ikona i słowo, żeby stan było widać bez czytania całego wiersza. */
-function StatusPill({ status }: { status: RunStatus }) {
+function StatusPill({ status, locked }: { status: RunStatus; locked?: boolean }) {
   const t = useT();
   const { icon: Icon, spin } = STATUS_ICONS[status];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${PILL[status]}`}>
       <Icon size={13} aria-hidden className={spin ? "motion-safe:animate-spin" : ""} />
-      {t(`run.status.${status}`)}
+      {t(locked ? "run.status.waiting_lock" : `run.status.${status}`)}
     </span>
   );
 }
@@ -273,7 +275,7 @@ export function RunsPage() {
                 />
                 <Link to={`/runs/${r.id}`} className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-3 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto]">
                   <span className="order-2 sm:order-none">
-                    <StatusPill status={r.status} />
+                    <StatusPill status={r.status} locked={!!r.waiting_lock} />
                   </span>
                   <span className="order-1 col-span-2 min-w-0 sm:order-none sm:col-span-1">
                     <span className="block truncate text-sm font-medium">{r.name}</span>

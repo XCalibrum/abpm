@@ -75,6 +75,17 @@ class Locking:
             current = await s.get(ProcessRun, parent) if parent else None
         return False
 
+    @staticmethod
+    async def _hold_turn(s: AsyncSession, run_id: str) -> bool:
+        """Przed zapisem rekordów: czy przebieg nadal pracuje. Zapis warunkowy zajmuje bazę, więc anulowanie i cofanie
+        transakcji nie wejdą między to sprawdzenie a zatwierdzenie zapisu."""
+        result = await s.execute(
+            update(ProcessRun)
+            .where(ProcessRun.id == run_id, ProcessRun.status == "running")
+            .values(status="running")
+        )
+        return bool(result.rowcount == 1)  # type: ignore[attr-defined]
+
     # ---------------------------------------------------------------- czekanie
 
     async def _blockers(self, s: AsyncSession, run_id: str) -> list[str]:

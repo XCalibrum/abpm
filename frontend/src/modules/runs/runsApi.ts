@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { Form } from "@/modules/forms";
+import type { StepKind } from "@/modules/process_editor/processApi";
 
 /** Wynik kroku „Podgląd i akceptacja” (lista; szczegóły mają jeszcze formularz, wartości i źródła pól). */
 export interface ResultItem {
@@ -38,8 +39,8 @@ export interface ResultDetail extends ResultItem {
   sources: ResultSource[];
 }
 
-export type RunStatus = "running" | "waiting_human" | "waiting_time" | "succeeded" | "failed" | "cancelled";
-export const OPEN: RunStatus[] = ["running", "waiting_human", "waiting_time"];
+export type RunStatus = "running" | "waiting_human" | "waiting_time" | "paused" | "succeeded" | "failed" | "cancelled";
+export const OPEN: RunStatus[] = ["running", "waiting_human", "waiting_time", "paused"];
 
 export interface RunSummary {
   id: string;
@@ -59,6 +60,16 @@ export interface RunSummary {
   wake_at: string | null;
   created_at: string;
   finished_at: string | null;
+  /** gałąź rozgałęzienia: przebieg nadrzędny i nazwa gałęzi */
+  parent_run_id?: string | null;
+  branch_name?: string | null;
+  /** kto trzyma rekord, na który przebieg czeka */
+  waiting_lock?: string | null;
+}
+
+export interface RunBranch extends RunSummary {
+  fork_step: string;
+  fork_title: string;
 }
 
 /** Zdarzenie z uruchomienia agenta (`GET /runs/:id`). */
@@ -97,11 +108,12 @@ export interface RunStep {
   id: string;
   step_id: string;
   title: string;
-  kind: "task" | "manual" | "gate" | "wait" | "end";
+  kind: StepKind;
   status: StepStatus;
   output: string;
   note: string;
   agent_run_id: string | null;
+  voided?: boolean;
   metrics?: RunMetrics;
   agent: { id: string; name: string; avatar: { color: AvatarColor; variant: number } } | null;
   artifacts: RunArtifact[];
@@ -154,6 +166,11 @@ export interface HumanTask {
 }
 
 export interface RunDetail extends RunSummary {
+  branches?: RunBranch[];
+  /** ile rekordów przywrócono po zapisach przebiegu i jego gałęzi */
+  rolled_back?: number;
+  /** gałąź, która przegrała: wznowienie nie zmienia przebiegu nadrzędnego */
+  lost_race?: boolean;
   steps: RunStep[];
   tasks: HumanTask[];
   result: string;

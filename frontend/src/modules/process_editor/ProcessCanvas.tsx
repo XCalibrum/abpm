@@ -42,7 +42,7 @@ interface Props {
   /** wybór źródła wartości: klikalne tylko kroki poprzedzające, reszta wygaszona, edytowany i wybrany krok wyróżnione */
   pick?: { selectable: ReadonlySet<string>; current: string; selected?: string | null };
   /** podgląd przebiegu: kroki i przewody, którymi przeszedł przebieg do bieżącego miejsca, reszta wygaszona (bez ręcznego wygaszania) */
-  trail?: { steps: ReadonlySet<string>; edges: ReadonlySet<string>; current: string | null };
+  trail?: { steps: ReadonlySet<string>; edges: ReadonlySet<string>; current: string | null; /** kroki trwające jednocześnie (gałęzie) */ active?: ReadonlySet<string> };
   /** wysokość kanwy (domyślnie prawie cały ekran) */
   heightClass?: string;
   /** dopasuj widok do ekranu przy każdej zmianie rozmiaru kanwy (np. przesuwanie podziału kolumn) */
@@ -644,7 +644,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         position: { x: place.rect.x, y: place.rect.y },
         width: place.rect.w,
         height: place.rect.h,
-        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail?.current && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).includes(trail.current) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
+        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => x === trail.current || trail.active?.has(x)) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
         draggable: false,
         selectable: false,
         focusable: false,

@@ -23,6 +23,9 @@ export interface TimelineEvent {
   output: string;
   note: string;
   edge: { id: string; kind: "next" | "rework" | "error"; source: string; target: string } | null;
+  run_id?: string;
+  /** nazwa gałęzi, `null` = sam przebieg */
+  branch?: string | null;
 }
 interface Timeline {
   run_id: string;
@@ -50,7 +53,8 @@ export const formatDuration = (ms: number | null): string => {
 
 /** Podsumowanie odtwarzanego przebiegu: czas, najdłuższy krok, poprawki, odrzucenia i błędy. */
 export function summarize(events: TimelineEvent[]) {
-  const total = events.reduce((n, e) => n + (e.duration_ms ?? 0), 0);
+  // czas gałęzi mieści się w czasie kroku „Rozdziel”, więc się go nie dodaje
+  const total = events.reduce((n, e) => n + (e.branch ? 0 : (e.duration_ms ?? 0)), 0);
   const longest = events.reduce<TimelineEvent | null>((best, e) => ((e.duration_ms ?? -1) > (best?.duration_ms ?? -1) ? e : best), null);
   return {
     total,
@@ -102,12 +106,18 @@ export function RunPlayer({ runId, processId }: { runId: string; processId?: str
   // droga do bieżącego kroku: kroki i przewody, które przebieg już przeszedł
   const trail = useMemo(() => {
     const upto = events.slice(0, index + 1);
+    const steps = new Set(upto.map((e) => e.step_id));
+    const kindOf = new Map((data?.spec?.steps ?? []).map((s) => [s.id, s.kind]));
+    // wejścia do gałęzi i do „Połącz” łączą różne przebiegi, więc nie ma ich w zdarzeniach
+    const split = (data?.spec?.edges ?? []).filter((e) => (kindOf.get(e.source) === "fork" || kindOf.get(e.target) === "join") && steps.has(e.source) && steps.has(e.target)).map((e) => e.id);
     return {
-      steps: new Set(upto.map((e) => e.step_id)),
-      edges: new Set(["start", ...upto.slice(0, -1).flatMap((e) => (e.edge ? [e.edge.id] : []))]),
+      steps,
+      edges: new Set(["start", ...split, ...upto.slice(0, -1).flatMap((e) => (e.edge ? [e.edge.id] : []))]),
       current: events[index]?.step_id ?? null,
+      // gałęzie pracują jednocześnie: wszystkie trwające kroki są wyróżnione
+      active: new Set(upto.filter((e) => e.status === "running" || e.status === "waiting").map((e) => e.step_id)),
     };
-  }, [events, index]);
+  }, [events, index, data]);
   useEffect(() => {
     if (!playing) return;
     if (index >= last) {
@@ -180,10 +190,11 @@ export function RunPlayer({ runId, processId }: { runId: string; processId?: str
             const isCurrent = i === index;
             const label = edgeLabelKey(e);
             return (
-              <li key={e.seq} aria-current={isCurrent ? "step" : undefined}>
+              <li key={`${e.run_id}:${e.seq}`} aria-current={isCurrent ? "step" : undefined}>
                 <button
                   type="button"
                   onClick={() => { setPlaying(false); go(i); }}
+                  style={e.branch ? { marginLeft: "1.5rem", width: "calc(100% - 1.5rem)" } : undefined}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-lg border bg-surface px-3 py-2 text-left text-sm transition-[opacity,box-shadow] motion-reduce:transition-none",
                     reached ? (TONE[e.status] ?? "border-border") : "border-border opacity-40",
@@ -192,6 +203,7 @@ export function RunPlayer({ runId, processId }: { runId: string; processId?: str
                 >
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-raised text-xs tabular-nums">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
+                  {e.branch && <span className="shrink-0 rounded-full bg-accent/10 px-2 text-xs text-accent">{e.branch}</span>}
                   {e.round > 1 && <span className="rounded-full bg-warning/15 px-2 text-xs text-warning">{t("run.player.round", { n: e.round })}</span>}
                   <span className="shrink-0 text-xs text-muted">{t(`run.player.status.${e.status}`)}</span>
                 </button>

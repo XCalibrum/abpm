@@ -62,7 +62,7 @@ from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.locking import Locking
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
-from modules.engine.parallel import Parallel
+from modules.engine.parallel import Parallel, branch_tree, lost_race, rolled_back
 from modules.engine.rewind import (
     Rewind,
     check_stop_at,
@@ -1749,6 +1749,8 @@ class Engine(Parallel, Rewind, Locking):
         """Zapis albo odczyt rekordów obiektu (A22) bez agenta: natychmiast, w jednej transakcji."""
         failure = ""
         async with self.sessionmaker() as s:
+            if step.kind == "object_save" and not await self._hold_turn(s, run_id):
+                return False
             run, spec, st = await self._load(s, run_id)
             waited = (st.get("lock_wait") or {}).get("rec")
             rec = await s.get(StepRun, waited) if waited else None
@@ -2417,6 +2419,8 @@ class Engine(Parallel, Rewind, Locking):
                     output = summarize(step.form, resp.get("values", {}))
                 records: dict[str, Any] = {}
                 if "objects" in resp:
+                    if not await self._hold_turn(s, run_id):
+                        return False
                     try:
                         for f in _object_elements(step):
                             with objects.locks.writing(self._writer(run, st)):
@@ -3461,6 +3465,8 @@ def to_dict(run: ProcessRun, current_title: str | None = None) -> dict[str, Any]
         "process_version": run.process_version,
         "parent_run_id": run.parent_run_id,
         "branch_name": run.branch_name,
+        #: przebieg czeka na rekord zablokowany przez inny przebieg
+        "waiting_lock": ((run.state or {}).get("lock_wait") or {}).get("holder"),
         "name": run.name,
         "status": run.status,
         "current_step": run.current_step,
@@ -3594,8 +3600,21 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
             }
         )
     results = [r for r in run.state.get("results", []) if r["step"] != "_error" and r["text"]]
+    tree = await branch_tree(s, run.id)
     return {
         **to_dict(run, _current_title(run)),
+        #: gałęzie (i gałęzie gałęzi): każda jest osobnym przebiegiem, który można otworzyć
+        "branches": [
+            {
+                **to_dict(b, _current_title(b)),
+                "parent_run_id": b.parent_run_id,
+                "fork_step": b.branch_of,
+                "fork_title": step.title if (step := spec.step(b.branch_of or "")) else "",
+            }
+            for b in tree
+        ],
+        "rolled_back": await rolled_back(s, [run.id, *(b.id for b in tree)]),
+        "lost_race": await lost_race(s, run),
         "steps": steps,
         "metrics": metrics.total([st["metrics"] for st in steps]),
         "tasks": [
@@ -3628,11 +3647,16 @@ def _edge_between(
     return {"id": edge.id, "kind": edge.kind, "source": edge.source, "target": edge.target}
 
 
-async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
-    """Uporządkowane zdarzenia przebiegu do odtworzenia: krok, runda, czasy, wynik (bez sekretów) i przejście."""
-    spec = ProcessSpec.model_validate(run.spec)
+async def _events(
+    s: AsyncSession, spec: ProcessSpec, run: ProcessRun, branch: str | None
+) -> list[dict[str, Any]]:
+    """Zdarzenia jednego przebiegu (bez kroków unieważnionych przy wznowieniu)."""
     records = list(
-        await s.scalars(select(StepRun).where(StepRun.run_id == run.id).order_by(StepRun.seq))
+        await s.scalars(
+            select(StepRun)
+            .where(StepRun.run_id == run.id, StepRun.voided.is_(False))
+            .order_by(StepRun.seq)
+        )
     )
     seen: dict[str, int] = {}
     events: list[dict[str, Any]] = []
@@ -3661,8 +3685,21 @@ async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
                 "output": _safe(rec.output),
                 "note": _safe(rec.note),
                 "edge": edge,
+                "run_id": run.id,
+                #: nazwa gałęzi, ``None`` = sam przebieg
+                "branch": branch,
             }
         )
+    return events
+
+
+async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
+    """Uporządkowane zdarzenia przebiegu do odtworzenia: krok, runda, czasy, wynik (bez sekretów) i przejście."""
+    spec = ProcessSpec.model_validate(run.spec)
+    events: list[dict[str, Any]] = []
+    for row in [run, *await branch_tree(s, run.id)]:
+        events += await _events(s, spec, row, row.branch_name if row.id != run.id else None)
+    events.sort(key=lambda e: e["started_at"])
     return {
         "run_id": run.id,
         "status": run.status,

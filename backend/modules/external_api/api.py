@@ -243,7 +243,7 @@ async def run_detail(s: AsyncSession, run: ProcessRun, web: str) -> dict[str, An
 async def recent_runs(s: AsyncSession, p: Principal, web: str, limit: int) -> list[dict[str, Any]]:
     rows = await s.scalars(
         select(ProcessRun)
-        .where(ProcessRun.owner_id == p.user_id)
+        .where(ProcessRun.owner_id == p.user_id, ProcessRun.parent_run_id.is_(None))
         .order_by(ProcessRun.created_at.desc())
         .limit(max(1, min(limit, 50)))
     )

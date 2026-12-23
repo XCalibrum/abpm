@@ -3,7 +3,8 @@
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
 **wersja kontraktu:** 0.1.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
-ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów i bramek AND, bez lease
+ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów (rozgałęzienie równoległe
+tworzy przebiegi gałęzi), bez lease
 i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).
 
 ## (a) Cel
@@ -40,8 +41,8 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    człowieka/czas zostają bez zmian.
 
 ## (d) Granice
-- Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), brak równoległych gałęzi,
-  brak limitu równoległości poza pulą uruchomień A09.
+- Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi
+  potomne (`parallel.py`), a ich agentów ogranicza `processes.max_parallel_branches`.
 
 ## (e) Testy
 - Komenda: `cd backend && .venv/Scripts/python -m pytest modules/engine`

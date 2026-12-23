@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -25,6 +25,11 @@ class ProcessRun(Owned, Base):
     process_id: Mapped[str | None] = mapped_column(String(36), index=True)
     process_version: Mapped[int] = mapped_column(Integer, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: przebieg gałęzi rozgałęzienia równoległego: przebieg nadrzędny, krok „Rozdziel”, kolejność i nazwa gałęzi
+    parent_run_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    branch_of: Mapped[str | None] = mapped_column(String(40))
+    branch_index: Mapped[int | None] = mapped_column(Integer)
+    branch_name: Mapped[str | None] = mapped_column(String(160))
     #: ``ProcessSpec`` z chwili startu — przebieg nie zmienia się razem z edytorem
     spec: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     #: running | waiting_human | waiting_time | succeeded | failed | cancelled
@@ -66,6 +71,8 @@ class StepRun(Base):
     output: Mapped[str] = mapped_column(Text, default="", nullable=False)
     #: uwagi (odrzucenia), wybrana gałąź bramki, komunikat błędu
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    #: unieważniony przy wznowieniu od wcześniejszego kroku (zostaje w historii)
+    voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 

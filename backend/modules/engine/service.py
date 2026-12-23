@@ -25,6 +25,7 @@ from functools import partial
 from typing import Any
 
 from sqlalchemy import (
+    ColumnElement,
     Select,
     column,
     delete,
@@ -60,6 +61,7 @@ from modules import (
 from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
+from modules.engine.parallel import Parallel
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access
@@ -501,7 +503,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine:
+class Engine(Parallel):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -513,6 +515,8 @@ class Engine:
         #: wywołania usług z kroku „Wywołaj usługę” (bez agenta); bez bramy krok kończy się błędem
         self.gateway = gateway
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        #: limit równoległych agentów gałęzi, po przebiegu głównym
+        self._slots: dict[str, asyncio.Semaphore] = {}
         self._again: set[str] = set()
         self._background: set[asyncio.Task[None]] = set()
         #: haki awarii (asystent napraw): ``await hook(s, run, message)``; zwrócone ``True`` = sprawa przejęła
@@ -775,6 +779,7 @@ class Engine:
         agent_run, child = pending.get("agent_run"), pending.get("child")
         await self._finish(s, run, "cancelled", MESSAGES["cancelled"], actor_id=actor.user_id)
         await s.commit()
+        await self._cancel_below(run_id, MESSAGES["cancelled"])
         if child:  # anulowanie nadrzędnego anuluje aktywny podproces
             child_run = await s.get(ProcessRun, child)
             if child_run is not None and child_run.status in OPEN_STATUSES:
@@ -797,7 +802,7 @@ class Engine:
                 "engine.run_active",
                 "Przebieg jeszcze trwa — zatrzymaj go, zanim go usuniesz.",
             )
-        for run in runs:
+        for run in [*await self._descendants(s, [r.id for r in runs]), *runs]:
             await human.cancel_for_run(s, run.id)
             await s.execute(delete(human.HumanTask).where(human.HumanTask.run_id == run.id))
             await s.execute(delete(StepRun).where(StepRun.run_id == run.id))
@@ -813,6 +818,18 @@ class Engine:
             await s.delete(run)
         await s.commit()
         return [r.id for r in runs]
+
+    @staticmethod
+    async def _descendants(s: AsyncSession, ids: list[str]) -> list[ProcessRun]:
+        """Przebiegi gałęzi (także zagnieżdżonych), najgłębsze pierwsze."""
+        found: list[ProcessRun] = []
+        while ids:
+            rows = list(
+                await s.scalars(select(ProcessRun).where(ProcessRun.parent_run_id.in_(ids)))
+            )
+            found = [*rows, *found]
+            ids = [r.id for r in rows]
+        return found
 
     async def get(self, s: AsyncSession, run_id: str) -> ProcessRun:
         run = await s.get(ProcessRun, run_id)
@@ -933,6 +950,10 @@ class Engine:
                 await self.tick()
             except Exception:
                 log.exception("Cykl silnika zawiódł")
+            try:
+                await self._wake_forks()
+            except Exception:
+                log.exception("Budzenie rozgałęzień zawiodło")
             try:
                 await self.recover(startup=False)
             except Exception:
@@ -1211,6 +1232,7 @@ class Engine:
         finally:
             self._tasks.pop(run_id, None)
             await self._release(run_id)
+        await self._reap(run_id)
         await self._notify_parent(run_id)
 
     async def _advance(self, run_id: str) -> bool:
@@ -1226,6 +1248,10 @@ class Engine:
                 await s.commit()
                 return False
             kind = step.kind
+        if kind == "fork":
+            return await self._at_fork(run_id, step)
+        if kind == "join":
+            return await self._at_join(run_id, step)
         if kind == "end":
             return await self._at_end(run_id, step)
         if kind == "wait":
@@ -1331,7 +1357,7 @@ class Engine:
             outcome="success" if status == "succeeded" else "failure",
             data={"run": run.id, "status": status},
         )
-        if status == "failed":
+        if status == "failed" and not run.parent_run_id:  # błąd gałęzi obsługuje przebieg główny
             for hook in self.failure_hooks:
                 try:
                     if await hook(s, run, error or ""):
@@ -1430,7 +1456,7 @@ class Engine:
                 and p.error
                 and not [i for i in spec.incoming(e.id) if i.kind != "error"]
             ]
-            if entries and not (pool and pool.error):
+            if entries and not (pool and pool.error) and not run.parent_run_id:
                 self._to_error(run, st, step, message, entries[0].id)
                 await s.commit()
                 return True
@@ -1505,6 +1531,38 @@ class Engine:
         resume: bool = False,
     ) -> tuple[AgentRun | None, str]:
         """Uruchamia agenta i czeka na koniec; zwraca uruchomienie i komunikat błędu (pusty = sukces)."""
+        async with self.sessionmaker() as s:
+            row = await s.get(ProcessRun, run_id)
+            root = (row.state or {}).get("root") if row is not None else None
+        async with await self._slot(root):
+            if root:  # czekając na miejsce gałąź mogła zostać anulowana
+                async with self.sessionmaker() as s:
+                    row = await s.get(ProcessRun, run_id)
+                    if row is None or row.status != "running":
+                        return None, MESSAGES["cancelled"]
+            return await self._agent_work(
+                run_id,
+                rec_id,
+                agent_id,
+                prompt,
+                owner_id=owner_id,
+                session_id=session_id,
+                workdir=workdir,
+                resume=resume,
+            )
+
+    async def _agent_work(
+        self,
+        run_id: str,
+        rec_id: str,
+        agent_id: str,
+        prompt: str,
+        *,
+        owner_id: str,
+        session_id: str | None,
+        workdir: str | None,
+        resume: bool,
+    ) -> tuple[AgentRun | None, str]:
         try:
             async with self.sessionmaker() as s:
                 run = await s.get(ProcessRun, run_id)
@@ -1863,7 +1921,9 @@ class Engine:
                     "engine.object", f"Zapis do „{obj.name}”{where}: {detail}"
                 ) from None
             if saved is not None:
-                await links.link(s, run.id, obj.id, saved.id, "created" if new else "updated")
+                await links.link(
+                    s, st.get("root") or run.id, obj.id, saved.id, "created" if new else "updated"
+                )
             created, updated = created + new, updated + (not new)
             last = data
         if last is not None:
@@ -2715,6 +2775,12 @@ class Engine:
             parent_ref = (child.state or {}).get("parent") if child else None
             if child is None or not parent_ref or child.status in OPEN_STATUSES:
                 return
+            if parent_ref.get("branch"):
+                parent_id = parent_ref["run"]
+                if not await self._recheck(parent_id):
+                    return
+                self.spawn(parent_id)
+                return
             parent = await s.get(ProcessRun, parent_ref["run"])
             if parent is None or parent.status != "waiting_time":
                 return
@@ -3233,6 +3299,8 @@ def to_dict(run: ProcessRun, current_title: str | None = None) -> dict[str, Any]
         "id": run.id,
         "process_id": run.process_id,
         "process_version": run.process_version,
+        "parent_run_id": run.parent_run_id,
+        "branch_name": run.branch_name,
         "name": run.name,
         "status": run.status,
         "current_step": run.current_step,
@@ -3272,7 +3340,7 @@ async def list_runs(
 ) -> tuple[list[dict[str, Any]], int]:
     """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące.
     ``viewer`` zawęża listę do przebiegów, które ta osoba może oglądać (``visibility``)."""
-    where = []
+    where: list[ColumnElement[bool]] = [ProcessRun.parent_run_id.is_(None)]
     scope = visibility.visible_clause(viewer) if viewer is not None else None
     if scope is not None:
         where.append(scope)

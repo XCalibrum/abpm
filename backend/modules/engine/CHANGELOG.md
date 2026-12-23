@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.50.0 — 2026-12-23
+- Rozgałęzienie równoległe (kroki `fork` i `join`): każda gałąź to przebieg potomny (`parent_run_id`, `branch_of`, `branch_name`), przebieg nadrzędny czeka na kroku „Rozdziel”. Tryb `all` (błąd gałęzi anuluje pozostałe i kończy krok błędem) i `first` (pierwsza udana, reszta anulowana). Ustawienie `processes.max_parallel_branches` (domyślnie 5). Lista przebiegów pokazuje tylko przebiegi główne. Migracja 0104.
+
 ## Niewydane
 - Krok manual: `ack` (zadanie do odhaczenia), `notify`, przydział z danych przebiegu (`assignees.sources`, np. parametr typu „Użytkownik” albo „Grupa”) i `assignees.split` (osobne zadanie dla każdej osoby i członka grupy, krok czeka na wszystkie, wynik wymienia odpowiedzi). Tytuł i treść zadania przyjmują wstawki `{input:…}`, `{field:…}`, `{data:…}`. Brak istniejących odbiorców kończy krok błędem.
 - Źródło startu `record_trigger` (wyzwalacz rekordu A34, etykieta = nazwa wyzwalacza).

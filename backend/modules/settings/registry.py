@@ -159,6 +159,8 @@ ASSIST_EFFORT = "runtime.assist_effort"
 PROCESS_EFFORT = "processes.system_effort"
 EFFORTS = ("", "low", "medium", "high", "xhigh", "max")
 DEFAULT_ERROR_PROCESS = "processes.default_error_process_id"
+#: ile gałęzi rozgałęzienia równoległego jednego przebiegu najwyżej pracuje z agentem naraz
+MAX_PARALLEL_BRANCHES = "processes.max_parallel_branches"
 #: Asystent napraw: AI analizuje błąd procesu i proponuje dane do wznowienia oraz poprawkę procesu
 REPAIR_ENABLED = "repair.enabled"
 #: Wyniki zadań: AI nadaje tytuł, pisze krótki opis i wyciąga najważniejsze informacje na listę
@@ -269,6 +271,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(ASSIST_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(PROCESS_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(DEFAULT_ERROR_PROCESS, "text", ""),
+        SettingDef(MAX_PARALLEL_BRANCHES, "int", 5, minimum=1, maximum=50),
         SettingDef(REPAIR_ENABLED, "bool", True),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),
         SettingDef(REPAIR_AGENT, "text", ""),

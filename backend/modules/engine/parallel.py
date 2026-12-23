@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Rozgałęzienie równoległe: kroki „Rozdziel” i „Połącz”.
+
+Każda gałąź to osobny przebieg (``ProcessRun.parent_run_id``) z kopią danych z chwili rozgałęzienia. Przebieg
+nadrzędny czeka na kroku „Rozdziel” (``pending.phase == "fork"``), a gałąź dochodząca do „Połącz” kończy się
+sukcesem. Kiedy iść dalej, rozstrzyga ``join_mode``: ``all`` (komplet, błąd dowolnej gałęzi kończy krok błędem)
+albo ``first`` (pierwsza udana, reszta anulowana, błędy gałęzi pomijane, dopóki choć jedna może dojść).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import copy
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import DomainError
+from modules import settings
+from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
+from modules.identity import new_id
+from modules.processes import ProcessSpec, Step, analyze_forks
+
+if TYPE_CHECKING:
+    from modules.runtime import RunManager
+
+#: klucze stanu przebiegu indeksowane krokiem, które po „Połącz” przechodzą z gałęzi do przebiegu nadrzędnego
+STEP_KEYS = ("data", "tools", "values", "records", "matches", "saved", "forks")
+#: klucze, których gałąź nie dziedziczy po rozgałęzieniu
+_OWN_KEYS = ("pending", "resume", "restarts", "repair", "repair_resumes", "history", "error_rounds")
+
+WON = "Wygrała inna gałąź."
+
+
+def failed_in(name: str) -> str:
+    return f"Błąd w gałęzi „{name}”."
+
+
+def _ready(mode: str, children: list[ProcessRun]) -> bool:
+    """Czy po stanach gałęzi można rozstrzygnąć, co dalej z przebiegiem nadrzędnym."""
+    closed = [c for c in children if c.status not in OPEN_STATUSES]
+    if mode == "first":
+        return any(c.status == "succeeded" for c in closed) or len(closed) == len(children)
+    return any(c.status != "succeeded" for c in closed) or len(closed) == len(children)
+
+
+async def _children(s: AsyncSession, ids: list[str]) -> list[ProcessRun]:
+    rows = list(await s.scalars(select(ProcessRun).where(ProcessRun.id.in_(ids))))
+    return sorted(rows, key=lambda r: r.branch_index or 0)
+
+
+def _join_mode(spec: ProcessSpec, join_id: str) -> str:
+    join = spec.step(join_id)
+    return join.join_mode if join is not None else "all"
+
+
+class Parallel:
+    """Część silnika (``Engine``) odpowiedzialna za rozgałęzienia."""
+
+    if TYPE_CHECKING:  # dostarcza ``Engine``
+        sessionmaker: async_sessionmaker[AsyncSession]
+        runs: RunManager
+        _slots: dict[str, asyncio.Semaphore]
+
+        async def _load(
+            self, s: AsyncSession, run_id: str
+        ) -> tuple[ProcessRun, ProcessSpec, dict[str, Any]]: ...
+        async def _record(self, s: AsyncSession, run: ProcessRun, step: Step) -> StepRun: ...
+        async def _fail_step(
+            self, run_id: str, rec_id: str | None, step: Step, message: str
+        ) -> bool: ...
+        async def _finish(
+            self,
+            s: AsyncSession,
+            run: ProcessRun,
+            status: str,
+            error: str | None = None,
+            actor_id: str | None = None,
+        ) -> None: ...
+        def spawn(self, run_id: str) -> None: ...
+        @staticmethod
+        def _go(run: ProcessRun, st: dict[str, Any], target: str | None) -> None: ...
+        @staticmethod
+        def _end_rec(
+            rec: StepRun, status: str, output: str | None = None, note: str | None = None
+        ) -> None: ...
+
+    # ---------------------------------------------------------------- limit równoległości
+
+    async def _slot(self, root_id: str | None) -> contextlib.AbstractAsyncContextManager[Any]:
+        """Miejsce na agenta gałęzi: najwyżej ``processes.max_parallel_branches`` naraz w jednym przebiegu."""
+        if not root_id:
+            return contextlib.nullcontext()
+        slot = self._slots.get(root_id)
+        if slot is None:
+            async with self.sessionmaker() as s:
+                limit = int(await settings.get_value(s, settings.MAX_PARALLEL_BRANCHES))
+            slot = self._slots.setdefault(root_id, asyncio.Semaphore(max(1, limit)))
+        return slot
+
+    # ---------------------------------------------------------------- „Rozdziel”
+
+    async def _at_fork(self, run_id: str, step: Step) -> bool:
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            pending = st.get("pending") or {}
+            if pending.get("phase") != "fork":
+                branches = await self._open_branches(s, run, spec, st, step)
+                if branches is None:
+                    rec = await self._record(s, run, step)
+                    await s.commit()
+                    return await self._fail_step(
+                        run_id,
+                        rec.id,
+                        step,
+                        "Krok „Rozdziel” nie ma poprawnych gałęzi i kroku „Połącz”.",
+                    )
+                await s.commit()
+                for child in branches:
+                    self.spawn(child.id)
+                return await self._recheck(run_id)
+            children = await _children(s, pending["children"])
+            if not _ready(_join_mode(spec, pending["join"]), children):
+                run.status, run.wake_at = "waiting_time", None
+                await s.commit()
+                return await self._recheck(run_id)
+        return await self._join_branches(run_id, step)
+
+    async def _open_branches(
+        self,
+        s: AsyncSession,
+        run: ProcessRun,
+        spec: ProcessSpec,
+        st: dict[str, Any],
+        step: Step,
+    ) -> list[ProcessRun] | None:
+        """Zakłada przebieg na każdą gałąź i ustawia czekanie przebiegu nadrzędnego (bez commitu)."""
+        fork = analyze_forks(spec).get(step.id)
+        join = fork.join if fork else None
+        if fork is None or join is None:
+            return None
+        rec = await self._record(s, run, step)
+        root = st.get("root") or run.id
+        shared = {k: v for k, v in st.items() if k not in _OWN_KEYS}
+        children: list[ProcessRun] = []
+        for index, branch in enumerate(fork.branches):
+            given = step.branch_names[index] if index < len(step.branch_names) else ""
+            name = given.strip() or f"Gałąź {index + 1}"
+            child_id = new_id()
+            state = copy.deepcopy(shared)
+            state.update(
+                pending=None,
+                error=None,
+                rounds={},
+                run_id=child_id,
+                root=root,
+                join=join,
+                parent={
+                    "run": run.id,
+                    "step": step.id,
+                    "branch": True,
+                    "lineage": st.get("lineage") or [],
+                },
+            )
+            child = ProcessRun(
+                id=child_id,
+                owner_id=run.owner_id,
+                process_id=run.process_id,
+                process_version=run.process_version,
+                name=run.name,
+                spec=run.spec,
+                current_step=branch.start,
+                input=run.input,
+                summary=run.summary,
+                state=state,
+                parent_run_id=run.id,
+                branch_of=step.id,
+                branch_index=index,
+                branch_name=name,
+            )
+            s.add(child)
+            children.append(child)
+        ids = [c.id for c in children]
+        rec.status = "waiting"
+        rec.note = "Gałęzie: " + ", ".join(c.branch_name or "" for c in children)
+        st["pending"] = {"phase": "fork", "children": ids, "join": join, "record": rec.id}
+        st.setdefault("forks", {})[step.id] = {"children": ids, "join": join, "record": rec.id}
+        run.state, run.status, run.wake_at = st, "waiting_time", None
+        await s.flush()
+        return children
+
+    async def _recheck(self, run_id: str) -> bool:
+        """Gałąź mogła się skończyć, zanim przebieg nadrzędny zapisał czekanie: sprawdź jeszcze raz.
+        ``True`` = przebieg wrócił do pracy."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            if run is None:
+                return False
+            pending = (run.state or {}).get("pending") or {}
+            if pending.get("phase") != "fork" or run.status not in ("running", "waiting_time"):
+                return False
+            spec = ProcessSpec.model_validate(run.spec)
+            if not _ready(
+                _join_mode(spec, pending["join"]), await _children(s, pending["children"])
+            ):
+                return False
+            await s.execute(
+                update(ProcessRun)
+                .where(ProcessRun.id == run_id, ProcessRun.status == "waiting_time")
+                .values(status="running")
+            )
+            await s.commit()
+        return True
+
+    async def _join_branches(self, run_id: str, step: Step) -> bool:
+        """Rozstrzygnięcie rozgałęzienia: anuluje niepotrzebne gałęzie, zbiera wyniki i idzie za „Połącz”."""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            pending = st.get("pending") or {}
+            join_id = pending["join"]
+            mode = _join_mode(spec, join_id)
+            children = await _children(s, pending["children"])
+            done = sorted(
+                (c for c in children if c.status == "succeeded"),
+                key=lambda c: (c.finished_at is None, c.finished_at, c.branch_index),
+            )
+            broken = [c for c in children if c.status in ("failed", "cancelled")]
+            winner: ProcessRun | None = None
+            failure = ""
+            if mode == "first":
+                if done:
+                    winner = done[0]
+                else:
+                    failure = "Wszystkie gałęzie zakończyły się niepowodzeniem. " + " ".join(
+                        f"{c.branch_name}: {c.error or c.status}" for c in broken
+                    )
+            elif broken:
+                bad = broken[0]
+                failure = f"Gałąź „{bad.branch_name}” zakończyła się niepowodzeniem: {bad.error or bad.status}"
+            reason = WON if winner else failed_in((broken or children)[0].branch_name or "")
+            losers = [c.id for c in children if c.status in OPEN_STATUSES]
+        for child_id in losers:
+            await self._cancel_branch(child_id, reason)
+        if failure:
+            return await self._fail_step(run_id, pending["record"], step, failure.strip())
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            children = await _children(s, pending["children"])
+            used = [c for c in children if winner is None or c.id == winner.id]
+            self._merge_branches(spec, st, step, used)
+            notes = [
+                f"{c.branch_name}: {'dotarła' if c.status == 'succeeded' else (c.error or c.status)}"
+                for c in children
+            ]
+            if winner is not None:
+                notes.insert(0, f"Pierwsza dotarła gałąź „{winner.branch_name}”.")
+            join = spec.step(join_id)
+            assert join is not None
+            fork_rec = await s.get(StepRun, pending["record"])
+            if fork_rec is not None:
+                self._end_rec(fork_rec, "done")
+            rec = await self._record(s, run, join)
+            self._end_rec(rec, "done", note="\n".join(notes))
+            edges = spec.outgoing(join_id, "next")
+            self._go(run, st, edges[0].target if edges else None)
+            await s.commit()
+        return True
+
+    @staticmethod
+    def _merge_branches(
+        spec: ProcessSpec, st: dict[str, Any], step: Step, used: list[ProcessRun]
+    ) -> None:
+        """Wyniki i dane kroków z gałęzi wchodzą do przebiegu nadrzędnego (w kolejności gałęzi)."""
+        fork = analyze_forks(spec)[step.id]
+        for child in used:
+            index = child.branch_index or 0
+            body = fork.branches[index].steps
+            other = child.state or {}
+            for item in other.get("results", []):
+                if item["step"] not in body:
+                    continue
+                entry = {**item, "branch": child.branch_name}
+                st["results"] = [r for r in st["results"] if r["step"] != item["step"]]
+                st["results"].append(entry)
+            for key in STEP_KEYS:
+                found = {k: v for k, v in (other.get(key) or {}).items() if k in body}
+                if found:
+                    st.setdefault(key, {}).update(found)
+
+    # ---------------------------------------------------------------- „Połącz” w gałęzi
+
+    async def _at_join(self, run_id: str, step: Step) -> bool:
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            if run.parent_run_id and st.get("join") == step.id:
+                await self._finish(s, run, "succeeded")
+                await s.commit()
+                return False
+            edges = spec.outgoing(step.id, "next")
+            self._go(run, st, edges[0].target if edges else None)
+            await s.commit()
+        return True
+
+    # ---------------------------------------------------------------- anulowanie i budzenie
+
+    async def _cancel_branch(self, run_id: str, reason: str) -> None:
+        """Anuluje przebieg gałęzi (albo podprocesu w gałęzi) razem z tym, co sam uruchomił."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            if run is None or run.status not in OPEN_STATUSES:
+                return
+            pending = (run.state or {}).get("pending") or {}
+            agent_run, child = pending.get("agent_run"), pending.get("child")
+            await self._finish(s, run, "cancelled", reason)
+            await s.commit()
+        await self._cancel_below(run_id, reason)
+        if child:
+            await self._cancel_branch(child, reason)
+        if agent_run:
+            with contextlib.suppress(DomainError):  # agent zdążył skończyć
+                await self.runs.cancel(agent_run)
+
+    async def _cancel_below(self, run_id: str, reason: str) -> None:
+        """Anuluje trwające gałęzie przebiegu."""
+        async with self.sessionmaker() as s:
+            ids = list(
+                await s.scalars(
+                    select(ProcessRun.id).where(
+                        ProcessRun.parent_run_id == run_id, ProcessRun.status.in_(OPEN_STATUSES)
+                    )
+                )
+            )
+        for child_id in ids:
+            await self._cancel_branch(child_id, reason)
+
+    async def _reap(self, run_id: str) -> None:
+        """Przebieg zakończony (np. błędem wewnętrznym) nie może zostawić pracujących gałęzi."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            if run is None or run.status in OPEN_STATUSES:
+                return
+            self._slots.pop(run_id, None)
+        await self._cancel_below(run_id, "Przebieg nadrzędny się zakończył.")
+
+    async def _wake_forks(self) -> int:
+        """Przebiegi czekające na gałęzie, których powiadomienie przepadło (np. restart w złej chwili)."""
+        async with self.sessionmaker() as s:
+            waiting = list(
+                await s.scalars(
+                    select(ProcessRun).where(
+                        ProcessRun.status == "waiting_time", ProcessRun.wake_at.is_(None)
+                    )
+                )
+            )
+            ids = [
+                r.id
+                for r in waiting
+                if ((r.state or {}).get("pending") or {}).get("phase") == "fork"
+            ]
+        woken = 0
+        for run_id in ids:
+            if await self._recheck(run_id):
+                self.spawn(run_id)
+                woken += 1
+        return woken

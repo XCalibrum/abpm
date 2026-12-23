@@ -1,9 +1,9 @@
 {
   "id": "A15",
   "name": "engine",
-  "version": "0.48.0",
+  "version": "0.50.0",
   "status": "DONE",
-  "source": "adaptacja: xbpm engine (tokeny→jeden krok bieżący, stan w bazie, wznowienie po zdarzeniu, ścieżka błędu) — bez lease/kolejki arq/bramek AND; agent jako wykonawca kroku (A09)",
+  "source": "adaptacja: xbpm engine (tokeny→jeden krok bieżący, stan w bazie, wznowienie po zdarzeniu, ścieżka błędu) — bez kolejki arq (gałęzie równoległe jako przebiegi potomne); agent jako wykonawca kroku (A09)",
   "provides": [
     "`Engine` (`container.engine`): `start`, `cancel`, `get`, `wait`, `spawn`, `tick`, `loop`, `recover`, `on_task_done` (nasłuchiwacz A16), `shutdown`",
     "encje `ProcessRun` (Owned, z migawką definicji), `StepRun`; `detail`, `list_runs`, `to_dict`",

@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
+**wersja kontraktu:** 0.8.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
 `_error`, kody JSON-RPC, limity, maskowanie; `client.py`: `rpc`, `discover_tools`, `parse_tools`).
 Nowe: przepustki uruchomień, transport stdio, narzędzia generowane z usług.
 
@@ -55,3 +55,11 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
 
 ## (f) Referencje
 - PLAN-REALIZACJI.md: Faza 1 p.7; ADR-001 D4, D6
+
+## Podpis SigV4
+
+Serwer HTTP z poświadczeniem rodzaju `sigv4` (A06) nie ma stałych nagłówków: każde żądanie jest podpisywane (`services/sigv4.py`). Włącza to wyłącznie rodzaj poświadczenia, pozostałe serwery działają jak dotąd.
+
+- Wykrywanie narzędzi i `call_tool`: XBPM podpisuje sam (`ServiceGateway.http_auth`).
+- Agenci CLI (`relay.py`): wpis w `--mcp-config` wskazuje `/api/mcp/relay` z przepustką uruchomienia i zaszyfrowanym zakresem (serwer, narzędzia, skrót przepustki). Klucze nie opuszczają XBPM. Przy zawężonych narzędziach przekaźnik przepuszcza tylko `initialize`, `ping`, `notifications/*`, `tools/list` i dozwolone `tools/call`. Wywołania narzędzi: audyt `mcp_server.relay_call`.
+- Bez strumienia GET od serwera (405), jak w endpoincie `/api/mcp`.

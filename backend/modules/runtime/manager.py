@@ -914,11 +914,16 @@ class RunManager:
         # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
         mcp_refs = await agents.effective_mcp_servers(s, spec)
         external: list[tuple[str, dict[str, Any], list[str] | None]] = []
+        relayed: list[tuple[str, str, list[str] | None]] = []
         if mcp_refs:
             rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
             for ref in mcp_refs:
                 server = rows.get(ref.server_id)
                 if server is None:
+                    continue
+                if await mcp_gateway.needs_relay(s, server):
+                    # wpis powstaje po wydaniu przepustki, bo przekaźnik jest z nią związany
+                    relayed.append((server_key(server.name), server.id, ref.tools))
                     continue
                 config_entry = await mcp_gateway.client_config(server, gateway=self.services)
                 external.append((server_key(server.name), config_entry, ref.tools))
@@ -943,6 +948,9 @@ class RunManager:
             }
             allowed += [f"mcp__{ABPM_SERVER}__{t.name}" for t in tools]
             allowed += [f"mcp__{ABPM_SERVER}__{n}" for n in mcp_builtins]
+        for key, server_id, only in relayed:
+            entry = mcp_gateway.relay.config(self.settings.internal_api_url, token, server_id, only)
+            external.append((key, entry, only))
         for key, config_entry, only in external:
             servers[key] = config_entry
             allowed += [f"mcp__{key}__{t}" for t in only] if only is not None else [f"mcp__{key}"]

@@ -19,6 +19,8 @@ import jwt
 from app.core.outbound import OutboundDenied
 from modules.credentials import ResolvedCredential
 from modules.services.errors import ServiceCallError as BlockError
+from modules.services.sigv4 import KIND as SIGV4
+from modules.services.sigv4 import SigV4Auth
 
 TOKEN_SKEW_SECONDS = 30
 DEFAULT_TOKEN_TTL = 300
@@ -156,8 +158,12 @@ async def apply_auth(
     params: dict[str, Any],
     client: httpx.AsyncClient,
     tokens: TokenCache,
-) -> None:
+) -> httpx.Auth | None:
+    """Uzupełnia ``headers`` i ``params``. Zwraca podpisywacz tylko dla SigV4 (podpis powstaje przy wysyłaniu),
+    dla pozostałych rodzajów ``None``."""
     kind = cred.kind
+    if kind == SIGV4:
+        return SigV4Auth(cred.secret, cred.meta)
     if kind == "api_key":
         name = cred.meta.get("name", "X-API-Key")
         if cred.meta.get("location", "header") == "query":
@@ -175,6 +181,7 @@ async def apply_auth(
         headers["Authorization"] = f"Bearer {await tokens.token(cred, client)}"
     else:  # pragma: no cover — walidowane w Credential Store
         raise BlockError("Nieobsługiwany rodzaj poświadczenia.", code="api.credential_kind")
+    return None
 
 
 async def credential_headers(
@@ -183,7 +190,11 @@ async def credential_headers(
     """Nagłówki uwierzytelnienia dla klienta spoza XBPM (np. serwer MCP w ``--mcp-config``)."""
     headers: dict[str, str] = {}
     params: dict[str, Any] = {}
-    await apply_auth(cred, headers, params, client, tokens)
+    if await apply_auth(cred, headers, params, client, tokens) is not None:
+        raise BlockError(
+            "Poświadczenie z podpisem SigV4 działa w usługach i serwerach MCP, tutaj nie jest obsługiwane.",
+            code="api.credential_kind",
+        )
     if params:
         raise BlockError(
             "Klucz w adresie (query) nie jest tu obsługiwany — ustaw w poświadczeniu nagłówek.",

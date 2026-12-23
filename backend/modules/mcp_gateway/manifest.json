@@ -1,7 +1,7 @@
 {
   "id": "A08",
   "name": "mcp_gateway",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/mcp (server.py: handle/_error/kody/limity; client.py: rpc/discover_tools/parse_tools); nowe: przepustki, stdio, katalog z usług",
   "provides": [

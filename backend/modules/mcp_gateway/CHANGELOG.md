@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.8.0 — 2026-12-23
+- Serwery MCP HTTP z poświadczeniem `sigv4`: XBPM podpisuje wykrywanie i wywołania narzędzi, agenci CLI dostają przekaźnik `POST/DELETE /api/mcp/relay` (`relay.py`) zamiast adresu i kluczy. `needs_relay`.
+
 ## Niewydane
 - Katalog z portalu: wersje o 1 do 3 członach (rejestr zapisuje „1.0”) są normalizowane do `x.y.z`, a błędna pozycja jest pomijana zamiast odrzucać cały katalog. Data weryfikacji (`package_data.VERIFIED`) tylko dla 7 serwerów uruchomionych na prawdziwym npx: Slack, Airtable, Notion, Supabase, HubSpot, Todoist, GitLab.
 - Paczki z portalu: pojedynczy plik `abpm.<rodzaj>/N` (np. `abpm.mcp/1`, tylko takie przyjmuje rejestr) jest zawijany w `abpm.package/1`, więc pobranie z portalu zawsze idzie przez import ze Współdzielenia (`portal.wrap`).

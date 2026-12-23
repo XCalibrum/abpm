@@ -28,17 +28,21 @@ from modules.services.client import CallResult
 from modules.services.errors import ServiceCallError
 from modules.services.importer import import_definition
 from modules.services.models import Service
+from modules.services.sigv4 import KIND as SIGV4
+from modules.services.sigv4 import SigV4Auth
 from modules.services.spec import OperationDef, ParamDef
 
 __all__ = [
     "BROKER_FORMATS",
     "PLAINTEXT_REFUSED",
+    "SIGV4",
     "CallResult",
     "OperationDef",
     "ParamDef",
     "Service",
     "ServiceCallError",
     "ServiceGateway",
+    "SigV4Auth",
     "TokenCache",
     "add_operation",
     "check_broker_targets",

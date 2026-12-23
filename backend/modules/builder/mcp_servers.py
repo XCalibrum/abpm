@@ -223,7 +223,10 @@ def mcp_tools(
         "transport": {"type": "string", "enum": ["http"]},
         "credential_id": {
             "type": "string",
-            "description": "poświadczenie Bearer (builder_list_credentials), opcjonalne",
+            "description": (
+                "poświadczenie (builder_list_credentials), opcjonalne: bearer, a dla usług wymagających podpisu "
+                "każdego żądania rodzaj sigv4 (region i nazwę usługi ma w sobie)"
+            ),
         },
     }
     return {

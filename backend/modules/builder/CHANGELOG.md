@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Opis `credential_id` w narzędziach serwerów MCP mówi też o poświadczeniu `sigv4`.
 - `builder_set_agent_desktop` przyjmuje też `mobile` („Dostępny w aplikacji mobilnej”), wymagane jest tylko `id` i co najmniej jeden przełącznik. Schemat procesu zna kanał `mobile`.
 - Zakres `mcp`: `builder_install_agent_package` (skill i agent z paczki tematycznej, serwery MCP muszą być już zainstalowane).
 - Zakres `mcp`: `builder_list_portal_packages` (podgląd katalogu paczek z portalu z bufora, tylko odczyt).

@@ -285,10 +285,18 @@ async def call(
     started = time.monotonic()
     try:
         async with http.client(timeout=timeout) as client:
+            signer = None
             if credential is not None:
-                await apply_auth(credential, headers, query, client, tokens or TokenCache())
+                signer = await apply_auth(
+                    credential, headers, query, client, tokens or TokenCache()
+                )
             async with client.stream(
-                method, url, headers=headers, params=query, content=content
+                method,
+                url,
+                headers=headers,
+                params=query,
+                content=content,
+                auth=signer or httpx.USE_CLIENT_DEFAULT,
             ) as resp:
                 raw = await _read_limited(resp)
                 status, ctype = resp.status_code, resp.headers.get("content-type", "")

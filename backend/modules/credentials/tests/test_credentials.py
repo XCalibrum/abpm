@@ -186,3 +186,25 @@ async def test_kind_can_change_with_full_new_secret(client, container):
         f"/api/credentials/{cred['id']}/secret", json={"secret": {"username": "u"}, "kind": "basic"}
     )
     assert incomplete.status_code == 422
+
+
+async def test_sigv4_requires_region_and_service_and_hides_keys(client):
+    body = {
+        "name": "Podpis",
+        "kind": "sigv4",
+        "secret": {"access_key_id": "AK", "secret_access_key": "SK-tajne"},
+        "meta": {"region": "eu test/1"},
+    }
+    r = await client.post("/api/credentials", json=body)
+    assert r.status_code == 422
+    assert "meta.region" in r.text and "meta.service" in r.text
+    body["meta"] = {"region": " eu-test-1 ", "service": "demo", "path_encoding": "triple"}
+    assert (await client.post("/api/credentials", json=body)).status_code == 422
+    body["meta"].pop("path_encoding")
+    r = await client.post("/api/credentials", json=body)
+    assert r.status_code == 201 and "SK-tajne" not in r.text
+    assert r.json()["meta"] == {
+        "region": "eu-test-1",
+        "service": "demo",
+        "path_encoding": "double",
+    }

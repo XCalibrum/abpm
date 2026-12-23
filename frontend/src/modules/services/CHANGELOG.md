@@ -1,6 +1,7 @@
 # CHANGELOG — services
 
 ## Niewydane
+- Poświadczenie „Podpis SigV4”: klucze, region, nazwa usługi, kodowanie ścieżki (widok zaawansowany).
 - Paczki z portalu: „Pobierz” przechodzi do podglądu importu (polecenia stdio do zatwierdzenia, braki poświadczeń) dla każdego rodzaju paczki.
 - Katalog paczek: sekcja „Paczki agentów” z przyciskiem „Utwórz agenta” (włączony po instalacji serwerów MCP paczki).
 - Paczki z portalu (`/config/mcp/portal`): wyszukiwanie, alfabet, strony, oznaczenie wersji niewspieranej, „Pobierz” dla paczek MCP (zapis przez import, dalej szczegóły paczki), ręczne odświeżenie, podpowiedź przy wyłączonym pobieraniu. Link z katalogu paczek.

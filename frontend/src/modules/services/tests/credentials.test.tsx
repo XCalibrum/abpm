@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { leaveTo } from "../leaveTo";
 import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { toPayload } from "../CredentialForm";
 
 vi.mock("../leaveTo", () => ({ leaveTo: vi.fn() }));
 
@@ -288,5 +289,15 @@ describe("Poświadczenia", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === "/credentials/c9/oauth/disconnect")).toBe(true);
     expect(screen.queryByRole("button", { name: "Odłącz konto" })).toBeNull();
     expect(screen.getByRole("button", { name: "Zaloguj ponownie" })).toBeInTheDocument();
+  });
+});
+
+describe("podpis SigV4", () => {
+  it("dzieli pola na sekret i ustawienia, pusty token sesji pomija", () => {
+    const values = { access_key_id: "AK", secret_access_key: "SK", session_token: "", region: " eu-test-1 ", service: "demo" };
+    expect(toPayload({ name: "Podpis", kind: "sigv4", values })).toEqual({
+      secret: { access_key_id: "AK", secret_access_key: "SK" },
+      meta: { region: "eu-test-1", service: "demo" },
+    });
   });
 });

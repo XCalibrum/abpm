@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.4.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
+**wersja kontraktu:** 0.12.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
 (`catalog.py`: import, CRUD, `credential_usage`, `test_connection`; `auth.py` 1:1; pomocnicy z
 `client.py`), `app/core/outbound.py` 1:1. Zmiany: brak szablonów `{{ }}` i KMD — operacja niesie
 JSON Schema wejścia, bo wywołuje ją agent przez MCP (A08) z argumentami JSON.

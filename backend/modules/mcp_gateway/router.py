@@ -32,6 +32,7 @@ from modules.mcp_gateway import (
     interchange,
     packages,
     portal,
+    relay,
     server,
 )
 from modules.mcp_gateway.models import McpServer
@@ -90,6 +91,22 @@ async def mcp_endpoint(request: Request, s: AsyncSession = Depends(db_session)) 
 async def mcp_stream_not_supported() -> Response:
     """Bez strumienia SSE od serwera — klient używa samych odpowiedzi JSON."""
     return Response(status_code=405, headers={"Allow": "POST"})
+
+
+@router.api_route("/mcp/relay", methods=["POST", "DELETE"])
+async def mcp_relay(request: Request) -> Response:
+    """Przekaźnik podpisujący dla agentów CLI (``relay.py``). Dostęp tylko z przepustką uruchomienia."""
+    raw = await request.body()
+    if len(raw) > MAX_BODY:
+        return JSONResponse(
+            server.error(None, server.INVALID_REQUEST, "Żądanie jest zbyt duże."), 413
+        )
+    return await relay.forward(get_container(request), request, _bearer(request), raw)
+
+
+@router.get("/mcp/relay")
+async def mcp_relay_stream_not_supported() -> Response:
+    return Response(status_code=405, headers={"Allow": "POST, DELETE"})
 
 
 @router.get("/mcp/tools/services")

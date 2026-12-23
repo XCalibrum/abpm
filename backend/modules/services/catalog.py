@@ -28,6 +28,8 @@ from modules.services.auth import TokenCache, credential_headers
 from modules.services.errors import ServiceCallError
 from modules.services.importer import MAX_IMPORT_BYTES, import_definition
 from modules.services.models import Service
+from modules.services.sigv4 import KIND as SIGV4
+from modules.services.sigv4 import SigV4Auth
 from modules.services.spec import BODY_ARG, KEY_ARG, OP_NAME, MockExample, OperationDef
 from modules.services.spec import BROKER_PROTOCOLS as BROKER_OP_PROTOCOLS
 
@@ -808,6 +810,14 @@ class ServiceGateway:
         cred = await self.credentials.resolve(cred_id)
         async with self.http.client(timeout=20) as c:
             return await credential_headers(cred, c, self.tokens)
+
+    async def http_auth(self, cred_id: str) -> tuple[dict[str, str], SigV4Auth | None]:
+        """Uwierzytelnienie dla żądań, które wysyła XBPM: stałe nagłówki albo podpisywacz SigV4."""
+        cred = await self.credentials.resolve(cred_id)
+        if cred.kind == SIGV4:
+            return {}, SigV4Auth(cred.secret, cred.meta)
+        async with self.http.client(timeout=20) as c:
+            return await credential_headers(cred, c, self.tokens), None
 
     async def close(self) -> None:
         """Zamyka połączenia z brokerami (przy wyłączaniu serwera)."""

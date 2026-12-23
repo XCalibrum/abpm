@@ -410,3 +410,48 @@ async def test_agent_home_hint_allows_saving_for_writers(container):
     assert agent_home.applies(["Bash"]) and not agent_home.applies(["Grep", "Glob"])
     assert "zapisz w `skrypty/`" in agent_home.prompt_hint(home, ["Write", "Bash"])
     assert "zapisz" not in agent_home.prompt_hint(home, ["Read"])
+
+
+async def test_signed_mcp_server_reaches_agent_only_through_relay(
+    client, container, fake_cli, monkeypatch
+):
+    """Agent CLI nie dostaje kluczy ani adresu serwera, tylko przekaźnik XBPM z przepustką."""
+
+    async def no_discovery(s, server, *, gateway):
+        return server
+
+    monkeypatch.setattr(external, "discover", no_discovery)
+    cred = await client.post(
+        "/api/credentials",
+        json={
+            "name": "Podpis",
+            "kind": "sigv4",
+            "secret": {"access_key_id": "AKTEST", "secret_access_key": "klucz-tajny"},
+            "meta": {"region": "r1", "service": "demo"},
+        },
+    )
+    server = await client.post(
+        "/api/mcp/servers",
+        json={
+            "name": "Signed",
+            "transport": "http",
+            "url": "https://signed.example.com/mcp",
+            "credential_id": cred.json()["id"],
+        },
+    )
+    assert server.status_code == 201, server.text
+    skill = await client.post(
+        "/api/skills", json={"name": "Chmura", "mcp_servers": [server.json()["id"]]}
+    )
+    agent = await _agent(client, skills=[skill.json()["id"]])
+
+    run = await _run(client, fake_cli, agent)
+
+    assert run["status"] == "succeeded", run
+    call = _call(container, run)
+    entry = call["mcp"]["mcpServers"]["signed"]
+    assert entry["url"].endswith("/api/mcp/relay")
+    assert set(entry["headers"]) == {"Authorization", "x-abpm-relay"}
+    text = json.dumps(call)
+    assert "klucz-tajny" not in text and "AKTEST" not in text
+    assert "mcp__signed" in call["argv"][call["argv"].index("--allowedTools") + 1]

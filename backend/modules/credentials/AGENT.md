@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.6.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
+**wersja kontraktu:** 0.8.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
 `app/core/crypto.py`, `app/core/text.py`, `ResolvedCredential` z `modules/blocks/ports.py`. Zmiany:
 nazwa ludzka zamiast identyfikatora technicznego (odwołania po id), `owner_id`, klucz z pliku.
 

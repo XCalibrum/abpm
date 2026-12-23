@@ -38,7 +38,7 @@ from modules.credentials import Credential
 from modules.identity import Folder, Permission, Principal, access
 from modules.identity import library as shared
 from modules.mcp_gateway.models import McpServer
-from modules.services import ServiceGateway
+from modules.services import SIGV4, ServiceGateway, SigV4Auth
 
 CLIENT_VERSION = "2025-03-26"
 MAX_TOOLS = 500
@@ -147,6 +147,13 @@ def _auth_message(resp: httpx.Response, headers: dict[str, str], method: str) ->
     return " ".join(parts) + _body_hint(resp)
 
 
+def _signed_message(resp: httpx.Response, auth: SigV4Auth, method: str) -> str:
+    return (
+        f"Serwer MCP odrzucił podpisane żądanie (kod {resp.status_code}) przy wywołaniu {method}. "
+        f"Sprawdź klucze, region ({auth.region}), nazwę usługi ({auth.service}) i uprawnienia."
+    ) + _body_hint(resp)
+
+
 async def _rpc(
     client: httpx.AsyncClient,
     url: str,
@@ -172,7 +179,12 @@ async def _rpc(
             type(exc).__name__,
         ) from exc
     if resp.status_code in (401, 403):
-        raise McpClientError(_auth_message(resp, headers, method), "mcp.auth")
+        message = (
+            _signed_message(resp, client.auth, method)
+            if isinstance(client.auth, SigV4Auth)
+            else _auth_message(resp, headers, method)
+        )
+        raise McpClientError(message, "mcp.auth")
     if resp.status_code >= 400:
         raise McpClientError(
             f"Serwer MCP zwrócił błąd (kod {resp.status_code}) przy wywołaniu {method}.{_body_hint(resp)}",
@@ -198,8 +210,11 @@ async def _http_exchange(
     method: str,
     params: dict[str, Any],
     timeout: float,
+    auth: httpx.Auth | None = None,
 ) -> Any:
     async with http.client(timeout=timeout, allow_local=is_local_url(url)) as client:
+        if auth is not None:
+            client.auth = auth  # podpis każdego żądania osobno (także z ``Mcp-Session-Id``)
         _, init = await _rpc(client, url, "initialize", _init_params(), headers, 1)
         session = init.headers.get("mcp-session-id")
         hdrs = {**headers, "Mcp-Session-Id": session} if session else headers
@@ -214,9 +229,9 @@ async def _http_exchange(
 
 
 async def discover_http(
-    http: HttpFactory, url: str, headers: dict[str, str]
+    http: HttpFactory, url: str, headers: dict[str, str], auth: httpx.Auth | None = None
 ) -> list[dict[str, Any]]:
-    return parse_tools(await _http_exchange(http, url, headers, "tools/list", {}, 20))
+    return parse_tools(await _http_exchange(http, url, headers, "tools/list", {}, 20, auth))
 
 
 def _tool_text(result: Any) -> str:
@@ -246,13 +261,15 @@ async def call_tool(
     """Wywołanie narzędzia zewnętrznego serwera przez XBPM (bez udziału CLI). Zwraca tekst wyniku."""
     params = {"name": name, "arguments": arguments}
     if server.transport == "http":
+        headers, auth = await _http_auth(server, gateway)
         result = await _http_exchange(
             gateway.http,
             server.url or "",
-            await _http_headers(server, gateway),
+            headers,
             "tools/call",
             params,
             CALL_TIMEOUT,
+            auth,
         )
     else:
         command = server.command or ""
@@ -639,13 +656,27 @@ async def _http_headers(server: McpServer, gateway: ServiceGateway) -> dict[str,
     return await gateway.credential_headers(server.credential_id) if server.credential_id else {}
 
 
+async def _http_auth(
+    server: McpServer, gateway: ServiceGateway
+) -> tuple[dict[str, str], httpx.Auth | None]:
+    """Uwierzytelnienie żądań wysyłanych przez XBPM (nagłówki albo podpisywacz SigV4)."""
+    return await gateway.http_auth(server.credential_id) if server.credential_id else ({}, None)
+
+
+async def needs_relay(s: AsyncSession, server: McpServer) -> bool:
+    """Czy agent CLI musi łączyć się przez przekaźnik XBPM (żądania trzeba podpisywać, a kluczy nie dostaje)."""
+    if server.transport != "http" or not server.credential_id:
+        return False
+    cred = await s.get(Credential, server.credential_id)
+    return cred is not None and cred.kind == SIGV4
+
+
 async def discover(s: AsyncSession, server: McpServer, *, gateway: ServiceGateway) -> McpServer:
     """Wykrywa narzędzia i zapisuje wynik (także błąd — do pokazania w UI)."""
     try:
         if server.transport == "http":
-            tools = await discover_http(
-                gateway.http, server.url or "", await _http_headers(server, gateway)
-            )
+            headers, auth = await _http_auth(server, gateway)
+            tools = await discover_http(gateway.http, server.url or "", headers, auth)
         else:
             tools = await discover_stdio(server.command or "", list(server.args), open_env(server))
         server.tools, server.last_error = tools, None

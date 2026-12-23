@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.8.0 — 2026-12-23
+- Rodzaj `sigv4` (podpis SigV4 każdego żądania): sekret `access_key_id`, `secret_access_key`, opcjonalnie `session_token`, ustawienia `region`, `service`, `path_encoding` (`double` albo `single`).
+
 ## 0.7.0 — 2026-12-19
 - Odłączenie konta logowania w przeglądarce: `POST /credentials/{id}/oauth/disconnect` usuwa tokeny, zostaje klient i adresy, audyt `credential.disconnect`. Pole `connected` w odpowiedzi, `resolve` odłączonego daje `credential.oauth_expired`, zmiana adresów działa bez tokenu.
 

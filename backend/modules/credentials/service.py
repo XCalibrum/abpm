@@ -51,6 +51,13 @@ KINDS: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {
         {"token_url"},
         {"grant", "algorithm", "key_id", "scope", "audience", "subject"},
     ),
+    # podpis każdego żądania (``modules/services/sigv4.py``)
+    "sigv4": (
+        {"access_key_id", "secret_access_key"},
+        {"session_token"},
+        {"region", "service"},
+        {"path_encoding"},
+    ),
     # logowanie w przeglądarce: pola uzupełnia ``oauth_login``, nie formularz
     "oauth2_browser": (
         {"client_id", "access_token"},
@@ -64,6 +71,9 @@ CLIENT_AUTH = ("body", "basic")
 JWT_GRANTS = ("client_assertion", "jwt_bearer")
 JWT_ALGORITHMS = ("RS256", "PS256", "ES256")
 MAX_META = 16384
+SIGV4_PATH_ENCODINGS = ("double", "single")
+#: region i usługa trafiają do nagłówka ``Authorization``: bez spacji, ukośników i znaków sterujących
+SIGV4_SCOPE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 #: (sekret, meta) → nowy sekret po odświeżeniu tokenu (wstrzykiwane w ``app/wiring.py``)
@@ -149,6 +159,28 @@ def _validate(
                     "Klucz prywatny nie jest poprawnym PEM (bez hasła).",
                     "secret.private_key",
                 )
+            )
+    if kind == "sigv4":
+        meta = {**meta, "path_encoding": meta.get("path_encoding") or SIGV4_PATH_ENCODINGS[0]}
+        if meta["path_encoding"] not in SIGV4_PATH_ENCODINGS:
+            issues.append(
+                Issue("credential.path_encoding", "Nieznany sposób.", "meta.path_encoding")
+            )
+        for name in ("region", "service"):
+            value = str(meta.get(name) or "").strip()
+            meta[name] = value
+            if value and not SIGV4_SCOPE.fullmatch(value):
+                issues.append(
+                    Issue(
+                        f"credential.{name}",
+                        "Dozwolone są litery, cyfry, kropka, myślnik i podkreślenie.",
+                        f"meta.{name}",
+                    )
+                )
+        token = secret.get("session_token", "")
+        if with_secret and (not isinstance(token, str) or len(token) > MAX_SECRET):
+            issues.append(
+                Issue("credential.too_long", "Wartość jest zbyt długa.", "secret.session_token")
             )
     for name, value in meta.items():
         if len(str(value)) > MAX_META:

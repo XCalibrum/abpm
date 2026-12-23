@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.12.0 — 2026-12-23
+- Podpis SigV4 (`sigv4.py`, `SigV4Auth`): operacje usług z poświadczeniem `sigv4` są podpisywane przy wysyłaniu. `ServiceGateway.http_auth` (nagłówki albo podpisywacz). `credential_headers` odrzuca `sigv4`, więc nic nie wysyła żądania bez podpisu.
+
 ## Niewydane
 - Kafka: SASL PLAIN albo token OAUTHBEARER bez TLS do brokera spoza hosta nie łączy się (`services.broker_plaintext`).
 - Adres usługi z kluczem w parametrze (`?api_key=`, `?token=`) jest odrzucany (`services.url_secret`): klucz zapisuje się w Poświadczeniach jako parametr adresu.

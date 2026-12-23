@@ -191,6 +191,12 @@
       "date": "2026-12-21",
       "pl": "Katalog gotowych paczek MCP i integracji: 100 aplikacji z przewodnikami, paczki z portalu xbpm.pl, wybór z gotowych w Współdzieleniu i paczki agentów tematycznych",
       "en": "Ready-made MCP pack catalog: 100 apps with guides, packs from the xbpm.pl portal, picking ready packs in Sharing and themed agent packs"
+    },
+    {
+      "commits": 390,
+      "date": "2026-12-23",
+      "pl": "Rozgałęzienie równoległe w definicji procesu (kroki Rozdziel i Połącz), styl rysowany ołówkiem, proces bez agentów, uprawnienia ułożone według menu.",
+      "en": "Parallel branches in process definitions (Fork and Join steps), pencil drawing style, processes without agents, permissions arranged by menu."
     }
   ]
 }

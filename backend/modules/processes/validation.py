@@ -14,6 +14,7 @@ from collections.abc import Callable
 from app.core import filter_expr
 from app.core.errors import Issue
 from modules.forms import FormField
+from modules.processes.forks import MAX_BRANCHES, analyze
 from modules.processes.spec import (
     OBJECT_KINDS,
     REWORK_SOURCES,
@@ -36,6 +37,8 @@ KIND_LABELS = {
     "publish": "Publikuj wynik",
     "loop": "Pętla",
     "loop_end": "Koniec pętli",
+    "fork": "Rozdziel",
+    "join": "Połącz",
     "end": "Koniec",
 }
 
@@ -59,6 +62,7 @@ def validate(spec: ProcessSpec) -> list[Issue]:
     _routing(v)
     _graph(v)
     _loops(v)
+    _forks(v)
     _sources_reachable(v)
     return v.issues
 
@@ -346,7 +350,7 @@ def _routing(v: _V) -> None:
             )
         if not nxt:
             v.err("no_next", f"Wskaż, co dzieje się po kroku {_name(s)}.", path, s)
-        elif len(nxt) > 1:
+        elif len(nxt) > 1 and s.kind != "fork":
             v.err(
                 "many_next",
                 f"Krok {_name(s)} ma kilka dróg dalej — do rozgałęzienia użyj bramki.",
@@ -775,6 +779,105 @@ def _loops(v: _V) -> None:
                         f"{path}.loop_check",
                         s,
                     )
+
+
+def _forks(v: _V) -> None:
+    """„Rozdziel” i „Połącz”: co najmniej dwie gałęzie, wszystkie kończą się na tym samym „Połącz” i nie mają
+    żadnych innych wejść ani wyjść."""
+    forks = analyze(v.spec)
+    error_pools = {p.id for p in v.spec.pools if p.error}
+    steps = {s.id: s for s in v.spec.steps}
+    index = {s.id: i for i, s in enumerate(v.spec.steps)}
+    used_joins: set[str] = set()
+    for fork_id, fork in forks.items():
+        s, path = steps[fork_id], f"steps.{index[fork_id]}"
+        if not 2 <= len(fork.branches) <= MAX_BRANCHES:
+            v.err(
+                "fork_branches",
+                f"Krok {_name(s)} potrzebuje od 2 do {MAX_BRANCHES} gałęzi.",
+                path,
+                s,
+            )
+        used_joins |= {j for b in fork.branches for j in b.joins}
+        if fork.branches and not any(b.joins for b in fork.branches):
+            v.err("join_orphan", f"Krok {_name(s)} nie ma swojego kroku „Połącz”.", path, s)
+            continue
+        if fork.branches and fork.join is None:
+            v.err(
+                "fork_join",
+                f"Wszystkie gałęzie kroku {_name(s)} muszą dojść do tego samego „Połącz”.",
+                path,
+                s,
+            )
+        for b in fork.branches:
+            if steps[b.start].kind == "join":
+                v.err("fork_join", f"Gałąź kroku {_name(s)} nie ma żadnego kroku.", path, s)
+        body = fork.body
+        seen: set[str] = set()
+        for b in fork.branches:
+            if seen & b.steps:
+                v.err(
+                    "fork_boundary",
+                    f"Gałęzie kroku {_name(s)} łączą się przed „Połącz”.",
+                    path,
+                    s,
+                )
+                break
+            seen |= b.steps
+        starts = {b.start for b in fork.branches}
+        for e in v.spec.edges:
+            entering = e.target in body and e.source not in body
+            if entering and not (e.source == fork_id and e.kind == "next" and e.target in starts):
+                v.err(
+                    "fork_boundary",
+                    f"Przejście prowadzi do gałęzi kroku {_name(s)} z zewnątrz.",
+                    f"edges.{v.spec.edges.index(e)}",
+                    s,
+                )
+            leaving = e.source in body and e.target in steps and e.target not in body
+            if leaving and steps[e.target].kind != "join":
+                v.err(
+                    "fork_boundary",
+                    f"Przejście wyprowadza z gałęzi kroku {_name(s)}. Gałąź kończy się na „Połącz”.",
+                    f"edges.{v.spec.edges.index(e)}",
+                    s,
+                )
+            if e.source == fork_id and e.kind == "error" and e.target in body:
+                v.err(
+                    "fork_boundary",
+                    f"Droga „gdy błąd” kroku {_name(s)} nie może prowadzić do jego gałęzi.",
+                    path,
+                    s,
+                )
+        for x in v.spec.steps:
+            if x.id in body and x.kind == "end":
+                v.err(
+                    "fork_end",
+                    f"Krok {_name(x)} kończy proces w środku gałęzi. Gałąź kończy się na „Połącz”.",
+                    path,
+                    x,
+                )
+            if x.id in body and x.pool in error_pools:
+                v.err(
+                    "fork_error_pool",
+                    f"Krok {_name(x)} ze ścieżki błędu nie może stać w gałęzi.",
+                    path,
+                    x,
+                )
+            if x.kind == "loop_end" and x.loop_of in steps:
+                inside = [b for b in fork.branches if (x.id in b.steps) != (x.loop_of in b.steps)]
+                if inside:
+                    v.err(
+                        "fork_boundary",
+                        f"Pętla {_name(steps[x.loop_of])} musi w całości leżeć w jednej gałęzi.",
+                        path,
+                        x,
+                    )
+    for i, s in enumerate(v.spec.steps):
+        if s.kind == "join" and s.id not in used_joins:
+            v.err(
+                "join_orphan", f"Krok {_name(s)} nie ma swojego kroku „Rozdziel”.", f"steps.{i}", s
+            )
 
 
 def _bfs(roots: list[str], adj: dict[str, set[str]]) -> set[str]:

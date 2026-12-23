@@ -35,6 +35,8 @@ StepKind = Literal[
     "publish",
     "loop",
     "loop_end",
+    "fork",
+    "join",
     "end",
 ]
 EdgeKind = Literal["next", "rework", "error"]
@@ -65,6 +67,8 @@ SYSTEM_KINDS = frozenset(
         "publish",
         "loop",
         "loop_end",
+        "fork",
+        "join",
     }
 )
 #: kroki pracujące na obiektach (A22): zapis i odczyt rekordów
@@ -297,6 +301,14 @@ class Step(_Strict):
     loop_max: int = Field(default=100, ge=1, le=LOOP_HARD_MAX)
     #: koniec pętli (``loop_end``): id kroku, który otwiera pętlę
     loop_of: str = Field(default="", max_length=40)
+    #: rozgałęzienie (``fork``): wszystkie przejścia „dalej” idą równolegle, nazwy gałęzi w kolejności przejść
+    branch_names: list[str] = Field(default_factory=list, max_length=10)
+    #: rozgałęzienie: blokuj zapisywane rekordy do „Połącz” i cofnij zapisy przy błędzie
+    transaction: bool = False
+    #: transakcja: ile sekund najwyżej czekać na zablokowany rekord
+    lock_timeout_seconds: int = Field(default=300, ge=1, le=86_400)
+    #: połączenie (``join``): ``all`` czeka na wszystkie gałęzie, ``first`` idzie dalej po pierwszej udanej
+    join_mode: Literal["all", "first"] = "all"
     #: dawne definicje końca pętli: zachowane wyłącznie do wykonania istniejących procesów
     loop_check: Rule | None = None
     #: wywołanie usługi (A07) bez agenta: usługa, nazwa jej operacji i skąd brać wartości argumentów. Klucz to nazwa

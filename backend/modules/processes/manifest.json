@@ -1,7 +1,7 @@
 {
   "id": "A14",
   "name": "processes",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "status": "DONE",
   "source": "adaptacja: xbpm flow_def (spec, validation: przejścia, osiągalność, wyjście z pętli), conditions/gateways (XOR + gałąź domyślna)",
   "provides": [
@@ -10,7 +10,8 @@
     "`get`, `get_version`, `list_processes`, `summary`, `detail`, `using_agent`; encje `Process` (Owned), `ProcessVersion`",
     "API: GET/POST /api/processes, GET/PUT/DELETE /api/processes/{id}, POST /api/processes/{id}/duplicate, GET /api/processes/{id}/versions (process.manage dla zapisu)",
     "`Pool.error` (ścieżka błędu), `Pool.system` + `SYSTEM_POOL`, krok `wait` (`wait_minutes`, ponowienie `rework`), `REWORK_SOURCES`",
-    "krok `manual` (zadanie manualne w poolu systemowym, `Step.form` z A20), kroki `loop`/`loop_end` (lista albo liczba przejść, bieżące dane elementu), `SYSTEM_KINDS`"
+    "krok `manual` (zadanie manualne w poolu systemowym, `Step.form` z A20), kroki `loop`/`loop_end` (lista albo liczba przejść, bieżące dane elementu), `SYSTEM_KINDS`",
+    "kroki `fork`/`join` (rozgałęzienie równoległe), `analyze_forks`, `branch_steps`"
   ],
   "requires": [
     "A03",

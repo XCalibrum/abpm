@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A14 — definicje procesów (poole, kroki, przejścia, wersje). Publiczne API modułu."""
 
+from modules.processes.forks import Branch, Fork, branch_steps
+from modules.processes.forks import analyze as analyze_forks
 from modules.processes.models import Process, ProcessVersion
 from modules.processes.service import (
     accepting_record,
@@ -48,8 +50,10 @@ __all__ = [
     "REWORK_SOURCES",
     "SYSTEM_KINDS",
     "SYSTEM_POOL",
+    "Branch",
     "Channel",
     "Edge",
+    "Fork",
     "MailMap",
     "MatchRule",
     "Pool",
@@ -60,6 +64,8 @@ __all__ = [
     "Step",
     "Trigger",
     "accepting_record",
+    "analyze_forks",
+    "branch_steps",
     "create_process",
     "delete_process",
     "detail",

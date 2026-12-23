@@ -21,7 +21,7 @@ export function FollowBar({ name, onExit }: { name: string; onExit: () => void }
   const t = useT();
   return (
     <div className="flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/5 px-2 py-1">
-      <LoginOctopus mood="happy" hue={200} still className="h-8 w-12 shrink-0" />
+      <LoginOctopus mood="happy" hue={200} still className="octo-small h-8 w-12 shrink-0" />
       <p className="min-w-0 flex-1 truncate text-sm">{t("tasks.follow.bar", { name })}</p>
       <Button variant="ghost" onClick={onExit}>
         <X size={14} aria-hidden />

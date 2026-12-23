@@ -77,7 +77,7 @@ export function DiveStage({ items, mode, finished, onDone }: { items: DiveItem[]
                 <span className="absolute -top-3 left-1/2 z-10 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full border border-border bg-surface shadow" style={{ color: `hsl(${meta.hue} 55% 40%)` }}>
                   <Icon size={14} aria-hidden />
                 </span>
-                <LoginOctopus mood="idle" hue={meta.hue} still className="h-10 w-16" />
+                <LoginOctopus mood="idle" hue={meta.hue} still className="octo-small h-10 w-16" />
               </div>
               <span className="dive-splash absolute left-1/2 top-[74px] h-3 w-10 -translate-x-1/2 rounded-full border-2 border-white/80" style={{ "--splash-delay": `${delay + JUMP_MS * 0.7}ms` } as CSSProperties} aria-hidden />
             </div>

@@ -24,7 +24,7 @@ export function PresentOctopus({ lifted }: { lifted: boolean }) {
       style={{ zIndex: LAYER_TOP }}
       className={cn("save-octo-in fixed left-2 flex max-w-[calc(100vw-1rem)] items-end gap-1", lifted ? "bottom-16" : "bottom-2")}
     >
-      <LoginOctopus mood="happy" hue={200} className="pointer-events-none h-14 w-20 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
+      <LoginOctopus mood="happy" hue={200} className="octo-small pointer-events-none h-14 w-20 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
       <div className="relative mb-4 max-h-[60vh] w-80 max-w-full overflow-y-auto overflow-x-hidden rounded-2xl border border-accent/50 bg-surface p-3 pr-8 text-sm shadow-xl">
         <span className="absolute -left-1 bottom-3 h-2 w-2 rotate-45 border-b border-l border-accent/50 bg-surface" aria-hidden />
         <button type="button" className="absolute right-1.5 top-1.5 rounded p-1 text-muted hover:bg-raised hover:text-text" aria-label={t("guides.present.close")} title={t("guides.present.close")} onClick={close}>

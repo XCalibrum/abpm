@@ -55,7 +55,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
       style={{ zIndex: LAYER_TOP }}
       className={cn("fixed left-2 flex max-w-[calc(100vw-1rem)] items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
-      <LoginOctopus mood={mood} hue={hue} className={cn("pointer-events-none shrink-0 [&_.login-octo-clickable]:pointer-events-none", neuro ? "h-20 w-28" : "h-9 w-14")} />
+      <LoginOctopus mood={mood} hue={hue} className={cn("pointer-events-none shrink-0 [&_.login-octo-clickable]:pointer-events-none", neuro ? "h-20 w-28" : "octo-small h-9 w-14")} />
       <div
         key={status.phase}
         className={cn(

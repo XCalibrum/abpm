@@ -59,6 +59,15 @@ function applyLook(look: Look): void {
     '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="SRC"/>' +
     edges(1.1, 0.55, 0.5) +
     '</filter>' +
+    // Małe ośmiornice (do ok. 60 px): kontury z `abpm-pencil` zlewają się w ziarnistą plamę, więc jasny grafit z jednym
+    // gładkim obrysem, bez drżenia.
+    '<filter id="abpm-pencil-small" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">' +
+    '<feColorMatrix type="saturate" values="0" result="gray"/>' +
+    '<feComponentTransfer in="gray" result="light"><feFuncR type="linear" slope="0.9" intercept="0.18"/><feFuncG type="linear" slope="0.9" intercept="0.18"/><feFuncB type="linear" slope="0.9" intercept="0.19"/></feComponentTransfer>' +
+    '<feMorphology in="SourceAlpha" operator="dilate" radius="1" result="grown"/>' +
+    '<feFlood flood-color="#2a2a30"/><feComposite in2="grown" operator="in" result="outline"/>' +
+    '<feMerge><feMergeNode in="outline"/><feMergeNode in="light"/></feMerge>' +
+    '</filter>' +
     '<filter id="abpm-lines" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
     edges(3, 0.6, 1).replace('in="SRC" in2="bg" operator="over" result="flat"/>', 'in="SourceGraphic" in2="bg" operator="over" result="flat0"/><feGaussianBlur in="flat0" stdDeviation="1.3" result="flat"/>') +
     '</filter></defs></svg>';

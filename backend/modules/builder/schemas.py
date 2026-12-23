@@ -329,6 +329,13 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Przejścia: loop next do pierwszego kroku w pętli, ostatni krok w pętli next do loop_end, "
         "loop_end next za pętlę. Bez przejść powrotnych, krok end nie może stać w pętli. "
         "Zadanie manualne w pętli ma w tytule numer przejścia, np. „Przetłumacz (2/5)”. Rule.value_from działa też w bramce.",
+        "rozgalezienie_rownolegle": "Gałęzie pracujące jednocześnie to para kroków w poolu systemowym: fork (Rozdziel) "
+        "i join (Połącz). Z fork wychodzi od 2 do 10 przejść next, każde to gałąź, i wszystkie muszą dojść do tego samego "
+        "join (bez przejść między gałęziami, wyjścia poza parę i kroku end w gałęzi). Pary można zagnieżdżać. fork: "
+        "branch_names (nazwy w kolejności przejść), transaction (true: zapisane rekordy są blokowane do join, błąd albo "
+        "anulowanie cofa zapisy, wywołań usług i publikacji nie da się cofnąć), lock_timeout_seconds (domyślnie 300). "
+        "join: join_mode all (czekaj na wszystkie, błąd dowolnej kończy krok błędem) albo first (idź dalej po pierwszej "
+        "udanej, reszta jest anulowana). Dalsze kroki czytają wyniki gałęzi jak wyniki zwykłych kroków.",
         "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
         "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
         '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '

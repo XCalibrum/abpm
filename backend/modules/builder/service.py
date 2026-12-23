@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.about import about
-from modules import human, mcp_gateway, services, sources
+from modules import engine, human, mcp_gateway, services, sources
 from modules.agents import ResolvedAgentSpec
 from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
 from modules.builder.comments_tools import COMMENT_TOOLS, comment_tools
@@ -26,6 +26,7 @@ from modules.builder.packages import PACKAGE_TOOLS, package_tools
 from modules.builder.pages import PAGE_TOOLS, page_tools
 from modules.builder.read import READ_TOOLS, read_tools
 from modules.builder.repair import REPAIR_TOOLS, repair_tools
+from modules.builder.runs import RUN_TOOLS, run_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.session import SESSION_TOOL
 from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
@@ -68,6 +69,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *FORM_TEMPLATE_TOOLS,
         *GUIDE_TOOLS,
         *REPAIR_TOOLS,
+        *RUN_TOOLS,
         *ACTIVITY_TOOLS,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
@@ -118,6 +120,7 @@ def builtins(
     gateway: services.ServiceGateway,
     task_listeners: Callable[[], list[human.TaskListener]] = lambda: [],
     source_index: sources.SourceIndex | None = None,
+    runner: engine.Engine | None = None,
 ) -> dict[str, mcp_gateway.BuiltinTool]:
     """Wszystkie narzędzia Budowniczego (widoczność ogranicza przepustka — ``Grant.builtins``)."""
 
@@ -153,6 +156,7 @@ def builtins(
         ),
         **read_tools(sessionmaker),
         **repair_tools(sessionmaker, task_listeners),
+        **run_tools(sessionmaker, runner),
         **activity_tools(sessionmaker),
         **delete_tools(sessionmaker),
         **mcp_tools(sessionmaker, gateway),

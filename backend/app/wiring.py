@@ -190,7 +190,7 @@ def build_container(settings: Settings) -> Container:
         mcp_dynamic=[command_tools.dynamic_tools(db.sessionmaker)],
         mcp_builtins=merge_builtins(
             knowledge.builtins(db.sessionmaker),
-            builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources),
+            builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources, engine),
             delegation.builtins(runs),
             engine_history.builtins(db.sessionmaker),
             engine_links.builtins(db.sessionmaker),

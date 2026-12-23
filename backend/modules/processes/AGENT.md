@@ -26,6 +26,9 @@ Definicja procesu: poole agentów, kroki i przejścia, z wersjami i uwagami do g
    `max_rounds` ogranicza pętlę. Bramka ma ≥ 2 gałęzie z warunkiem słownym (`condition`,
    drogę wybiera agent) albo z danych (`when`, bez agenta), nigdy oba rodzaje naraz, najwyżej
    jedna bez warunku („w pozostałych przypadkach”); pytanie rozstrzygające = `instructions`.
+   **Rozgałęzienie równoległe:** para `fork` („Rozdziel”, 2 do 10 przejść `next`) i `join` („Połącz”) w poolu
+   systemowym, gałęzie bez przejść między sobą i poza parę, pary można zagnieżdżać (`forks.py`, `analyze_forks`).
+   `fork`: `branch_names`, `transaction`, `lock_timeout_seconds`. `join`: `join_mode` `all` albo `first`.
 3. `PUT` zapisuje całą definicję; struktura (typy, unikalne id) → 422, graf → `issues` w odpowiedzi.
    Zapis z uwagami jest dozwolony (proces buduje się krok po kroku), `ready = false` blokuje start (A15).
 4. Zmiana = nowa wersja (`process_versions`); A15 przypina wersję (`get_version`).

@@ -40,6 +40,11 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    `state.restarts` (zerowane po ukończeniu kroku); po 10 próbach bez postępu przebieg kończy się błędem. Czekające na
    człowieka/czas zostają bez zmian.
 
+10. **Rozgałęzienie** (`parallel.py`): każda gałąź to przebieg potomny, rodzic czeka na kroku `fork`. Transakcja
+    (`locking.py`, `objects.locks`) blokuje zapisane rekordy do `join` i cofa zapisy przy błędzie albo anulowaniu.
+11. **Wznawianie od kroku** (`rewind.py`): `from_step` unieważnia dalsze kroki, `stop_at` zatrzymuje przed krokiem
+    (`paused`), `continue` idzie dalej. Utworzone wcześniej rekordy są aktualizowane, nie tworzone drugi raz.
+
 ## (d) Granice
 - Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi
   potomne (`parallel.py`), a ich agentów ogranicza `processes.max_parallel_branches`.

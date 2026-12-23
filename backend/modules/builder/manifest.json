@@ -1,7 +1,7 @@
 {
   "id": "A21",
   "name": "builder",
-  "version": "0.54.0",
+  "version": "0.55.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór wiązania z MCP: A12 knowledge `builtins`/`tools_for`; plan: todo/narzedziaabpm.md)",
   "provides": [
@@ -16,6 +16,7 @@
     "API: GET /api/conversations/{id}/builder-items (właściciel rozmowy)",
     "tryb przewodnika: `is_guide(spec)` (pełny zestaw zakresów), rejestr `BuilderSessionItem` (tabela `builder_session_items`), `conversation_for_run`, `items_of(s, conversation_id)`, strażnik `builder.not_owned`, `builder_session_list`, narzędzia `builder_delete_*` (tylko elementy rozmowy, bez kaskady), `guide_prompt_for` (hak `RunManager.prompt_providers`)",
     "narzędzia zapisu: skille i wiedza (`builder_create|update_skill|knowledge`, `builder_add_knowledge_links`, `builder_browse_knowledge`, `builder_refresh_knowledge`), agenci (`builder_create|update_agent`, bez nadawania `builder`), procesy (`builder_create|update_process`, odpowiedź z `ready` i `issues`)",
+    "przebiegi (zakres `processes`): `builder_get_run`, `builder_resume_run` (`from_step`, `stop_at`)",
     "`builder_set_icon` (każdy zakres): własna ikona elementu z pliku obrazu albo jej usunięcie",
     "`builder_add_image` i `builder_list_images` (każdy zakres): biblioteka zdjęć dla elementu formularza „Grafika” (`image_id`, `crop`, `width` w schemacie form)"
   ],
@@ -33,6 +34,7 @@
     "A16",
     "A19",
     "A26",
+    "A15",
     "A20",
     "A22",
     "A23",

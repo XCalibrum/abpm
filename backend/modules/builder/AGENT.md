@@ -28,7 +28,7 @@ Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów 
    - Poza zakresem: elementy z innych rozmów, usuwanie masowe, wyzwalacze, nadawanie uprawnień. Zależności od wyzwalaczy (`triggers`) nie są sprawdzane.
 
 ## (d) Granice
-Usuwanie tylko w trybie przewodnika (elementy rozmowy). Bez uruchamiania procesów, poświadczeń, serwerów MCP i wyzwalaczy (v2).
+Usuwanie tylko w trybie przewodnika (elementy rozmowy). Bez startu nowych przebiegów (stan i wznowienie istniejącego: `builder_get_run`, `builder_resume_run`), poświadczeń, serwerów MCP i wyzwalaczy (v2).
 
 ## (e) Testy
 - `cd backend && .venv/Scripts/python -m pytest modules/builder`

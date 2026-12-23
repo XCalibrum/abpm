@@ -15,7 +15,7 @@ import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
 import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
-import { letterCounts, matchesLetter, pageCount, pageSlice, useSavedViews, usePageSize, type SavedView } from "./listState";
+import { letterCounts, matchesLetter, pageCount, pageSlice, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsBar } from "./ListControls";
 import { Tile, TileGrid, TileIcon, type TableSort, type DragItem, type TileDnd } from "./Tile";
 
@@ -31,6 +31,7 @@ interface ListState {
   letter: string;
 }
 type SortKey = "name" | "updated" | "created";
+const SORT_KEYS: readonly SortKey[] = ["name", "created", "updated"];
 type SortDir = "asc" | "desc";
 /** nazwy od A, daty od najnowszych */
 const defaultDir = (key: SortKey): SortDir => (key === "name" ? "asc" : "desc");
@@ -91,8 +92,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("all");
-  const [sort, setSort] = useState<SortKey>("name");
-  const [dir, setDir] = useState<SortDir>("asc");
+  const [{ key: sort, dir }, setSorting] = useListSort<SortKey>(base, SORT_KEYS, { key: "name", dir: "asc" });
   const [letter, setLetter] = useState("");
   const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
   const [viewId, setViewId] = useState("");
@@ -165,8 +165,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     const s = view?.state ?? DEFAULT_STATE;
     setQuery(s.query);
     setScope(s.scope);
-    setSort(s.sort);
-    setDir(s.dir ?? defaultDir(s.sort));
+    setSorting({ key: s.sort, dir: s.dir ?? defaultDir(s.sort) });
     setLetter(s.letter);
     setViewId(view?.id ?? "");
     setPage(1);
@@ -177,17 +176,16 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     setPage(1);
   };
   const pickSort = (key: SortKey) => {
-    setSort(key);
-    setDir(defaultDir(key));
+    setSorting({ key, dir: defaultDir(key) });
     setPage(1);
   };
   // klik w nagłówek tabeli: nowa kolumna sortuje od domyślnego kierunku, ta sama odwraca
   const headerSort: TableSort = {
-    keys: ["name", "created", "updated"],
+    keys: [...SORT_KEYS],
     key: sort,
     dir,
     onSort: (key) => {
-      if (key === sort) setDir(dir === "asc" ? "desc" : "asc");
+      if (key === sort) setSorting({ key: sort, dir: dir === "asc" ? "desc" : "asc" });
       else pickSort(key as SortKey);
       setPage(1);
     },

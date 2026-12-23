@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { setListUser } from "@/modules/design_system/listState";
 import { api, UNAUTHORIZED_EVENT } from "@/shared/api";
 
 /** Bieżący użytkownik z `GET /api/me` (przy wyłączonym logowaniu stub „admin”, ADR-001 D9). */
@@ -77,6 +78,8 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
+
+  useEffect(() => setListUser(user?.id), [user?.id]);
 
   const login = useCallback(async (username: string, password: string, domain = false) => {
     const me = await api<Me>("/auth/login", { method: "POST", body: { username, password, ...(domain ? { domain: true } : {}) } });

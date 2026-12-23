@@ -104,6 +104,40 @@ export function useSavedViews<S>(key: string) {
   return { views, save, remove };
 }
 
+/** Sortowanie listy: kolumna i kierunek. */
+export interface ListSort<K extends string> {
+  key: K;
+  dir: "asc" | "desc";
+}
+
+let sortUser = "";
+const sortListeners = new Set<() => void>();
+/** Kto korzysta z list (ustawia powłoka po `/me`): sortowanie każdy użytkownik ma własne. */
+export function setListUser(userId: string | undefined) {
+  sortUser = userId ?? "";
+  sortListeners.forEach((cb) => cb());
+}
+
+/** Sortowanie listy `page` zapamiętane w przeglądarce, osobno dla każdego użytkownika i strony. */
+export function useListSort<K extends string>(page: string, keys: readonly K[], fallback: ListSort<K>): [ListSort<K>, (sort: ListSort<K>) => void] {
+  const storage = () => `abpm.list.sort.${sortUser}.${page}`;
+  const raw = useSyncExternalStore(
+    (cb) => {
+      sortListeners.add(cb);
+      return () => sortListeners.delete(cb);
+    },
+    () => read(storage()),
+    () => null,
+  );
+  const [key, dir] = (raw ?? "").split(":");
+  const sort = keys.includes(key as K) && (dir === "asc" || dir === "desc") ? { key: key as K, dir: dir as "asc" | "desc" } : fallback;
+  const set = (next: ListSort<K>) => {
+    write(storage(), `${next.key}:${next.dir}`);
+    sortListeners.forEach((cb) => cb());
+  };
+  return [sort, set];
+}
+
 /** Sposób pokazania list z elementami: kafelki albo tabela. Wybór jest osobny dla każdej listy (ścieżki), zapamiętany w ciasteczku. */
 export type ListView = "tiles" | "table";
 const VIEW_COOKIE = "abpm_list_views";

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FilterBar } from "../FilterBar";
+import { setListUser, useListSort } from "../listState";
 import { Tile, TileGrid } from "../Tile";
 
 const list = (
@@ -57,5 +58,25 @@ describe("sortowanie z nagłówków tabeli", () => {
     expect(screen.getByRole("columnheader", { name: /Opis/ })).not.toHaveAttribute("aria-sort");
     fireEvent.click(screen.getByRole("button", { name: /Zmienił/ }));
     expect(onSort).toHaveBeenCalledWith("updated");
+  });
+});
+
+describe("zapamiętane sortowanie", () => {
+  it("każdy użytkownik i każda strona ma własne", () => {
+    const fallback = { key: "name", dir: "asc" } as const;
+    const useFor = (page: string) => renderHook(function useSorted() { return useListSort(page, ["name", "updated"], fallback); });
+    act(() => setListUser("ala"));
+    const first = useFor("/agents");
+    act(() => first.result.current[1]({ key: "updated", dir: "desc" }));
+    first.unmount();
+
+    const again = useFor("/agents");
+    expect(again.result.current[0]).toEqual({ key: "updated", dir: "desc" });
+    expect(useFor("/processes").result.current[0]).toEqual(fallback);
+    act(() => setListUser("ola"));
+    expect(again.result.current[0]).toEqual(fallback);
+    act(() => setListUser("ala"));
+    expect(again.result.current[0]).toEqual({ key: "updated", dir: "desc" });
+    act(() => setListUser(undefined));
   });
 });

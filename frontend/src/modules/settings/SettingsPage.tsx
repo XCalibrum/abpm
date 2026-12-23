@@ -147,6 +147,7 @@ export function SettingsPage() {
             <AdvancedOnly>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField type="number" label={t("settings.max_parallel")} value={num(KEYS.maxParallel)} onCommit={saveInt(KEYS.maxParallel)} error={errors[KEYS.maxParallel]} />
+                <TextField type="number" label={t("settings.max_parallel_branches")} value={num(KEYS.maxParallelBranches)} onCommit={saveInt(KEYS.maxParallelBranches)} error={errors[KEYS.maxParallelBranches]} />
                 <TextField type="number" label={t("settings.timeout")} value={num(KEYS.timeout)} onCommit={saveInt(KEYS.timeout)} error={errors[KEYS.timeout]} />
               </div>
             </AdvancedOnly>

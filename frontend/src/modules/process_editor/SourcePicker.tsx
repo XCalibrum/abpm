@@ -28,7 +28,7 @@ export const useSourceScope = (): SourceScope | null => useContext(SourceContext
 export type PickedSource = SourcePick | { kind: "part"; step: string; part: "summary" | "link" | "file" | "table" };
 
 /** Kroki bez danych do wzięcia (rozgałęzienie, oczekiwanie, koniec). */
-const NO_DATA: ReadonlySet<Step["kind"]> = new Set(["gate", "wait", "end", "loop_end"]);
+const NO_DATA: ReadonlySet<Step["kind"]> = new Set(["gate", "wait", "end", "loop_end", "fork", "join"]);
 const START = "__start";
 const MIN_SPLIT = 25;
 const MAX_SPLIT = 80;

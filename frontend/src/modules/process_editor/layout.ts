@@ -509,8 +509,9 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     const place = steps.get(step.id);
     if (!place || step.kind === "end" || isFolded(place.pool)) continue;
     const hasNext = (g.out.get(step.id) ?? []).some((e) => e.kind === "next");
-    if (hasNext && step.kind !== "gate") continue;
-    const dx = step.kind === "gate" && hasNext ? place.rect.w / 2 - 16 : 0;
+    const forks = step.kind === "gate" || step.kind === "fork";
+    if (hasNext && !forks) continue;
+    const dx = forks && hasNext ? place.rect.w / 2 - 16 : 0;
     points.push({ key: `after:${step.id}`, x: place.rect.x + place.rect.w / 2 + dx, y: bottom(place.rect) + 30, pool: place.pool, after: step.id });
   }
   const start = spec.start ? steps.get(spec.start) : undefined;
@@ -529,7 +530,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
   for (const [id, place] of steps) {
     const kind = kindOf.get(id);
     if (isFolded(place.pool)) continue;
-    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "publish" || kind === "loop" || kind === "loop_end") continue;
+    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "publish" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join") continue;
     for (const pool of pools) {
       // zadanie manualne wraca też do poola systemowego (bez asystenta)
       if (pool.id === place.pool || (systemPools.has(pool.id) && kind !== "manual") || pool.folded) continue;

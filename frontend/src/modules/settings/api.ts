@@ -44,6 +44,7 @@ export const KEYS = {
   openhandsMaxIterations: "runtime.openhands_max_iterations",
   defaultRuntime: "agents.default_runtime",
   defaultErrorProcess: "processes.default_error_process_id",
+  maxParallelBranches: "processes.max_parallel_branches",
   repairEnabled: "repair.enabled",
   resultsAiDigest: "results.ai_digest",
   repairAgent: "repair.agent_id",

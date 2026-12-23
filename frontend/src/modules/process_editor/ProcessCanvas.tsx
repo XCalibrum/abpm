@@ -18,7 +18,7 @@ import { errorRoots } from "./muting";
 import { describeRule } from "./sourceExpr";
 import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
-import { connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
+import { branches, connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
 
 const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode };
 const KINDS = STEP_KINDS;
@@ -340,7 +340,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const poolName = (id: string) => (id === SYSTEM_POOL ? t("process.pool.system") : pools.find((p) => p.id === id)?.name || t("process.pool.agent"));
 
   const insert = (slot: Slot, kind: StepKind) => {
-    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`), undefined, t("process.kind.loop_end"));
+    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`), undefined, t(kind === "fork" ? "process.kind.join" : "process.kind.loop_end"));
     setPicked(null);
     if (!out) return;
     onChange(out.spec);
@@ -363,7 +363,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       : p.before
         ? t("process.drag.before", { name: title(p.before) })
         : p.after
-          ? t(spec.steps.find((s) => s.id === p.after)?.kind === "gate" ? "process.drag.branch" : "process.drag.after", { name: title(p.after) })
+          ? t(branches(spec.steps.find((s) => s.id === p.after)?.kind) ? "process.drag.branch" : "process.drag.after", { name: title(p.after) })
           : t("process.drag.pool");
     return pool ? `${base} · ${poolName(pool)}` : base;
   };
@@ -522,6 +522,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     readOnly,
     openStep: (id) => (!pick || pick.selectable.has(id) ? onOpenStep(id) : undefined),
     removeStep: removeOnCanvas,
+    setJoinMode: (id, join_mode) => onChange({ ...spec, steps: spec.steps.map((s) => (s.id === id ? { ...s, join_mode } : s)) }),
     linking: link && { source: link.source, mode: link.mode },
     startLink: (source, mode, anchor, e) => {
       const r = anchor.getBoundingClientRect();
@@ -592,16 +593,18 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         removeLabel: t("process.link.remove", { a: title(e?.source), b: title(e?.target) }),
         mutable: !!e && !trail,
         dim: (trail ? !trail.edges.has(r.id) : mute.muted.edges.has(r.id)) || hidden(src?.kind) || hidden(byId.get(e?.target ?? "")?.kind),
-        eye: e?.kind === "error" || src?.kind === "gate",
+        eye: e?.kind === "error" || branches(src?.kind),
         between: t("process.mute.path", { a: title(e?.source), b: title(e?.target) }),
       };
       if (e?.kind === "error") return { ...common, color: "rgb(var(--danger))", dash: "2 5", label: t("process.wire.error"), labelPos: r.label, outlined: true };
       if (e?.kind === "rework" && src?.kind === "wait") return { ...common, color: "rgb(var(--muted))", dash: "3 4", label: t("process.wire.retry"), labelPos: r.label, outlined: true };
       if (e?.kind === "rework") return { ...common, color: src?.approval || src?.kind === "review" ? "rgb(var(--danger))" : "rgb(var(--warning))", dash: "6 5", label: t(src?.approval || src?.kind === "review" ? "process.wire.rejected" : "process.wire.rework"), labelPos: r.label, outlined: true };
-      if (src?.kind === "gate") {
-        const branches = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
-        const color = palette[branches.findIndex((x) => x.id === r.id) % palette.length] ?? palette[0];
-        return { ...common, color, label: e?.when ? describeRule(e.when, spec, t) : e?.condition || (branches.length > 1 ? t("process.gate.otherwise_short") : ""), labelPos: r.label, outlined: true };
+      if (src && branches(src.kind)) {
+        const ways = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
+        const at = ways.findIndex((x) => x.id === r.id);
+        const color = palette[at % palette.length] ?? palette[0];
+        if (src.kind === "fork") return { ...common, color, label: src.branch_names?.[at] || t("process.fork.branch_default", { n: at + 1 }), labelPos: r.label, outlined: true };
+        return { ...common, color, label: e?.when ? describeRule(e.when, spec, t) : e?.condition || (ways.length > 1 ? t("process.gate.otherwise_short") : ""), labelPos: r.label, outlined: true };
       }
       if (src?.approval) return { ...common, color: "rgb(var(--success))", label: t("process.wire.accepted"), labelPos: r.label, outlined: true };
       return { ...common, color: "rgb(var(--muted))", label: "", labelPos: null, outlined: false };
@@ -616,7 +619,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         : p.before
           ? t("process.plus.before", { name: title(p.before) })
           : p.after
-            ? t(byId.get(p.after)?.kind === "gate" ? "process.plus.branch" : "process.plus.after", { name: title(p.after) })
+            ? t(branches(byId.get(p.after)?.kind) ? "process.plus.branch" : "process.plus.after", { name: title(p.after) })
             : t("process.plus.pool", { name: poolName(p.pool) }),
     }));
     const poolNodes: PoolCanvasNode[] = layout.pools.map((pl) => {

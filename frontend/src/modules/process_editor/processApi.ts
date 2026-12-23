@@ -2,6 +2,7 @@
 import type { AuditInfo, FilterGroup } from "@/modules/design_system";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import { emptyForm, type Form } from "@/modules/forms";
+import { joinOf } from "./forks";
 
 /** Reguła zaawansowanego odszukania rekordu: warunek wyszukania i co zrobić z wynikiem. */
 export interface MatchRule {
@@ -10,7 +11,7 @@ export interface MatchRule {
   on_many: "update_first" | "fail" | "next";
 }
 
-export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "service_call" | "publish" | "loop" | "loop_end" | "end";
+export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "service_call" | "publish" | "loop" | "loop_end" | "fork" | "join" | "end";
 export type EdgeKind = "next" | "rework" | "error";
 
 /**
@@ -111,6 +112,12 @@ export interface Step {
   loop_max?: number;
   /** koniec pętli: id kroku „Pętla”, który ją otwiera */
   loop_of?: string;
+  /** rozdziel: nazwy gałęzi w kolejności wyjść, transakcja na rekordach i limit czekania na blokadę */
+  branch_names?: string[];
+  transaction?: boolean;
+  lock_timeout_seconds?: number;
+  /** połącz: czekaj na wszystkie gałęzie albo idź dalej po pierwszej */
+  join_mode?: "all" | "first";
 }
 
 export const RULE_OPS = ["eq", "ne", "gt", "gte", "lt", "lte", "contains"] as const;
@@ -235,10 +242,12 @@ export interface ProcessDetail extends ProcessSummary {
 }
 
 /** Rodzaje w palecie. „Koniec pętli” powstaje razem z „Pętlą”. */
-export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "end"];
+export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "fork", "join", "end"];
 /** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
-export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "loop_end"];
+export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "loop_end", "fork", "join"];
 export const isLoopKind = (kind: StepKind) => kind === "loop" || kind === "loop_end";
+/** Kroki, z których można wyprowadzić kilka przejść „dalej”. */
+export const branches = (kind: StepKind | undefined) => kind === "gate" || kind === "fork";
 /** Para kroków pętli: dla „Pętli” jej koniec, dla „Końca pętli” jej początek. */
 export function loopPartner(spec: ProcessSpec, step: Step): Step | undefined {
   if (step.kind === "loop") return spec.steps.find((s) => s.kind === "loop_end" && s.loop_of === step.id);
@@ -362,12 +371,21 @@ export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title:
   }
   if (start === null && kind !== "end") start = id;
   const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "loop" ? { loop_mode: "list" as const, loop_items: "", loop_count: 3, loop_count_from: "", loop_max: 100 } : {}), ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "service_call" ? { service_id: null, service_operation: "", call_params: {} } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
-  const made = tidySystemPool({ ...spec, steps: [...spec.steps, step], edges, start });
-  if (kind !== "loop" || existing) return { spec: made, id };
+  let made = tidySystemPool({ ...spec, steps: [...spec.steps, step], edges, start });
+  // nowy krok pod „Rozdziel” to kolejna gałąź: od razu dochodzi do „Połącz”, a pusta droga na skróty znika
+  if (!existing && kind !== "join" && slot.after && spec.steps.find((s) => s.id === slot.after)?.kind === "fork") {
+    const join = joinOf(spec, slot.after);
+    if (join) {
+      const rest = made.edges.filter((e) => !(e.source === slot.after && e.target === join.id && e.kind === "next"));
+      made = { ...made, edges: [...rest, { id: newId("e", made.edges.map((e) => e.id)), source: id, target: join.id, kind: "next", condition: "" }] };
+    }
+  }
+  if (existing || (kind !== "loop" && kind !== "fork")) return { spec: made, id };
   // nowa pętla przychodzi od razu ze swoim końcem: między nimi wstawia się kroki powtarzane
   const after = made.edges.find((e) => e.source === id && e.kind === "next");
-  const closed = insertStep(made, after ? { edge: after.id } : { after: id }, "loop_end", endTitle);
+  const closed = insertStep(made, after ? { edge: after.id } : { after: id }, kind === "loop" ? "loop_end" : "join", endTitle);
   if (!closed) return { spec: made, id };
+  if (kind === "fork") return { spec: closed.spec, id };
   return { spec: { ...closed.spec, steps: closed.spec.steps.map((s) => (s.id === closed.id ? { ...s, loop_of: id } : s)) }, id };
 }
 
@@ -380,18 +398,33 @@ export function detachStep(spec: ProcessSpec, stepId: string): ProcessSpec {
   // pętla znika w całości (początek i koniec), kroki z jej środka zostają na swoim miejscu
   const partner = step ? loopPartner(spec, step) : undefined;
   if (partner) return detachStep(detachStep({ ...spec, steps: spec.steps.map((s) => (s.id === partner.id ? { ...s, kind: "task" as const, loop_of: "" } : s)) }, stepId), partner.id);
+  // „Rozdziel” i „Połącz” z najwyżej jedną gałęzią znikają razem, gałąź zostaje w procesie
+  const other = thinPair(spec, stepId);
+  if (other) return detachStep(detachStep({ ...spec, steps: spec.steps.map((s) => (s.id === other || s.id === stepId ? { ...s, kind: "task" as const } : s)) }, stepId), other);
   const out = nextOf(spec, stepId);
-  const cont = step && step.kind !== "gate" && out.length === 1 ? (out[0]?.target ?? null) : null;
+  const cont = step && !branches(step.kind) && out.length === 1 ? (out[0]?.target ?? null) : null;
   const edges: Edge[] = [];
   const seen = new Set<string>();
   for (const e of spec.edges) {
     if (e.source === stepId) continue;
     const moved = e.target === stepId ? (e.kind === "next" && cont && e.source !== cont ? { ...e, target: cont } : null) : e;
     if (!moved || seen.has(`${moved.source}>${moved.target}:${moved.kind}`)) continue;
+    // gałąź bez kroków nie zostaje: gdy „Rozdziel” ma inne drogi, droga wprost do „Połącz” znika razem z krokiem
+    const kindOf = (id: string) => spec.steps.find((s) => s.id === id)?.kind;
+    if (moved !== e && kindOf(moved.source) === "fork" && kindOf(moved.target) === "join" && nextOf(spec, moved.source).length > 1) continue;
     seen.add(`${moved.source}>${moved.target}:${moved.kind}`);
     edges.push(moved);
   }
   return tidySystemPool({ ...spec, steps: spec.steps.filter((s) => s.id !== stepId), edges, start: spec.start === stepId ? cont : spec.start });
+}
+
+/** Dla „Rozdziel” lub „Połącz” pary z najwyżej jedną gałęzią: id partnera. */
+function thinPair(spec: ProcessSpec, stepId: string): string | undefined {
+  const step = spec.steps.find((s) => s.id === stepId);
+  const thin = (forkId: string) => nextOf(spec, forkId).length <= 1;
+  if (step?.kind === "fork") return thin(stepId) ? joinOf(spec, stepId)?.id : undefined;
+  if (step?.kind !== "join") return undefined;
+  return spec.steps.find((s) => s.kind === "fork" && thin(s.id) && joinOf(spec, s.id)?.id === stepId)?.id;
 }
 
 /** Przeniesienie kroku do innego poola agenta bez zmiany kolejności (przejścia zostają). */
@@ -448,7 +481,7 @@ function moveGate(spec: ProcessSpec, gate: Step, slot: Slot): ProcessSpec | null
 export function moveStep(spec: ProcessSpec, stepId: string, slot: Slot): ProcessSpec | null {
   const step = spec.steps.find((s) => s.id === stepId);
   // początek i koniec pętli stoją w parze: przesuwa się kroki w jej środku, a pętlę usuwa i wstawia na nowo
-  if (!step || isLoopKind(step.kind) || sameSpot(spec, stepId, slot) || !fits(step.kind, slot)) return null;
+  if (!step || isLoopKind(step.kind) || step.kind === "fork" || step.kind === "join" || sameSpot(spec, stepId, slot) || !fits(step.kind, slot)) return null;
   if (step.kind === "gate") return moveGate(spec, step, slot);
   const detached = detachStep(spec, stepId);
   if (slot.edge && !detached.edges.some((e) => e.id === slot.edge)) return null;
@@ -459,7 +492,7 @@ export function moveStep(spec: ProcessSpec, stepId: string, slot: Slot): Process
 export function removeStep(spec: ProcessSpec, stepId: string): ProcessSpec {
   const own = spec.steps.find((s) => s.id === stepId);
   // usunięcie pętli w formularzu kroku: znika para, środek zostaje podłączony
-  if (own && isLoopKind(own.kind)) return detachStep(spec, stepId);
+  if (own && (isLoopKind(own.kind) || thinPair(spec, stepId))) return detachStep(spec, stepId);
   const out = nextOf(spec, stepId);
   const steps = spec.steps.filter((s) => s.id !== stepId);
   return tidySystemPool({
@@ -519,13 +552,13 @@ export function connectSteps(spec: ProcessSpec, sourceId: string, targetId: stri
     if (has("error")) return null;
     return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "error")), "error") };
   }
-  const rework = mode === "rework" || (source.kind !== "gate" && REWORK_SOURCES.includes(source.kind) && reaches(spec, targetId, sourceId));
+  const rework = mode === "rework" || (!branches(source.kind) && REWORK_SOURCES.includes(source.kind) && reaches(spec, targetId, sourceId));
   if (rework) {
     if (!REWORK_SOURCES.includes(source.kind) || has("rework")) return null;
     return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "rework")), "rework") };
   }
   if (has("next")) return null;
-  if (source.kind === "gate") return { ...spec, edges: add(spec.edges, "next") };
+  if (branches(source.kind)) return { ...spec, edges: add(spec.edges, "next") };
   return { ...spec, edges: add(spec.edges.filter((e) => !(e.source === sourceId && e.kind === "next")), "next") };
 }
 
@@ -534,6 +567,6 @@ export const removeEdge = (spec: ProcessSpec, edgeId: string): ProcessSpec => ({
 
 /** Domyślne miejsce nowego kroku: ostatni dodany krok, z którego nie wychodzi jeszcze droga dalej. */
 export function suggestAfter(spec: ProcessSpec): string | null {
-  const open = spec.steps.filter((s) => s.kind !== "end" && s.kind !== "gate" && nextOf(spec, s.id).length === 0);
+  const open = spec.steps.filter((s) => s.kind !== "end" && !branches(s.kind) && nextOf(spec, s.id).length === 0);
   return open.at(-1)?.id ?? null;
 }

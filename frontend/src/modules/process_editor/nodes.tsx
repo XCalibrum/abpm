@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -24,6 +24,8 @@ export const KIND_ICONS: Record<StepKind, LucideIcon> = {
   publish: Megaphone,
   loop: Repeat,
   loop_end: RotateCcw,
+  fork: Split,
+  join: Merge,
   end: Flag,
 };
 /** Kolor rodzaju bloczka (tokeny `--kind-*` w `index.css`, ≥ 4.5:1 w obu motywach): pasek i ikona, rodzaj widać bez czytania. */
@@ -40,6 +42,8 @@ const KIND_TONE: Record<StepKind, "agent" | "form" | "object" | "publish" | "sub
   publish: "publish",
   loop: "gate",
   loop_end: "gate",
+  fork: "gate",
+  join: "gate",
   end: "end",
 };
 // pełne nazwy klas, żeby Tailwind je znalazł
@@ -66,6 +70,8 @@ export interface CanvasApi {
   openStep: (id: string) => void;
   /** usunięcie kroku prosto z kanwy (z możliwością cofnięcia) */
   removeStep: (id: string) => void;
+  /** przełącznik trybu nad „Połącz” */
+  setJoinMode: (id: string, mode: "all" | "first") => void;
   /** bloczek startowy — co uruchamia proces */
   openStart: () => void;
   openPool: (id: string) => void;
@@ -329,6 +335,21 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
           </span>
         )}
       </button>
+      {step.kind === "join" && (
+        // dynamiczny element przed „Połącz”: kiedy proces idzie dalej (to widok pola kroku, nie osobny krok)
+        <div role="radiogroup" aria-label={t("process.join.mode")} data-testid="join-mode" style={{ pointerEvents: "auto" }} className="nopan absolute -top-3 left-3 flex items-center gap-0.5 rounded-full border border-field bg-surface p-0.5 shadow-sm">
+          {(["all", "first"] as const).map((mode) => {
+            const on = (step.join_mode ?? "all") === mode;
+            const ModeIcon = mode === "all" ? CheckCheck : Zap;
+            return (
+              <button key={mode} type="button" role="radio" aria-checked={on} aria-label={t(`process.join.${mode}`)} title={t(`process.join.${mode}`)} disabled={canvas.readOnly} onClick={() => canvas.setJoinMode(step.id, mode)} className={cn("flex h-5 items-center gap-1 rounded-full px-1.5 text-[10px] leading-none", on ? "bg-accent/15 text-accent" : "text-muted hover:text-text")}>
+                <ModeIcon size={11} aria-hidden />
+                {on && t(`process.join.${mode}_short`)}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {!canvas.readOnly && <button
         type="button"
         aria-label={t("process.step.remove", { name: step.title })}

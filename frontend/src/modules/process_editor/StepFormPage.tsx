@@ -8,6 +8,8 @@ import { AdvancedOnly } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
 import { BRANCH_COLORS, HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
+import { externalEffects, forkBody } from "./forks";
+import { ForkFields, JoinFields, type ForkDraft } from "./ForkFields";
 import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
 import { ServiceCallFields, applyServiceDraft, serviceDraftOf } from "./ServiceCallFields";
@@ -204,6 +206,8 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
   );
   const [byData, setByData] = useState(() => nextOf(spec, existing.id).some((e) => e.when));
   const [loopDraft, setLoopDraft] = useState<LoopDraft>(() => ({ mode: existing.loop_mode ?? "list", items: existing.loop_items ?? "", count: String(existing.loop_count ?? 3), countFrom: existing.loop_count_from ?? "", max: String(existing.loop_max ?? 100) }));
+  const [forkDraft, setForkDraft] = useState<ForkDraft>(() => ({ names: existing.branch_names ?? [], transaction: !!existing.transaction, timeout: String(existing.lock_timeout_seconds ?? 300) }));
+  const [joinMode, setJoinMode] = useState(existing.join_mode ?? "all");
   const loopStart = kind === "loop_end" ? spec.steps.find((s) => s.id === existing.loop_of) : undefined;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -213,10 +217,12 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     const edited: Step = {
       ...existing,
       title: title.trim() || t(`process.kind.${kind}`),
-      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "loop" || kind === "loop_end" ? "" : instructions,
+      instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
+      ...(kind === "fork" ? { branch_names: forkDraft.names.map((n) => n.trim()), transaction: forkDraft.transaction, lock_timeout_seconds: Math.min(86400, Math.max(1, Math.floor(Number(forkDraft.timeout) || 300))) } : {}),
+      ...(kind === "join" ? { join_mode: joinMode } : {}),
       ...(kind === "wait" ? { wait_minutes: Math.max(1, Number(minutes) || 5) } : {}),
       ...(kind === "loop" ? { loop_mode: loopDraft.mode, loop_items: loopDraft.mode === "list" ? loopDraft.items : "", loop_count: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.count) || 1))), loop_count_from: loopDraft.mode === "count" ? loopDraft.countFrom : "", loop_max: Math.min(1000, Math.max(1, Math.floor(Number(loopDraft.max) || 100))) } : {}),
       ...(kind === "subprocess" ? { process_id: sub.processId || null, timeout_minutes: Number(sub.minutes) >= 1 ? Math.floor(Number(sub.minutes)) : null, param_prompt: sub.prompt.trim(), param_map: Object.fromEntries(Object.entries(sub.map).filter(([, v]) => v.trim() && v !== "ask:")) } : {}),
@@ -263,6 +269,8 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}
       {kind === "service_call" && <ServiceCallFields draft={serviceDraft} setDraft={setServiceDraft} />}
+      {kind === "fork" && <ForkFields targets={nextOf(spec, existing.id).map((e) => spec.steps.find((s) => s.id === e.target)?.title ?? e.target)} draft={forkDraft} setDraft={setForkDraft} effects={externalEffects(spec, existing.id).map((s) => s.title)} agents={forkBody(spec, existing.id).filter((s) => s.kind === "task").length} />}
+      {kind === "join" && <JoinFields mode={joinMode} setMode={setJoinMode} />}
       {kind === "loop" && <LoopFields draft={loopDraft} setDraft={setLoopDraft} />}
       {kind === "loop_end" && <LoopEndInfo loopTitle={loopStart?.title ?? ""} />}
       {kind === "wait" && <WaitFields minutes={minutes} setMinutes={setMinutes} retries={hasRework} rounds={maxRounds} setRounds={setMaxRounds} />}

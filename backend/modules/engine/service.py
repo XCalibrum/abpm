@@ -62,6 +62,12 @@ from modules.engine import links, protocol, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.parallel import Parallel
+from modules.engine.rewind import (
+    Rewind,
+    check_stop_at,
+    next_reused,
+    remember_saved,
+)
 from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access
@@ -503,7 +509,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel):
+class Engine(Parallel, Rewind):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -540,8 +546,10 @@ class Engine(Parallel):
         waive: frozenset[str] = frozenset(),
         records: list[tuple[str, str]] | None = None,
         files: list[dict[str, Any]] | None = None,
+        stop_at: str | None = None,
     ) -> ProcessRun:
-        """``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
+        """``stop_at``: krok, przed którym przebieg się zatrzyma (status ``paused``).
+        ``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
         ``files``: opisy plików z magazynu (A25), które agent dostanie w ``attachments/`` swojego katalogu roboczego.
         ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu)."""
         if records:
@@ -550,6 +558,8 @@ class Engine(Parallel):
         run = await self._create(
             s, actor, process_id, input_text, summary, values=values, source=source, waive=waive
         )
+        if stop := check_stop_at(ProcessSpec.model_validate(run.spec), stop_at):
+            run.state = {**run.state, "stop_at": stop}
         for object_id, record_id in records or []:
             await links.link(s, run.id, object_id, record_id, "attached")
         if files:
@@ -1020,6 +1030,7 @@ class Engine(Parallel):
                 StepRun.run_id == run.id,
                 StepRun.step_id == run.current_step,
                 StepRun.agent_run_id.is_not(None),
+                StepRun.voided.is_(False),
             )
             .order_by(StepRun.seq.desc())
             .limit(1)
@@ -1048,16 +1059,33 @@ class Engine(Parallel):
         note: str = "",
         via: str = "",
         respec: tuple[ProcessSpec, int] | None = None,
+        from_step: str | None = None,
+        stop_at: str | None = None,
     ) -> ProcessRun:
         """Wznawia przerwany albo nieudany przebieg od bieżącego kroku (agent dostaje swoją sesję, jeśli istnieje).
 
         ``fixes`` — poprawione dane wejściowe (ścieżka źródła ``input:`` → wartość): zastępują parametry i dane
         zdarzenia, więc wcześniejsze kroki nie są powtarzane, a krok z błędem dostaje dobre wartości. ``note`` —
-        wskazówka dla agenta kroku. ``via`` — kto wznawia (``repair`` = asystent napraw, z limitem wznowień)."""
+        wskazówka dla agenta kroku. ``via`` — kto wznawia (``repair`` = asystent napraw, z limitem wznowień).
+        ``from_step``: wznów od wybranego kroku (także po sukcesie i z punktu zatrzymania), ``stop_at``: zatrzymaj
+        przed tym krokiem."""
         run = await self.get(s, run_id)
         spec = ProcessSpec.model_validate(run.spec)
-        if run.status not in ("failed", "cancelled") or spec.step(run.current_step or "") is None:
+        if run.status == "paused" and from_step is None:
+            return await self.continue_run(s, actor, run_id, stop_at)
+        allowed: tuple[str, ...] = ("failed", "cancelled")
+        if from_step is not None:
+            allowed = (*allowed, "succeeded", "paused")
+        current = spec.step(run.current_step or "")
+        if (
+            run.status not in allowed
+            or (from_step is None and current is None)
+            or (run.state or {}).get("voided")
+        ):
             raise Conflict("engine.not_resumable", "Tego przebiegu nie da się wznowić.")
+        # nieudane rozgałęzienie rusza od nowa z nowymi gałęziami
+        if from_step is None and current is not None and current.kind == "fork":
+            from_step = current.id
         if (
             respec is not None
         ):  # przebieg jedzie dalej na nowej, poprawionej definicji (ten sam krok musi istnieć)
@@ -1076,6 +1104,15 @@ class Engine(Parallel):
                     "Ten przebieg był już wznawiany wiele razy po błędach. Sprawdź proces w edytorze.",
                 )
             st["repair_resumes"] = int(st.get("repair_resumes", 0)) + 1
+        stop = check_stop_at(spec, stop_at)
+        st.pop("stop_at", None)
+        if stop:
+            st["stop_at"] = stop
+        previous = run.current_step
+        if from_step is not None:
+            await self._rewind(s, run, spec, st, from_step)
+            run.current_step = from_step
+            st["pending"], st["error"] = None, None
         if fixes:
             merged = dict(st.get("fixes") or {})
             merged.update({str(k): v for k, v in fixes.items()})
@@ -1087,9 +1124,14 @@ class Engine(Parallel):
             hint = f"{hint}\nPoprawione dane wejściowe:\n{lines}".strip()
         if hint and step is not None:
             st.setdefault("notes", {})[step.id] = hint[:4000]
-        st["resume"] = await self._resume_info(s, run)
+        # agent kontynuuje swoją sesję tylko wtedy, gdy wznawiamy krok, na którym przebieg stanął
+        if from_step is None or (from_step == previous and run.status != "succeeded"):
+            st["resume"] = await self._resume_info(s, run)
+        else:
+            st.pop("resume", None)
         st["repair"] = None
         run.state, run.status, run.error, run.finished_at = st, "running", None, None
+        restart = await self._reopen_parent(s, run) if run.parent_run_id else []
         audit.record(
             s,
             action="process.resume",
@@ -1102,9 +1144,13 @@ class Engine(Parallel):
                 "step": run.current_step,
                 "via": via or "manual",
                 "fixes": sorted((fixes or {}).keys()),
+                "from_step": from_step,
+                "stop_at": stop,
             },
         )
         await s.commit()
+        for sibling in restart:
+            self.spawn(sibling)
         self.spawn(run.id)
         return run
 
@@ -1248,6 +1294,13 @@ class Engine(Parallel):
                 await s.commit()
                 return False
             kind = step.kind
+            state = run.state or {}
+            # koniec gałęzi na „Połącz” nie jest zatrzymaniem (robi to przebieg nadrzędny)
+            own_end = run.parent_run_id is not None and state.get("join") == step.id
+            if state.get("stop_at") == step.id and not state.get("pending") and not own_end:
+                run.status, run.wake_at = "paused", None
+                await s.commit()
+                return False
         if kind == "fork":
             return await self._at_fork(run_id, step)
         if kind == "join":
@@ -1628,6 +1681,7 @@ class Engine(Parallel):
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             rec = await self._record(s, run, step)
+            st["at_seq"] = rec.seq
             try:
                 if step.object_id is None:
                     raise DomainError("engine.object", "Krok nie ma wybranego obiektu.")
@@ -1910,10 +1964,7 @@ class Engine(Parallel):
                         run_id=run.id,
                     )
                 else:
-                    saved = await objects.records.create_record(
-                        s, obj, data, created_by=by, run_id=run.id
-                    )
-                    new = True
+                    saved, new = await self._create_or_reuse(s, run, st, step, obj, data)
             except DomainError as exc:
                 where = f" (wiersz {n})" if step.record_rows else ""
                 detail = "; ".join(i.message for i in exc.issues[:5]) or exc.message
@@ -1951,6 +2002,32 @@ class Engine(Parallel):
             f"(nowych {created}, zaktualizowanych {updated}, pominiętych {skipped}). "
             f"Dopasowanie: {_match_summary(matches)}."
         )
+
+    async def _create_or_reuse(
+        self,
+        s: AsyncSession,
+        run: ProcessRun,
+        st: dict[str, Any],
+        step: Step,
+        obj: Any,
+        data: dict[str, Any],
+    ) -> tuple[Any, bool]:
+        """Nowy rekord, a przy powtórzeniu kroku po wznowieniu aktualizacja utworzonego wcześniej."""
+        by = f"run:{run.id}"
+        seq = int(st.get("at_seq") or 0)
+        if record_id := next_reused(st, step.id):
+            try:
+                saved = await objects.records.update_record(
+                    s, obj, record_id, data, actor_id=by, run_id=run.id
+                )
+            except NotFound:
+                pass  # rekord już usunięty (np. cofnięty)
+            else:
+                remember_saved(st, step.id, seq, saved.id)
+                return saved, False
+        saved = await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
+        remember_saved(st, step.id, seq, saved.id)
+        return saved, True
 
     async def _match_save(
         self,
@@ -2000,8 +2077,8 @@ class Engine(Parallel):
             raise DomainError("engine.object", "Żadna reguła nie znalazła rekordu.")
         if step.record_match_fallback == "skip":
             return "skipped", None, 0, None
-        saved = await objects.records.create_record(s, obj, data, created_by=by, run_id=run.id)
-        return "created", None, 0, saved
+        saved, new = await self._create_or_reuse(s, run, st, step, obj, data)
+        return "created" if new else "updated", None, 0, saved
 
     async def _read_records(
         self, s: AsyncSession, run: ProcessRun, st: dict[str, Any], step: Step, obj: Any
@@ -3413,6 +3490,7 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
                 "status": rec.status,
                 "output": rec.output,
                 "note": rec.note,
+                "voided": rec.voided,
                 "agent_run_id": rec.agent_run_id,
                 "metrics": agent_metrics.get(rec.agent_run_id or "")
                 or {

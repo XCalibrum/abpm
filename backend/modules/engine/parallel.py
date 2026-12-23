@@ -262,6 +262,10 @@ class Parallel:
                 notes.insert(0, f"Pierwsza dotarła gałąź „{winner.branch_name}”.")
             join = spec.step(join_id)
             assert join is not None
+            if st.get("stop_at") == join_id:  # punkt zatrzymania przed „Połącz”
+                run.status, run.wake_at = "paused", None
+                await s.commit()
+                return False
             fork_rec = await s.get(StepRun, pending["record"])
             if fork_rec is not None:
                 self._end_rec(fork_rec, "done")

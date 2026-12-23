@@ -7,7 +7,7 @@
   "provides": [
     "`Engine` (`container.engine`): `start`, `cancel`, `get`, `wait`, `spawn`, `tick`, `loop`, `recover`, `on_task_done` (nasłuchiwacz A16), `shutdown`",
     "encje `ProcessRun` (Owned, z migawką definicji), `StepRun`; `detail`, `list_runs`, `to_dict`",
-    "API: POST /api/process-runs (process.run), GET /api/process-runs (?process_id), GET /api/process-runs/by-record (strony, ?process_id), GET /api/process-runs/by-record/summary, GET /api/process-runs/by-record/{id}/snapshot, GET /api/process-runs/{id}, POST /api/process-runs/{id}/cancel, POST /api/process-runs/{id}/resume"
+    "API: POST /api/process-runs (process.run), GET /api/process-runs (?process_id), GET /api/process-runs/by-record (strony, ?process_id), GET /api/process-runs/by-record/summary, GET /api/process-runs/by-record/{id}/snapshot, GET /api/process-runs/{id}, POST /api/process-runs/{id}/cancel, POST /api/process-runs/{id}/resume (from_step, stop_at), POST /api/process-runs/{id}/continue"
   ],
   "requires": ["A03", "A04", "A05", "A07", "A08", "A09", "A10", "A14", "A16", "A17", "A20", "A22", "A25", "core (db, errors)"],
   "api_requires": ["A03 (deps: current_user, require)"],

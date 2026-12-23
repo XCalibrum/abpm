@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Rozgałęzienie po restarcie serwera: porzucone gałęzie wznawiają się, a przebieg nadrzędny dociera do końca."""
 
-# ruff: noqa: F811  (fixture agent_reply importowany z test_engine)
+# ruff: noqa: F401, F811  (fixture agent_reply importowany z test_engine)
 
 from __future__ import annotations
 

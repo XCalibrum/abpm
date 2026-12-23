@@ -205,6 +205,7 @@ STATUS_TEXT = {
     "running": "trwa",
     "waiting_human": "czeka na człowieka",
     "waiting_time": "czeka na termin",
+    "paused": "zatrzymany",
     "succeeded": "zakończony powodzeniem",
     "failed": "zakończony błędem",
     "cancelled": "anulowany",

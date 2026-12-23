@@ -13,7 +13,7 @@ from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import Owned, new_id
 
 #: przebieg „w toku” = ktoś nad nim pracuje (silnik, agent, człowiek albo zegar)
-OPEN_STATUSES = ("running", "waiting_human", "waiting_time")
+OPEN_STATUSES = ("running", "waiting_human", "waiting_time", "paused")
 
 
 class ProcessRun(Owned, Base):
@@ -32,7 +32,7 @@ class ProcessRun(Owned, Base):
     branch_name: Mapped[str | None] = mapped_column(String(160))
     #: ``ProcessSpec`` z chwili startu — przebieg nie zmienia się razem z edytorem
     spec: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    #: running | waiting_human | waiting_time | succeeded | failed | cancelled
+    #: running | waiting_human | waiting_time | paused | succeeded | failed | cancelled
     status: Mapped[str] = mapped_column(String(16), default="running", nullable=False)
     current_step: Mapped[str | None] = mapped_column(String(40))
     #: dane wejściowe od człowieka (np. z rozmowy w czacie)

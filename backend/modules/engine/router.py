@@ -41,6 +41,8 @@ class StartIn(BaseModel):
     source: Literal["manual", "chat"] = "manual"
     #: rekordy obiektów dołączone do danych wejściowych (treść rekordu trafia do agentów)
     records: list[RecordRef] = Field(default_factory=list, max_length=20)
+    #: krok, przed którym przebieg ma się zatrzymać
+    stop_at: str | None = Field(default=None, max_length=40)
 
 
 #: najwięcej rekordów w jednym uruchomieniu zbiorczym (ten sam limit ma UI)
@@ -239,6 +241,7 @@ async def start_run(
         body.values,
         {"kind": body.source, "label": ""},
         records=[(r.object_id, r.record_id) for r in body.records],
+        stop_at=body.stop_at,
     )
     return await service.detail(s, run)
 
@@ -376,6 +379,9 @@ class ResumeIn(BaseModel):
     #: poprawione dane wejściowe (ścieżka źródła ``input:`` → wartość), zastępują parametry i zdarzenie
     fixes: dict[str, Any] = Field(default_factory=dict, max_length=50)
     note: str = Field(default="", max_length=2000)
+    #: wznów od wybranego kroku i zatrzymaj przed wskazanym
+    from_step: str | None = Field(default=None, max_length=40)
+    stop_at: str | None = Field(default=None, max_length=40)
 
 
 @router.post("/{run_id}/resume")
@@ -389,7 +395,33 @@ async def resume_run(
     """Wznawia przerwany albo nieudany przebieg od bieżącego kroku (opcjonalnie z poprawionymi danymi)."""
     body = body or ResumeIn()
     await _run(s, c, p, run_id, edit=True)
-    run = await c.engine.resume_run(s, p, run_id, fixes=body.fixes, note=body.note)
+    run = await c.engine.resume_run(
+        s,
+        p,
+        run_id,
+        fixes=body.fixes,
+        note=body.note,
+        from_step=body.from_step,
+        stop_at=body.stop_at,
+    )
+    return await service.detail(s, run)
+
+
+class ContinueIn(BaseModel):
+    stop_at: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/{run_id}/continue")
+async def continue_run(
+    run_id: str,
+    body: ContinueIn | None = None,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """Dalej z punktu zatrzymania (opcjonalnie z nowym krokiem zatrzymania)."""
+    await _run(s, c, p, run_id, edit=True)
+    run = await c.engine.continue_run(s, p, run_id, (body or ContinueIn()).stop_at)
     return await service.detail(s, run)
 
 

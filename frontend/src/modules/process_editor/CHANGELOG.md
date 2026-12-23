@@ -2,6 +2,7 @@
 
 ## Niewydane
 - Bramka równoległa: bloczki „Rozdziel” i „Połącz” (dodanie „Rozdziel” od razu daje parę, krok pod nim to nowa gałąź), przełącznik nad „Połącz” (wszystkie gałęzie albo pierwsza), nazwy gałęzi, transakcja z limitem czekania i ostrzeżeniem o efektach, których nie da się cofnąć.
+- Bloczek startowy: parametry w zakładkach „Dane” (stałe wartości, bez wymagania) i „Pola”.
 - Krok „Koniec pętli” tylko zamyka pętlę, bez opcji „Licz zgodne przejścia”.
 - Podwidok „Dostępny w aplikacjach” (`/processes/:id/channels`, ikona w nagłówku edytora): pulpit, poczta, Salesforce, parametr na tekst, mapowanie poczty, wynik od razu.
 - Podwidok „Dostępny w aplikacjach” respektuje globalne przełączniki integracji (Ustawienia, Integracje): wyłączony kanał nie jest wybierany, ikona w nagłówku znika, gdy wyłączone są wszystkie trzy.

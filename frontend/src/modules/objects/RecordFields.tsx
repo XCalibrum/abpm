@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { FormFill, formOf, type Form, type FormField, type Values } from "@/modules/forms";
 import { api } from "@/shared/api";
-import { FileFieldInput } from "./FileField";
 import { layoutOf, type ObjectSection } from "./layout";
+import { FileFieldInput } from "@/modules/forms";
 import { asFileRef, type ObjectField, type ObjectOption } from "./ObjectsPage";
 
 /** Definicja obiektu jako formularz: rekord edytuje się tymi samymi kontrolkami co zadania manualne. */

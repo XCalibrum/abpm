@@ -4,7 +4,14 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import type { FileRef } from "./ObjectsPage";
+
+/** Wartość pola „Plik”: opis pliku z magazynu (bajty pod `/api/files/{id}`). */
+export interface FileRef {
+  id: string;
+  name: string;
+  content_type: string;
+  size: number;
+}
 
 /** typy pokazywane jako obraz (zgodnie z backendem: SVG tylko do pobrania) */
 const PREVIEW = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif"];

@@ -197,6 +197,12 @@
       "date": "2026-12-23",
       "pl": "Rozgałęzienie równoległe w definicji procesu (kroki Rozdziel i Połącz), styl rysowany ołówkiem, proces bez agentów, uprawnienia ułożone według menu.",
       "en": "Parallel branches in process definitions (Fork and Join steps), pencil drawing style, processes without agents, permissions arranged by menu."
+    },
+    {
+      "commits": 400,
+      "date": "2026-12-23",
+      "pl": "Start procesu otwiera od razu czat, formularz albo wybór rekordu. Nowe pole Plik przy starcie i zakładka Dane w bloczku Start.",
+      "en": "Starting a process opens the chat, the form or the record picker right away. New File field at start and a Data tab in the Start block."
     }
   ]
 }

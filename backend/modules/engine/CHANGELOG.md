@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## Niewydane
+- Start procesu: stałe z `trigger.params` to wartości domyślne przy starcie (przy `event` dokłada je zdarzenie), parametr „Plik” (sprawdzenie prawa do pliku, plik w `attachments/` agenta), `files` w `POST /api/process-runs`.
+
 ## 0.50.0 — 2026-12-23
 - Rozgałęzienie równoległe (kroki `fork` i `join`): każda gałąź to przebieg potomny (`parent_run_id`, `branch_of`, `branch_name`), przebieg nadrzędny czeka na kroku „Rozdziel”. Tryb `all` (błąd gałęzi anuluje pozostałe i kończy krok błędem) i `first` (pierwsza udana, reszta anulowana). Ustawienie `processes.max_parallel_branches` (domyślnie 5). Lista przebiegów pokazuje tylko przebiegi główne. Migracja 0104.
 - Transakcja na rozgałęzieniu (`fork.transaction`): blokady rekordów do „Połącz”, czekanie bez zajmowania wątku, limit czasu i wykrywanie zakleszczeń na ścieżkę błędu, dziennik cofania i rollback (także przy anulowaniu i po restarcie). Migracja 0105.

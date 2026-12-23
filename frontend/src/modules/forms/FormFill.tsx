@@ -8,6 +8,7 @@ import { useLocalizedForm } from "./formTranslations";
 import { useObjectForm } from "./objectFormModel";
 import { PrincipalInput } from "./PrincipalInput";
 import { RecordChoice } from "./RecordPicker";
+import { FileFieldInput, type FileRef } from "./FileField";
 import { ResultValue } from "./ResultValue";
 import { TableView } from "./TableView";
 import { allFields, isInput, optionLabel, resolveOptions, RESULT_TYPES, type TableValue, GRID_CLASS, alignClass, selfAlignClass, type Form, type FormField, type Values } from "./formModel";
@@ -79,6 +80,13 @@ function FieldInput({ field, value, onChange, error }: { field: FormField; value
   const label = field.label;
   const help = field.help ? <p className="text-xs text-muted">{field.help}</p> : null;
   switch (field.type) {
+    case "file":
+      return (
+        <div>
+          <FileFieldInput label={label} required={field.required} value={value && typeof value === "object" ? (value as FileRef) : null} error={error} onChange={(v) => onChange(v ?? "")} />
+          {help}
+        </div>
+      );
     case "record":
       return <RecordInput field={field} value={value} onChange={onChange} error={error} />;
     case "user":

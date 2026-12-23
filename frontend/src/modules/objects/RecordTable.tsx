@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "@/shared/i18n";
-import { FileValue } from "./FileField";
+import { FileValue } from "@/modules/forms";
 import { asFileRef, displayValue, type ObjectField } from "./ObjectsPage";
 import { RunForRecord } from "./RunForRecord";
 

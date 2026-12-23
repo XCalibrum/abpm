@@ -60,7 +60,7 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
     <Tile
       dnd={dnd}
       audit={p}
-      to={readOnly ? `/runs/new?process=${p.id}` : `/processes/${p.id}`}
+      to={readOnly && p.trigger_kind !== "event" ? `/runs/new?process=${p.id}` : `/processes/${p.id}`}
       mark={<PoolStack processId={p.id} pools={p.pools} />}
       markTop
       title={shownName}
@@ -80,9 +80,11 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
           extra={
             <>
               {!readOnly && <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />}
-              <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
-                <Play size={14} aria-hidden />
-              </Button>
+              {p.trigger_kind !== "event" && (
+                <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
+                  <Play size={14} aria-hidden />
+                </Button>
+              )}
               {!readOnly && (
                 <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={label} disabled={duplicating} onClick={() => void onDuplicate(p.id)}>
                   <Copy size={14} aria-hidden />

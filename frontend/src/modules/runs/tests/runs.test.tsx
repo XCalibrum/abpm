@@ -206,11 +206,12 @@ describe("Przebiegi", () => {
       "GET /process-runs/r9": () => ({ json: { ...BASE, id: "r9" } }),
     });
     renderApp(<App />, { route: "/runs/new?conversation=c1" });
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Proces" }));
     await user.click(await screen.findByRole("radio", { name: /Gotowy/ }));
     expect(screen.queryByRole("radio", { name: /Niegotowy/ })).toBeNull();
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Dane wejściowe" })).toHaveTextContent("Ja: Zrób raportAgent: Gotowe"));
+    expect(screen.queryByRole("textbox", { name: "Dane wejściowe" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Uruchom" }));
-    await waitFor(() => expect(started).toEqual({ process_id: "p1", source: "chat", summary: "", values: {}, input: "**Ja:** Zrób raport\n\n**Agent:** Gotowe" }));
+    await waitFor(() => expect(started).toEqual({ process_id: "p1", source: "chat", values: {}, input: "**Ja:** Zrób raport\n\n**Agent:** Gotowe" }));
     expect(await screen.findByRole("heading", { name: "Wytwarzanie" })).toBeInTheDocument();
   });
 
@@ -354,7 +355,7 @@ describe("Przebiegi", () => {
     const proc = { id: "p1", name: "Z parametrami", description: "", ready: true, pools: [], step_count: 1, issue_count: 0, version: 1, updated_at: "" };
     const detail = {
       ...proc,
-      spec: { inputs: { sections: [{ title: "", fields: [{ key: "klient", label: "Klient", type: "text", required: false, help: "", options: [] }] }] }, trigger: { kind: "event", event: "", schedule: "", params: { klient: { event: "x" } } } },
+      spec: { inputs: { sections: [{ title: "", fields: [{ key: "klient", label: "Klient", type: "text", required: false, help: "", options: [] }] }] }, trigger: { kind: "form", event: "", schedule: "", params: { klient: { event: "x" } } } },
     };
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
@@ -386,10 +387,27 @@ describe("Przebiegi", () => {
     await waitFor(() => expect(body.process_id).toBe("pa"));
   });
 
+  it("start „Z rozmowy” otwiera czat z agentem procesu, a przycisk uruchamia proces", async () => {
+    const user = userEvent.setup();
+    let started: unknown;
+    const detail = { id: "p1", name: "Z czatu", description: "", ready: true, published_version: 1, step_count: 1, issue_count: 0, version: 1, updated_at: "", pools: [{ id: "a", name: "A", agent_id: "a1", missing: false }], spec: { start: "s1", steps: [{ id: "s1", pool: "a", kind: "task", title: "Praca" }], edges: [] } };
+    api({
+      "GET /processes/p1": () => ({ json: detail }),
+      "POST /process-runs": (body) => ((started = body), { status: 201, json: { ...BASE, id: "r9" } }),
+      "GET /process-runs/r9": () => ({ json: { ...BASE, id: "r9" } }),
+    });
+    renderApp(<App />, { route: "/runs/new?process=p1" });
+    await user.type(await screen.findByRole("textbox", { name: "Wiadomość do agenta" }), "Pilne");
+    await user.click(await screen.findByRole("button", { name: "Uruchom: Z czatu" }));
+    await waitFor(() => expect(started).toEqual({ process_id: "p1", source: "chat", values: {}, input: "Pilne" }));
+  });
+
   it("bez wskazanego procesu pokazuje listę do wyboru", async () => {
     const mk = (id: string, name: string) => ({ id, name, description: "", ready: true, pools: [], step_count: 1, issue_count: 0, version: 1, updated_at: "" });
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /processes": () => ({ json: { items: [mk("pa", "Proces A"), mk("pb", "Proces B")] } }) });
+    const user = userEvent.setup();
     renderApp(<App />, { route: "/runs/new" });
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Proces" }));
     expect(await screen.findByText("Proces A")).toBeInTheDocument();
     expect(screen.getByText("Proces B")).toBeInTheDocument();
   });

@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, NotFound
 from app.deps import db_session, get_container
 from app.wiring import Container
-from modules import objects, processes
+from modules import files, objects, processes
 from modules.engine import links, protocol, samples, service, visibility
 from modules.engine.models import ProcessRun
 from modules.forms import FieldType, Form, FormField
@@ -41,6 +41,8 @@ class StartIn(BaseModel):
     source: Literal["manual", "chat"] = "manual"
     #: rekordy obiektów dołączone do danych wejściowych (treść rekordu trafia do agentów)
     records: list[RecordRef] = Field(default_factory=list, max_length=20)
+    #: id plików z magazynu (np. załączniki rozmowy), które agenci dostaną w ``attachments/``
+    files: list[str] = Field(default_factory=list, max_length=20)
     #: krok, przed którym przebieg ma się zatrzymać
     stop_at: str | None = Field(default=None, max_length=40)
 
@@ -232,6 +234,12 @@ async def start_run(
     if body.records:
         # treść rekordu widzi tylko ten, kto widzi dane obiektów
         p.require(Permission.RECORD_VIEW)
+    attached: list[dict[str, Any]] = []
+    for file_id in dict.fromkeys(body.files):
+        stored = await files.get(s, file_id)
+        if not await files.can_read(s, p, stored):
+            raise NotFound("plik", file_id)
+        attached.append(files.ref(stored))
     run = await c.engine.start(
         s,
         p,
@@ -242,6 +250,7 @@ async def start_run(
         {"kind": body.source, "label": ""},
         records=[(r.object_id, r.record_id) for r in body.records],
         stop_at=body.stop_at,
+        files=attached,
     )
     return await service.detail(s, run)
 

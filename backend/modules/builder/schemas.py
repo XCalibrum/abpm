@@ -421,6 +421,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "parametry według schematu inputs i opisów) albo param_map {klucz_parametru: źródło} (źródła jak w record_map: "
         "input:, step:, field:, data:, const:, a ask:<opis> oddaje ten parametr AI). Wymagane parametry muszą mieć "
         "źródło albo musi być param_prompt.",
+        "plik_na_wejsciu": "Osoba uruchamiająca dołącza plik: w inputs pole {label, type: file, required}. "
+        "Plik trafia do katalogu attachments/ agentów, więc agent potrzebuje skilla z grupą „Odczyt plików”.",
+        "stale_dane_startu": "Stałe wartości z trigger.params są wartościami domyślnymi przy starcie manual, form i object (przy event "
+        "dokłada je samo zdarzenie): "
+        "formularz startu pokazuje je wypełnione, a start bez podanej wartości bierze stałą. Parametr może więc "
+        "zostać wymagany, nawet gdy wpisuje go tylko proces.",
         "rekord_na_wejsciu": "Proces uruchamiany dla rekordu: w inputs pole {label, type: record, object_id}. "
         "Wartość przy starcie to id rekordu, agenci dostają jego treść (poufne jako [POUFNE]), a przy rekordzie "
         "obiektu pojawia się wtedy ten proces pod przyciskiem „Uruchom proces”.",

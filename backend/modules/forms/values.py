@@ -49,6 +49,12 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
                 else None
             )
         return text, None
+    if f.type == "file":
+        # opis pliku albo samo id; pełny opis i prawo do pliku sprawdza ten, kto go przyjmuje
+        fid = raw.get("id") if isinstance(raw, dict) else raw
+        if not isinstance(fid, str) or not fid or len(fid) > 36:
+            return bad("wybierz plik")
+        return {**raw, "id": fid} if isinstance(raw, dict) else {"id": fid}, None
     if f.type == "record":
         if not isinstance(raw, str) or len(raw) > 36:
             return bad("wskaż rekord")
@@ -158,6 +164,8 @@ def _show(f: FormField, value: Any) -> str:
         return "tak" if value else "nie"
     if f.type in ("choice", "status"):
         return f.option_label(value)
+    if f.type == "file" and isinstance(value, dict):
+        return str(value.get("name") or value.get("id"))
     if f.type == "amount":
         return f"{value} {f.unit}".strip()
     if f.type in ("data", "json") or isinstance(value, dict):

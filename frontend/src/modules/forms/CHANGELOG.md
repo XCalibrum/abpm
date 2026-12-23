@@ -1,5 +1,8 @@
 # CHANGELOG — F08 forms
 
+## Niewydane
+- Pole „Plik” w parametrach procesu. Wybór obiektu i rekordu w oknie z szukaniem (rekordy stronami). `FileFieldInput` i `FileValue` przeniesione z `objects`.
+
 ## 0.31.0 — 2026-12-21
 - Parametry procesu typu „Użytkownik” (`user`) i „Grupa użytkowników” (`group`): w palecie tylko przy parametrach wejściowych, w `FormFill` wybór w oknie z szukaniem i stronami (`PrincipalInput`), wartość to identyfikator.
 

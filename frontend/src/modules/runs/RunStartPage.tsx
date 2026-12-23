@@ -1,32 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Database } from "lucide-react";
-import { Alert, Button, ChoiceList, FormPage, InputField, RichTextField } from "@/modules/design_system";
-import { FormFill, initialValues, RecordAttachDialog, RecordChips, type RecordRef, type Values } from "@/modules/forms";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, ChoiceField, FormPage, RichTextField } from "@/modules/design_system";
+import { FormFill, type RecordRef, type Values, RecordChips } from "@/modules/forms";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
+import { conversationFiles, transcript } from "@/modules/chat/processStart";
 import type { ProcessDetail, ProcessSummary } from "@/modules/process_editor/processApi";
+import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { RunDetail } from "./runsApi";
-
-/** Parametry wyzwalacza jako wartości formularza: obiekty (np. powiązanie ze zdarzeniem `{event}`) dają pole puste, nie „[object Object]”. */
-function scalarParams(params: Record<string, unknown> | undefined): Values {
-  const out: Values = {};
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v !== null && typeof v === "object" && !Array.isArray(v)) continue;
-    out[k] = v;
-  }
-  return out;
-}
-
-/** Rozmowa jako dane wejściowe procesu: pytania człowieka i odpowiedzi agenta po kolei. */
-export function transcript(conv: ConversationDetail, you: string, agent: string): string {
-  return conv.messages
-    .flatMap((m) => [`**${you}:** ${m.prompt}`, m.result_text ? `**${agent}:** ${m.result_text}` : ""])
-    .filter(Boolean)
-    .join("\n\n");
-}
+import { chatAgent, inputsForm, runPath, startValues } from "./startForm";
 
 /** Wiedza z zakończonego przebiegu (dane wejściowe, wyniki kroków, wynik końcowy) jako wejście kolejnego procesu. */
 export function knowledge(run: RunDetail, label: (k: "input" | "result" | "steps" | "error") => string): string {
@@ -40,82 +24,85 @@ export function knowledge(run: RunDetail, label: (k: "input" | "result" | "steps
 }
 
 /**
- * Uruchomienie procesu `/runs/new`: wybór procesu (gotowego) i dane wejściowe — wpisane albo z rozmowy w czacie
- * (`?conversation=`) albo z wiedzy zakończonego przebiegu (`?from_run=`, plus dodatkowy prompt); `?process=` wybiera proces z góry (przycisk „Uruchom” w edytorze).
+ * Uruchomienie procesu `/runs/new`: od razu to, co wynika ze startu procesu. „Z rozmowy” otwiera czat z agentem procesu
+ * (`?process=`), „Z formularza” i „Z obiektu” pokazują parametry (z rekordem i plikami). Z rozmowy (`?conversation=`,
+ * gdy brakuje parametrów `&form=1`) i z wiedzy przebiegu (`?from_run=`) dane wejściowe idą same, bez przepisywania.
  */
 export function RunStartPage() {
   const t = useT();
   const navigate = useNavigate();
+  const { can } = useCurrentUser();
   const [params] = useSearchParams();
+  // z czatu: niewysłany tekst i wybrane rekordy
+  const carried = (useLocation().state ?? {}) as { records?: RecordRef[]; input?: string };
   const conversation = params.get("conversation");
   const fromRun = params.get("from_run");
-  const [base, setBase] = useState<RunDetail | null>(null);
-  const [extra, setExtra] = useState("");
-  const [summary, setSummary] = useState("");
-  const [processes, setProcesses] = useState<ProcessSummary[] | null>(null);
-  const [processId, setProcessId] = useState<string | null>(params.get("process"));
+  const forceForm = params.get("form") === "1";
   // proces wskazany z góry (przycisk „Uruchom” przy procesie): uruchamiamy właśnie ten, bez listy innych
   const fixed = params.get("process");
-  const [chosen, setChosen] = useState<ProcessDetail | null>(null);
-  const [input, setInput] = useState("");
-  const [inputsForm, setInputsForm] = useState<ProcessDetail["spec"]["inputs"]>(undefined);
-  const [values, setValues] = useState<Values>({});
-  const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [records, setRecords] = useState<RecordRef[]>([]);
-  const [attaching, setAttaching] = useState(false);
   // rekord wybrany z góry (play przy rekordzie): parametr i id rekordu
   const inputKey = params.get("input_key");
   const record = params.get("record");
+  const [base, setBase] = useState<RunDetail | null>(null);
+  const [extra, setExtra] = useState("");
+  const [processes, setProcesses] = useState<ProcessSummary[] | null>(null);
+  const [processId, setProcessId] = useState<string | null>(fixed);
+  const [chosen, setChosen] = useState<ProcessDetail | null>(null);
+  const [talk, setTalk] = useState<ConversationDetail | null>(null);
+  const [description, setDescription] = useState("");
+  const [values, setValues] = useState<Values>({});
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [records, setRecords] = useState<RecordRef[]>(carried.records ?? []);
 
   useEffect(() => {
+    if (fixed) return;
     api<{ items: ProcessSummary[] }>("/processes").then(
-      (r) => setProcesses(r.items.filter((p) => p.ready && p.published_version !== null && p.trigger_kind !== "process")),
+      (r) => setProcesses(r.items.filter((p) => p.ready && p.published_version !== null && p.trigger_kind !== "process" && p.trigger_kind !== "event")),
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, []);
-  // proces z parametrami wejściowymi: formularz do wypełnienia przed startem
+  }, [fixed]);
   useEffect(() => {
-    setInputsForm(undefined);
+    setChosen(null);
     if (!processId) return;
     api<ProcessDetail>(`/processes/${processId}`).then(
       (p) => {
         setChosen(p);
-        const form = p.spec.inputs;
-        const has = !!form && form.sections.some((s) => s.fields.length > 0);
-        setInputsForm(has ? form : undefined);
-        setValues(has && form ? { ...initialValues(form), ...scalarParams(p.spec.trigger?.params), ...(inputKey && record ? { [inputKey]: record } : {}) } : {});
-      },
-      (e: unknown) => fixed && setErrors([humanMessage(e)]),
-    );
-  }, [processId, fixed, inputKey, record]);
-  useEffect(() => {
-    if (!conversation) return;
-    api<ConversationDetail>(`/conversations/${conversation}`).then(
-      (c) => setInput(transcript(c, t("run.you"), t("run.agent"))),
-      () => undefined,
-    );
-  }, [conversation, t]);
-
-  useEffect(() => {
-    if (!fromRun) return;
-    api<RunDetail>(`/process-runs/${fromRun}`).then(
-      (r) => {
-        setBase(r);
-        setInput(knowledge(r, (k) => t(`run.knowledge.${k}`)));
+        setValues({ ...startValues(p), ...(inputKey && record ? { [inputKey]: record } : {}) });
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, [fromRun, t]);
+  }, [processId, inputKey, record]);
+
+  const kind = chosen ? (chosen.spec.trigger?.kind ?? "manual") : null;
+  const fresh = !conversation && !fromRun && !record && !forceForm;
+  const agent = chosen && kind === "manual" && fresh && can("agent.run") && chosen.ready && chosen.published_version !== null ? chatAgent(chosen) : null;
+  useEffect(() => {
+    if (agent) navigate(`/agents/${agent}/chat?process=${processId}`, { replace: true });
+  }, [agent, processId, navigate]);
+
+  useEffect(() => {
+    if (!conversation) return;
+    api<ConversationDetail>(`/conversations/${conversation}`).then(setTalk, (e: unknown) => setErrors([humanMessage(e)]));
+  }, [conversation]);
+  useEffect(() => {
+    if (!fromRun) return;
+    api<RunDetail>(`/process-runs/${fromRun}`).then(setBase, (e: unknown) => setErrors([humanMessage(e)]));
+  }, [fromRun]);
+
+  const form = chosen && kind !== "event" ? inputsForm(chosen) : undefined;
+  // bez czatu (brak agenta albo uprawnień) to jedyne miejsce na opis zlecenia
+  const describe = !!chosen && kind === "manual" && !conversation && !fromRun && !record && !agent;
 
   const submit = async () => {
     if (!processId) return setErrors([t("run.pick_process")]);
+    if (kind === "event") return setErrors([t("run.event_only")]);
     setBusy(true);
     try {
-      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", summary: summary.trim(), values: inputsForm ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), input: extra.trim() ? `${input}\n\n---\n\n${extra.trim()}` : input } });
-      // proces z zadaniami dla człowieka: od razu tryb procesu w Moich zadaniach (ośmiornica czeka na pierwsze zadanie)
-      const human = chosen?.id === processId && chosen.spec.steps.some((s) => s.kind === "manual" || s.kind === "review");
-      navigate(human ? `/tasks?run=${run.id}` : `/runs/${run.id}`, { replace: true });
+      const input = [talk ? transcript(talk, t("run.you"), t("run.agent")) : "", carried.input ?? "", base ? knowledge(base, (k) => t(`run.knowledge.${k}`)) : "", extra.trim() ? `---\n\n${extra.trim()}` : "", describe ? description.trim() : ""].filter(Boolean).join("\n\n");
+      const files = talk ? await conversationFiles(talk) : [];
+      const run = await api<RunDetail>("/process-runs", { method: "POST", body: { process_id: processId, source: conversation ? "chat" : "manual", values: form ? values : {}, ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), ...(files.length ? { files } : {}), input } });
+      navigate(runPath(chosen, run.id), { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
     } finally {
@@ -123,25 +110,19 @@ export function RunStartPage() {
     }
   };
 
+  if (agent) return null;
   return (
     <FormPage title={fixed && chosen ? t("run.start_named", { name: chosen.name }) : t("run.start")} crumbs={[{ label: t("nav.runs"), to: "/runs" }]} cancelTo="/runs" onSubmit={submit} submitLabel={t("run.start_submit")} busy={busy} errors={errors}>
       {fixed && chosen && (!chosen.ready || chosen.published_version === null) && <Alert>{t("process.run_blocked")}</Alert>}
       {fixed && chosen?.description && <p className="text-sm text-muted">{chosen.description}</p>}
+      {kind === "event" && <Alert>{t("run.event_only")}</Alert>}
       {!fixed && processes && processes.length === 0 && <Alert>{t("run.no_ready_process")}</Alert>}
-      {!fixed && processes && processes.length > 0 && <ChoiceList label={t("run.process")} value={processId} onChange={setProcessId} choices={processes.map((p) => ({ value: p.id, label: p.name, detail: p.description || undefined }))} />}
-      {inputsForm && <FormFill form={inputsForm} translateScope={`process:${processId}:in`} values={values} onChange={setValues} label={t("run.inputs")} />}
+      {!fixed && processes && processes.length > 0 && <ChoiceField modal label={t("run.process")} buttonLabel={t("run.pick_process")} value={processId} onChange={setProcessId} choices={processes.map((p) => ({ value: p.id, label: p.name, detail: p.description || undefined }))} />}
       {base && <Alert>{t("run.continue_from", { name: base.name })}</Alert>}
-      <InputField label={t("run.summary")} value={summary} onChange={setSummary} placeholder={t("run.summary_placeholder")} />
+      {form && <FormFill form={form} translateScope={`process:${processId}:in`} values={values} onChange={setValues} label={t("run.inputs")} />}
       {base && <RichTextField label={t("run.continue_prompt")} value={extra} onChange={setExtra} minRows={4} placeholder={t("run.continue_prompt_placeholder")} />}
-      <RichTextField label={t("run.input_label")} value={input} onChange={setInput} minRows={8} placeholder={t("run.input_placeholder")} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => setAttaching(true)}>
-          <Database size={14} aria-hidden />
-          {t("record.attach")}
-        </Button>
-        <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
-      </div>
-      {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
+      {describe && <RichTextField label={t("run.describe")} value={description} onChange={setDescription} minRows={6} />}
+      {records.length > 0 && <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />}
     </FormPage>
   );
 }

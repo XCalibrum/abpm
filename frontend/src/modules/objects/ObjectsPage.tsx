@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import type { FileRef } from "@/modules/forms";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, ListChecks, Table2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -15,13 +16,7 @@ export type ObjectFieldType = (typeof FIELD_TYPES)[number];
 export const WITH_OPTIONS: ObjectFieldType[] = ["choice", "multi"];
 export const NOT_UNIQUE: ObjectFieldType[] = ["multi", "boolean", "textarea", "reference", "file"];
 
-/** Wartość pola „Plik”: opis pliku z magazynu (bajty pod `/api/files/{id}`). */
-export interface FileRef {
-  id: string;
-  name: string;
-  content_type: string;
-  size: number;
-}
+export type { FileRef };
 
 export function asFileRef(value: unknown): FileRef | null {
   if (!value || typeof value !== "object") return null;

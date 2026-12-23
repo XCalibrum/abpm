@@ -33,6 +33,8 @@ FieldType = Literal[
     "object",
     #: parametr wejściowy procesu: jeden rekord obiektu ``object_id``, wartość to id rekordu
     "record",
+    #: parametr wejściowy procesu: plik dołączany przy starcie, wartość to opis pliku z magazynu (A25)
+    "file",
     #: parametr wejściowy procesu: osoba (wartość to id użytkownika) albo grupa użytkowników (id grupy)
     "user",
     "group",

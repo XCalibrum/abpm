@@ -6,7 +6,7 @@
   "source": "nowy",
   "provides": [
     "encje `Conversation` (Owned; sesja CLI), `Attachment`; `get`, `detail`, `list_for_agent`, `messages`, `compose_prompt`, `safe_name`",
-    "API: GET/POST /api/agents/{id}/conversations, GET/DELETE /api/conversations/{id}, POST /api/conversations/{id}/messages, POST /api/conversations/{id}/attachments, DELETE /api/conversations/{id}/attachments/{att} (agent.run)",
+    "API: GET/POST /api/agents/{id}/conversations, GET/DELETE /api/conversations/{id}, POST /api/conversations/{id}/messages, POST /api/conversations/{id}/attachments, POST /api/conversations/{id}/export-attachments, DELETE /api/conversations/{id}/attachments/{att} (agent.run)",
     "asystent zadania manualnego (`task_assistant`): `Conversation.task_id`, API POST /api/tasks/{id}/conversation, narzędzia MCP `task_get` i `task_propose` tylko w rozmowie przy otwartym zadaniu",
     "rozmowy ze stron: `create_for_page`, `list_for_page`, `send(via_page=True)`, `get_own`, `to_dict_conv`",
     "tagi rozmów (`ConversationTag`, prywatne): PATCH /api/conversations/{id} {tags}, filtr GET /api/agents/{id}/conversations?tag=, GET /api/conversation-tags[?agent_id=]"
@@ -21,6 +21,7 @@
     "A16",
     "A20",
     "A22",
+    "A25",
     "core (errors)"
   ],
   "api_requires": [

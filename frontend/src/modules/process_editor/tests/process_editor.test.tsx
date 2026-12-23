@@ -495,11 +495,27 @@ describe("Procesy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/start" });
     await user.click(await screen.findByRole("radio", { name: "Z obiektu" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Obiekt" }));
     await user.click(await screen.findByRole("radio", { name: "Klient" }));
     expect(await screen.findByLabelText(/Nazwa firmy/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "object", object_id: "o1" }));
     expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ type: "record", object_id: "o1", label: "Klient" });
+  });
+
+  it("zakładka „Dane”: stałe wartości parametrów, bez wymagania, zapisane w starcie procesu", async () => {
+    const calls = api({
+      "GET /processes/w1": () => ({ json: { ...PROCESS, spec: { ...SPEC, inputs: { sections: [{ title: "", fields: [{ key: "klient", label: "Klient", type: "text", required: true, help: "", options: [] }] }] } } } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/start" });
+    await user.click(await screen.findByRole("radio", { name: "Dane" }));
+    const field = screen.getByRole("textbox", { name: "Klient" });
+    expect(field).not.toBeRequired();
+    await user.type(field, "ACME");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "manual", params: { klient: "ACME" } }));
+    expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ required: true });
   });
 
   it("start z formularza: podpowiedź z odnośnikiem do usługi i zapis rodzaju", async () => {

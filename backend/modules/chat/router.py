@@ -176,6 +176,20 @@ async def upload_attachment(
     return service.attachment_dict(att)
 
 
+@router.post("/conversations/{conv_id}/export-attachments", status_code=201)
+async def export_attachments(
+    conv_id: str,
+    request: Request,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Załączniki rozmowy zapisane w magazynie plików: start procesu z rozmowy podaje ich id."""
+    conv = await service.get_own(s, p, conv_id)
+    items = await service.export_attachments(s, p, get_container(request).runs, conv)
+    await s.commit()
+    return {"items": items}
+
+
 @router.delete("/conversations/{conv_id}/attachments/{att_id}", status_code=204)
 async def delete_attachment(
     conv_id: str,

@@ -18,10 +18,13 @@ import {
   cleanForm,
   FormBuilder,
   formOf,
+  FormFill,
+  isInput,
   ObjectChoice,
   ObjectFormPreview,
   type Form,
   type FormField,
+  type Values,
 } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -289,6 +292,7 @@ function TriggerFields({
 }) {
   const t = useT();
   const [trigger, setTrigger] = useState(triggerOf(process.spec));
+  const [tab, setTab] = useState<"data" | "fields">("fields");
   const [pickFor, setPickFor] = useState<string | null>(null);
   const [pickColumn, setPickColumn] = useState<{
     key: string;
@@ -333,6 +337,45 @@ function TriggerFields({
     } else set({ kind });
   };
   const fields = allFields(form);
+  const isEventRef = (v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v) && "event" in v;
+  /** Pola do wypełnienia stałymi danymi: bez tabel (wiersze dają kroki), rekordu startu „Z obiektu” i pól ze zdarzenia. */
+  const constFields = fields.filter(
+    (f) =>
+      isInput(f) &&
+      f.type !== "table" &&
+      !(
+        trigger.kind === "object" &&
+        f.type === "record" &&
+        f.object_id === trigger.object_id
+      ) &&
+      !isEventRef(trigger.params?.[f.key]),
+  );
+  const constValues: Values = Object.fromEntries(
+    constFields.map((f) => [f.key, trigger.params?.[f.key]]),
+  );
+  const setConstants = (values: Values) => {
+    const params = { ...(trigger.params ?? {}) };
+    for (const f of constFields) {
+      const v = values[f.key];
+      if (v === undefined || v === null || v === "" || v === false || (Array.isArray(v) && v.length === 0))
+        delete params[f.key];
+      else params[f.key] = v;
+    }
+    set({ params });
+  };
+  /** Zmiana pól: stała usuniętego pola nie może przejść na nowe pole o tym samym kluczu. */
+  const changeForm = (next: Form) => {
+    const keys = new Set(allFields(next).map((f) => f.key));
+    const params = trigger.params ?? {};
+    if (Object.keys(params).some((k) => !keys.has(k)))
+      set({
+        params: Object.fromEntries(
+          Object.entries(params).filter(([k]) => keys.has(k)),
+        ),
+      });
+    onForm(next);
+  };
   const pickField = pickFor ? fields.find((f) => f.key === pickFor) : undefined;
   const pickValue =
     pickFor && trigger.params?.[pickFor]
@@ -502,17 +545,53 @@ function TriggerFields({
           />
         </div>
       )}
-      <div className="space-y-1">
+      <div className="space-y-2">
         <span className="text-sm text-muted">
           {t("process.inputs.title")}
         </span>
-        <InputsEditor
-          scope={`process:${process.id}:in`}
-          key={trigger.object_id ?? ""}
-          initial={form}
-          onChange={onForm}
-          extra={trigger.kind === "event" ? valueSource : undefined}
-        />
+        {trigger.kind !== "process" && (
+          <Segmented<"data" | "fields">
+            label={t("process.inputs.title")}
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "data", label: t("forms_lib.data") },
+              { value: "fields", label: t("forms_lib.fields_tab") },
+            ]}
+          />
+        )}
+        {tab === "data" && trigger.kind !== "process" ? (
+          constFields.length === 0 ? (
+            <p className="text-sm text-muted">{t("forms_lib.no_fields")}</p>
+          ) : (
+            <FormFill
+              form={{
+                sections: [
+                  {
+                    title: "",
+                    columns: 1,
+                    fields: constFields.map((f) => ({
+                      ...f,
+                      required: false,
+                      existing_only: true,
+                    })),
+                  },
+                ],
+              }}
+              values={constValues}
+              onChange={setConstants}
+              label={t("forms_lib.data")}
+            />
+          )
+        ) : (
+          <InputsEditor
+            scope={`process:${process.id}:in`}
+            key={trigger.object_id ?? ""}
+            initial={form}
+            onChange={changeForm}
+            extra={trigger.kind === "event" ? valueSource : undefined}
+          />
+        )}
       </div>
       {pickColumn && (
         <EventFieldPicker

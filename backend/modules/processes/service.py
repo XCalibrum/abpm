@@ -573,6 +573,11 @@ async def published_specs(s: AsyncSession) -> list[tuple[Process, dict[str, Any]
     return [(p, dict(spec or {})) for p, spec in rows.all()]
 
 
+def _has_constant(spec: ProcessSpec, key: str) -> bool:
+    value = spec.trigger.params.get(key)
+    return spec.trigger.kind != "event" and value not in (None, "", [])
+
+
 async def accepting_record(
     s: AsyncSession, actor: Principal, object_id: str
 ) -> list[dict[str, Any]]:
@@ -597,7 +602,12 @@ async def accepting_record(
                 "description": spec.description,
                 "input_key": target.key,
                 "direct": not any(
-                    f.required and f.key != target.key and f.type != "boolean" for f in fields
+                    f.required
+                    and f.key != target.key
+                    and f.type != "boolean"
+                    # stała wartość z bloczka startowego wystarcza, nikt nie musi jej wpisywać
+                    and not _has_constant(spec, f.key)
+                    for f in fields
                 ),
             }
         )

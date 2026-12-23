@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from modules import agents, audit, objects, settings
+from modules import agents, audit, files, objects, settings
 from modules.chat.models import Attachment, Conversation, ConversationTag
 from modules.identity import Principal
 from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, metrics, to_dict
@@ -460,6 +460,21 @@ async def remove_attachment(
         raise Conflict("chat.attachment_sent", "Ten plik został już wysłany agentowi.")
     (workdir(runs, conv) / ATTACHMENTS_DIR / att.name).unlink(missing_ok=True)
     await s.delete(att)
+
+
+async def export_attachments(
+    s: AsyncSession, actor: Principal, runs: RunManager, conv: Conversation
+) -> list[dict[str, Any]]:
+    """Kopie załączników rozmowy w magazynie plików (dla procesu startowanego z rozmowy)."""
+    out: list[dict[str, Any]] = []
+    for att in await attachments(s, conv.id):
+        path = workdir(runs, conv) / ATTACHMENTS_DIR / att.name
+        if not path.is_file():
+            continue
+        data = await asyncio.to_thread(path.read_bytes)
+        stored = await files.save(s, data, att.name, att.content_type, created_by=actor.user_id)
+        out.append(files.ref(stored))
+    return out
 
 
 async def _session_started(s: AsyncSession, conv_id: str) -> bool:

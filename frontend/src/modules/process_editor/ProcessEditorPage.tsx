@@ -82,7 +82,7 @@ export function ProcessEditorPage() {
               {t("process.publish")}
             </LinkButton>
           )}
-          {published && (
+          {published && process.spec.trigger?.kind !== "event" && (
             <LinkButton to={`/runs/new?process=${process.id}`}>
               <Play size={14} aria-hidden />
               {t("run.start_submit")}

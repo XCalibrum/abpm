@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, PanelRightClose, PanelRightOpen, Paperclip, Play, Send, Square, Star, TriangleAlert, Waves, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
@@ -16,6 +16,9 @@ import { Markdown, type ResultFile } from "@/shared/markdown";
 import { ACTIVE, isImage, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationContext, type ConversationDetail, type ConversationPage, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
 import { FavoritesDialog, HISTORY_LIMIT, HistoryPanel } from "./ChatHistory";
 import { RecordAttachDialog, RecordChips, type RecordRef } from "@/modules/forms";
+import type { ProcessDetail } from "@/modules/process_editor/processApi";
+import { needsValues, runPath, startValues } from "@/modules/runs/startForm";
+import { conversationFiles, transcript } from "./processStart";
 
 interface ToolUse {
   id: string;
@@ -307,6 +310,15 @@ export function ChatPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [records, setRecords] = useState<RecordRef[]>([]);
   const [attaching, setAttaching] = useState(false);
+  // czat przed startem procesu „Z rozmowy” (`?process=`): tu zbiera się kontekst, rekordy i pliki
+  const [params] = useSearchParams();
+  const processId = params.get("process");
+  const [process, setProcess] = useState<ProcessDetail | null>(null);
+  const [starting, setStarting] = useState(false);
+  useEffect(() => {
+    setProcess(null);
+    if (processId) api<ProcessDetail>(`/processes/${processId}`).then(setProcess, (e: unknown) => setError(humanMessage(e)));
+  }, [processId]);
   const [favorites, setFavorites] = useState(false);
   const endRef = useRef<HTMLLIElement>(null);
   // załączniki tylko dla agenta, którego skille dają odczyt plików (serwer też tego pilnuje)
@@ -368,7 +380,7 @@ export function ChatPage() {
   const ensureConversation = async (): Promise<string> => {
     if (conversationId) return conversationId;
     const created = await api<ConversationDetail>(`/agents/${agentId}/conversations`, { method: "POST", body: {} });
-    navigate(`/agents/${agentId}/chat/${created.id}`, { replace: true });
+    navigate(`/agents/${agentId}/chat/${created.id}${processId ? `?process=${processId}` : ""}`, { replace: true });
     setConv(created);
     return created.id;
   };
@@ -388,6 +400,24 @@ export function ChatPage() {
       setError(humanMessage(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const startProcess = async () => {
+    if (!process) return;
+    const typed = text.trim();
+    // brakuje wymaganych parametrów: formularz startu, z rozmową i tym, co jeszcze niewysłane
+    if (needsValues(process)) return navigate(`/runs/new?process=${process.id}&form=1${conv ? `&conversation=${conv.id}` : ""}`, { state: { records, input: typed } });
+    setStarting(true);
+    setError(null);
+    try {
+      const input = [conv ? transcript(conv, t("run.you"), t("run.agent")) : "", typed].filter(Boolean).join("\n\n");
+      const files = conv ? await conversationFiles(conv) : [];
+      const run = await api<{ id: string }>("/process-runs", { method: "POST", body: { process_id: process.id, source: "chat", values: startValues(process), ...(records.length ? { records: records.map(({ object_id, record_id }) => ({ object_id, record_id })) } : {}), ...(files.length ? { files } : {}), input } });
+      navigate(runPath(process, run.id));
+    } catch (e) {
+      setError(humanMessage(e));
+      setStarting(false);
     }
   };
 
@@ -448,8 +478,14 @@ export function ChatPage() {
             <Button variant="ghost" aria-label={t("chat.favorites")} title={t("chat.favorites")} onClick={() => setFavorites(true)}>
               <Star size={16} aria-hidden />
             </Button>
-            {conv && conv.messages.length > 0 && (
-              <LinkButton to={`/runs/new?conversation=${conv.id}`}>
+            {process && (
+              <Button variant="primary" busy={starting} disabled={active !== null} onClick={() => void startProcess()}>
+                <Play size={14} aria-hidden />
+                {t("run.start_named", { name: process.name })}
+              </Button>
+            )}
+            {!processId && conv && conv.messages.length > 0 && (
+              <LinkButton to={`/runs/new?conversation=${conv.id}&form=1`}>
                 <Play size={14} aria-hidden />
                 {t("run.start")}
               </LinkButton>

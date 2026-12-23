@@ -148,7 +148,7 @@ export const FIELD_GROUPS: { id: string; types: FieldType[] }[] = [
   { id: "basic", types: ["text", "textarea", "number", "date", "boolean"] },
   { id: "choice", types: ["choice", "multi"] },
   { id: "layout", types: ["spacer", "info", "image"] },
-  { id: "data", types: ["table", "object", "record", "user", "group"] },
+  { id: "data", types: ["table", "object", "record", "file", "user", "group"] },
   { id: "result", types: ["status", "amount", "data", "json"] },
 ];
 /** Opcje z kluczami: pusty klucz powstaje z etykiety (unikalny w polu) — tak samo jak zrobi to serwer przy zapisie. */

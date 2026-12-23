@@ -462,6 +462,41 @@ def _object_elements(step: Step) -> list[FormField]:
     return [f for f in step.form.all_fields() if f.type == "object" and f.object_id]
 
 
+def _start_constants(spec: ProcessSpec) -> dict[str, Any]:
+    """Stałe dane wpisane w bloczku startowym: wartości domyślne parametrów, których start nie podał."""
+    return {
+        k: v for k, v in spec.trigger.params.items() if not (isinstance(v, dict) and "event" in v)
+    }
+
+
+async def _param_files(
+    s: AsyncSession, actor: Principal, owner_id: str, spec: ProcessSpec, params: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Parametry „Plik”: tylko plik, który osoba może czytać, albo stały plik wpisany w procesie przez
+    właściciela. Uzupełnia opis w ``params`` i zwraca pliki, które agenci dostaną w ``attachments/``."""
+    constants = {files.file_id(v) for v in _start_constants(spec).values()} - {None}
+    out: list[dict[str, Any]] = []
+    for f in spec.inputs.input_fields():
+        if f.type != "file" or not params.get(f.key):
+            continue
+        stored = await s.get(files.StoredFile, str(params[f.key]["id"]))
+        allowed = stored is not None and (
+            (stored.id in constants and stored.created_by == owner_id)
+            or await files.can_read(s, actor, stored)
+        )
+        if stored is None or not allowed:
+            message = f"{f.label}: wskazany plik nie istnieje."
+            raise DomainError(
+                "engine.bad_inputs",
+                message,
+                issues=[Issue("forms.invalid", message, f"values.{f.key}")],
+                status_code=422,
+            )
+        params[f.key] = files.ref(stored)
+        out.append(params[f.key])
+    return out
+
+
 def _new_records(
     inputs: Form, values: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, tuple[FormField, dict[str, Any]]]]:
@@ -566,7 +601,7 @@ class Engine(Parallel, Rewind, Locking):
         for object_id, record_id in records or []:
             await links.link(s, run.id, object_id, record_id, "attached")
         if files:
-            run.state = {**run.state, "files": files}
+            run.state = {**run.state, "files": [*run.state.get("files", []), *files]}
         await s.commit()
         self._launch(run)
         return run
@@ -614,9 +649,12 @@ class Engine(Parallel, Rewind, Locking):
                 status_code=409,
             )
         params: dict[str, Any] = {}
+        attached_files: list[dict[str, Any]] = []
         if not spec.inputs.empty:
             # rekord podany polami: najpierw sprawdź pozostałe parametry, dopiero potem załóż rekord
-            given, fresh = _new_records(spec.inputs, values or {})
+            # stałe startu ze zdarzenia dokłada samo zdarzenie, ręczny start takiego procesu ich nie dostaje
+            defaults = {} if spec.trigger.kind == "event" else _start_constants(spec)
+            given, fresh = _new_records(spec.inputs, {**defaults, **(values or {})})
             params, bad = validate_values(spec.inputs, given)
             if bad:
                 raise DomainError("engine.bad_inputs", bad[0].message, issues=bad, status_code=422)
@@ -625,6 +663,7 @@ class Engine(Parallel, Rewind, Locking):
                     actor.require(Permission.RECORD_MANAGE)
                 for key, (field, data) in fresh.items():
                     params[key] = await self._create_input_record(s, actor, field, data)
+            attached_files = await _param_files(s, actor, process.owner_id, spec, params)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)
             block = f"{_PARAMS_HEAD}\n" + await self._params_text(s, spec.inputs, params)
             input_text = f"{block}\n\n{input_text}".strip()
@@ -647,6 +686,8 @@ class Engine(Parallel, Rewind, Locking):
             run.state = {**run.state, "event": payload}
         if parent:
             run.state = {**run.state, "parent": parent, "lineage": parent["lineage"]}
+        if attached_files:
+            run.state = {**run.state, "files": attached_files}
         s.add(run)
         await s.flush()
         run.state = {**run.state, "run_id": run.id, "process_id": process.id}

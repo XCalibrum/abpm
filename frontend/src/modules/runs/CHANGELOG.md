@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## Niewydane
+- Start procesu pokazuje od razu to, co wynika z bloczka startowego: „Z rozmowy” czat z agentem, „Z formularza” i „Z obiektu” same parametry. Bez pól „Podsumowanie” i „Dane wejściowe”. Proces ze zdarzenia nie ma startu ręcznego.
+
 ## 0.28.0 — 2026-12-21
 - Zadanie do odhaczenia (`kind: ack`): treść i przycisk „Zrobione”. `HumanTask.notify`.
 

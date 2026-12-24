@@ -70,6 +70,17 @@ async def doctor_analyse(
     return await doctor.view(s, user, process_id)
 
 
+@router.post("/doctor/{process_id}/verify")
+async def doctor_verify(
+    process_id: str,
+    user: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    await doctor.verify(c.repair, s, user, process_id)
+    return await doctor.view(s, user, process_id)
+
+
 @router.post("/doctor/{process_id}/apply")
 async def doctor_apply(
     process_id: str,

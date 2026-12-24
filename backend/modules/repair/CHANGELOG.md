@@ -1,5 +1,8 @@
 # CHANGELOG — A26 repair
 
+## 0.7.0 — 2026-12-24
+- Doktor procesów: „Sprawdź na historii” próbuje nowe polecenia na dawnych wykonaniach, bez narzędzi i zmian.
+
 ## 0.6.0 — 2026-12-24
 - Doktor procesów: diagnoza po N udanych przebiegach (próg w Ustawieniach), zmiana tylko w szkicu.
 

@@ -101,3 +101,37 @@ async def test_below_threshold_or_switched_off(client, container, agent_reply):
     assert (await client.post(f"/api/repair/doctor/{pid}/analyse")).status_code == 409
     await client.put("/api/settings/processes.doctor_after_runs", json={"value": 0})
     assert (await client.get("/api/repair/doctor")).json()["items"] == []
+
+
+async def test_new_instructions_are_checked_on_history_without_touching_the_process(
+    client, container, agent_reply
+):
+    replays: list[str] = []
+
+    def reply(prompt: str) -> str:
+        if "Doktorem procesów" in prompt:
+            return _diagnosis(ops=[{"op": "step_text", "step": "a", "text": "Tylko kurs EUR."}])
+        if "na próbę" in prompt:
+            replays.append(prompt)
+            return "Kurs euro 4,30" if len(replays) == 1 else "BRAK DANYCH"
+        if "Porównaj pary" in prompt:
+            return json.dumps({"items": [{"n": 1, "same": True}, {"n": 2, "note": "brak kursu"}]})
+        return "Kurs euro 4,30"
+
+    agent_reply(reply)
+    pid = await _ready(client, container)
+    assert (await client.post(f"/api/repair/doctor/{pid}/verify")).status_code == 409
+    await client.post(f"/api/repair/doctor/{pid}/analyse")
+    await container.repair.wait()
+    runs_before = (await client.get("/api/process-runs")).json()
+
+    r = await client.post(f"/api/repair/doctor/{pid}/verify")
+    assert r.status_code == 200, r.text
+    await container.repair.wait()
+    check = (await client.get(f"/api/repair/doctor/{pid}")).json()["case"]["proposal"]["check"]
+    assert check["status"] == "done" and (check["same"], check["total"]) == (1, 2)
+    assert check["cases"][1]["note"] == "brak kursu" and check["cases"][1]["now"] == "BRAK DANYCH"
+    assert len(replays) == 2 and "Tylko kurs EUR." in replays[0]
+    assert (await client.get("/api/process-runs")).json() == runs_before
+    detail = (await client.get(f"/api/processes/{pid}")).json()
+    assert not detail["has_unpublished_changes"]

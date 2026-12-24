@@ -27,8 +27,11 @@ Po `processes.doctor_after_runs` (10, 0 wyłącza) udanych przebiegach korzenia 
 pokazuje ikonę. Analizę zleca człowiek: materiał z przebiegów zbiera kod (narzędzia, tokeny, powtarzalność, przykłady
 po anonimizacji), AI daje werdykt `improve` (polecenia kroków), `system_steps` (przeróbka przez agenta z
 `repair.agent_id`) albo `not_enough`. „Zastosuj” zmienia tylko szkic. Jedna diagnoza na wersję (`RepairCase` rodzaju
-`doctor`, nie pojawia się na liście napraw). API: `/api/repair/doctor[/{process_id}[/analyse|apply|dismiss]]`.
-Nie ma jeszcze odtworzenia propozycji na dawnych wejściach ani kroku ze skryptem.
+`doctor`, nie pojawia się na liście napraw). API: `/api/repair/doctor[/{process_id}[/analyse|verify|apply|dismiss]]`.
+`verify` (gdy diagnoza ma nowe polecenia kroków): do 5 ostatnich wykonań zmienianych kroków, nowe polecenie + dawne zadanie i zapisane
+wyniki narzędzi, model domyślny bez narzędzi, potem jedno porównanie z dawnymi wynikami (`proposal.check`).
+To przybliżenie, nie odtworzenie przebiegu. Planu przeróbki na kroki systemowe tak się nie sprawdzi.
+Nie ma kroku ze skryptem.
 
 ## (d) Granice
 - Poprawki procesu: zadanie `repair_process` (uprawnienie edycji i publikacji), operacje `trigger_param`, `record_map`, `step_text`; trudniejsze zleca się agentowi (`repair.agent_id`), który zmienia tylko szkic.

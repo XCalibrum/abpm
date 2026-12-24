@@ -18,6 +18,13 @@ interface DoctorStep {
   same_path_percent: number;
 }
 
+interface DoctorCheck {
+  status: "working" | "done" | "failed";
+  total?: number;
+  same?: number;
+  cases?: { title: string; same: boolean; note: string; was: string; now: string }[];
+}
+
 interface DoctorCase {
   id: string;
   status: "analysing" | "awaiting" | "resolved" | "discarded";
@@ -28,6 +35,7 @@ interface DoctorCase {
     findings?: string[];
     plan?: string[];
     changes?: { title: string; before: string; after: string }[];
+    check?: DoctorCheck;
     stats?: { runs: number; tokens: number; steps: DoctorStep[] };
   };
   resolution: { decision?: string; agent?: "working" | "done" | "failed"; agent_text?: string };
@@ -89,14 +97,15 @@ export function DoctorPage() {
   }, [load]);
 
   const found = view?.case;
-  const working = found?.status === "analysing" || found?.resolution.agent === "working";
+  const checking = found?.proposal.check?.status === "working";
+  const working = found?.status === "analysing" || found?.resolution.agent === "working" || checking;
   useEffect(() => {
     if (!working) return;
     const timer = window.setInterval(() => void load(), 2000);
     return () => window.clearInterval(timer);
   }, [working, load]);
 
-  const act = async (action: "analyse" | "apply" | "dismiss") => {
+  const act = async (action: "analyse" | "apply" | "dismiss" | "verify") => {
     setBusy(true);
     setError("");
     try {
@@ -125,6 +134,11 @@ export function DoctorPage() {
           {found?.status === "awaiting" && (
             <Button variant="ghost" disabled={busy} onClick={() => void act("dismiss")}>
               {t("doctor.dismiss")}
+            </Button>
+          )}
+          {found?.status === "awaiting" && !!proposal?.changes?.length && (
+            <Button variant="secondary" busy={checking} disabled={busy || checking} onClick={() => void act("verify")}>
+              {t("doctor.check")}
             </Button>
           )}
           {canApply && (
@@ -189,6 +203,38 @@ export function DoctorPage() {
           </div>
         </Card>
       ))}
+      {proposal?.check && (
+        <Card title={t("doctor.check_title")}>
+          <div className="space-y-3 text-sm">
+            {checking && <ProgressIndicator active step={t("doctor.checking")} />}
+            {proposal.check.status === "failed" && <p className="text-warning">{t("doctor.check_failed")}</p>}
+            {proposal.check.status === "done" && (
+              <>
+                <p className="font-medium">
+                  {proposal.check.total
+                    ? t("doctor.check_result", { same: proposal.check.same ?? 0, total: proposal.check.total })
+                    : t("doctor.check_empty")}
+                </p>
+                <p className="text-muted">{t("doctor.check_note")}</p>
+                {proposal.check.cases
+                  ?.filter((c) => !c.same || c.note)
+                  .map((c, i) => (
+                    <div key={i} className="space-y-1 border-t border-border pt-2">
+                      <p className="font-medium">{c.title}</p>
+                      {c.note && <p>{c.note}</p>}
+                      <p className="whitespace-pre-wrap break-words text-muted">
+                        {t("doctor.check_was")} {c.was}
+                      </p>
+                      <p className="whitespace-pre-wrap break-words">
+                        {t("doctor.check_now")} {c.now}
+                      </p>
+                    </div>
+                  ))}
+              </>
+            )}
+          </div>
+        </Card>
+      )}
       {!!proposal?.stats?.steps.length && (
         <Card title={t("doctor.stats")}>
           <ul className="divide-y divide-border">

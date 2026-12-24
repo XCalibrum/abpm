@@ -18,6 +18,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.filter_expr import FilterGroup, Op
+from modules.agents import ToolScope
 from modules.forms import Form, FormField
 
 IDENT = r"^[a-z][a-z0-9_]{0,39}$"
@@ -239,6 +240,10 @@ class Step(_Strict):
     #: zadanie: ile razy najwyżej wraca do poprawki (potem decyduje człowiek — A16);
     #: oczekiwanie z ponowieniem: ile razy najwyżej ponawia, potem idzie dalej
     max_rounds: int = Field(default=3, ge=1, le=10)
+    #: zadanie: agent dostaje w tym kroku tylko wskazane narzędzia MCP i usług (None = wszystkie swoje)
+    scope: ToolScope | None = None
+    #: zadanie z zakresem: gdy agent zgłosi brak narzędzi, krok idzie dalej z pełnym zakresem agenta
+    scope_fallback: bool = True
     #: oczekiwanie: ile minut proces stoi (najwyżej 30 dni)
     wait_minutes: int = Field(default=5, ge=1, le=43_200)
     #: zadanie manualne: formularz, który wypełnia człowiek (``instructions`` = polecenie dla niego)

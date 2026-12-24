@@ -374,7 +374,7 @@ describe("Procesy", () => {
   it("zadanie: zamiast polecenia — dodatkowy focus; obok podsumowanie agenta, pełny podgląd w oknie", async () => {
     api();
     renderApp(<App />, { route: "/processes/w1/steps/s1" });
-    expect(await screen.findByRole("textbox", { name: "Dodatkowy focus w tym procesie" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Na czym się skupić" })).toBeInTheDocument();
     expect(screen.queryByText("Co ma zrobić agent")).not.toBeInTheDocument();
     const summary = await screen.findByRole("complementary", { name: "Agent Analityk" });
     expect(within(summary).getByText("Zbiera wymagania i opisuje je dla zespołu.")).toBeInTheDocument();

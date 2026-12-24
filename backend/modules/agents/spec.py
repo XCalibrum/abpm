@@ -126,6 +126,43 @@ class McpServerRef(_Strict):
         return v
 
 
+class ScopeServer(_Strict):
+    server_id: str = Field(min_length=1, max_length=36)
+    #: ``None`` = wszystkie narzędzia, które agent ma na tym serwerze
+    tools: list[str] | None = Field(default=None, max_length=2000)
+
+
+class ToolScope(_Strict):
+    """Zawężenie narzędzi agenta na czas jednego zadania (krok procesu). Tylko odejmuje: czego agent
+    nie ma w skillach, tego zakres nie dodaje. Narzędzi wbudowanych i narzędzi XBPM nie dotyczy."""
+
+    tools: list[ToolRefIn] = Field(default_factory=list, max_length=2000)
+    servers: list[ScopeServer] = Field(default_factory=list, max_length=200)
+
+    def narrow(
+        self, tools: list[ToolRefIn], servers: list[McpServerRef]
+    ) -> tuple[list[ToolRefIn], list[McpServerRef]]:
+        wanted = {(t.service_id, t.operation) for t in self.tools}
+        by_id = {x.server_id: x for x in self.servers}
+        out: list[McpServerRef] = []
+        for ref in servers:
+            pick = by_id.get(ref.server_id)
+            if pick is None:
+                continue
+            if pick.tools is None:
+                out.append(ref)
+                continue
+            names = (
+                list(pick.tools)
+                if ref.tools is None
+                else [n for n in ref.tools if n in set(pick.tools)]
+            )
+            if names:
+                # bez walidacji modelu: serwer może mieć więcej narzędzi niż limit zawężenia w skillu
+                out.append(McpServerRef.model_construct(server_id=ref.server_id, tools=names))
+        return [t for t in tools if (t.service_id, t.operation) in wanted], out
+
+
 class AbpmData(_Strict):
     """„Dane z XBPM”: agent szuka w rekordach obiektów (narzędzia ``objects_search`` i ``objects_get``)."""
 

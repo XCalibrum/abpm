@@ -2,6 +2,9 @@
 
 ## Niewydane
 
+## 0.36.0 — 2026-12-24
+- Krok `task`: `scope` (zawężenie narzędzi MCP i usług) i `scope_fallback`.
+
 ## 0.35.0 — 2026-12-23
 - Kroki `fork` („Rozdziel”, pola `branch_names`, `transaction`, `lock_timeout_seconds`) i `join` („Połącz”, pole `join_mode`: `all` albo `first`) w ścieżce systemowej. Uwagi `fork_branches`, `fork_join`, `join_orphan`, `fork_boundary`, `fork_end`, `fork_error_pool`. Eksport `analyze_forks`, `branch_steps`, `Fork`, `Branch`.
 - Bramka z warunkami z danych może stać w ścieżce systemowej, więc proces da się zbudować bez żadnego agenta i wykonać bez tokenów. Bramka słowna w ścieżce systemowej to uwaga `gate_system_data`. Edytor: bramka w palecie ścieżki systemowej, formularz bez trybu AI.

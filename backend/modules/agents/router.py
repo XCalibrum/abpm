@@ -240,6 +240,15 @@ async def list_children(
     return {"items": [service.summary(c, counts, kc) for c in kids]}
 
 
+@router.get("/agents/{agent_id}/tool-scope")
+async def tool_scope_options(
+    agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Z czego można wybrać zakres narzędzi zadania (krok procesu)."""
+    agent = await service.get_for(s, p, agent_id)
+    return await service.scope_options(s, AgentSpec.model_validate(agent.spec))
+
+
 @router.get("/agents/{agent_id}/effective")
 async def effective_spec(
     agent_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)

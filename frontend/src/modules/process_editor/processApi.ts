@@ -40,6 +40,12 @@ export interface Assignees {
 
 export const NO_ASSIGNEES: Assignees = { user_ids: [], group_ids: [], only: false };
 
+export interface ToolScope {
+  tools: { service_id: string; operation: string }[];
+  /** `tools: null` = wszystkie narzędzia serwera, które agent ma */
+  servers: { server_id: string; tools: string[] | null }[];
+}
+
 export interface Step {
   id: string;
   pool: string;
@@ -52,6 +58,10 @@ export interface Step {
   approval?: boolean;
   /** zadanie: najwięcej powrotów do poprawki; oczekiwanie z ponowieniem: najwięcej ponowień */
   max_rounds: number;
+  /** zadanie: zawężenie narzędzi agenta w tym kroku (brak = wszystkie) */
+  scope?: ToolScope | null;
+  /** zadanie z zakresem: przy braku narzędzi użyj pełnego zakresu */
+  scope_fallback?: boolean;
   /** oczekiwanie: ile minut proces stoi */
   wait_minutes?: number;
   /** podgląd i akceptacja: czy można odrzucić (domyślnie tak; nie = jeden przycisk „Dalej”) */

@@ -664,6 +664,37 @@ async def effective_mcp_servers(s: AsyncSession, spec: AgentSpec) -> list[McpSer
     return [McpServerRef(server_id=server_id, tools=tools) for server_id, tools in merged.items()]
 
 
+async def scope_options(s: AsyncSession, spec: AgentSpec) -> dict[str, Any]:
+    """Narzędzia usług i serwerów MCP, które agent ma ze skilli: z nich wybiera się zakres kroku procesu."""
+    refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in await effective_tools(s, spec)]
+    services = [
+        {
+            "service_id": t.ref.service_id,
+            "operation": t.ref.operation,
+            "service_name": t.service_name,
+            "name": t.title,
+            "description": t.description.split("\n")[0][:300],
+        }
+        for t in await mcp_gateway.tools_for(s, refs)
+    ]
+    mcp_refs = await effective_mcp_servers(s, spec)
+    rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
+    servers = []
+    for ref in mcp_refs:
+        if (server := rows.get(ref.server_id)) is None:
+            continue
+        known = {str(t.get("name")): str(t.get("description") or "") for t in server.tools or []}
+        names = list(known) if ref.tools is None else ref.tools
+        servers.append(
+            {
+                "server_id": server.id,
+                "name": server.name,
+                "tools": [{"name": n, "description": known.get(n, "")[:300]} for n in names],
+            }
+        )
+    return {"services": services, "servers": servers}
+
+
 async def effective_knowledge_info(s: AsyncSession, spec: AgentSpec) -> list[dict[str, Any]]:
     """Wiedza agenta z jego skilli (kolejność skilli i wiedzy w skillu), bez powtórzeń.
     Brakujące odwołanie zostaje na liście jako ``missing`` (bez ciszy)."""

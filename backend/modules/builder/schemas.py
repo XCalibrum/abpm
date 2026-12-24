@@ -336,6 +336,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "anulowanie cofa zapisy, wywołań usług i publikacji nie da się cofnąć), lock_timeout_seconds (domyślnie 300). "
         "join: join_mode all (czekaj na wszystkie, błąd dowolnej kończy krok błędem) albo first (idź dalej po pierwszej "
         "udanej, reszta jest anulowana). Dalsze kroki czytają wyniki gałęzi jak wyniki zwykłych kroków.",
+        "zakres_narzedzi": "Krok task może zawęzić narzędzia agenta: scope {tools: [{service_id, operation}], "
+        "servers: [{server_id, tools: [nazwy] albo null = cały serwer}]}. Zakres tylko odejmuje z narzędzi skilli agenta "
+        "(MCP i usługi). scope_fallback (domyślnie true): gdy agent zgłosi brak narzędzia, krok idzie dalej z pełnym "
+        "zakresem. O co chodzi w zadaniu i na czym się skupić wpisz w instructions.",
         "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
         "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
         '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '

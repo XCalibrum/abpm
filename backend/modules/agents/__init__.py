@@ -51,9 +51,11 @@ from modules.agents.spec import (
     KnowledgeIn,
     McpServerRef,
     ResolvedAgentSpec,
+    ScopeServer,
     SkillIn,
     SubAgentRef,
     ToolRefIn,
+    ToolScope,
     privileged,
 )
 
@@ -72,9 +74,11 @@ __all__ = [
     "LibrarySkill",
     "McpServerRef",
     "ResolvedAgentSpec",
+    "ScopeServer",
     "SkillIn",
     "SubAgentRef",
     "ToolRefIn",
+    "ToolScope",
     "as_skill_in",
     "compose",
     "create_agent",

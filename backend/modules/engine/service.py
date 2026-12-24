@@ -84,6 +84,7 @@ TICK_SECONDS = 15
 MAX_AUTO_RESUMES = 10
 #: losowy odczyt rekordów: z ilu pasujących rekordów losujemy
 RANDOM_POOL = 1000
+FULL_SCOPE_PROMPT = "Zakres narzędzi tego kroku został zdjęty: masz teraz wszystkie swoje narzędzia. Wykonaj krok do końca."
 RESUME_PROMPT = (
     "Poprzednie uruchomienie tego kroku zostało przerwane (restart serwera XBPM). Sprawdź w katalogu roboczym, "
     "co już zrobiono, i dokończ krok od miejsca, w którym przerwano — nie zaczynaj od nowa."
@@ -3286,6 +3287,7 @@ class Engine(Parallel, Rewind, Locking):
                     reviewer=bool(spec.outgoing(step.id, "rework")) and not step.approval,
                     table_columns=_table_columns(spec, step.id),
                     direct=_direct_result(spec, st, step.id),
+                    scoped=step.scope is not None and step.id not in st.get("full_scope", []),
                 )
             cont = st.pop("resume", None)
             if cont is not None:  # wznowienie po restarcie / ręczne „Wznów”
@@ -3316,7 +3318,41 @@ class Engine(Parallel, Rewind, Locking):
         )
         if error or done is None:
             return await self._fail_step(run_id, rec_id, step, error)
+        if step.scope is not None:
+            missing = protocol.split_marker(done.result_text or "", "BRAK_NARZEDZI")[1]
+            if missing is not None and step.scope_fallback and await self._widen(run_id, step.id):
+                done, error = await self._call_agent(
+                    run_id,
+                    rec_id,
+                    agent_id,
+                    FULL_SCOPE_PROMPT,
+                    owner_id=owner_id,
+                    session_id=done.session_id,
+                    workdir=done.workdir,
+                    resume=True,
+                )
+                if error or done is None:
+                    return await self._fail_step(run_id, rec_id, step, error)
+                missing = protocol.split_marker(done.result_text or "", "BRAK_NARZEDZI")[1]
+            if missing is not None:
+                reason = f"Agentowi brakuje narzędzi do tego kroku: {missing or 'nie podał jakich'}"
+                return await self._fail_step(run_id, rec_id, step, reason[:2000])
         return await self._task_result(run_id, rec_id, step, done, asked)
+
+    async def _widen(self, run_id: str, step_id: str) -> bool:
+        """Zdejmuje zawężenie narzędzi kroku w tym przebiegu; False = już zdjęte albo przebieg nie pracuje."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            if run is None or run.status != "running":
+                return False
+            st = copy.deepcopy(run.state)
+            wide = st.get("full_scope", [])
+            if step_id in wide:
+                return False
+            st["full_scope"] = [*wide, step_id]
+            run.state = st
+            await s.commit()
+        return True
 
     async def _task_result(
         self, run_id: str, rec_id: str, step: Step, done: AgentRun, asked: int
@@ -3369,7 +3405,10 @@ class Engine(Parallel, Rewind, Locking):
                 return await self._reject(s, run, spec, step, st, rec, text, verdict or "")
             if step.approval:
                 return await self._ask_approval(s, run, step, st, rec, text)
-            self._end_rec(rec, "done", output=text, note=verdict or "")
+            note = verdict or ""
+            if step.scope is not None and step.id in st.get("full_scope", []):
+                note = f"{note}\nZakres narzędzi kroku nie wystarczył, agent pracował z pełnym zakresem.".strip()
+            self._end_rec(rec, "done", output=text, note=note)
             self._go(run, st, _next_target(spec, step))
             await s.commit()
             return True

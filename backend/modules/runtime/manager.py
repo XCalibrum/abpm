@@ -113,6 +113,7 @@ BuiltinProvider = Callable[[agents.ResolvedAgentSpec], list[str]]
 #: dodatkowy fragment promptu systemowego przebiegu (spec, id przebiegu); pusty tekst = brak
 PromptProvider = Callable[[AsyncSession, agents.ResolvedAgentSpec, str], Awaitable[str]]
 RunToolProvider = Callable[[AsyncSession, AgentRun], Awaitable[list[str]]]
+ScopeProvider = Callable[[AsyncSession, AgentRun], Awaitable[agents.ToolScope | None]]
 MEMORY_HINT = (
     "\n\n# Pamięć\nMasz pamięć z poprzednich zadań. Zanim zaczniesz, wywołaj `memory_search` z najważniejszymi "
     "słowami zadania; ważne wnioski i rozwiązania problemów zapisuj przez `memory_save`."
@@ -222,6 +223,8 @@ class RunManager:
         self.post_run: list[PostRunHook] = []
         self.builtin_providers: list[BuiltinProvider] = []
         self.prompt_providers: list[PromptProvider] = []
+        #: zawężenie narzędzi zależne od uruchomienia (zakres kroku procesu)
+        self.scope_providers: list[ScopeProvider] = []
         #: narzędzia zależne od uruchomienia, nie od agenta (np. asystent zadania manualnego)
         self.run_tool_providers: list[RunToolProvider] = []
         self._cancel: dict[str, asyncio.Event] = {}
@@ -902,17 +905,18 @@ class RunManager:
         else:
             model = spec.model or str(await settings.get_value(s, settings.DEFAULT_MODEL))
         minutes = int(await settings.get_value(s, settings.RUN_TIMEOUT_MINUTES))
-        refs = [
-            mcp_gateway.ToolRef(t.service_id, t.operation)
-            for t in await agents.effective_tools(s, spec)
-        ]
+        service_refs = await agents.effective_tools(s, spec)
+        mcp_refs = await agents.effective_mcp_servers(s, spec)
+        for scope_of in self.scope_providers:
+            if (scope := await scope_of(s, run)) is not None:
+                service_refs, mcp_refs = scope.narrow(service_refs, mcp_refs)
+        refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in service_refs]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
         for run_tools in self.run_tool_providers:
             mcp_builtins += [n for n in await run_tools(s, run) if n not in mcp_builtins]
         # serwery zewnętrzne przed przepustką: pobranie poświadczenia zapisuje audyt we własnej sesji, a przepustka
         # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
-        mcp_refs = await agents.effective_mcp_servers(s, spec)
         external: list[tuple[str, dict[str, Any], list[str] | None]] = []
         relayed: list[tuple[str, str, list[str] | None]] = []
         if mcp_refs:

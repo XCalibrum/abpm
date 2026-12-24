@@ -9,6 +9,9 @@
 - Etykiety i komunikaty: koncept „Pool” zastąpiony w interfejsie „Agent” (nazwy torów, menu „＋”, ustawienia AI, komunikaty walidacji, pusty stan). Ścieżka systemowa i ścieżka błędu zachowują nazwy. Model danych, API i zapisany JSON bez zmian.
 - Podwidok „Nowy agent”: nazwa poola pochodzi z wybranego agenta (pole „Nazwa agenta” usunięte), selector agenta ma etykietę „Wybrany agent”, opis agenta w podpowiedzi po najechaniu (opcje listy wyboru oraz nagłówek poola na kanwie — `description` w `PoolOut`).
 
+## 0.47.0 — 2026-12-24
+- Formularz zadania: „Narzędzia w tym kroku” (okno z szukaniem i stronami), pole „Na czym się skupić”.
+
 ## 0.46.0 — 2026-12-16
 - Bloczek startowy: rodzaj „Z formularza” z odnośnikiem do nowej usługi wyzwalającej „Formularz”.
 

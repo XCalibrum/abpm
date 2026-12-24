@@ -25,6 +25,7 @@ from modules.credentials import CredentialStore, OAuthLogin, UsageCheck
 from modules.engine import Engine
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
+from modules.engine import scope as engine_scope
 from modules.human import TaskListener
 from modules.quick_actions import RecordTriggers
 from modules.repair import Repair
@@ -132,6 +133,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(knowledge.tools_for)  # A12: memory_search / memory_save
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
+    runs.scope_providers.append(engine_scope.scope_for_run)  # zawężenie narzędzi kroku procesu
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
     runs.prompt_providers.append(task_assistant.prompt_for)
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów

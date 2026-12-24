@@ -3,6 +3,9 @@
 ## Niewydane
 - Start procesu: stałe z `trigger.params` to wartości domyślne przy starcie (przy `event` dokłada je zdarzenie), parametr „Plik” (sprawdzenie prawa do pliku, plik w `attachments/` agenta), `files` w `POST /api/process-runs`.
 
+## 0.51.0 — 2026-12-24
+- Zakres narzędzi kroku: znacznik `BRAK_NARZEDZI`, jedna próba z pełnym zakresem w tej samej sesji albo błąd kroku.
+
 ## 0.50.0 — 2026-12-23
 - Szczegóły przebiegu mają `branches`, `rolled_back`, `lost_race` i `waiting_lock`, oś czasu obejmuje kroki gałęzi (`branch`, `run_id`). Anulowana gałąź nie dopisze już rekordu po cofnięciu transakcji.
 - Rozgałęzienie równoległe (kroki `fork` i `join`): każda gałąź to przebieg potomny (`parent_run_id`, `branch_of`, `branch_name`), przebieg nadrzędny czeka na kroku „Rozdziel”. Tryb `all` (błąd gałęzi anuluje pozostałe i kończy krok błędem) i `first` (pierwsza udana, reszta anulowana). Ustawienie `processes.max_parallel_branches` (domyślnie 5). Lista przebiegów pokazuje tylko przebiegi główne. Migracja 0104.

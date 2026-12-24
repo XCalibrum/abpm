@@ -13,7 +13,9 @@ from typing import Any
 
 MAX_QUESTIONS = 5
 RESULT_LIMIT = 6000
-MARKER = re.compile(r"^[\s>*_#-]*(PYTANIE|WERDYKT)\s*[:：]\s*(.*?)[\s*_]*$", re.IGNORECASE)
+MARKER = re.compile(
+    r"^[\s>*_#-]*(PYTANIE|WERDYKT|BRAK_NARZEDZI)\s*[:：]\s*(.*?)[\s*_]*$", re.IGNORECASE
+)
 LOOKBACK = 25
 
 
@@ -53,6 +55,7 @@ def step_prompt(
     reviewer: bool,
     table_columns: list[list[tuple[str, str]]] | None = None,
     direct: bool = False,
+    scoped: bool = False,
 ) -> str:
     parts = [f"Proces „{process}”, Twój krok: „{title}”."]
     if focus:
@@ -79,6 +82,11 @@ def step_prompt(
         rules.append(
             "Oceń wynik wcześniejszego kroku. Zakończ odpowiedź linią `WERDYKT: OK`, a gdy wynik wymaga "
             "poprawy — linią `WERDYKT: ODRZUCONE` i w kolejnych liniach konkretne uwagi."
+        )
+    if scoped:
+        rules.append(
+            "W tym kroku masz celowo zawężony zestaw narzędzi. Jeśli bez narzędzia spoza niego nie da się wykonać "
+            "kroku, niczego nie zmyślaj i zakończ odpowiedź linią `BRAK_NARZEDZI: <czego brakuje>`."
         )
     for columns in table_columns or []:
         names = ", ".join(f"`{key}` ({label})" for key, label in columns)

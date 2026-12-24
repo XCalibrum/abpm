@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select
 
 from modules.audit.models import AuditLog
+from modules.external_api import oauth
 from modules.external_api.models import ExtGrant
 from modules.external_api.tests.helpers import (
     DESKTOP,
@@ -433,3 +436,28 @@ async def test_admin_sees_and_revokes_user_grants(client):
     assert (await client.get("/api/ext/v1/me", headers=bearer(tokens))).status_code == 401
     log = (await client.get("/api/audit?action=ext.revoke")).status_code
     assert log in (200, 404)
+
+
+async def test_salesforce_parallel_refresh_keeps_consent_only_briefly(client, monkeypatch):
+    addin = {"client_id": "xbpm-salesforce", "redirect_uri": "https://sf.example.com/callback"}
+    await enable(client, **{"external_api.redirects.xbpm-salesforce": addin["redirect_uri"]})
+    first = (await exchange(client, await code_for(client, **addin), **addin)).json()
+
+    async def refresh(token: str):
+        data = {
+            "grant_type": "refresh_token",
+            "client_id": addin["client_id"],
+            "refresh_token": token,
+        }
+        return await client.post("/api/ext/oauth/token", data=data)
+
+    second = await refresh(first["refresh_token"])
+    assert second.status_code == 200
+    late = await refresh(first["refresh_token"])
+    assert late.status_code == 400 and "refresh_token" not in late.json()
+    third = await refresh(second.json()["refresh_token"])
+    assert third.status_code == 200
+    # po oknie tolerancji stary token znów znaczy wyciek i zgoda przepada
+    monkeypatch.setattr(oauth, "RACE_GRACE", timedelta())
+    assert (await refresh(second.json()["refresh_token"])).status_code == 400
+    assert (await refresh(third.json()["refresh_token"])).status_code == 400

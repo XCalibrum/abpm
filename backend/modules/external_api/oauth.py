@@ -35,6 +35,10 @@ AUDIENCE = "xbpm-ext"
 CODE_TTL = timedelta(minutes=5)
 ACCESS_TTL = 900
 REFRESH_IDLE = timedelta(days=30)
+#: Salesforce odświeża token równolegle w kilku transakcjach z tą samą kopią. Przez chwilę po rotacji spóźniona
+#: prośba tej aplikacji dostaje tylko odmowę, bez odbierania zgody
+RACE_GRACE = timedelta(seconds=30)
+RACING_CLIENTS = frozenset({"xbpm-salesforce"})
 #: ``code_verifier`` i ``code_challenge``: 43 do 128 znaków bez dopełnienia (RFC 7636 §4.1)
 _PKCE = re.compile(r"[A-Za-z0-9\-._~]{43,128}")
 _STATE = re.compile(r"[\x21-\x7e]{1,2048}")
@@ -268,6 +272,9 @@ async def refresh(s: AsyncSession, client_id: str, token: str) -> dict[str, Any]
     if grant is None or grant.client_id != client_id:
         raise TokenError("invalid_grant")
     if grant.refresh_digest != d:
+        rotated = grant.refresh_expires_at - REFRESH_IDLE
+        if client_id in RACING_CLIENTS and utcnow() - rotated < RACE_GRACE:
+            raise TokenError("invalid_grant")
         # stary token po rotacji: ktoś ma jego kopię, więc zgoda przepada (RFC 9700 §4.14.2)
         await s.delete(grant)
         audit.record(

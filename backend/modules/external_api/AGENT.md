@@ -18,7 +18,8 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
 2. Strona zgody w UI (`/oauth/authorize`) woła `POST /api/ext/oauth/request` (co pokazać) i `/authorize` (kod).
    Nieznany klient albo obcy adres zwrotny: błąd na stronie XBPM, nigdy przekierowanie.
 3. `POST /api/ext/oauth/token`: kod jednorazowy (5 min) z PKCE S256 na token dostępu (JWT ES256, 15 min) i token
-   odświeżający (30 dni bezczynności, rotowany). Powtórne użycie kodu albo starego tokenu odświeżającego usuwa zgodę.
+   odświeżający (30 dni bezczynności, rotowany). Powtórne użycie kodu albo starego tokenu odświeżającego usuwa zgodę (wyjątek: Salesforce przez 30 s po rotacji dostaje tylko odmowę,
+   bo odświeża równolegle).
 4. Każde żądanie `/api/ext/v1` sprawdza: podpis, `aud`, zgodę w bazie, aktywne konto, odcisk hasła, zakres.
    Uprawnienia osoby liczy `principal_for` przy każdym żądaniu (jak sesja), widoczność procesów i przebiegów
    te same funkcje co UI (`processes.get_for`, `engine.visibility`).

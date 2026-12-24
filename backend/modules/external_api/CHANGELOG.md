@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.2.2 — 2026-12-24
+- Równoległe odświeżenie tokenu przez Salesforce nie odbiera już zgody (okno 30 s, bez wydawania tokenów).
+
 ## 0.2.1 — 2026-12-24
 - CORS także dla metadanych OAuth (`/.well-known/oauth-authorization-server`), bez tego panel Outlooka z innego źródła nie zaczynał logowania.
 

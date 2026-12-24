@@ -122,7 +122,7 @@ describe("Wyniki zadań", () => {
     const calls = api({ "GET /results": () => ({ json: { items: [ITEM], total: 1, unread: 1, folders } }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/tasks/results" });
-    const grid = await screen.findByRole("list", { name: "Procesy z wynikami" });
+    const grid = await screen.findByRole("list", { name: "Foldery wyników" });
     expect(within(grid).getByText("Faktury")).toBeInTheDocument();
     expect(within(grid).getByText("Nowe: 1")).toBeInTheDocument();
     expect(screen.queryByText("Kursy walut")).not.toBeInTheDocument();
@@ -136,5 +136,42 @@ describe("Wyniki zadań", () => {
     api({ "GET /results": () => ({ json: { items: [], total: 0, unread: 0 } }) });
     renderApp(<App />, { route: "/tasks/results" });
     expect(await screen.findByText("Nie ma jeszcze wyników zadań.")).toBeInTheDocument();
+  });
+});
+
+describe("Foldery wyników", () => {
+  const FOLDERS = [{ name: "Kursy NBP", label: "Waluty", count: 1, unread: 1, last: null }];
+  const OWN = { id: "f1", name: "Na potem", parent_id: null, editable: true };
+
+  it("w katalogu głównym widać własne foldery i foldery procesów z nadaną nazwą", async () => {
+    api({
+      "GET /results": () => ({ json: { items: [ITEM], total: 1, unread: 1, folders: FOLDERS, folder_counts: { f1: 2 } } }),
+      "GET /folders?scope=results": () => ({ json: { items: [OWN] } }),
+    });
+    renderApp(<App />, { route: "/tasks/results" });
+    const grid = await screen.findByRole("list", { name: "Foldery wyników" });
+    expect(await within(grid).findByText("Na potem")).toBeInTheDocument();
+    expect(within(grid).getByText("Waluty")).toBeInTheDocument();
+    expect(within(grid).getByText("Kursy NBP")).toBeInTheDocument();
+  });
+
+  it("wynik przenosi się do własnego folderu przyciskiem, a nazwę folderu procesu można zmienić", async () => {
+    const sent: { path: string; body: unknown }[] = [];
+    api({
+      "GET /results": () => ({ json: { items: [ITEM], total: 1, unread: 1, folders: FOLDERS } }),
+      "GET /folders?scope=results": () => ({ json: { items: [OWN] } }),
+      "POST /results/r1/move": (body) => (sent.push({ path: "move", body }), { json: ITEM }),
+      "PUT /results/shelves": (body) => (sent.push({ path: "shelves", body }), { status: 204 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/tasks/results?process=Kursy+NBP" });
+    await user.click(await screen.findByRole("button", { name: "Przenieś: Kursy walut" }));
+    await user.click(await screen.findByRole("button", { name: "Na potem" }));
+    await waitFor(() => expect(sent).toContainEqual({ path: "move", body: { folder_id: "f1" } }));
+    const name = screen.getByRole("textbox", { name: "Nazwa folderu" });
+    await user.clear(name);
+    await user.type(name, "Kursy dnia");
+    await user.tab();
+    await waitFor(() => expect(sent).toContainEqual({ path: "shelves", body: { process: "Kursy NBP", label: "Kursy dnia" } }));
   });
 });

@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.58.0 — 2026-12-24
+- Narzędzie `builder_organize_results` (lista, nazwa folderu procesu, przenoszenie wyniku).
+
 ## Niewydane
 - Foldery: parametr `folder` („A/B/C”, brakujące foldery powstają) w narzędziach tworzących agenta, proces, skill, wiedzę, usługę, obiekt, stronę, szablon formularza, przewodnik i wyzwalacz oraz nowe narzędzie `builder_move_to_folder` (także serwery MCP, pusty folder = katalog główny). Błąd folderu nie cofa utworzenia elementu (`folder_error` w wyniku).
 - Narzędzia `builder_list_roles`, `builder_create_role`, `builder_update_role` (zakres `packages`, wymagają zarządzania użytkownikami). Uprawnień administracyjnych agent nie nadaje, ról nie usuwa.

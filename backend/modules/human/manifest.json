@@ -1,7 +1,7 @@
 {
   "id": "A16",
   "name": "human",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "adaptacja: xbpm human (zadanie, walidacja odpowiedzi, idempotentne tworzenie) — bez ról, przypisań, plików i eskalacji",
   "provides": [

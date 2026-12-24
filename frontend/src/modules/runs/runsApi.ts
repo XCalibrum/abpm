@@ -21,6 +21,9 @@ export interface ResultItem {
   read: boolean;
   /** status do filtrowania (np. Zaakceptowane) i rekord, do którego należy wynik */
   status?: string;
+  /** własny folder albo folder innego procesu, do którego przeniesiono wynik */
+  folder_id?: string | null;
+  shelf?: string | null;
   subject?: { object: string; key: string; value: string } | null;
 }
 

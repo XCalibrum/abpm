@@ -116,6 +116,8 @@ export function App() {
           <Route path="runs/:runId" element={<RunPage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="tasks/results" element={<ResultsPage />} />
+          <Route path="tasks/results/folders/new" element={<FolderFormPage base="/tasks/results" scope="results" titleKey="tasks.tab.results" />} />
+          <Route path="tasks/results/folders/:folderId" element={<FolderFormPage base="/tasks/results" scope="results" titleKey="tasks.tab.results" />} />
           <Route path="tasks/results/:resultId" element={<ResultPage />} />
           <Route path="agents" element={<AgentsPage />} />
           <Route path="agents/new" element={<AgentCreatePage />} />

@@ -27,6 +27,7 @@ from modules.builder.packages import PACKAGE_TOOLS, package_tools
 from modules.builder.pages import PAGE_TOOLS, page_tools
 from modules.builder.read import READ_TOOLS, read_tools
 from modules.builder.repair import REPAIR_TOOLS, repair_tools
+from modules.builder.results import RESULTS_TOOL, results_tool
 from modules.builder.roles import ROLE_TOOLS, role_tools
 from modules.builder.runs import RUN_TOOLS, run_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
@@ -73,6 +74,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *REPAIR_TOOLS,
         *RUN_TOOLS,
         *ACTIVITY_TOOLS,
+        RESULTS_TOOL,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
@@ -174,6 +176,7 @@ def builtins(
         FOLDER_TOOL: move_tool(sessionmaker),
         SHARE_USERS_TOOL: share_users_tool(sessionmaker),
         ACCESS_TOOL: access_tool(sessionmaker),
+        RESULTS_TOOL: results_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

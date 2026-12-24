@@ -94,7 +94,7 @@ export interface DragItem {
   kind: string;
   id: string;
 }
-const DRAG_TYPE = "application/x-abpm-item";
+export const DRAG_TYPE = "application/x-abpm-item";
 
 /** Przeciąganie kafelków: ``item`` — co ten kafelek niesie; ``onDropItem`` — kafelek przyjmuje upuszczone elementy. */
 export interface TileDnd {

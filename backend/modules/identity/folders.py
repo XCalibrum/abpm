@@ -60,6 +60,7 @@ SCOPES = (
     "forms",
     "guides",
     "library",
+    "results",
 )
 
 

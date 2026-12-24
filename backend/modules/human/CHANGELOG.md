@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.15.0 — 2026-12-24
+- Wyniki: własne foldery (rodzaj `results`), przenoszenie między folderami procesów (`POST /results/{id}/move`), własna nazwa folderu procesu (`PUT /results/shelves`), migracja `0109`.
+
 ## 0.14.0 — 2026-12-21
 - Rodzaj zadania `ack` (do odhaczenia): tytuł, treść i przycisk „Zrobione”, odpowiedź `{decision: approve, done: true, text, by}`, odrzucenie 422.
 - Pole `notify` zadania (aplikacje pokazują nowe zadanie jako powiadomienie systemowe), `create(..., notify=)`, `to_dict` zwraca `notify`. Migracja `0100`.

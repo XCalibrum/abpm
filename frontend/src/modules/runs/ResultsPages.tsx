@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder, FolderUp, Pencil, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, Page, Pagination, SavedViewsBar, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, SavedViewsBar, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
+import { DRAG_TYPE } from "@/modules/design_system/Tile";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { formatTime } from "./RunsPage";
+import { DropBar, MoveButton, moveTargets, type MoveTarget, type ProcessFolder } from "./ResultMove";
 import type { ResultDetail, ResultItem } from "./runsApi";
 
 export const RESULTS = "/tasks/results";
@@ -17,9 +19,6 @@ interface ResultsState {
   only: "all" | "unread";
   status: string;
 }
-
-/** Folder wyników jednego procesu. */
-type ResultFolder = { name: string; count: number; unread: number; last: string | null };
 
 /** Podmenu ekranu Zadania: do zrobienia i wyniki zadań (zakładki z adresami, więc działa wstecz i odświeżanie). */
 export function TasksTabs({ current, unread = 0 }: { current: "open" | "results"; unread?: number }) {
@@ -50,15 +49,22 @@ export function ResultsPage() {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<"all" | "unread">("all");
   const [status, setStatus] = useState("");
-  const [folders, setFolders] = useState<ResultFolder[]>([]);
+  const [folders, setFolders] = useState<ProcessFolder[]>([]);
+  const [folderCounts, setFolderCounts] = useState<Record<string, number>>({});
+  const { folders: custom, reload: reloadFolders } = useFolders("results");
+  const navigate = useNavigate();
+  const [dragged, setDragged] = useState("");
+  const [removing, setRemoving] = useState<FolderItem | null>(null);
+  const [version, setVersion] = useState(0);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [params] = useSearchParams();
   const subject = params.get("subject") ?? "";
   const process = params.get("process") ?? "";
+  const folderId = params.get("folder") ?? "";
   const [offset, setOffset] = useState(0);
-  const [prevProcess, setPrevProcess] = useState(process);
-  if (prevProcess !== process) {
-    setPrevProcess(process);
+  const [prevPlace, setPrevPlace] = useState(`${process}|${folderId}`);
+  if (prevPlace !== `${process}|${folderId}`) {
+    setPrevPlace(`${process}|${folderId}`);
     setOffset(0);
   }
   const [error, setError] = useState<string | null>(null);
@@ -69,23 +75,32 @@ export function ResultsPage() {
     if (query.trim()) params.set("q", query.trim());
     if (only === "unread") params.set("unread", "true");
     if (process) params.set("process", process);
+    if (folderId) params.set("folder", folderId);
     if (status) params.set("status", status);
     if (subject) params.set("subject", subject);
-    api<{ items: ResultItem[]; total: number; unread: number; folders?: ResultFolder[]; statuses?: string[] }>(`/results?${params}`, { signal: ctrl.signal }).then(
+    api<{ items: ResultItem[]; total: number; unread: number; folders?: ProcessFolder[]; folder_counts?: Record<string, number>; statuses?: string[] }>(`/results?${params}`, { signal: ctrl.signal }).then(
       (r) => {
         setItems(r.items);
         setTotal(r.total);
         setUnread(r.unread);
         setFolders(r.folders ?? []);
+        setFolderCounts(r.folder_counts ?? {});
         setStatuses(r.statuses ?? []);
       },
       (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
     );
     return () => ctrl.abort();
-  }, [query, only, offset, process, status, subject, size]);
+  }, [query, only, offset, process, folderId, status, subject, size, version]);
 
-  // bez filtrów i przy kilku procesach wyniki leżą w folderach procesów
-  const showFolders = !process && !query.trim() && only === "all" && !status && !subject && folders.length > 1;
+  // bez filtrów w katalogu głównym widać foldery: własne i procesów
+  const root = !process && !folderId && !query.trim() && only === "all" && !status && !subject;
+  const chain = folderChain(custom, folderId);
+  const here = chain.at(-1) ?? null;
+  const subfolders = custom.filter((f) => (f.parent_id ?? null) === (folderId || null));
+  const showFolders = root && (folders.length > 0 || subfolders.length > 0);
+  const current = folders.find((f) => f.name === process);
+  const processLabel = current?.label || process;
+  const targets = moveTargets(custom, folders, t("results.no_process")).filter((x) => x.key !== (folderId ? `f:${folderId}` : `p:${process}`));
   const state: ResultsState = { query, only, status };
   const active = saved.views.find((v) => v.id === viewId);
   const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : query !== "" || only !== "all" || status !== "";
@@ -97,14 +112,57 @@ export function ResultsPage() {
     setOffset(0);
   };
   const folderUrl = (name: string) => `${RESULTS}?${new URLSearchParams({ process: name })}`;
+  const customUrl = (id: string | null) => (id ? `${RESULTS}?${new URLSearchParams({ folder: id })}` : RESULTS);
+  const run = useCallback(
+    async (action: () => Promise<unknown>) => {
+      try {
+        await action();
+        await reloadFolders();
+        setVersion((v) => v + 1);
+      } catch (e) {
+        setError(humanMessage(e));
+      }
+    },
+    [reloadFolders],
+  );
+  const move = (id: string, target: MoveTarget | null) => {
+    setDragged("");
+    void run(() => api(`/results/${id}/move`, { method: "POST", body: target?.body ?? {}, note: "save.saved" }));
+  };
+  const nest = (drag: DragItem, parent: string | null) => {
+    if (drag.kind === "folder") void run(() => api(`/folders/${drag.id}`, { method: "PUT", body: parent ? { parent_id: parent } : { to_root: true } }));
+  };
 
   return (
     <Page
-      title={process || t("nav.tasks")}
-      crumbs={process ? [{ label: t("tasks.tab.results"), to: RESULTS }] : undefined}
+      title={here?.name ?? (process ? processLabel : t("nav.tasks"))}
+      crumbs={process || here ? [{ label: t("tasks.tab.results"), to: RESULTS }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: customUrl(f.id) }))] : undefined}
+      actions={
+        process ? undefined : (
+          <>
+            {here && (
+              <>
+                <LinkButton to={`${RESULTS}/folders/${here.id}`} variant="ghost" aria-label={t("folder.edit")}>
+                  <Pencil size={14} aria-hidden />
+                </LinkButton>
+                <Button variant="ghost" aria-label={t("folder.delete")} title={t("folder.delete")} onClick={() => setRemoving(here)}>
+                  <Trash2 size={14} aria-hidden />
+                </Button>
+              </>
+            )}
+            <LinkButton to={`${RESULTS}/folders/new${here ? `?parent=${here.id}` : ""}`}>
+              <Folder size={14} aria-hidden />
+              {t("folder.new")}
+            </LinkButton>
+          </>
+        )
+      }
     >
-      {!process && <TasksTabs current="results" unread={unread} />}
+      {!process && !here && <TasksTabs current="results" unread={unread} />}
       {error && <Alert>{error}</Alert>}
+      {process && current && (
+        <TextField label={t("results.folder_name")} value={current.label ?? ""} placeholder={process} onCommit={(label) => void run(() => api("/results/shelves", { method: "PUT", body: { process, label }, note: "save.saved" }))} />
+      )}
       <FilterBar viewToggle
         search={query}
         onSearch={(v) => {
@@ -150,40 +208,87 @@ export function ResultsPage() {
           apply(null);
         }}
       />
-      {showFolders && (
+      {(showFolders || here) && (
         <TileGrid label={t("results.folders")}>
-          {folders.map((f) => (
+          {here && <Tile variant="folder" to={customUrl(here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} dnd={{ onDropItem: (d) => (d.kind === "folder" ? nest(d, here.parent_id) : move(d.id, null)) }} />}
+          {subfolders.map((f) => (
             <Tile
-              key={f.name}
-              to={folderUrl(f.name)}
+              key={f.id}
+              variant="folder"
+              to={customUrl(f.id)}
               mark={<TileIcon icon={Folder} />}
-              title={f.name || t("results.no_process")}
-              subtitle={t("results.folder_count", { count: f.count })}
-              meta={[f.last ? formatTime(f.last) : null, f.unread > 0 ? <strong key="new" className="text-accent">{t("results.folder_new", { count: f.unread })}</strong> : null].filter(Boolean)}
+              title={f.name}
+              subtitle={t("results.folder_count", { count: folderCounts[f.id] ?? 0 })}
+              dnd={{ item: { kind: "folder", id: f.id }, onDropItem: (d) => (d.kind === "folder" ? nest(d, f.id) : move(d.id, { key: `f:${f.id}`, label: f.name, body: { folder_id: f.id } })) }}
             />
           ))}
+          {showFolders &&
+            !here &&
+            folders.map((f) => (
+              <Tile
+                key={`p:${f.name}`}
+                to={folderUrl(f.name)}
+                mark={<TileIcon icon={Folder} />}
+                title={f.label || f.name || t("results.no_process")}
+                subtitle={t("results.folder_count", { count: f.count })}
+                meta={[f.label ? f.name : null, f.last ? formatTime(f.last) : null, f.unread > 0 ? <strong key="new" className="text-accent">{t("results.folder_new", { count: f.unread })}</strong> : null].filter(Boolean)}
+              />
+            ))}
         </TileGrid>
       )}
-      {!showFolders && items && items.length === 0 && <EmptyState icon={FileText} text={t("results.empty")} />}
+      {!showFolders && items && items.length === 0 && subfolders.length === 0 && <EmptyState icon={FileText} text={t("results.empty")} />}
       {!showFolders && items && items.length > 0 && (
-        <TileGrid label={t("tasks.tab.results")}>
-          {items.map((r) => (
-            <Tile
-              key={r.id}
-              to={`${RESULTS}/${r.id}`}
-              mark={<TileIcon icon={FileText} />}
-              title={r.custom_name || r.headline || r.title}
-              subtitle={r.custom_note || r.summary || [process ? "" : r.process_name, r.subject ? `${r.subject.object} ${r.subject.value}` : ""].filter(Boolean).join(" · ")}
-              meta={[
-                r.status || null,
-                ...(r.highlights ?? []).slice(0, 3).map((h) => `${h.label}: ${h.value}`),
-                formatTime(r.created_at),
-                r.read ? null : <strong key="new" className="text-accent">{t("results.new")}</strong>,
-              ].filter(Boolean)}
-            />
-          ))}
-        </TileGrid>
+        <div
+          onDragStart={(e) => {
+            const raw = e.dataTransfer.getData(DRAG_TYPE);
+            if (!raw) return;
+            const { id } = JSON.parse(raw) as DragItem;
+            // pas pojawia się po starcie przeciągania, inaczej przeglądarka potrafi je przerwać
+            setTimeout(() => setDragged(id), 0);
+          }}
+          onDragEnd={() => setDragged("")}
+        >
+          <TileGrid label={t("tasks.tab.results")}>
+            {items.map((r) => {
+              const title = r.custom_name || r.headline || r.title;
+              const moved = Boolean(r.folder_id || r.shelf);
+              return (
+                <Tile
+                    key={r.id}
+                    to={`${RESULTS}/${r.id}`}
+                    mark={<TileIcon icon={FileText} />}
+                    title={title}
+                    subtitle={r.custom_note || r.summary || [process && !moved ? "" : r.process_name, r.subject ? `${r.subject.object} ${r.subject.value}` : ""].filter(Boolean).join(" · ")}
+                    meta={[
+                      moved ? t("results.origin", { process: r.process_name }) : null,
+                      r.status || null,
+                      ...(r.highlights ?? []).slice(0, 3).map((h) => `${h.label}: ${h.value}`),
+                      formatTime(r.created_at),
+                      r.read ? null : <strong key="new" className="text-accent">{t("results.new")}</strong>,
+                    ].filter(Boolean)}
+                    dnd={{ item: { kind: "item", id: r.id } }}
+                    action={<MoveButton name={title} targets={targets} onMove={(x) => move(r.id, x)} onBack={moved ? () => move(r.id, null) : undefined} />}
+                />
+              );
+            })}
+          </TileGrid>
+        </div>
       )}
+      {dragged && targets.length > 0 && <DropBar targets={targets} onDrop={(x) => move(dragged, x)} />}
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={t("folder.delete_title")}
+        message={removing ? t("folder.delete_confirm_moves", { name: removing.name, count: folderCounts[removing.id] ?? 0 }) : ""}
+        confirmLabel={t("common.delete")}
+        onConfirm={async () => {
+          const target = removing;
+          if (!target) return;
+          setRemoving(null);
+          await run(() => api(`/folders/${target.id}`, { method: "DELETE" }));
+          navigate(customUrl(target.parent_id), { replace: true });
+        }}
+      />
       {!showFolders && <Pagination kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </Page>
   );
@@ -290,8 +395,9 @@ export function ResultPage() {
   const [result, setResult] = useState<ResultDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-  // zawsze do wyników tego procesu (bez zgadywania z historii)
-  const back = () => navigate(result?.process_name ? `${RESULTS}?${new URLSearchParams({ process: result.process_name })}` : RESULTS);
+  // zawsze do folderu, w którym wynik leży (bez zgadywania z historii)
+  const home: Record<string, string> = result?.folder_id ? { folder: result.folder_id } : { process: result?.shelf || result?.process_name || "" };
+  const back = () => navigate(Object.values(home)[0] ? `${RESULTS}?${new URLSearchParams(home)}` : RESULTS);
 
   useEffect(() => {
     api<ResultDetail>(`/results/${resultId}`).then(

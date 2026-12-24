@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.30.0 — 2026-12-24
+- Wyniki zadań: foldery własne i procesów, zmiana nazwy, przeciąganie i przycisk „Przenieś”.
+
 ## Niewydane
 - Gałęzie mają zwijane kroki i dane wejścia i wyjścia, oś czasu ma równoległe pasy, a start procesu pozwala wskazać krok, przed którym przebieg się zatrzyma.
 - Bramka równoległa w przebiegu: lista gałęzi ze stanem, kroki gałęzi na osi czasu i na schemacie, stany „Zatrzymany”, „Czeka na blokadę” i liczba cofniętych zapisów, „Wznów od kroku” i „Zatrzymaj przed krokiem” w oknie z szukaniem, „Idź dalej” z punktu zatrzymania.

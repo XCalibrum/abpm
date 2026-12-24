@@ -7,11 +7,11 @@ from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy import JSON, Boolean, Index, String, Text
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Owned, new_id
+from modules.identity import Foldered, Owned, new_id
 
 #: ``ack``: zadanie do odhaczenia (tytuł, treść i przycisk „Zrobione”), np. powiadomienie dla grupy osób
 KINDS = ("question", "approval", "manual", "review", "repair", "repair_process", "ack")
@@ -68,10 +68,11 @@ class HumanTask(Owned, Base):
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
-class TaskResult(Owned, Base):
+class TaskResult(Owned, Foldered, Base):
     """Wynik kroku „Podgląd i akceptacja”: migawka formularza z wartościami, do przejrzenia w „Wynikach zadań”."""
 
     __tablename__ = "task_results"
+    folder_scope = "results"
     __table_args__ = (
         Index("ix_task_results_owner", "owner_id", "created_at"),
         Index("ix_task_results_subject", "subject_value"),
@@ -82,6 +83,9 @@ class TaskResult(Owned, Base):
     step_id: Mapped[str] = mapped_column(String(40), nullable=False)
     process_name: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: folder procesu, do którego człowiek przeniósł wynik (None = folder procesu, z którego pochodzi);
+    #: ``folder_id`` (własny folder) ma pierwszeństwo. ``process_name`` zawsze mówi, skąd wynik pochodzi
+    shelf: Mapped[str | None] = mapped_column(String(120))
     #: ``forms.Form`` z chwili wykonania (wynik nie zmienia się razem z edytorem procesu)
     form: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     #: wartości pól po decyzji człowieka (klucz pola → wartość, tabela → lista wierszy)
@@ -112,3 +116,15 @@ class TaskResult(Owned, Base):
     custom_note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class ResultShelf(Base):
+    """Własna nazwa folderu wyników jednego procesu (tylko dla tej osoby, proces zostaje bez zmian)."""
+
+    __tablename__ = "result_shelves"
+
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    process_name: Mapped[str] = mapped_column(String(120), primary_key=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)

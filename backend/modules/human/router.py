@@ -62,6 +62,7 @@ async def list_results(
     process: str = "",
     status: str = "",
     subject: str = "",
+    folder: str = "",
     limit: int = 20,
     offset: int = 0,
     p: Principal = Depends(current_user),
@@ -76,6 +77,7 @@ async def list_results(
         process=process,
         status=status,
         subject=subject,
+        folder=folder,
         limit=limit,
         offset=offset,
     )
@@ -85,8 +87,42 @@ async def list_results(
         "unread": await service.unread_count(s, p),
         "processes": await service.result_processes(s, p),
         "folders": await service.result_folders(s, p),
+        "folder_counts": await service.own_folder_counts(s, p),
         "statuses": await service.result_statuses(s, p),
     }
+
+
+class ShelfIn(BaseModel):
+    process: str = Field(max_length=120)
+    label: str = Field(default="", max_length=120)
+
+
+class MoveIn(BaseModel):
+    folder_id: str | None = Field(default=None, max_length=36)
+    process: str | None = Field(default=None, max_length=120)
+
+
+@results_router.put("/shelves", status_code=204)
+async def rename_shelf(
+    body: ShelfIn, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> None:
+    """Własna nazwa folderu wyników procesu (pusta przywraca nazwę procesu)."""
+    await service.rename_shelf(s, p, body.process, body.label)
+    await s.commit()
+
+
+@results_router.post("/{result_id}/move")
+async def move_result(
+    result_id: str,
+    body: MoveIn,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    result = await service.move_result(
+        s, p, result_id, folder_id=body.folder_id, process=body.process
+    )
+    await s.commit()
+    return service.result_to_dict(result)
 
 
 @results_router.get("/{result_id}")

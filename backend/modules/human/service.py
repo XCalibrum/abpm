@@ -19,8 +19,9 @@ from app.core.redaction import redact
 from modules import audit
 from modules.forms import Form, validate_values
 from modules.human.draft import proposals
-from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, TaskResult
+from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, ResultShelf, TaskResult
 from modules.identity import Permission, Principal, access
+from modules.identity import folders as identity_folders
 
 Decision = Literal["approve", "reject"]
 TaskListener = Callable[[HumanTask], Awaitable[None]]
@@ -545,6 +546,7 @@ async def list_results(
     process: str = "",
     status: str = "",
     subject: str = "",
+    folder: str = "",
     limit: int = 20,
     offset: int = 0,
 ) -> tuple[list[TaskResult], int]:
@@ -567,7 +569,9 @@ async def list_results(
             | TaskResult.search_text.like(like)
         )
     if process.strip():
-        stmt = stmt.where(TaskResult.process_name == process.strip())
+        stmt = stmt.where(TaskResult.folder_id.is_(None), _shelf() == process.strip())
+    if folder:
+        stmt = stmt.where(TaskResult.folder_id == folder)
     if status.strip():
         stmt = stmt.where(TaskResult.status == status.strip())
     if subject.strip():
@@ -635,28 +639,93 @@ async def result_processes(s: AsyncSession, actor: Principal) -> list[str]:
     return [name for name in await s.scalars(stmt) if name]
 
 
+def _shelf() -> Any:
+    """Folder procesu, w którym wynik leży (po przeniesieniu inny niż proces pochodzenia)."""
+    return func.coalesce(TaskResult.shelf, TaskResult.process_name)
+
+
+async def _labels(s: AsyncSession, actor: Principal) -> dict[str, str]:
+    rows = await s.scalars(select(ResultShelf).where(ResultShelf.owner_id == actor.user_id))
+    return {r.process_name: r.label for r in rows}
+
+
 async def result_folders(s: AsyncSession, actor: Principal) -> list[dict[str, Any]]:
-    """Foldery wyników: proces, liczba wyników, nieprzeczytane i data ostatniego (najnowsze na górze)."""
+    """Foldery wyników: proces (z własną nazwą), liczba wyników, nieprzeczytane i data ostatniego (najnowsze
+    na górze). Wyniki przeniesione do własnych folderów liczy ``own_folder_counts``."""
     unread = func.sum(
         case((TaskResult.read_at.is_(None) & (TaskResult.owner_id == actor.user_id), 1), else_=0)
     )
     last = func.max(TaskResult.created_at)
+    shelf = _shelf()
     stmt = (
-        select(TaskResult.process_name, func.count(), unread, last)
-        .group_by(TaskResult.process_name)
+        select(shelf, func.count(), unread, last)
+        .where(TaskResult.folder_id.is_(None))
+        .group_by(shelf)
         .order_by(last.desc())
     )
     if (clause := _visible(actor)) is not None:
         stmt = stmt.where(clause)
+    labels = await _labels(s, actor)
     return [
         {
             "name": name or "",
+            "label": labels.get(name or "", ""),
             "count": int(n),
             "unread": int(u or 0),
             "last": at.isoformat() if at else None,
         }
         for name, n, u, at in (await s.execute(stmt)).all()
     ]
+
+
+async def own_folder_counts(s: AsyncSession, actor: Principal) -> dict[str, int]:
+    """Liczba wyników w każdym własnym folderze."""
+    stmt = (
+        select(TaskResult.folder_id, func.count())
+        .where(TaskResult.folder_id.is_not(None))
+        .group_by(TaskResult.folder_id)
+    )
+    if (clause := _visible(actor)) is not None:
+        stmt = stmt.where(clause)
+    return {str(folder): int(n) for folder, n in (await s.execute(stmt)).all()}
+
+
+async def rename_shelf(s: AsyncSession, actor: Principal, process: str, label: str) -> None:
+    """Własna nazwa folderu procesu. Pusta przywraca nazwę procesu."""
+    process, label = process[:120], " ".join(label.split())[:120]
+    row = await s.get(ResultShelf, (actor.user_id, process))
+    if not label or label == process:
+        if row is not None:
+            await s.delete(row)
+    elif row is None:
+        s.add(ResultShelf(owner_id=actor.user_id, process_name=process, label=label))
+    else:
+        row.label = label
+    await s.flush()
+
+
+async def move_result(
+    s: AsyncSession,
+    actor: Principal,
+    result_id: str,
+    *,
+    folder_id: str | None = None,
+    process: str | None = None,
+) -> TaskResult:
+    """Przenosi wynik do własnego folderu albo do folderu procesu. Bez obu wraca do folderu swojego procesu.
+    Proces, z którego wynik pochodzi (``process_name``), się nie zmienia."""
+    result = await get_result(s, actor, result_id)
+    if folder_id:
+        folder = await identity_folders.get(s, actor, folder_id)
+        if folder.scope != "results" or folder.owner_id != result.owner_id:
+            raise NotFound("folder", folder_id)
+        result.folder_id = folder.id
+    else:
+        result.folder_id = None
+        target = (process or "").strip()[:120]
+        result.shelf = target if target and target != result.process_name else None
+    await s.flush()
+    return result
 
 
 async def result_statuses(s: AsyncSession, actor: Principal) -> list[str]:
@@ -687,6 +756,8 @@ def result_to_dict(result: TaskResult, *, full: bool = False) -> dict[str, Any]:
         "created_at": result.created_at.isoformat(),
         "read": result.read_at is not None,
         "status": result.status,
+        "folder_id": result.folder_id,
+        "shelf": result.shelf,
         "subject": (
             {
                 "object": result.subject_object,

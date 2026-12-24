@@ -324,7 +324,7 @@ html[data-look="sea"] svg.login-octo,
 html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
 html[data-look="sea"] svg.login-octo.octo-small { filter: url(#abpm-pencil-small); }
 html[data-look="sea"] svg.login-octo.octo-small .octo-detail { display: none; }
-html[data-look="sea"] canvas.login-ocean,
+/* Morze na logowaniu i przerwie technicznej rysuje ołówkiem samo (shared/pencil.ts): filtr na całym ekranie przycinał komputer. */
 html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
 html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }
 html[data-look="sea"] :has(> canvas.login-ocean) { background-color: #f7f4ec; }

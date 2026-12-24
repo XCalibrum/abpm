@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useRef } from "react";
+import { useLook } from "@/shared/look";
+import { createPencil } from "@/shared/pencil";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { drawSinkingShip, type SunkShip } from "./sinkingShip";
 import { DAY, DUSK, drawMarineSnow, drawSchools, drawShip, drawSky, drawUnderwater, drawWaterline, mixPalette, waterlinePath, type FishSpot, type Scare, type ShipKind } from "@/shared/ocean";
@@ -9,6 +11,8 @@ const WATERLINE = 0.2;
 /** Czas przejścia dzień ↔ zmierzch, taki sam jak przejazd stron logowania. */
 const FADE_MS = 1400;
 const NO_SHIPS: SunkShip[] = [];
+/** Woda rusza się wolno, więc 30 klatek na sekundę wystarcza, a karta graficzna ma o połowę mniej pracy. */
+const FRAME_MS = 1000 / 30;
 
 interface Vessel {
   kind: ShipKind;
@@ -40,6 +44,7 @@ function vesselX(v: Vessel, w: number, L: number, time: number): number {
  * a pod wodą promienie światła, zawiesina i ławice ryb. ``dusk`` przechodzi płynnie w zmierzch (logowanie domenowe),
  * ``ships={false}`` chowa statki na horyzoncie (np. strona hasła w module users).
  * ``sunk`` to statki zatopione błędnym hasłem (`sinkingShip.ts`), rysowane też przy schowanych statkach.
+ * W stylu `sea` całość rysuje się na płótnie w pamięci, a na ekran trafia ołówkiem (`shared/pencil.ts`).
  * Animacja stoi w ukrytej karcie i przy ograniczonym ruchu (wtedy jedna nieruchoma klatka).
  */
 export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO_SHIPS }: { dusk?: boolean; ships?: boolean; sunk?: SunkShip[] }) {
@@ -55,6 +60,7 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
   sinking.current = sunk;
   /** chwila pierwszej klatki każdego tonącego statku */
   const sinkStart = useRef(new Map<number, number>());
+  const look = useLook();
 
   useEffect(() => {
     const m = mood.current;
@@ -66,19 +72,25 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
 
   useEffect(() => {
     const el = canvas.current;
-    const ctx = el?.getContext("2d");
-    if (!el || !ctx) return;
+    if (!el) return;
+    const pencil = look === "sea" ? createPencil(el) : null;
+    const sheet = pencil ? document.createElement("canvas") : el;
+    const ctx = sheet.getContext("2d");
+    if (!ctx) return;
     let frame = 0;
     let w = 0;
     let h = 0;
     const start = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // kreska ołówka i tak jest miękka, więc pod nią wystarcza jeden piksel na piksel CSS
+      const dpr = pencil ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       w = el.clientWidth;
       h = el.clientHeight;
-      el.width = Math.round(w * dpr);
-      el.height = Math.round(h * dpr);
+      for (const c of [el, sheet]) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -125,10 +137,16 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
         const progress = (now - from) / (ship.dur * 1000);
         if (progress < 1) drawSinkingShip(ctx, ship, Math.max(0, progress), { w, line, time, above, below });
       }
+      pencil?.draw(sheet);
     };
 
+    let painted = 0;
     const loop = (now: number) => {
-      paint(now);
+      // zapas 2 ms: na ekranie 60 Hz ma wypaść co druga klatka, nie co trzecia
+      if (now - painted >= FRAME_MS - 2) {
+        painted = now;
+        paint(now);
+      }
       frame = reduced || document.hidden ? 0 : requestAnimationFrame(loop);
     };
     redraw.current = () => {
@@ -159,8 +177,9 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
       observer?.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       redraw.current = () => undefined;
+      pencil?.destroy();
     };
-  }, [reduced, showShips]);
+  }, [reduced, showShips, look]);
 
   /** Ryba pod kursorem (najbliższa w obrębie swojej długości). */
   const fishAt = (e: { clientX: number; clientY: number }): FishSpot | undefined => {
@@ -191,6 +210,8 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
 
   return (
     <canvas
+      // płótno ma jeden rodzaj kontekstu na całe życie, więc zmiana stylu daje nowe
+      key={look}
       ref={canvas}
       aria-hidden
       className="login-ocean absolute inset-0 h-full w-full"

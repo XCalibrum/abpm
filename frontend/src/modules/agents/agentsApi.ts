@@ -8,7 +8,7 @@ export type ModelAlias = (typeof MODELS)[number];
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 export const isAlias = (m: string | null | undefined): m is ModelAlias => MODELS.includes(m as ModelAlias);
-export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail", "graphics"] as const;
+export const BUILTIN_GROUPS = ["files_read", "files_write", "shell", "web", "mail", "graphics", "library"] as const;
 export type BuiltinGroup = (typeof BUILTIN_GROUPS)[number];
 /** grupa narzędzi wbudowanych albo komenda lokalna z listy administratora (`cmd:<id>`) */
 export type BuiltinEntry = BuiltinGroup | `cmd:${string}`;

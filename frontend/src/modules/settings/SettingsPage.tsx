@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Library, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -151,6 +151,13 @@ export function SettingsPage() {
                 <TextField type="number" label={t("settings.timeout")} value={num(KEYS.timeout)} onCommit={saveInt(KEYS.timeout)} error={errors[KEYS.timeout]} />
               </div>
             </AdvancedOnly>
+          </Card>
+          <Card title={t("settings.library")} icon={Library}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField type="number" label={t("settings.library_max_mb")} value={num(KEYS.libraryMaxMb)} onCommit={saveInt(KEYS.libraryMaxMb)} error={errors[KEYS.libraryMaxMb]} />
+              <TextField type="number" label={t("settings.library_days")} value={num(KEYS.libraryDays)} onCommit={saveInt(KEYS.libraryDays)} error={errors[KEYS.libraryDays]} />
+            </div>
+            <p className="text-xs text-muted">{t("settings.library.hint")}</p>
           </Card>
           <RepairAgentCard value={String(items[KEYS.repairAgent]?.value ?? "")} error={errors[KEYS.repairAgent]} onChange={(id) => void save(KEYS.repairAgent, id)} />
           <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />

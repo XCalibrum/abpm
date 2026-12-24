@@ -38,7 +38,7 @@ async def list_files(
     folder_id: str | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
-    sort: Literal["new", "old", "name", "size"] = "new",
+    sort: Literal["new", "old", "name", "name_desc", "size"] = "new",
     limit: int = 50,
     offset: int = 0,
     me: Principal = Depends(view),

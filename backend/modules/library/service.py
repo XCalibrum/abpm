@@ -282,6 +282,7 @@ async def search(
     order = {
         "old": LibraryFile.created_at.asc(),
         "name": func.lower(LibraryFile.name).asc(),
+        "name_desc": func.lower(LibraryFile.name).desc(),
         "size": LibraryFile.size.desc(),
     }.get(sort, LibraryFile.created_at.desc())
     rows = await s.scalars(stmt.order_by(order, LibraryFile.id).limit(limit).offset(offset))

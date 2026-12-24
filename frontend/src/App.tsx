@@ -53,6 +53,8 @@ import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
 import { GuidesPage } from "@/modules/guides/GuidesPage";
+import { LibraryFilePage } from "@/modules/library/LibraryFilePage";
+import { LibraryPage } from "@/modules/library/LibraryPage";
 import { ConsentPage } from "@/modules/ext_apps";
 import { MySettingsPage } from "@/modules/shell/MySettingsPage";
 import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shell";
@@ -173,6 +175,10 @@ export function App() {
           <Route path="guides/:guideId" element={<GuidePage />} />
           <Route path="guides/folders/new" element={<FolderFormPage base="/guides" scope="guides" titleKey="nav.guides" />} />
           <Route path="guides/folders/:folderId" element={<FolderFormPage base="/guides" scope="guides" titleKey="nav.guides" />} />
+          <Route path="library" element={<LibraryPage />} />
+          <Route path="library/folders/new" element={<FolderFormPage base="/library" scope="library" titleKey="nav.library" />} />
+          <Route path="library/folders/:folderId" element={<FolderFormPage base="/library" scope="library" titleKey="nav.library" />} />
+          <Route path="library/:fileId" element={<LibraryFilePage />} />
           <Route path="forms" element={<TemplatesPage />} />
           <Route path="forms/new" element={<TemplatePage />} />
           <Route path="forms/:templateId" element={<TemplatePage />} />

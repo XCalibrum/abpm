@@ -113,7 +113,7 @@ describe("Sub-agenci", () => {
     const sent = calls.find((c) => c.path.endsWith("/forms/assist-text"))?.body as { context: string; format: string };
     expect(sent.format).toBe("markdown");
     expect(sent.context).toContain("Liczy faktury");
-    await waitFor(() => expect((calls.filter((c) => c.method === "PUT").at(-1)?.body as AgentSpec).sub_agents?.[0].hint).toBe("- gdy trzeba policzyć faktury"));
+    await waitFor(() => expect((calls.filter((c) => c.method === "PUT").at(-1)?.body as AgentSpec).sub_agents?.[0]?.hint).toBe("- gdy trzeba policzyć faktury"));
   });
 
   it("lista agentów: przycisk Dodaj otwiera podwidok z breadcrumbem, szukaniem po nazwie, roli i modelu oraz limitem", async () => {

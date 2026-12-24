@@ -9,6 +9,9 @@ export interface FolderItem extends AuditInfo {
   parent_id: string | null;
   owner_id?: string;
   scope?: string;
+  visibility?: "private" | "public";
+  /** false = cudzy folder: można zajrzeć, nie można zmienić */
+  editable?: boolean;
 }
 
 /** Ścieżka folderu od korzenia („Rodzic / Dziecko”); pusta dla katalogu głównego. */

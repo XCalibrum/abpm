@@ -10,12 +10,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import Base
 from app.core.errors import Conflict, DomainError, Forbidden, NotFound
 from modules.identity.models import (
+    Folder,
+    Foldered,
     ResourceGroupShare,
     ResourceShare,
     RoleDef,
@@ -221,6 +225,8 @@ class Principal:
     must_change_password: bool = False
     #: id prywatnych zasobów udostępnionych temu użytkownikowi (``resource_shares``)
     shared_ids: frozenset[str] = field(default_factory=frozenset)
+    #: foldery i elementy ukryte przed kontem, bo leżą w cudzym prywatnym folderze
+    hidden_ids: frozenset[str] = field(default_factory=frozenset)
     #: grupy użytkowników, do których należy konto (zadania przypisane grupie)
     group_ids: frozenset[str] = field(default_factory=frozenset)
 
@@ -327,7 +333,56 @@ async def principal_for(session: AsyncSession, user: User) -> Principal:
             select(ResourceGroupShare.resource_id).where(ResourceGroupShare.group_id.in_(group_ids))
         )
         shared.extend(via_groups)
-    return replace(principal, shared_ids=frozenset(shared), group_ids=group_ids)
+    principal = replace(principal, shared_ids=frozenset(shared), group_ids=group_ids)
+    if principal.can("user.manage"):
+        return principal
+    return replace(principal, hidden_ids=await _hidden_ids(session, principal))
+
+
+async def _hidden_ids(session: AsyncSession, p: Principal) -> frozenset[str]:
+    """Cudze prywatne foldery (bez udostępnienia) z poddrzewami oraz cudze elementy, które w nich leżą."""
+    closed = await session.scalar(
+        select(Folder.id)
+        .where(Folder.visibility != "public", Folder.owner_id != p.user_id)
+        .limit(1)
+    )
+    if closed is None:
+        return frozenset()
+    rows = {
+        r.id: r
+        for r in await session.execute(
+            select(Folder.id, Folder.parent_id, Folder.owner_id, Folder.visibility)
+        )
+    }
+    hidden: set[str] = set()
+    for folder_id, row in rows.items():
+        if row.owner_id == p.user_id:
+            continue
+        current: Any = row
+        seen: set[str] = set()
+        while current is not None and current.id not in seen:
+            seen.add(current.id)
+            if (
+                current.visibility != "public"
+                and current.owner_id != p.user_id
+                and current.id not in p.shared_ids
+            ):
+                hidden.add(folder_id)
+                break
+            current = rows.get(current.parent_id)
+    if not hidden:
+        return frozenset()
+    items: set[str] = set()
+    # zasoby z domieszką ``Foldered`` (agenci, procesy…): moduł nie zna ich z nazwy
+    for mapper in list(Base.registry.mappers):
+        model: Any = mapper.class_
+        if issubclass(model, Foldered) and hasattr(model, "owner_id"):
+            items.update(
+                await session.scalars(
+                    select(model.id).where(model.folder_id.in_(hidden), model.owner_id != p.user_id)
+                )
+            )
+    return frozenset(hidden | items)
 
 
 async def resolve_principal(session: AsyncSession) -> Principal:

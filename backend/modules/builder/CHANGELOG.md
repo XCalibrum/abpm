@@ -28,6 +28,9 @@
 - Narzędzie `builder_list_local_commands` (zakres `skills`): komendy lokalne administratora jako wpisy `cmd:<id>` do `builtin_tools` skilla (bez programu i argumentów, Budowniczy ich nie tworzy ani nie zmienia).
 - Narzędzie `builder_user_access` (zakres `packages`, wymaga zarządzania użytkownikami): do czego użytkownik ma dostęp i dlaczego, ze stronami i szukaniem.
 
+## 0.57.0 — 2026-12-24
+- `builder_set_visibility` i `builder_share_with_users` obsługują foldery (scope i path).
+
 ## 0.52.0 — 2026-12-18
 - `builder_get_schema(process)`: krok `loop_end` tylko zamyka pętlę. Dane pętli zawierają bieżący element, numer, indeks i liczbę przejść.
 - Narzędzia `builder_list_comments` i `builder_add_comment` (komentarze elementów, moduł `comments`): w każdym zakresie budowania, dodają komentarz w imieniu użytkownika.

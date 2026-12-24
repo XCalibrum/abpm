@@ -6,6 +6,9 @@
 - `InputField`: opcjonalne `translateRef` (ikona wartości w innych językach), `Tile`: `title` może być węzłem.
 - `TextField`: opcjonalne `info` (ikona (i) przy etykiecie).
 
+## 0.39.0 — 2026-12-24
+- Udostępnianie folderu z kafelka i z widoku folderu, cudze foldery bez akcji zmiany.
+
 ## 0.38.0 — 2026-12-16
 - `PickerChoiceField`: opcjonalne `labelHidden` — etykieta tylko dla czytników, gdy pole siedzi w karcie o tym samym tytule (jak `RichTextField`).
 

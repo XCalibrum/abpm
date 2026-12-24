@@ -79,6 +79,7 @@ export function LibraryPage() {
   const chain = useMemo(() => folderChain(folders, current), [folders, current]);
   const here = chain.at(-1) ?? null;
   const hereId = here?.id ?? null;
+  const mine = (f: FolderItem | null) => !f || f.editable !== false;
   const folderParam = scope === "shared" || filtering ? "" : (hereId ?? "root");
   const request: LibraryQuery = { q: debounced, scope, source, from, to, sort, dir, folder: folderParam, page, size };
   const url = listUrl(request);
@@ -159,12 +160,13 @@ export function LibraryPage() {
 
   const actions = canManage && scope === "mine" && (
     <>
-      {here && (
+      {here && mine(here) && <ShareButton kind="folder" id={here.id} name={here.name} visibility={here.visibility} onChanged={reloadFolders} />}
+      {here && mine(here) && (
         <Button variant="ghost" aria-label={t("folder.delete")} title={t("folder.delete")} onClick={() => setFolderToDelete(here)}>
           <Trash2 size={14} aria-hidden />
         </Button>
       )}
-      <LinkButton to={`/library/folders/new${here ? `?parent=${here.id}` : ""}`} variant="primary">
+      <LinkButton to={`/library/folders/new${here && mine(here) ? `?parent=${here.id}` : ""}`} variant="primary">
         <Folder size={14} aria-hidden />
         {t("folder.new")}
       </LinkButton>
@@ -207,10 +209,11 @@ export function LibraryPage() {
               title={f.name}
               audit={f}
               subtitle={t("folder.count", { count: countIn(f.id) })}
-              dnd={canManage ? { item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) } : undefined}
+              dnd={canManage && mine(f) ? { item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) } : undefined}
               action={
-                canManage ? (
+                canManage && mine(f) ? (
                   <span className="flex gap-1">
+                    <ShareButton kind="folder" id={f.id} name={f.name} visibility={f.visibility} onChanged={reloadFolders} />
                     <LinkButton to={`/library/folders/${f.id}`} variant="ghost" aria-label={`${t("folder.edit")}: ${f.name}`} className="h-7 w-7 p-0">
                       <Pencil size={14} aria-hidden />
                     </LinkButton>

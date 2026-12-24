@@ -1028,7 +1028,7 @@ async def list_folders(
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    return {"items": [folders.to_dict(f) for f in await folders.list_for(s, p, scope)]}
+    return {"items": [folders.to_dict(f, p) for f in await folders.list_for(s, p, scope)]}
 
 
 @router.post("/folders", status_code=201)
@@ -1037,7 +1037,7 @@ async def create_folder(
 ) -> dict[str, Any]:
     folder = await folders.create(s, p, body.name, body.scope, body.parent_id)
     await s.commit()
-    return folders.to_dict(folder)
+    return folders.to_dict(folder, p)
 
 
 @router.put("/folders/{folder_id}")
@@ -1051,7 +1051,7 @@ async def update_folder(
         s, p, folder_id, name=body.name, parent_id=body.parent_id, to_root=body.to_root
     )
     await s.commit()
-    return folders.to_dict(folder)
+    return folders.to_dict(folder, p)
 
 
 @router.delete("/folders/{folder_id}", status_code=204)

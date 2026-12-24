@@ -230,6 +230,11 @@ class Folder(Audited, Base):
         String(36), ForeignKey("folders.id", ondelete="SET NULL"), index=True
     )
     name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: ``public`` widzą wszyscy (domyślnie), ``private`` właściciel, administrator i wskazani (``resource_shares``).
+    #: Folder prywatny ukrywa przed pozostałymi także publiczne elementy, które w nim leżą
+    visibility: Mapped[str] = mapped_column(
+        String(8), default="public", server_default="public", nullable=False
+    )
     #: do jakiego rodzaju zasobów należy drzewo (agents | processes | skills | knowledge) — każdy ma własną strukturę
     scope: Mapped[str] = mapped_column(
         String(16), default="agents", server_default="agents", nullable=False, index=True

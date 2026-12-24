@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Select, delete, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -234,17 +234,25 @@ async def backfill(
 # --- widoczność i listy ---------------------------------------------------------------------------
 
 
+def _public(p: Principal) -> ColumnElement[bool]:
+    """Publiczny i nie w cudzym prywatnym folderze."""
+    public = LibraryFile.visibility == "public"
+    if p.hidden_ids:
+        return and_(public, LibraryFile.id.not_in(p.hidden_ids))
+    return public
+
+
 def _visible(stmt: Select[Any], p: Principal, scope: str) -> Select[Any]:
     """Biblioteka jest osobista: ``mine`` (domyślnie) to własne pliki, ``shared`` cudze, które ktoś udostępnił
     (także administratorowi, który nie ogląda cudzej biblioteki hurtem)."""
     if scope == "shared":
-        theirs = or_(LibraryFile.visibility == "public", LibraryFile.id.in_(list(p.shared_ids)))
+        theirs = or_(_public(p), LibraryFile.id.in_(list(p.shared_ids)))
         return stmt.where(LibraryFile.owner_id != p.user_id, theirs)
     if scope == "all":
         return stmt.where(
             or_(
                 LibraryFile.owner_id == p.user_id,
-                LibraryFile.visibility == "public",
+                _public(p),
                 LibraryFile.id.in_(list(p.shared_ids)),
             )
         )
@@ -294,7 +302,9 @@ async def get(s: AsyncSession, p: Principal, file_id: str) -> LibraryFile:
     jest osobista), cudzy wygląda jak nieistniejący (404)."""
     row = await s.get(LibraryFile, file_id)
     if row is None or not (
-        row.owner_id == p.user_id or row.visibility == "public" or row.id in p.shared_ids
+        row.owner_id == p.user_id
+        or (row.visibility == "public" and row.id not in p.hidden_ids)
+        or row.id in p.shared_ids
     ):
         raise NotFound(KIND, file_id)
     return row

@@ -83,3 +83,22 @@ async def test_user_access_tool_lists_shared_items(client, container):
     assert body["total"] == 1 and body["items"][0]["via"] == ["direct"]
     err, text = await _call(client, h, ACCESS_TOOL, username="nikt", kind="knowledge")
     assert err and "nikt" in text
+
+
+async def test_folder_access_by_path(client, container):
+    h = await _grant(container, client)
+    await client.post("/api/folders", json={"name": "Kadry", "scope": "skills"})
+
+    err, text = await _call(
+        client,
+        h,
+        VISIBILITY_TOOL,
+        kind="folder",
+        scope="skills",
+        path="Kadry",
+        visibility="private",
+    )
+
+    assert not err, text
+    items = (await client.get("/api/folders?scope=skills")).json()["items"]
+    assert [f["visibility"] for f in items] == ["private"]

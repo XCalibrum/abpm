@@ -28,6 +28,7 @@ from modules import (
     triggers,
 )
 from modules.identity import (
+    Folder,
     Principal,
     ResourceGroupShare,
     ResourceShare,
@@ -50,6 +51,7 @@ _MODELS: dict[str, tuple[Any, str, str]] = {
     "form_template": (form_library.FormTemplate, "name", "szablon formularza"),
     "guide": (guides.Guide, "name", "przewodnik"),
     "library_file": (library.LibraryFile, "name", "plik biblioteki"),
+    "folder": (Folder, "name", "folder"),
 }
 KINDS = tuple(_MODELS)
 #: rodzaje, których eksport zna odwołania (``refs``)

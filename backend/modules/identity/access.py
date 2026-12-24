@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, or_
+from sqlalchemy import ColumnElement, and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Forbidden, Issue, NotFound, ValidationFailed
@@ -29,12 +29,11 @@ def is_admin(p: Principal) -> bool:
 def can_view(p: Principal, owner_id: str, visibility: str, resource_id: str | None = None) -> bool:
     """Widzi właściciel, administrator, każdy (zasób publiczny) i wskazani użytkownicy (``resource_id`` na liście
     ``p.shared_ids``)."""
-    return (
-        is_admin(p)
-        or owner_id == p.user_id
-        or visibility == "public"
-        or (resource_id is not None and resource_id in p.shared_ids)
-    )
+    if is_admin(p) or owner_id == p.user_id:
+        return True
+    if resource_id is not None and resource_id in p.shared_ids:
+        return True  # udostępnienie wprost działa także w cudzym prywatnym folderze
+    return visibility == "public" and resource_id not in p.hidden_ids
 
 
 def can_edit(p: Principal, owner_id: str) -> bool:
@@ -46,7 +45,10 @@ def visible_clause(model: Any, p: Principal) -> ColumnElement[bool] | None:
     if is_admin(p):
         return None
     shared = model.id.in_(p.shared_ids) if p.shared_ids else None
-    clauses = [model.owner_id == p.user_id, model.visibility == "public"]
+    public = model.visibility == "public"
+    if p.hidden_ids:
+        public = and_(public, model.id.not_in(p.hidden_ids))
+    clauses = [model.owner_id == p.user_id, public]
     return or_(*clauses, shared) if shared is not None else or_(*clauses)
 
 

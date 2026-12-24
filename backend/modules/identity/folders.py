@@ -6,13 +6,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import Base
 from app.core.errors import Conflict, DomainError, NotFound
-from modules.identity.models import Folder, Foldered
+from modules.identity import access
+from modules.identity.models import Folder, Foldered, ResourceGroupShare, ResourceShare
 from modules.identity.service import Principal
 
 MAX_NAME = 60
@@ -213,24 +215,39 @@ async def delete(s: AsyncSession, p: Principal, folder_id: str) -> None:
             await s.execute(
                 sql_update(model).where(model.folder_id == folder.id).values(folder_id=target)
             )
+    await s.execute(sql_delete(ResourceShare).where(ResourceShare.resource_id == folder.id))
+    await s.execute(
+        sql_delete(ResourceGroupShare).where(ResourceGroupShare.resource_id == folder.id)
+    )
     await s.flush()
     await s.delete(folder)
+
+
+#: foldery z osobistej zawartości (wyniki zadań): widzi je tylko właściciel
+PERSONAL_SCOPES = ("results",)
 
 
 async def list_for(s: AsyncSession, p: Principal, scope: str | None = None) -> list[Folder]:
     stmt = select(Folder).order_by(Folder.name)
     if scope:
         stmt = stmt.where(Folder.scope == scope)
-    if not p.can("user.manage"):
-        stmt = stmt.where(Folder.owner_id == p.user_id)
-    return list(await s.scalars(stmt))
+    rows = list(await s.scalars(stmt))
+    return [f for f in rows if _listed(p, f)]
 
 
-def to_dict(f: Folder) -> dict[str, Any]:
+def _listed(p: Principal, f: Folder) -> bool:
+    if f.scope in PERSONAL_SCOPES:
+        return f.owner_id == p.user_id
+    return access.can_view(p, f.owner_id, f.visibility, f.id)
+
+
+def to_dict(f: Folder, p: Principal) -> dict[str, Any]:
     return {
         "id": f.id,
         "name": f.name,
         "parent_id": f.parent_id,
         "owner_id": f.owner_id,
         "scope": f.scope,
+        "visibility": f.visibility,
+        "editable": access.can_edit(p, f.owner_id),
     }

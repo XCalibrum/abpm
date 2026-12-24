@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { ShareButton } from "./ShareDialog";
 import { Folder, FolderUp, Pencil, Plus, SearchX, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -130,6 +131,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const chain = useMemo(() => folderChain(folders, current), [folders, current]);
   const here = chain.at(-1) ?? null;
   const hereId = here?.id ?? null;
+  const mine = (f: FolderItem | null) => !f || f.editable !== false;
   const subfolders = folders.filter((f) => (f.parent_id ?? null) === hereId);
   const q = query.trim().toLocaleLowerCase("pl");
   // cudzy publiczny element leży w folderze właściciela, którego tu nie ma: pokazujemy go w katalogu głównym
@@ -224,10 +226,11 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     }
   };
 
-  const withFolder = (to: string) => (here ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
+  const withFolder = (to: string) => (here && mine(here) ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
   const actions = (
     <>
-      {here && !readOnly && (
+      {here && !readOnly && mine(here) && <ShareButton kind="folder" id={here.id} name={here.name} visibility={here.visibility} onChanged={reloadFolders} />}
+      {here && !readOnly && mine(here) && (
         <Button variant="ghost" aria-label={t("folder.delete")} title={t("folder.delete")} onClick={() => setFolderToDelete(here)}>
           <Trash2 size={14} aria-hidden />
         </Button>
@@ -236,7 +239,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {!readOnly && transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
       {!readOnly && (
         <>
-          <LinkButton to={`${base}/folders/new${here ? `?parent=${here.id}` : ""}`}>
+          <LinkButton to={`${base}/folders/new${here && mine(here) ? `?parent=${here.id}` : ""}`}>
             <Folder size={14} aria-hidden />
             {t("folder.new")}
           </LinkButton>
@@ -296,10 +299,11 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                 title={f.name}
                 audit={f}
                 subtitle={t("folder.count", { count: countIn(f.id) })}
-                dnd={{ item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) }}
+                dnd={mine(f) ? { item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) } : undefined}
                 action={
-                  readOnly ? undefined : (
+                  readOnly || !mine(f) ? undefined : (
                   <span className="flex gap-1">
+                    <ShareButton kind="folder" id={f.id} name={f.name} visibility={f.visibility} onChanged={reloadFolders} />
                     <LinkButton to={`${base}/folders/${f.id}`} variant="ghost" aria-label={`${t("folder.edit")}: ${f.name}`} className="h-7 w-7 p-0">
                       <Pencil size={14} aria-hidden />
                     </LinkButton>

@@ -27,12 +27,56 @@ KINDS: dict[str, tuple[Any, identity.Permission]] = {
     "knowledge": (agents.LibraryKnowledge, _P.SKILL_MANAGE),
     "skill": (agents.LibrarySkill, _P.SKILL_MANAGE),
 }
+#: rodzaj folderu → uprawnienie do zmiany jego dostępu
+FOLDER_PERMISSIONS: dict[str, identity.Permission] = {
+    "agents": _P.AGENT_MANAGE,
+    "processes": _P.PROCESS_MANAGE,
+    "skills": _P.SKILL_MANAGE,
+    "knowledge": _P.SKILL_MANAGE,
+    "services": _P.SERVICE_MANAGE,
+    "mcp": _P.MCP_MANAGE,
+    "triggers": _P.TRIGGER_MANAGE,
+    "library": _P.LIBRARY_MANAGE,
+}
+ALL_KINDS = (*KINDS, "folder")
+FOLDER_ARGS = {
+    "scope": {"type": "string", "enum": list(FOLDER_PERMISSIONS)},
+    "path": {"type": "string", "description": "Folder „A/B/C” (tylko kind=folder)"},
+}
+
+
+async def _folder(
+    s: AsyncSession, grant: mcp_gateway.Grant, args: dict[str, Any]
+) -> tuple[identity.Principal, str]:
+    """Własny folder wskazany rodzajem i ścieżką."""
+    scope, path = str(args.get("scope") or ""), str(args.get("path") or "")
+    if scope not in FOLDER_PERMISSIONS or not path:
+        raise DomainError(
+            "builder.bad_args",
+            f"Dla folderu podaj scope ({', '.join(FOLDER_PERMISSIONS)}) i path (A/B/C).",
+        )
+    actor = await actor_for(s, grant, FOLDER_PERMISSIONS[scope])
+    folder = await identity.folders.find_path(s, actor, scope, path)
+    if folder is None:
+        raise DomainError("builder.not_found", f"Nie ma folderu {path}.")
+    return actor, folder.id
 
 
 def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gateway.BuiltinTool:
     async def set_visibility(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         kind, item_id = str(args.get("kind") or ""), str(args.get("id") or "")
         visibility = args.get("visibility")
+        if kind == "folder" and visibility in ("private", "public"):
+            async with sessionmaker() as s:
+                actor, folder_id = await _folder(s, grant, args)
+                await ensure_quota(s, grant)
+                try:
+                    await sharing.set_visibility(s, actor, kind, folder_id, visibility)
+                except DomainError as exc:
+                    raise explain(exc) from None
+                audit_write(s, grant, "builder.folder.visibility", kind, folder_id, to=visibility)
+                await s.commit()
+            return {"kind": kind, "id": folder_id, "visibility": visibility}
         if kind not in KINDS or not item_id or visibility not in ("private", "public"):
             raise DomainError(
                 "builder.bad_args",
@@ -65,16 +109,18 @@ def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gatew
             "Ustawia widoczność: private (widzi i używa tylko właściciel i wskazane osoby) albo public (widzą i używają "
             "wszyscy, zmienia właściciel). Nowe elementy są prywatne. Publikuj tylko, gdy użytkownik o to prosi. "
             "Zasób można upublicznić dopiero po upublicznieniu elementów, z których korzysta (skille, wiedza, usługi). "
-            "Widoczność poświadczeń zmienia człowiek w UI."
+            "Widoczność poświadczeń zmienia człowiek w UI. Foldery (kind=folder, scope i path) są domyślnie publiczne, "
+            "prywatny folder ukrywa przed innymi także to, co w nim leży."
         ),
         input_schema={
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": list(KINDS)},
+                "kind": {"type": "string", "enum": list(ALL_KINDS)},
+                **FOLDER_ARGS,
                 "id": {"type": "string"},
                 "visibility": {"type": "string", "enum": ["private", "public"]},
             },
-            "required": ["kind", "id", "visibility"],
+            "required": ["kind", "visibility"],
         },
         handler=set_visibility,
     )
@@ -84,16 +130,19 @@ def share_users_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gate
     async def share_with_users(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         kind, item_id = str(args.get("kind") or ""), str(args.get("id") or "")
         names = args.get("usernames")
-        if kind not in KINDS or not item_id or not isinstance(names, list):
+        folder = kind == "folder"
+        if (not folder and (kind not in KINDS or not item_id)) or not isinstance(names, list):
             raise DomainError(
                 "builder.bad_args",
                 f"Podaj kind ({', '.join(KINDS)}), id i usernames (lista loginów, pusta odbiera dostęp wszystkim).",
             )
-        permission = KINDS[kind][1]
-        link = link_for(kind, item_id)
+        link = "" if folder else link_for(kind, item_id)
         async with sessionmaker() as s:
-            actor = await actor_for(s, grant, permission)
-            await session.require_owned(s, grant, kind, item_id, link)
+            if folder:
+                actor, item_id = await _folder(s, grant, args)
+            else:
+                actor = await actor_for(s, grant, KINDS[kind][1])
+                await session.require_owned(s, grant, kind, item_id, link)
             await ensure_quota(s, grant)
             rows = await s.execute(
                 select(identity.User.id, identity.User.username).where(
@@ -129,11 +178,12 @@ def share_users_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gate
         input_schema={
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": list(KINDS)},
+                "kind": {"type": "string", "enum": list(ALL_KINDS)},
+                **FOLDER_ARGS,
                 "id": {"type": "string"},
                 "usernames": {"type": "array", "items": {"type": "string"}},
             },
-            "required": ["kind", "id", "usernames"],
+            "required": ["kind", "usernames"],
         },
         handler=share_with_users,
     )

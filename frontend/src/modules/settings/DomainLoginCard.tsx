@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { LogIn, PlugZap, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Segmented, Switch, TextField } from "@/modules/design_system";
+import { Alert, Button, Card, PickerChoiceField, Segmented, Switch, TextField } from "@/modules/design_system";
+import { useRoleLabels, useRoleSource } from "@/modules/users/roles";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -19,12 +20,11 @@ interface Provider {
   has_client_secret: boolean;
 }
 
-/** Nowe konto domenowe nie może od razu być administratorem. */
-const ROLES = ["executor", "skill_author", "agent_author", "process_author", "configurator", "auditor"];
-
 /** Logowanie domenowe (LDAP / Active Directory albo OpenID Connect). Pola zapisują się po wyjściu z pola. */
 export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
   const t = useT();
+  const roleSource = useRoleSource("/role-options?assignable=domain");
+  const roleLabel = useRoleLabels();
   const [provider, setProvider] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tested, setTested] = useState(false);
@@ -140,7 +140,7 @@ export function DomainLoginCard({ authEnabled }: { authEnabled: boolean }) {
         <span aria-hidden className="text-sm text-muted">
           {t("sso.default_role")}
         </span>
-        <Segmented label={t("sso.default_role")} value={provider.default_role} onChange={(r) => void save({ default_role: r })} options={ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))} />
+        <PickerChoiceField modalOnly labelHidden label={t("sso.default_role")} source={roleSource} value={provider.default_role} currentLabel={roleLabel(provider.default_role)} onChange={(r) => void save({ default_role: r })} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void test()} busy={testing}>

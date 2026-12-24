@@ -26,6 +26,7 @@ from modules.builder.packages import PACKAGE_TOOLS, package_tools
 from modules.builder.pages import PAGE_TOOLS, page_tools
 from modules.builder.read import READ_TOOLS, read_tools
 from modules.builder.repair import REPAIR_TOOLS, repair_tools
+from modules.builder.roles import ROLE_TOOLS, role_tools
 from modules.builder.runs import RUN_TOOLS, run_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.session import SESSION_TOOL
@@ -78,7 +79,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     "objects": OBJECT_TOOLS,
     "pages": PAGE_TOOLS,
     "guides": GUIDE_TOOLS,
-    "packages": (*PACKAGE_TOOLS, ACCESS_TOOL),
+    "packages": (*PACKAGE_TOOLS, ACCESS_TOOL, *ROLE_TOOLS),
 }
 
 
@@ -151,6 +152,7 @@ def builtins(
                 **guide_tools(sessionmaker),
                 **package_tools(sessionmaker),
                 **trigger_tools(sessionmaker),
+                **role_tools(sessionmaker),
             },
             sessionmaker,
         ),

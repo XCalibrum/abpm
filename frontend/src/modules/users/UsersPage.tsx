@@ -1,40 +1,50 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Lock, UserPlus, UserRound, UsersRound } from "lucide-react";
+import { Lock, ShieldCheck, ShieldPlus, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList, type TabItem } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { GROUPS_BASE, GroupsTab } from "./GroupPages";
+import { ROLES_BASE, RolesTab } from "./RolePages";
+import { useRoleLabels } from "./roles";
 import { BASE, type UserItem } from "./usersApi";
 
 /** Użytkownicy i grupy na jednej stronie, w zakładkach (`?tab=groups`); konto i grupa otwierają się w podwidokach. */
 export function UsersPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "groups" ? "groups" : "users";
-  const tabs: TabItem<"users" | "groups">[] = [
+  const raw = params.get("tab");
+  const tab = raw === "groups" || raw === "roles" ? raw : "users";
+  const tabs: TabItem<"users" | "groups" | "roles">[] = [
     { value: "users", label: t("nav.users"), icon: UserRound },
     { value: "groups", label: t("nav.groups"), icon: UsersRound },
+    { value: "roles", label: t("nav.roles"), icon: ShieldCheck },
   ];
+  const add = {
+    users: { to: `${BASE}/new`, icon: UserPlus, label: t("user.new") },
+    groups: { to: `${GROUPS_BASE}/new`, icon: UsersRound, label: t("group.new") },
+    roles: { to: `${ROLES_BASE}/new`, icon: ShieldPlus, label: t("role.new") },
+  }[tab];
   return (
     <Page
       title={t("nav.users_groups")}
       actions={
-        <LinkButton to={tab === "groups" ? `${GROUPS_BASE}/new` : `${BASE}/new`} variant="primary">
-          {tab === "groups" ? <UsersRound size={14} aria-hidden /> : <UserPlus size={14} aria-hidden />}
-          {tab === "groups" ? t("group.new") : t("user.new")}
+        <LinkButton to={add.to} variant="primary">
+          <add.icon size={14} aria-hidden />
+          {add.label}
         </LinkButton>
       }
     >
       <Tabs label={t("nav.users_groups")} value={tab} items={tabs} onChange={(next) => setParams(next === "users" ? {} : { tab: next }, { replace: true })} />
-      {tab === "groups" ? <GroupsTab /> : <UsersTab />}
+      {tab === "groups" ? <GroupsTab /> : tab === "roles" ? <RolesTab /> : <UsersTab />}
     </Page>
   );
 }
 
 function UsersTab() {
   const t = useT();
+  const roleLabel = useRoleLabels();
   const [items, setItems] = useState<UserItem[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +75,7 @@ function UsersTab() {
               title={u.display_name}
               subtitle={u.email ?? u.username}
               meta={[
-                u.roles.map((r) => t(`role.${r}`)).join(", ") || t("user.no_role"),
+                u.roles.map(roleLabel).join(", ") || t("user.no_role"),
                 u.locked ? (
                   <span key="lock" className="flex items-center gap-1 text-danger">
                     <Lock size={12} aria-hidden />

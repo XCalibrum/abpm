@@ -299,7 +299,7 @@ async def options(
     _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     """Do formularza źródła: role, którym można zawęzić treść."""
-    return {"roles": [r.value for r in identity.Role]}
+    return {"roles": [r.key for r in await identity.roles.list_roles(s)]}
 
 
 @router.get("/knowledge-options/users")

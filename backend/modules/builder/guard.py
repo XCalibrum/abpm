@@ -42,6 +42,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_publish_page": ("page", "id"),
     "builder_update_form_template": ("form_template", "id"),
     "builder_update_guide": ("guide", "id"),
+    "builder_update_role": ("role", "id"),
 }
 
 #: narzędzie → typ tworzonego elementu (wynik zawiera ``id``)
@@ -56,6 +57,7 @@ CREATING: dict[str, str] = {
     "builder_create_form_template": "form_template",
     "builder_create_guide": "guide",
     "builder_create_trigger": "trigger",
+    "builder_create_role": "role",
 }
 
 

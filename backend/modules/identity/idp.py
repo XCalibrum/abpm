@@ -30,6 +30,7 @@ from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory, OutboundDenied
 from modules.identity import ldap, service
+from modules.identity import roles as role_store
 from modules.identity.models import AuthSession, IdentityProvider, User
 
 SOURCE_LOCAL = "local"
@@ -203,8 +204,7 @@ async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[IdentityProvid
         row.domain = str(changes["domain"]).strip()
     if "default_role" in changes:
         role = str(changes["default_role"])
-        if role not in service.Role._value2member_map_ or role == service.Role.ADMINISTRATOR:
-            raise _invalid("Nowe konta domenowe nie mogą dostać roli administratora.")
+        await role_store.ensure_domain_default(s, role)
         row.default_role = role
     if "client_secret" in changes:
         secret = str(changes["client_secret"])

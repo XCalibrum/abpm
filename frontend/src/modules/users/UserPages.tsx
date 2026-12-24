@@ -4,11 +4,13 @@ import { AccessSummary } from "@/modules/sharing/AccessSummary";
 import { KeyRound, Lock, LockOpen, Mail, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Page, Segmented, Switch, TextField, ToggleList, IconField, TileIcon } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Page, PickerChoiceField, Switch, TextField, IconField, TileIcon } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { BASE, ROLES, type PermissionGroup, type RoleName, type UserItem, type UserOptions } from "./usersApi";
+import { PermissionToggles } from "./PermissionToggles";
+import { useRoleLabels, useRoleSource } from "./roles";
+import { BASE, type PermissionGroup, type UserItem, type UserOptions } from "./usersApi";
 
 const NO_OPTIONS: UserOptions = { mail_ready: false, domain: null };
 
@@ -37,7 +39,9 @@ export function UserCreatePage() {
   const [domainOnly, setDomainOnly] = useState(false);
   const [sendLink, setSendLink] = useState(true);
   const [displayName, setDisplayName] = useState("");
-  const [role, setRole] = useState<RoleName>("executor");
+  const [role, setRole] = useState("executor");
+  const roleSource = useRoleSource();
+  const roleLabel = useRoleLabels();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -70,7 +74,7 @@ export function UserCreatePage() {
       <InputField label={t("user.email")} value={email} onChange={setEmail} />
       <InputField label={t(email.trim() ? "user.username_optional" : "auth.username")} value={username} onChange={setUsername} required={!email.trim()} />
       <InputField label={t("user.display_name")} value={displayName} onChange={setDisplayName} />
-      <Segmented label={t("user.role_template")} value={role} onChange={setRole} options={ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))} />
+      <PickerChoiceField modalOnly label={t("user.role_template")} source={roleSource} value={role} currentLabel={roleLabel(role)} onChange={setRole} />
       {options.domain && <Switch label={t("user.domain_only")} checked={domainOnly} onChange={setDomainOnly} />}
       {canSend && <Switch label={t("user.send_link_on_create")} checked={sendLink} onChange={setSendLink} />}
     </FormPage>
@@ -88,6 +92,8 @@ export function UserPage() {
   const created = (location.state as Created | null) ?? {};
   const passwordSet = !!(location.state as { passwordSet?: boolean } | null)?.passwordSet;
   const options = useUserOptions();
+  const roleSource = useRoleSource();
+  const roleLabel = useRoleLabels();
   const [temp, setTemp] = useState<string | null>(created.temp ?? null);
   const [linkSent, setLinkSent] = useState(!!created.linkSent);
   const [sending, setSending] = useState(false);
@@ -209,24 +215,11 @@ export function UserPage() {
       </Card>
       <Card title={t("user.role_template")} collapseKey="user.role">
         <p className="text-xs text-muted">{t("user.role_hint")}</p>
-        <Segmented label={t("user.role_template")} value={(user.roles[0] ?? "executor") as RoleName} onChange={(r) => void patch({ roles: [r] })} options={ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))} />
+        <PickerChoiceField modalOnly labelHidden label={t("user.role_template")} source={roleSource} value={user.roles[0] ?? null} currentLabel={user.roles[0] ? roleLabel(user.roles[0]) : undefined} onChange={(r) => void patch({ roles: [r] })} />
       </Card>
       <Card title={t("user.permissions")} collapseKey="user.permissions">
         {isAdmin && <p className="text-xs text-muted">{t("user.admin_all")}</p>}
-        {groups.map((g) => (
-          <section key={g.group} aria-label={t(`perm.group.${g.group}`)} className="space-y-1">
-            <h3 className="text-xs font-medium text-muted">{t(`perm.group.${g.group}`)}</h3>
-            <ToggleList
-              label={t(`perm.group.${g.group}`)}
-              items={g.permissions.map((p) => {
-                // zmiana obejmuje podgląd tego samego zasobu: pole podglądu jest wtedy zaznaczone i zablokowane
-                const implied = p.endsWith(".view") && user.permissions.includes(`${p.slice(0, -5)}.manage`);
-                return { key: p, label: t(`perm.${p}`), checked: isAdmin || implied || user.permissions.includes(p), disabled: isAdmin || implied };
-              })}
-              onToggle={(p, on) => void patch({ permissions: on ? [...user.permissions, p] : user.permissions.filter((x) => x !== p) })}
-            />
-          </section>
-        ))}
+        <PermissionToggles groups={groups} value={user.permissions} locked={isAdmin} onChange={(permissions) => void patch({ permissions })} />
       </Card>
       <Card title={t("user.access")} collapseKey="user.access">
         <AccessSummary userId={user.id} isAdmin={isAdmin} />

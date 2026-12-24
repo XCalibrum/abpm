@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Narzędzia `builder_list_roles`, `builder_create_role`, `builder_update_role` (zakres `packages`, wymagają zarządzania użytkownikami). Uprawnień administracyjnych agent nie nadaje, ról nie usuwa.
 - Bramka równoległa: `builder_get_schema(process)` opisuje kroki `fork` i `join`. Zakres `processes`: `builder_get_run` (stan przebiegu z gałęziami) i `builder_resume_run` (wznowienie od kroku `from_step`, zatrzymanie przed `stop_at`).
 - Opis `credential_id` w narzędziach serwerów MCP mówi też o poświadczeniu `sigv4`.
 - `builder_set_agent_desktop` przyjmuje też `mobile` („Dostępny w aplikacji mobilnej”), wymagane jest tylko `id` i co najmniej jeden przełącznik. Schemat procesu zna kanał `mobile`.

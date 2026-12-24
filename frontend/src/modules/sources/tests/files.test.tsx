@@ -47,7 +47,7 @@ const LIMITS = { max_file_mb: 20, file_types: ["pdf", "docx", "doc", "image", "t
 const api = (routes: Record<string, Handler> = {}) =>
   mockApi({
     "GET /me": () => ({ json: ADMIN }),
-    "GET /knowledge-options": () => ({ json: { roles: [] } }),
+    "GET /role-options": () => ({ json: { items: [], total: 0 } }),
     "GET /folders": () => ({ json: { items: [] } }),
     "GET /mcp/servers": () => ({ json: { items: [] } }),
     "GET /knowledge/k1": () => ({ json: SOURCE }),

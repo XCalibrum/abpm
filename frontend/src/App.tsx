@@ -59,6 +59,7 @@ import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shel
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
 import { PasswordPage, SetUserPasswordPage, UserCreatePage, UserPage } from "@/modules/users/UserPages";
 import { GroupPage } from "@/modules/users/GroupPages";
+import { RoleCreatePage, RolePage } from "@/modules/users/RolePages";
 import { UsersPage } from "@/modules/users/UsersPage";
 
 /** Dawne adresy Zatoki i Kolejki zadań: teraz widok Dziennika na żywo (parametry, np. `demo=1`, przechodzą dalej). */
@@ -159,6 +160,8 @@ export function App() {
           <Route path="config/users" element={<UsersPage />} />
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />
+          <Route path="config/users/roles/new" element={<RoleCreatePage />} />
+          <Route path="config/users/roles/:roleKey" element={<RolePage />} />
           <Route path="config/groups" element={<Navigate to="/config/users?tab=groups" replace />} />
           <Route path="config/users/groups/new" element={<GroupPage />} />
           <Route path="config/users/groups/:groupId" element={<GroupPage />} />

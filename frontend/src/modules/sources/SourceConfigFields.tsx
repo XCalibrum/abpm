@@ -2,10 +2,11 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
+import { useRoleLabels, useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
-import { FILE_GROUPS, OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type KnowledgeOptions, type McpServerInfo } from "./sourcesApi";
+import { FILE_GROUPS, OWN_CATEGORIES, type CategoryDimension, type CategoryValue, type KnowledgeConfig, type McpServerInfo } from "./sourcesApi";
 
 type Change = (patch: Partial<KnowledgeConfig>) => void;
 
@@ -197,11 +198,8 @@ export function FileLimitsFields({ config, onChange }: { config: KnowledgeConfig
 
 export function IndexSettingsFields({ config, onChange, checks = true }: { config: KnowledgeConfig; onChange: Change; /** źródło samo sprawdza zmiany (pliki wgrywa człowiek, więc nie) */ checks?: boolean }) {
   const t = useT();
-  const [options, setOptions] = useState<KnowledgeOptions | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<KnowledgeOptions>("/knowledge-options").then(setOptions, (e: unknown) => setError(humanMessage(e)));
-  }, []);
+  const roleLabel = useRoleLabels();
+  const roleSource = useRoleSource();
   const { users, roles } = config.audience;
   const groups = config.audience.groups ?? [];
   const userNames = useNames(USERS.path, users);
@@ -224,21 +222,22 @@ export function IndexSettingsFields({ config, onChange, checks = true }: { confi
           onChange={(v) => onChange({ check_minutes: Number(v) })}
         />
       )}
-      {error && <p className="text-sm text-danger">{error}</p>}
       <Card
         title={t("src.audience")}
         initialCollapsed
-        summary={users.length + roles.length + groups.length ? namesPreview(t, [...roles.map((r) => t(`role.${r}`)), ...groupNames, ...userNames], 4) : t("src.audience.all")}
+        summary={users.length + roles.length + groups.length ? namesPreview(t, [...roles.map(roleLabel), ...groupNames, ...userNames], 4) : t("src.audience.all")}
       >
         <div className="space-y-3">
           <p className="text-sm font-medium">{t("src.audience.roles")}</p>
-          {options && (
-            <ToggleList
-              label={t("src.audience.roles")}
-              items={options.roles.map((role) => ({ key: role, label: t(`role.${role}`), checked: roles.includes(role) }))}
-              onToggle={(role, on) => onChange({ audience: { users, groups, roles: toggled(roles, role, on) } })}
-            />
-          )}
+          <PickerField
+            modalOnly
+            label={t("src.audience.roles")}
+            source={roleSource}
+            value={roles}
+            onChange={(next) => onChange({ audience: { users, groups, roles: next } })}
+            empty={null}
+            addLabel={t("picker.add")}
+          />
           <p className="text-sm font-medium">{t("src.audience.groups")}</p>
           <PickerField
             modalOnly

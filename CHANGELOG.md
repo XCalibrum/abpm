@@ -3,6 +3,9 @@
 Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą zmieniać zachowanie bez
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
+## Niewydane
+- Role użytkowników można dodawać, zmieniać i usuwać (Użytkownicy i grupy, zakładka „Role”).
+
 ## 0.3.2 (2026-12-22)
 
 - Katalog paczek MCP i integracji: aplikacje z przewodnikami (po sprawdzeniu sondą zostały te ze zdalnym serwerem MCP), strona paczki z opisem i listą zawartości, wybór gotowych paczek w formularzu serwera i w Ustawieniach, narzędzia Budowniczego (lista, szczegóły, instalacja, eksport, import), tryb bez internetu z buforem.

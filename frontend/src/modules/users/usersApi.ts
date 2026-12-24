@@ -22,17 +22,21 @@ export interface UserOptions {
   domain: string | null;
 }
 
-export interface RoleTemplate {
+export interface RoleItem {
   role: string;
+  name: string;
+  description: string;
   permissions: string[];
+  builtin: boolean;
+  changed: boolean;
+  locked: boolean;
+  deletable: boolean;
+  users: number;
 }
 
 export interface PermissionGroup {
   group: string;
   permissions: string[];
 }
-
-export const ROLES = ["executor", "skill_author", "agent_author", "process_author", "configurator", "auditor", "administrator"] as const;
-export type RoleName = (typeof ROLES)[number];
 
 export const BASE = "/config/users";

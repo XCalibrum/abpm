@@ -18,6 +18,7 @@ from app.core.errors import Conflict, DomainError, Forbidden, NotFound
 from modules.identity.models import (
     ResourceGroupShare,
     ResourceShare,
+    RoleDef,
     User,
     UserGroupMember,
     UserPermission,
@@ -258,6 +259,34 @@ async def roles_of(session: AsyncSession, user_id: str) -> frozenset[str]:
     return frozenset(rows)
 
 
+async def _role_rows(session: AsyncSession, keys: list[str] | None = None) -> dict[str, RoleDef]:
+    stmt = select(RoleDef)
+    if keys is not None:
+        stmt = stmt.where(RoleDef.key.in_(keys))
+    return {r.key: r for r in await session.scalars(stmt)}
+
+
+async def role_permissions(session: AsyncSession, roles: frozenset[str]) -> frozenset[str]:
+    """Suma uprawnień ról z uwzględnieniem ról własnych i zmienionych wbudowanych."""
+    rows = await _role_rows(session, list(roles))
+    out: set[str] = set()
+    for key in roles:
+        row = rows.get(key)
+        if row is not None and row.deleted:
+            continue
+        if row is not None and row.permissions is not None:
+            out |= set(row.permissions) & KNOWN_PERMISSIONS
+        else:
+            out |= permissions_for({key})
+    return frozenset(out)
+
+
+async def known_role_keys(session: AsyncSession) -> frozenset[str]:
+    rows = await _role_rows(session)
+    keys = set(Role._value2member_map_) | set(rows)
+    return frozenset(k for k in keys if not (k in rows and rows[k].deleted))
+
+
 async def permissions_of(
     session: AsyncSession, user: User, roles: frozenset[str]
 ) -> frozenset[str]:
@@ -271,7 +300,7 @@ async def permissions_of(
             select(UserPermission.permission).where(UserPermission.user_id == user.id)
         )
         return frozenset(rows)
-    return permissions_for(roles)
+    return await role_permissions(session, roles)
 
 
 async def principal_for(session: AsyncSession, user: User) -> Principal:
@@ -410,7 +439,8 @@ async def set_permissions(
 
 async def set_roles(session: AsyncSession, user_id: str, roles: list[str]) -> frozenset[str]:
     """Zastępuje role użytkownika. Nie da się odebrać roli ostatniemu administratorowi."""
-    unknown = [r for r in roles if r not in Role._value2member_map_]
+    known = await known_role_keys(session)
+    unknown = [r for r in roles if r not in known]
     if unknown:
         raise DomainError("identity.bad_role", f"Nieznana rola: {unknown[0]}.", status_code=422)
     user = await session.get(User, user_id)

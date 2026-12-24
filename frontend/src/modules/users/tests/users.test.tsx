@@ -13,6 +13,8 @@ const GROUPS = [
   { group: "configuration", permissions: ["agent.manage", "skill.manage", "process.manage", "object.manage"] },
 ];
 
+const ROLE_OPTIONS = ["executor", "skill_author", "process_author", "agent_author", "configurator", "auditor", "administrator"].map((id) => ({ id, name: "", builtin: true }));
+
 function api(extra: Record<string, Handler> = {}) {
   let current = WORKER;
   return mockApi({
@@ -20,6 +22,7 @@ function api(extra: Record<string, Handler> = {}) {
     "GET /users": () => ({ json: { items: [{ ...ADMIN, display_name: "Administrator", is_active: true, locked: false, has_password: true, roles: ["administrator"], permissions: ["*"], custom_permissions: false }, current] } }),
     "GET /users/u2": () => ({ json: current }),
     "GET /permissions": () => ({ json: { groups: GROUPS } }),
+    "GET /role-options": () => ({ json: { items: ROLE_OPTIONS, total: ROLE_OPTIONS.length } }),
     "PATCH /users/u2": (body) => {
       const b = body as Partial<UserItem>;
       current = { ...current, ...b, custom_permissions: b.permissions ? true : current.custom_permissions };
@@ -61,7 +64,8 @@ describe("Użytkownicy", () => {
     const create = await screen.findByRole("region", { name: "Konfiguracja" });
     await user.click(within(create).getByRole("switch", { name: "Agenci: tworzenie" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ permissions: ["agent.run", "process.run", "task.work", "agent.manage"] }));
-    await user.click(screen.getByRole("radio", { name: "Konfigurator" }));
+    await user.click(screen.getByRole("button", { name: "Wybierz: Rola" }));
+    await user.click(await within(await screen.findByRole("dialog", { name: "Rola" })).findByRole("radio", { name: "Konfigurator" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ roles: ["configurator"] }));
   });
 
@@ -78,7 +82,8 @@ describe("Użytkownicy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/users/new" });
     await user.type(await screen.findByLabelText(/Login/), "nowy");
-    await user.click(screen.getByRole("radio", { name: "Autor agentów" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Rola" }));
+    await user.click(await within(await screen.findByRole("dialog", { name: "Rola" })).findByRole("radio", { name: "Autor agentów" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "nowy", display_name: "", roles: ["agent_author"] }));
     expect(await screen.findByTestId("temp-password")).toHaveTextContent("Tmp-Nowe-5678");
@@ -183,5 +188,40 @@ describe("Nawigacja Wstecz", () => {
     expect(url).toContain("include_public=false");
     expect(screen.queryByRole("checkbox", { name: /Analityk/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /następn/i })).toBeInTheDocument();
+  });
+});
+
+describe("Role", () => {
+  const ROLE = { role: "r1", name: "Magazyn", description: "Stany", permissions: ["task.work"], builtin: false, changed: false, locked: false, deletable: true, users: 2 };
+
+  it("zakładka pokazuje role, a nowa rola idzie z wybranymi uprawnieniami", async () => {
+    const calls = api({ "GET /roles": () => ({ json: { items: [ROLE] } }), "POST /roles": () => ({ status: 201, json: ROLE }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/users?tab=roles" });
+    const list = await screen.findByRole("list", { name: "Role" });
+    expect(within(list).getByText("Magazyn")).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Dodaj rolę" }));
+    await user.type(await screen.findByLabelText(/Nazwa roli/), "Kadry");
+    await user.click(within(await screen.findByRole("region", { name: "Konfiguracja" })).getByRole("switch", { name: "Agenci: tworzenie" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Kadry", description: "", permissions: ["agent.manage"] }));
+  });
+
+  it("strona roli: przełącznik zapisuje od razu, usunięcie po potwierdzeniu", async () => {
+    const calls = api({
+      "GET /roles/r1": () => ({ json: ROLE }),
+      "PATCH /roles/r1": (body) => ({ json: { ...ROLE, ...(body as object) } }),
+      "DELETE /roles/r1": () => ({ status: 204 }),
+      "GET /roles": () => ({ json: { items: [] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/users/roles/r1" });
+    await user.click(within(await screen.findByRole("region", { name: "Konfiguracja" })).getByRole("switch", { name: "Agenci: tworzenie" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ permissions: ["task.work", "agent.manage"] }));
+    await user.click(screen.getByRole("button", { name: "Usuń rolę" }));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    expect(dialog).toHaveTextContent("2");
+    await user.click(within(dialog).getByRole("button", { name: "Usuń rolę" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 });

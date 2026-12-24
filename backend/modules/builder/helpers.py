@@ -62,6 +62,7 @@ LINKS = {
     "form_template": "/forms/{}",
     "guide": "/guides/{}",
     "mcp": "/config/mcp/{}",
+    "role": "/config/users/roles/{}",
 }
 
 

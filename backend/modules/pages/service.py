@@ -277,9 +277,12 @@ async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
 
 async def shares_of(s: AsyncSession, page_id: str) -> dict[str, list[str]]:
     rows = list(await s.scalars(select(PageShare).where(PageShare.page_id == page_id)))
+    known = await identity.known_role_keys(s)
     return {
         "users": sorted(r.subject_id for r in rows if r.subject_type == "user"),
-        "roles": sorted(r.subject_id for r in rows if r.subject_type == "role"),
+        "roles": sorted(
+            r.subject_id for r in rows if r.subject_type == "role" and r.subject_id in known
+        ),
     }
 
 
@@ -339,7 +342,8 @@ async def set_shares(
     page = await get(s, page_id)
     known = set(await s.scalars(select(identity.User.id).where(identity.User.id.in_(users))))
     missing = [u for u in users if u not in known]
-    bad_roles = [r for r in roles if r not in {x.value for x in identity.Role}]
+    role_keys = await identity.known_role_keys(s)
+    bad_roles = [r for r in roles if r not in role_keys]
     if missing or bad_roles:
         raise ValidationFailed(
             "Popraw udostępnienie.",
@@ -391,5 +395,5 @@ async def share_targets(s: AsyncSession) -> dict[str, Any]:
         "users": [
             {"id": u.id, "username": u.username, "display_name": u.display_name} for u in users
         ],
-        "roles": [r.value for r in identity.Role],
+        "roles": [r.key for r in await identity.roles.list_roles(s)],
     }

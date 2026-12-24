@@ -1,6 +1,7 @@
 # CHANGELOG — F10 users
 
 ## Niewydane
+- Zakładka „Role” w Użytkownikach i grupach, strona roli (nazwa, opis, uprawnienia, usuwanie, przywracanie domyślnych). Rola konta wybierana w oknie z szukaniem i stronami, także w logowaniu domenowym, udostępnianiu stron i odbiorcach wiedzy.
 - Szczegóły użytkownika: zwijana sekcja „Dostęp do elementów” (komponent `AccessSummary` z modułu `sharing`).
 
 ## 0.4.1 (2026-12-15)

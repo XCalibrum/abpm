@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A03 — tożsamość (stub bez logowania). Publiczne API modułu."""
 
-from modules.identity import access, folders, groups, library
+from modules.identity import access, folders, groups, library, roles
 from modules.identity.access import Visibility
 from modules.identity.library import FolderMeta, ResourceMeta, audited_route, move_to_folder
 from modules.identity.models import (
@@ -22,11 +22,13 @@ from modules.identity.models import (
 )
 from modules.identity.service import (
     DEFAULT_USERNAME,
+    PERMISSION_GROUPS,
     ROLE_PERMISSIONS,
     Permission,
     Principal,
     Role,
     ensure_default_user,
+    known_role_keys,
     permissions_for,
     principal_for,
     resolve_principal,
@@ -34,6 +36,7 @@ from modules.identity.service import (
 
 __all__ = [
     "DEFAULT_USERNAME",
+    "PERMISSION_GROUPS",
     "ROLE_PERMISSIONS",
     "Audited",
     "Classified",
@@ -59,10 +62,12 @@ __all__ = [
     "ensure_default_user",
     "folders",
     "groups",
+    "known_role_keys",
     "library",
     "move_to_folder",
     "new_id",
     "permissions_for",
     "principal_for",
     "resolve_principal",
+    "roles",
 ]

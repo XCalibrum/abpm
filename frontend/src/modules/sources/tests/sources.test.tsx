@@ -36,13 +36,12 @@ const ITEM = {
 
 const OVERVIEW = { supported: true, accepts_links: true, hierarchical: true, items: [ITEM], documents: 2, chunks: 5, vectors: 0, embedding_error: null };
 
-const OPTIONS = { roles: ["auditor"] };
 
 const api = (routes: Record<string, Handler> = {}) =>
   mockApi({
     "GET /me": () => ({ json: ADMIN }),
     "GET /credentials": () => ({ json: { items: [], total: 0 } }),
-    "GET /knowledge-options": () => ({ json: OPTIONS }),
+    "GET /role-options": () => ({ json: { items: [{ id: "auditor", name: "", builtin: true }], total: 1 } }),
     "GET /knowledge-options/users": () => ({ json: { items: [{ id: "u2", name: "Ala" }], total: 1 } }),
     "GET /folders": () => ({ json: { items: [] } }),
     "GET /knowledge/w1": () => ({ json: SOURCE }),
@@ -65,10 +64,13 @@ describe("wiedza z linków", () => {
     await user.type(screen.getByLabelText(/Nazwa źródła/), "Dokumentacja");
     await user.type(screen.getByLabelText(/Adres strony/), "https://acme.atlassian.net/wiki");
     await user.click(screen.getByRole("button", { name: /Rozwiń: Kto widzi treść/ }));
-    await user.click(await screen.findByRole("switch", { name: "Audytor" }));
+    // role też wybiera się w oknie: pierwszy przycisk to role, drugi użytkownicy
+    await user.click((await screen.findAllByRole("button", { name: "Dodaj…" }))[0]!);
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("switch", { name: "Audytor" }));
+    await user.keyboard("{Escape}");
     // użytkownicy tylko z okna wyboru, także gdy jest ich kilku
     expect(screen.queryByRole("switch", { name: "Ala" })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Dodaj…" }));
+    await user.click((await screen.findAllByRole("button", { name: "Dodaj…" }))[1]!);
     const picker = await screen.findByRole("dialog");
     await user.click(await within(picker).findByRole("switch", { name: "Ala" }));
     await user.keyboard("{Escape}");

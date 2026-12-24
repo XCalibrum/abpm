@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -18,6 +18,7 @@ from app.deps import client_ip, db_session, get_container
 from app.wiring import Container
 from modules import audit, mail
 from modules.identity import folders, groups, idp, passwords, service, sessions
+from modules.identity import roles as role_store
 from modules.identity.deps import COOKIE, current_user, require, session_token
 from modules.identity.library import audited_route
 from modules.identity.models import Folder, User
@@ -258,7 +259,7 @@ class ProviderIn(BaseModel):
     enabled: bool | None = None
     kind: Literal["ldap", "oidc"] | None = None
     domain: str | None = Field(default=None, max_length=120, pattern=r"^[\w. -]*$")
-    default_role: Role | None = None
+    default_role: str | None = Field(default=None, max_length=36)
     url: str | None = Field(default=None, max_length=300)
     user_template: str | None = Field(default=None, max_length=300)
     base_dn: str | None = Field(default=None, max_length=300)
@@ -543,7 +544,7 @@ class UserIn(BaseModel):
     username: str = Field(default="", max_length=80, pattern=r"^([a-zA-Z0-9._-]{2,})?$")
     email: str = Field(default="", max_length=254)
     display_name: str = Field(default="", max_length=160)
-    roles: list[Role] = Field(default_factory=lambda: [Role.EXECUTOR])
+    roles: list[str] = Field(default_factory=lambda: [Role.EXECUTOR.value], max_length=20)
     password: str | None = Field(default=None, max_length=200)
     domain_only: bool = False
     #: zamiast hasła tymczasowego wyślij e-mail z linkiem do ustawienia hasła
@@ -551,7 +552,7 @@ class UserIn(BaseModel):
 
 
 class RolesIn(BaseModel):
-    roles: list[Role]
+    roles: list[str] = Field(max_length=20)
 
 
 class UserUpdate(BaseModel):
@@ -561,7 +562,7 @@ class UserUpdate(BaseModel):
     domain_only: bool | None = None
     is_active: bool | None = None
     #: nowy szablon ról (nadpisuje uprawnienia ustawione ręcznie)
-    roles: list[Role] | None = None
+    roles: list[str] | None = Field(default=None, max_length=20)
     #: zestaw uprawnień konta (zastępuje szablon ról)
     permissions: list[str] | None = None
 
@@ -599,6 +600,14 @@ def _audit(s: AsyncSession, actor: Principal, action: str, target: User, **data:
     )
 
 
+async def _ensure_grantable(s: AsyncSession, actor: Principal, roles: set[str]) -> None:
+    """Nowo nadawane role nie mogą wykraczać poza uprawnienia nadającego (nieznane odrzuci serwis)."""
+    permissions = await service.role_permissions(s, frozenset(roles))
+    if Role.ADMINISTRATOR in roles:
+        permissions |= {"*"}
+    role_store.ensure_can_grant(actor, permissions)
+
+
 async def _get_user(s: AsyncSession, user_id: str) -> User:
     user = await s.get(User, user_id)
     if user is None:
@@ -606,14 +615,136 @@ async def _get_user(s: AsyncSession, user_id: str) -> User:
     return user
 
 
-@router.get("/roles")
-async def list_roles(_: Principal = Depends(manage_users)) -> dict[str, Any]:
-    """Szablony ról z uprawnieniami (administrator nakłada je na konto jednym kliknięciem)."""
+class RoleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=80)
+    description: str = Field(default="", max_length=500)
+    permissions: list[str] = Field(default_factory=list, max_length=100)
+
+
+class RoleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    permissions: list[str] | None = Field(default=None, max_length=100)
+    #: przywraca roli wbudowanej nazwę, opis i uprawnienia z programu
+    reset: bool = False
+
+
+def _role(role: role_store.RoleInfo, users: int = 0) -> dict[str, Any]:
+    return {
+        "role": role.key,
+        "name": role.name,
+        "description": role.description,
+        "permissions": sorted(role.permissions),
+        "builtin": role.builtin,
+        "changed": role.changed,
+        "locked": role.key == Role.ADMINISTRATOR,
+        "deletable": role.key not in role_store.UNDELETABLE,
+        "users": users,
+    }
+
+
+def _audit_role(s: AsyncSession, actor: Principal, action: str, key: str, **data: Any) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="role",
+        target_id=key,
+        data=data,
+    )
+
+
+@router.get("/role-options")
+async def role_options(
+    q: str = "",
+    ids: str = "",
+    assignable: Literal["all", "domain"] = "all",
+    limit: int = Query(default=200, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Nazwy ról do wyboru (udostępnianie stron, źródeł wiedzy, konta), stronami i z szukaniem. Bez uprawnień.
+
+    ``assignable=domain`` zostawia role, które mogą dostać nowe konta domenowe."""
+    items = await role_store.list_roles(s)
+    if assignable == "domain":
+        items = [r for r in items if not role_store.is_administrative(r.permissions)]
+    wanted = {i for i in ids.split(",") if i}
+    if wanted:
+        items = [r for r in items if r.key in wanted]
+    needle = q.strip().lower()
+    if needle:
+        items = [r for r in items if needle in r.label.lower() or needle in r.key]
     return {
         "items": [
-            {"role": r.value, "permissions": sorted(service.ROLE_PERMISSIONS[r])} for r in Role
-        ]
+            {"id": r.key, "name": r.name, "builtin": r.builtin}
+            for r in items[offset : offset + limit]
+        ],
+        "total": len(items),
     }
+
+
+@router.get("/roles")
+async def list_roles(
+    _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    counts = await role_store.user_counts(s)
+    return {"items": [_role(r, counts.get(r.key, 0)) for r in await role_store.list_roles(s)]}
+
+
+@router.get("/roles/{key}")
+async def get_role(
+    key: str, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    role = await role_store.get_role(s, key)
+    return _role(role, (await role_store.user_counts(s)).get(key, 0))
+
+
+@router.post("/roles", status_code=201)
+async def create_role(
+    body: RoleIn, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    role = await role_store.create_role(s, p, body.name, body.description, body.permissions)
+    _audit_role(s, p, "role.create", role.key, name=role.name, permissions=sorted(role.permissions))
+    await s.commit()
+    return _role(role)
+
+
+@router.patch("/roles/{key}")
+async def update_role(
+    key: str,
+    body: RoleUpdate,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    role = await role_store.update_role(
+        s,
+        p,
+        key,
+        name=body.name,
+        description=body.description,
+        permissions=body.permissions,
+        reset=body.reset,
+    )
+    _audit_role(s, p, "role.update", key, permissions=sorted(role.permissions), reset=body.reset)
+    out = _role(role, (await role_store.user_counts(s)).get(key, 0))
+    await s.commit()
+    return out
+
+
+@router.delete("/roles/{key}", status_code=204)
+async def delete_role(
+    key: str, p: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> None:
+    affected = await role_store.delete_role(s, p, key)
+    _audit_role(s, p, "role.delete", key, users=affected)
+    await s.commit()
 
 
 @router.get("/permissions")
@@ -676,9 +807,8 @@ async def create_user(
             raise DomainError(
                 "identity.no_email", "Najpierw uzupełnij adres e-mail konta.", status_code=400
             )
-    user = await service.create_user(
-        s, body.username, body.display_name, [r.value for r in body.roles], email
-    )
+    await _ensure_grantable(s, p, set(body.roles))
+    user = await service.create_user(s, body.username, body.display_name, body.roles, email)
     temp: str | None = None
     if body.domain_only:
         await passwords.set_domain_only(s, user, True, p.user_id)
@@ -687,7 +817,7 @@ async def create_user(
         user.must_change_password = True
     elif cfg is None:
         temp = await sessions.reset_password(s, user)
-    _audit(s, p, "user.create", user, roles=[r.value for r in body.roles])
+    _audit(s, p, "user.create", user, roles=body.roles)
     await s.commit()
     extra: dict[str, Any] = {"temporary_password": temp} if temp else {}
     if cfg is not None:
@@ -709,7 +839,8 @@ async def set_roles(
     p: Principal = Depends(manage_users),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    roles = await service.set_roles(s, user_id, [r.value for r in body.roles])
+    await _ensure_grantable(s, p, set(body.roles) - await service.roles_of(s, user_id))
+    roles = await service.set_roles(s, user_id, body.roles)
     if user_id != p.user_id:
         await sessions.end_sessions(s, user_id)
     _audit(s, p, "user.update", await _get_user(s, user_id), roles=sorted(roles))
@@ -758,9 +889,12 @@ async def update_user(
                 "Nie możesz odebrać sobie roli administratora.",
                 status_code=400,
             )
-        await service.set_roles(s, user_id, [r.value for r in body.roles])
+        await _ensure_grantable(s, p, set(body.roles) - await service.roles_of(s, user_id))
+        await service.set_roles(s, user_id, body.roles)
         changed.append("roles")
     if body.permissions is not None:
+        held = (await service.principal_for(s, user)).permissions
+        role_store.ensure_can_grant(p, set(body.permissions) & service.KNOWN_PERMISSIONS - held)
         await service.set_permissions(s, user_id, body.permissions)
         changed.append("permissions")
     if {"roles", "permissions"} & set(changed) and user_id != p.user_id:

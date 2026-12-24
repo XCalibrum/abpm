@@ -1,7 +1,7 @@
 {
   "id": "A03",
   "name": "identity",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/auth (deps.py, security.py, Principal, model User)",
   "provides": [
@@ -12,7 +12,7 @@
     "API (user.manage): GET/PUT /api/auth/mail, POST /api/auth/mail/test, GET /api/user-options, POST /api/users/{id}/password-link",
     "API publiczne: POST /api/auth/forgot, POST /api/auth/password-link/check|use",
     "API (user.manage): GET/PUT /api/auth/provider, POST /api/auth/provider/test (logowanie domenowe LDAP/OIDC, konta JIT)",
-    "API (user.manage): GET/POST /api/users, GET/PATCH /api/users/{id}, PUT /api/users/{id}/roles, POST /api/users/{id}/unlock|reset-password, GET /api/roles, GET /api/permissions",
+    "API (user.manage): GET/POST /api/users, GET/PATCH /api/users/{id}, PUT /api/users/{id}/roles, POST /api/users/{id}/unlock|reset-password, GET/POST /api/roles, GET/PATCH/DELETE /api/roles/{key}, GET /api/role-options, GET /api/permissions",
     "`Role` (executor, skill_author, process_author, agent_author, configurator, auditor, administrator), `PERMISSION_GROUPS`, `set_permissions`, `ensure_not_last_admin`"
   ],
   "requires": ["core (db, errors)", "A28"],

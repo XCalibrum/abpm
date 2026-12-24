@@ -66,7 +66,7 @@ class IdentityProvider(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     kind: Mapped[str] = mapped_column(String(8), nullable=False)
     domain: Mapped[str] = mapped_column(String(120), nullable=False)
-    default_role: Mapped[str] = mapped_column(String(24), nullable=False)
+    default_role: Mapped[str] = mapped_column(String(36), nullable=False)
     config: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
     secret: Mapped[dict[str, str] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
@@ -113,8 +113,24 @@ class PasswordToken(Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
+class RoleDef(Base):
+    """Rola własna albo zmiana roli wbudowanej (``roles.py``)."""
+
+    __tablename__ = "roles"
+
+    key: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    description: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    #: ``None`` = zestaw roli wbudowanej z kodu
+    permissions: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class UserRole(Base):
-    """Przypisanie roli użytkownikowi (rola = nazwa z ``service.Role``; użytkownik może mieć kilka)."""
+    """Przypisanie roli użytkownikowi (klucz roli: wbudowanej z ``service.Role`` albo z ``RoleDef``; użytkownik może mieć kilka)."""
 
     __tablename__ = "user_roles"
     __table_args__ = (Index("ix_user_roles_role", "role"),)
@@ -122,7 +138,7 @@ class UserRole(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    role: Mapped[str] = mapped_column(String(24), primary_key=True)
+    role: Mapped[str] = mapped_column(String(36), primary_key=True)
 
 
 class ResourceShare(Base):

@@ -81,6 +81,21 @@ def create_engine(
     return engine
 
 
+async def begin_write(s: AsyncSession) -> None:
+    """Otwiera transakcję zapisu przed pierwszym ``begin_nested``.
+
+    Sterownik SQLite zaczyna transakcję dopiero przy pierwszym INSERT/UPDATE/DELETE, więc wcześniejszy
+    ``SAVEPOINT`` sam staje się transakcją i jego zwolnienie zatwierdza dane. PostgreSQL tego nie ma.
+    """
+    conn = await s.connection()
+    if conn.dialect.name != "sqlite":
+        return
+    raw = await conn.get_raw_connection()
+    driver = raw.driver_connection
+    if driver is not None and not driver.in_transaction:
+        await conn.exec_driver_sql("BEGIN IMMEDIATE")
+
+
 class Database:
     """Właściciel silnika i fabryki sesji; jeden na proces."""
 

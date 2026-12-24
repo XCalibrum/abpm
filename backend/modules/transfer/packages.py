@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import begin_write
 from app.core.errors import DomainError, Forbidden, Issue, NotFound, ValidationFailed
 from app.version import VERSION, parse
 from modules import (
@@ -437,6 +438,7 @@ async def import_package(
     """Tworzy elementy paczki po kolei. Zwraca wynik dla każdego: ``created``, ``skipped`` (już jest) albo ``failed``."""
     entries = _entries(payload)
     results: list[dict[str, Any]] = []
+    await begin_write(s)
     for e in entries:
         kind, name, file = e["kind"], e["name"], e["file"]
         row: dict[str, Any] = {"kind": kind, "name": name}

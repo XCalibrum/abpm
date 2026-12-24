@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 from __future__ import annotations
 
+from sqlalchemy.exc import OperationalError
+
+from modules.transfer import service
+
 
 async def _make_chain(client):
     know = (
@@ -238,3 +242,28 @@ def test_min_version_by_kind():
 
     assert min_version(["skill", "agent"]) == "0.1.0"
     assert min_version(["skill", "guide"]) == "0.1.8"
+
+
+async def test_import_package_is_all_or_nothing_when_the_database_fails(client, monkeypatch):
+    real = service.import_item
+    seen: list[str] = []
+
+    async def failing(s, actor, kind, payload):
+        seen.append(kind)
+        if len(seen) == 2:
+            raise OperationalError("INSERT", {}, Exception("database is locked"))
+        return await real(s, actor, kind, payload)
+
+    monkeypatch.setattr(service, "import_item", failing)
+    item = {"format": "abpm.knowledge/1", "kind": "text", "title": "Pierwsza", "value": "x"}
+    package = {
+        "format": "abpm.package/1",
+        "name": "Zestaw",
+        "items": [
+            {"kind": "knowledge", "name": "Pierwsza", "file": item},
+            {"kind": "knowledge", "name": "Druga", "file": {**item, "title": "Druga"}},
+        ],
+    }
+    done = await client.post("/api/transfer/packages/import", json=package)
+    assert done.status_code == 503, done.text
+    assert (await client.get("/api/knowledge")).json()["items"] == []

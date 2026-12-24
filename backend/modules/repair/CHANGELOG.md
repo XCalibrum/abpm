@@ -1,6 +1,7 @@
 # CHANGELOG — A26 repair
 
 ## 0.7.0 — 2026-12-24
+- Doktor procesów: werdykt „skrypt” zamienia krok agenta na kod bez tokenów, sprawdzany na dawnych wejściach.
 - Doktor procesów: „Sprawdź na historii” próbuje nowe polecenia na dawnych wykonaniach, bez narzędzi i zmian.
 
 ## 0.6.0 — 2026-12-24

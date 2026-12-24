@@ -1,6 +1,7 @@
 # CHANGELOG — A14 processes
 
 ## Niewydane
+- Rodzaj kroku `script` (`script`, `script_inputs`) i jego walidacja.
 
 ## 0.36.0 — 2026-12-24
 - Krok `task`: `scope` (zawężenie narzędzi MCP i usług) i `scope_fallback`.

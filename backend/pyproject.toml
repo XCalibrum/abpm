@@ -28,6 +28,7 @@ dependencies = [
   "PyJWT>=2.9",
   "pypdf>=5",
   "olefile>=0.47",
+  "starlark-pyo3>=2025.2",
 ]
 
 [project.optional-dependencies]

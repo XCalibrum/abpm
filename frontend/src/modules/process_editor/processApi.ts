@@ -11,7 +11,7 @@ export interface MatchRule {
   on_many: "update_first" | "fail" | "next";
 }
 
-export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "service_call" | "publish" | "loop" | "loop_end" | "fork" | "join" | "end";
+export type StepKind = "task" | "manual" | "review" | "gate" | "wait" | "subprocess" | "object_save" | "object_read" | "service_call" | "script" | "publish" | "loop" | "loop_end" | "fork" | "join" | "end";
 export type EdgeKind = "next" | "rework" | "error";
 
 /**
@@ -104,6 +104,8 @@ export interface Step {
   service_id?: string | null;
   service_operation?: string;
   call_params?: Record<string, string>;
+  script?: string;
+  script_inputs?: Record<string, string>;
   /** publikacja wyniku: wartość klucza rekordu (`object_id` + `record_key`), status i teksty do wyszukiwania (źródła jak w `record_map`) */
   result_subject?: string;
   result_status?: string;
@@ -252,9 +254,9 @@ export interface ProcessDetail extends ProcessSummary {
 }
 
 /** Rodzaje w palecie. „Koniec pętli” powstaje razem z „Pętlą”. */
-export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "fork", "join", "end"];
+export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "script", "publish", "loop", "fork", "join", "end"];
 /** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
-export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "publish", "loop", "loop_end", "fork", "join"];
+export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "script", "publish", "loop", "loop_end", "fork", "join"];
 export const isLoopKind = (kind: StepKind) => kind === "loop" || kind === "loop_end";
 /** Kroki, z których można wyprowadzić kilka przejść „dalej”. */
 export const branches = (kind: StepKind | undefined) => kind === "gate" || kind === "fork";
@@ -380,7 +382,7 @@ export function insertStep(spec: ProcessSpec, slot: Slot, kind: StepKind, title:
     if (pred) link(pred, id);
   }
   if (start === null && kind !== "end") start = id;
-  const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "loop" ? { loop_mode: "list" as const, loop_items: "", loop_count: 3, loop_count_from: "", loop_max: 100 } : {}), ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "service_call" ? { service_id: null, service_operation: "", call_params: {} } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
+  const step: Step = existing ? { ...existing, pool } : { id, pool, kind, title, instructions: "", max_rounds: 3, ...(kind === "loop" ? { loop_mode: "list" as const, loop_items: "", loop_count: 3, loop_count_from: "", loop_max: 100 } : {}), ...(kind === "wait" ? { wait_minutes: 5 } : {}), ...(kind === "subprocess" ? { process_id: null, timeout_minutes: null } : {}), ...(kind === "object_save" ? { object_id: null, record_mode: "create" as const, record_key: "", record_map: {}, record_rows: "" } : {}), ...(kind === "object_read" ? { object_id: null, record_filters: { op: "and" as const, items: [] }, record_limit: 50 } : {}), ...(kind === "service_call" ? { service_id: null, service_operation: "", call_params: {} } : {}), ...(kind === "script" ? { script: "", script_inputs: {} } : {}), ...(kind === "manual" || kind === "review" || kind === "publish" ? { form: emptyForm() } : {}), ...(kind === "publish" ? { object_id: null, record_key: "", result_subject: "", result_status: "", result_search: [], result_update: false, result_missing: "create" as const } : {}) };
   let made = tidySystemPool({ ...spec, steps: [...spec.steps, step], edges, start });
   // nowy krok pod „Rozdziel” to kolejna gałąź: od razu dochodzi do „Połącz”, a pusta droga na skróty znika
   if (!existing && kind !== "join" && slot.after && spec.steps.find((s) => s.id === slot.after)?.kind === "fork") {

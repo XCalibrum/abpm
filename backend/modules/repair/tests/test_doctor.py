@@ -135,3 +135,48 @@ async def test_new_instructions_are_checked_on_history_without_touching_the_proc
     assert (await client.get("/api/process-runs")).json() == runs_before
     detail = (await client.get(f"/api/processes/{pid}")).json()
     assert not detail["has_unpublished_changes"]
+
+
+async def test_agent_step_becomes_a_script_checked_on_real_inputs(client, container, agent_reply):
+    calls: list[str] = []
+    code = "def main(data):\n    return {'text': 'Kurs euro ' + data['kurs']}\n"
+
+    def reply(prompt: str) -> str:
+        calls.append(prompt)
+        if "Doktorem procesów" in prompt:
+            found = {"step": "a", "script": code, "inputs": {"kurs": "const:4,30"}}
+            return _diagnosis(verdict="code", scripts=[found])
+        if "Porównaj pary" in prompt:
+            assert "Kurs euro 4,30" in prompt
+            return json.dumps({"items": [{"n": 1, "same": True}, {"n": 2, "same": True}]})
+        return "Kurs euro 4,30"
+
+    agent_reply(reply)
+    pid = await _ready(client, container)
+    await client.post(f"/api/repair/doctor/{pid}/analyse")
+    await container.repair.wait()
+    proposal = (await client.get(f"/api/repair/doctor/{pid}")).json()["case"]["proposal"]
+    assert proposal["verdict"] == "code" and proposal["scripts"][0]["title"] == "A"
+
+    before = len(calls)
+    await client.post(f"/api/repair/doctor/{pid}/verify")
+    await container.repair.wait()
+    check = (await client.get(f"/api/repair/doctor/{pid}")).json()["case"]["proposal"]["check"]
+    assert (check["same"], check["total"]) == (2, 2)
+    assert len(calls) == before + 1  # skrypt liczy bez AI, model tylko porównuje
+
+    ok = await client.post(f"/api/repair/doctor/{pid}/apply")
+    assert ok.status_code == 200, ok.text
+    detail = (await client.get(f"/api/processes/{pid}")).json()
+    assert detail["ready"], detail["issues"]
+    step = detail["spec"]["steps"][0]
+    assert step["kind"] == "script" and step["pool"] == "system"
+    assert [p["system"] for p in detail["spec"]["pools"]] == [True]
+
+    assert (await client.post(f"/api/processes/{pid}/publish", json={})).status_code == 200
+    before = len(calls)
+    run = await client.post("/api/process-runs", json={"process_id": pid})
+    await container.engine.wait(run.json()["id"])
+    done = (await client.get(f"/api/process-runs/{run.json()['id']}")).json()
+    assert done["status"] == "succeeded" and done["steps"][0]["output"] == "Kurs euro 4,30"
+    assert len(calls) == before  # zero tokenów

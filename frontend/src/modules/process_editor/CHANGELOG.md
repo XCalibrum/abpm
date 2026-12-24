@@ -4,6 +4,7 @@
 - Doktor procesów: ikona na liście i podwidok z diagnozą.
 
 ## Niewydane
+- Krok „Skrypt” w edytorze i skrypt w diagnozie Doktora.
 - Bramka równoległa: bloczki „Rozdziel” i „Połącz” (dodanie „Rozdziel” od razu daje parę, krok pod nim to nowa gałąź), przełącznik nad „Połącz” (wszystkie gałęzie albo pierwsza), nazwy gałęzi, transakcja z limitem czekania i ostrzeżeniem o efektach, których nie da się cofnąć.
 - Bloczek startowy: parametry w zakładkach „Dane” (stałe wartości, bez wymagania) i „Pola”.
 - Krok „Koniec pętli” tylko zamyka pętlę, bez opcji „Licz zgodne przejścia”.

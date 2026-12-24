@@ -31,7 +31,8 @@ po anonimizacji), AI daje werdykt `improve` (polecenia kroków), `system_steps` 
 `verify` (gdy diagnoza ma nowe polecenia kroków): do 5 ostatnich wykonań zmienianych kroków, nowe polecenie + dawne zadanie i zapisane
 wyniki narzędzi, model domyślny bez narzędzi, potem jedno porównanie z dawnymi wynikami (`proposal.check`).
 To przybliżenie, nie odtworzenie przebiegu. Planu przeróbki na kroki systemowe tak się nie sprawdzi.
-Nie ma kroku ze skryptem.
+Werdykt `code`: zwykłe zadanie agenta (bez akceptacji, pytań i drogi poprawki) zastępuje krok „Skrypt”.
+`verify` liczy wtedy skrypt bez AI na stanie do 10 dawnych przebiegów, a model raz porównuje wyniki.
 
 ## (d) Granice
 - Poprawki procesu: zadanie `repair_process` (uprawnienie edycji i publikacji), operacje `trigger_param`, `record_map`, `step_text`; trudniejsze zleca się agentowi (`repair.agent_id`), który zmienia tylko szkic.

@@ -310,6 +310,15 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Źródło może wskazywać tylko krok, który leży przed krokiem na jakiejś drodze od startu (krok ścieżki błędu widzi "
         "cały główny przebieg). Krok za blokiem albo z innej gałęzi bramki daje uwagę source_unreachable i proces "
         "nie ruszy.",
+        "skrypt": "Krok script (pool systemowy) liczy bez agenta i bez tokenów: pole script to kod Starlark (podzbiór "
+        "Pythona bez importów, while, plików i sieci) z funkcją def main(data), a script_inputs to nazwa w data → źródło "
+        "(input:, step:, field:, data:, tool:, tpl:, const:). Wartości z formularzy i JSON mają swój typ, z const:, step: "
+        "i tpl: są tekstem. Zwrócony słownik to dane kroku (data:<id>.<pole>), jego klucz text to wynik dla człowieka. "
+        "Są: round(x, miejsca), json.decode, json.encode, % i .format(). Nie ma f-stringów, try ani wyrażeń "
+        "regularnych. Używaj zamiast kroku agenta, gdy wynik da się policzyć z danych. Przykład: "
+        '{"id": "vat", "pool": "system", "kind": "script", "title": "Policz VAT", "script_inputs": {"netto": '
+        '"input:netto"}, "script": "def main(data):\\n    vat = round(float(data[\'netto\']) * 0.23, 2)\\n    '
+        "return {'vat': vat, 'text': 'VAT: ' + str(vat)}\"}",
         "wywolanie_uslugi": "Krok service_call (pool systemowy) wywołuje operację usługi zewnętrznej bez agenta i idzie dalej: "
         "service_id, service_operation (nazwa operacji z builder_get_service) i call_params {argument: źródło}. Argumentem jest "
         "nazwa parametru operacji (ścieżka, zapytanie, nagłówek), body (całe ciało, źródło zwraca obiekt) albo body.pole.podpole "

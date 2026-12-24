@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
+import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -21,6 +21,7 @@ export const KIND_ICONS: Record<StepKind, LucideIcon> = {
   object_save: DatabaseZap,
   object_read: Database,
   service_call: Plug,
+  script: Code,
   publish: Megaphone,
   loop: Repeat,
   loop_end: RotateCcw,
@@ -39,6 +40,7 @@ const KIND_TONE: Record<StepKind, "agent" | "form" | "object" | "publish" | "sub
   object_save: "object",
   object_read: "object",
   service_call: "object",
+  script: "object",
   publish: "publish",
   loop: "gate",
   loop_end: "gate",

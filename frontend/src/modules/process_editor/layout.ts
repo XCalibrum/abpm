@@ -530,7 +530,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
   for (const [id, place] of steps) {
     const kind = kindOf.get(id);
     if (isFolded(place.pool)) continue;
-    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "publish" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join") continue;
+    if (!kind || kind === "wait" || kind === "review" || kind === "subprocess" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "script" || kind === "publish" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join") continue;
     for (const pool of pools) {
       // zadanie manualne wraca też do poola systemowego (bez asystenta)
       if (pool.id === place.pool || (systemPools.has(pool.id) && kind !== "manual") || pool.folded) continue;

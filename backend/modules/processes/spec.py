@@ -33,6 +33,7 @@ StepKind = Literal[
     "object_save",
     "object_read",
     "service_call",
+    "script",
     "publish",
     "loop",
     "loop_end",
@@ -65,6 +66,7 @@ SYSTEM_KINDS = frozenset(
         "object_save",
         "object_read",
         "service_call",
+        "script",
         "publish",
         "loop",
         "loop_end",
@@ -322,6 +324,10 @@ class Step(_Strict):
     service_id: str | None = Field(default=None, min_length=1, max_length=36)
     service_operation: str = Field(default="", max_length=64)
     call_params: dict[str, str] = Field(default_factory=dict, max_length=100)
+    #: skrypt (bez agenta i tokenów): kod Starlark z funkcją ``main(data)`` i skąd brać wartości ``data`` (nazwa →
+    #: źródło jak w ``record_map``). Słownik zwrócony przez ``main`` to dane kroku (``data:<krok>.<pole>``)
+    script: str = Field(default="", max_length=20_000)
+    script_inputs: dict[str, str] = Field(default_factory=dict, max_length=30)
     #: publikacja wyniku: rekord, do którego należy wynik (``object_id`` + pole ``record_key``, wartość z tego źródła),
     #: status wyniku (``const:tekst`` albo źródło) i dodatkowe teksty do wyszukiwania (np. numer firmy, CreditRequestNo)
     result_subject: str = Field(default="", max_length=200)

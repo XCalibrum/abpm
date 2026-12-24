@@ -11,7 +11,7 @@ import re
 from collections import deque
 from collections.abc import Callable
 
-from app.core import filter_expr
+from app.core import filter_expr, script
 from app.core.errors import Issue
 from modules.forms import FormField
 from modules.processes.forks import MAX_BRANCHES, analyze
@@ -34,6 +34,7 @@ KIND_LABELS = {
     "object_save": "Zapisz do obiektu",
     "object_read": "Odczytaj z obiektu",
     "service_call": "Wywołaj usługę",
+    "script": "Skrypt",
     "publish": "Publikuj wynik",
     "loop": "Pętla",
     "loop_end": "Koniec pętli",
@@ -341,6 +342,8 @@ def _routing(v: _V) -> None:
             _object_step(v, s, path)
         if s.kind == "service_call":
             _service_step(v, s, path)
+        if s.kind == "script":
+            _script_step(v, s, path)
         if s.kind == "subprocess" and not s.process_id:
             v.err(
                 "subprocess_missing",
@@ -568,6 +571,30 @@ def _service_step(v: _V, s: Step, path: str) -> None:
                 f"{label}: źródło „row:” działa tylko w zapisie wierszy.",
                 where,
                 s,
+            )
+
+
+def _script_step(v: _V, s: Step, path: str) -> None:
+    """Krok „Skrypt”: kod parsuje się i ma ``main``, a źródła wartości są poprawne."""
+    error = script.syntax_error(s.script) if s.script else "Wpisz kod skryptu."
+    if error:
+        v.err("script_code", f"Krok {_name(s)}: {error}", f"{path}.script", s)
+    steps = {x.id for x in v.spec.steps if x.id != s.id}
+    inputs = {f.key for f in v.spec.inputs.all_fields()}
+    for key, expr in s.script_inputs.items():
+        where, label = f"{path}.script_inputs.{key}", f"Wartość „{key}”"
+        if not _SOURCE.match(expr):
+            v.err("script_source", f"{label}: niepoprawne źródło „{expr}”.", where, s)
+            continue
+        kind, _, rest = expr.partition(":")
+        ref = rest.split(".")[0]
+        if kind in ("step", "field", "data", "tool") and ref not in steps:
+            v.err("script_source", f"{label}: krok „{ref}” nie istnieje.", where, s)
+        if kind == "input" and "." not in rest and rest not in inputs:
+            v.err("script_source", f"{label}: parametr „{rest}” nie istnieje.", where, s)
+        if kind == "row":
+            v.err(
+                "script_source", f"{label}: źródło „row:” działa tylko w zapisie wierszy.", where, s
             )
 
 

@@ -30,7 +30,8 @@ interface DoctorCase {
   status: "analysing" | "awaiting" | "resolved" | "discarded";
   proposal: {
     ai?: boolean;
-    verdict?: "improve" | "system_steps" | "not_enough";
+    verdict?: "code" | "improve" | "system_steps" | "not_enough";
+    scripts?: { step: string; title: string; script: string; inputs: Record<string, string> }[];
     summary?: string;
     findings?: string[];
     plan?: string[];
@@ -119,7 +120,7 @@ export function DoctorPage() {
 
   const proposal = found?.proposal;
   const verdict = proposal?.verdict;
-  const canApply = found?.status === "awaiting" && (verdict === "improve" || verdict === "system_steps");
+  const canApply = found?.status === "awaiting" && !!verdict && verdict !== "not_enough";
   const enough = !!view && view.threshold > 0 && view.runs >= view.threshold;
 
   return (
@@ -136,7 +137,7 @@ export function DoctorPage() {
               {t("doctor.dismiss")}
             </Button>
           )}
-          {found?.status === "awaiting" && !!proposal?.changes?.length && (
+          {found?.status === "awaiting" && !!(proposal?.changes?.length || proposal?.scripts?.length) && (
             <Button variant="secondary" busy={checking} disabled={busy || checking} onClick={() => void act("verify")}>
               {t("doctor.check")}
             </Button>
@@ -195,6 +196,18 @@ export function DoctorPage() {
           </ol>
         </Card>
       )}
+      {proposal?.scripts?.map((item) => (
+        <Card key={item.step} title={t("doctor.script_for", { step: item.title })}>
+          <div className="space-y-2 text-sm">
+            <pre className="whitespace-pre-wrap break-words rounded-md bg-raised p-3 text-xs">{item.script}</pre>
+            {Object.entries(item.inputs).map(([name, source]) => (
+              <p key={name} className="break-words text-muted">
+                {name} ← {source}
+              </p>
+            ))}
+          </div>
+        </Card>
+      ))}
       {proposal?.changes?.map((change) => (
         <Card key={change.title} title={change.title}>
           <div className="space-y-2 text-sm">
@@ -215,7 +228,7 @@ export function DoctorPage() {
                     ? t("doctor.check_result", { same: proposal.check.same ?? 0, total: proposal.check.total })
                     : t("doctor.check_empty")}
                 </p>
-                <p className="text-muted">{t("doctor.check_note")}</p>
+                <p className="text-muted">{t(proposal.scripts?.length ? "doctor.check_note_script" : "doctor.check_note")}</p>
                 {proposal.check.cases
                   ?.filter((c) => !c.same || c.note)
                   .map((c, i) => (

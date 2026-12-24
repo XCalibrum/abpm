@@ -39,7 +39,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import filter_expr
+from app.core import filter_expr, script
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
@@ -1390,6 +1390,8 @@ class Engine(Parallel, Rewind, Locking):
             return await self._at_object(run_id, step)
         if kind == "service_call":
             return await self._at_service_call(run_id, step)
+        if kind == "script":
+            return await self._at_script(run_id, step)
         if kind == "publish":
             return await self._at_publish(run_id, step)
         if kind == "loop":
@@ -1874,6 +1876,45 @@ class Engine(Parallel, Rewind, Locking):
             self._go(run, st, _next_target(spec, step))
             await s.commit()
         return True
+
+    async def _at_script(self, run_id: str, step: Step) -> bool:
+        """Skrypt Starlark bez agenta: wartości ze źródeł kroku do ``main(data)``, słownik z wyniku do danych
+        przebiegu. ``text`` w słowniku (albo wynik tekstowy) to treść, którą widzi człowiek i kolejne kroki."""
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            rec = await self._record(s, run, step)
+            await s.commit()
+            rec_id = rec.id
+        try:
+            data = self.script_data(step.script_inputs, st)
+            result = await script.run_script(step.script, data)
+        except DomainError as exc:
+            return await self._fail_step(run_id, rec_id, step, exc.message)
+        text = self.script_text(result)
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            done = await s.get(StepRun, rec_id)
+            if done is None or run.status != "running":
+                return False
+            if isinstance(result, dict):
+                st.setdefault("data", {})[step.id] = result
+            self._end_rec(done, "done", output=text)
+            _put_result(st, step, text)
+            self._go(run, st, _next_target(spec, step))
+            await s.commit()
+        return True
+
+    @staticmethod
+    def script_data(inputs: dict[str, str], st: dict[str, Any]) -> dict[str, Any]:
+        """Wartości ``data`` skryptu z jego źródeł (to samo liczy Doktor na dawnych przebiegach)."""
+        return {name: Engine._resolve(expr, st) for name, expr in inputs.items()}
+
+    @staticmethod
+    def script_text(result: Any) -> str:
+        if isinstance(result, dict) and isinstance(result.get("text"), str):
+            result = result["text"]
+        text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+        return redact_text(text)[: structured.MAX_RESPONSE_CHARS // 5]
 
     def _call_args(
         self, step: Step, st: dict[str, Any], op: services.OperationDef

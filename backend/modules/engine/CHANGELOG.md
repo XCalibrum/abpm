@@ -1,6 +1,7 @@
 # CHANGELOG — A15 engine
 
 ## Niewydane
+- Krok „Skrypt” (`script`): Starlark w osobnym procesie z limitem 10 s, bez agenta i tokenów (`app/core/script.py`).
 - Start procesu: stałe z `trigger.params` to wartości domyślne przy starcie (przy `event` dokłada je zdarzenie), parametr „Plik” (sprawdzenie prawa do pliku, plik w `attachments/` agenta), `files` w `POST /api/process-runs`.
 
 ## 0.51.0 — 2026-12-24

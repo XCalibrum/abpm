@@ -15,7 +15,7 @@ export interface StepGroup {
 }
 
 /** grupują się akcje (zapis i odczyt obiektu, publikacja, uruchomienie procesu), a nie zadania agentów, bramki i końce */
-export const GROUPABLE: StepKind[] = ["object_save", "object_read", "service_call", "publish", "subprocess"];
+export const GROUPABLE: StepKind[] = ["object_save", "object_read", "service_call", "script", "publish", "subprocess"];
 
 export function findGroups(spec: ProcessSpec): StepGroup[] {
   const out = new Map<string, typeof spec.edges>();

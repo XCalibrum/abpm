@@ -54,3 +54,9 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
 
 ## Dane strukturalne kroków
 Dane strukturalne kroków (`structured.py`: blok `abpm-data`, odpowiedzi narzędzi z RunEvent), `_at_publish`, `step-samples`, `retry`. Testy: `tests/test_publish.py`, `tests/test_event_paths.py`.
+
+## Krok „Skrypt”
+`_at_script`: `script_inputs` (nazwa → źródło jak w `record_map`) trafiają do `main(data)` w Starlarku. Słownik z
+wyniku to dane kroku (`data:<krok>.<pole>`), jego `text` to wynik dla człowieka. Starlark nie ma plików, sieci,
+zegara ani importów, więc nie wymaga osobnego uprawnienia (wystarczy edycja i publikacja procesu). Wykonanie w
+procesie potomnym `app.script_runner` (limit 10 s, 512 MB na Linux), który po limicie jest zabijany.

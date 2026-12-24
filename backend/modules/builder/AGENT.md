@@ -26,6 +26,7 @@ Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów 
    - **Strażnik** `builder.not_owned` (też w `guard.py`): zmiana i publikacja elementu spoza rejestru rozmowy jest odrzucona z linkiem do ręcznej zmiany. Przepustka bez rozmowy (przebieg poza czatem) działa jak dawniej, bez rejestru.
    - **Usuwanie** `builder_delete_service|operation|skill|knowledge|agent|process|object|record|page` (`delete.py`): tylko elementy rozmowy, bez kaskady, odmowa z listą użytkowników (`dependents.py`, `builder.in_use`), `deleted_at` w rejestrze, audyt `builder.<zasób>.delete`, liczy się do limitu 50 zapisów. Usuwanie bez rozmowy przewodnika: `builder.no_session`.
    - Poza zakresem: elementy z innych rozmów, usuwanie masowe, wyzwalacze, nadawanie uprawnień. Zależności od wyzwalaczy (`triggers`) nie są sprawdzane.
+   - **Foldery** (`folders.py`): każde narzędzie tworzące ma opcjonalny `folder` („A/B/C”, brakujące foldery powstają, każdy rodzaj zasobów ma własne drzewo), a `builder_move_to_folder` (`kind`, `id`, `folder`; pusty = katalog główny) przenosi własny element. Uprawnienie jak do zmiany zasobu, w trybie przewodnika tylko elementy rozmowy. Błąd folderu nie cofa utworzenia (`folder_error`).
 
 ## (d) Granice
 Usuwanie tylko w trybie przewodnika (elementy rozmowy). Bez startu nowych przebiegów (stan i wznowienie istniejącego: `builder_get_run`, `builder_resume_run`), poświadczeń, serwerów MCP i wyzwalaczy (v2).

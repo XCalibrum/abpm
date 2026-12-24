@@ -17,6 +17,9 @@ Wynik pracy agenta dla człowieka: podsumowanie, pliki i linki po każdym zadani
    z podsumowania (bez kropki/przecinka na końcu, bez duplikatów; ≤ 50).
 3. Pobranie: ścieżka rozwiązywana i sprawdzana względem katalogu roboczego; zawsze `attachment`.
 
+4. Własną, trwałą kopię plików z artefaktów robi moduł `library` (A37): artefakt zależy od katalogu roboczego
+   przebiegu i znika razem z nim, biblioteka nie.
+
 ## (d) Granice — czego moduł NIE robi
 - Wnioskowanie schematu danych strukturalnych (dojdzie z procesami — wejście kolejnego kroku, A14/A15).
 

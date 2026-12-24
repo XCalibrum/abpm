@@ -396,3 +396,31 @@ async def test_agent_without_the_library_group_gets_no_tools_and_no_access(
         agent = await agents.get(s, grant().agent_id)
         spec = await agents.resolve(s, agents.AgentSpec.model_validate(agent.spec))
     assert library.tools_for(spec) == []
+
+
+async def test_agent_cannot_save_a_file_reached_through_a_symlink_out_of_the_workdir(
+    client, container, people
+):
+    tools, grant, _ = await _tool_setup(client, container, people)
+    link = container.runs.runs_dir / "w-tool" / "skrot.txt"
+    try:
+        link.symlink_to(container.runs.runs_dir / "obcy.txt")
+    except OSError:
+        pytest.skip("system nie pozwala tworzyć dowiązań symbolicznych")
+    assert "Nie ma takiego pliku" in await tools["library_save"].handler(
+        grant(), {"source_path": "skrot.txt"}
+    )
+
+
+async def test_name_sorting_both_ways(client, container, fake_cli):
+    await _run_with_file(client, fake_cli)
+    data_dir = Path(container.settings.data_dir)
+    src = data_dir / "a.txt"
+    src.write_text("a", encoding="utf-8")
+    owner = (await _files(client))["items"][0]["owner_id"]
+    async with container.db.sessionmaker() as s:
+        await library.add_file(s, data_dir, src, owner_id=owner, name="aaa.txt", source="agent")
+        await s.commit()
+    asc = [i["name"] for i in (await _files(client, sort="name"))["items"]]
+    desc = [i["name"] for i in (await _files(client, sort="name_desc"))["items"]]
+    assert asc == ["aaa.txt", "raport.md"] and desc == asc[::-1]

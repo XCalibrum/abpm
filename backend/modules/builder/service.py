@@ -14,6 +14,7 @@ from modules.agents import ResolvedAgentSpec
 from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
 from modules.builder.comments_tools import COMMENT_TOOLS, comment_tools
 from modules.builder.delete import DELETE_TOOLS, delete_tools
+from modules.builder.folders import FOLDER_TOOL, move_tool
 from modules.builder.form_templates import FORM_TEMPLATE_TOOLS, form_template_tools
 from modules.builder.guard import guard_tools, session_tool
 from modules.builder.guides import GUIDE_TOOLS, guide_tools
@@ -111,6 +112,8 @@ def tools_for(spec: ResolvedAgentSpec) -> list[str]:
     out = [SCHEMA_TOOL, ICON_TOOL, *IMAGE_TOOLS, ABOUT_TOOL, *COMMENT_TOOLS]
     for scope in spec.builder:
         out += SCOPE_TOOLS.get(scope, ())
+    if set(spec.builder) - {"packages"}:
+        out.append(FOLDER_TOOL)  # przenoszenie do folderów A/B/C (zasoby z folderami)
     if is_guide(spec):
         out += [SESSION_TOOL, *DELETE_TOOLS]
     return list(dict.fromkeys(out))
@@ -168,6 +171,7 @@ def builtins(
         **image_tools(sessionmaker),
         **comment_tools(sessionmaker),
         VISIBILITY_TOOL: visibility_tool(sessionmaker),
+        FOLDER_TOOL: move_tool(sessionmaker),
         SHARE_USERS_TOOL: share_users_tool(sessionmaker),
         ACCESS_TOOL: access_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(

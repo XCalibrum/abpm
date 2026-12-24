@@ -8,6 +8,7 @@ sprawdzenia użycia poświadczeń przez usługi) są składane tutaj.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from app import command_tools, graphics, icon_access, mail_tools
 from app.core import crypto, local_dirs
@@ -16,7 +17,18 @@ from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
-from modules import agents, artifacts, builder, files, human, knowledge, mail, mcp_gateway, objects
+from modules import (
+    agents,
+    artifacts,
+    builder,
+    files,
+    human,
+    knowledge,
+    library,
+    mail,
+    mcp_gateway,
+    objects,
+)
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
@@ -101,6 +113,8 @@ def build_container(settings: Settings) -> Container:
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
     runs = RunManager(db.sessionmaker, settings, gateway)
     runs.post_run.append(artifacts.collector(db.sessionmaker))  # A17: pliki i linki z wyniku
+    # A37: własna kopia plików w bibliotece (po A17, korzysta z jego wpisów)
+    runs.post_run.append(library.collector(db.sessionmaker, Path(settings.data_dir), runs.runs_dir))
 
     async def source_agent(prompt: str, system: str) -> str:
         return await runs.complete(
@@ -137,6 +151,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
     runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
     runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
+    runs.builtin_providers.append(library.tools_for)  # A37: Biblioteka (grupa library)
     runs.builtin_providers.append(command_tools.tools_for)  # A33: komendy lokalne cmd_<id>
     runs.builtin_providers.append(objects.abpm_data.tools_for)  # A22: Dane z XBPM
     runs.prompt_providers.append(objects.abpm_data.prompt_for)
@@ -196,6 +211,7 @@ def build_container(settings: Settings) -> Container:
             engine_links.builtins(db.sessionmaker),
             objects.abpm_data.builtins(db.sessionmaker, vectors),
             mail_tools.builtins(db.sessionmaker, http, mail_auth),
+            library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
             knowledge_tools.builtins(),
             task_assistant.builtins(db.sessionmaker),
         ),

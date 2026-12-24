@@ -78,6 +78,9 @@ class Permission(StrEnum):
     SHARING_MANAGE = "sharing.manage"
     #: wykorzystanie AI (zużycie, koszty, modele)
     USAGE_VIEW = "usage.view"
+    #: biblioteka plików wytworzonych przez agentów: podgląd i pobieranie, zmiany (foldery, usuwanie, udostępnianie)
+    LIBRARY_VIEW = "library.view"
+    LIBRARY_MANAGE = "library.manage"
 
 
 class Role(StrEnum):
@@ -99,6 +102,8 @@ _RUN = {
     Permission.FORM_USE,
     Permission.GUIDE_USE,
     Permission.PAGE_USE,
+    Permission.LIBRARY_VIEW,
+    Permission.LIBRARY_MANAGE,
 }
 ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     # uruchamia procesy i wykonuje zadania, niczego nie tworzy
@@ -161,6 +166,8 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.PAGE_USE,
         Permission.GUIDE_USE,
         Permission.GUIDE_MANAGE,
+        Permission.LIBRARY_VIEW,
+        Permission.LIBRARY_MANAGE,
     ),
     "monitoring": (Permission.MONITOR_VIEW, Permission.AUDIT_READ, Permission.USAGE_VIEW),
     "configuration": (

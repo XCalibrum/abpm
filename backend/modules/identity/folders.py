@@ -57,6 +57,7 @@ SCOPES = (
     "pages",
     "forms",
     "guides",
+    "library",
 )
 
 
@@ -89,6 +90,44 @@ async def create(
     s.add(folder)
     await s.flush()
     return folder
+
+
+def split_path(path: str) -> list[str]:
+    """„A/B/C” (także z ukośnikiem odwrotnym) jako lista nazw; puste człony są pomijane."""
+    return [normalize_name(part) for part in re.split(r"[\\/]+", path) if part.strip()]
+
+
+async def find_path(s: AsyncSession, p: Principal, scope: str, path: str) -> Folder | None:
+    """Istniejący folder o ścieżce „A/B/C” w drzewie użytkownika albo ``None`` (nic nie tworzy)."""
+    parent: Folder | None = None
+    for name in split_path(path):
+        parent = await s.scalar(
+            select(Folder).where(
+                Folder.owner_id == p.user_id,
+                Folder.scope == scope,
+                Folder.parent_id == (parent.id if parent else None),
+                Folder.name == name,
+            )
+        )
+        if parent is None:
+            return None
+    return parent
+
+
+async def ensure_path(s: AsyncSession, p: Principal, scope: str, path: str) -> Folder | None:
+    """Folder o ścieżce „A/B/C” w drzewie użytkownika; brakujące foldery powstają. Pusta ścieżka = katalog główny."""
+    parent: Folder | None = None
+    for name in split_path(path):
+        found = await s.scalar(
+            select(Folder).where(
+                Folder.owner_id == p.user_id,
+                Folder.scope == scope,
+                Folder.parent_id == (parent.id if parent else None),
+                Folder.name == name,
+            )
+        )
+        parent = found or await create(s, p, name, scope, parent.id if parent else None)
+    return parent
 
 
 async def _height(s: AsyncSession, folder_id: str) -> int:

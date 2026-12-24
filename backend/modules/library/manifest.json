@@ -1,0 +1,16 @@
+{
+  "id": "A37",
+  "name": "library",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy",
+  "provides": [
+    "encja `LibraryFile` (Owned, widoczność, folder `library`): własna kopia pliku wytworzonego przez agenta w `<data_dir>/library/<id>`",
+    "`collector(sessionmaker, data_dir, runs_dir)` (hak po przebiegu), `backfill`, `purge_old`, `sweep_loop`, `search`, `get`, `add_file`, `delete_file`, `to_dict`",
+    "narzędzia agenta grupy `library`: `library_save`, `library_search`, `library_read` (`tools_for`, `builtins`)",
+    "API: GET /api/library/files, GET/PATCH/DELETE /api/library/files/{id}, GET …/download, …/preview, …/text (uprawnienia `library.view`, `library.manage`)"
+  ],
+  "requires": ["A03", "A04", "A05", "A08", "A09", "A10", "A17", "core (db, errors, text)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/library"
+}

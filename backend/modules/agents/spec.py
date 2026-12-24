@@ -23,8 +23,10 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "mail": (),
     #: rysowanie obrazków i wykresów: agent zapisuje plik SVG w katalogu rozmowy (styl z ustawień systemu)
     "graphics": ("Write",),
+    #: bez narzędzi CLI, daje wbudowane narzędzia XBPM ``library_save``, ``library_search``, ``library_read``
+    "library": (),
 }
-BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics"]
+BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics", "library"]
 #: wpis ``cmd:<id>`` w narzędziach wbudowanych skilla: komenda lokalna z listy administratora (moduł local_commands)
 COMMAND_REF = re.compile(r"^cmd:[a-z][a-z0-9_]{0,39}$")
 BuiltinEntry = Annotated[

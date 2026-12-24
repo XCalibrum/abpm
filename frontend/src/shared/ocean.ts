@@ -406,6 +406,8 @@ export interface ShipStyle {
   /** palące się światło na maszcie (agent myśli) */
   lamp?: boolean;
   time?: number;
+  /** obrys żagli (szkuner): w kresce ołówkiem jasne płótno inaczej zlewa się z niebem */
+  outline?: boolean;
 }
 
 const CONTAINER_COLORS = ["#9e4a33", "#2f5d7c", "#c49a45", "#6e7e86", "#3b6b4e", "#b8bcbf", "#7a3f5a", "#d0d4d6"];
@@ -432,7 +434,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, kind: ShipKind, x: numbe
   if (kind === "container") container(ctx, L);
   else if (kind === "yacht") yacht(ctx, L);
   else if (kind === "trawler") trawler(ctx, L);
-  else schooner(ctx, L, style.accent ?? "#c0392b", style.lamp ?? false, style.time ?? 0);
+  else schooner(ctx, L, style.accent ?? "#c0392b", style.lamp ?? false, style.time ?? 0, style.outline ?? false);
   ctx.restore();
 }
 
@@ -492,7 +494,7 @@ function container(ctx: CanvasRenderingContext2D, L: number): void {
   ctx.stroke();
 }
 
-function sail(ctx: CanvasRenderingContext2D, pts: [number, number][], belly: number, tone = "#f7f5ee"): void {
+function sail(ctx: CanvasRenderingContext2D, pts: [number, number][], belly: number, tone = "#f7f5ee", edge = 0): void {
   const [a, b, c] = pts;
   if (!a || !b || !c) return;
   const g = ctx.createLinearGradient(a[0], 0, c[0], 0);
@@ -506,6 +508,13 @@ function sail(ctx: CanvasRenderingContext2D, pts: [number, number][], belly: num
   ctx.lineTo(c[0], c[1]);
   ctx.closePath();
   ctx.fill();
+  if (!edge) return;
+  ctx.save();
+  ctx.strokeStyle = "#2b1d12";
+  ctx.lineWidth = edge;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.restore();
 }
 
 function yacht(ctx: CanvasRenderingContext2D, L: number): void {
@@ -618,7 +627,7 @@ function trawler(ctx: CanvasRenderingContext2D, L: number): void {
   ctx.stroke();
 }
 
-function schooner(ctx: CanvasRenderingContext2D, L: number, accent: string, lamp: boolean, time: number): void {
+function schooner(ctx: CanvasRenderingContext2D, L: number, accent: string, lamp: boolean, time: number, outline: boolean): void {
   const free = L * 0.08;
   const draft = L * 0.06;
   hullPath(ctx, L, free, draft, L * 0.16, L * 0.04);
@@ -648,9 +657,10 @@ function schooner(ctx: CanvasRenderingContext2D, L: number, accent: string, lamp
   }
   ctx.stroke();
   const tone = "#efe6d0";
-  sail(ctx, [[masts[0]! + L * 0.01, -free - L * 0.8], [-L * 0.46, -free - L * 0.1], [masts[0]! + L * 0.01, -free - L * 0.08]], -L * 0.05, tone);
-  sail(ctx, [[masts[1]! + L * 0.01, -free - L * 0.72], [-L * 0.08, -free - L * 0.1], [masts[1]! + L * 0.01, -free - L * 0.08]], -L * 0.04, tone);
-  sail(ctx, [[masts[1]! + L * 0.02, -free - L * 0.7], [L * 0.6, -free - L * 0.08], [masts[1]! + L * 0.03, -free - L * 0.1]], L * 0.05, tone);
+  const edge = outline ? Math.max(1.5, L * 0.016) : 0;
+  sail(ctx, [[masts[0]! + L * 0.01, -free - L * 0.8], [-L * 0.46, -free - L * 0.1], [masts[0]! + L * 0.01, -free - L * 0.08]], -L * 0.05, tone, edge);
+  sail(ctx, [[masts[1]! + L * 0.01, -free - L * 0.72], [-L * 0.08, -free - L * 0.1], [masts[1]! + L * 0.01, -free - L * 0.08]], -L * 0.04, tone, edge);
+  sail(ctx, [[masts[1]! + L * 0.02, -free - L * 0.7], [L * 0.6, -free - L * 0.08], [masts[1]! + L * 0.03, -free - L * 0.1]], L * 0.05, tone, edge);
   // proporczyk w kolorze wyróżnienia
   const wave = Math.sin(time * 6) * L * 0.012;
   ctx.fillStyle = accent;

@@ -1,22 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { SinkingShips, makeSunkShip } from "../SinkingShip";
+import { makeSunkShip, sinkPose } from "../sinkingShip";
 
-describe("SinkingShips", () => {
-  it("rysuje jeden statek na każde zatopione próby", () => {
-    const { container } = render(<SinkingShips ships={[makeSunkShip(1), makeSunkShip(2), makeSunkShip(3)]} />);
-    expect(container.querySelectorAll(".login-sinking")).toHaveLength(3);
+describe("tonący statek", () => {
+  it("rozmieszczenie jest deterministyczne i omija środek z formularzem", () => {
+    expect(makeSunkShip(42)).toEqual(makeSunkShip(42));
+    for (let i = 1; i <= 20; i += 1) {
+      const { x } = makeSunkShip(i);
+      expect(x < 30 || x > 70).toBe(true);
+    }
   });
 
-  it("rozmieszczenie jest deterministyczne: to samo ziarno daje tę samą pozycję", () => {
-    const a = render(<SinkingShips ships={[makeSunkShip(42)]} />).container.innerHTML;
-    const b = render(<SinkingShips ships={[makeSunkShip(42)]} />).container.innerHTML;
-    expect(a).toBe(b);
-  });
-
-  it("każda próba topi statek w innym miejscu", () => {
-    const xs = Array.from({ length: 20 }, (_, i) => makeSunkShip(i + 1).x);
-    expect(new Set(xs).size).toBe(20);
+  it("scena zaczyna się na linii wody, a kończy w głębi i niewidocznym statkiem", () => {
+    expect(sinkPose(0, 1)).toEqual({ roll: 0, depth: 0, alpha: 0 });
+    expect(sinkPose(0.1, 1).depth).toBe(0);
+    expect(sinkPose(1, 1).depth).toBeGreaterThan(2);
+    expect(sinkPose(1, 1).alpha).toBe(0);
   });
 });

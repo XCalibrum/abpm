@@ -14,16 +14,7 @@ import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 import { ClassicLogin } from "./LoginClassic";
 import { useLook } from "@/shared/look";
-import { SinkingShips, makeSunkShip, type SunkShip } from "./SinkingShip";
-
-/** Tonące statki po błędnym haśle (morze rysuje `OceanBackdrop`). */
-function SeaBackdrop({ sunk }: { sunk: SunkShip[] }) {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <SinkingShips ships={sunk} />
-    </div>
-  );
-}
+import { makeSunkShip, type SunkShip } from "./sinkingShip";
 
 /** Herb (znak XBPM) wyrżnięty w desce: obrys i głowa robota jako bruzdy, oczy zostają w kolorze deski. */
 function CarvedCrest({ fill, eye }: { fill: string; eye: string }) {
@@ -177,7 +168,7 @@ function WheelIcon({ spinning }: { spinning: boolean }) {
 
 /** Jedna strona logowania: wrak statku na dnie morza. Pola loginu i hasła to flagi na maszcie, ster loguje, a na rei siedzi ośmiornica.
  * Z `domain` hasło idzie do dostawcy tożsamości, a statek ma inne barwy i deskę z nazwą domeny. */
-function LoginScene({ domain, expired, canReset }: { domain?: string; expired: boolean; canReset?: boolean }) {
+function LoginScene({ domain, expired, canReset, onWrongPassword }: { domain?: string; expired: boolean; canReset?: boolean; onWrongPassword: () => void }) {
   const t = useT();
   const titleId = useId();
   const { login } = useCurrentUser();
@@ -187,16 +178,6 @@ function LoginScene({ domain, expired, canReset }: { domain?: string; expired: b
   const [busy, setBusy] = useState(false);
   const [focus, setFocus] = useState<"user" | "pass" | null>(null);
   const [oops, setOops] = useState(0);
-  const [sunk, setSunk] = useState<SunkShip[]>([]);
-  const sinkSeq = useRef(0);
-
-  /** Każde błędne hasło topi statek: zostają tylko ostatnie kilka, najstarsy znika po skonczeniu animacji. */
-  const sinkShip = useCallback(() => {
-    const ship = makeSunkShip(++sinkSeq.current);
-    setSunk((prev) => [...prev.slice(-3), ship]);
-    window.setTimeout(() => setSunk((prev) => prev.filter((s) => s.key !== ship.key)), ship.dur * 1000 + 400);
-  }, []);
-
   useEffect(() => {
     if (!oops) return;
     const id = window.setTimeout(() => setOops(0), 900);
@@ -218,7 +199,7 @@ function LoginScene({ domain, expired, canReset }: { domain?: string; expired: b
     } catch (err) {
       setError(humanMessage(err));
       setOops(Date.now());
-      sinkShip();
+      onWrongPassword();
     } finally {
       setBusy(false);
     }
@@ -228,7 +209,6 @@ function LoginScene({ domain, expired, canReset }: { domain?: string; expired: b
 
   return (
     <div className={cn("login-page relative grid min-h-screen place-items-center overflow-hidden p-4", domain && "login-domain")}>
-      <SeaBackdrop sunk={sunk} />
       <CompanyLogo height={48} className="absolute left-4 top-4 z-10" />
       <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
       <form
@@ -332,6 +312,15 @@ function SeaLoginPage() {
   const [canReset, setCanReset] = useState(false);
   // W trakcie przejazdu animacje obu stron stoją (płyną tylko wspólne ryby), inaczej przejazd się tnie.
   const [sliding, setSliding] = useState(false);
+  const [sunk, setSunk] = useState<SunkShip[]>([]);
+  const sinkSeq = useRef(0);
+
+  /** Każde błędne hasło topi statek: zostaje kilka ostatnich, każdy znika po skończeniu swojej sceny. */
+  const sinkShip = useCallback(() => {
+    const ship = makeSunkShip(++sinkSeq.current);
+    setSunk((prev) => [...prev.slice(-3), ship]);
+    window.setTimeout(() => setSunk((prev) => prev.filter((s) => s.key !== ship.key)), ship.dur * 1000 + 400);
+  }, []);
 
   useEffect(() => {
     if (!sliding) return;
@@ -363,14 +352,14 @@ function SeaLoginPage() {
     <main className={cn("relative min-h-screen overflow-hidden", sliding && "login-sliding")}>
       <LocaleSwitcher />
       {/* Jedno morze dla obu stron (przy stronie domenowej dzień płynnie przechodzi w zmierzch) i treść stron nad nim. */}
-      <OceanBackdrop dusk={onDomain} ships={readLoginShips()} />
+      <OceanBackdrop dusk={onDomain} ships={readLoginShips()} sunk={sunk} />
       <div className={cn("login-slider pointer-events-none flex min-h-screen", onDomain && "login-slider-domain")}>
         <div className="login-slide w-full shrink-0" data-active={!onDomain || undefined} data-testid="login-local">
-          <LoginScene expired={expired && !onDomain} canReset={canReset} />
+          <LoginScene expired={expired && !onDomain} canReset={canReset} onWrongPassword={sinkShip} />
         </div>
         {domain && (
           <div className="login-slide w-full shrink-0" data-active={onDomain || undefined} data-testid="login-domain">
-            <LoginScene domain={domain} expired={expired && onDomain} />
+            <LoginScene domain={domain} expired={expired && onDomain} onWrongPassword={sinkShip} />
           </div>
         )}
       </div>

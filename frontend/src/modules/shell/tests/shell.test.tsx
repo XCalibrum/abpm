@@ -100,8 +100,8 @@ describe("AuthGate", () => {
     await user.type(screen.getByLabelText(/Hasło/), "zle");
     await user.click(screen.getByRole("button", { name: "Zaloguj" }));
     expect(await screen.findByText("Nieprawidłowy login lub hasło.")).toBeInTheDocument();
-    expect(document.querySelectorAll(".login-sinking")).toHaveLength(1);
+    expect(screen.getByTestId("login-ocean")).toHaveAttribute("data-sinking", "1");
     await user.click(screen.getByRole("button", { name: "Zaloguj" }));
-    await waitFor(() => expect(document.querySelectorAll(".login-sinking")).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId("login-ocean")).toHaveAttribute("data-sinking", "2"));
   });
 });

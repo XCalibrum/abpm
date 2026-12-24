@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useRef } from "react";
 import { useMediaQuery } from "@/shared/useMediaQuery";
+import { drawSinkingShip, type SunkShip } from "./sinkingShip";
 import { DAY, DUSK, drawMarineSnow, drawSchools, drawShip, drawSky, drawUnderwater, drawWaterline, mixPalette, waterlinePath, type FishSpot, type Scare, type ShipKind } from "@/shared/ocean";
 
 /** Linia wody (ułamek wysokości): nad nią niebo i statki na horyzoncie, pod nią toń z rybami. */
 const WATERLINE = 0.2;
 /** Czas przejścia dzień ↔ zmierzch, taki sam jak przejazd stron logowania. */
 const FADE_MS = 1400;
+const NO_SHIPS: SunkShip[] = [];
 
 interface Vessel {
   kind: ShipKind;
@@ -37,9 +39,10 @@ function vesselX(v: Vessel, w: number, L: number, time: number): number {
  * Tło ekranu logowania: kamera tuż przy powierzchni morza, pół nad wodą i pół pod wodą. Statki płyną po horyzoncie,
  * a pod wodą promienie światła, zawiesina i ławice ryb. ``dusk`` przechodzi płynnie w zmierzch (logowanie domenowe),
  * ``ships={false}`` chowa statki na horyzoncie (np. strona hasła w module users).
+ * ``sunk`` to statki zatopione błędnym hasłem (`sinkingShip.ts`), rysowane też przy schowanych statkach.
  * Animacja stoi w ukrytej karcie i przy ograniczonym ruchu (wtedy jedna nieruchoma klatka).
  */
-export function OceanBackdrop({ dusk = false, ships: showShips = true }: { dusk?: boolean; ships?: boolean }) {
+export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO_SHIPS }: { dusk?: boolean; ships?: boolean; sunk?: SunkShip[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const mood = useRef({ from: dusk ? 1 : 0, to: dusk ? 1 : 0, at: 0 });
@@ -48,6 +51,10 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true }: { dusk?
   const spots = useRef<FishSpot[]>([]);
   const scared = useRef(new Map<string, Scare>());
   const clock = useRef(0);
+  const sinking = useRef(sunk);
+  sinking.current = sunk;
+  /** chwila pierwszej klatki każdego tonącego statku */
+  const sinkStart = useRef(new Map<number, number>());
 
   useEffect(() => {
     const m = mood.current;
@@ -111,6 +118,13 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true }: { dusk?
       drawMarineSnow(ctx, w, line, h, time);
       ctx.restore();
       drawWaterline(ctx, w, line, time, p);
+      // przy ograniczonym ruchu nie ma sceny tonięcia
+      for (const ship of reduced ? NO_SHIPS : sinking.current) {
+        const from = sinkStart.current.get(ship.key) ?? now;
+        sinkStart.current.set(ship.key, from);
+        const progress = (now - from) / (ship.dur * 1000);
+        if (progress < 1) drawSinkingShip(ctx, ship, Math.max(0, progress), { w, line, time, above, below });
+      }
     };
 
     const loop = (now: number) => {
@@ -181,6 +195,7 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true }: { dusk?
       aria-hidden
       className="login-ocean absolute inset-0 h-full w-full"
       data-testid="login-ocean"
+      data-sinking={sunk.length}
       onClick={scare}
       onMouseMove={(e) => {
         e.currentTarget.style.cursor = fishAt(e) ? "pointer" : "";

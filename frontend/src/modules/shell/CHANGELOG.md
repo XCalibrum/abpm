@@ -1,7 +1,7 @@
 # CHANGELOG — F01 shell
 
 ## Niewydane
-- Ekran logowania: statek topiony błędnym hasłem pojawia się na linii wody i dopiero stamtąd tonie (wcześniej spadał przez niebo znad górnej krawędzi).
+- Ekran logowania: nowa scena tonięcia po błędnym haśle (`sinkingShip.ts`). Żaglowiec w tej samej kresce co statki na horyzoncie dostaje wstrząs, przechyla się na dziób, schodzi pod falę z pluskiem i bąbelkami i opada w głąb (wcześniej płaska sylwetka spadała przez niebo).
 - Styl „morze”: małe ośmiornice (pasek trybu procesu, zapis, prezentacja, nurkowanie) są rysowane tym samym ołówkiem bez przyssawek i plamek, z mniejszym drżeniem, więc nie robią się ziarnistą plamą (`octo-small`, filtr `abpm-pencil-small`).
 - Menu i trasy sprawdzają uprawnienia podglądu (`*.view`), a tworzenie, import i publikowanie uprawnienia zmiany. „Usługi wyzwalające”, „Współdzielenie”, „Wykorzystanie AI” i rekordy obiektów mają własne uprawnienia. `can("x.view")` jest prawdziwe także przy `x.manage`.
 - Ekran logowania w dwóch wyglądach: morze (wrak, statki, ośmiornica) albo klasyczna karta w stylu portalu z przełącznikiem konta domenowego (Ustawienia, Logowanie; preferencja przeglądarki, `shared/look.ts`, `LoginClassic.tsx`).

@@ -1,0 +1,14 @@
+{
+  "id": "F37",
+  "name": "library",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy",
+  "provides": [
+    "LibraryPage (/library: kafelki albo tabela, foldery, szukanie, filtr źródła i dat, strony po stronie serwera)",
+    "LibraryFilePage (/library/:id: podgląd obrazu i tekstu, pobranie, przeniesienie, udostępnienie, usunięcie)",
+    "listUrl, formatSize"
+  ],
+  "requires": ["design_system", "shell (useAccess)", "A37 (API)"],
+  "tests": "vitest run src/modules/library"
+}

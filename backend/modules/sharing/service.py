@@ -20,6 +20,7 @@ from modules import (
     credentials,
     form_library,
     guides,
+    library,
     mcp_gateway,
     processes,
     services,
@@ -48,6 +49,7 @@ _MODELS: dict[str, tuple[Any, str, str]] = {
     "credential": (credentials.Credential, "name", "poświadczenie"),
     "form_template": (form_library.FormTemplate, "name", "szablon formularza"),
     "guide": (guides.Guide, "name", "przewodnik"),
+    "library_file": (library.LibraryFile, "name", "plik biblioteki"),
 }
 KINDS = tuple(_MODELS)
 #: rodzaje, których eksport zna odwołania (``refs``)

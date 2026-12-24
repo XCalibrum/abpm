@@ -161,6 +161,9 @@ EFFORTS = ("", "low", "medium", "high", "xhigh", "max")
 DEFAULT_ERROR_PROCESS = "processes.default_error_process_id"
 #: ile gałęzi rozgałęzienia równoległego jednego przebiegu najwyżej pracuje z agentem naraz
 MAX_PARALLEL_BRANCHES = "processes.max_parallel_branches"
+#: biblioteka plików agentów: największy plik (MB) i czas przechowywania (dni, 0 = bez limitu)
+LIBRARY_MAX_FILE_MB = "library.max_file_mb"
+LIBRARY_RETENTION_DAYS = "library.retention_days"
 #: Asystent napraw: AI analizuje błąd procesu i proponuje dane do wznowienia oraz poprawkę procesu
 REPAIR_ENABLED = "repair.enabled"
 #: Wyniki zadań: AI nadaje tytuł, pisze krótki opis i wyciąga najważniejsze informacje na listę
@@ -272,6 +275,8 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(PROCESS_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(DEFAULT_ERROR_PROCESS, "text", ""),
         SettingDef(MAX_PARALLEL_BRANCHES, "int", 5, minimum=1, maximum=50),
+        SettingDef(LIBRARY_MAX_FILE_MB, "int", 25, minimum=1, maximum=1024),
+        SettingDef(LIBRARY_RETENTION_DAYS, "int", 365, minimum=0, maximum=3650),
         SettingDef(REPAIR_ENABLED, "bool", True),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),
         SettingDef(REPAIR_AGENT, "text", ""),

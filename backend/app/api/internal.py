@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Header, Request
@@ -16,7 +17,7 @@ from fastapi import APIRouter, Header, Request
 from app import run_retention
 from app.core.errors import DomainError
 from app.deps import get_container
-from modules import chat, external_api
+from modules import chat, external_api, library
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
 
@@ -49,6 +50,10 @@ async def start_background(app_state: Any) -> None:
     app_state.chat_ticker = asyncio.create_task(chat.purge_loop(c.db.sessionmaker, c.runs))
     # powiadomienia push dla aplikacji na telefon (gdy administrator je włączył)
     app_state.push_ticker = asyncio.create_task(external_api.push_loop(c.db.sessionmaker))
+    # biblioteka plików: jednorazowe dociągnięcie starych artefaktów, potem czyszczenie po czasie przechowywania
+    app_state.library_ticker = asyncio.create_task(
+        library.sweep_loop(c.db.sessionmaker, Path(c.settings.data_dir), c.runs.runs_dir)
+    )
     # stare katalogi przebiegów i domy usuniętych agentów
     app_state.prune_ticker = asyncio.create_task(
         run_retention.prune_loop(c.db.sessionmaker, c.settings)
@@ -67,6 +72,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "source_ticker",
         "chat_ticker",
         "prune_ticker",
+        "library_ticker",
         "push_ticker",
     ):
         task = getattr(app_state, attr, None)

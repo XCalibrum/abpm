@@ -1009,6 +1009,7 @@ class FolderIn(BaseModel):
         "pages",
         "forms",
         "guides",
+        "library",
     ]
     parent_id: str | None = Field(default=None, max_length=36)
 

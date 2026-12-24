@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BarChart3, BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, Library, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 /** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
 export type Requirement = string | string[];
@@ -34,6 +34,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/forms", labelKey: "nav.forms", icon: FileText, permission: "form.use" },
       { to: "/pages", labelKey: "nav.pages", icon: LayoutDashboard, permission: "page.use" },
       { to: "/guides", labelKey: "nav.guides", icon: Compass, permission: ["guide.use", "guide.manage"] },
+      { to: "/library", labelKey: "nav.library", icon: Library, permission: "library.view" },
     ],
   },
   {

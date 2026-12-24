@@ -361,7 +361,7 @@ def write_resource_tools(
             "type": "array",
             "items": {"type": "string"},
             "description": (
-                "narzędzia wbudowane: files_read, files_write, web, mail, graphics, agent z tym skillem dostaje je "
+                "narzędzia wbudowane: files_read, files_write, web, mail, graphics, library, agent z tym skillem dostaje je "
                 "automatycznie. shell i cmd:<id> nadaje tylko administrator w UI: przy zmianie skilla przepisz je "
                 "bez zmian z builder_get_skill, nie dodawaj ich ani nie usuwaj"
             ),

@@ -1,6 +1,7 @@
 # CHANGELOG — A21 builder
 
 ## Niewydane
+- Foldery: parametr `folder` („A/B/C”, brakujące foldery powstają) w narzędziach tworzących agenta, proces, skill, wiedzę, usługę, obiekt, stronę, szablon formularza, przewodnik i wyzwalacz oraz nowe narzędzie `builder_move_to_folder` (także serwery MCP, pusty folder = katalog główny). Błąd folderu nie cofa utworzenia elementu (`folder_error` w wyniku).
 - Narzędzia `builder_list_roles`, `builder_create_role`, `builder_update_role` (zakres `packages`, wymagają zarządzania użytkownikami). Uprawnień administracyjnych agent nie nadaje, ról nie usuwa.
 - Bramka równoległa: `builder_get_schema(process)` opisuje kroki `fork` i `join`. Zakres `processes`: `builder_get_run` (stan przebiegu z gałęziami) i `builder_resume_run` (wznowienie od kroku `from_step`, zatrzymanie przed `stop_at`).
 - Opis `credential_id` w narzędziach serwerów MCP mówi też o poświadczeniu `sigv4`.

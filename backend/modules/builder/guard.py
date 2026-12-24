@@ -12,8 +12,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.errors import DomainError
 from modules import mcp_gateway
-from modules.builder import session
+from modules.builder import folders, session
 from modules.builder.helpers import link_for
 
 #: narzędzie → (typ w rejestrze, argument z id elementu)
@@ -88,6 +89,10 @@ def _wrap(
     saves_record = name == "builder_save_record"
     if not (guard or creates or saves_record):
         return tool
+    #: przy tworzeniu można podać ``folder`` (A/B/C), brakujące foldery powstają
+    placed = creates if creates in folders.KINDS else None
+    if placed:
+        tool = replace(tool, input_schema=folders.with_folder_property(tool.input_schema))
 
     async def handler(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         guide = session.is_guide_grant(grant)
@@ -97,7 +102,23 @@ def _wrap(
             if isinstance(item_id, str) and item_id:
                 async with sessionmaker() as s:
                     await session.require_owned(s, grant, kind, item_id, _link(kind, item_id))
-        result = await inner(grant, args)
+        path = str(args.get("folder") or "").strip() if placed else ""
+        result = await inner(
+            grant, {k: v for k, v in args.items() if k != "folder"} if placed else args
+        )
+        if path and placed and isinstance(result, dict) and isinstance(result.get("id"), str):
+            try:
+                result = {
+                    **result,
+                    **await folders.place(sessionmaker, grant, placed, result["id"], path),
+                }
+            except (
+                DomainError
+            ) as exc:  # element już powstał, więc zgłaszamy tylko to, czego nie udało się ustawić
+                result = {
+                    **result,
+                    "folder_error": f"Element utworzono, ale nie trafił do folderu: {exc.message}",
+                }
         if guide and isinstance(result, dict) and isinstance(result.get("id"), str):
             if creates:
                 kind, title, link = (

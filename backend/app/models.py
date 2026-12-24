@@ -22,6 +22,7 @@ import modules.guides
 import modules.human
 import modules.identity
 import modules.knowledge
+import modules.library
 import modules.local_commands
 import modules.mail
 import modules.mcp_gateway
@@ -64,6 +65,7 @@ REGISTERED = (
     modules.sources,
     modules.mail,
     modules.form_library,
+    modules.library,
     modules.guides,
     modules.transfer,
     modules.sharing,

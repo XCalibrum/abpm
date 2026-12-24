@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.2.1 — 2026-12-24
+- CORS także dla metadanych OAuth (`/.well-known/oauth-authorization-server`), bez tego panel Outlooka z innego źródła nie zaczynał logowania.
+
 ## Niewydane
 - XBPM Desktop (PWA) przez most: przełącznik `external_api.desktop.web_bridge` (domyślnie wyłączony, wymaga mostu, API dla mostu i kanału pulpitu). Gdy włączony, adres mostu (`/desktop/`) jest dozwolonym adresem zwrotnym klienta `xbpm-desktop-web`, a `GET /api/bridge/ext/desktop-web` (204 albo 404) mówi mostowi, czy ma serwować stronę. Ekran logowania i zgody zostaje w XBPM. Most przekazuje też strumienie `.../events` na bieżąco (zmiana w `bridge/`, zdanie „Przez most nie działa” w opisie `GET /v1/tasks/events` już nie obowiązuje).
 - Aplikacja na telefon (XBPM Mobile): klient `xbpm-mobile` ze stałym adresem zwrotnym `pl.calibrum.xbpm:/oauth` (RFC 8252 §7.1), kanał procesu `mobile` (przełącznik `external_api.channels.mobile`), funkcje `external_api.mobile.tasks|files|agents|push` (`features` w `GET /v1/me`, telefon ma też `push`), agent `spec.mobile`, zużycie AI ze źródłem `mobile`. Powiadomienia push przez Expo: `PUT /v1/push` (token, platforma, język), `DELETE /v1/push`, tabele `ext_push_devices` i `ext_push_watches` (migracja `0102`, usunięcie zgody usuwa urządzenie), pętla `push_loop` co 20 s na węźle pracy w tle: nowe zadania z `notify` (zakres `tasks.read` i funkcja zadań) i koniec przebiegów uruchomionych z telefonu, tokeny `DeviceNotRegistered` usuwane. Ekran zgody pokazuje schemat zamiast hosta dla adresu bez hosta.

@@ -272,6 +272,11 @@ async def test_cors_only_for_listed_origins(client):
         "/api/ext/v1/me", headers={**bearer(tokens), "Origin": "https://outlook.example.com"}
     )
     assert r.headers["access-control-allow-origin"] == "https://outlook.example.com"
+    meta = await client.get(
+        "/.well-known/oauth-authorization-server",
+        headers={"Origin": "https://outlook.example.com"},
+    )
+    assert meta.headers["access-control-allow-origin"] == "https://outlook.example.com"
 
 
 async def test_events_stream_ends_with_result(client, container, echo):

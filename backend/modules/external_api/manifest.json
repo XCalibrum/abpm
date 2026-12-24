@@ -1,7 +1,7 @@
 {
   "id": "A35",
   "name": "external_api",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "status": "IN PROGRESS",
   "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
   "provides": [

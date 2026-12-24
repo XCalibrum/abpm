@@ -20,6 +20,8 @@ from modules import settings
 #: trasy aplikacji z własną zgodą CORS (także przez most)
 PREFIXES = (
     "/api/ext/v1/",
+    "/.well-known/oauth-authorization-server",
+    "/api/bridge/.well-known/oauth-authorization-server",
     "/api/ext/oauth/token",
     "/api/ext/oauth/revoke",
     "/api/bridge/ext/v1/",

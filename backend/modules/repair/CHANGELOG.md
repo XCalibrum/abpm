@@ -1,5 +1,8 @@
 # CHANGELOG — A26 repair
 
+## 0.6.0 — 2026-12-24
+- Doktor procesów: diagnoza po N udanych przebiegach (próg w Ustawieniach), zmiana tylko w szkicu.
+
 ## 0.5.0 — 2026-12-18
 - `GET /api/repair/cases` i `GET /api/repair/cases/{id}`: sprawy tylko procesów, które oglądający widzi (administrator wszystkie).
 

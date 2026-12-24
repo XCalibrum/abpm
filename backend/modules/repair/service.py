@@ -23,7 +23,7 @@ from modules import anonymizer, audit, engine, human, processes, settings
 from modules.engine import Engine, ProcessRun
 from modules.forms import Form, FormField, FormSection
 from modules.identity import Permission, Principal, access
-from modules.repair import analysis, patch
+from modules.repair import analysis, doctor, patch
 from modules.repair.models import OPEN_STATUSES, RepairCase
 from modules.runtime import AgentRun, RunManager
 from modules.triggers import event_params
@@ -68,6 +68,9 @@ class Repair:
 
     # ------------------------------------------------------------------ wejścia (hooki)
 
+    #: dziennik modułu dla części Doktora
+    log = log
+
     async def _enabled(self, s: AsyncSession) -> bool:
         if self.enabled_override is not None:
             return self.enabled_override
@@ -78,7 +81,11 @@ class Repair:
             await s.scalar(
                 select(func.count())
                 .select_from(RepairCase)
-                .where(RepairCase.owner_id == owner_id, RepairCase.status.in_(OPEN_STATUSES))
+                .where(
+                    RepairCase.owner_id == owner_id,
+                    RepairCase.status.in_(OPEN_STATUSES),
+                    RepairCase.kind != doctor.KIND,
+                )
             )
             or 0
         )
@@ -239,6 +246,11 @@ class Repair:
                 case = await s.get(RepairCase, case_id)
                 if case is None or case.status != "analysing":
                     return
+                if case.kind == doctor.KIND:
+                    await doctor.analyse(self, s, case)
+                    case.status = "awaiting"
+                    await s.commit()
+                    return
                 if case.kind == "start":
                     await self._plan_start(s, case)
                 else:
@@ -269,6 +281,10 @@ class Repair:
             async with self.sessionmaker() as s:
                 case = await s.get(RepairCase, case_id)
                 if case is None or case.status != "analysing":
+                    return
+                if case.kind == doctor.KIND:  # bez zadania: diagnozę można zlecić ponownie
+                    case.status, case.resolved_at = "discarded", utcnow()
+                    await s.commit()
                     return
                 if case.kind == "start":
                     spec = await self._spec(s, case)
@@ -1070,6 +1086,7 @@ class Repair:
         no_run: bool = False,
     ) -> list[RepairCase]:
         stmt = select(RepairCase).order_by(RepairCase.created_at.desc()).limit(200)
+        stmt = stmt.where(RepairCase.kind != doctor.KIND)
         if run_id:
             stmt = stmt.where(RepairCase.run_id == run_id)
         if no_run:

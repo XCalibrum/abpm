@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.59.0 — 2026-12-24
+- Narzędzie `builder_get_process_doctor` (odczyt materiału i diagnozy Doktora).
+
 ## 0.58.0 — 2026-12-24
 - Narzędzie `builder_organize_results` (lista, nazwa folderu procesu, przenoszenie wyniku).
 

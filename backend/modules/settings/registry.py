@@ -166,6 +166,8 @@ LIBRARY_MAX_FILE_MB = "library.max_file_mb"
 LIBRARY_RETENTION_DAYS = "library.retention_days"
 #: Asystent napraw: AI analizuje błąd procesu i proponuje dane do wznowienia oraz poprawkę procesu
 REPAIR_ENABLED = "repair.enabled"
+#: Doktor procesów: po ilu udanych przebiegach wersji proponuje analizę (0 = wyłączony)
+DOCTOR_AFTER_RUNS = "processes.doctor_after_runs"
 #: Wyniki zadań: AI nadaje tytuł, pisze krótki opis i wyciąga najważniejsze informacje na listę
 RESULTS_AI_DIGEST = "results.ai_digest"
 #: agent (z zakresem budowania procesów), któremu asystent napraw zleca trudniejsze poprawki w szkicu procesu
@@ -278,6 +280,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIBRARY_MAX_FILE_MB, "int", 25, minimum=1, maximum=1024),
         SettingDef(LIBRARY_RETENTION_DAYS, "int", 365, minimum=0, maximum=3650),
         SettingDef(REPAIR_ENABLED, "bool", True),
+        SettingDef(DOCTOR_AFTER_RUNS, "int", 10, minimum=0, maximum=1000),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),
         SettingDef(REPAIR_AGENT, "text", ""),
         SettingDef(ASSIST_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),

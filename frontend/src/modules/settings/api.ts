@@ -48,6 +48,7 @@ export const KEYS = {
   libraryMaxMb: "library.max_file_mb",
   libraryDays: "library.retention_days",
   repairEnabled: "repair.enabled",
+  doctorAfterRuns: "processes.doctor_after_runs",
   resultsAiDigest: "results.ai_digest",
   repairAgent: "repair.agent_id",
   embeddingModel: "objects.embedding_model",

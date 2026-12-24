@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.15.0 — 2026-12-24
+- Ustawienie `processes.doctor_after_runs`.
+
 ## Niewydane
 - `library.max_file_mb` (domyślnie 25) i `library.retention_days` (domyślnie 365, 0 = bez limitu) dla biblioteki plików.
 - `packs.online` (domyślnie wyłączone): czy XBPM może pobierać katalog gotowych paczek z portalu Calibrum.

@@ -12,7 +12,7 @@ from app.deps import db_session, get_container
 from app.wiring import Container
 from modules.identity import Permission, Principal
 from modules.identity.deps import require
-from modules.repair import service
+from modules.repair import doctor, service
 
 router = APIRouter(prefix="/repair", tags=["repair"])
 view = require(Permission.PROCESS_RUN)
@@ -39,3 +39,51 @@ async def get_case(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     return service.to_dict(await c.repair.get(s, case_id, user))
+
+
+manage = require(Permission.PROCESS_MANAGE)
+
+
+@router.get("/doctor")
+async def doctor_ready(
+    user: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Procesy, przy których lista pokazuje Doktora."""
+    return {"items": await doctor.ready_ids(s, user)}
+
+
+@router.get("/doctor/{process_id}")
+async def doctor_view(
+    process_id: str, user: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await doctor.view(s, user, process_id)
+
+
+@router.post("/doctor/{process_id}/analyse")
+async def doctor_analyse(
+    process_id: str,
+    user: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    await doctor.start(c.repair, s, user, process_id)
+    return await doctor.view(s, user, process_id)
+
+
+@router.post("/doctor/{process_id}/apply")
+async def doctor_apply(
+    process_id: str,
+    user: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    await doctor.apply(c.repair, s, user, process_id)
+    return await doctor.view(s, user, process_id)
+
+
+@router.post("/doctor/{process_id}/dismiss")
+async def doctor_dismiss(
+    process_id: str, user: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await doctor.dismiss(s, user, process_id)
+    return await doctor.view(s, user, process_id)

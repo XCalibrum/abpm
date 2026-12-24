@@ -16,6 +16,7 @@ import { ProcessInputsPage, ProcessPropertiesPage, ProcessStartPage } from "@/mo
 import { LiveDetailPage } from "@/modules/live";
 import { ActivityPage, ResultPage, ResultsPage, RunPage, RunsPage, RunStartPage, TasksPage, UsagePage } from "@/modules/runs";
 import { ProcessHistoryPage, ProcessPublishPage, ProcessVersionPreviewPage } from "@/modules/process_editor/VersionPages";
+import { DoctorPage } from "@/modules/process_editor/DoctorPage";
 import { StepFormPage } from "@/modules/process_editor/StepFormPage";
 import { TemplatePage } from "@/modules/form_library/TemplatePage";
 import { TemplatesPage } from "@/modules/form_library/TemplatesPage";
@@ -94,6 +95,7 @@ export function App() {
           <Route path="processes" element={<ProcessesPage />} />
           <Route path="processes/new" element={<ProcessCreatePage />} />
           <Route path="processes/:processId" element={<ProcessEditorPage />} />
+          <Route path="processes/:processId/doctor" element={<DoctorPage />} />
           <Route path="processes/:processId/publish" element={<ProcessPublishPage />} />
           <Route path="processes/:processId/history" element={<ProcessHistoryPage />} />
           <Route path="processes/:processId/versions/:version" element={<ProcessVersionPreviewPage />} />

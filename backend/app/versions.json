@@ -209,6 +209,12 @@
       "date": "2026-12-24",
       "pl": "Narzędzia agenta zawężane w kroku procesu, foldery wyników z przeciąganiem, dostęp do folderów, biblioteka plików i dyktowanie XBPM Voice",
       "en": "Per-step agent tool scope, result folders with drag and drop, folder access control, file library and XBPM Voice dictation"
+    },
+    {
+      "commits": 420,
+      "date": "2026-12-24",
+      "pl": "Doktor procesów proponuje tańszy przebieg po wielu udanych uruchomieniach, poprawka odświeżania tokenu dla Salesforce",
+      "en": "Process doctor suggests a cheaper flow after many successful runs, Salesforce token refresh fix"
     }
   ]
 }

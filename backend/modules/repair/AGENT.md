@@ -22,6 +22,14 @@ AI nigdy nie wznawia procesu sama.
 5. Zatwierdzenie (`on_task_done`): start uruchamia proces z wartościami (`waive` uwag o parametrach startu), krok wznawia
    przebieg od kroku z błędem z `fixes` (`engine.resume_run(via="repair")`). Odrzucenie odrzuca zdarzenia albo przebieg.
 
+## Doktor procesów (`doctor.py`)
+Po `processes.doctor_after_runs` (10, 0 wyłącza) udanych przebiegach korzenia opublikowanej wersji lista procesów
+pokazuje ikonę. Analizę zleca człowiek: materiał z przebiegów zbiera kod (narzędzia, tokeny, powtarzalność, przykłady
+po anonimizacji), AI daje werdykt `improve` (polecenia kroków), `system_steps` (przeróbka przez agenta z
+`repair.agent_id`) albo `not_enough`. „Zastosuj” zmienia tylko szkic. Jedna diagnoza na wersję (`RepairCase` rodzaju
+`doctor`, nie pojawia się na liście napraw). API: `/api/repair/doctor[/{process_id}[/analyse|apply|dismiss]]`.
+Nie ma jeszcze odtworzenia propozycji na dawnych wejściach ani kroku ze skryptem.
+
 ## (d) Granice
 - Poprawki procesu: zadanie `repair_process` (uprawnienie edycji i publikacji), operacje `trigger_param`, `record_map`, `step_text`; trudniejsze zleca się agentowi (`repair.agent_id`), który zmienia tylko szkic.
 - `repair.enabled` w Ustawieniach wyłącza asystenta (zachowanie jak dotąd). Limit 20 otwartych spraw na właściciela.

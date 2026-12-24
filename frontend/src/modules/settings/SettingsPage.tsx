@@ -140,6 +140,7 @@ export function SettingsPage() {
             <Switch checked={liveEffects} onChange={(on) => { saveEffects(on); setLiveEffects(on); }} label={t("settings.live_effects")} />
             {errors[KEYS.liveAgentLog] && <p className="text-xs text-danger">{errors[KEYS.liveAgentLog]}</p>}
             <Switch checked={items[KEYS.repairEnabled]?.value !== false} onChange={(v) => void save(KEYS.repairEnabled, v)} label={t("settings.repair_enabled")} />
+            <TextField type="number" label={t("settings.doctor_after_runs")} value={num(KEYS.doctorAfterRuns)} onCommit={saveInt(KEYS.doctorAfterRuns)} error={errors[KEYS.doctorAfterRuns]} />
             {errors[KEYS.repairEnabled] && <p className="text-xs text-danger">{errors[KEYS.repairEnabled]}</p>}
             <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
             {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}

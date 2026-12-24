@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlertTriangle, CheckCircle2, Copy, Play, User, Workflow } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Play, Stethoscope, User, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAccess } from "@/modules/shell";
@@ -8,6 +8,7 @@ import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, T
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useLocalized } from "@/shared/fieldTranslations";
+import { useDoctorReady } from "./DoctorPage";
 import type { PoolOut, ProcessDetail, ProcessSummary } from "./processApi";
 
 /** Znak kafelka: własna ikona procesu, awatary agentów z torów (najwyżej trzy) albo ikona procesu. */
@@ -34,7 +35,7 @@ function PoolStack({ processId, pools }: { processId: string; pools: PoolOut[] }
   );
 }
 
-function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError, dnd }: { p: ProcessSummary; readOnly: boolean; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
+function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError, dnd, doctor }: { doctor: boolean; p: ProcessSummary; readOnly: boolean; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
   const t = useT();
   const meta = [<>{t("process.step_count", { count: p.step_count })}</>];
   meta.push(
@@ -79,6 +80,11 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
           onError={onError}
           extra={
             <>
+              {doctor && (
+                <Button variant="ghost" className="h-7 w-7 p-0 text-accent motion-safe:animate-[octo-pulse_2s_ease-in-out_infinite]" aria-label={`${t("doctor.title")}: ${p.name}`} title={t("doctor.hint")} onClick={() => navigate(`/processes/${p.id}/doctor`)}>
+                  <Stethoscope size={14} aria-hidden />
+                </Button>
+              )}
               {!readOnly && <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />}
               {p.trigger_kind !== "event" && (
                 <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
@@ -102,6 +108,7 @@ export function ProcessesPage() {
   const t = useT();
   const [duplicating, setDuplicating] = useState<Set<string>>(new Set());
   const readOnly = !useAccess().allows("process.manage");
+  const doctorReady = useDoctorReady(!readOnly);
   return (
     <FolderView<ProcessSummary>
       readOnly={readOnly}
@@ -121,6 +128,7 @@ export function ProcessesPage() {
       renderTile={(p, { dnd, reload, fail }) => (
         <ProcessTile
           p={p}
+          doctor={doctorReady.has(p.id)}
           readOnly={readOnly}
           dnd={dnd}
           duplicating={duplicating.has(p.id)}

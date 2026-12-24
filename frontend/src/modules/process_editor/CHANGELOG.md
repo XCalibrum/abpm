@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.48.0 — 2026-12-24
+- Doktor procesów: ikona na liście i podwidok z diagnozą.
+
 ## Niewydane
 - Bramka równoległa: bloczki „Rozdziel” i „Połącz” (dodanie „Rozdziel” od razu daje parę, krok pod nim to nowa gałąź), przełącznik nad „Połącz” (wszystkie gałęzie albo pierwsza), nazwy gałęzi, transakcja z limitem czekania i ostrzeżeniem o efektach, których nie da się cofnąć.
 - Bloczek startowy: parametry w zakładkach „Dane” (stałe wartości, bez wymagania) i „Pola”.

@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.22.0 — 2026-12-24
+- Warstwa dyktowania (XBPM Voice) przy polach.
+
 ## Niewydane
 - Ekran logowania: nowa scena tonięcia po błędnym haśle (`sinkingShip.ts`). Żaglowiec w tej samej kresce co statki na horyzoncie dostaje wstrząs, przechyla się na dziób, schodzi pod falę z pluskiem i bąbelkami i opada w głąb (wcześniej płaska sylwetka spadała przez niebo).
 - Styl „morze”: małe ośmiornice (pasek trybu procesu, zapis, prezentacja, nurkowanie) są rysowane tym samym ołówkiem bez przyssawek i plamek, z mniejszym drżeniem, więc nie robią się ziarnistą plamą (`octo-small`, filtr `abpm-pencil-small`).

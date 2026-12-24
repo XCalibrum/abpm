@@ -138,6 +138,7 @@ export function ToolScopeField({ agentId, scope, setScope, fallback, setFallback
           </>
         }
       >
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- tylko zatrzymuje Enter */}
         <div
           className="space-y-3"
           onKeyDown={(e) => {
@@ -192,7 +193,7 @@ export function ToolScopeField({ agentId, scope, setScope, fallback, setFallback
                   <input type="checkbox" className="mt-1" checked={selected.has(r.key)} onChange={(e) => flip([r.key], e.target.checked)} />
                   <span className="min-w-0">
                     <span className="block break-all">{r.name}</span>
-                    {r.description && <span className="block truncate text-xs text-muted">{r.description}</span>}
+                    {r.description && r.description !== r.name && <span className="block truncate text-xs text-muted">{r.description}</span>}
                   </span>
                 </label>
               </li>

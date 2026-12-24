@@ -26,6 +26,7 @@ import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 import { PacksCard } from "./PacksCard";
+import { VoiceCard } from "@/modules/voice";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -234,6 +235,7 @@ export function SettingsPage() {
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AutostartCard />
+          {can("settings.manage") && <VoiceCard />}
           {can("mcp.manage") && (
             <PacksCard enabled={items[KEYS.packsOnline]?.value === true} error={errors[KEYS.packsOnline]} onToggle={(v) => save(KEYS.packsOnline, v)} />
           )}

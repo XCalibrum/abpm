@@ -29,6 +29,9 @@ def media_type(headers: dict[bytes, bytes]) -> str:
     return headers.get(b"content-type", b"").decode("latin-1").split(";")[0].strip().lower()
 
 
+_AUDIO_PATH = "/api/voice/transcribe"
+
+
 class NulGuardMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -43,7 +46,8 @@ class NulGuardMiddleware:
         media = media_type(dict(scope["headers"]))
         # pliki (multipart) mogą zawierać dowolne bajty; każde inne ciało (JSON, ``+json``, brak
         # nagłówka, tekst) sprawdzamy — parser aplikacji potrafi je odczytać jako JSON
-        if scope["method"] not in _METHODS or media.startswith("multipart/"):
+        audio = scope["path"] == _AUDIO_PATH  # nagranie WAV to bajty, nie tekst
+        if scope["method"] not in _METHODS or media.startswith("multipart/") or audio:
             await self.app(scope, receive, send)
             return
         chunks: list[bytes] = []

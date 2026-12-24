@@ -81,6 +81,7 @@ from modules.translations.router import router as translations_router
 from modules.triggers.router import bridge as bridge_router
 from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
+from modules.voice.router import router as voice_router
 
 API_PREFIX = "/api"
 #: trasy bez logowania, które same sprawdzają token (webhooki, formularze publiczne, OAuth, most)
@@ -121,7 +122,7 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
 }
 #: tylko w produkcji (za TLS): przeglądarka przez rok nie zejdzie na HTTP
 HSTS = "max-age=31536000"
@@ -271,6 +272,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         pages_router,
         form_library_router,
         library_router,
+        voice_router,
         guides_router,
         translations_router,
         transfer_router,

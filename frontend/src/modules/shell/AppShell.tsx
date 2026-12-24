@@ -13,6 +13,7 @@ import { NAV_GROUPS } from "./nav";
 import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
 import { SaveOctopus } from "./SaveOctopus";
+import { VoiceLayer } from "@/modules/voice";
 import { UserMenu } from "./UserMenu";
 
 /** Od tej szerokości menu stoi obok treści; poniżej jest szufladą (wtedy jedyny pasek u góry: menu + logo). */
@@ -203,6 +204,7 @@ export function AppShell() {
       </div>
       <PresentOctopus lifted={wide} />
       <SaveOctopus lifted={wide} />
+      <VoiceLayer />
     </div>
   );
 }

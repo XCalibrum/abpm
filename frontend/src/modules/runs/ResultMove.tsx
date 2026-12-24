@@ -102,7 +102,7 @@ export function DropBar({ targets, onDrop }: { targets: MoveTarget[]; onDrop: (t
   const t = useT();
   const [over, setOver] = useState("");
   return (
-    <div role="group" aria-label={t("results.drop_here")} className="fixed inset-x-2 bottom-2 z-30 max-h-[35vh] overflow-y-auto rounded-xl border border-accent/60 bg-surface p-3 shadow-glow">
+    <div role="group" aria-label={t("results.drop_here")} className="fixed inset-x-2 bottom-2 z-[55] max-h-[35vh] overflow-y-auto overflow-x-hidden rounded-xl border border-accent/60 bg-surface p-3 shadow-glow">
       <p className="mb-2 text-xs text-muted">{t("results.drop_here")}</p>
       <ul className="flex flex-wrap gap-2">
         {targets.map((x) => (

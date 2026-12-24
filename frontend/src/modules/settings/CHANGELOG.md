@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.16.0 — 2026-12-24
+- Karta XBPM Voice w zakładce System.
+
 ## Niewydane
 - Ustawienia, System: karta „Gotowe paczki i integracje” (`PacksCard`): przełącznik pobierania katalogu z portalu, stan połączenia, data ostatniego pobrania, odświeżenie i wejście do paczek z portalu (dla uprawnienia do serwerów MCP).
 - Języki, Teksty aplikacji: teksty pogrupowane według miejsca w aplikacji (Agenci, Procesy, Ustawienia i inne, `textAreas.ts`) z nagłówkami i filtrem „Miejsce w aplikacji”. Klucze tekstów nie są już pokazywane.

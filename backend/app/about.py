@@ -23,6 +23,8 @@ def about() -> dict[str, Any]:
         "noncommercial": "PolyForm Noncommercial 1.0.0",
         "commercial_price_eur_year": 120,
         "portal_url": PORTAL_URL,
+        "addons": "XBPM Voice: dyktowanie do pól, rozpoznawanie mowy na serwerze XBPM. Instaluje administrator "
+        "w Ustawieniach, karta System.",
         # instalacja z kreatora może się aktualizować z pliku ZIP (też bez internetu)
         "installer": updates.installer_managed(),
         "offline_bundle": updates.offline_bundle(),

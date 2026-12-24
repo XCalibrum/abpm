@@ -9,10 +9,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.core.errors import DomainError, NotFound
+from app.core.errors import DomainError, Forbidden, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import client_ip, db_session, get_container
 from app.wiring import Container
@@ -21,7 +22,7 @@ from modules.identity import folders, groups, idp, passwords, service, sessions
 from modules.identity import roles as role_store
 from modules.identity.deps import COOKIE, current_user, require, session_token
 from modules.identity.library import audited_route
-from modules.identity.models import Folder, User
+from modules.identity.models import Folder, User, UserPermission
 from modules.identity.service import Permission, Principal, Role
 
 router = APIRouter(tags=["identity"], route_class=audited_route(Folder))
@@ -465,6 +466,7 @@ async def send_password_link(
 ) -> None:
     cfg = await _links_config(s)
     user = await _get_user(s, user_id)
+    await _ensure_manageable(s, p, user)
     await _send_link(get_container(request), s, cfg, user, passwords.ADMIN_HOURS)
     _audit(s, p, "user.password_link", user)
     await s.commit()
@@ -606,6 +608,27 @@ async def _ensure_grantable(s: AsyncSession, actor: Principal, roles: set[str]) 
     if Role.ADMINISTRATOR in roles:
         permissions |= {"*"}
     role_store.ensure_can_grant(actor, permissions)
+
+
+async def _ensure_manageable(s: AsyncSession, actor: Principal, user: User) -> None:
+    """Cudzego konta nie zmienia ktoś z mniejszymi uprawnieniami (hasłem czy e-mailem przejąłby je).
+
+    Liczą się też uprawnienia konta wyłączonego, bo można je włączyć z powrotem."""
+    if user.id == actor.user_id:
+        return
+    roles = await service.roles_of(s, user.id)
+    if Role.ADMINISTRATOR.value in roles:
+        held = frozenset({"*"})
+    elif user.custom_permissions:
+        held = frozenset(
+            await s.scalars(
+                select(UserPermission.permission).where(UserPermission.user_id == user.id)
+            )
+        )
+    else:
+        held = await service.role_permissions(s, roles)
+    if not all(actor.can(permission) for permission in held):
+        raise Forbidden("To konto ma uprawnienia, których nie masz, więc nie możesz go zmieniać.")
 
 
 async def _get_user(s: AsyncSession, user_id: str) -> User:
@@ -839,6 +862,7 @@ async def set_roles(
     p: Principal = Depends(manage_users),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    await _ensure_manageable(s, p, await _get_user(s, user_id))
     await _ensure_grantable(s, p, set(body.roles) - await service.roles_of(s, user_id))
     roles = await service.set_roles(s, user_id, body.roles)
     if user_id != p.user_id:
@@ -856,6 +880,7 @@ async def update_user(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     user = await _get_user(s, user_id)
+    await _ensure_manageable(s, p, user)
     changed: list[str] = []
     if body.display_name is not None:
         user.display_name = body.display_name.strip() or user.username
@@ -914,6 +939,7 @@ async def unlock_user(
     s: AsyncSession = Depends(db_session),
 ) -> None:
     user = await _get_user(s, user_id)
+    await _ensure_manageable(s, p, user)
     user.failed_logins = 0
     user.locked_until = None
     for name in {user.username, user.email or ""} - {""}:
@@ -932,6 +958,7 @@ async def reset_password(
             "identity.self_reset", "Własne hasło zmieniasz w profilu.", status_code=400
         )
     user = await _get_user(s, user_id)
+    await _ensure_manageable(s, p, user)
     temp = await sessions.reset_password(s, user)
     _audit(s, p, "user.reset_password", user)
     await s.commit()
@@ -955,6 +982,7 @@ async def set_user_password(
             "identity.self_reset", "Własne hasło zmieniasz w profilu.", status_code=400
         )
     user = await _get_user(s, user_id)
+    await _ensure_manageable(s, p, user)
     await sessions.set_password(s, user, body.password)
     user.must_change_password = True
     await sessions.end_sessions(s, user_id)

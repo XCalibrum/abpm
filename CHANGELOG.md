@@ -5,6 +5,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 - Role użytkowników można dodawać, zmieniać i usuwać (Użytkownicy i grupy, zakładka „Role”).
+- Konta z uprawnieniami, których zarządzający użytkownikami sam nie ma, nie może on zmieniać ani resetować mu hasła.
 
 ## 0.3.2 (2026-12-22)
 

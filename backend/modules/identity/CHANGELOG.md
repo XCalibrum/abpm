@@ -1,6 +1,7 @@
 # CHANGELOG — A03 identity
 
 ## Niewydane
+- Cudze konto z uprawnieniami wykraczającymi poza uprawnienia zarządzającego jest dla niego tylko do podglądu (hasło, link, e-mail, stan, role, uprawnienia, odblokowanie): wcześniej `user.manage` wystarczało do przejęcia konta administratora.
 - Role jako encje (`roles.py`, tabela `roles`, migracja 0106): własne role, zmiana i usuwanie wbudowanych (poza administratorem, wykonawcy nie można usunąć), przywracanie domyślnych. API `GET/POST /api/roles`, `GET/PATCH/DELETE /api/roles/{key}`, `GET /api/role-options` (szukanie i strony). Nikt nie nada przez rolę ani przełącznik uprawnienia, którego sam nie ma. Rola nowych kont domenowych nie może mieć uprawnień administracyjnych.
 - Podgląd osobno od zmian: nowe uprawnienia `skill.view`, `service.view`, `mcp.view`, `credential.view`, `object.view`, `trigger.view`/`trigger.manage`, `sharing.view`/`sharing.manage`, `usage.view` (Wykorzystanie AI, dotąd `settings.manage`) oraz `record.view`/`record.manage` (rekordy obiektów, dotąd w `object.manage`). `Principal.can("x.view")` zachodzi też przy `x.manage`. Migracja 0103 nadaje nowe uprawnienia kontom z ręcznym zestawem, żeby nic im nie ubyło.
 - `groups.resolve_people` (pomieszane id osób i grup z danych przebiegu → istniejące osoby i grupy) i `groups.member_ids` (aktywni członkowie grup).

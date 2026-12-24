@@ -115,3 +115,26 @@ async def test_domain_default_role_cannot_be_administrative(client):
     assert (await client.delete(f"/api/roles/{plain['role']}")).status_code == 409
     r = await client.patch(f"/api/roles/{plain['role']}", json={"permissions": ["user.manage"]})
     assert r.status_code == 409
+
+
+async def test_weaker_manager_cannot_take_over_an_account(client, container):
+    boss = await _user(client, "szefowa", ["administrator"])
+    manager = await _user(client, "kadrowa", ["executor"])
+    held = (await client.get(f"/api/users/{manager['id']}")).json()["permissions"]
+    r = await client.patch(
+        f"/api/users/{manager['id']}", json={"permissions": [*held, "user.manage"]}
+    )
+    assert r.status_code == 200, r.text
+    plain = await _user(client, "nowy", ["executor"])
+    await _act_as(client, container, manager["id"])
+    url = f"/api/users/{boss['id']}"
+    for response in (
+        await client.post(f"{url}/reset-password"),
+        await client.post(f"{url}/password", json={"password": "Zmyslone-haslo-123"}),
+        await client.post(f"{url}/unlock"),
+        await client.patch(url, json={"email": "przejecie@example.com"}),
+        await client.patch(url, json={"is_active": False}),
+        await client.put(f"{url}/roles", json={"roles": ["executor"]}),
+    ):
+        assert response.status_code == 403, response.text
+    assert (await client.post(f"/api/users/{plain['id']}/reset-password")).status_code == 200

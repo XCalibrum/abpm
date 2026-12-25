@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.16.0 — 2026-12-25
+- `needs_input`: czy zadanie wymaga czegoś więcej niż decyzji (używa go odpowiedź zbiorcza, moduł `attention`). Rozstrzyganie bez zmian.
+
 ## 0.15.0 — 2026-12-24
 - Wyniki: własne foldery (rodzaj `results`), przenoszenie między folderami procesów (`POST /results/{id}/move`), własna nazwa folderu procesu (`PUT /results/shelves`), migracja `0109`.
 

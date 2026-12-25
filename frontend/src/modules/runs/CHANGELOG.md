@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.31.0 — 2026-12-25
+- Zadania: karta „Jedna decyzja dla wielu spraw” i podgląd grupy (`/tasks/together/:groupKey`) z częścią wspólną, różnicami, zaznaczaniem i jedną decyzją (A39 `attention`).
+
 ## 0.30.0 — 2026-12-24
 - Wyniki zadań: foldery własne i procesów, zmiana nazwy, przeciąganie i przycisk „Przenieś”.
 

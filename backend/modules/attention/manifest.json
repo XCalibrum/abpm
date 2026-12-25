@@ -1,0 +1,14 @@
+{
+  "id": "A39",
+  "name": "attention",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy moduł: plan todo/przyszlosc/14-jedno-pytanie-PLAN.md, etap 1",
+  "provides": [
+    "`list_groups`, `get_group`, `answer`, `KINDS`, `MAX_BATCH` (grupy liczone na żądanie z otwartych zadań A16, bez tabel)",
+    "API: GET /api/attention/groups, GET /api/attention/groups/{key} (?limit, ?offset), POST /api/attention/groups/{key}/answer (task.work)"
+  ],
+  "requires": ["A03", "A04", "A15", "A16", "core (db, errors)"],
+  "api_requires": ["A03 (deps: current_user, require)"],
+  "tests": "pytest modules/attention"
+}

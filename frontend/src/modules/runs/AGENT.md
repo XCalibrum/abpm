@@ -18,6 +18,7 @@ i odpowiedzieć człowiekowi (pytanie agenta, akceptacja, zadanie manualne).
    „Przebieg” (kroki z agentem, statusem i rozwijanym „Co zostało zrobione”); dane wejściowe. Odświeżanie co 2,5 s
    przy trwającym przebiegu; „Przerwij”. Notatki techniczne kroków tylko w widoku zaawansowanym.
 3. `TasksPage`: skrzynka otwartych zadań ze wszystkich przebiegów. Otwarte jest jedno zadanie (`?task=`), nad nim `TasksQueue` (pozycja, filtr po procesie, lista po 10). Niewysłane odpowiedzi trzyma `keep.ts`.
+   Nad kolejką `TaskGroupsCard` pokazuje grupy zadań z jedną decyzją, a `TaskGroupPage` ich podgląd. Zaznaczenie obejmuje tylko sprawy pokazane na stronach, lista nie odświeża się sama.
 4. `RunStartPage`: wybór gotowego procesu + dane wejściowe; z czatu (`?conversation=`) wpisuje transkrypt rozmowy.
 5. `TaskForm`: błędy serwera (`params.field`) pokazuje przy polach formularza.
 

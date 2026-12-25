@@ -35,6 +35,7 @@ from app.web import mount_web
 from app.wiring import Container, build_container
 from modules.agents.router import router as agents_router
 from modules.artifacts.router import router as artifacts_router
+from modules.attention.router import router as attention_router
 from modules.audit.router import router as audit_router
 from modules.builder.router import router as builder_router
 from modules.chat.router import router as chat_router
@@ -259,6 +260,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         processes_router,
         repair_router,
         human_router,
+        attention_router,
         human_results_router,
         engine_router,
         forms_router,

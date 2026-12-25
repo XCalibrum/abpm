@@ -231,6 +231,41 @@ def _resolve_tables(form: Form, given: dict[str, Any], prefill: dict[str, Any]) 
             f.required = False  # nie ma z czego wybierać
 
 
+def _review_values(
+    task: HumanTask, form: Form, values: dict[str, Any]
+) -> tuple[dict[str, Any], list[Issue]]:
+    """Wartości zaakceptowanego podglądu: pola tylko do odczytu (i już wypełnione) nie przyjmują zmian od klienta."""
+    given = dict(values)
+    for f in form.input_fields():
+        if f.type == "table":
+            continue
+        locked = (form.read_only or not f.editable) and f.key not in task.undecided
+        if locked:
+            given[f.key] = task.prefill.get(f.key)
+        elif f.key not in given and f.key in task.prefill:  # nietknięta, wypełniona wartość
+            given[f.key] = task.prefill[f.key]
+    _resolve_tables(form, given, task.prefill)
+    return validate_values(form, given)
+
+
+def needs_input(task: HumanTask) -> bool:
+    """Czy zadanie wymaga od człowieka czegoś więcej niż decyzji (tekstu, wartości pola, wyboru wiersza).
+    ``False``: tę samą decyzję można podjąć bez dotykania formularza (odpowiedź zbiorcza, ``attention``)."""
+    if task.kind in ("approval", "ack"):
+        return False
+    if task.kind != "review":
+        return True
+    form = Form.model_validate(task.form)
+    if task.undecided and not form.read_only:
+        return True
+    for f in form.all_fields():
+        if f.type == "object" or (
+            f.type == "table" and f.select != "none" and task.prefill.get(f.key)
+        ):
+            return True
+    return bool(_review_values(task, form, {})[1])
+
+
 async def complete(
     s: AsyncSession,
     actor: Principal,
@@ -297,18 +332,7 @@ async def complete(
             }
             response = {"decision": "reject", "text": text, "values": extra}
         else:
-            # pola tylko do odczytu (i już wypełnione) nie przyjmują zmian od klienta
-            given = dict(values or {})
-            for f in form.input_fields():
-                if f.type == "table":
-                    continue
-                locked = (form.read_only or not f.editable) and f.key not in task.undecided
-                if locked:
-                    given[f.key] = task.prefill.get(f.key)
-                elif f.key not in given and f.key in task.prefill:  # nietknięta, wypełniona wartość
-                    given[f.key] = task.prefill[f.key]
-            _resolve_tables(form, given, task.prefill)
-            clean, issues = validate_values(form, given)
+            clean, issues = _review_values(task, form, values or {})
             if issues:
                 raise DomainError(
                     "human.invalid", issues[0].message, issues=issues, status_code=422

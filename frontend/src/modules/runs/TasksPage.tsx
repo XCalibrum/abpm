@@ -12,6 +12,7 @@ import { repairMeta } from "./RepairTask";
 import { FOLLOW_POLL_MS, FollowBar, RunWaiting } from "./RunFollow";
 import { formatTime } from "./runsFormat";
 import { TaskForm } from "./TaskForm";
+import { TaskGroupsCard, useTaskGroups } from "./TaskGroups";
 import { TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
 import { savedLocally } from "@/shared/saveStatus";
@@ -54,6 +55,7 @@ export function TasksPage() {
   const [items, setItems] = useState<HumanTask[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
+  const [groups, loadGroups] = useTaskGroups();
   const [order, setOrder] = useState<Order>(() => (localStorage.getItem(ORDER_KEY) === "newest" ? "newest" : "oldest"));
   const [query, setQuery] = useState("");
   const [process, setProcess] = useState<string | null>(null);
@@ -149,11 +151,12 @@ export function TasksPage() {
 
   return (
     <Page title={t("nav.tasks")}>
-      {!(items && items.length > 1 && current) && <TasksTabs current="open" unread={unread} />}
+      {(groups.length > 0 || !(items && items.length > 1 && current)) && <TasksTabs current="open" unread={unread} />}
       {error && <Alert>{error}</Alert>}
+      <TaskGroupsCard groups={groups} />
       {items && items.length === 0 && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
       {items && items.length > 1 && current && (
-        <TasksQueue lead={<TasksTabs current="open" unread={unread} />} query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+        <TasksQueue lead={groups.length > 0 ? undefined : <TasksTabs current="open" unread={unread} />} query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
       )}
       {items && items.length > 1 && !current && (
         <FilterBar search={query} onSearch={(v) => filter(() => setQuery(v))} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />
@@ -190,7 +193,14 @@ export function TasksPage() {
               </button>
             )}
           </div>
-          <TaskForm task={current} onDone={() => void load()} kept={kept} />
+          <TaskForm
+            task={current}
+            onDone={() => {
+              void load();
+              loadGroups();
+            }}
+            kept={kept}
+          />
         </Card>
       )}
     </Page>

@@ -1461,7 +1461,9 @@ class Triggers:
     # ------------------------------------------------------------------ Kafka
 
     async def reconcile_consumers(self) -> None:
-        """Konsument na każdą włączoną usługę Kafka; zmiana konfiguracji albo wyłączenie restartuje/zatrzymuje go."""
+        """Konsument na każdą włączoną usługę Kafka i RabbitMQ. Zmiana konfiguracji albo poświadczenia restartuje go,
+        wyłączenie zatrzymuje. Sekret otwiera się (z audytem użycia) dopiero przy uruchomieniu konsumenta, a co cykl
+        sprawdzana jest tylko wersja poświadczenia."""
         async with self.sessionmaker() as s:
             services = list(
                 await s.scalars(
@@ -1472,20 +1474,17 @@ class Triggers:
             )
         wanted: dict[str, tuple[str, dict[str, Any]]] = {}
         for v in services:
-            cfg = dict(v.config)
+            cfg = {**v.config, "kind": v.kind}
             try:
-                cfg = await self._with_credentials(cfg)
+                version = await self._credential_version(cfg)
             except Exception as exc:
-                message = exc.message if isinstance(exc, DomainError) else str(exc)
-                await self._set_state(v.id, "error", f"Poświadczenie: {message}"[:500])
+                await self._credential_failed(v.id, exc)
                 continue
-            cfg["kind"] = v.kind
-            # podpis obejmuje też hasło (tylko jego skrót), więc zmiana poświadczenia restartuje konsumenta
+            # podpis obejmuje wersję poświadczenia i skrót hasła z dawnego zapisu, więc ich zmiana restartuje konsumenta
             sig = json.dumps(
                 {
-                    k: (hash_token(x) if k in SECRET_KEYS else x)
-                    for k, x in cfg.items()
-                    if not k.startswith("_")
+                    "credential_version": version,
+                    **{k: (hash_token(x) if k in SECRET_KEYS else x) for k, x in cfg.items()},
                 },
                 sort_keys=True,
             )
@@ -1498,8 +1497,25 @@ class Triggers:
                 del self._consumers[sid]
         for sid, (sig, cfg) in wanted.items():
             if sid not in self._consumers:
+                try:
+                    cfg = await self._with_credentials(cfg)
+                except Exception as exc:
+                    await self._credential_failed(sid, exc)
+                    continue
                 work = self._consume_rabbit if cfg.get("kind") == "rabbitmq" else self._consume
                 self._consumers[sid] = (sig, asyncio.create_task(work(sid, cfg)))
+
+    async def _credential_failed(self, svc_id: str, exc: Exception) -> None:
+        message = exc.message if isinstance(exc, DomainError) else str(exc)
+        await self._set_state(svc_id, "error", f"Poświadczenie: {message}"[:500])
+
+    async def _credential_version(self, cfg: dict[str, Any]) -> str:
+        """Wersja poświadczenia usługi bez otwierania sekretu. Zły rodzaj, brak albo pusty sekret zgłasza błąd."""
+        if not cfg.get("credential_id") or self.credential_store is None:
+            return ""
+        kind, version = await self.credential_store.version(str(cfg["credential_id"]))
+        _check_broker_kind(kind)
+        return version
 
     async def _with_credentials(self, cfg: dict[str, Any]) -> dict[str, Any]:
         """Dokłada dane z poświadczenia (tylko w pamięci konsumenta, nigdy do bazy). Login i hasło wprost,
@@ -1514,11 +1530,7 @@ class Triggers:
                 "sasl_plain_username": cred.secret.get("username", ""),
                 "sasl_plain_password": cred.secret.get("password", ""),
             }
-        if cred.kind not in BROKER_CREDENTIALS:
-            raise DomainError(
-                "triggers.credential_kind",
-                "Wybierz poświadczenie z loginem i hasłem, tokenem albo OAuth2.",
-            )
+        _check_broker_kind(cred.kind)
 
         async def token() -> str:
             if cred.kind == "bearer":
@@ -1526,9 +1538,7 @@ class Triggers:
             async with self.http.client(timeout=15) as client:
                 return await self.tokens.token(cred, client)
 
-        # skrót sekretu w podpisie konsumenta: zmiana poświadczenia restartuje konsumenta
-        fingerprint = hash_token(json.dumps([cred.secret, cred.meta], sort_keys=True))
-        return {**cfg, "auth": "token", "token_fingerprint": fingerprint, "_token": token}
+        return {**cfg, "auth": "token", "_token": token}
 
     async def check_rabbit(self, config: dict[str, Any]) -> None:
         """Test połączenia z formularza: łączy się i sprawdza kolejkę (bez pobierania wiadomości)."""
@@ -1698,6 +1708,14 @@ class Triggers:
         for task in background:
             task.cancel()
         await asyncio.gather(*background, return_exceptions=True)
+
+
+def _check_broker_kind(kind: str) -> None:
+    if kind not in BROKER_CREDENTIALS:
+        raise DomainError(
+            "triggers.credential_kind",
+            "Wybierz poświadczenie z loginem i hasłem, tokenem albo OAuth2.",
+        )
 
 
 async def _check_topic(consumer: Any, topic: str) -> None:

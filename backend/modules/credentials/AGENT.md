@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.8.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
+**wersja kontraktu:** 0.9.0 · **Źródło:** kopia — xbpm `modules/credentials` (`service.py`, `router.py`),
 `app/core/crypto.py`, `app/core/text.py`, `ResolvedCredential` z `modules/blocks/ports.py`. Zmiany:
 nazwa ludzka zamiast identyfikatora technicznego (odwołania po id), `owner_id`, klucz z pliku.
 
@@ -12,6 +12,7 @@ Bezpieczne przechowywanie poświadczeń do usług zewnętrznych — sekret tylko
 ## (b) Kontrakt
 **provides**
 - `CredentialStore.resolve(cred_id, run_id=None) -> ResolvedCredential` — jedyny odczyt sekretu
+- `CredentialStore.version(cred_id) -> (rodzaj, skrót)`: czy poświadczenie się zmieniło, bez otwierania sekretu i bez audytu
 - `create`, `rotate`, `get`, `search`, `to_dict`, `KINDS`, `UsageCheck`; encja `Credential` (`Owned`)
 - API (`credential.manage`): `GET/POST /api/credentials`, `GET /api/credentials/{id}` (metadane), `PATCH /api/credentials/{id}` (nazwa),
   `PUT /api/credentials/{id}/secret` (rotacja), `DELETE /api/credentials/{id}`, `GET /api/credentials/kinds`

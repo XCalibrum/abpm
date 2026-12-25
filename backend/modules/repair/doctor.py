@@ -335,6 +335,7 @@ async def start(repair: Repair, s: AsyncSession, actor: Principal, process_id: s
     old = await latest_case(s, process_id)
     if old is not None and old.status == "analysing":
         return old
+    await repair.ensure_can_ask(actor.user_id)
     if old is not None and old.status == "awaiting":
         old.status, old.resolved_at = "discarded", utcnow()
     version = int(process.published_version or 0)
@@ -608,6 +609,7 @@ async def verify(repair: Repair, s: AsyncSession, actor: Principal, process_id: 
         )
     if _check_state(case.proposal.get("check")) == "working":
         return case
+    await repair.ensure_can_ask(actor.user_id)
     case.proposal = {
         **case.proposal,
         "check": {"status": "working", "started": utcnow().isoformat()},

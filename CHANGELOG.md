@@ -4,6 +4,8 @@ Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą z
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
+- Limity tokenów obejmują też krótkie zapytania do AI (pomoc przy tekście, AI ścieżki systemowej, Doktor procesów). Po przekroczeniu widać powód, a krok procesu nie idzie dalej na pustej odpowiedzi. Usunięcie uruchomienia z historii nie odnawia limitu.
+- Dziennik audytu nie rośnie od samego nasłuchu Kafki i RabbitMQ: użycie poświadczenia zapisuje się przy uruchomieniu konsumenta.
 - Role użytkowników można dodawać, zmieniać i usuwać (Użytkownicy i grupy, zakładka „Role”).
 - Konta z uprawnieniami, których zarządzający użytkownikami sam nie ma, nie może on zmieniać ani resetować mu hasła.
 

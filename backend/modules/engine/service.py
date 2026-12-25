@@ -73,7 +73,7 @@ from modules.engine.structured import dig
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access
 from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
-from modules.runtime import AgentRun, RunEvent, RunManager, metrics
+from modules.runtime import AgentRun, LimitExceeded, RunEvent, RunManager, metrics
 
 log = logging.getLogger("abpm.engine")
 
@@ -609,7 +609,7 @@ class Engine(Parallel, Rewind, Locking):
 
     def _launch(self, run: ProcessRun) -> None:
         if not run.summary and run.input:
-            task = asyncio.create_task(self._summarize(run.id, run.input))
+            task = asyncio.create_task(self._summarize(run.id, run.input, run.owner_id))
             self._background.add(task)
             task.add_done_callback(self._background.discard)
         self.spawn(run.id)
@@ -756,6 +756,7 @@ class Engine(Parallel, Rewind, Locking):
         values: dict[str, Any],
         status: str,
         subject: dict[str, str] | None,
+        owner_id: str,
     ) -> None:
         """Wynik zadania dostaje od AI tytuł, opis i najważniejsze informacje (w tle, po zapisie wyniku)."""
         async with self.sessionmaker() as s:
@@ -769,11 +770,13 @@ class Engine(Parallel, Rewind, Locking):
             about += f"Status: {status}\n"
         if subject and subject.get("value"):
             about += f"Rekord: {subject.get('object', '')} {subject['value']}\n"
-        task = asyncio.create_task(self._digest(result_id, about + "\nDane wyniku:\n" + data))
+        task = asyncio.create_task(
+            self._digest(result_id, about + "\nDane wyniku:\n" + data, owner_id)
+        )
         self._background.add(task)
         task.add_done_callback(self._background.discard)
 
-    async def _digest(self, result_id: str, material: str) -> None:
+    async def _digest(self, result_id: str, material: str, owner_id: str) -> None:
         prompt = (
             "Przygotuj opis wyniku zadania na listę wyników, tak żeby po jednym spojrzeniu było wiadomo, czego "
             "dotyczy. Odpowiedz samym obiektem JSON z kluczami: "
@@ -784,7 +787,13 @@ class Engine(Parallel, Rewind, Locking):
             "Używaj tylko danych poniżej, nie zmyślaj. Bez myślników „—” i bez średników.\n\n"
             + material
         )
-        answer = await self.runs.complete(prompt, timeout=90.0, purpose="process")
+        try:
+            answer = await self.runs.complete(
+                prompt, timeout=90.0, purpose="process", owner_id=owner_id
+            )
+        except LimitExceeded as exc:  # opis to dodatek: wynik zostaje na liście bez niego
+            log.info("Wynik %s bez opisu AI: %s", result_id, exc.message)
+            return
         built = _json_object(answer or "")
         if not isinstance(built, dict) or not str(built.get("title", "")).strip():
             return
@@ -807,15 +816,19 @@ class Engine(Parallel, Rewind, Locking):
         except Exception:
             log.warning("Nie zapisano opisu wyniku %s", result_id, exc_info=True)
 
-    async def _summarize(self, run_id: str, input_text: str) -> None:
-        """Podsumowanie nie podane przez człowieka: AI streszcza dane wejściowe (przy porażce — ich początek)."""
-        text = await self.runs.complete(
-            "Napisz po polsku jedno krótkie zdanie (do 120 znaków) streszczające poniższe zadanie. "
-            "Odpowiedz samym zdaniem, bez cudzysłowów i wstępu.\n\n" + input_text[:8000],
-            timeout=60.0,
-            purpose="process",
-            context_ref=run_id,
-        )
+    async def _summarize(self, run_id: str, input_text: str, owner_id: str) -> None:
+        """Podsumowanie nie podane przez człowieka: AI streszcza dane wejściowe (przy porażce i po
+        przekroczeniu limitu tokenów ich początek)."""
+        text = ""
+        with contextlib.suppress(LimitExceeded):
+            text = await self.runs.complete(
+                "Napisz po polsku jedno krótkie zdanie (do 120 znaków) streszczające poniższe zadanie. "
+                "Odpowiedz samym zdaniem, bez cudzysłowów i wstępu.\n\n" + input_text[:8000],
+                timeout=60.0,
+                purpose="process",
+                context_ref=run_id,
+                owner_id=owner_id,
+            )
         text = " ".join((text or _first_line(input_text)).split())[:MAX_SUMMARY]
         try:
             async with self.sessionmaker() as s:
@@ -2724,6 +2737,7 @@ class Engine(Parallel, Rewind, Locking):
                     timeout=60.0,
                     purpose="process",
                     context_ref=run_id,
+                    owner_id=run.owner_id if run else None,
                 )
                 values[f.key] = "" if answer.strip().upper().startswith("BRAK") else answer.strip()
                 continue
@@ -2782,6 +2796,7 @@ class Engine(Parallel, Rewind, Locking):
                     timeout=60.0,
                     purpose="process",
                     context_ref=run_id,
+                    owner_id=run.owner_id if run else None,
                 )
                 raw = "" if answer.strip().upper().startswith("BRAK") else answer.strip()
             values[f.key] = _coerce(f, raw)
@@ -2840,7 +2855,9 @@ class Engine(Parallel, Rewind, Locking):
                 _put_result(st, step, output)
                 self._go(run, st, _next_target(spec, step))
                 await s.commit()
-                await self._spawn_digest(published.id, run.name, step, values, status, subject)
+                await self._spawn_digest(
+                    published.id, run.name, step, values, status, subject, run.owner_id
+                )
                 return True
         async with self.sessionmaker() as s:
             run, _spec, _st = await self._load(s, run_id)
@@ -2937,7 +2954,7 @@ class Engine(Parallel, Rewind, Locking):
                 await s.commit()
                 if recorded is not None:
                     await self._spawn_digest(
-                        recorded.id, run.name, step, resp.get("values", {}), "", None
+                        recorded.id, run.name, step, resp.get("values", {}), "", None, run.owner_id
                     )
                 return True
             rec = await self._record(s, run, step)
@@ -3087,7 +3104,11 @@ class Engine(Parallel, Rewind, Locking):
         )
         await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
         answer = await self.runs.complete(
-            prompt, timeout=90.0, purpose="process", context_ref=run.id
+            prompt,
+            timeout=90.0,
+            purpose="process",
+            context_ref=run.id,
+            owner_id=run.owner_id,
         )
         built = _json_object(answer)
         if not isinstance(built, dict):

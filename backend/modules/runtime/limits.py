@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Limity tokenów: liczenie zużycia w oknie dnia albo miesiąca (UTC) i odmowa startu po przekroczeniu.
 
-Dwa zakresy. ``user``: tokeny uruchomień danego użytkownika (wiersz bez ``user_id`` to limit domyślny każdego,
-wiersz użytkownika o tym samym wykonawcy i okresie go zastępuje). ``system``: agenci systemowi razem
-(uruchomienia ``repair``, czyli asystent napraw). ``runtime`` puste liczy wszystkich wykonawców (CLI) razem.
+Dwa zakresy. ``user``: uruchomienia i krótkie zapytania danego użytkownika (wiersz bez ``user_id`` to limit domyślny
+każdego, wiersz użytkownika o tym samym wykonawcy i okresie go zastępuje). ``system``: praca systemowa razem, czyli
+asystent napraw i Doktor (``repair``) oraz wywołania bez właściciela, np. agent systemowy źródeł wiedzy.
+``runtime`` puste liczy wszystkich wykonawców (CLI) razem.
+
+Zużycie pochodzi z ``ai_usage``: jeden wiersz na przebieg agenta albo krótkie zapytanie. Wiersz zostaje po usunięciu
+przebiegu z historii, bo tokeny zostały wydane i usuwanie historii nie może odnawiać limitu.
 Globalny wyłącznik to ustawienie ``runtime.limits_enabled``.
 """
 
@@ -18,13 +22,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from modules import settings
-from modules.runtime.models import AgentRun, TokenLimit
+from modules.runtime.models import AiUsage, TokenLimit
 
 SYSTEM_KINDS = ("repair",)
 PERIODS = ("day", "month")
 SCOPES = ("user", "system")
 RUNTIMES = ("claude-cli", "copilot-cli", "cursor-cli", "openai-compatible")
 PERIOD_NAMES = {"day": "dobowy", "month": "miesięczny"}
+
+
+class LimitExceeded(DomainError):
+    """Zużycie osiągnęło limit. Treść jest dla człowieka i mówi, co dalej."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__("limits.exceeded", message, status_code=429)
+
+
+def scope_of(kind: str, owner_id: str | None) -> str:
+    """Zakres limitu pracy: systemowa (rodzaj systemowy albo brak właściciela) lub użytkownika."""
+    return "system" if kind in SYSTEM_KINDS or owner_id is None else "user"
 
 
 def count_tokens(usage: dict[str, Any] | None) -> int:
@@ -54,15 +70,17 @@ async def used(
     period: str,
     now: datetime | None = None,
 ) -> int:
-    stmt = select(func.coalesce(func.sum(AgentRun.tokens), 0)).where(
-        AgentRun.created_at >= window_start(period, now)
+    # te same liczniki co ``count_tokens``: ``AiUsage.tokens`` obejmuje też odczyt z cache, więc się nie nadaje
+    spent = AiUsage.input_tokens + AiUsage.output_tokens + AiUsage.cache_write_tokens
+    stmt = select(func.coalesce(func.sum(spent), 0)).where(
+        AiUsage.created_at >= window_start(period, now)
     )
     if scope == "system":
-        stmt = stmt.where(AgentRun.kind.in_(SYSTEM_KINDS))
+        stmt = stmt.where(AiUsage.kind.in_(SYSTEM_KINDS) | AiUsage.owner_id.is_(None))
     else:
-        stmt = stmt.where(AgentRun.kind.not_in(SYSTEM_KINDS), AgentRun.owner_id == user_id)
+        stmt = stmt.where(AiUsage.kind.not_in(SYSTEM_KINDS), AiUsage.owner_id == user_id)
     if runtime:
-        stmt = stmt.where(AgentRun.runtime == runtime)
+        stmt = stmt.where(AiUsage.runtime == runtime)
     return int(await s.scalar(stmt) or 0)
 
 
@@ -110,20 +128,19 @@ def _fmt(n: int) -> str:
 async def ensure_within(
     s: AsyncSession, *, owner_id: str | None, kind: str, runtime: str | None
 ) -> None:
-    """Odmawia startu uruchomienia, gdy zużycie osiągnęło limit. Limit konkretnego wykonawcy dotyczy tylko jego."""
+    """Odmawia startu uruchomienia albo krótkiego zapytania (``LimitExceeded``), gdy zużycie osiągnęło
+    limit. Limit konkretnego wykonawcy dotyczy tylko jego."""
     if not await enabled(s):
         return
-    scope = "system" if kind in SYSTEM_KINDS else "user"
+    scope = scope_of(kind, owner_id)
     for lim in await status_for(s, scope=scope, user_id=owner_id):
         if lim["runtime"] and runtime and lim["runtime"] != runtime:
             continue
         if lim["used"] >= lim["max_tokens"]:
             who = "Agenci systemowi wykorzystali" if scope == "system" else "Wykorzystano"
-            raise DomainError(
-                "limits.exceeded",
+            raise LimitExceeded(
                 f"{who} limit tokenów ({PERIOD_NAMES[lim['period']]}, "
                 f"{_fmt(lim['used'])} z {_fmt(lim['max_tokens'])}"
                 f"{', ' + lim['runtime'] if lim['runtime'] else ''}). "
-                "Praca będzie możliwa po rozpoczęciu nowego okresu albo po zmianie limitu przez administratora.",
-                status_code=429,
+                "Praca będzie możliwa po rozpoczęciu nowego okresu albo po zmianie limitu przez administratora."
             )

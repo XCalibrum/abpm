@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.9.0 — 2026-12-25
+- `CredentialStore.version(cred_id)`: rodzaj i skrót wersji poświadczenia bez otwierania sekretu i bez audytu `credential.use`. Dla okresowych sprawdzeń, czy poświadczenie się zmieniło.
+
 ## 0.8.0 — 2026-12-23
 - Rodzaj `sigv4` (podpis SigV4 każdego żądania): sekret `access_key_id`, `secret_access_key`, opcjonalnie `session_token`, ustawienia `region`, `service`, `path_encoding` (`double` albo `single`).
 

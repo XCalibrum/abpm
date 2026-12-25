@@ -3,7 +3,7 @@
 
 export const LIMITS_PL: Record<string, string> = {
   "limits.title": "Limity tokenów",
-  "limits.info": "Limit dotyczy nowych uruchomień agentów. Po osiągnięciu limitu start zostaje odrzucony z komunikatem, a praca wraca w nowym okresie albo po zmianie limitu. Okresy liczą się w czasie UTC. Własny limit użytkownika zastępuje domyślny o tym samym wykonawcy i okresie.",
+  "limits.info": "Limit dotyczy nowych uruchomień agentów i krótkich zapytań do AI (pomoc przy tekście, AI ścieżki systemowej, Doktor procesów). Agenci systemowi to asystent napraw, Doktor i praca w tle bez właściciela. Usunięcie uruchomienia z historii nie odnawia limitu. Po osiągnięciu limitu start zostaje odrzucony z komunikatem, a praca wraca w nowym okresie albo po zmianie limitu. Okresy liczą się w czasie UTC. Własny limit użytkownika zastępuje domyślny o tym samym wykonawcy i okresie.",
   "limits.enabled": "Limity włączone",
   "limits.off": "Limity są wyłączone, nic nie jest ograniczane.",
   "limits.mine": "Twoje limity",
@@ -32,7 +32,7 @@ export const LIMITS_PL: Record<string, string> = {
 
 export const LIMITS_EN: Record<string, string> = {
   "limits.title": "Token limits",
-  "limits.info": "A limit applies to new agent runs. Once reached, starting a run is refused with a message, and work resumes in the next period or after the limit changes. Periods use UTC time. A user's own limit replaces the default one for the same runtime and period.",
+  "limits.info": "A limit applies to new agent runs and short AI requests (text assistance, system path AI, Process Doctor). System agents are the repair assistant, the Doctor and background work without an owner. Deleting a run from history does not renew the limit. Once reached, starting a run is refused with a message, and work resumes in the next period or after the limit changes. Periods use UTC time. A user's own limit replaces the default one for the same runtime and period.",
   "limits.enabled": "Limits enabled",
   "limits.off": "Limits are switched off, nothing is restricted.",
   "limits.mine": "Your limits",

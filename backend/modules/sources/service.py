@@ -486,7 +486,18 @@ class SourceIndex:
             row.checked_at = started
             row.next_check_at = utcnow() + timedelta(minutes=check_minutes(source.config))
             await s.commit()
-        await self.classify_item(item_id, source)
+        try:
+            await self.classify_item(item_id, source)
+        except DomainError as exc:  # np. limit tokenów: treść jest pobrana, brakuje tylko kategorii
+            await self._note(item_id, f"Bez kategorii: {exc.message}")
+
+    async def _note(self, item_id: str, text: str) -> None:
+        """Uwaga na pozycji, której treść jest aktualna (stan pozycji się nie zmienia)."""
+        async with self.sessionmaker() as s:
+            row = await s.get(SourceItem, item_id)
+            if row is not None:
+                row.error = " ".join(x for x in (row.error, text) if x)[:1000]
+                await s.commit()
 
     async def classify_item(self, item_id: str, source: Source) -> None:
         """Kategorie dla nowych i zmienionych dokumentów pozycji (i po zmianie wymiarów źródła)."""
@@ -551,6 +562,9 @@ class SourceIndex:
                     await classify.classify_document(s, document, dimensions, self.complete)
                     await s.commit()
                 done += 1
+            except DomainError as exc:  # np. limit tokenów: wrócimy w następnym przebiegu
+                log.warning("Kategoryzacja dokumentu %s odłożona: %s", document_id, exc.message)
+                break
             except Exception:  # model nie odpowiada: spróbujemy w następnym przebiegu
                 log.exception("Kategoryzacja dokumentu %s zawiodła", document_id)
                 break

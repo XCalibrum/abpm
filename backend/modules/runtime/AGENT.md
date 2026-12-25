@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.24.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
+**wersja kontraktu:** 0.26.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
 Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
@@ -34,6 +34,9 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
    rodzicu, proces z `process_runs`), liczby z wyniku CLI na końcu (tokeny, `total_cost_usd`, tury, czas wykonania).
    Krótkie zapytania (`complete`) zapisują wiersz ze źródłem `assist`, `repair` albo `process`. Statystyki tylko dla
    administratora: `usage_stats.py`, `GET /api/usage/summary|groups|calls|models`, ekran „Wykorzystanie AI” (`/usage`).
+   Limity tokenów (`limits.py`) liczą się z `ai_usage`: przebiegi i krótkie zapytania, bez odczytu z pamięci podręcznej.
+   `complete` po przekroczeniu zgłasza `LimitExceeded`, inne porażki dają pusty tekst. Praca `repair` i bez `owner_id`
+   należy do limitu systemowego, więc wołający podaje właściciela, gdy go zna.
    Błędy dla człowieka: brak/niezalogowane CLI (z A05), limit czasu, przerwanie, błąd agenta.
 6. Delegacja ([ADR-004](../../../docs/adr/ADR-004-delegacja-do-sub-agentow.md)): agent z `sub_agents` ma narzędzia
    `delegate_to_agent` i `list_sub_agents`. Sub-agent to osobny przebieg z `parent_run_id` i `depth`, omija kolejkę,

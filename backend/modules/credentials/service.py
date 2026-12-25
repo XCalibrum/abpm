@@ -10,6 +10,8 @@ Sekret nigdy nie wraca przez API ani do logów; odszyfrowuje go tylko ``Credenti
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -491,6 +493,23 @@ async def search(
     return list(rows), int(total or 0)
 
 
+async def _usable(s: AsyncSession, cred_id: str) -> Credential:
+    """Poświadczenie, które istnieje i ma sekret (bez jego otwierania)."""
+    cred = await s.get(Credential, cred_id)
+    if cred is None:
+        raise DomainError(
+            "credential.missing",
+            "Poświadczenie usługi zostało usunięte. Dodaj je ponownie w Konfiguracji.",
+        )
+    if not cred.ciphertext:
+        raise DomainError(
+            "credential.empty",
+            f"Poświadczenie „{cred.name}” nie ma jeszcze sekretu. Otwórz je w Poświadczeniach "
+            "i uzupełnij dane.",
+        )
+    return cred
+
+
 class CredentialStore:
     """Odszyfrowanie poświadczenia dla wywołania usługi (jedyny punkt dostępu do sekretu)."""
 
@@ -541,20 +560,20 @@ class CredentialStore:
                 await s.commit()
             return secret
 
+    async def version(self, cred_id: str) -> tuple[str, str]:
+        """Rodzaj i skrót wersji poświadczenia, bez otwierania sekretu, więc bez audytu użycia.
+
+        Skrót zmienia każdy zapis sekretu albo ustawień. Zmiana samej nazwy go nie rusza. Do okresowego sprawdzania,
+        czy coś się zmieniło. Usunięte albo puste poświadczenie zgłasza ten sam błąd co ``resolve``.
+        """
+        async with self.sessionmaker() as s:
+            cred = await _usable(s, cred_id)
+            raw = json.dumps([cred.kind, cred.meta, cred.ciphertext], sort_keys=True)
+            return cred.kind, hashlib.sha256(raw.encode()).hexdigest()
+
     async def resolve(self, cred_id: str, *, run_id: str | None = None) -> ResolvedCredential:
         async with self.sessionmaker() as s:
-            cred = await s.get(Credential, cred_id)
-            if cred is None:
-                raise DomainError(
-                    "credential.missing",
-                    "Poświadczenie usługi zostało usunięte — dodaj je ponownie w Konfiguracji.",
-                )
-            if not cred.ciphertext:
-                raise DomainError(
-                    "credential.empty",
-                    f"Poświadczenie „{cred.name}” nie ma jeszcze sekretu. Otwórz je w Poświadczeniach "
-                    "i uzupełnij dane.",
-                )
+            cred = await _usable(s, cred_id)
             try:
                 secret = _open(cred)
             except Exception as exc:  # zły klucz instalacji / uszkodzony szyfrogram

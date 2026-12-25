@@ -1,6 +1,7 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- Limit tokenów przy kategoriach: treść zostaje w indeksie, pozycja pokazuje powód braku kategorii, a dokument czeka na następną próbę.
 - Komunikaty widoczne dla użytkownika: koncept „Pool” zastąpiony „Agent” (komunikat błędu ścieżki AI odsyła do ustawienia o nowej nazwie „AI ścieżki systemowej”).
 
 ## 0.12.0 (2026-12-21)

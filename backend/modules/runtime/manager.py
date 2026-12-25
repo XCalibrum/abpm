@@ -341,7 +341,8 @@ class RunManager:
         context_ref: str | None = None,
     ) -> str:
         """Jednorazowe krótkie zapytanie do AI (bez narzędzi). Zostawia wiersz w dzienniku (``ai_calls``).
-        Pusty tekst przy porażce.
+        Pusty tekst przy porażce. Po przekroczeniu limitu tokenów zgłasza ``limits.LimitExceeded`` i nie pyta modelu,
+        żeby wołający pokazał powód zamiast pracować na pustej odpowiedzi. Bez ``owner_id`` obowiązuje limit systemowy.
         ``process``: praca poola systemowego w przebiegu, wykonawca i model z ustawienia „AI poola systemowego”,
         a gdy wykonawca jest pusty, z „Asystenta AI”."""
         started = time.monotonic()
@@ -350,6 +351,7 @@ class RunManager:
         try:
             async with self.sessionmaker() as s:
                 runtime, model = await self.assist_choice(s, purpose)
+                await limits.ensure_within(s, owner_id=owner_id, kind=kind, runtime=runtime)
                 effort = await self.assist_effort(s, purpose)
                 context_size = await self._context_size(s, runtime)
                 runner = await self._assist_runner(s, runtime)
@@ -369,6 +371,8 @@ class RunManager:
                 return None
 
             outcome = await runner.run(spec, ignore, asyncio.Event())
+        except limits.LimitExceeded:
+            raise
         except Exception:
             log.warning("Jednorazowe zapytanie do AI nie powiodło się", exc_info=True)
             await self._record_call(
@@ -385,6 +389,14 @@ class RunManager:
             kind, owner_id, context_ref, status, runtime, model, started, outcome.result
         )
         return text
+
+    async def ensure_can_ask(
+        self, *, kind: str, owner_id: str | None, purpose: Literal["assist", "process"] = "assist"
+    ) -> None:
+        """Czy krótkie zapytanie zmieści się w limitach tokenów. Dla zleceń w tle: odmowa trafia od razu do człowieka."""
+        async with self.sessionmaker() as s:
+            runtime, _ = await self.assist_choice(s, purpose)
+            await limits.ensure_within(s, owner_id=owner_id, kind=kind, runtime=runtime)
 
     async def _record_call(
         self,
@@ -526,16 +538,19 @@ class RunManager:
         if context.strip():
             background = f"Kontekst (tylko do wykorzystania, nie przepisuj go):\n<<<\n{context.strip()}\n>>>\n\n"
         prompt = f"{background}Polecenie:\n{instruction.strip()}\n\nObecny tekst:\n<<<\n{text}\n>>>"
-        result = await self.complete(
-            prompt, system=system, timeout=120.0, kind="text_assist", owner_id=owner_id
-        )
-        cleaned = _strip_fence(result)
-        self.live.finished(
-            run_id,
-            "succeeded" if cleaned else "failed",
-            int((time.monotonic() - start) * 1000),
-            None,
-        )
+        cleaned = ""
+        try:
+            result = await self.complete(
+                prompt, system=system, timeout=120.0, kind="text_assist", owner_id=owner_id
+            )
+            cleaned = _strip_fence(result)
+        finally:
+            self.live.finished(
+                run_id,
+                "succeeded" if cleaned else "failed",
+                int((time.monotonic() - start) * 1000),
+                None,
+            )
         if not cleaned:
             raise DomainError(
                 "runs.assist_failed",

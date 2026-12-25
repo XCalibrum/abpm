@@ -17,6 +17,12 @@
 - Procesy zostawione w tle przez agenta giną z przebiegiem: Windows Job Object z `KILL_ON_JOB_CLOSE` (także po awarii API), inne systemy `killpg` po końcu (`runtime.jobs`).
 - Działający sub-agenci jednego właściciela mają limit równy puli przebiegów (`runs.delegate_busy`), sprawdzanie limitów delegacji i start pod blokadą.
 
+## 0.26.0 — 2026-12-25
+- Limity tokenów obejmują krótkie zapytania: zużycie liczy się z `ai_usage` (jeden wiersz na przebieg albo zapytanie, bez odczytu z pamięci podręcznej), a `complete` po przekroczeniu zgłasza `LimitExceeded` (429 `limits.exceeded`) zamiast pytać model. Inne porażki nadal dają pusty tekst.
+- Praca bez właściciela (np. agent systemowy źródeł) liczy się do limitu agentów systemowych.
+- Usunięcie uruchomienia z historii nie odnawia limitu.
+- `RunManager.ensure_can_ask`: sprawdzenie limitu przed zleceniem pracy w tle.
+
 ## 0.25.0 — 2026-12-24
 - Hak `scope_providers` zawęża narzędzia uruchomienia przed wydaniem przepustki.
 

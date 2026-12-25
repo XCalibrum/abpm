@@ -25,7 +25,7 @@ from modules.forms import Form, FormField, FormSection
 from modules.identity import Permission, Principal, access
 from modules.repair import analysis, doctor, patch
 from modules.repair.models import OPEN_STATUSES, RepairCase
-from modules.runtime import AgentRun, RunManager
+from modules.runtime import AgentRun, LimitExceeded, RunManager
 from modules.triggers import event_params
 
 log = logging.getLogger("abpm.repair")
@@ -227,6 +227,10 @@ class Repair:
         while self._background:
             await asyncio.gather(*list(self._background), return_exceptions=True)
 
+    async def ensure_can_ask(self, owner_id: str) -> None:
+        """Zlecenie człowieka w tle: po przekroczeniu limitu tokenów odmowa od razu, z powodem."""
+        await self.runs.ensure_can_ask(kind="repair", owner_id=owner_id, purpose="process")
+
     async def _ask(self, prompt: str, owner_id: str) -> dict[str, Any] | None:
         answer = await self.runs.complete_tracked(prompt, owner_id, "Asystent napraw")
         parsed = analysis.parse_json(answer)
@@ -271,12 +275,16 @@ class Repair:
                     },
                 )
                 await s.commit()
+        except LimitExceeded as exc:
+            log.warning("Sprawa naprawy %s bez propozycji AI: %s", case_id, exc.message)
+            await self._fail(case_id, exc.message)
         except Exception:
             log.exception("Analiza sprawy naprawy %s zawiodła", case_id)
             await self._fail(case_id)
 
-    async def _fail(self, case_id: str) -> None:
-        """Analiza się nie udała: człowiek i tak dostaje zadanie, tylko z pustymi polami."""
+    async def _fail(self, case_id: str, reason: str = "") -> None:
+        """Analiza się nie udała: człowiek i tak dostaje zadanie, tylko z pustymi polami i powodem, jeśli jest znany."""
+        summary = f"AI nie przygotowała propozycji. {reason}" if reason else ""
         try:
             async with self.sessionmaker() as s:
                 case = await s.get(RepairCase, case_id)
@@ -289,10 +297,13 @@ class Repair:
                 if case.kind == "start":
                     spec = await self._spec(s, case)
                     fields = [f for f in spec.inputs.input_fields() if f.type != "table"]
-                    case.proposal = analysis.check_start(None, spec.inputs.input_fields(), {})
+                    case.proposal = {
+                        **analysis.check_start(None, spec.inputs.input_fields(), {}),
+                        "summary": summary,
+                    }
                     await self._create_start_task(s, case, spec, fields)
                 else:
-                    case.proposal = analysis.check_step(None, set())
+                    case.proposal = {**analysis.check_step(None, set()), "summary": summary}
                     await self._create_step_task(s, case)
                 case.status = "awaiting"
                 await s.commit()

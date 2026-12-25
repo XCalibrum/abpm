@@ -215,6 +215,12 @@
       "date": "2026-12-24",
       "pl": "Doktor procesów proponuje tańszy przebieg po wielu udanych uruchomieniach, poprawka odświeżania tokenu dla Salesforce",
       "en": "Process doctor suggests a cheaper flow after many successful runs, Salesforce token refresh fix"
+    },
+    {
+      "commits": 430,
+      "date": "2026-12-25",
+      "pl": "Jedna decyzja dla wielu podobnych zadań, dziennik skutków przebiegu w usługach zewnętrznych, czat w edytorze procesu, krok Skrypt i limity tokenów obejmujące krótkie zapytania AI",
+      "en": "One decision for many similar tasks, a journal of what a run changed in external services, chat in the process editor, the Script step and token limits covering short AI queries"
     }
   ]
 }

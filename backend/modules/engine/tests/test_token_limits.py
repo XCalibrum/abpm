@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from modules.engine.tests.test_engine import _agent, _edge, _end, _process, _run, _start
 from modules.runtime import AiUsage
 
@@ -52,6 +54,14 @@ async def _ai_process(client, kind: str) -> str:
     )
 
 
+async def _finished(client, container, pid: str, text: str = "") -> dict:
+    """Przebieg po zakończeniu także pracy w tle (podsumowanie, opis wyniku)."""
+    run_id = await _start(client, container, pid, text)
+    while background := list(container.engine._background):
+        await asyncio.gather(*background)
+    return await _run(client, run_id)
+
+
 async def test_ai_field_over_the_limit_fails_the_step_with_the_reason(
     client, container, agent_reply
 ):
@@ -59,11 +69,11 @@ async def test_ai_field_over_the_limit_fails_the_step_with_the_reason(
     for kind in ("publish", "manual"):
         pid = await _ai_process(client, kind)
         if kind == "publish":
-            ok = await _run(client, await _start(client, container, pid))
+            ok = await _finished(client, container, pid)
             assert ok["status"] == "succeeded" and fake.prompts
             await _spent(client, container, 10)
         asked = len(fake.prompts)
-        run = await _run(client, await _start(client, container, pid, "Zamówienie 7"))
+        run = await _finished(client, container, pid, "Zamówienie 7")
         assert run["status"] == "failed", run
         assert "limit tokenów" in run["error"]
         assert len(fake.prompts) == asked  # model nie został zapytany

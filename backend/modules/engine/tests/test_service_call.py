@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import httpx
+
+from app.core.outbound import HttpFactory
 from modules.engine.tests.test_engine import (
     _agent,
     _complete,
@@ -130,3 +133,26 @@ async def test_service_call_needs_required_arguments_and_known_names(client):
     assert "processes.service_params_missing" in codes
     assert "processes.service_params_changed" in codes
     assert not saved["ready"]
+
+
+async def test_service_call_write_lands_in_effect_journal(client, container):
+    """Prawdziwe wywołanie (bez MOCK) z kroku procesu zostawia skutek z krokiem, a odpowiedź MOCK nie."""
+    sid = await _service(client, [{"name": "ok", "body": {}}])
+    svc = (await client.get(f"/api/services/{sid}")).json()
+    r = await client.patch(
+        f"/api/services/{sid}", json={"settings": {**svc["settings"], "mock": False}}
+    )
+    assert r.status_code == 200, r.text
+    container.services.http = HttpFactory(
+        transport=httpx.MockTransport(lambda _req: httpx.Response(200, json={"ok": True}))
+    )
+    saved = await _put(client, _spec(await _agent(client, "Agent"), sid, PARAMS))
+    await _pub(client, saved["id"])
+    run_id = await _start(client, container, saved["id"])
+    [task] = (await _run(client, run_id))["tasks"]
+    await _complete(client, container, task, run_id, values={"miasto": "Lublin", "kwota": "10"})
+    assert (await _run(client, run_id))["status"] == "succeeded"
+    listed = (await client.get(f"/api/process-runs/{run_id}/effects")).json()
+    [effect] = listed["items"]
+    assert (effect["step_id"], effect["operation"]) == ("kredyt", "credit")
+    assert (effect["outcome"], effect["agent_run_id"]) == ("done", None)

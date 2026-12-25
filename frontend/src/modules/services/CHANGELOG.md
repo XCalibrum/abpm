@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.14.0 — 2026-12-25
+- Wybór „Czy skutek da się cofnąć” w formularzu operacji REST i publikacji do brokera.
+
 ## Niewydane
 - Poświadczenie „Podpis SigV4”: klucze, region, nazwa usługi, kodowanie ścieżki (widok zaawansowany).
 - Paczki z portalu: „Pobierz” przechodzi do podglądu importu (polecenia stdio do zatwierdzenia, braki poświadczeń) dla każdego rodzaju paczki.

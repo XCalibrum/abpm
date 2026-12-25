@@ -7,7 +7,9 @@ pobieranie definicji z adresu z kontrolą SSRF). Kreator UI: import lub ręczna 
 
 from __future__ import annotations
 
+import logging
 import time
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -15,6 +17,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.redaction import url_secret_params
@@ -25,6 +28,7 @@ from modules.identity import Principal, access
 from modules.identity import library as shared
 from modules.services import brokers, client
 from modules.services.auth import TokenCache, credential_headers
+from modules.services.effect import EffectCall, EffectJournal, maybe_sent
 from modules.services.errors import ServiceCallError
 from modules.services.importer import MAX_IMPORT_BYTES, import_definition
 from modules.services.models import Service
@@ -32,6 +36,8 @@ from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
 from modules.services.spec import BODY_ARG, KEY_ARG, OP_NAME, MockExample, OperationDef
 from modules.services.spec import BROKER_PROTOCOLS as BROKER_OP_PROTOCOLS
+
+log = logging.getLogger(__name__)
 
 MAX_NAME = 120
 FETCH_TIMEOUT = 20.0
@@ -467,6 +473,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "mock_examples": [m.model_dump() for m in op.mock_examples],
                 "broker": op.broker.model_dump() if op.broker else None,
                 "read_only": op.read_only,
+                "effect_class": op.effect_class,
                 "enabled": op.enabled,
                 "input_schema": op.input_schema(),
             }
@@ -804,6 +811,8 @@ class ServiceGateway:
         self.tokens = TokenCache()
         #: połączenia z brokerami dla operacji publikacji (Kafka, RabbitMQ)
         self.brokers = brokers.BrokerPublisher(policy=http.policy)
+        #: dziennik skutków (A41), wpinany w ``app/wiring.py``
+        self.effects: EffectJournal | None = None
 
     async def credential_headers(self, cred_id: str) -> dict[str, str]:
         """Nagłówki z poświadczenia (np. dla serwera MCP przekazywanego do Claude CLI)."""
@@ -822,6 +831,50 @@ class ServiceGateway:
     async def close(self) -> None:
         """Zamyka połączenia z brokerami (przy wyłączaniu serwera)."""
         await self.brokers.close()
+
+    async def _note_effect(
+        self,
+        svc_id: str,
+        name: str,
+        op_name: str,
+        op: OperationDef,
+        args: dict[str, Any],
+        *,
+        run_id: str | None,
+        step_run_id: str | None,
+        started_at: datetime,
+        ok: bool,
+        status: int | None,
+        raised: BaseException | None,
+    ) -> None:
+        """Zgłasza skutek wysłanego wywołania do dziennika. Odczyt i próba spoza przebiegu nie są skutkami przebiegu.
+        Błąd dziennika zostaje w logu, bo wywołanie już się odbyło."""
+        if self.effects is None or run_id is None or op.read_only:
+            return
+        if not ok and raised is not None and not maybe_sent(raised):
+            return
+        try:
+            await self.effects.record(
+                EffectCall(
+                    run_id=run_id,
+                    step_run_id=step_run_id,
+                    service_id=svc_id,
+                    service_name=name,
+                    operation=op_name,
+                    title=op.title,
+                    effect_class=op.effect_class,
+                    args=args,
+                    outcome="done" if ok else "uncertain",
+                    status=status,
+                    error=raised.message if not ok and isinstance(raised, DomainError) else None,
+                    started_at=started_at,
+                    duration_ms=int((utcnow() - started_at).total_seconds() * 1000),
+                )
+            )
+        except Exception:
+            log.warning(
+                "Nie zapisano skutku operacji %s przebiegu %s", op_name, run_id, exc_info=True
+            )
 
     async def _broker_config(
         self,
@@ -883,6 +936,7 @@ class ServiceGateway:
         actor_type: str,
         actor_id: str | None,
         run_id: str | None,
+        step_run_id: str | None,
     ) -> dict[str, Any]:
         """Publikacja wiadomości (argument ``body``) w temacie albo exchange operacji. Klucz z ``key`` albo z pola
         ``broker.key_field`` wiadomości. Każda wysyłka (także nieudana i MOCK) zostaje w audycie ``service.call``."""
@@ -913,6 +967,8 @@ class ServiceGateway:
         outcome: audit.Outcome = "success"
         placed: dict[str, Any] | None = None
         error: str | None = None
+        sent_at: datetime | None = None
+        raised: BaseException | None = None
         try:
             if problem:
                 raise DomainError("service.bad_args", f"Wiadomość: {problem}", status_code=422)
@@ -927,6 +983,7 @@ class ServiceGateway:
                 }
             cfg = await self._broker_config(fmt, address, broker, cred_id, run_id)
             started = time.monotonic()
+            sent_at = utcnow()
             placed = await self.brokers.publish(fmt, cfg, destination, message, key, headers)
             return {
                 "status": 200,
@@ -936,12 +993,26 @@ class ServiceGateway:
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
         except DomainError as exc:
-            outcome, error = "failure", exc.message
+            outcome, error, raised = "failure", exc.message, exc
             raise
-        except Exception as exc:
-            outcome, error = "failure", str(exc)[:300] or exc.__class__.__name__
+        except BaseException as exc:
+            outcome, error, raised = "failure", str(exc)[:300] or exc.__class__.__name__, exc
             raise
         finally:
+            if sent_at is not None:
+                await self._note_effect(
+                    svc_id,
+                    name,
+                    op_name,
+                    op,
+                    args,
+                    run_id=run_id,
+                    step_run_id=step_run_id,
+                    started_at=sent_at,
+                    ok=placed is not None,
+                    status=None,
+                    raised=raised,
+                )
             async with self.sessionmaker() as s:
                 audit.record(
                     s,
@@ -1023,7 +1094,10 @@ class ServiceGateway:
         actor_type: str,
         actor_id: str | None,
         run_id: str | None = None,
+        step_run_id: str | None = None,
     ) -> dict[str, Any]:
+        """Wywołuje operację. ``run_id`` to przebieg agenta albo procesu, ``step_run_id`` rekord kroku procesu
+        (gdy woła silnik). Każde wywołanie trafia do audytu, a zapis z przebiegu także do dziennika skutków."""
         async with self.sessionmaker() as s:
             svc = await get(s, svc_id)
             raw = svc.operations.get(op_name)
@@ -1055,9 +1129,13 @@ class ServiceGateway:
                 actor_type=actor_type,
                 actor_id=actor_id,
                 run_id=run_id,
+                step_run_id=step_run_id,
             )
         outcome: audit.Outcome = "success"
         status: int | None = None
+        sent_at: datetime | None = None
+        accepted = False
+        raised: BaseException | None = None
         try:
             mock_name: str | None = None
             if mock:
@@ -1092,6 +1170,7 @@ class ServiceGateway:
                     )
             else:
                 cred = await self.credentials.resolve(cred_id, run_id=run_id) if cred_id else None
+                sent_at = utcnow()
                 result = await client.call(
                     base_url=base_url,
                     op=op,
@@ -1101,7 +1180,7 @@ class ServiceGateway:
                     credential=cred,
                     tokens=self.tokens,
                 )
-            status = result.status
+            status, accepted = result.status, result.ok
             if not result.ok:
                 outcome = "failure"
             out = result.to_dict()
@@ -1121,10 +1200,26 @@ class ServiceGateway:
                 out["mock"] = True
                 out["mock_example"] = mock_name
             return out
-        except ServiceCallError:
-            outcome = "failure"
+        except BaseException as exc:
+            raised = exc
+            if isinstance(exc, ServiceCallError):
+                outcome = "failure"
             raise
         finally:
+            if sent_at is not None:
+                await self._note_effect(
+                    svc_id,
+                    name,
+                    op_name,
+                    op,
+                    args,
+                    run_id=run_id,
+                    step_run_id=step_run_id,
+                    started_at=sent_at,
+                    ok=accepted,
+                    status=status,
+                    raised=raised,
+                )
             async with self.sessionmaker() as s:
                 audit.record(
                     s,

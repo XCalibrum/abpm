@@ -9,7 +9,8 @@ import { useT } from "@/shared/i18n";
 import { AdvancedOnly } from "@/modules/shell";
 import { emptyParam, paramBody, paramDraft, paramSchema, type Location, type ParamDraft, type ParamType } from "./paramDraft";
 import { BrokerOperationForm, isBroker } from "./BrokerPages";
-import type { MockExample, ServiceItem } from "./servicesApi";
+import { EffectClassField } from "./EffectClassField";
+import type { EffectClass, MockExample, ServiceItem } from "./servicesApi";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -84,6 +85,7 @@ export function ServiceOperationFormPage() {
   const [method, setMethod] = useState<Method>("GET");
   const [path, setPath] = useState("/");
   const [readOnly, setReadOnly] = useState(true);
+  const [effectClass, setEffectClass] = useState<EffectClass>("unknown");
   const [enabled, setEnabled] = useState(true);
   const [params, setParams] = useState<ParamDraft[]>([]);
   const [bodySchema, setBodySchema] = useState("");
@@ -127,6 +129,7 @@ export function ServiceOperationFormPage() {
     setMethod(existing.method as Method);
     setPath(existing.path);
     setReadOnly(existing.read_only);
+    setEffectClass(existing.effect_class ?? "unknown");
     setEnabled(existing.enabled);
     setParams(existing.params.map(paramDraft));
     setBodySchema(jsonText(existing.body_schema));
@@ -163,6 +166,7 @@ export function ServiceOperationFormPage() {
         error_example: errorExample.trim() ? JSON.parse(errorExample) : null,
         mock_examples: mockExamples.map(mockBody),
         read_only: readOnly,
+        effect_class: effectClass,
         enabled,
       };
       const opName = editing ? operation : identifier.trim() || slugifyOperation(title);
@@ -284,6 +288,7 @@ export function ServiceOperationFormPage() {
         )}
       </div>
       <Switch checked={readOnly} onChange={setReadOnly} label={t("svc.operation.read_only")} />
+      {!readOnly && <EffectClassField value={effectClass} onChange={setEffectClass} />}
       <Switch checked={enabled} onChange={setEnabled} label={t("svc.operation.enabled")} />
 
       <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.params")}>

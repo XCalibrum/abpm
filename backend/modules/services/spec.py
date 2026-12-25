@@ -20,6 +20,8 @@ BODY_ARG = "body"
 #: argument klucza wiadomości operacji brokera (klucz Kafki, ``message_id`` RabbitMQ)
 KEY_ARG = "key"
 BROKER_PROTOCOLS = ("kafka", "amqp")
+#: czy i jak da się cofnąć skutek operacji zapisu na zewnątrz (dziennik skutków A41)
+EffectClass = Literal["reversible", "restorable", "compensable", "irreversible", "unknown"]
 
 
 class _Strict(BaseModel):
@@ -131,6 +133,14 @@ class OperationDef(_Strict):
     broker: BrokerDef | None = None
     #: operacja tylko czyta dane — agent może jej używać bez osobnej zgody (A10)
     read_only: bool = False
+    effect_class: EffectClass = Field(
+        default="unknown",
+        description=(
+            "Skutek operacji zapisu: reversible (cofa go operacja odwrotna), restorable (da się przywrócić stan "
+            "sprzed zmiany), compensable (zostaje działanie wyrównujące, np. korekta), irreversible (nie da się "
+            "cofnąć), unknown (nieustalony). Bez znaczenia przy read_only."
+        ),
+    )
     enabled: bool = True
 
     @model_validator(mode="after")

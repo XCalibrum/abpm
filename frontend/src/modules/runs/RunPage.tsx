@@ -8,6 +8,7 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { RunBranches } from "./RunBranches";
+import { RunEffects } from "./RunEffects";
 import { resumable, RewindDialog } from "./RunRewind";
 import { RepairCaseList, useRepairCases } from "./RepairCases";
 import { RunInput } from "./RunInput";
@@ -293,6 +294,7 @@ export function RunPage() {
           <Artifacts items={artifacts} />
         </Card>
       )}
+      <RunEffects key={run.id} runId={run.id} open={open} />
       <RunBranches branches={run.branches ?? []} />
       {run.steps.length > 0 && <RunPlayer runId={run.id} processId={run.process_id} />}
       {repairs && repairs.length > 0 && (

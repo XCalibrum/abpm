@@ -23,6 +23,7 @@ import { EXTAPPS_EN, EXTAPPS_PL } from "./i18n.extapps";
 import { PWA_EN, PWA_PL } from "./i18n.pwa";
 import { LIMITS_EN, LIMITS_PL } from "./i18n.limits";
 import { USAGE_EN, USAGE_PL } from "./i18n.usage";
+import { EFFECTS_EN, EFFECTS_PL } from "./i18n.effects";
 import { LANGS_EN, LANGS_PL } from "./i18n.langs";
 
 const PL: Record<string, string> = {
@@ -3098,6 +3099,8 @@ Object.assign(PL, LIMITS_PL);
 Object.assign(EN, LIMITS_EN);
 Object.assign(PL, USAGE_PL);
 Object.assign(EN, USAGE_EN);
+Object.assign(PL, EFFECTS_PL);
+Object.assign(EN, EFFECTS_EN);
 Object.assign(PL, LANGS_PL);
 Object.assign(EN, LANGS_EN);
 Object.assign(PL, CHARTS_PL);

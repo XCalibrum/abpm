@@ -1824,6 +1824,7 @@ class Engine(Parallel, Rewind, Locking):
                     actor_type=audit.ActorType.SYSTEM,
                     actor_id=None,
                     run_id=run_id,
+                    step_run_id=rec_id,
                 )
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])

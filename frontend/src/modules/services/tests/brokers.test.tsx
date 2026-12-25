@@ -32,6 +32,7 @@ const KAFKA = {
       path: "",
       protocol: "kafka",
       read_only: false,
+      effect_class: "compensable",
       enabled: true,
       input_schema: {},
       params: [],
@@ -131,7 +132,7 @@ describe("Usługa: kolejka lub temat", () => {
     await user.type(field, "faktury{Enter}");
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>;
-    expect(body).toMatchObject({ title: "Wyślij zamówienie", protocol: "kafka", broker: { topic: "faktury", key_field: "id" }, enabled: true });
+    expect(body).toMatchObject({ title: "Wyślij zamówienie", protocol: "kafka", broker: { topic: "faktury", key_field: "id" }, effect_class: "compensable", enabled: true });
   });
 
   it("ekran usługi kolejki bez operacji: nazwa kolejki zakłada publikację", async () => {

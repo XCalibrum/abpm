@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.13.0 — 2026-12-25
+- Pole `effect_class` operacji (odwracalny, odtwarzalny, wyrównywalny, nieodwracalny, nieustalony) i port `EffectJournal`: operacje zapisu z przebiegów trafiają do dziennika skutków (A41). `call` przyjmuje `step_run_id`.
+
 ## 0.12.0 — 2026-12-23
 - Podpis SigV4 (`sigv4.py`, `SigV4Auth`): operacje usług z poświadczeniem `sigv4` są podpisywane przy wysyłaniu. `ServiceGateway.http_auth` (nagłówki albo podpisywacz). `credential_headers` odrzuca `sigv4`, więc nic nie wysyła żądania bez podpisu.
 

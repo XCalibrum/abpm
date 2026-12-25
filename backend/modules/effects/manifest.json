@@ -1,0 +1,15 @@
+{
+  "id": "A41",
+  "name": "effects",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Journal(sessionmaker)`: implementacja portu `services.EffectJournal`, wpinana w `app/wiring.py` jako `gateway.effects`",
+    "`for_process_run`, `for_agent_run`, encja `Effect`",
+    "API: GET /api/process-runs/{id}/effects, GET /api/runs/{id}/effects (`limit`, `offset`, wynik `items`, `total`, `uncertain`)"
+  ],
+  "requires": ["A03", "A07", "A09", "A15", "core (db, redaction)"],
+  "api_requires": ["A03 (deps: current_user)"],
+  "tests": "pytest modules/effects"
+}

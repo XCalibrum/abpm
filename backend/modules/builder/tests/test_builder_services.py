@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.core.outbound import HttpFactory
 from modules import identity, mcp_gateway
 from modules.audit import AuditLog
+from modules.builder.schemas import schema_for
 
 TOOLS = [
     "builder_create_service",
@@ -196,3 +197,40 @@ async def test_test_service_only_read_only_and_redacted(client, container):
     assert "4.2" in text and "SUPER-SECRET" not in text
     err, text = await _call(client, h, "builder_test_service", service_id=svc, operation="write")
     assert err and "read_only" in text
+
+
+async def test_effect_class_is_set_kept_and_described(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client, h, "builder_create_service", name="Sklep", base_url="https://shop.example"
+    )
+    assert not err, text
+    sid = json.loads(text)["id"]
+    order = {"method": "POST", "path": "/orders", "effect_class": "reversible"}
+    err, text = await _call(
+        client, h, "builder_add_operation", service_id=sid, name="order", operation=order
+    )
+    assert not err and json.loads(text)["effect_class"] == "reversible", text
+
+    async def update(**operation):
+        return await _call(
+            client,
+            h,
+            "builder_update_operation",
+            service_id=sid,
+            name="order",
+            operation={"method": "POST", "path": "/v2/orders", **operation},
+        )
+
+    err, text = await update()  # pominięta klasa zostaje
+    assert not err and json.loads(text)["effect_class"] == "reversible", text
+    err, text = await update(effect_class="irreversible")
+    assert not err and json.loads(text)["effect_class"] == "irreversible", text
+    err, text = await update(effect_class="magiczny")
+    assert err and "effect_class" in text
+    [op] = (await client.get(f"/api/services/{sid}")).json()["operations"]
+    assert (op["path"], op["effect_class"]) == ("/v2/orders", "irreversible")
+
+    schema = schema_for("service_operation")
+    assert "irreversible" in schema["schema"]["properties"]["effect_class"]["enum"]
+    assert "effect_class" in schema["example"]["uwaga"]

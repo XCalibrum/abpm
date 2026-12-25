@@ -41,6 +41,7 @@ from modules.builder.router import router as builder_router
 from modules.chat.router import router as chat_router
 from modules.comments.router import router as comments_router
 from modules.credentials.router import router as credentials_router
+from modules.effects.router import router as effects_router
 from modules.engine.router import forms_router
 from modules.engine.router import router as engine_router
 from modules.external_api.router import ExtCorsMiddleware
@@ -265,6 +266,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         human_results_router,
         engine_router,
         proof_router,
+        effects_router,
         forms_router,
         knowledge_router,
         sources_router,

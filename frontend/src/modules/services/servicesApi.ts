@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
+/** Czy i jak da się cofnąć skutek operacji zapisu. */
+export type EffectClass = "unknown" | "reversible" | "restorable" | "compensable" | "irreversible";
+export const EFFECT_CLASSES: EffectClass[] = ["unknown", "reversible", "restorable", "compensable", "irreversible"];
+
 export interface OperationSummary {
   name: string;
   title: string;
@@ -71,6 +75,7 @@ export interface Operation extends OperationSummary {
   error_schema: Record<string, unknown> | null;
   error_example: unknown;
   mock_examples?: MockExample[];
+  effect_class?: EffectClass;
   broker?: BrokerTarget | null;
 }
 

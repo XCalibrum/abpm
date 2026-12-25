@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.12.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
+**wersja kontraktu:** 0.13.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
 (`catalog.py`: import, CRUD, `credential_usage`, `test_connection`; `auth.py` 1:1; pomocnicy z
 `client.py`), `app/core/outbound.py` 1:1. Zmiany: brak szablonów `{{ }}` i KMD — operacja niesie
 JSON Schema wejścia, bo wywołuje ją agent przez MCP (A08) z argumentami JSON.
@@ -44,6 +44,9 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
    argument `body` jako JSON do tematu albo exchange i czekają na potwierdzenie brokera. Klucz z argumentu `key` albo
    pola `broker.key_field`. TLS i SASL jak u słuchaczy A19 (wspólne `kafka_security_options`), poświadczenie A06
    rozwiązywane w pamięci. Adres brokera ustawia człowiek, więc polityka SSRF go nie dotyczy (jak u słuchaczy A19).
+
+10. **Skutki.** `OperationDef.effect_class` mówi, czy zapis da się cofnąć (domyślnie `unknown`). Po wysłaniu operacji zapisu
+   z przebiegu `ServiceGateway` zgłasza `EffectCall` do portu `effects` (A41). Błąd dziennika zostaje w logu.
 
 ## (d) Granice — czego moduł NIE robi
 - Nie publikuje narzędzi MCP (A08) i nie decyduje, który agent może wołać operację (A10).

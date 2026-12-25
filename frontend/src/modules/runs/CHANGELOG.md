@@ -2,6 +2,7 @@
 
 ## 0.31.0 — 2026-12-25
 - Zadania: karta „Jedna decyzja dla wielu spraw” i podgląd grupy (`/tasks/together/:groupKey`) z częścią wspólną, różnicami, zaznaczaniem i jedną decyzją (A39 `attention`).
+- Karta „Co ten przebieg zrobił na zewnątrz” (`RunEffects`) w szczegółach przebiegu.
 
 ## 0.30.0 — 2026-12-24
 - Wyniki zadań: foldery własne i procesów, zmiana nazwy, przeciąganie i przycisk „Przenieś”.

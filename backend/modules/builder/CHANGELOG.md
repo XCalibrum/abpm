@@ -4,6 +4,7 @@
 - Czat w edytorze procesu (`process_chat.py`): `GET /api/processes/{id}/assistant`, `GET /api/processes/{id}/assistant/agents`, `POST /api/processes/{id}/assistant`. Wybór tylko z agentów z pełnym zakresem Budowniczego.
 - W rozmowie przy procesie strażnik pozwala zmieniać szkic tego jednego procesu, mimo że nie powstał w rozmowie. Publikacja, usunięcie, folder i widoczność zostają człowiekowi. Osobny fragment promptu `PROCESS_PROMPT`.
 - Narzędzie `builder_edit_process` (zakres `processes`): zmienia wybrane kroki, przejścia, agentów i pola szkicu bez przesyłania całej specyfikacji.
+- `effect_class` operacji w `builder_add_operation`, `builder_update_operation` (pominięte zostaje bez zmian) i w schemacie `service_operation`.
 
 ## 0.59.0 — 2026-12-24
 - Narzędzie `builder_get_process_doctor` (odczyt materiału i diagnozy Doktora).

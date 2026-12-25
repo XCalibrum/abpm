@@ -9,7 +9,8 @@ import { useT } from "@/shared/i18n";
 import { CredentialPicker } from "./CredentialPicker";
 import type { Credential } from "./credentialKinds";
 import { slugifyOperation } from "./ServiceOperationFormPage";
-import type { BrokerKind, BrokerSettings, ServiceItem } from "./servicesApi";
+import { EffectClassField } from "./EffectClassField";
+import type { BrokerKind, BrokerSettings, EffectClass, ServiceItem } from "./servicesApi";
 
 const SERVICES = "/config/services";
 export const BROKER_FORMATS: string[] = ["kafka", "rabbitmq"];
@@ -127,7 +128,7 @@ export function BrokerDestinationField({ svc, onSaved, onError }: { svc: Service
         const title = !op.title || op.title === publishTitle(current) ? publishTitle(destination) : op.title;
         await api(`/services/${svc.id}/operations/${op.name}`, {
           method: "PUT",
-          body: { title, description: op.description, protocol: op.protocol, broker: { ...op.broker, ...where }, body_schema: op.body_schema, enabled: op.enabled },
+          body: { title, description: op.description, protocol: op.protocol, broker: { ...op.broker, ...where }, body_schema: op.body_schema, effect_class: op.effect_class ?? "unknown", enabled: op.enabled },
         });
       } else {
         const broker = { topic: "", exchange: "", routing_key: "", key_field: "", headers: {}, ...where };
@@ -191,6 +192,7 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
   const initialExample = (existing?.body_schema?.examples as unknown[] | undefined)?.[0];
   const [example, setExample] = useState(initialExample === undefined ? "" : JSON.stringify(initialExample, null, 2));
   const [schema, setSchema] = useState(existing?.body_schema && initialExample === undefined ? JSON.stringify(existing.body_schema, null, 2) : "");
+  const [effectClass, setEffectClass] = useState<EffectClass>(existing?.effect_class ?? "unknown");
   const [errors, setErrors] = useState<string[]>(operation && !existing ? [t("errors.not_found")] : []);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -212,6 +214,7 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
       protocol: kind === "kafka" ? "kafka" : "amqp",
       broker: { topic: topic.trim(), exchange: exchange.trim(), routing_key: routingKey.trim(), key_field: keyField.trim(), headers: parseHeaders(headers) },
       body_schema: bodySchema,
+      effect_class: effectClass,
       enabled: existing?.enabled ?? true,
     };
     setBusy(true);
@@ -268,6 +271,7 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
         </>
       )}
       <InputField label={t("svc.broker.key_field")} value={keyField} onChange={setKeyField} placeholder="order.id" />
+      <EffectClassField value={effectClass} onChange={setEffectClass} />
       <TextArea label={t("svc.broker.example")} value={example} onChange={setExample} rows={8} mono placeholder={'{\n  "id": "Z-1",\n  "items": []\n}'} />
       <AdvancedOnly>
         <TextArea label={t("svc.broker.schema")} value={schema} onChange={setSchema} rows={6} mono />

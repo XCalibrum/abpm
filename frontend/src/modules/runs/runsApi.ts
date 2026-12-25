@@ -2,6 +2,7 @@
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { Form } from "@/modules/forms";
 import type { StepKind } from "@/modules/process_editor/processApi";
+import type { EffectClass } from "@/modules/services/servicesApi";
 
 /** Wynik kroku „Podgląd i akceptacja” (lista; szczegóły mają jeszcze formularz, wartości i źródła pól). */
 export interface ResultItem {
@@ -92,6 +93,35 @@ export interface RunArtifact {
   name: string;
   location: string;
   size: number | null;
+}
+
+/** Skutek przebiegu: jedno wywołanie operacji zapisu usługi (`GET /process-runs/:id/effects`). */
+export interface RunEffect {
+  id: string;
+  agent_run_id: string | null;
+  process_run_id: string | null;
+  step_id: string | null;
+  step_title: string | null;
+  service_id: string;
+  service_name: string;
+  operation: string;
+  title: string;
+  effect_class: EffectClass;
+  /** `uncertain`: próba nieudana albo bez odpowiedzi, zapis mógł dojść do skutku */
+  outcome: "done" | "uncertain";
+  status: number | null;
+  error: string | null;
+  /** JSON argumentów po redakcji sekretów, długi jest ucięty */
+  args: string;
+  args_truncated: boolean;
+  started_at: string;
+  duration_ms: number;
+}
+
+export interface RunEffectsPage {
+  items: RunEffect[];
+  total: number;
+  uncertain: number;
 }
 
 export type StepStatus = "running" | "waiting" | "done" | "rejected" | "failed";

@@ -13,6 +13,7 @@ import modules.builder
 import modules.chat
 import modules.comments
 import modules.credentials
+import modules.effects
 import modules.engine
 import modules.external_api
 import modules.files
@@ -71,4 +72,5 @@ REGISTERED = (
     modules.sharing,
     modules.comments,
     modules.translations,
+    modules.effects,
 )

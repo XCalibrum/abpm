@@ -1,6 +1,7 @@
 # CHANGELOG — A15 engine
 
 ## Niewydane
+- Krok „Wywołaj usługę” podaje rekord kroku do `ServiceGateway.call`, więc skutek w dzienniku (A41) ma swój krok.
 - Krok „Skrypt” (`script`): Starlark w osobnym procesie z limitem 10 s, bez agenta i tokenów (`app/core/script.py`).
 - Start procesu: stałe z `trigger.params` to wartości domyślne przy starcie (przy `event` dokłada je zdarzenie), parametr „Plik” (sprawdzenie prawa do pliku, plik w `attachments/` agenta), `files` w `POST /api/process-runs`.
 

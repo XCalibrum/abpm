@@ -478,7 +478,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "name": "get_rates",
         "method": "GET",
         "path": "/rates/{table}",
-        "uwaga": "Tryb MOCK usługi zwraca response_example albo nazwane przykłady mock_examples "
+        "uwaga": "effect_class mówi, czy skutek operacji zapisu da się cofnąć: reversible (jest operacja odwrotna, np. "
+        "DELETE po utworzeniu), restorable (da się przywrócić poprzednią wartość), compensable (np. wysłany mail albo "
+        "faktura, zostaje korekta), irreversible (np. przelew, usunięcie bez kosza), unknown (nie wiadomo, domyślnie). "
+        "Trafia do dziennika skutków przebiegu, niczego nie blokuje. Nie zgaduj: bez pewności zostaw unknown. "
+        "Tryb MOCK usługi zwraca response_example albo nazwane przykłady mock_examples "
         "[{name, status, body, when_field, when_equals}]. Przykład z regułą (pole żądania, np. body.CaseType, równe wartości) "
         "wygrywa, bez reguły działa pierwszy. Człowiek wybiera aktywny przykład na widoku operacji, a zapis trafia do ustawień "
         "usługi (settings.mock_active {operacja: nazwa}, brak wpisu = wg reguły). Import swaggera sam buduje przykłady odpowiedzi ze schematu.",

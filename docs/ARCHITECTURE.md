@@ -70,6 +70,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A15 engine ────── wykonanie procesów
  ├─ A16 human ─────── pytania/akceptacje człowieka
  ├─ A17 artifacts ─── wyniki kroków
+ ├─ A41 effects ───── dziennik skutków w usługach zewnętrznych
  ├─ A18 connectors ── Jira, Confluence, Git, pliki
  ├─ A19 templates ─── szablony startowe
  ├─ A27 sources ───── wiedza z linków: konektory, indeks sekcji, wyszukiwanie dla agentów

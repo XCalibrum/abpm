@@ -25,18 +25,22 @@ from modules.services.catalog import (
 from modules.services.catalog import create as create_service
 from modules.services.catalog import delete as delete_service
 from modules.services.client import CallResult
+from modules.services.effect import EffectCall, EffectJournal
 from modules.services.errors import ServiceCallError
 from modules.services.importer import import_definition
 from modules.services.models import Service
 from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
-from modules.services.spec import OperationDef, ParamDef
+from modules.services.spec import EffectClass, OperationDef, ParamDef
 
 __all__ = [
     "BROKER_FORMATS",
     "PLAINTEXT_REFUSED",
     "SIGV4",
     "CallResult",
+    "EffectCall",
+    "EffectClass",
+    "EffectJournal",
     "OperationDef",
     "ParamDef",
     "Service",

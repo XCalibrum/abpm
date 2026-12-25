@@ -402,4 +402,27 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     expect(body.mock_examples.map((m) => m.name)).toEqual(["zaakceptowany", "odrzucony"]);
     expect(body.mock_examples[1]?.body).toEqual({ RequestStatus: "90" });
   });
+
+  it("klasa skutku: wczytana, zmieniona i wysłana", async () => {
+    const user = userEvent.setup();
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: false, effect_class: "compensable" })) };
+    const calls = api({
+      "GET /services/s1": () => ({ json: service }),
+      "PUT /services/s1/operations/credit": () => ({ json: service }),
+    });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    const group = await screen.findByRole("radiogroup", { name: "Czy skutek da się cofnąć" });
+    await waitFor(() => expect(within(group).getByRole("radio", { name: /^Wyrównywalny/ })).toBeChecked());
+    await user.click(within(group).getByRole("radio", { name: /^Nieodwracalny/ }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ read_only: false, effect_class: "irreversible" }));
+  });
+
+  it("operacja tylko odczytu nie pyta o skutek", async () => {
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: true })) };
+    api({ "GET /services/s1": () => ({ json: service }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    expect(await screen.findByRole("switch", { name: "Operacja tylko odczytu" })).toBeChecked();
+    expect(screen.queryByRole("radiogroup", { name: "Czy skutek da się cofnąć" })).not.toBeInTheDocument();
+  });
 });

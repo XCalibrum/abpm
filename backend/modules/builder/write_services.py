@@ -5,7 +5,7 @@ operacji tylko do odczytu."""
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, get_args
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -108,6 +108,10 @@ def write_tools(
             try:
                 current = await services.get(s, svc_id)
                 identity.access.ensure_edit(actor, current, "usługa")
+                before = None if new else services.operations_of(current).get(name)
+                if before is not None and "effect_class" not in op.model_fields_set:
+                    # klasę mógł ustawić człowiek, więc pominięcie jej w nowej definicji nie kasuje ustalenia
+                    op = op.model_copy(update={"effect_class": before.effect_class})
                 fn = services.add_operation if new else services.update_operation
                 svc = await fn(s, svc_id, actor, name, op)
             except DomainError as exc:
@@ -118,7 +122,12 @@ def write_tools(
                 s, grant, f"builder.service.operation_{action}", "service", svc.id, operation=name
             )
             await s.commit()
-            return {"service_id": svc.id, "operation": name, "operations": sorted(svc.operations)}
+            return {
+                "service_id": svc.id,
+                "operation": name,
+                "effect_class": op.effect_class,
+                "operations": sorted(svc.operations),
+            }
 
     async def add_operation(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         return await _op_write(grant, args, new=True)
@@ -165,6 +174,13 @@ def write_tools(
     op_schema = {
         "type": "object",
         "description": "OperationDef, zob. builder_get_schema(service_operation)",
+        "properties": {
+            "effect_class": {
+                "type": "string",
+                "enum": list(get_args(services.EffectClass)),
+                "description": "Czy skutek operacji zapisu da się cofnąć (domyślnie unknown).",
+            }
+        },
     }
 
     def tool(
@@ -236,7 +252,7 @@ def write_tools(
             ),
             tool(
                 "builder_update_operation",
-                "Zastępuje definicję istniejącej operacji usługi.",
+                "Zastępuje definicję istniejącej operacji usługi. Pominięte effect_class zostaje bez zmian.",
                 {"service_id": text, "name": text, "operation": op_schema},
                 ["service_id", "name", "operation"],
                 update_operation,

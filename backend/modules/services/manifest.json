@@ -1,13 +1,14 @@
 {
   "id": "A07",
   "name": "services",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/integration_api (catalog: import/CRUD/test/credential_usage, auth.py 1:1, pomocnicy client.py) + app/core/outbound.py 1:1",
   "provides": [
-    "`ServiceGateway` (`call(svc_id, op_name, args, actor_type, actor_id, run_id)`, `test(svc)`, `http`) — w kontenerze jako `container.services`",
-    "`OperationDef` (`input_schema()`, schematy/przykłady odpowiedzi sukcesu i błędu, `read_only`, `enabled`), `ParamDef`, `import_definition(text, source_url)`",
+    "`ServiceGateway` (`call(svc_id, op_name, args, actor_type, actor_id, run_id, step_run_id)`, `test(svc)`, `http`) — w kontenerze jako `container.services`",
+    "`OperationDef` (`input_schema()`, schematy/przykłady odpowiedzi sukcesu i błędu, `read_only`, `effect_class`, `enabled`), `ParamDef`, `import_definition(text, source_url)`",
     "`get`, `search`, `to_dict`, `operations_of`, `credential_usage` (port A06; wszystkie środowiska), `ServiceCallError`, `CallResult`",
+    "port `EffectJournal` (`gateway.effects`), `EffectCall`, `EffectClass`: zgłoszenie skutku operacji zapisu z przebiegu (implementacja A41)",
     "Środowiska test/produkcja; usługa ręczna bez importu OpenAPI",
     "Odpowiedź binarna (obraz, PDF) zapisana w A25, `body = {\"$file\": {id, name, content_type, size}}`",
     "encja `Service` (Owned)",

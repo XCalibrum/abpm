@@ -43,6 +43,10 @@ interface Props {
   pick?: { selectable: ReadonlySet<string>; current: string; selected?: string | null };
   /** podgląd przebiegu: kroki i przewody, którymi przeszedł przebieg do bieżącego miejsca, reszta wygaszona (bez ręcznego wygaszania) */
   trail?: { steps: ReadonlySet<string>; edges: ReadonlySet<string>; current: string | null; /** kroki trwające jednocześnie (gałęzie) */ active?: ReadonlySet<string> };
+  /** kroki zmienione przez agenta z czatu: wyróżnione na schemacie */
+  changed?: ReadonlySet<string>;
+  /** czat z agentem otwarty: widok sam pokazuje zmienione kroki (bez zmian cały proces) */
+  follow?: boolean;
   /** wysokość kanwy (domyślnie prawie cały ekran) */
   heightClass?: string;
   /** dopasuj widok do ekranu przy każdej zmianie rozmiaru kanwy (np. przesuwanie podziału kolumn) */
@@ -295,7 +299,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, heightClass, fitOnResize = false }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false }: Props) {
   const t = useT();
   const { resolved: theme } = useTheme();
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -403,23 +407,34 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   );
 
   const rf = useReactFlow();
+  const show = useRef<(duration?: number) => void>(() => undefined);
+  show.current = (duration) => {
+    const nodes = changed && [...changed].map((id) => ({ id: `step:${id}` })).filter((n) => rf.getNode(n.id));
+    void rf.fitView({ padding: 0.12, maxZoom: 1, minZoom: 0.4, duration, ...(nodes?.length ? { nodes } : {}) });
+  };
+  useEffect(() => {
+    if (!follow) return;
+    // po ułożeniu nowych kroków na schemacie
+    const id = setTimeout(() => show.current(340), 80);
+    return () => clearTimeout(id);
+  }, [follow, changed]);
   useEffect(() => {
     const el = box.current;
-    if (!fitOnResize || !el || typeof ResizeObserver === "undefined") return;
+    if (!(fitOnResize || follow) || !el || typeof ResizeObserver === "undefined") return;
     let frame = 0;
     let first = true;
     const obs = new ResizeObserver(() => {
       // pierwszy pomiar to start (onInit ustawia widok), dalej dopasowanie przy każdej zmianie rozmiaru
       if (first) return void (first = false);
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => void rf.fitView({ padding: 0.12, maxZoom: 1 }));
+      frame = requestAnimationFrame(() => (follow ? show.current() : void rf.fitView({ padding: 0.12, maxZoom: 1 })));
     });
     obs.observe(el);
     return () => {
       cancelAnimationFrame(frame);
       obs.disconnect();
     };
-  }, [fitOnResize, rf]);
+  }, [fitOnResize, follow, rf]);
   const drag = useDragState();
   // auto-przesuwanie widoku, gdy przeciągany element jest przy krawędzi kanwy
   useEffect(() => {
@@ -644,7 +659,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         position: { x: place.rect.x, y: place.rect.y },
         width: place.rect.w,
         height: place.rect.h,
-        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => x === trail.current || trail.active?.has(x)) ? "current" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
+        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => x === trail.current || trail.active?.has(x)) ? "current" : changed && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => changed.has(x)) ? "selected" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
         draggable: false,
         selectable: false,
         focusable: false,
@@ -672,7 +687,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const loopNodes: LoopCanvasNode[] = layout.loops.map((l) => ({ id: `loop:${l.id}`, type: "loop", position: { x: l.rect.x, y: l.rect.y }, width: l.rect.w, height: l.rect.h, data: { loopId: l.id, title: title(l.id), folded: l.folded, size: sizes.get(l.id) ?? 0, depth: l.depth, dim: hidden("loop") }, draggable: false, selectable: false, focusable: false, zIndex: 1 + l.depth }));
     return [...poolNodes, ...loopNodes, wireNode, ...stepNodes, ...startNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` i nazwy są stabilne dla tej samej definicji
-  }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail]);
+  }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed]);
 
   return (
     <CanvasContext.Provider value={api}>

@@ -38,6 +38,13 @@ async def conversation_of(s: AsyncSession, grant: mcp_gateway.Grant) -> str | No
     return await conversation_for_run(s, grant.run_id)
 
 
+async def open_process(s: AsyncSession, grant: mcp_gateway.Grant) -> str | None:
+    """Proces, przy którym toczy się rozmowa (czat w edytorze procesu), albo ``None``."""
+    conversation_id = await conversation_of(s, grant)
+    conv = await s.get(chat.Conversation, conversation_id) if conversation_id else None
+    return conv.process_id if conv is not None else None
+
+
 async def _live(
     s: AsyncSession, conversation_id: str, resource_type: str, resource_id: str
 ) -> BuilderSessionItem | None:

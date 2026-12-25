@@ -12,6 +12,7 @@ from app.core.errors import DomainError
 from modules import agents, identity, mcp_gateway, processes
 from modules import sources as sources_module
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+from modules.builder.process_edit import EDIT_TOOL, apply_changes
 
 SKILL_ONLY_TOOLS = ("builder_create_skill", "builder_update_skill")
 KNOWLEDGE_TOOLS = (
@@ -47,6 +48,7 @@ ESCALATION_KNOWLEDGE = (
 PROCESS_TOOLS = (
     "builder_create_process",
     "builder_update_process",
+    EDIT_TOOL,
     "builder_set_process_channels",
     "builder_publish_process",
 )
@@ -309,6 +311,18 @@ def write_resource_tools(
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
 
+    async def edit_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        """Nakłada podane zmiany na bieżący szkic, reszta definicji zostaje."""
+        process_id = _id(args)
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> Any:
+            current = await processes.get_for(s, actor, process_id, edit=True)
+            base = processes.ProcessSpec.model_validate(current.spec).model_dump()
+            spec = parse(processes.ProcessSpec, apply_changes(base, args), "proces")
+            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+
+        return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
+
     async def set_process_channels(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         """„Dostępny w”: zmienia tylko kanały aplikacji w szkicu, reszta specyfikacji zostaje."""
         process_id = _id(args)
@@ -470,6 +484,28 @@ def write_resource_tools(
                 {"id": text, "spec": spec_arg},
                 ["id", "spec"],
                 update_process,
+            ),
+            tool(
+                EDIT_TOOL,
+                "Zmienia wybrane części SZKICU procesu bez przesyłania całej specyfikacji. steps, edges i pools: element "
+                "o istniejącym id dostaje podane pola (reszta zostaje), nowe id dopisuje element. Pole złożone, np. form, "
+                "podaj w całości. Usunięcie kroku usuwa też jego przejścia. Wszystkie zmiany z jednego wywołania "
+                "zapisują się razem. Zwraca ready i issues. Schemat: builder_get_schema process.",
+                {
+                    "id": text,
+                    "steps": {"type": "array", "items": {"type": "object"}},
+                    "edges": {"type": "array", "items": {"type": "object"}},
+                    "pools": {"type": "array", "items": {"type": "object"}},
+                    "remove_steps": {"type": "array", "items": text},
+                    "remove_edges": {"type": "array", "items": text},
+                    "remove_pools": {"type": "array", "items": text},
+                    "set": {
+                        "type": "object",
+                        "description": "pola procesu, np. name, description, start, trigger, inputs",
+                    },
+                },
+                ["id"],
+                edit_process,
             ),
             tool(
                 "builder_set_process_channels",

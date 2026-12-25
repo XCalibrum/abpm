@@ -42,5 +42,21 @@ export function useProcess(processId: string) {
     },
     [processId],
   );
-  return { process, error, saveErrors, save, replace: setProcess };
+  /** Czeka na zapisy w toku (zanim agent zacznie czytać szkic). */
+  const settle = useCallback(() => queue.current, []);
+
+  const asked = useRef(0);
+  /** Wczytuje szkic zmieniony na serwerze (przez agenta). Starsza odpowiedź nie nadpisuje nowszej. */
+  const refresh = useCallback(async () => {
+    const mine = ++asked.current;
+    try {
+      const fresh = await api<ProcessDetail>(`/processes/${processId}`);
+      if (mine === asked.current) setProcess(fresh);
+      return fresh;
+    } catch (e) {
+      if (mine === asked.current) setSaveErrors([humanMessage(e)]);
+      return null;
+    }
+  }, [processId]);
+  return { process, error, saveErrors, save, replace: setProcess, settle, refresh };
 }

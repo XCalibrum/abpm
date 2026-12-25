@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules import chat, processes
 from modules.agents import ResolvedAgentSpec
 from modules.builder.service import is_guide
 from modules.builder.session import conversation_for_run
@@ -47,8 +48,36 @@ Podsumuj całość: lista wszystkich elementów rozmowy z linkami oraz lista rze
 """
 
 
+PROCESS_PROMPT = """
+
+# Czat w edytorze procesu
+Użytkownik ma otwarty w edytorze proces „{name}” (id: {id}) i mówi, co ma się w nim zmienić albo jak ma działać.
+Zmieniasz szkic tego procesu, a użytkownik widzi każdy zapis od razu na schemacie.
+- „Ten proces”, „tutaj”, „ten krok” to zawsze proces {id}. O jego id nie pytaj.
+- Zanim coś zmienisz, wczytaj aktualny szkic przez builder_get_process. Użytkownik mógł go zmienić ręcznie między
+  wiadomościami, więc wczytaj go ponownie przy każdej nowej prośbie o zmianę. Formatu nie zgaduj: builder_get_schema.
+- Zmieniaj małymi krokami narzędziem builder_edit_process: jeden zapis to jedna zrozumiała zmiana (np. nowy krok razem
+  z jego przejściami). Podawaj tylko to, co się zmienia, istniejących id nie zmieniaj.
+- Jasną prośbę wykonaj od razu, bez planu do zatwierdzenia. Dopytaj tylko wtedy, gdy bez odpowiedzi musiałbyś zgadywać.
+- Nie ruszaj części procesu, o które użytkownik nie prosił.
+- Po ostatniej zmianie sprawdź ready i issues z wyniku narzędzia i popraw uwagi, które wynikają z twoich zmian.
+- Gdy proces potrzebuje nowego agenta, skilla, usługi albo obiektu, możesz go utworzyć. Najpierw sprawdź, czy już
+  nie istnieje, i powiedz użytkownikowi, co powstanie. Istniejących elementów spoza tej rozmowy nie zmienisz.
+- Szkicu nie publikujesz, procesu nie usuwasz i nie zmieniasz jego widoczności. Robi to użytkownik w edytorze.
+- Poświadczeń i sekretów nie widzisz i nie tworzysz. Gdy ich brakuje, poproś użytkownika o dodanie w XBPM.
+- Na koniec napisz w kilku zdaniach, co się zmieniło i co zostało do zrobienia ręcznie.
+"""
+
+
 async def guide_prompt_for(s: AsyncSession, spec: ResolvedAgentSpec, run_id: str) -> str:
     """Fragment przewodnika albo pusty tekst (agent bez pełnego zakresu, przebieg poza rozmową)."""
     if not is_guide(spec):
         return ""
-    return GUIDE_PROMPT if await conversation_for_run(s, run_id) else ""
+    conversation_id = await conversation_for_run(s, run_id)
+    if conversation_id is None:
+        return ""
+    process_id = (await chat.get(s, conversation_id)).process_id
+    process = await s.get(processes.Process, process_id) if process_id else None
+    if process is not None:
+        return PROCESS_PROMPT.format(name=process.name, id=process.id)
+    return GUIDE_PROMPT

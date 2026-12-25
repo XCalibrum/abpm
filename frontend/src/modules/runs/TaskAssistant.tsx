@@ -3,6 +3,7 @@ import { Check, MessagesSquare, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import { AssistantPanel } from "@/modules/chat/AssistantPanel";
+import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { Button } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
@@ -179,9 +180,12 @@ export function TaskAssistant({ draft }: { draft: ReturnType<typeof useTaskDraft
       </div>
       {started && (
         <AssistantPanel
-          taskId={task.id}
-          taskTitle={task.title}
+          id={task.id}
+          subtitle={task.title}
           assistant={assistant}
+          start={() => api<ConversationDetail>(`/tasks/${task.id}/conversation`, { method: "POST", note: "save.conversation" })}
+          labels={{ task_get: t("assistant.tool.get"), task_propose: t("assistant.tool.propose") }}
+          empty={t("assistant.empty")}
           open={open}
           onClose={() => setOpenTask(null)}
           beforeSend={draft.flush}

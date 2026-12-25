@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.49.0 — 2026-12-25
+- Ośmiornica w prawym dolnym rogu edytora: czat z agentem, który zmienia szkic na oczach użytkownika. Zmienione kroki są wyróżnione, zmiany można cofnąć, a edycja czeka, dopóki agent pracuje. Widoczna tylko, gdy istnieje agent z pełnym zakresem budowania w XBPM.
+
 ## 0.48.0 — 2026-12-24
 - Doktor procesów: ikona na liście i podwidok z diagnozą.
 

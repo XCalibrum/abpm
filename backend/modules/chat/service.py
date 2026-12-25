@@ -88,6 +88,38 @@ async def create_for_page(
     return conv
 
 
+async def create_for_process(
+    s: AsyncSession, actor: Principal, agent_id: str, process_id: str, process_name: str
+) -> Conversation:
+    """Rozmowa z edytora procesu. Dostęp do agenta i procesu sprawdza wywołujący (``builder.process_chat``)."""
+    conv = Conversation(
+        agent_id=agent_id,
+        title=f"Proces: {process_name}"[:200],
+        owner_id=actor.user_id,
+        process_id=process_id,
+    )
+    s.add(conv)
+    await s.flush()
+    return conv
+
+
+async def latest_for_process(
+    s: AsyncSession, owner_id: str, process_id: str | None, agent_id: str | None = None
+) -> Conversation | None:
+    """Ostatnia rozmowa tej osoby z edytora procesu (``process_id=None``: dowolnego procesu)."""
+    where = [Conversation.owner_id == owner_id]
+    where.append(
+        Conversation.process_id == process_id
+        if process_id is not None
+        else Conversation.process_id.is_not(None)
+    )
+    if agent_id is not None:
+        where.append(Conversation.agent_id == agent_id)
+    return await s.scalar(
+        select(Conversation).where(*where).order_by(Conversation.updated_at.desc()).limit(1)
+    )
+
+
 async def list_for_page(
     s: AsyncSession, owner_id: str, page_id: str, component_id: str, agent_id: str, limit: int = 20
 ) -> list[Conversation]:
@@ -353,6 +385,7 @@ def to_dict_conv(conv: Conversation, tags: list[str] | None = None) -> dict[str,
         "agent_id": conv.agent_id,
         "title": conv.title,
         "task_id": conv.task_id,
+        "process_id": conv.process_id,
         "favorite": conv.favorite,
         "created_at": conv.created_at.isoformat(),
         "updated_at": conv.updated_at.isoformat(),

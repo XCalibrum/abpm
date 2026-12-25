@@ -18,10 +18,40 @@ export interface Assistant {
 }
 
 /**
- * Wysuwany z prawej czat z asystentem zadania manualnego. Panel zostaje zamontowany po zamknięciu, więc odpowiedź
- * w toku nie ginie. `footer` to propozycje zmian czekające na zgodę, `onActivity` odświeża zadanie po pracy agenta.
+ * Wysuwany z prawej czat przy otwartym elemencie (zadanie manualne, proces). Panel zostaje zamontowany po zamknięciu,
+ * więc odpowiedź w toku nie ginie. `start` podaje rozmowę elementu `id` (`fresh` = nowa), `actions` to przyciski
+ * w nagłówku, `footer` treść nad polem wiadomości (np. propozycje zmian), `onActivity` odświeża element po pracy
+ * agenta, a `onWorking` mówi, czy agent właśnie pracuje.
  */
-export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, footer, beforeSend, onActivity }: { taskId: string; taskTitle: string; assistant: Assistant; open: boolean; onClose: () => void; footer?: ReactNode; beforeSend: () => Promise<void>; onActivity: () => void }) {
+export function AssistantPanel({
+  id,
+  subtitle,
+  assistant,
+  start,
+  labels,
+  empty,
+  open,
+  onClose,
+  actions,
+  footer,
+  beforeSend,
+  onActivity,
+  onWorking,
+}: {
+  id: string;
+  subtitle: string;
+  assistant: Assistant;
+  start: () => Promise<ConversationDetail>;
+  labels: Record<string, string>;
+  empty: string;
+  open: boolean;
+  onClose: () => void;
+  actions?: (conv: ConversationDetail | null, working: boolean) => ReactNode;
+  footer?: ReactNode;
+  beforeSend: () => Promise<void>;
+  onActivity: () => void;
+  onWorking?: (working: boolean) => void;
+}) {
   const t = useT();
   const [conv, setConv] = useState<ConversationDetail | null>(null);
   const [text, setText] = useState("");
@@ -38,12 +68,22 @@ export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, fo
     return () => el?.removeEventListener("keydown", onKey);
   }, []);
   const end = useRef<HTMLLIElement>(null);
-  const labels = { task_get: t("assistant.tool.get"), task_propose: t("assistant.tool.propose") };
   const title = t("assistant.title", { name: assistant.name });
 
+  const starter = useRef(start);
+  starter.current = start;
   useEffect(() => {
-    api<ConversationDetail>(`/tasks/${taskId}/conversation`, { method: "POST", note: "save.conversation" }).then(setConv, (e: unknown) => setError(humanMessage(e)));
-  }, [taskId]);
+    let live = true;
+    setConv(null);
+    setError(null);
+    starter.current().then(
+      (c) => live && setConv(c),
+      (e: unknown) => live && setError(humanMessage(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [id]);
 
   // treść strony odsuwa się w bok, żeby formularz był widoczny obok rozmowy (index.css)
   useEffect(() => {
@@ -78,12 +118,21 @@ export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, fo
 
   const active = conv?.messages.find((m) => ACTIVE.includes(m.status)) ?? null;
 
+  const working = busy || !!active;
+  const report = useRef(onWorking);
+  report.current = onWorking;
+  // rozmowa jeszcze się wczytuje: nie wiadomo, czy agent pracuje
+  const known = !!conv || !!error;
+  useEffect(() => {
+    if (known) report.current?.(working);
+  }, [known, working]);
+
   const send = async () => {
     if (busy || !conv || active || !text.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await beforeSend(); // agent ma widzieć to, co właśnie wpisano w formularzu
+      await beforeSend(); // agent ma widzieć to, co człowiek właśnie zmienił
       await api(`/conversations/${conv.id}/messages`, { method: "POST", body: { text, attachment_ids: [] } });
       setText("");
       await reload();
@@ -108,14 +157,15 @@ export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, fo
         <AgentAvatar id={assistant.agent_id} name={assistant.name} color={assistant.color} size={32} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{assistant.name}</h2>
-          <p className="truncate text-xs text-muted">{taskTitle}</p>
+          <p className="truncate text-xs text-muted">{subtitle}</p>
         </div>
+        {actions?.(conv, working)}
         <Button variant="ghost" aria-label={t("assistant.close")} title={t("assistant.close")} onClick={onClose}>
           <PanelRightClose size={16} aria-hidden />
         </Button>
       </header>
       <ol aria-label={t("chat.messages")} className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3">
-        {conv && !conv.messages.length && <li className="py-8 text-center text-sm text-muted">{t("assistant.empty")}</li>}
+        {conv && !conv.messages.length && <li className="py-8 text-center text-sm text-muted">{empty}</li>}
         {conv?.messages.map((m) => (
           <li key={m.id} className="space-y-2">
             <div className="ml-auto w-fit max-w-[90%] rounded-lg bg-accent/10 px-3 py-2">
@@ -134,12 +184,12 @@ export function AssistantPanel({ taskId, taskTitle, assistant, open, onClose, fo
           </p>
         )}
         <div className="flex items-end gap-2">
-          <label htmlFor={`assistant-${taskId}`} className="sr-only">
+          <label htmlFor={`assistant-${id}`} className="sr-only">
             {t("chat.input")}
           </label>
           <textarea
             ref={input}
-            id={`assistant-${taskId}`}
+            id={`assistant-${id}`}
             rows={2}
             value={text}
             onChange={(e) => setText(e.target.value)}

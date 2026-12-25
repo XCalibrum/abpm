@@ -1,7 +1,7 @@
 {
   "id": "F05",
   "name": "chat",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "status": "DONE",
   "source": "nowy",
   "provides": ["EmbeddedChat (czat osadzony, ChatEndpoints)", "ChatPage (/agents/:id/chat, /agents/:id/chat/:conversationId)", "streamRun, toolLabel (chatApi)", "Markdown (shared/markdown, odnośniki wewnętrzne [nazwa](/ścieżka))"],

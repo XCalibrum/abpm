@@ -2,6 +2,7 @@
 """Jedno miejsce rejestru i strażnika własności: owija istniejące narzędzia zapisu Budowniczego.
 
 Tryb przewodnika: tworzenie wpisuje element do rejestru rozmowy, zmiana wymaga wpisu (``builder.not_owned``).
+W czacie edytora procesu wolno też zmieniać szkic otwartego procesu (``DRAFT_TOOLS``), nic więcej.
 Poza trybem przewodnika narzędzia działają bez zmian.
 """
 
@@ -28,6 +29,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_update_agent": ("agent", "id"),
     "builder_set_agent_desktop": ("agent", "id"),
     "builder_update_process": ("process", "id"),
+    "builder_edit_process": ("process", "id"),
     "builder_set_process_channels": ("process", "id"),
     "builder_publish_process": ("process", "id"),
     "builder_update_object": ("object", "id"),
@@ -45,6 +47,11 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_update_guide": ("guide", "id"),
     "builder_update_role": ("role", "id"),
 }
+
+#: zmiany samego szkicu: dozwolone też dla procesu otwartego w edytorze, z którego prowadzona jest rozmowa
+DRAFT_TOOLS = frozenset(
+    ("builder_update_process", "builder_edit_process", "builder_set_process_channels")
+)
 
 #: narzędzie → typ tworzonego elementu (wynik zawiera ``id``)
 CREATING: dict[str, str] = {
@@ -101,7 +108,8 @@ def _wrap(
             item_id = args.get(key)
             if isinstance(item_id, str) and item_id:
                 async with sessionmaker() as s:
-                    await session.require_owned(s, grant, kind, item_id, _link(kind, item_id))
+                    if name not in DRAFT_TOOLS or await session.open_process(s, grant) != item_id:
+                        await session.require_owned(s, grant, kind, item_id, _link(kind, item_id))
         path = str(args.get("folder") or "").strip() if placed else ""
         result = await inner(
             grant, {k: v for k, v in args.items() if k != "folder"} if placed else args

@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.6.0 — 2026-12-25
+- `AssistantPanel` działa przy dowolnym elemencie (zadanie, proces): rozmowę podaje `start`, do tego `labels`, `empty`, `actions` i `onWorking`.
+
 ## Niewydane
 - „Wszystkie rozmowy”: tagi przy rozmowie (dodawanie z podpowiedzią tagów tej osoby, usuwanie krzyżykiem, klik w tag zawęża listę) i zwijany pasek filtrów (`FilterBar`) z ulubionymi i wyborem kilku tagów. Panel historii i ekran rozmowy bez zmian.
 - `EmbeddedChat`: czat osadzony w treści z wymiennym źródłem rozmów (`ChatEndpoints`), np. komponent strony.

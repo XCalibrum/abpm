@@ -22,6 +22,8 @@ class Conversation(Owned, Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     #: rozmowa przy zadaniu manualnym (asystent): agent może czytać i wypełniać formularz, dopóki zadanie czeka
     task_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    #: rozmowa z edytora procesu: agent z pełnym zakresem Budowniczego zmienia szkic tego procesu
+    process_id: Mapped[str | None] = mapped_column(String(36), index=True)
     #: rozmowa z komponentu „Chat z agentem” strony: dostęp do agenta daje udostępnienie strony
     page_id: Mapped[str | None] = mapped_column(String(36), index=True)
     page_component: Mapped[str | None] = mapped_column(String(40))

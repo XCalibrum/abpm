@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AppWindow, History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
 import { useChannelKinds } from "@/modules/settings/api";
@@ -8,7 +8,8 @@ import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
-import type { ProcessDetail } from "./processApi";
+import type { ProcessDetail, ProcessSpec } from "./processApi";
+import { changedSteps, ProcessAssistant } from "./ProcessAssistant";
 import { useProcess } from "./useProcess";
 
 /** Edytor procesu `/processes/:processId`: kanwa z bloczkiem startowym, poolami i krokami; każda zmiana zapisuje się od razu. */
@@ -16,10 +17,20 @@ export function ProcessEditorPage() {
   const t = useT();
   const { processId = "" } = useParams();
   const navigate = useNavigate();
-  const { process, error, saveErrors, save, replace } = useProcess(processId);
+  const { process, error, saveErrors, save, replace, settle, refresh } = useProcess(processId);
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // czat z agentem: szkic sprzed jego zmian (wyróżnienie i cofnięcie) oraz blokada edycji, gdy agent pracuje
+  const [before, setBefore] = useState<ProcessSpec | null>(null);
+  const [working, setWorking] = useState(false);
+  const [chatting, setChatting] = useState(false);
+  const current = process?.spec;
+  const changed = useMemo(() => (before && current ? changedSteps(before, current) : undefined), [before, current]);
+  const edit = (next: ProcessSpec) => {
+    setBefore(null);
+    return save(next);
+  };
   const kinds = useChannelKinds();
   const base = `/processes/${processId}`;
 
@@ -55,7 +66,7 @@ export function ProcessEditorPage() {
       title={shownName}
       crumbs={[{ label: t("nav.processes"), to: "/processes" }]}
       actions={
-        <>
+        <div className="flex flex-wrap items-center justify-end gap-2 aria-disabled:opacity-50" aria-disabled={working || undefined} {...(working ? { inert: "" } : {})}>
           <LinkButton to={`${base}/properties`} variant="ghost" aria-label={t("process.edit")} title={t("process.edit")}>
             <Pencil size={14} aria-hidden />
           </LinkButton>
@@ -92,7 +103,7 @@ export function ProcessEditorPage() {
             <Plus size={14} aria-hidden />
             {t("process.pool.new")}
           </LinkButton>
-        </>
+        </div>
       }
     >
       <p className="text-sm text-muted" data-testid="process-state">
@@ -109,15 +120,27 @@ export function ProcessEditorPage() {
               <LinkButton to={`${base}/pools/new`} variant="primary">
                 {t("process.pool.pick")}
               </LinkButton>
-              <Button variant="secondary" onClick={() => void save({ ...s, pools: [{ id: "system", name: "", agent_id: null, system: true }] })}>
+              <Button variant="secondary" disabled={working} onClick={() => void edit({ ...s, pools: [{ id: "system", name: "", agent_id: null, system: true }] })}>
                 {t("process.pool.no_agent")}
               </Button>
             </div>
           }
         />
       ) : (
-        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void save(next)} onOpenStep={(id) => navigate(`${base}/steps/${id}`)} onOpenPool={(id) => navigate(`${base}/pools/${id}`)} onOpenStart={() => navigate(`${base}/start`)} />
+        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenStart={() => !working && navigate(`${base}/start`)} />
       )}
+      <ProcessAssistant
+        process={process}
+        changed={(changed?.size ?? 0) > 0 || (!!before && JSON.stringify(before) !== JSON.stringify(s))}
+        beforeSend={async () => {
+          await settle();
+          setBefore((await refresh())?.spec ?? null);
+        }}
+        onActivity={() => void refresh()}
+        onWorking={setWorking}
+        onOpen={setChatting}
+        onUndo={() => before && void edit(before)}
+      />
       <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title={t("process.discard_title")} message={t("process.discard_confirm")} confirmLabel={t("process.discard")} onConfirm={discard} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.delete_title")} message={t("process.delete_confirm", { name: process.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>

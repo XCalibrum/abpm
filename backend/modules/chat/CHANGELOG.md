@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.7.0 — 2026-12-25
+- Rozmowa przy procesie: `Conversation.process_id` (migracja `0110`), `create_for_process`, `latest_for_process`, `process_id` w odpowiedzi API.
+
 ## Niewydane
 - `POST /api/conversations/{id}/export-attachments`: załączniki rozmowy jako pliki w magazynie (start procesu z czatu).
 - `send(..., source=)` (źródło zużycia AI, np. `desktop`, w audycie `chat.message` jako `via`), `list_for_agent` bez `agent_id` z `agent_ids` (historia rozmów ze wszystkimi agentami z listy). Publiczne API modułu eksportuje też `create`, `update`, `delete`, `set_tags`, `tags_of`, `attachments`, `add_attachment`, `can_read_files`, `RECORDS_HEADER` (rozmowy w aplikacji na pulpicie, A35).

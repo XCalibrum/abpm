@@ -1,0 +1,21 @@
+{
+  "id": "A40",
+  "name": "proof",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (todo/przyszlosc/10-dowod-PLAN.md, etap 1)",
+  "provides": [
+    "`parse_proof(text)`, `check_claims(claims, tools, inputs, evidence)`, `scan(text, evidence, verdicts)`, `tool_outputs(events)`, `analyze(material)`: czyste funkcje bez bazy i bez AI",
+    "`run_report(session, agent_run)`, `process_report(session, process_run_id)`: raport liczony na żądanie, uprawnienia sprawdza wołający",
+    "API: GET /api/proof/runs/{id}, GET /api/proof/process-runs/{id} (dostęp jak do podglądu przebiegu, cudzy = 404)"
+  ],
+  "requires": [
+    "A09 (AgentRun, RunEvent)",
+    "core (errors)"
+  ],
+  "api_requires": [
+    "A03 (deps: current_user)",
+    "A15 (engine.visibility)"
+  ],
+  "tests": "pytest modules/proof"
+}

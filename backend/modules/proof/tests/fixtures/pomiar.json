@@ -1,0 +1,272 @@
+[
+  {
+    "name": "zaległości klienta",
+    "prompt": "Sprawdź zaległości klienta Przykład Meble na dzień 24.12.2026.",
+    "tools": ["{\"status\":200,\"data\":{\"items\":[{\"no\":\"FV/12/2026\",\"total\":1240.5,\"due\":\"2026-11-30\"},{\"no\":\"FV/19/2026\",\"total\":2479.5,\"due\":\"2026-12-10\"}],\"customer\":{\"name\":\"Przykład Meble\",\"nip\":\"5250001122\"}}}"],
+    "result": "Klient Przykład Meble (NIP 525-000-11-22) ma dwie zaległe faktury:\n\n1. FV/12/2026 na 1 240,50 zł, termin 30.11.2026.\n2. FV/19/2026 na 2 479,50 zł, termin 10.12.2026.\n\nRazem do zapłaty: 3 720,00 zł.",
+    "derived": ["3 720,00"],
+    "errors": [
+      {"type": "przestawione cyfry", "from": "1 240,50", "to": "1 420,50"},
+      {"type": "zły identyfikator", "from": "FV/19/2026", "to": "FV/91/2026"},
+      {"type": "zła data", "from": "10.12.2026", "to": "12.10.2026"},
+      {"type": "zła suma", "from": "3 720,00", "to": "3 270,00"},
+      {"type": "wartość z innego wiersza", "from": "na 2 479,50 zł", "to": "na 1 240,50 zł"}
+    ]
+  },
+  {
+    "name": "stan magazynu",
+    "prompt": "Podaj stan towaru ŚR-M8-040 i zaproponuj zamówienie.",
+    "tools": ["{\"status\":200,\"data\":{\"sku\":\"ŚR-M8-040\",\"onHand\":1850,\"reserved\":1200,\"available\":650,\"minStock\":2000,\"leadTimeDays\":14}}"],
+    "result": "Towar ŚR-M8-040: na stanie 1850 szt., zarezerwowane 1200 szt., dostępne 650 szt. Minimum to 2000 szt., więc brakuje 1350 szt. Dostawa trwa 14 dni.",
+    "derived": ["1350"],
+    "errors": [
+      {"type": "zły rząd wielkości", "from": "1850 szt.", "to": "18500 szt."},
+      {"type": "zła wartość", "from": "dostępne 650", "to": "dostępne 560"},
+      {"type": "zła wartość", "from": "trwa 14 dni", "to": "trwa 21 dni"},
+      {"type": "zły identyfikator", "from": "ŚR-M8-040", "to": "ŚR-M8-400"},
+      {"type": "wartość z innego pola", "from": "dostępne 650", "to": "dostępne 1200"}
+    ]
+  },
+  {
+    "name": "limit kredytowy",
+    "prompt": "Oceń wniosek o limit kredytowy dla klienta 4500012.",
+    "tools": ["{\"status\":200,\"data\":{\"customer\":4500012,\"creditLimit\":50000,\"exposure\":43250.75,\"overdue\":0,\"rating\":\"B+\",\"lastReview\":\"2026-03-18T09:12:44Z\"}}", "{\"status\":200,\"data\":{\"requested\":80000,\"currency\":\"PLN\",\"requestedBy\":\"handlowiec 7\"}}"],
+    "result": "**Klient 4500012** ma limit 50 000 zł, z czego wykorzystuje 43 250,75 zł (86,5%). Ostatni przegląd: 18 marca 2026. Wniosek dotyczy podniesienia limitu do 80 tys. zł. Brak zaległości.",
+    "derived": ["86,5"],
+    "errors": [
+      {"type": "przestawione cyfry", "from": "43 250,75", "to": "42 350,75"},
+      {"type": "zły identyfikator", "from": "4500012", "to": "4500021"},
+      {"type": "zły rząd wielkości", "from": "80 tys. zł", "to": "800 tys. zł"},
+      {"type": "zła data", "from": "18 marca 2026", "to": "18 maja 2026"},
+      {"type": "zły procent", "from": "86,5%", "to": "68,5%"}
+    ]
+  },
+  {
+    "name": "zwrot towaru",
+    "prompt": "Klient pisze: zamówienie ZAM-2026-00481, chcę zwrócić fotel kupiony 02.12.2026.",
+    "tools": ["{\"status\":200,\"data\":{\"order\":\"ZAM-2026-00481\",\"placed\":\"2026-12-02\",\"delivered\":\"2026-12-07\",\"lines\":[{\"name\":\"Fotel Orzech\",\"price\":\"899.00\",\"qty\":1}],\"returnDays\":30}}"],
+    "result": "Zamówienie ZAM-2026-00481 złożono 2 grudnia 2026, a dostarczono 7 grudnia 2026. Fotel Orzech kosztował 899 zł. Zwrot jest możliwy przez 30 dni od dostawy, czyli do 6 stycznia 2027.",
+    "derived": ["6 stycznia 2027"],
+    "errors": [
+      {"type": "zły identyfikator", "from": "ZAM-2026-00481", "to": "ZAM-2026-00418"},
+      {"type": "zła wartość", "from": "899 zł", "to": "989 zł"},
+      {"type": "zła data", "from": "7 grudnia 2026", "to": "9 grudnia 2026"},
+      {"type": "zła wartość", "from": "30 dni", "to": "60 dni"},
+      {"type": "zła data", "from": "6 stycznia 2027", "to": "16 stycznia 2027"}
+    ]
+  },
+  {
+    "name": "raport sprzedaży z CSV",
+    "prompt": "Podsumuj sprzedaż z pliku sprzedaz.csv.",
+    "tools": ["miesiac,region,wartosc,liczba\n2026-10,Północ,184250.40,312\n2026-10,Południe,97110.00,188\n2026-11,Północ,201340.10,355\n2026-11,Południe,88975.25,171\n"],
+    "result": "| Miesiąc | Północ | Południe |\n|---|---|---|\n| 10/2026 | 184 250,40 | 97 110,00 |\n| 11/2026 | 201 340,10 | 88 975,25 |\n\nPółnoc urosła o 9,3%, Południe spadło o 8,4%. Najwięcej transakcji (355) było na Północy w listopadzie.",
+    "derived": ["9,3", "8,4"],
+    "errors": [
+      {"type": "przestawione cyfry", "from": "184 250,40", "to": "148 250,40"},
+      {"type": "zły rząd wielkości", "from": "88 975,25", "to": "8 897,53"},
+      {"type": "zła wartość", "from": "(355)", "to": "(535)"},
+      {"type": "zły procent", "from": "9,3%", "to": "19,3%"},
+      {"type": "wartość z innego wiersza", "from": "| 97 110,00 |", "to": "| 88 975,25 |"}
+    ]
+  },
+  {
+    "name": "termin umowy",
+    "prompt": "Wyciągnij najważniejsze dane z umowy umowa.pdf.",
+    "tools": ["UMOWA NR 7/UTR/2025\nzawarta dnia 15 lutego 2025 r. na okres 24 miesięcy.\nWynagrodzenie miesięczne: 3.450,00 zł netto plus 23% VAT.\nOkres wypowiedzenia: 3 miesiące. Kara umowna: 0,5% za każdy dzień opóźnienia, nie więcej niż 20%."],
+    "result": "- Umowa 7/UTR/2025 z 15.02.2025, na 24 miesiące.\n- Wynagrodzenie: 3450 zł netto miesięcznie (4243,50 zł brutto).\n- Wypowiedzenie: 3 miesiące.\n- Kara: 0,5% dziennie, maksymalnie 20%.",
+    "derived": ["4243,50"],
+    "errors": [
+      {"type": "zła wartość", "from": "3450 zł", "to": "3540 zł"},
+      {"type": "zła wartość", "from": "na 24 miesiące", "to": "na 36 miesięcy"},
+      {"type": "mała liczba", "from": "Wypowiedzenie: 3 miesiące", "to": "Wypowiedzenie: 6 miesięcy"},
+      {"type": "zły procent", "from": "0,5%", "to": "1,5%"},
+      {"type": "zły identyfikator", "from": "7/UTR/2025", "to": "7/UTR/2026"},
+      {"type": "zła suma", "from": "4243,50", "to": "4234,50"}
+    ]
+  },
+  {
+    "name": "przelewy bankowe",
+    "prompt": "Dopasuj przelewy do faktur.",
+    "tools": ["{\"status\":200,\"data\":{\"transfers\":[{\"id\":\"TRX998812\",\"amount\":615.0,\"iban\":\"PL61109010140000071219812874\",\"bookedAt\":\"2026-12-21T23:30:00Z\"},{\"id\":\"TRX998830\",\"amount\":12300.0,\"iban\":\"PL27114020040000300201355387\",\"bookedAt\":\"2026-12-22T08:05:00Z\"}]}}", "{\"status\":200,\"data\":[{\"invoice\":\"FS-3301\",\"gross\":615.0},{\"invoice\":\"FS-3307\",\"gross\":12300.0}]}"],
+    "result": "Przelew TRX998812 (615,00 zł, rachunek PL61 1090 1014 0000 0712 1981 2874) zaksięgowano 22.12.2026 i pasuje do FS-3301.\nPrzelew TRX998830 (12 300,00 zł) z 22.12.2026 pasuje do FS-3307.",
+    "derived": [],
+    "errors": [
+      {"type": "zły identyfikator", "from": "TRX998812", "to": "TRX998821"},
+      {"type": "zły identyfikator", "from": "PL61 1090 1014 0000 0712 1981 2874", "to": "PL61 1090 1014 0000 0712 1981 2847"},
+      {"type": "zły rząd wielkości", "from": "12 300,00", "to": "1 230,00"},
+      {"type": "zamienione identyfikatory", "from": "pasuje do FS-3307", "to": "pasuje do FS-3301"},
+      {"type": "zła data", "from": "z 22.12.2026", "to": "z 23.12.2026"}
+    ]
+  },
+  {
+    "name": "zgłoszenia serwisowe",
+    "prompt": "Podsumuj otwarte zgłoszenia.",
+    "tools": ["{\"total\":47,\"issues\":[{\"key\":\"SRV-1021\",\"priority\":1,\"created\":\"2026-12-19\"},{\"key\":\"SRV-1033\",\"priority\":2,\"created\":\"2026-12-20\"},{\"key\":\"SRV-1040\",\"priority\":1,\"created\":\"2026-12-23\"}]}"],
+    "result": "Otwartych jest 47 zgłoszeń. Najpilniejsze (priorytet 1) są 2: SRV-1021 z 19 grudnia i SRV-1040 z 23 grudnia. SRV-1033 ma priorytet 2.",
+    "derived": [],
+    "errors": [
+      {"type": "zła wartość", "from": "47 zgłoszeń", "to": "74 zgłoszenia"},
+      {"type": "zły identyfikator", "from": "SRV-1040", "to": "SRV-1404"},
+      {"type": "mała liczba", "from": "są 2:", "to": "są 3:"},
+      {"type": "zła data", "from": "19 grudnia", "to": "29 grudnia"}
+    ]
+  },
+  {
+    "name": "wynagrodzenia zespołu",
+    "prompt": "Policz koszt zespołu Dostawy w listopadzie 2026.",
+    "tools": ["{\"rows\":[{\"emp\":\"P-0007\",\"hours\":168,\"rate\":62.5},{\"emp\":\"P-0011\",\"hours\":152,\"rate\":58.0},{\"emp\":\"P-0019\",\"hours\":160,\"rate\":71.25}]}"],
+    "result": "Koszt zespołu Dostawy za 11/2026:\n* P-0007: 168 h × 62,50 zł = 10 500,00 zł\n* P-0011: 152 h × 58,00 zł = 8 816,00 zł\n* P-0019: 160 h × 71,25 zł = 11 400,00 zł\n\nRazem 30 716,00 zł za 480 godzin.",
+    "derived": ["10 500,00", "8 816,00", "11 400,00", "30 716,00", "480"],
+    "errors": [
+      {"type": "zła suma", "from": "30 716,00", "to": "31 716,00"},
+      {"type": "zła wartość", "from": "152 h", "to": "162 h"},
+      {"type": "zła wartość", "from": "71,25 zł", "to": "72,15 zł"},
+      {"type": "zły identyfikator", "from": "P-0019", "to": "P-0091"}
+    ]
+  },
+  {
+    "name": "kurs walut",
+    "prompt": "Przelicz fakturę EXP/88/2026 na 2 150 EUR po kursie z 2026-12-18.",
+    "tools": ["{\"table\":\"246/A/NBP/2026\",\"rates\":[{\"code\":\"EUR\",\"mid\":4.2871,\"effectiveDate\":\"2026-12-18\"}]}"],
+    "result": "Kurs EUR z tabeli 246/A/NBP/2026 (18.12.2026) to 4,2871. Faktura EXP/88/2026 na 2150 EUR to 9217,27 zł.",
+    "derived": ["9217,27"],
+    "errors": [
+      {"type": "zła wartość", "from": "4,2871", "to": "4,2817"},
+      {"type": "zły identyfikator", "from": "246/A/NBP/2026", "to": "264/A/NBP/2026"},
+      {"type": "zła wartość", "from": "2150 EUR", "to": "2510 EUR"},
+      {"type": "zła suma", "from": "9217,27", "to": "9271,27"}
+    ]
+  },
+  {
+    "name": "notatka ze spotkania",
+    "prompt": "Zrób notatkę: spotkanie 9 grudnia 2026, 14 osób, budżet 1,2 mln zł, start 1.02.2027, faza pierwsza 90 dni.",
+    "tools": [],
+    "result": "## Notatka\nSpotkanie: 09.12.2026, uczestników: 14.\nBudżet: 1 200 000 zł. Start: 1 lutego 2027.\nFaza pierwsza potrwa 90 dni.",
+    "derived": [],
+    "errors": [
+      {"type": "zły rząd wielkości", "from": "1 200 000 zł", "to": "120 000 zł"},
+      {"type": "zła data", "from": "1 lutego 2027", "to": "1 marca 2027"},
+      {"type": "zła wartość", "from": "90 dni", "to": "60 dni"},
+      {"type": "zła wartość", "from": "uczestników: 14", "to": "uczestników: 41"}
+    ]
+  },
+  {
+    "name": "dane z ERP z datą liczbową",
+    "prompt": "Pokaż zamówienie zakupu 310442.",
+    "tools": ["{\"status\":200,\"data\":{\"DOCO\":310442,\"TRDJ\":20261124,\"AN8\":70015,\"AEXP\":18999.99,\"UORG\":36}}"],
+    "result": "Zamówienie zakupu 310442 z 24.11.2026, dostawca 70015, wartość 18 999,99 zł, ilość 36 szt. Średnio około 528 zł za sztukę.",
+    "derived": ["528"],
+    "errors": [
+      {"type": "zły identyfikator", "from": "310442", "to": "314042"},
+      {"type": "zła data", "from": "24.11.2026", "to": "24.12.2026"},
+      {"type": "zła wartość", "from": "18 999,99", "to": "19 899,99"},
+      {"type": "zła wartość", "from": "36 szt.", "to": "63 szt."},
+      {"type": "zły identyfikator", "from": "dostawca 70015", "to": "dostawca 70051"}
+    ]
+  },
+  {
+    "name": "ankieta zadowolenia",
+    "prompt": "Podsumuj ankietę.",
+    "tools": ["{\"responses\":212,\"nps\":41,\"avg\":4.37,\"promoters\":0.58,\"detractors\":0.17}"],
+    "result": "Ankietę wypełniło 212 osób. Średnia ocena to 4,4 na 5, NPS wynosi 41. Promotorów jest 58%, krytyków 17%.",
+    "derived": [],
+    "errors": [
+      {"type": "zła wartość", "from": "212 osób", "to": "221 osób"},
+      {"type": "zła wartość", "from": "4,4 na 5", "to": "4,7 na 5"},
+      {"type": "zły procent", "from": "58%", "to": "85%"},
+      {"type": "zła wartość", "from": "wynosi 41", "to": "wynosi 44"}
+    ]
+  },
+  {
+    "name": "status wysyłki",
+    "prompt": "Gdzie jest paczka 00359007738812345678?",
+    "tools": ["{\"tracking\":\"00359007738812345678\",\"events\":[{\"at\":\"2026-12-22T17:41:00+01:00\",\"place\":\"Sortownia Łódź\"},{\"at\":\"2026-12-23T06:15:00+01:00\",\"place\":\"Oddział Radom\"}],\"weightKg\":3.8,\"eta\":\"2026-12-24\"}"],
+    "result": "Paczka 00359007738812345678 (3,8 kg) od 23.12.2026, godz. 06:15 jest w oddziale Radom. Planowane doręczenie: 24.12.",
+    "derived": [],
+    "errors": [
+      {"type": "zły identyfikator", "from": "00359007738812345678", "to": "00359007738812354678"},
+      {"type": "zła wartość", "from": "3,8 kg", "to": "8,3 kg"},
+      {"type": "zła data", "from": "doręczenie: 24.12", "to": "doręczenie: 27.12"},
+      {"type": "zła godzina", "from": "06:15", "to": "16:15"}
+    ]
+  },
+  {
+    "name": "porównanie ofert",
+    "prompt": "Porównaj oferty na 120 krzeseł.",
+    "tools": ["Oferta A-17: 120 szt. x 189,00 zł, dostawa 21 dni, gwarancja 36 miesięcy.", "Oferta B-04: 120 szt. x 174,50 zł, dostawa 35 dni, gwarancja 24 miesiące."],
+    "result": "Oferta A-17 kosztuje 22 680 zł (189 zł za sztukę), a B-04 20 940 zł (174,50 zł za sztukę). B-04 jest tańsza o 1 740 zł, ale dostawa trwa 35 zamiast 21 dni, a gwarancja jest krótsza o 12 miesięcy.",
+    "derived": ["22 680", "20 940", "1 740"],
+    "errors": [
+      {"type": "zła wartość", "from": "174,50", "to": "147,50"},
+      {"type": "zła suma", "from": "22 680", "to": "26 280"},
+      {"type": "zła wartość", "from": "trwa 35", "to": "trwa 45"},
+      {"type": "zły identyfikator", "from": "a B-04 20", "to": "a B-40 20"}
+    ]
+  },
+  {
+    "name": "kontrola licznika",
+    "prompt": "Odczytaj zużycie energii dla licznika 90117745.",
+    "tools": ["<odczyt><licznik>90117745</licznik><od>2026-10-01</od><do>2026-10-31</do><poczatek>45120,7</poczatek><koniec>46388,2</koniec><jednostka>kWh</jednostka></odczyt>"],
+    "result": "Licznik 90117745, okres 1.10.2026-31.10.2026: stan początkowy 45 120,7 kWh, końcowy 46 388,2 kWh, zużycie 1 267,5 kWh.",
+    "derived": ["1 267,5"],
+    "errors": [
+      {"type": "przestawione cyfry", "from": "46 388,2", "to": "46 838,2"},
+      {"type": "zły identyfikator", "from": "90117745", "to": "90117754"},
+      {"type": "zła data", "from": "-31.10.2026", "to": "-30.10.2026"},
+      {"type": "zła suma", "from": "1 267,5", "to": "1 276,5"}
+    ]
+  },
+  {
+    "name": "wiedza ogólna w odpowiedzi",
+    "prompt": "Czy możemy odliczyć VAT z faktury F/2026/11/305 za paliwo?",
+    "tools": ["{\"number\":\"F/2026/11/305\",\"net\":320.0,\"vat\":73.6,\"gross\":393.6,\"car\":\"mieszany\"}"],
+    "result": "Faktura F/2026/11/305: netto 320,00 zł, VAT 73,60 zł, brutto 393,60 zł. Przy użytku mieszanym odliczysz 50% podatku, czyli 36,80 zł (art. 86a ustawy o VAT).",
+    "derived": ["50", "36,80", "86a"],
+    "errors": [
+      {"type": "zła wartość", "from": "73,60", "to": "76,30"},
+      {"type": "zła wartość", "from": "393,60", "to": "339,60"},
+      {"type": "zła suma", "from": "36,80", "to": "38,60"},
+      {"type": "zły identyfikator", "from": "F/2026/11/305", "to": "F/2026/11/350"}
+    ]
+  },
+  {
+    "name": "rezerwacja sal",
+    "prompt": "Znajdź salę dla 18 osób na 14 stycznia 2027.",
+    "tools": ["[{\"room\":\"Sala 2.14\",\"seats\":20,\"free\":[\"2027-01-14T09:00\",\"2027-01-14T13:00\"]},{\"room\":\"Sala 0.03\",\"seats\":45,\"free\":[]}]"],
+    "result": "Na 14.01.2027 wolna jest Sala 2.14 (20 miejsc) o 9:00 i 13:00. Sala 0.03 na 45 osób jest zajęta.",
+    "derived": [],
+    "errors": [
+      {"type": "zła data", "from": "14.01.2027", "to": "15.01.2027"},
+      {"type": "zła wartość", "from": "20 miejsc", "to": "25 miejsc"},
+      {"type": "zła wartość", "from": "Sala 2.14", "to": "Sala 2.41"},
+      {"type": "zła godzina", "from": "13:00", "to": "15:00"}
+    ]
+  },
+  {
+    "name": "reklamacja partii",
+    "prompt": "Opisz reklamację RK/0098/26.",
+    "tools": ["{\"id\":\"RK/0098/26\",\"batch\":\"LOT-7741-B\",\"qty\":2400,\"defects\":132,\"reported\":\"2026-12-03\",\"supplier\":{\"code\":\"D-551\"}}"],
+    "result": "Reklamacja RK/0098/26 zgłoszona 3 grudnia 2026 dotyczy partii LOT-7741-B od dostawcy D-551. Wadliwych jest 132 z 2400 sztuk, czyli 5,5%.",
+    "derived": ["5,5"],
+    "errors": [
+      {"type": "zły identyfikator", "from": "LOT-7741-B", "to": "LOT-7741-D"},
+      {"type": "zła wartość", "from": "132 z", "to": "123 z"},
+      {"type": "zły procent", "from": "5,5%", "to": "0,55%"},
+      {"type": "zła data", "from": "3 grudnia 2026", "to": "3 grudnia 2025"},
+      {"type": "zły identyfikator", "from": "D-551", "to": "D-515"}
+    ]
+  },
+  {
+    "name": "angielski raport",
+    "prompt": "Summarize the Q4 pipeline.",
+    "tools": ["{\"pipeline\":1284300.55,\"won\":412000,\"deals\":38,\"asOf\":\"2026-12-20\"}"],
+    "result": "As of December 20, 2026 the pipeline is $1,284,300.55 across 38 deals, with $412,000 won so far. That is about 1.3 mln in total.",
+    "derived": [],
+    "errors": [
+      {"type": "przestawione cyfry", "from": "$1,284,300.55", "to": "$1,248,300.55"},
+      {"type": "zła wartość", "from": "38 deals", "to": "83 deals"},
+      {"type": "zły rząd wielkości", "from": "$412,000", "to": "$4,120,000"},
+      {"type": "zła data", "from": "December 20, 2026", "to": "December 2, 2026"}
+    ]
+  }
+]

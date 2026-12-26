@@ -2,7 +2,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PROOF_EN, PROOF_PL } from "@/shared/i18n.proof";
-import { StepProof, type StepProofResult } from "../StepProof";
+import type { RunStep, StepProofResult } from "../runsApi";
+import { StepProof, resultProof } from "../StepProof";
 
 const show = (proof: StepProofResult | null) => render(<StepProof proof={proof} />);
 
@@ -28,6 +29,13 @@ describe("Wyrok kroku „Wynik z dowodem”", () => {
     show({ failed: true });
     expect(screen.getByText("Nie udało się sprawdzić tego wyniku ze źródłami.")).toBeInTheDocument();
     expect(show(null).container).toBeEmptyDOMElement();
+  });
+
+  it("wynik przebiegu bierze wyrok z kroku, z którego pochodzi", () => {
+    const step = (output: string, proof: StepProofResult | null, voided = false) => ({ output, proof, voided }) as RunStep;
+    const steps = [step("A", { confirmed: 1 }), step("B", { confirmed: 2 }), step("B", { confirmed: 3 }, true), step("", null)];
+    expect(resultProof({ result: "B", steps })).toEqual({ confirmed: 2 });
+    expect(resultProof({ result: "C", steps })).toBeUndefined();
   });
 
   it("teksty mają oba języki i nie obiecują prawdy", () => {

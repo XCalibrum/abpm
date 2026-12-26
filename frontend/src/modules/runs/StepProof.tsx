@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { InfoTip } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
+import type { RunStep, StepProofResult } from "./runsApi";
 
-/** Wyrok kroku „Wynik z dowodem” (`proof` przy kroku przebiegu). Brak = krok bez sprawdzania. */
-export interface StepProofResult {
-  confirmed?: number;
-  unchecked?: number;
-  unproven_count?: number;
-  unproven?: { text: string; reason: string }[];
-  /** `none` bez poprawki, `done` przyjęta, `rejected` nie lepsza, `failed` nieudana */
-  fix?: "none" | "done" | "rejected" | "failed";
-  fix_error?: string;
-  /** sprawdzenie zawiodło, wynik przeszedł bez wyroku */
-  failed?: boolean;
-}
+/** Wyrok kroku, z którego pochodzi wynik całego przebiegu. */
+export const resultProof = (run: { result: string; steps: RunStep[] }) => run.steps.filter((s) => !s.voided && s.output === run.result).at(-1)?.proof;
 
 export function StepProof({ proof }: { proof: StepProofResult | null | undefined }) {
   const t = useT();

@@ -9,7 +9,8 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { StepProof, type StepProofResult } from "./StepProof";
+import type { StepProofResult } from "./runsApi";
+import { StepProof } from "./StepProof";
 
 export interface TimelineEvent {
   seq: number;

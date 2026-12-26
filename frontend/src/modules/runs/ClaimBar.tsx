@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { Hand, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { InSlot } from "@/modules/chat/AgentControl";
 import { Button, ConfirmDialog } from "@/modules/design_system";
 import { PresenceMark } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
@@ -17,7 +19,7 @@ const IDLE_MS = 10 * 60_000;
  * „Biorę to” nad zadaniem: kto je ma i od kiedy, oddanie i przejęcie po potwierdzeniu. Zadanie, które może
  * rozstrzygnąć tylko jedna osoba, niczego tu nie pokazuje.
  */
-export function ClaimBar({ taskId, typing }: { taskId: string; /** ta osoba coś już w zadaniu wpisała: inni zobaczą, że nad nim pracuje */ typing: boolean }) {
+export function ClaimBar({ taskId, typing, slot }: { taskId: string; /** ta osoba coś już w zadaniu wpisała: inni zobaczą, że nad nim pracuje */ typing: boolean; /** nagłówek karty na przycisk przyjęcia */ slot?: HTMLElement | null }) {
   const t = useT();
   const [view, setView] = useState<ClaimView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +63,25 @@ export function ClaimBar({ taskId, typing }: { taskId: string; /** ta osoba coś
   const { claim } = view;
   const offer = view.shared && view.can_decide;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="flex flex-wrap items-center gap-2 text-sm empty:hidden">
       {claim && <span className="text-muted">{claim.mine ? t("claim.mine", { time: formatTime(claim.since) }) : t("claim.other", { name: claim.name, time: formatTime(claim.since) })}</span>}
-      {!claim && offer && <Button onClick={() => act("POST")}>{t("claim.take")}</Button>}
-      {claim?.mine && (
-        <Button variant="ghost" onClick={() => act("DELETE")}>
-          {t("claim.release")}
-        </Button>
-      )}
-      {claim && !claim.mine && view.can_decide && <Button onClick={() => setAsking(true)}>{t("claim.take_over")}</Button>}
+      <InSlot slot={slot}>
+        {!claim && offer && (
+          <Button variant="ghost" aria-label={t("claim.take")} title={t("claim.take")} onClick={() => act("POST")}>
+            <Hand size={16} aria-hidden />
+          </Button>
+        )}
+        {claim?.mine && (
+          <Button variant="ghost" aria-label={t("claim.release")} title={t("claim.release")} onClick={() => act("DELETE")}>
+            <Undo2 size={16} aria-hidden />
+          </Button>
+        )}
+        {claim && !claim.mine && view.can_decide && (
+          <Button variant="ghost" aria-label={t("claim.take_over")} title={t("claim.take_over")} onClick={() => setAsking(true)}>
+            <Hand size={16} aria-hidden />
+          </Button>
+        )}
+      </InSlot>
       <PresenceMark kind="task" id={taskId} announce={typing} />
       {error && (
         <span role="alert" className="text-danger">

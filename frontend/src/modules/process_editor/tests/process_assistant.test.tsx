@@ -125,7 +125,7 @@ describe("Czat w edytorze procesu", () => {
     await user.click(screen.getByRole("button", { name: "Nowa rozmowa" }));
     await waitFor(() => expect(opened()).toEqual([{ agent_id: "a9", fresh: false }, { agent_id: "a9", fresh: true }]));
 
-    await user.click(screen.getByRole("button", { name: "Zmień agenta" }));
+    await user.click(screen.getByRole("button", { name: "Wybierz agenta do pomocy" }));
     await user.click(await screen.findByRole("radio", { name: /Budowniczy/ }));
     expect(await screen.findByRole("complementary", { name: "Asystent: Budowniczy" })).toBeInTheDocument();
     await waitFor(() => expect(opened().at(-1)).toEqual({ agent_id: "a8", fresh: false }));

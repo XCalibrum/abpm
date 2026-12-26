@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { MessageSquarePlus, Undo2, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { MessageSquarePlus, Undo2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AgentControl, AgentPickerDialog, InSlot } from "@/modules/chat/AgentControl";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { Button } from "@/modules/design_system";
-import { ChoiceList } from "@/modules/design_system/ChoiceList";
-import { PickerDialog, type PickerSource } from "@/modules/design_system/PickerField";
 import { LoginOctopus } from "@/modules/shell/LoginOctopus";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -25,10 +24,10 @@ export function changedSteps(before: ProcessSpec, after: ProcessSpec): ReadonlyS
 }
 
 /**
- * Ośmiornica w prawym dolnym rogu edytora: klik otwiera czat z agentem, który potrafi zbudować w XBPM wszystko,
+ * Ikona agenta w nagłówku edytora (`slot`) i ośmiornica w prawym dolnym rogu: klik otwiera czat z agentem, który potrafi zbudować w XBPM wszystko,
  * a jego zmiany szkicu widać od razu na schemacie. Bez takiego agenta (albo prawa do zmiany procesu) jej nie ma.
  */
-export function ProcessAssistant({ process, changed, beforeSend, onActivity, onWorking, onOpen, onUndo }: { process: ProcessDetail; /** agent zmienił szkic od ostatniej wiadomości */ changed: boolean; beforeSend: () => Promise<void>; onActivity: () => void; onWorking: (working: boolean) => void; onOpen: (open: boolean) => void; onUndo: () => void }) {
+export function ProcessAssistant({ slot, process, changed, beforeSend, onActivity, onWorking, onOpen, onUndo }: { slot: HTMLElement | null; process: ProcessDetail; /** agent zmienił szkic od ostatniej wiadomości */ changed: boolean; beforeSend: () => Promise<void>; onActivity: () => void; onWorking: (working: boolean) => void; onOpen: (open: boolean) => void; onUndo: () => void }) {
   const t = useT();
   const [info, setInfo] = useState<Overview | null>(null);
   const [agent, setAgent] = useState<Assistant | null>(null);
@@ -66,7 +65,6 @@ export function ProcessAssistant({ process, changed, beforeSend, onActivity, onW
     // eslint-disable-next-line react-hooks/exhaustive-deps -- raz na proces
   }, [base]);
 
-  const source = useMemo<PickerSource<Assistant>>(() => ({ path: `${base}/agents`, toItem: (a) => ({ id: a.agent_id, label: a.name }) }), [base]);
   const report = (now: boolean) => {
     setWorking(now);
     onWorking(now);
@@ -75,10 +73,24 @@ export function ProcessAssistant({ process, changed, beforeSend, onActivity, onW
 
   return (
     <>
+      <InSlot slot={slot}>
+        <AgentControl
+          agent={agent}
+          label={t("process.chat.open", { name: agent.name })}
+          open={open}
+          disabled={working}
+          canPick={info.total > 1}
+          onToggle={() => {
+            setStarted(true);
+            setOpen(!open);
+          }}
+          onPick={() => setPicking(true)}
+        />
+      </InSlot>
       {!open && (
         <button
           type="button"
-          aria-label={t("process.chat.open", { name: agent.name })}
+          aria-label={t("process.chat.hint")}
           onClick={() => {
             setStarted(true);
             setOpen(true);
@@ -109,11 +121,6 @@ export function ProcessAssistant({ process, changed, beforeSend, onActivity, onW
           onWorking={report}
           actions={(conv, busy) => (
             <>
-              {info.total > 1 && (
-                <Button variant="ghost" disabled={busy} aria-label={t("process.chat.agent")} title={t("process.chat.agent")} onClick={() => setPicking(true)}>
-                  <Users size={16} aria-hidden />
-                </Button>
-              )}
               <Button variant="ghost" disabled={busy || !conv?.messages.length} aria-label={t("process.chat.new")} title={t("process.chat.new")} onClick={() => setRound((n) => n + 1)}>
                 <MessageSquarePlus size={16} aria-hidden />
               </Button>
@@ -134,26 +141,18 @@ export function ProcessAssistant({ process, changed, beforeSend, onActivity, onW
         />
       )}
       {picking && (
-        <PickerDialog
-          open
-          onOpenChange={setPicking}
-          title={t("process.chat.agent")}
-          source={source}
-          render={(rows) => (
-            <ChoiceList
-              label={t("process.chat.agent")}
-              value={agent.agent_id}
-              choices={rows.map((a) => ({ value: a.agent_id, label: a.name }))}
-              onChange={(id) => {
-                const next = rows.find((a) => a.agent_id === id);
-                if (next && next.agent_id !== agent.agent_id) {
-                  setAgent(next);
-                  setRound(0);
-                }
-                setPicking(false);
-              }}
-            />
-          )}
+        <AgentPickerDialog
+          path={`${base}/agents`}
+          value={agent.agent_id}
+          onClose={() => setPicking(false)}
+          onPick={(next) => {
+            if (next.agent_id !== agent.agent_id) {
+              setAgent(next);
+              setRound(0);
+            }
+            setStarted(true);
+            setOpen(true);
+          }}
         />
       )}
     </>

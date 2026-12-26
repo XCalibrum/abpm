@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Check, MessagesSquare, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AgentAvatar } from "@/modules/agents/AgentAvatar";
-import { AssistantPanel } from "@/modules/chat/AssistantPanel";
+import { AgentControl, AgentPickerDialog, InSlot } from "@/modules/chat/AgentControl";
+import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { Button } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
@@ -32,7 +32,8 @@ type Records = Record<string, Record<string, Values>>;
  * człowieka z propozycji agenta wracają do formularza. Przyjmowane są tylko nowsze wersje, więc pisanie nie ginie.
  */
 export function useTaskDraft(task: HumanTask, setValues: (fn: (v: Values) => Values) => void, setEdits: (fn: (e: Record<string, ObjectEdits>) => Record<string, ObjectEdits>) => void) {
-  const enabled = task.kind === "manual" && !!task.assistant;
+  // szkic zapisuje się przy każdym zadaniu manualnym: agenta można wybrać w dowolnej chwili
+  const enabled = task.kind === "manual";
   const [live, setLive] = useState(task);
   useEffect(() => setLive(task), [task]);
   const seen = useRef(task.draft?.rev ?? 0);
@@ -130,22 +131,36 @@ function Proposal({ proposal, busy, onDecide }: { proposal: TaskProposal; busy: 
   );
 }
 
-/** Przycisk asystenta na zadaniu i jego wysuwany czat z propozycjami do akceptacji. */
-export function TaskAssistant({ draft }: { draft: ReturnType<typeof useTaskDraft> }) {
+/** Ikona agenta do pomocy przy zadaniu (w `slot`, czyli w nagłówku karty) i jego czat z propozycjami do akceptacji. */
+export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTaskDraft>; slot?: HTMLElement | null }) {
   const t = useT();
   const task = draft.live;
   const open = useSyncExternalStore(subscribe, () => openTask) === task.id;
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<{ agent: Assistant | null; total: number } | null>(null);
+  const [picked, setPicked] = useState<Assistant | null>(null);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api<{ agent: Assistant | null; total: number }>(`/tasks/${task.id}/assistant`).then(
+      (r) => live && setInfo(r),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [task.id]);
   useEffect(
     () => () => {
       if (openTask === task.id) setOpenTask(null);
     },
     [task.id],
   );
-  const assistant = task.assistant;
-  if (!assistant) return null;
+  const assistant = picked ?? info?.agent ?? task.assistant ?? null;
+  // bez asystenta i bez agentów do wyboru (albo bez prawa ich uruchamiania) nie ma czego pokazać
+  if (!assistant && !info?.total) return null;
   const waiting = (task.proposals ?? []).filter((p) => p.status === "pending");
 
   const decide = async (id: string, accept: boolean) => {
@@ -164,26 +179,50 @@ export function TaskAssistant({ draft }: { draft: ReturnType<typeof useTaskDraft
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          aria-expanded={open}
-          onClick={() => {
+      <InSlot slot={slot}>
+        <AgentControl
+          agent={assistant}
+          label={t("assistant.title", { name: assistant?.name ?? "" })}
+          open={open}
+          canPick={(info?.total ?? 0) > 1}
+          onToggle={() => {
             setStarted(true);
             setOpenTask(open ? null : task.id);
           }}
+          onPick={() => setPicking(true)}
+        />
+      </InSlot>
+      {waiting.length > 0 && (
+        <button
+          type="button"
+          className="rounded bg-warning/15 px-2 py-0.5 text-xs text-warning"
+          onClick={() => {
+            setStarted(true);
+            setOpenTask(task.id);
+          }}
         >
-          <AgentAvatar id={assistant.agent_id} name={assistant.name} color={assistant.color} size={20} />
-          <MessagesSquare size={14} aria-hidden />
-          {t("assistant.title", { name: assistant.name })}
-        </Button>
-        {waiting.length > 0 && <span className="rounded bg-warning/15 px-2 py-0.5 text-xs text-warning">{t("assistant.proposal.waiting", { count: waiting.length })}</span>}
-      </div>
-      {started && (
+          {t("assistant.proposal.waiting", { count: waiting.length })}
+        </button>
+      )}
+      {picking && (
+        <AgentPickerDialog
+          path={`/tasks/${task.id}/assistant/agents`}
+          value={assistant?.agent_id ?? null}
+          onClose={() => setPicking(false)}
+          onPick={(next) => {
+            setPicked(next);
+            setStarted(true);
+            setOpenTask(task.id);
+          }}
+        />
+      )}
+      {started && assistant && (
         <AssistantPanel
-          id={task.id}
+          key={assistant.agent_id}
+          id={`${task.id}-${assistant.agent_id}`}
           subtitle={task.title}
           assistant={assistant}
-          start={() => api<ConversationDetail>(`/tasks/${task.id}/conversation`, { method: "POST", note: "save.conversation" })}
+          start={() => api<ConversationDetail>(`/tasks/${task.id}/conversation`, { method: "POST", body: { agent_id: assistant.agent_id }, note: "save.conversation" })}
           labels={{ task_get: t("assistant.tool.get"), task_propose: t("assistant.tool.propose") }}
           empty={t("assistant.empty")}
           open={open}

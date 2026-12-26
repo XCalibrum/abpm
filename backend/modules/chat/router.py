@@ -92,15 +92,47 @@ async def create_conversation(
     return await service.detail(s, conv)
 
 
+class TaskChatIn(BaseModel):
+    #: None = ostatnio wybrany agent albo asystent z kroku procesu
+    agent_id: str | None = Field(default=None, max_length=36)
+
+
+@router.get("/tasks/{task_id}/assistant")
+async def task_assistant_overview(
+    task_id: str,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Agent wybrany do pomocy przy zadaniu i liczba agentów do wyboru."""
+    p.require(Permission.TASK_WORK)
+    return await task_assistant.overview(s, p, task_id)
+
+
+@router.get("/tasks/{task_id}/assistant/agents")
+async def task_assistant_agents(
+    task_id: str,
+    q: str = Query(default="", max_length=100),
+    ids: str = Query(default="", max_length=8000),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Agenci do okna wyboru przy zadaniu."""
+    p.require(Permission.TASK_WORK)
+    return await task_assistant.agent_page(s, p, task_id, q=q, ids=ids, limit=limit, offset=offset)
+
+
 @router.post("/tasks/{task_id}/conversation")
 async def task_conversation(
     task_id: str,
+    body: TaskChatIn | None = None,
     p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Rozmowa z asystentem zadania manualnego (zakładana przy pierwszym otwarciu)."""
     p.require(Permission.TASK_WORK)
-    conv = await task_assistant.open_conversation(s, p, task_id)
+    conv = await task_assistant.open_conversation(s, p, task_id, body.agent_id if body else None)
     await s.commit()
     return await service.detail(s, conv)
 

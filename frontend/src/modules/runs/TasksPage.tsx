@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ClipboardCheck, Route } from "lucide-react";
+import { ClipboardCheck, ExternalLink, Route } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, EmptyState, FilterBar, Page } from "@/modules/design_system";
@@ -24,16 +24,12 @@ function TaskLink({ task }: { task: HumanTask }) {
   const meta = repairMeta(task);
   const { canOpen } = useAccess();
   const toProcess = task.kind === "repair_process" || (task.kind === "repair" && meta?.kind === "start");
-  if (toProcess) {
-    return meta?.process_id && canOpen(`/processes/${meta.process_id}`) ? (
-      <Link to={`/processes/${meta.process_id}`} className="text-xs link">
-        {t("task.open_process")}
-      </Link>
-    ) : null;
-  }
+  const to = toProcess ? (meta?.process_id && canOpen(`/processes/${meta.process_id}`) ? `/processes/${meta.process_id}` : null) : `/runs/${task.run_id}`;
+  if (!to) return null;
+  const label = t(toProcess ? "task.open_process" : "task.open_run");
   return (
-    <Link to={`/runs/${task.run_id}`} className="text-xs link">
-      {t("task.open_run")}
+    <Link to={to} aria-label={label} title={label} className="inline-flex items-center rounded-md px-2 py-1.5 text-muted hover:bg-raised hover:text-fg">
+      <ExternalLink size={16} aria-hidden />
     </Link>
   );
 }
@@ -85,6 +81,8 @@ export function TasksPage() {
   /** zadania, w których coś wpisano: zamknięte przez kogoś innego zostają na ekranie */
   const typed = useRef(new Set<string>());
   const held = useRef<HumanTask | null>(null);
+  /** miejsce w nagłówku karty na ikony zadania */
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
 
   const select = useCallback(
     (id: string) =>
@@ -171,11 +169,19 @@ export function TasksPage() {
         {items && !current && <RunWaiting runId={followRun} others={others} onExit={() => follow(null)} />}
         {current && (
           <div key={current.id} className="animate-fade-in motion-reduce:animate-none">
-            <Card title={current.title} actions={<TaskLink task={current} />}>
+            <Card
+              title={current.title}
+              actions={
+                <>
+                  <span ref={setSlot} className="contents" />
+                  <TaskLink task={current} />
+                </>
+              }
+            >
               <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
               {goneNotice}
               <div onInputCapture={mark}>
-                <TaskForm task={current} onDone={answered} kept={kept} />
+                <TaskForm task={current} onDone={answered} kept={kept} slot={slot} />
               </div>
             </Card>
           </div>
@@ -203,9 +209,10 @@ export function TasksPage() {
           title={current.title}
           actions={
             <>
+              <span ref={setSlot} className="contents" />
               {current.run_id && (
                 <Button variant="ghost" aria-label={t("tasks.follow.start")} title={t("tasks.follow.start")} onClick={() => follow(current.run_id)}>
-                  <Route size={14} aria-hidden />
+                  <Route size={16} aria-hidden />
                 </Button>
               )}
               <TaskLink task={current} />
@@ -237,6 +244,7 @@ export function TasksPage() {
                 loadGroups();
               }}
               kept={kept}
+              slot={slot}
             />
           </div>
         </Card>

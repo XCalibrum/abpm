@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.52.0 — 2026-12-26
+- W nagłówku edytora ikona agenta, który zmienia proces rozmową, z wyborem agenta (ten sam układ co przy zadaniu).
+
 ## 0.51.0 — 2026-12-26
 - Raport „Przewidywalne decyzje” (`/processes/:id/autonomy`, wejście z nagłówka edytora): zgodność przewidywań z decyzjami na bieżąco i wstecz, znacznik „Zawsze człowiek” przy kroku.
 - Przełącznik „Wysyłaj od razu, bez poczekalni” w kroku „Wywołaj usługę” i, w widoku zaawansowanym, w kroku agenta (`skip_hold`).

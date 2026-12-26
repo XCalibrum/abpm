@@ -1,5 +1,9 @@
 # CHANGELOG A35 external_api
 
+## 0.3.0 — 2026-12-26
+- `POST` i `DELETE /api/ext/v1/tasks/{id}/claim` („Biorę to”, „Oddaj”, przejęcie z `take_from`), zakres `tasks.decide`, funkcja „zadania w aplikacji”, audyt `ext.task_claim` i `ext.task_release`.
+- Lista, szczegóły i nowe zadania ze strumienia mają pole `claim` (`user_id`, `name`, `since`, `mine` albo `null`). Trasa jest też w moście. Tylko dodane pola i adresy.
+
 ## 0.2.3 — 2026-12-26
 - Start z wiadomością z poczty oznacza dane jako obce, start bez niej jako zaufane (etykiety pochodzenia, A46).
 - Bliźniak (A43): wysyłka powiadomienia push w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.

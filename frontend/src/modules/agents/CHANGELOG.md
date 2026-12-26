@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.27.0 — 2026-12-26
+- Strona agenta, skilla i wiedzy: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie po cudzej zmianie. Niezapisany tekst zostaje.
+
 ## 0.24.0 — 2026-12-26
 - Lista agentów stronicowana na serwerze, filtry: model, wysiłek, skill (okno z szukaniem), sub-agenci. Dodatkowe kolumny tabeli.
 ## 0.26.0 — 2026-12-26

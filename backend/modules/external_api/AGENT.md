@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md)
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** nowy (`todo/plugin-PLAN.md`, Etap 0).
+**wersja kontraktu:** 0.3.0 · **Źródło:** nowy (`todo/plugin-PLAN.md`, Etap 0).
 
 ## (a) Cel
 Aplikacje poza XBPM (ośmiornica na pulpicie, dodatki poczty, komponent Salesforce) uruchamiają procesy w imieniu
@@ -39,6 +39,9 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    `POST /v1/files` (`files.write`) zapisuje plik (A25, autor = osoba), `StartIn.files` dołącza własne pliki do przebiegu
    (`Engine.start(files=)`, stan `files`), a silnik kopiuje je do `attachments/` katalogu roboczego agenta i dopisuje
    do promptu ścieżki (agent bez „Odczyt plików” dostaje tylko informację).
+   `POST /v1/tasks/{id}/claim` (opcjonalnie `take_from`) i `DELETE` (`tasks.decide`, ta sama funkcja): przyjęcie jak w UI
+   (`human.claims`), ponowne przyjęcie przedłuża, odpowiedź zwraca `{id, claim}`. Pole `claim` jest w liście, szczegółach
+   i nowych zadaniach strumienia. Sama zmiana przyjęcia nie wysyła zdarzenia `tasks`, aplikacja widzi ją przy odpytaniu.
 5b. Pulpit, rozmowy z agentami (`agent_chat.py`, zakres `agents.chat`, `features.agents`): działa, gdy administrator
    włączył `external_api.desktop.agents`, agent ma „Dostępny w aplikacji desktop” (`spec.desktop`, dziedziczone jak
    inne pola), a osoba widzi go w XBPM (`agents.get_for`) i ma `agent.run`. Inaczej 404 (brak prawa 403).

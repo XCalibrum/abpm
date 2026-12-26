@@ -54,5 +54,5 @@ async def guarded[M](
     if base != before and revision(content(row)) != before:
         raise Conflict(
             f"{kind}.stale",
-            f"{subject} od czasu, gdy go wczytano. Wczytaj nową wersję albo zapisz mimo to.",
+            f"{subject} od ostatniego wczytania. Wczytaj nową wersję albo zapisz mimo to.",
         )

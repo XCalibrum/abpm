@@ -5,8 +5,10 @@ from modules.triggers.models import OAuthKey, ScheduleState, TriggerEvent, Trigg
 from modules.triggers.oauth import AuthRejected
 from modules.triggers.oauth_server import sign_jwt, verify_jwt
 from modules.triggers.service import (
+    ADDON,
     KINDS,
     Triggers,
+    addon_services,
     check_credentials,
     create,
     credential_ids,
@@ -17,6 +19,7 @@ from modules.triggers.service import (
     list_events,
     list_services,
     queue_replay,
+    save_addon,
     set_enabled,
     set_external,
     set_sample,
@@ -25,6 +28,7 @@ from modules.triggers.service import (
 )
 
 __all__ = [
+    "ADDON",
     "KINDS",
     "AuthRejected",
     "OAuthKey",
@@ -32,6 +36,7 @@ __all__ = [
     "TriggerEvent",
     "TriggerService",
     "Triggers",
+    "addon_services",
     "check_credentials",
     "create",
     "credential_ids",
@@ -42,6 +47,7 @@ __all__ = [
     "list_events",
     "list_services",
     "queue_replay",
+    "save_addon",
     "set_enabled",
     "set_external",
     "set_sample",

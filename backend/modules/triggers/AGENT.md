@@ -73,6 +73,10 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     logowaniu rozmowę czyta tylko jej autor. Zabezpieczenie danych to zwykły proces: `object_read` z filtrami z pól
     formularza, bramka `gate` na `data:<krok>.liczba`, a przy braku pewności krok `manual`.
 
+15. **Zdarzenia z dodatku** (`kind = addon`, `config = {addon, source, label, path}`): `Triggers.addon_stream` (podłącza A42 na
+    węźle „primary”) daje strumień ładunków, `_consume_addon` zapisuje je jak wiadomości z kolejki. Rodzaju nie ma w `KINDS`,
+    bo usługę zakłada tylko dodatek, a `update_service` zostawia jej `config` bez zmian.
+
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).
 - Limit 300 zdarzeń/min na odbiornik liczony w pamięci węzła; rozmiar ładunku do 256 KB.

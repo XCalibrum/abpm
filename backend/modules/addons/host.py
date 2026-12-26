@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.deps import db_session
-from modules import agents, mcp_gateway
+from modules import agents, mcp_gateway, triggers
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 
@@ -146,6 +146,56 @@ class Host:
     ) -> str:
         body = agents.SkillIn(name=name, instructions=instructions, mcp_servers=[server_id])
         return str((await agents.create_skill(s, actor, body)).id)
+
+    # -------------------------------------------------------- usługi wyzwalające
+    # Zdarzenia daje ``router.trigger_stream(source)`` dodatku: generator, który oddaje ``None``, gdy źródło jest
+    # gotowe, potem ładunki (dict). Działa na węźle prowadzącym pracę w tle, dziennik i start procesów robi XBPM.
+
+    async def triggers(self, s: AsyncSession) -> list[dict[str, Any]]:
+        """Usługi wyzwalające założone przez ten dodatek (źródło w ``config.source``)."""
+        return [triggers.to_dict(v) for v in await triggers.addon_services(s, self.addon_id)]
+
+    async def save_trigger(
+        self,
+        s: AsyncSession,
+        actor: Principal,
+        *,
+        trigger_id: str | None,
+        name: str,
+        event_name: str,
+        source: dict[str, Any],
+        label: str = "",
+        path: str = "",
+        sample: dict[str, Any] | None = None,
+    ) -> str:
+        """Tworzy albo zmienia usługę. ``path`` to strona źródła w dodatku (względem ``/addons/<id>``), ``sample``
+        to przykładowy ładunek, z którego projektuje się start procesu."""
+        svc = await triggers.save_addon(
+            s,
+            actor,
+            self.addon_id,
+            service_id=trigger_id,
+            name=name,
+            event_name=event_name,
+            source=source,
+            label=label,
+            path=path,
+            sample=sample,
+        )
+        return str(svc.id)
+
+    async def _own_trigger(self, s: AsyncSession, trigger_id: str) -> None:
+        if trigger_id not in {v.id for v in await triggers.addon_services(s, self.addon_id)}:
+            raise NotFound("usługa wyzwalająca", trigger_id)
+
+    async def set_trigger_enabled(self, s: AsyncSession, trigger_id: str, enabled: bool) -> None:
+        await self._own_trigger(s, trigger_id)
+        await triggers.set_enabled(s, trigger_id, enabled)
+
+    async def delete_trigger(self, s: AsyncSession, trigger_id: str) -> None:
+        """Usuwa usługę razem z jej dziennikiem zdarzeń."""
+        await self._own_trigger(s, trigger_id)
+        await triggers.delete_service(s, trigger_id)
 
 
 __all__ = ["API_VERSION", "Host"]

@@ -424,10 +424,10 @@ async def send_test_event(
     rozbicie paczki, zapis, idempotencja, start procesów), a uwierzytelnianie i podpis zastępuje uprawnienie do usług
     wyzwalających."""
     svc = await service.get(s, service_id)
-    if svc.kind not in service.TOKEN_KINDS:
+    if svc.kind not in (*service.TOKEN_KINDS, service.ADDON):
         raise DomainError(
             "triggers.kind",
-            "Testowe zdarzenie mają tylko webhook i odbiornik SOAP.",
+            "Testowe zdarzenie mają tylko webhook, odbiornik SOAP i usługa z dodatku.",
             status_code=422,
         )
     if len(json.dumps(body.payload, ensure_ascii=False).encode()) > service.MAX_PAYLOAD:

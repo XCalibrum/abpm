@@ -20,6 +20,8 @@ export interface Addon {
   menu?: AddonMenu | null;
   web: string;
   layer?: boolean;
+  /** dodatek daje zdarzenia: nazwa źródła na ekranie nowej usługi wyzwalającej (np. „Urządzenie”) */
+  triggers?: Texts | null;
 }
 
 export interface AvailableAddon {

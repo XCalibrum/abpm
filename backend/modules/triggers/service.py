@@ -17,7 +17,7 @@ import logging
 import secrets
 import ssl
 import weakref
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from datetime import timedelta
 from typing import Any, cast
 
@@ -49,7 +49,10 @@ KINDS = ("webhook", "soap", "kafka", "rabbitmq", "schedule", "form")
 #: rodzaje przyjmujące żądania HTTP na adres z tokenem
 TOKEN_KINDS = ("webhook", "soap", "form")
 #: rodzaje ze stałym połączeniem (konsument tylko na węźle prowadzącym pracę w tle)
-LISTENERS = ("kafka", "rabbitmq")
+LISTENERS = ("kafka", "rabbitmq", "addon")
+#: źródłem zdarzeń jest dodatek (np. urządzenie w UDM). Taką usługę zakłada tylko dodatek (``save_addon``), dlatego
+#: nie ma jej w ``KINDS``: ekran usług i narzędzia Budowniczego zmieniają jej nazwę, zdarzenie i stan, nie źródło
+ADDON = "addon"
 MAX_ATTEMPTS = 5
 #: statusy zdarzenia: ``pending`` (czeka na start), ``done``, ``failed``, ``unmatched`` (brak procesu,
 #: który na nie czeka) i ``rejected`` (wiadomość nieprzyjęta, np. zły format)
@@ -425,7 +428,8 @@ async def update_service(
     svc = await get(s, service_id)
     await _check_name(s, name, svc.id)
     event_name = _form_event(name) if svc.kind == "form" else _event_name(event_name)
-    new_cfg = _clean_config(svc.kind, config)
+    # źródło usługi z dodatku zmienia tylko dodatek
+    new_cfg = dict(svc.config) if svc.kind == ADDON else _clean_config(svc.kind, config)
     await _check_credential(s, svc.kind, new_cfg)
     await _check_form_process(s, svc.kind, new_cfg)
     if svc.kind in TOKEN_KINDS:
@@ -437,6 +441,56 @@ async def update_service(
     svc.name, svc.event_name, svc.config = name, event_name, new_cfg
     await set_enabled(s, svc.id, enabled)
     return svc
+
+
+async def save_addon(
+    s: AsyncSession,
+    actor: Principal,
+    addon_id: str,
+    *,
+    service_id: str | None,
+    name: str,
+    event_name: str,
+    source: dict[str, Any],
+    label: str,
+    path: str,
+    sample: dict[str, Any] | None,
+) -> TriggerService:
+    """Usługa, której zdarzenia daje dodatek. ``source`` rozumie tylko dodatek, ``label`` i ``path`` prowadzą
+    z ekranu usług do jego strony. Zmienić można wyłącznie usługę tego samego dodatku."""
+    event_name = _event_name(event_name)
+    config: dict[str, Any] = {"addon": addon_id, "source": source, "label": label, "path": path}
+    if cleaned := clean_sample({"kind": "json", "json": sample} if sample else None):
+        config["sample"] = cleaned
+    if service_id is None:
+        await _check_name(s, name)
+        svc = TriggerService(
+            id=new_id(),
+            name=name,
+            kind=ADDON,
+            event_name=event_name,
+            enabled=True,
+            config=config,
+            owner_id=actor.user_id,
+        )
+        s.add(svc)
+    else:
+        svc = await get(s, service_id)
+        if svc.kind != ADDON or svc.config.get("addon") != addon_id:
+            raise NotFound("usługa wyzwalająca", service_id)
+        await _check_name(s, name, svc.id)
+        if "sample" not in config and svc.config.get("sample"):
+            config["sample"] = svc.config["sample"]
+        svc.name, svc.event_name, svc.config = name, event_name, config
+    await s.flush()
+    return svc
+
+
+async def addon_services(s: AsyncSession, addon_id: str) -> list[TriggerService]:
+    rows = await s.scalars(
+        select(TriggerService).where(TriggerService.kind == ADDON).order_by(TriggerService.name)
+    )
+    return [r for r in rows if r.config.get("addon") == addon_id]
 
 
 SAMPLE_KINDS = ("json", "file", "files")
@@ -1030,6 +1084,9 @@ def _backoff(attempts: int) -> timedelta:
 ConsumerFactory = Callable[[dict[str, Any]], Any]
 
 
+AddonStream = Callable[[str, dict[str, Any]], AsyncGenerator[dict[str, Any] | None, None]]
+
+
 class Triggers:
     """Silnik wyzwalaczy: przetwarzanie zdarzeń, harmonogram i konsumenci Kafki (jeden węzeł „primary”)."""
 
@@ -1053,6 +1110,10 @@ class Triggers:
         self.consumer_factory = consumer_factory or _aiokafka_consumer
         self.rabbit_factory: Callable[[dict[str, Any]], Any] = rabbit_factory or _aio_pika_consumer
         self._consumers: dict[str, tuple[str, asyncio.Task[None]]] = {}
+        #: zdarzenia z dodatku: ``(id dodatku, źródło)`` → strumień (podłącza moduł ``addons`` na węźle „primary”)
+        self.addon_stream: AddonStream | None = None
+        #: wersja zainstalowanego dodatku: jego aktualizacja uruchamia słuchaczy od nowa
+        self.addon_version: Callable[[str], str] = lambda _addon_id: ""
         self._background: set[asyncio.Task[None]] = set()
         #: blokada na zdarzenie: przetwarzanie w tle i ``retry_pending`` nie uruchamiają procesu dwa razy
         self._locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
@@ -1478,6 +1539,8 @@ class Triggers:
         wanted: dict[str, tuple[str, dict[str, Any]]] = {}
         for v in services:
             cfg = {**v.config, "kind": v.kind}
+            if v.kind == ADDON:  # zmiana opisu albo przykładu nie zrywa nasłuchu
+                cfg = {k: cfg[k] for k in ("kind", "addon", "source")}
             try:
                 version = await self._credential_version(cfg)
             except Exception as exc:
@@ -1487,6 +1550,9 @@ class Triggers:
             sig = json.dumps(
                 {
                     "credential_version": version,
+                    "addon_version": self.addon_version(str(cfg["addon"]))
+                    if v.kind == ADDON
+                    else "",
                     **{k: (hash_token(x) if k in SECRET_KEYS else x) for k, x in cfg.items()},
                 },
                 sort_keys=True,
@@ -1505,7 +1571,9 @@ class Triggers:
                 except Exception as exc:
                     await self._credential_failed(sid, exc)
                     continue
-                work = self._consume_rabbit if cfg.get("kind") == "rabbitmq" else self._consume
+                work = {"rabbitmq": self._consume_rabbit, ADDON: self._consume_addon}.get(
+                    str(cfg.get("kind")), self._consume
+                )
                 self._consumers[sid] = (sig, asyncio.create_task(work(sid, cfg)))
 
     async def _credential_failed(self, svc_id: str, exc: Exception) -> None:
@@ -1604,6 +1672,33 @@ class Triggers:
             finally:
                 with contextlib.suppress(Exception):
                     await consumer.stop()
+            delay = await self._wait_retry(svc_id, delay)
+
+    async def _consume_addon(self, svc_id: str, cfg: dict[str, Any]) -> None:
+        """Słuchacz źródła z dodatku. Strumień oddaje ``None``, gdy źródło jest gotowe, potem ładunki zdarzeń.
+        Koniec strumienia to zerwane źródło: łączymy się ponownie z rosnącym odstępem."""
+        delay, failures = self.retry_delay, 0
+        addon_id = str(cfg["addon"])
+        while True:
+            try:
+                if failures < FAIL_LIMIT:
+                    await self._set_state(svc_id, "connecting", None)
+                if self.addon_stream is None:
+                    raise DomainError("triggers.addon", "Dodatki nie są dostępne na tym serwerze.")
+                stream = self.addon_stream(addon_id, dict(cfg["source"]))
+                async with contextlib.aclosing(stream):
+                    async for payload in stream:
+                        if payload is None:
+                            await self._set_state(svc_id, "connected", None)
+                            delay, failures = self.retry_delay, 0
+                            continue
+                        await self.receive(svc_id, payload, None, addon_id.upper()[:16])
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                failures += 1
+                await self._failed(svc_id, exc, failures)
+                log.warning("Źródło z dodatku %s (%s): %s", addon_id, svc_id, exc)
             delay = await self._wait_retry(svc_id, delay)
 
     async def _audit_rejected(self, svc_id: str, msg: Any) -> None:

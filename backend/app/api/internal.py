@@ -18,6 +18,7 @@ from app import run_retention
 from app.core.errors import DomainError
 from app.deps import get_container
 from modules import chat, external_api, library, traces
+from modules.addons.router import connect_triggers
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
 
@@ -41,6 +42,7 @@ async def start_background(app_state: Any) -> None:
     # uruchomienia agentów porzucone przez węzeł, który zginął (silnik procesów robi to w swoim cyklu)
     app_state.runs_recover_ticker = asyncio.create_task(c.runs.recover_loop())
     # wyzwalacze (harmonogram, zdarzenia, Kafka) pracują tylko na węźle prowadzącym pracę w tle
+    connect_triggers(app_state)
     app_state.trigger_ticker = asyncio.create_task(c.triggers.loop())
     # indeks „Dane z XBPM” (osadzenia rekordów) też tylko tu
     app_state.vector_ticker = asyncio.create_task(c.vectors.loop())

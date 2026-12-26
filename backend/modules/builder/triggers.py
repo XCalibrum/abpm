@@ -248,7 +248,8 @@ def trigger_tools(
             description=(
                 "Usługi wyzwalające (webhook, soap, kafka, rabbitmq) z nazwą publikowanego zdarzenia oraz harmonogramy "
                 "(schedule, z cron w config). Procesy czekają na zdarzenie w bloczku startowym. "
-                "Kafka i rabbitmq mają listener.state: connected, connecting, "
+                "Rodzaj addon to zdarzenia z dodatku, np. z urządzenia w UDM (źródło zakłada i zmienia administrator w "
+                "dodatku). Kafka, rabbitmq i addon mają listener.state: connected, connecting, "
                 "stopped albo error (z listener.error)."
             ),
             input_schema={"type": "object", "properties": {}},

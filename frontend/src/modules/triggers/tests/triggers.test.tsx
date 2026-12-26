@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
+import { resetAddons } from "@/modules/addons";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
 const HOOK = { id: "t1", name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {}, last_error: null };
@@ -14,6 +15,27 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers" });
     expect(await screen.findByRole("link", { name: /^Jira/ })).toHaveTextContent("Zdarzenie: nowe_zgloszenie");
     expect(screen.getByRole("link", { name: /^Kafka/ })).toHaveTextContent("Błąd połączenia");
+  });
+
+  it("usługa z dodatku prowadzi do źródła, a nowa usługa podpowiada dodatek", async () => {
+    const DEVICE = { id: "t9", name: "Mysz", kind: "addon", event_name: "klik", enabled: true, last_error: null, listener: { state: "connected", since: null, error: null }, config: { addon: "udm", label: "MX Master", path: "abc", source: {}, sample: { kind: "json", json: { button: "left" } } } };
+    const mocks = {
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [{ id: "udm", name: "UDM", version: "1", description: {}, web: "/x.js", triggers: { pl: "Urządzenie", en: "Device" } }], available: [] } }),
+      "GET /trigger-services/t9": () => ({ json: DEVICE }),
+      "GET /trigger-services": () => ({ json: { items: [DEVICE] } }),
+    };
+    resetAddons();
+    mockApi(mocks);
+    const first = renderApp(<App />, { route: "/config/triggers/t9" });
+    expect(await screen.findByRole("link", { name: "MX Master" })).toHaveAttribute("href", expect.stringContaining("/udm/abc"));
+    first.unmount();
+    const second = renderApp(<App />, { route: "/config/triggers/t9/test" });
+    await waitFor(() => expect((screen.getByRole("textbox", { name: /Treść|JSON/ }) as HTMLTextAreaElement).value).toContain("left"));
+    second.unmount();
+    renderApp(<App />, { route: "/config/triggers/new" });
+    expect(await screen.findByRole("link", { name: "Urządzenie (UDM)" })).toHaveAttribute("href", expect.stringContaining("/udm"));
+    resetAddons();
   });
 
   it("wejście na listę prosi słuchaczy o ponowne połączenie", async () => {

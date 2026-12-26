@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -223,6 +223,23 @@ class Addons:
         loaded = Loaded(manifest, router, host, stamp)
         self._loaded[addon_id] = loaded
         return loaded
+
+    # -------------------------------------------------------- zdarzenia dla usług wyzwalających
+
+    def version(self, addon_id: str) -> str:
+        """Znacznik zainstalowanej wersji (pusty, gdy dodatku nie ma)."""
+        try:
+            return str((self.folder(addon_id) / "addon.json").stat().st_mtime_ns)
+        except (OSError, NotFound):
+            return ""
+
+    def trigger_stream(
+        self, addon_id: str, source: dict[str, Any]
+    ) -> AsyncGenerator[dict[str, Any] | None, None]:
+        stream = getattr(self.load(addon_id).router, "trigger_stream", None)
+        if stream is None:
+            raise _bad("Dodatek nie obsługuje już zdarzeń.")
+        return stream(source)  # type: ignore[no-any-return]
 
     # -------------------------------------------------------- instalacja
 

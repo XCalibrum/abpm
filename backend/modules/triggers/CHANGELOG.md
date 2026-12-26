@@ -1,5 +1,9 @@
 # CHANGELOG — A19 triggers
 
+## 0.26.0 — 2026-12-26
+- Rodzaj `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Usługę zakłada tylko dodatek (`save_addon`), a ekran usług i Budowniczy zmieniają nazwę, zdarzenie i stan, nie źródło. Słuchacz, dziennik, ponawianie i testowe zdarzenie jak w innych rodzajach.
+- Ekran testowego zdarzenia wypełnia treść przykładem usługi.
+
 ## 0.25.0 — 2026-12-26
 - Formularz za logowaniem startuje proces z danymi zaufanymi, publiczny z obcymi (etykiety pochodzenia, A46).
 

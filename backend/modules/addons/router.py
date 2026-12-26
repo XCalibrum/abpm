@@ -25,16 +25,22 @@ router = APIRouter(prefix="/addons", tags=["addons"])
 admin = require(Permission.SERVER_EXECUTE)
 
 
-def _addons(app: Any) -> Addons:
-    state = app.state
+def addons_of(state: Any) -> Addons:
     if getattr(state, "addons", None) is None:
         state.addons = Addons(Path(state.container.settings.data_dir), lambda: state.container)
     return state.addons  # type: ignore[no-any-return]
 
 
+def connect_triggers(state: Any) -> None:
+    """Węzeł prowadzący pracę w tle: usługi wyzwalające czytają zdarzenia z dodatków."""
+    addons = addons_of(state)
+    state.container.triggers.addon_stream = addons.trigger_stream
+    state.container.triggers.addon_version = addons.version
+
+
 def get_addons(request: Request) -> Addons:
     get_container(request)
-    return _addons(request.app)
+    return addons_of(request.app.state)
 
 
 def _public(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -47,6 +53,8 @@ def _public(manifest: dict[str, Any]) -> dict[str, Any]:
         "menu": manifest.get("menu"),
         #: interfejs ma ``Layer``: ładowany od razu, widoczny na każdym ekranie
         "layer": bool(manifest.get("layer")),
+        #: nazwa źródła zdarzeń na ekranie nowej usługi wyzwalającej, np. ``{"pl": "Urządzenie"}``
+        "triggers": manifest.get("triggers"),
         "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}",
     }
 
@@ -157,7 +165,7 @@ def dispatch(main: FastAPI) -> ASGIApp:
         path = str(scope["path"]).removeprefix(str(scope.get("root_path", "")))
         addon_id = path.lstrip("/").split("/", 1)[0]
         try:
-            loaded = _addons(main).load(addon_id)
+            loaded = addons_of(main.state).load(addon_id)
         except DomainError as exc:
             body = {"error": {"code": exc.code, "message": exc.message, "issues": []}}
             await JSONResponse(body, status_code=exc.status_code)(scope, receive, send)

@@ -8,7 +8,7 @@ import { humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
 import type { RecordLayout } from "./layout";
-import { saveLayouts, useLayoutOwner } from "./layouts";
+import { saveLayouts, useLayoutOwner, useLiveLayouts } from "./layouts";
 import type { ObjectField } from "./ObjectsPage";
 
 const ICON_BTN = "grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text disabled:opacity-30";
@@ -19,6 +19,7 @@ export function RecordLayoutsCard({ objectId }: { objectId: string }) {
   const t = useT();
   const { object, error, setError, load } = useLayoutOwner(objectId);
   const [deleting, setDeleting] = useState<RecordLayout | null>(null);
+  useLiveLayouts(objectId, load);
   const fields = object?.fields ?? NONE;
   const { valueText } = useFilterValues(fields);
   const layouts = object?.layouts ?? [];
@@ -28,7 +29,8 @@ export function RecordLayoutsCard({ objectId }: { objectId: string }) {
 
   const store = async (next: RecordLayout[]) => {
     try {
-      await saveLayouts(objectId, next);
+      await saveLayouts(objectId, next, object?.layouts_revision ? `?base=${object.layouts_revision}` : "");
+      setError(null);
     } catch (e) {
       setError(humanMessage(e));
     }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { t } from "@/shared/i18n";
-import { useElementLive } from "@/shared/live";
 import type { ProcessDetail, ProcessSpec } from "./processApi";
 
 /** Komunikaty błędu zapisu: ogólny + uwagi pól (422). */
@@ -12,39 +12,45 @@ export const saveMessages = (e: unknown) => (e instanceof ApiError && e.issues.l
 export type SpecChange = ProcessSpec | ((spec: ProcessSpec) => ProcessSpec | null);
 
 /**
- * Proces + zapis całej definicji (`PUT`). Zapisy idą po kolei, a serwer odrzuca zapis z nieaktualnej wersji
- * szkicu (`conflict`): wtedy można wczytać cudzą wersję (`load`) albo zapisać mimo to (`overwrite`). Zmiana u kogoś
- * innego pojawia się od razu, chyba że `dirty()` mówi, że na ekranie są niezapisane dane (`stale`).
+ * Proces + zapis całej definicji (`PUT`). Konflikt zapisu i cudze zmiany obsługuje `useVersioned`: po konflikcie można
+ * wczytać cudzą wersję (`load`) albo zapisać mimo to (`overwrite`, przepis nakłada się na najnowszy szkic).
  */
 export function useProcess(processId: string, { dirty }: { dirty?: () => boolean } = {}) {
   const [process, setProcess] = useState<ProcessDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
-  const [conflict, setConflict] = useState(false);
-  const [stale, setStale] = useState(false);
-  /** rośnie, gdy ekran wczytał cudzą wersję: formularze z własnym stanem zakładają się od nowa */
-  const [epoch, setEpoch] = useState(0);
-  const queue = useRef<Promise<ProcessDetail | null>>(Promise.resolve(null));
   const latest = useRef<ProcessSpec | null>(null);
-  /** wersja szkicu, na której stoją zmiany na ekranie */
-  const base = useRef<string | undefined>(undefined);
   const current = useRef<ProcessDetail | null>(null);
   const rejected = useRef<SpecChange | null>(null);
-  const writing = useRef(0);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
 
   const put = useCallback((next: ProcessDetail | null) => {
     current.current = next;
     setProcess(next);
   }, []);
-  const adopt = useCallback(
+  const show = useCallback(
     (fresh: ProcessDetail) => {
-      base.current = fresh.revision;
       latest.current = fresh.spec;
       put(fresh);
     },
     [put],
+  );
+  const version = useVersioned<ProcessDetail>({
+    kind: "process",
+    id: processId,
+    load: () => api<ProcessDetail>(`/processes/${processId}`),
+    adopt: show,
+    dirty: () => dirty?.() ?? false,
+    // ta sama definicja, inne metadane (publikacja, widoczność)
+    same: (fresh) => put({ ...fresh, spec: current.current?.spec ?? fresh.spec }),
+    onError: (message) => setSaveErrors([message]),
+  });
+  const { seen, write, rebase, reload } = version;
+  const adopt = useCallback(
+    (fresh: ProcessDetail) => {
+      seen(fresh);
+      show(fresh);
+    },
+    [seen, show],
   );
 
   useEffect(() => {
@@ -53,105 +59,51 @@ export function useProcess(processId: string, { dirty }: { dirty?: () => boolean
 
   /** Zapis w tle (edytor); zwraca zapisany proces albo `null` przy błędzie. */
   const save = useCallback(
-    (change: SpecChange): Promise<ProcessDetail | null> => {
+    async (change: SpecChange): Promise<ProcessDetail | null> => {
       const before = current.current;
       const spec = typeof change === "function" ? (before ? change(before.spec) : null) : change;
       if (!spec) {
         setSaveErrors([t("process.sync.gone")]);
-        return Promise.resolve(null);
+        return null;
       }
       latest.current = spec;
       if (before) put({ ...before, spec, name: spec.name });
-      writing.current += 1;
-      queue.current = queue.current.then(async () => {
-        try {
-          const version = base.current;
-          const saved = await api<ProcessDetail>(`/processes/${processId}${version ? `?base=${version}` : ""}`, { method: "PUT", body: spec });
-          base.current = saved.revision;
-          // późniejsza zmiana czeka w kolejce — nie cofaj jej odpowiedzią na wcześniejszą
-          put(latest.current === spec ? saved : { ...saved, spec: latest.current ?? saved.spec });
-          setSaveErrors([]);
-          setConflict(false);
-          setStale(false);
-          return saved;
-        } catch (e) {
-          if (e instanceof ApiError && e.code === "processes.stale") {
-            rejected.current = change;
-            setConflict(true);
-            setSaveErrors([]);
-          } else setSaveErrors(saveMessages(e));
-          return null;
-        } finally {
-          writing.current -= 1;
-        }
-      });
-      return queue.current;
+      try {
+        const saved = await write((query) => api<ProcessDetail>(`/processes/${processId}${query}`, { method: "PUT", body: spec }));
+        if (!saved) rejected.current = change;
+        // późniejsza zmiana czeka w kolejce — nie cofaj jej odpowiedzią na wcześniejszą
+        else put(latest.current === spec ? saved : { ...saved, spec: latest.current ?? saved.spec });
+        setSaveErrors([]);
+        return saved;
+      } catch (e) {
+        setSaveErrors(saveMessages(e));
+        return null;
+      }
     },
-    [processId, put],
+    [processId, put, write],
   );
-  /** Czeka na zapisy w toku (zanim agent zacznie czytać szkic). */
-  const settle = useCallback(() => queue.current, []);
 
-  const asked = useRef(0);
-  const fetchFresh = useCallback(async () => {
-    const mine = ++asked.current;
-    try {
-      const fresh = await api<ProcessDetail>(`/processes/${processId}`);
-      return mine === asked.current ? fresh : null;
-    } catch (e) {
-      if (mine === asked.current) setSaveErrors([humanMessage(e)]);
-      return null;
-    }
-  }, [processId]);
-
-  /** Wczytuje szkic zmieniony na serwerze (przez agenta). Starsza odpowiedź nie nadpisuje nowszej. */
+  /** Wczytuje szkic zmieniony na serwerze (przez agenta). */
   const refresh = useCallback(async () => {
-    const fresh = await fetchFresh();
-    if (fresh) adopt(fresh);
+    const fresh = await rebase();
+    if (fresh) show(fresh);
     return fresh;
-  }, [fetchFresh, adopt]);
+  }, [rebase, show]);
 
   /** Porzuca zmiany z ekranu i pokazuje cudzą wersję. */
   const load = useCallback(async () => {
-    const fresh = await fetchFresh();
-    if (!fresh) return;
-    adopt(fresh);
+    if (!(await reload())) return;
     rejected.current = null;
-    setConflict(false);
-    setStale(false);
     setSaveErrors([]);
-    setEpoch((n) => n + 1);
-  }, [fetchFresh, adopt]);
+  }, [reload]);
 
   /** Zapisuje mimo cudzej zmiany: przepis nakłada się na najnowszą wersję (reszta zmian innych zostaje). */
   const overwrite = useCallback(async () => {
     const change = rejected.current;
-    const fresh = await fetchFresh();
-    if (!fresh) return null;
-    adopt(fresh);
-    setConflict(false);
-    setStale(false);
+    if (!(await refresh())) return null;
     return change ? save(change) : null;
-  }, [fetchFresh, adopt, save]);
+  }, [refresh, save]);
 
-  useElementLive("process", processId, () => {
-    void (async () => {
-      await queue.current;
-      const fresh = await fetchFresh();
-      if (!fresh || writing.current > 0) return;
-      if (fresh.revision === base.current) {
-        // ta sama definicja, inne metadane (publikacja, widoczność)
-        put({ ...fresh, spec: current.current?.spec ?? fresh.spec });
-      } else if (rejected.current || dirtyRef.current?.()) {
-        setStale(true);
-      } else {
-        adopt(fresh);
-        setStale(false);
-        setEpoch((n) => n + 1);
-      }
-    })();
-  });
-
-  const replace = useCallback((next: ProcessDetail) => adopt(next), [adopt]);
-  return { process, error, saveErrors, save, replace, settle, refresh, conflict, stale, epoch, load, overwrite };
+  const { settle, conflict, stale, epoch } = version;
+  return { process, error, saveErrors, save, replace: adopt, settle, refresh, conflict, stale, epoch, load, overwrite };
 }

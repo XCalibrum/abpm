@@ -3,6 +3,7 @@ import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Column
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -395,18 +396,40 @@ export function PageEditorPage() {
     api<{ items: ObjItem[] }>("/objects?limit=100").then((r) => setObjects(r.items), () => setObjects([]));
   }, []);
   const [audit, setAudit] = useState<PageDetail | null>(null);
+  const touched = useTouched();
+  const show = useCallback((p: PageDetail) => {
+    setAudit(p);
+    setName(p.name);
+    setDescription(p.description);
+    setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
+    // cofanie nie może wrócić do układu sprzed cudzej wersji
+    setPast([]);
+    setFuture([]);
+    setOpenId(null);
+    setIssues([]);
+    setErrors([]);
+    touched.reset();
+  }, [touched]);
+  const sync = useVersioned<PageDetail>({
+    kind: "page",
+    id: editing ? pageId : null,
+    load: () => api<PageDetail>(`/pages/${pageId}?draft=true`),
+    adopt: show,
+    dirty: touched.dirty,
+    same: setAudit,
+    onError: (message) => setErrors([message]),
+  });
+  const { seen } = sync;
   useEffect(() => {
     if (!editing) return;
     api<PageDetail>(`/pages/${pageId}?draft=true`).then(
       (p) => {
-        setAudit(p);
-        setName(p.name);
-        setDescription(p.description);
-        setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
+        seen(p);
+        show(p);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, [editing, pageId]);
+  }, [editing, pageId, seen, show]);
 
   const snapshot = useCallback(() => {
     setPast((p) => [...p.slice(-49), components]);
@@ -479,7 +502,8 @@ export function PageEditorPage() {
     setIssues([]);
     try {
       const body = { name, description, components };
-      const saved = await (editing ? api<PageDetail>(`/pages/${pageId}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body }));
+      const saved = await sync.write((query) => (editing ? api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body })));
+      if (!saved) return;
       if (!editing && folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       navigate(back, { replace: true });
     } catch (e) {
@@ -488,6 +512,9 @@ export function PageEditorPage() {
     } finally {
       setBusy(false);
     }
+  };
+  const overwrite = async () => {
+    if (await sync.rebase()) await submit();
   };
   const remove = async () => {
     try {
@@ -631,6 +658,7 @@ export function PageEditorPage() {
 
   return (
     <>
+      <div {...touched.props}>
       <FormPage
 
         title={editing ? name || "…" : t("pages.new")}
@@ -643,6 +671,7 @@ export function PageEditorPage() {
         extraActions={
           editing ? (
             <>
+              <PresenceMark kind="page" id={pageId} />
               {audit && <VersionActions apiBase={`/pages/${pageId}`} uiBase={`${CONFIG}/${pageId}`} state={audit} onChanged={() => window.location.reload()} />}
               <a href={`/api/pages/${pageId}/export`} download={`${name || "strona"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
                 {t("pages.export")}
@@ -654,6 +683,7 @@ export function PageEditorPage() {
           ) : undefined
         }
       >
+        <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
         {audit && <VersionStatus state={audit} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <InputField label={t("pages.name")} translateRef={editing ? `page:${pageId}:name` : undefined} value={name} onChange={setName} required />
@@ -819,6 +849,7 @@ export function PageEditorPage() {
           </div>
         </div>
       </FormPage>
+      </div>
       {pickAt !== null && (
         <Modal open onOpenChange={(o) => !o && setPickAt(null)} title={t("pages.pick_component")}>
           <ul className="grid gap-2 sm:grid-cols-2">

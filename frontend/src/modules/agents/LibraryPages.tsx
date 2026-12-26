@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
 import { BookOpen, Bot, Boxes, Files, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
 import type { CatalogTool } from "@/modules/services/McpPage";
+import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as ApiPage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { CredentialPicker } from "@/modules/services/CredentialPicker";
@@ -146,22 +147,41 @@ export function SkillFormPage() {
     );
 
   const [audit, setAudit] = useState<AuditInfo | null>(null);
+  const touched = useTouched();
+  const show = useCallback((k: LibrarySkill) => {
+    setDraft({ name: k.name, instructions: k.instructions, tools: k.tools, mcp_servers: k.mcp_servers, mcp_tool_filter: k.mcp_tool_filter ?? {}, knowledge: k.knowledge ?? [], builtin_tools: k.builtin_tools ?? [], builder: k.builder ?? [], abpm_data: k.abpm_data ?? { enabled: false, objects: [] }, output_template: k.output_template });
+    setUsedBy(k.used_by_agents);
+    setAudit(k);
+    setIssues([]);
+    setErrors([]);
+    touched.reset();
+  }, [touched]);
+  const sync = useVersioned<LibrarySkill>({
+    kind: "skill",
+    id: editing ? skillId : null,
+    load: () => api<LibrarySkill>(`/skills/${skillId}`),
+    adopt: show,
+    dirty: touched.dirty,
+    same: setAudit,
+    onError: (message) => setErrors([message]),
+  });
+  const { seen } = sync;
   useEffect(() => {
     if (!editing) return;
     api<LibrarySkill>(`/skills/${skillId}`).then(
       (k) => {
-        setDraft({ name: k.name, instructions: k.instructions, tools: k.tools, mcp_servers: k.mcp_servers, mcp_tool_filter: k.mcp_tool_filter ?? {}, knowledge: k.knowledge ?? [], builtin_tools: k.builtin_tools ?? [], builder: k.builder ?? [], abpm_data: k.abpm_data ?? { enabled: false, objects: [] }, output_template: k.output_template });
-        setUsedBy(k.used_by_agents);
-        setAudit(k);
+        seen(k);
+        show(k);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, [editing, skillId]);
+  }, [editing, skillId, seen, show]);
 
   const submit = async () => {
     setBusy(true);
     try {
-      const saved = await api<{ id: string }>(editing ? `/skills/${skillId}` : "/skills", { method: editing ? "PUT" : "POST", body: draft });
+      const saved = await sync.write((query) => api<{ id: string }>(editing ? `/skills/${skillId}${query}` : "/skills", { method: editing ? "PUT" : "POST", body: draft }));
+      if (!saved) return;
       const folder = params.get("folder");
       if (!editing && folder) await api(`/skills/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       navigate(folder ? `${SKILLS}?folder=${folder}` : SKILLS, { replace: true });
@@ -173,7 +193,12 @@ export function SkillFormPage() {
     }
   };
 
+  const overwrite = async () => {
+    if (await sync.rebase()) await submit();
+  };
+
   return (
+    <div {...touched.props}>
     <FormPage
       title={editing ? draft.name || "…" : t("skill.new")}
       comments={editing && skillId ? { kind: "skill", id: skillId } : undefined}
@@ -284,6 +309,7 @@ export function SkillFormPage() {
       extraActions={
         editing && (
           <>
+            <PresenceMark kind="skill" id={skillId} />
             <ExportLink kind="skill" id={skillId} name={draft.name} />
           <DeleteAction
             label={t("skill.delete")}
@@ -297,6 +323,7 @@ export function SkillFormPage() {
         )
       }
     >
+      <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
       <InputField label={t("skill.name")} translateRef={editing ? `skill:${skillId}:name` : undefined} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} required error={issues.find((i) => i.path === "name")?.message} />
       {editing && <IconField owner={{ kind: "skill", id: skillId }} fallback={<TileIcon icon={Sparkles} />} />}
       <Card title={t("skill.instructions")} icon={ScrollText} initialCollapsed={editing} summary={firstLine(draft.instructions)} invalid={invalidAt("instructions")}>
@@ -306,6 +333,7 @@ export function SkillFormPage() {
         <RichTextField label={t("skill.output")} value={draft.output_template} onChange={(output_template) => setDraft({ ...draft, output_template })} minRows={3} labelHidden />
       </Card>
     </FormPage>
+    </div>
   );
 }
 
@@ -378,20 +406,38 @@ export function KnowledgeFormPage() {
   }, [draft.kind]);
 
   const [audit, setAudit] = useState<AuditInfo | null>(null);
+  const touched = useTouched();
+  const show = useCallback((k: LibraryKnowledge) => {
+    setDraft({ kind: k.kind, title: k.title, value: k.value, credential_id: k.credential_id, config: k.config });
+    setSaved(k);
+    setConfigDirty(false);
+    setUsedBy(k.used_by_agents.filter((a) => a.via !== "skill"));
+    setUsedBySkills(k.used_by_skills ?? []);
+    setAudit(k);
+    setIssues([]);
+    setErrors([]);
+    touched.reset();
+  }, [touched]);
+  const sync = useVersioned<LibraryKnowledge>({
+    kind: "knowledge",
+    id: editing ? itemId : null,
+    load: () => api<LibraryKnowledge>(`/knowledge/${itemId}`),
+    adopt: show,
+    dirty: touched.dirty,
+    same: setAudit,
+    onError: (message) => setErrors([message]),
+  });
+  const { seen } = sync;
   useEffect(() => {
     if (!editing) return;
     api<LibraryKnowledge>(`/knowledge/${itemId}`).then(
       (k) => {
-        setDraft({ kind: k.kind, title: k.title, value: k.value, credential_id: k.credential_id, config: k.config });
-        setSaved(k);
-        setConfigDirty(false);
-        setUsedBy(k.used_by_agents.filter((a) => a.via !== "skill"));
-        setUsedBySkills(k.used_by_skills ?? []);
-        setAudit(k);
+        seen(k);
+        show(k);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, [editing, itemId]);
+  }, [editing, itemId, seen, show]);
 
   const config = draft.config ?? DEFAULT_CONFIG;
   const indexed = INDEXED_KINDS.includes(draft.kind);
@@ -412,7 +458,8 @@ export function KnowledgeFormPage() {
     setBusy(true);
     try {
       const body: KnowledgeInput = { ...draft, config: configDirty ? draft.config : undefined };
-      const result = await api<{ id: string }>(editing ? `/knowledge/${itemId}` : "/knowledge", { method: editing ? "PUT" : "POST", body });
+      const result = await sync.write((query) => api<{ id: string }>(editing ? `/knowledge/${itemId}${query}` : "/knowledge", { method: editing ? "PUT" : "POST", body }));
+      if (!result) return;
       const folder = params.get("folder");
       if (!editing && folder) await api(`/knowledge/${result.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       // źródło systemu (MCP) jest puste, dopóki nie wybierze się treści
@@ -430,7 +477,12 @@ export function KnowledgeFormPage() {
 
   const KindIcon = KIND_ICONS[draft.kind];
 
+  const overwrite = async () => {
+    if (await sync.rebase()) await submit();
+  };
+
   return (
+    <div {...touched.props}>
     <FormPage
       title={editing ? draft.title || "…" : t("knowledge.new")}
       comments={editing && itemId ? { kind: "knowledge", id: itemId } : undefined}
@@ -465,6 +517,7 @@ export function KnowledgeFormPage() {
       extraActions={
         editing && (
           <>
+            <PresenceMark kind="knowledge" id={itemId} />
             <ExportLink kind="knowledge" id={itemId} name={draft.title} />
           <DeleteAction
             label={t("knowledge.delete")}
@@ -478,6 +531,7 @@ export function KnowledgeFormPage() {
         )
       }
     >
+      <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
       {editing ? (
         saved && (
           <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -515,5 +569,6 @@ export function KnowledgeFormPage() {
       {draft.kind === "files" && <FileLimitsFields config={config} onChange={setConfig} />}
       {indexed && <IndexSettingsFields config={config} onChange={setConfig} checks={draft.kind !== "files"} />}
     </FormPage>
+    </div>
   );
 }

@@ -16,7 +16,7 @@ export function useTouched() {
       reset: () => {
         touched.current = false;
       },
-      props: { onPointerDownCapture: mark, onKeyDownCapture: mark, onInputCapture: mark, onDropCapture: mark },
+      props: { onPointerDownCapture: mark, onKeyDownCapture: mark, onInputCapture: mark, onDropCapture: mark, onPasteCapture: mark },
     };
   }, []);
 }

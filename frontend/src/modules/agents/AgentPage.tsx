@@ -6,7 +6,7 @@ import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, In
 import type { McpServerItem } from "@/modules/services/McpPage";
 import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { SubAgentPicker } from "./SubAgentPicker";
-import { PresenceMark } from "@/modules/presence";
+import { PresenceMark, SyncNotice, typingNow, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -29,20 +29,7 @@ function useAgent(agentId: string) {
   const [defaults, setDefaults] = useState<RuntimeDefaults>(NO_DEFAULTS);
   const [error, setError] = useState<string | null>(null);
   const [saveErrors, setSaveErrors] = useState<string[]>([]);
-  // zapisy po kolei: każdy wysyła całą konfigurację, ostatnia zmiana wygrywa
-  const queue = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef<AgentSpec | null>(null);
-
-  useEffect(() => {
-    api<AgentDetail>(`/agents/${agentId}`).then(setAgent, (e: unknown) => setError(humanMessage(e)));
-    api<{ items: { key: string; value: unknown }[] }>("/settings").then(
-      (r) => {
-        const v = (key: string, fallback = "") => String(r.items.find((i) => i.key === key)?.value ?? fallback);
-        setDefaults({ "claude-cli": v("agents.default_model", "sonnet"), "copilot-cli": v("runtime.copilot_default_model"), "cursor-cli": v("runtime.cursor_default_model"), "openai-compatible": v("runtime.openai_default_model") });
-      },
-      () => undefined,
-    );
-  }, [agentId]);
 
   // tylko wybrane skille (biblioteka może być duża): potrzebne do narzędzi i wiedzy wymaganych przez skille
   const skillIds = (agent?.spec.skills ?? []).join(",");
@@ -51,24 +38,79 @@ function useAgent(agentId: string) {
     api<{ items: LibrarySkill[] }>(`/skills?ids=${skillIds}&limit=200`).then((r) => setSkills(r.items), () => setSkills([]));
   }, [skillIds]);
 
+  /** pola zmienione na ekranie, których serwer jeszcze nie przyjął (do „Zapisz mimo to”) */
+  const pending = useRef<Partial<AgentSpec>>({});
+  const current = useRef<AgentDetail | null>(null);
+  current.current = agent;
+  const show = useCallback((fresh: AgentDetail) => {
+    pending.current = {};
+    latest.current = fresh.spec;
+    current.current = fresh;
+    setAgent(fresh);
+    setSaveErrors([]);
+  }, []);
+  const version = useVersioned<AgentDetail>({
+    kind: "agent",
+    id: agentId,
+    load: () => api<AgentDetail>(`/agents/${agentId}`),
+    adopt: show,
+    dirty: () => Object.keys(pending.current).length > 0 || typingNow(),
+    same: (fresh) => setAgent((a) => (a ? { ...fresh, spec: a.spec, name: a.name } : fresh)),
+    onError: (message) => setSaveErrors([message]),
+  });
+  const { seen, write, rebase } = version;
+  /** stan z serwera po wczytaniu albo po zmianie zrobionej z tego ekranu (np. odpięcie od nadrzędnego) */
+  const replace = useCallback(
+    (fresh: AgentDetail) => {
+      seen(fresh);
+      show(fresh);
+    },
+    [seen, show],
+  );
+
+  useEffect(() => {
+    api<AgentDetail>(`/agents/${agentId}`).then(replace, (e: unknown) => setError(humanMessage(e)));
+    api<{ items: { key: string; value: unknown }[] }>("/settings").then(
+      (r) => {
+        const v = (key: string, fallback = "") => String(r.items.find((i) => i.key === key)?.value ?? fallback);
+        setDefaults({ "claude-cli": v("agents.default_model", "sonnet"), "copilot-cli": v("runtime.copilot_default_model"), "cursor-cli": v("runtime.cursor_default_model"), "openai-compatible": v("runtime.openai_default_model") });
+      },
+      () => undefined,
+    );
+  }, [agentId, replace]);
+
   const save = useCallback(
     (spec: AgentSpec) => {
+      const shown = current.current?.spec;
+      for (const key of Object.keys(spec) as (keyof AgentSpec)[]) {
+        if (!shown || JSON.stringify(shown[key]) !== JSON.stringify(spec[key])) pending.current = { ...pending.current, [key]: spec[key] };
+      }
       latest.current = spec;
+      if (current.current) current.current = { ...current.current, spec, name: spec.name };
       setAgent((a) => (a ? { ...a, spec, name: spec.name } : a));
-      queue.current = queue.current.then(async () => {
-        try {
-          const saved = await api<AgentDetail>(`/agents/${agentId}`, { method: "PUT", body: spec });
+      write((query) => api<AgentDetail>(`/agents/${agentId}${query}`, { method: "PUT", body: spec })).then(
+        (saved) => {
+          if (!saved) return;
+          if (latest.current === spec) pending.current = {};
           // późniejsza zmiana czeka w kolejce — nie cofaj jej odpowiedzią na wcześniejszą
           setAgent(latest.current === spec ? saved : { ...saved, spec: latest.current ?? saved.spec });
           setSaveErrors([]);
-        } catch (e) {
-          setSaveErrors(e instanceof ApiError && e.issues.length ? [e.message, ...e.issues.map((i) => i.message)] : [humanMessage(e)]);
-        }
-      });
+        },
+        (e: unknown) => setSaveErrors(e instanceof ApiError && e.issues.length ? [e.message, ...e.issues.map((i) => i.message)] : [humanMessage(e)]),
+      );
     },
-    [agentId],
+    [agentId, write],
   );
-  return { agent, skills, defaults, error, saveErrors, save, replace: setAgent };
+  /** „Zapisz mimo to”: na najnowszą wersję nakładamy tylko to, co zmieniono na tym ekranie */
+  const overwrite = useCallback(async () => {
+    const changes = pending.current;
+    const fresh = await rebase();
+    if (!fresh) return;
+    show(fresh);
+    save({ ...fresh.spec, ...changes });
+  }, [rebase, show, save]);
+  const sync = { conflict: version.conflict, stale: version.stale, load: () => void version.reload(), overwrite: () => void overwrite() };
+  return { agent, skills, defaults, error, saveErrors, save, replace, sync };
 }
 
 function ColorPicker({ value, onChange }: { value: AgentSpec["avatar"]; onChange: (v: AgentSpec["avatar"]) => void }) {
@@ -724,7 +766,7 @@ export function AgentPage() {
   const t = useT();
   const { agentId = "" } = useParams();
   const navigate = useNavigate();
-  const { agent, defaults, error, saveErrors, save, replace } = useAgent(agentId);
+  const { agent, defaults, error, saveErrors, save, replace, sync } = useAgent(agentId);
   // ścieżki katalogów agenta widzi tylko administrator (backend zwraca 403 dla innych)
   const { can } = useCurrentUser();
   const dirs = useAgentDirs(agent?.id, can("user.manage"));
@@ -767,6 +809,7 @@ export function AgentPage() {
     >
       {actionError && <Alert>{actionError}</Alert>}
       {saveErrors.length > 0 && <Alert>{saveErrors.join(" ")}</Alert>}
+      <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={sync.load} onOverwrite={sync.overwrite} />
       <InheritanceCard agent={agent} onChange={replace} />
       <DetailsCard agent={agent} defaults={defaults} save={save} />
       {/* Długie treści pracy agenta dostają każda osobny, pełny wiersz. */}

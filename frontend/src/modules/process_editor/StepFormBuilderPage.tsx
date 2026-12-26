@@ -7,7 +7,7 @@ import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
-import { PresenceMark } from "@/modules/presence";
+import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
@@ -16,9 +16,7 @@ import { NO_ASSIGNEES, removeStep, setAssistant, updateStep, type Assignees, typ
 import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
-import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
-import { useTouched } from "./useTouched";
 
 /** Dokłada sekcje drugiego formularza, bez pól, które krok już ma (ten sam klucz i rodzaj). */
 function appendSections(form: Form, extra: Form): Form {

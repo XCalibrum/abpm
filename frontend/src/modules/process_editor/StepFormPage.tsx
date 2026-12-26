@@ -18,10 +18,8 @@ import { SourceButton, SourceScopeProvider } from "./SourcePicker";
 import { opLabel } from "./sourceExpr";
 import { SubprocessFields, type SubprocessDraft } from "./SubprocessFields";
 import { ToolScopeField } from "./ToolScopeField";
-import { PresenceMark } from "@/modules/presence";
-import { SyncNotice } from "./SyncNotice";
+import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { useProcess } from "./useProcess";
-import { useTouched } from "./useTouched";
 
 const WAIT_PRESETS = [5, 15, 60, 1440];
 

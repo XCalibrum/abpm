@@ -396,14 +396,16 @@ class Edge(_Strict):
     """Przejście. ``rework``: z zadania — droga, gdy wynik odrzucono (człowiek albo agent-recenzent),
     z oczekiwania — ponowienie wcześniejszego kroku. ``error``: z dowolnego kroku poza końcem — dokąd idzie
     proces, gdy ten krok zawiedzie (najwyżej jedna). ``condition`` — tylko
-    z bramki: warunek słowami (rozstrzyga go silnik, A15); pusty = „w pozostałych przypadkach”."""
+    z bramki: warunek słowami (rozstrzyga go silnik, A15); pusty = „w pozostałych przypadkach”. W bramce „wszystkimi
+    naraz” (``fork``) warunek należy do gałęzi: bez ``condition`` i ``when`` gałąź rusza zawsze."""
 
     id: str = Field(pattern=IDENT)
     source: str = Field(pattern=IDENT)
     target: str = Field(pattern=IDENT)
     kind: EdgeKind = "next"
     condition: str = Field(default="", max_length=500)
-    #: tylko z bramki: warunek z danych zamiast słownego; bramka ma albo jedne, albo drugie
+    #: tylko z bramki: warunek z danych zamiast słownego; bramka jedną drogą ma albo jedne, albo drugie,
+    #: a w ``fork`` rodzaj wybiera się osobno dla każdej gałęzi
     when: Rule | None = None
 
 

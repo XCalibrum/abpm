@@ -24,8 +24,66 @@ interface Pulse {
 const TENTACLES = 8;
 const LEVELS = 9;
 
-/** Siatka neuronowa w kształcie ośmiornicy: głowa z oczami i osiem falujących czułków, po połączeniach biegną impulsy. */
-function build() {
+type Point = [number, number];
+
+/** Punkt rysunku 80x124 (jak w `ClipOctopus`) w jednostkach sceny. */
+const unit = ([x, y]: Point): Point => [(x - 40) * 0.0096, (y - 25) * 0.0096 - 0.2];
+const line = (a: Point, b: Point, n: number): Point[] => Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+const arc = (cx: number, cy: number, r: number, from: number, to: number, n: number): Point[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = ((from + ((to - from) * i) / n) * Math.PI) / 180;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  });
+const bezier = (p: [Point, Point, Point, Point], n: number): Point[] =>
+  Array.from({ length: n }, (_, i) => {
+    const t = (i + 1) / n;
+    const w = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+    const at = (axis: 0 | 1) => p.reduce((sum, q, j) => sum + q[axis] * (w[j] ?? 0), 0);
+    return [at(0), at(1)];
+  });
+
+/** Długa macka w spinacz (dwie nitki węzłów) i po dwie krótkie z boków. */
+function buildClip(add: (bx: number, by: number, r: number) => number, link: (a: number, b: number) => void, nearestHead: (i: number) => number) {
+  const path: Point[] = [
+    ...line([22, 40], [22, 98], 10),
+    ...arc(40, 98, 18, 180, 0, 10),
+    ...line([58, 98], [58, 64], 6),
+    ...arc(46, 64, 12, 0, -180, 7),
+    ...line([34, 64], [34, 93], 5),
+    ...arc(40, 93, 6, 180, 0, 4),
+    ...line([46, 93], [46, 74], 4),
+    [46, 74],
+  ];
+  let prev: number[] = [];
+  path.forEach((point, i) => {
+    const before = path[Math.max(0, i - 1)]!;
+    const after = path[Math.min(path.length - 1, i + 1)]!;
+    const len = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
+    const normal: Point = [(before[1] - after[1]) / len, (after[0] - before[0]) / len];
+    const pair = [-3, 3].map((off) => add(...unit([point[0] + normal[0] * off, point[1] + normal[1] * off]), 2.4));
+    link(pair[0]!, pair[1]!);
+    pair.forEach((n, side) => (prev.length ? link(prev[side]!, n) : link(nearestHead(n), n)));
+    if (prev.length) link(prev[i % 2]!, pair[1 - (i % 2)]!);
+    prev = pair;
+  });
+  const arms: [Point, Point, Point, Point][][] = [
+    [[[21, 30], [10, 28], [3, 38], [5, 45]], [[5, 45], [7, 51], [14, 49], [12, 44]]],
+    [[[22, 39], [14, 42], [9, 52], [11, 59]], [[11, 59], [13, 65], [19, 63], [17, 59]]],
+  ];
+  for (const arm of arms) {
+    for (const mirrored of [false, true]) {
+      let last: number | null = null;
+      for (const [x, y] of [arm[0]![0], ...bezier(arm[0]!, 5), ...bezier(arm[1]!, 4)]) {
+        const n = add(...unit([mirrored ? 80 - x : x, y]), 2.2);
+        link(last ?? nearestHead(n), n);
+        last = n;
+      }
+    }
+  }
+}
+
+/** Siatka neuronowa w kształcie ośmiornicy: głowa z oczami i osiem falujących czułków, po połączeniach biegną impulsy. `clip`: macki w spinacz. */
+function build(shape?: "clip") {
   const nodes: Node[] = [];
   const edges: [number, number][] = [];
   const add = (bx: number, by: number, tentacle: number, level: number, r: number) => nodes.push({ x: bx, y: by, bx, by, tentacle, level, r, glow: 0 });
@@ -57,6 +115,14 @@ function build() {
   void head;
   void center;
   void eyes;
+  if (shape === "clip") {
+    const nearestHead = (n: number) => {
+      const dist = (i: number) => Math.hypot(nodes[i]!.bx - nodes[n]!.bx, nodes[i]!.by - nodes[n]!.by);
+      return headIdx.reduce((best, i) => (dist(i) < dist(best) ? i : best), 0);
+    };
+    buildClip((bx, by, r) => add(bx, by, -1, 0, r) - 1, (a, b) => edges.push([a, b]), nearestHead);
+    return { nodes, edges };
+  }
   // czułki: łańcuchy węzłów od dolnej krawędzi głowy
   const firstOf: number[][] = [];
   for (let t = 0; t < TENTACLES; t++) {
@@ -296,7 +362,7 @@ function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
 }
 
 /** Siatka neuronowa w kształcie ośmiornicy. W scenie (`fit` > 1, `oy` ułamek wysokości) kolor i tempo zależą od stanu agenta. */
-export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", burst = 0, accessory = "none", eyes = "normal", fit = 1, oy: oyFrac = 0.42 }: NeuroState & { className?: string; fit?: number; oy?: number }) {
+export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", burst = 0, accessory = "none", eyes = "normal", fit = 1, oy: oyFrac = 0.42, shape }: NeuroState & { className?: string; fit?: number; oy?: number; shape?: "clip" }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef({ rgb, energy, tone, burst, accessory, eyes });
   live.current = { rgb, energy, tone, burst, accessory, eyes };
@@ -304,7 +370,11 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
     const canvas = ref.current;
     const ctx = canvas?.getContext?.("2d");
     if (!canvas || !ctx) return;
-    const { nodes, edges } = build();
+    const { nodes, edges } = build(shape);
+    // spinacz jest mały, więc oczy (węzły z r > 5) są większe
+    if (shape === "clip") for (const n of nodes) if (n.r > 5) n.r = 9;
+    // w spinaczu kształt tworzą same połączenia, więc są wyraźniejsze
+    const edgeAlpha = shape === "clip" ? 0.45 : 0.2;
     const pulses: Pulse[] = [];
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     let w = 0;
@@ -356,7 +426,7 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
       edges.forEach(([a, b]) => {
         const na = nodes[a]!;
         const nb = nodes[b]!;
-        ctx.strokeStyle = `rgba(${accent},${(0.2 + Math.min(0.5, (na.glow + nb.glow) * 0.4)) * mult})`;
+        ctx.strokeStyle = `rgba(${accent},${(edgeAlpha + Math.min(0.5, (na.glow + nb.glow) * 0.4)) * mult})`;
         ctx.beginPath();
         ctx.moveTo(px(na), py(na));
         ctx.lineTo(px(nb), py(nb));
@@ -453,6 +523,6 @@ export function NeuralOctopus({ className, rgb, energy = 0.18, tone = "normal", 
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [fit, oyFrac]);
+  }, [fit, oyFrac, shape]);
   return <canvas ref={ref} aria-hidden className={className} />;
 }

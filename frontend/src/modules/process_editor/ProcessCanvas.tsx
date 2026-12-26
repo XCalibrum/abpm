@@ -627,7 +627,11 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         const ways = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
         const at = ways.findIndex((x) => x.id === r.id);
         const color = palette[at % palette.length] ?? palette[0];
-        if (src.kind === "fork") return { ...common, color, label: src.branch_names?.[at] || t("process.fork.branch_default", { n: at + 1 }), labelPos: r.label, outlined: true };
+        if (src.kind === "fork") {
+          const when = e?.when ? describeRule(e.when, spec, t) : (e?.condition ?? "");
+          const name = src.branch_names?.[at] ?? "";
+          return { ...common, color, label: [name, when].filter(Boolean).join(": ") || t("process.fork.branch_default", { n: at + 1 }), labelPos: r.label, outlined: true };
+        }
         return { ...common, color, label: e?.when ? describeRule(e.when, spec, t) : e?.condition || (ways.length > 1 ? t("process.gate.otherwise_short") : ""), labelPos: r.label, outlined: true };
       }
       if (src?.approval) return { ...common, color: "rgb(var(--success))", label: t("process.wire.accepted"), labelPos: r.label, outlined: true };

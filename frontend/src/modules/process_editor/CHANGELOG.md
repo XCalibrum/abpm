@@ -1,5 +1,9 @@
 # CHANGELOG — F06 process_editor
 
+## 0.54.0 — 2026-12-26
+- Bramka „wszystkimi naraz”: w każdej gałęzi „Zawsze”, „Rozstrzyga AI” albo „Warunki z danych”, warunek widoczny na strzałce.
+- Gałęzie bramki to osobne sekcje w kolorze swojej strzałki.
+
 ## 0.53.0 — 2026-12-26
 - Usunięty przełącznik „Wynik z dowodem”.
 

@@ -3,7 +3,8 @@
 
 Każda gałąź to osobny przebieg (``ProcessRun.parent_run_id``) z kopią danych z chwili rozgałęzienia. Przebieg
 nadrzędny czeka na kroku „Rozdziel” (``pending.phase == "fork"``), a gałąź dochodząca do „Połącz” kończy się
-sukcesem. Kiedy iść dalej, rozstrzyga ``join_mode``: ``all`` (komplet, błąd dowolnej gałęzi kończy krok błędem)
+sukcesem. Gałąź z warunkiem (``Edge.when`` z danych albo ``Edge.condition`` dla AI) rusza tylko, gdy warunek jest
+spełniony. Gdy nie rusza żadna, przebieg idzie od razu za „Połącz”. Kiedy iść dalej, rozstrzyga ``join_mode``: ``all`` (komplet, błąd dowolnej gałęzi kończy krok błędem)
 albo ``first`` (pierwsza udana, reszta anulowana, błędy gałęzi pomijane, dopóki choć jedna może dojść).
 """
 
@@ -19,10 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
 from modules import objects, settings
+from modules.agents import ToolScope
 from modules.audit import AuditLog
+from modules.engine import excerpts, protocol
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.identity import new_id
-from modules.processes import ProcessSpec, Step, analyze_forks
+from modules.processes import ProcessSpec, Rule, Step, analyze_forks
 
 if TYPE_CHECKING:
     from modules.runtime import RunManager
@@ -33,6 +36,10 @@ STEP_KEYS = ("data", "tools", "values", "records", "matches", "saved", "forks", 
 _OWN_KEYS = ("pending", "resume", "restarts", "repair", "repair_resumes", "history", "error_rounds")
 
 WON = "Wygrała inna gałąź."
+NONE_TAKEN = "Żaden warunek nie jest spełniony, gałęzie nie ruszyły."
+NO_BRANCHES = "Krok „Rozdziel” nie ma poprawnych gałęzi i kroku „Połącz”."
+NO_AGENT = "Brak agenta, który mógłby ocenić warunki gałęzi."
+BAD_PICK = "Agent nie wskazał czytelnie, które gałęzie mają ruszyć."
 
 
 def failed_in(name: str) -> str:
@@ -120,6 +127,21 @@ class Parallel:
             actor_id: str | None = None,
         ) -> None: ...
         def spawn(self, run_id: str, *, woken: bool = False) -> None: ...
+        async def _reader(
+            self, s: AsyncSession, agent_id: str | None, scope: ToolScope | None
+        ) -> protocol.Excerpts | None: ...
+        def _rule_holds(
+            self, spec: ProcessSpec, rule: Rule, st: dict[str, Any], seen: dict[str, str]
+        ) -> bool: ...
+        async def _call_agent(
+            self,
+            run_id: str,
+            rec_id: str,
+            agent_id: str,
+            prompt: str,
+            *,
+            owner_id: str,
+        ) -> tuple[Any, str]: ...
         async def _descendants(self, s: AsyncSession, ids: list[str]) -> list[ProcessRun]: ...
         async def _external_effects(self, s: AsyncSession, run_ids: list[str]) -> list[str]: ...
         async def _wake_lock_waiters(self) -> None: ...
@@ -152,26 +174,75 @@ class Parallel:
                 return False
             pending = st.get("pending") or {}
             if pending.get("phase") != "fork":
-                branches = await self._open_branches(s, run, spec, st, step)
-                if branches is None:
-                    rec = await self._record(s, run, step)
-                    await s.commit()
-                    return await self._fail_step(
-                        run_id,
-                        rec.id,
-                        step,
-                        "Krok „Rozdziel” nie ma poprawnych gałęzi i kroku „Połącz”.",
-                    )
                 await s.commit()
-                for child in branches:
-                    self.spawn(child.id)
-                return await self._recheck(run_id)
+                return await self._split(run_id, step)
             children = await _children(s, pending["children"])
             if not _ready(_join_mode(spec, pending["join"]), children):
                 run.status, run.wake_at = "waiting_time", None
                 await s.commit()
                 return await self._recheck(run_id)
         return await self._join_branches(run_id, step)
+
+    async def _split(self, run_id: str, step: Step) -> bool:
+        """Sprawdza warunki gałęzi (z danych silnik, słowne jednym pytaniem do agenta) i rozdziela przebieg."""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            fork = analyze_forks(spec).get(step.id)
+            rec = await self._record(s, run, step)
+            rec_id = rec.id
+            if fork is None or fork.join is None:
+                await s.commit()
+                return await self._fail_step(run_id, rec_id, step, NO_BRANCHES)
+            edges = spec.outgoing(step.id, "next")
+            seen: dict[str, str] = {}
+            skipped = {
+                i
+                for i, e in enumerate(edges)
+                if e.when is not None and not self._rule_holds(spec, e.when, st, seen)
+            }
+            worded = [i for i, e in enumerate(edges) if e.condition and e.when is None]
+            pool = spec.pool(step.pool)
+            agent_id = (pool.agent_id if pool else None) or next(iter(spec.agent_ids()), None)
+            owner_id, process_name, results = run.owner_id, spec.name, list(st["results"])
+            await s.commit()
+        answer = ""
+        if worded:
+            if agent_id is None:
+                return await self._fail_step(run_id, rec_id, step, NO_AGENT)
+            async with self.sessionmaker() as s:
+                reader = await self._reader(s, agent_id, None)
+                prompt = protocol.fork_prompt(
+                    process=process_name,
+                    question=step.instructions,
+                    results=results,
+                    options=[edges[i].condition for i in worded],
+                    reader=reader,
+                )
+                if reader is not None:
+                    await excerpts.save(s, run_id, rec_id, reader.parts)
+                await s.commit()
+            done, error = await self._call_agent(
+                run_id, rec_id, agent_id, prompt, owner_id=owner_id
+            )
+            if error or done is None:
+                return await self._fail_step(run_id, rec_id, step, error)
+            answer = (done.result_text or "").strip()
+            picked = protocol.pick_numbers(answer, len(worded))
+            if picked is None:
+                return await self._fail_step(run_id, rec_id, step, BAD_PICK)
+            skipped |= {i for n, i in enumerate(worded, 1) if n not in picked}
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            done_rec = await s.get(StepRun, rec_id)
+            if run.status != "running" or done_rec is None:
+                return False
+            lines = [f"{name}: {value}" for name, value in seen.items()]
+            done_rec.output = "\n".join([*lines, answer] if answer else lines)
+            branches = await self._open_branches(s, run, spec, st, step, done_rec, skipped)
+            await s.commit()
+        for child in branches:
+            self.spawn(child.id)
+        return await self._recheck(run_id)
 
     async def _open_branches(
         self,
@@ -180,19 +251,23 @@ class Parallel:
         spec: ProcessSpec,
         st: dict[str, Any],
         step: Step,
-    ) -> list[ProcessRun] | None:
-        """Zakłada przebieg na każdą gałąź i ustawia czekanie przebiegu nadrzędnego (bez commitu)."""
-        fork = analyze_forks(spec).get(step.id)
-        join = fork.join if fork else None
-        if fork is None or join is None:
-            return None
-        rec = await self._record(s, run, step)
+        rec: StepRun,
+        skipped: set[int],
+    ) -> list[ProcessRun]:
+        """Zakłada przebieg na każdą ruszającą gałąź i ustawia czekanie przebiegu nadrzędnego (bez commitu)."""
+        fork = analyze_forks(spec)[step.id]
+        join = fork.join
+        assert join is not None
         root = st.get("root") or run.id
         shared = {k: v for k, v in st.items() if k not in _OWN_KEYS}
         children: list[ProcessRun] = []
+        passed_over: list[str] = []
         for index, branch in enumerate(fork.branches):
             given = step.branch_names[index] if index < len(step.branch_names) else ""
             name = given.strip() or f"Gałąź {index + 1}"
+            if index in skipped:
+                passed_over.append(name)
+                continue
             child_id = new_id()
             state = copy.deepcopy(shared)
             state.update(
@@ -235,7 +310,12 @@ class Parallel:
             children.append(child)
         ids = [c.id for c in children]
         rec.status = "waiting"
-        rec.note = "Gałęzie: " + ", ".join(c.branch_name or "" for c in children)
+        notes = []
+        if children:
+            notes.append("Gałęzie: " + ", ".join(c.branch_name or "" for c in children))
+        if passed_over:
+            notes.append("Bez spełnionego warunku: " + ", ".join(passed_over))
+        rec.note = "\n".join(notes)
         st["pending"] = {"phase": "fork", "children": ids, "join": join, "record": rec.id}
         st.setdefault("forks", {})[step.id] = {"children": ids, "join": join, "record": rec.id}
         run.state, run.status, run.wake_at = st, "waiting_time", None
@@ -283,15 +363,16 @@ class Parallel:
             if mode == "first":
                 if done:
                     winner = done[0]
-                else:
+                elif children:
                     failure = "Wszystkie gałęzie zakończyły się niepowodzeniem. " + " ".join(
                         f"{c.branch_name}: {c.error or c.status}" for c in broken
                     )
             elif broken:
                 bad = broken[0]
                 failure = f"Gałąź „{bad.branch_name}” zakończyła się niepowodzeniem: {bad.error or bad.status}"
-            reason = WON if winner else failed_in((broken or children)[0].branch_name or "")
             losers = [c.id for c in children if c.status in OPEN_STATUSES]
+            culprit = (broken or children)[0].branch_name if children else ""
+            reason = WON if winner else failed_in(culprit or "")
         for child_id in losers:
             await self._cancel_branch(child_id, reason)
         #: transakcję otworzyło to rozgałęzienie (zagnieżdżone należy do zewnętrznej)
@@ -311,6 +392,8 @@ class Parallel:
                 f"{c.branch_name}: {'dotarła' if c.status == 'succeeded' else (c.error or c.status)}"
                 for c in children
             ]
+            if not children:
+                notes = [NONE_TAKEN]
             if winner is not None:
                 notes.insert(0, f"Pierwsza dotarła gałąź „{winner.branch_name}”.")
             join = spec.step(join_id)

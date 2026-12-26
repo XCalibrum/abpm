@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useId } from "react";
-import { LoginOctopus, octopusPalette } from "@/modules/shell/LoginOctopus";
+import { hueRgb, octopusPalette } from "@/modules/shell/LoginOctopus";
 import { cn } from "@/shared/cn";
 import { useLook } from "@/shared/look";
+import { NeuralOctopus } from "@/shared/NeuralOctopus";
+import { useTheme } from "@/shared/theme";
 
 /** Długa macka złożona w spinacz: od głowy trzema zawijasami do środka. */
 const CLIP = "M 22 38 V 98 A 18 18 0 0 0 58 98 V 64 A 12 12 0 0 0 34 64 V 93 A 6 6 0 0 0 46 93 V 74";
@@ -12,17 +14,25 @@ const HEAD = "M 40 3 C 59 3, 66 19, 63 32 C 61 42, 52 47, 40 47 C 28 47, 19 42, 
 
 /**
  * Ośmiornica ułożona w spinacz, przy zadaniu i w edytorze procesu. `busy`: kołysze się i wodzi oczami.
- * W stylu „neuro” zostaje siatka neuronowa, jak przy pozostałych małych ośmiornicach.
+ * W stylu „neuro” ten sam kształt tworzy siatka neuronowa.
  */
 export function ClipOctopus({ busy = false, className }: { busy?: boolean; className?: string }) {
   const id = useId().replace(/:/g, "");
-  if (useLook() === "neuro") return <LoginOctopus mood={busy ? "busy" : "happy"} hue={200} className={cn("[&_.login-octo-clickable]:pointer-events-none", className)} />;
+  const neuro = useLook() === "neuro";
+  const dark = useTheme().resolved === "dark";
+  if (neuro) {
+    return (
+      <span className={cn("clip block", busy && "clip-busy", className)}>
+        <NeuralOctopus shape="clip" fit={1.6} rgb={hueRgb(200, dark)} energy={busy ? 0.75 : 0.45} className="clip-body block h-full w-full" />
+      </span>
+    );
+  }
   const c = octopusPalette(200);
   const limb = (d: string, width: number) => (
     <g fill="none" strokeLinecap="round">
       <path d={d} stroke={c.spot} strokeWidth={width + 1.4} />
       <path d={d} stroke={`url(#${id}-arm)`} strokeWidth={width} />
-      <path d={d} stroke={c.sucker} strokeWidth={width / 3} strokeDasharray="0 6" />
+      <path className="octo-detail" d={d} stroke={c.sucker} strokeWidth={width / 3} strokeDasharray="0 6" />
     </g>
   );
 
@@ -38,7 +48,7 @@ export function ClipOctopus({ busy = false, className }: { busy?: boolean; class
           <stop offset="1" stopColor={c.bodyBottom} />
         </linearGradient>
       </defs>
-      <ellipse cx="40" cy="121" rx="22" ry="3" fill="#000" opacity="0.16" />
+      <ellipse className="octo-detail" cx="40" cy="121" rx="22" ry="3" fill="#000" opacity="0.16" />
       <g className="clip-body">
         {limb(CLIP, 9)}
         <g className="clip-arms">
@@ -50,13 +60,13 @@ export function ClipOctopus({ busy = false, className }: { busy?: boolean; class
           ))}
         </g>
         <path d={HEAD} fill={`url(#${id}-body)`} stroke={c.spot} strokeOpacity="0.5" />
-        <g fill={c.spot} opacity="0.28">
+        <g className="octo-detail" fill={c.spot} opacity="0.28">
           <circle cx="31" cy="11" r="2.8" />
           <circle cx="54" cy="14" r="2" />
           <circle cx="58" cy="24" r="1.4" />
         </g>
-        <ellipse cx="24" cy="35" rx="4" ry="2.4" fill={c.cheek} opacity="0.5" />
-        <ellipse cx="56" cy="35" rx="4" ry="2.4" fill={c.cheek} opacity="0.5" />
+        <ellipse className="octo-detail" cx="24" cy="35" rx="4" ry="2.4" fill={c.cheek} opacity="0.5" />
+        <ellipse className="octo-detail" cx="56" cy="35" rx="4" ry="2.4" fill={c.cheek} opacity="0.5" />
         <ellipse cx="31" cy="25" rx="7" ry="8" fill="#fff" />
         <ellipse cx="49" cy="25" rx="7" ry="8" fill="#fff" />
         <g className="clip-eyes">

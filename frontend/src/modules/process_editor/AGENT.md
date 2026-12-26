@@ -41,6 +41,8 @@ Budowanie procesu z poolów agentów i kroków na kanwie, bez ręcznego rysowani
    z widoczną ścieżką, suwak i „Pokaż wszystko” przy `+ − []`. Stan widokowy w pamięci przeglądarki, nie w definicji, działa też w podglądzie wersji.
    Układ: szczelina między rzędami rośnie z liczbą równoległych odcinków (`gapHeight`, `laneStep`).
 4c. Bramka to jeden bloczek: „jedną drogą” (`gate`) albo „wszystkimi naraz” (`fork`). „Połącz” (`join`) nie jest w palecie:
+    Gałęzie obu trybów to sekcje w kolorze strzałki (`BranchSections.tsx`). „Wszystkimi naraz” ma wybór w każdej:
+    „Zawsze”, „Rozstrzyga AI”, „Warunki z danych”.
    `joins.ts` stawia go przy przełączeniu bramki i po każdej zmianie strzałek przesuwa na pierwszy wspólny krok gałęzi.
    Kolory kotwic: dalej niebieska, „gdy odrzucone” żółta (`--reject`), „gdy błąd” czerwona.
 5. Usunięcie poola usuwa jego kroki; rodzaj poola zmienia się tylko, gdy pool jest pusty.

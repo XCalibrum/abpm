@@ -279,7 +279,7 @@ function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, st
 }
 
 /** Odcień (0..360) na `r,g,b` dla siatki neuro (jasność dobrana do motywu). */
-function hueRgb(hue: number, dark: boolean): string {
+export function hueRgb(hue: number, dark: boolean): string {
   const h = (((hue % 360) + 360) % 360) / 360;
   const s = 0.75;
   const l = dark ? 0.65 : 0.45;

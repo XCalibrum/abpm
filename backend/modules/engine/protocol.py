@@ -168,6 +168,42 @@ def gate_prompt(
     return "\n\n".join(lines)
 
 
+def fork_prompt(
+    *,
+    process: str,
+    question: str,
+    results: list[dict[str, Any]],
+    options: list[str],
+    reader: Excerpts | None = None,
+) -> str:
+    """Które gałęzie bramki „wszystkimi naraz” mają ruszyć: każdy warunek oceniany osobno."""
+    lines = [f"Proces „{process}”. Rozstrzygasz, które gałęzie procesu mają ruszyć."]
+    if question.strip():
+        lines.append(f"Pytanie: {question}")
+    body = "\n\n".join(_result(r, reader) for r in results if r.get("text"))
+    if body:
+        lines.append(f"Wyniki dotychczasowych kroków:\n{body}")
+    if reader is not None and reader.parts:
+        lines.append(READ_RULE)
+    opts = [f"{i}. {o}" for i, o in enumerate(options, 1)]
+    lines.append("Warunki gałęzi (każdy oceń osobno):\n" + "\n".join(opts))
+    lines.append(
+        "Odpowiedz wyłącznie numerami wszystkich spełnionych warunków, po przecinku. "
+        "Gdy żaden nie jest spełniony, odpowiedz 0."
+    )
+    return "\n\n".join(lines)
+
+
+def pick_numbers(text: str, count: int) -> set[int] | None:
+    """Spełnione warunki z odpowiedzi agenta: podzbiór 1..count (``0`` = żaden). ``None``: nie da się odczytać."""
+    if not re.fullmatch(r"[\s`*]*\d+(?:\s*(?:,|;|i|oraz)\s*\d+)*[\s`*.]*", text or ""):
+        return None
+    found = {int(n) for n in re.findall(r"\d+", text)}
+    if found == {0}:
+        return set()
+    return found if all(1 <= n <= count for n in found) else None
+
+
 def pick_number(text: str, count: int, has_default: bool) -> int | None:
     """Numer drogi z odpowiedzi agenta: 1..count albo 0 (gdy jest droga domyślna)."""
     for m in re.finditer(r"\d+", text):

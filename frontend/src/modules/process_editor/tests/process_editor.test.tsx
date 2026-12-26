@@ -333,6 +333,28 @@ describe("Procesy", () => {
     ]);
   });
 
+  it("bramka wszystkimi naraz: każda gałąź ma w swojej sekcji osobno wybrane, kiedy rusza", async () => {
+    const gate = { id: "g", pool: "p2", kind: "gate" as const, title: "Sprawdzenia", instructions: "", max_rounds: 3 };
+    const edges = [...SPEC.edges, { id: "g1", source: "g", target: "s2", kind: "next" as const, condition: "" }, { id: "g2", source: "g", target: "s1", kind: "next" as const, condition: "" }];
+    const calls = api({ "GET /processes/w1": () => ({ json: { ...PROCESS, spec: { ...SPEC, steps: [...SPEC.steps, gate], edges } } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/g" });
+    await user.click(await screen.findByRole("radio", { name: "Wszystkimi naraz" }));
+    const first = within(screen.getByRole("group", { name: "Gałąź 1" }));
+    expect(first.queryByLabelText("Warunek 1")).not.toBeInTheDocument();
+    await user.click(first.getByRole("radio", { name: "Rozstrzyga AI" }));
+    await user.type(first.getByLabelText(/^Warunek 1/), "klient nowy");
+    expect(within(screen.getByRole("group", { name: "Gałąź 2" })).getByRole("radio", { name: "Zawsze" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await screen.findByRole("group", { name: "Przebieg" });
+    const saved = lastPut(calls);
+    expect(saved.steps.find((s) => s.id === "g")?.kind).toBe("fork");
+    expect(saved.edges.filter((e) => e.source === "g").map((e) => [e.condition, e.when ?? null])).toEqual([
+      ["klient nowy", null],
+      ["", null],
+    ]);
+  });
+
   it("właściwości procesu: ikona ołówka otwiera podwidok z nazwą i opisem", async () => {
     const calls = api();
     const user = userEvent.setup();

@@ -269,3 +269,15 @@ async def test_claude_cli_gets_the_tool_in_its_config(client, container, setting
     assert 'part="dane"' in call["prompt"]
     assert READ in " ".join(call["argv"])
     assert "abpm" in call["mcp"]["mcpServers"]
+
+
+def test_fork_question_offers_reading_of_clipped_results():
+    reader = protocol.Excerpts()
+    prompt = protocol.fork_prompt(
+        process="P",
+        question="",
+        results=[{"step_id": "a", "title": "Analiza", "text": "x" * (protocol.RESULT_LIMIT + 1)}],
+        options=["tak"],
+        reader=reader,
+    )
+    assert reader.parts and protocol.READ_RULE in prompt

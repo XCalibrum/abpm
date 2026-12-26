@@ -338,8 +338,10 @@ main { transition: padding-right 0.3s ease-out; }
    Ośmiornice wszędzie, gdzie występują, mają drżącą kreskę, a morskie płótna sam kontur na papierze. Filtry wstawia shared/look.ts. */
 html[data-look="sea"] svg.login-octo,
 html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
-html[data-look="sea"] svg.login-octo.octo-small { filter: url(#abpm-pencil-small); }
-html[data-look="sea"] svg.login-octo.octo-small .octo-detail { display: none; }
+html[data-look="sea"] svg.login-octo.octo-small,
+html[data-look="sea"] svg.clip { filter: url(#abpm-pencil-small); }
+html[data-look="sea"] svg.login-octo.octo-small .octo-detail,
+html[data-look="sea"] svg.clip .octo-detail { display: none; }
 /* Morze na logowaniu i przerwie technicznej rysuje ołówkiem samo (shared/pencil.ts): filtr na całym ekranie przycinał komputer. */
 html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
 html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }

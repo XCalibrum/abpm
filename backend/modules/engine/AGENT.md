@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.57.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
+**wersja kontraktu:** 0.58.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
 ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów (rozgałęzienie równoległe
 tworzy przebiegi gałęzi), bez lease
 i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).
@@ -43,6 +43,8 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    człowieka/czas zostają bez zmian.
 
 10. **Rozgałęzienie** (`parallel.py`): każda gałąź to przebieg potomny, rodzic czeka na kroku `fork`. Transakcja
+    Przed rozdziałem warunki gałęzi: `when` liczy silnik, wszystkie `condition` ocenia agent jednym pytaniem
+    (nieczytelna odpowiedź to błąd kroku). Niespełniona gałąź nie ma przebiegu, bez żadnej idzie się za `join`.
     (`locking.py`, `objects.locks`) blokuje zapisane rekordy do `join` i cofa zapisy przy błędzie albo anulowaniu.
 11. **Wznawianie od kroku** (`rewind.py`): `from_step` unieważnia dalsze kroki, `stop_at` zatrzymuje przed krokiem
     (`paused`), `continue` idzie dalej. Utworzone wcześniej rekordy są aktualizowane, nie tworzone drugi raz.

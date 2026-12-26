@@ -1,6 +1,9 @@
 # CHANGELOG — A21 builder
 
-## 0.63.1 — 2026-12-26
+## 0.64.0 — 2026-12-26
+- Schemat procesu opisuje warunki gałęzi bramki „wszystkimi naraz”.
+
+## 0.64.1 — 2026-12-26
 - `builder_list_repair_cases` i `builder_get_repair_case` pokazują tylko sprawy procesów, które widzi użytkownik (jak ekran napraw).
 
 ## 0.63.0 — 2026-12-26

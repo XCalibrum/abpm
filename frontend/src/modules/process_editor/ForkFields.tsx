@@ -8,27 +8,11 @@ export interface ForkDraft {
   timeout: string;
 }
 
-/** Ustawienia „Rozdziel”: nazwy gałęzi i opcjonalna transakcja na zapisywanych rekordach. */
-export function ForkFields({ targets, draft, setDraft, effects, agents }: { targets: string[]; draft: ForkDraft; setDraft: (d: ForkDraft) => void; effects: string[]; agents: number }) {
+/** Transakcja bramki „wszystkimi naraz” na zapisywanych rekordach (gałęzie są w ``BranchSections``). */
+export function ForkFields({ draft, setDraft, effects }: { draft: ForkDraft; setDraft: (d: ForkDraft) => void; effects: string[] }) {
   const t = useT();
   return (
     <>
-      <fieldset className="space-y-2">
-        <legend className="mb-1 flex items-center gap-1 text-sm text-muted">
-          {t("process.fork.branches")}
-          <InfoTip label={t("process.fork.branches")} text={t("process.fork.cost", { count: agents })} />
-        </legend>
-        {targets.length === 0 && <p className="text-sm text-muted">{t("process.gate.no_branches")}</p>}
-        {targets.map((target, i) => (
-          <InputField
-            key={i}
-            label={t("process.fork.branch_name", { n: i + 1, name: target })}
-            value={draft.names[i] ?? ""}
-            placeholder={t("process.fork.branch_default", { n: i + 1 })}
-            onChange={(v) => setDraft({ ...draft, names: targets.map((_, k) => (k === i ? v : (draft.names[k] ?? ""))) })}
-          />
-        ))}
-      </fieldset>
       <div className="space-y-2">
         <div className="flex items-center gap-1">
           <Switch checked={draft.transaction} onChange={(transaction) => setDraft({ ...draft, transaction })} label={t("process.fork.transaction")} />

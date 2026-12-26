@@ -11,7 +11,16 @@ from sqlalchemy import update
 from app.core.db import utcnow
 from modules.engine import ProcessRun
 from modules.engine.seats import Seat, released
-from modules.engine.tests.test_engine import _edge, _end, _process, _run, _start
+from modules.engine.tests.test_engine import (
+    _agent,
+    _edge,
+    _end,
+    _process,
+    _run,
+    _start,
+    _task,
+)
+from modules.engine.tests.test_parallel import _parallel, _settle
 
 WAITING = {
     "name": "Czekanie hurtem",
@@ -90,3 +99,23 @@ async def test_seat_is_given_back_while_waiting_and_after_cancel():
     cancelled.cancel()
     await asyncio.gather(cancelled, return_exceptions=True)
     assert not gate.locked()
+
+
+async def test_branch_waiting_for_agent_slot_gives_up_its_seat(
+    client, container, monkeypatch, agent_reply
+):
+    """Gałąź czekająca na miejsce dla agenta nie może blokować tej, która agenta skończyła."""
+    agent_reply(lambda _prompt: "gotowe")
+    agent = await _agent(client, "Analityk")
+    pid = await _process(client, _parallel(agent, _task("lewa"), _task("prawa")))
+    engine = container.engine
+    engine._gate = asyncio.Semaphore(1)
+    slot = asyncio.Semaphore(1)
+
+    async def one_slot(root_id: str | None) -> asyncio.Semaphore:
+        return slot
+
+    monkeypatch.setattr(engine, "_slot", one_slot)
+    run_id = await _start(client, container, pid)
+    await asyncio.wait_for(_settle(container), timeout=20)
+    assert (await _run(client, run_id))["status"] == "succeeded"

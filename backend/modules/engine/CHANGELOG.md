@@ -1,19 +1,23 @@
 # CHANGELOG — A15 engine
 
-## 0.57.0 — 2026-12-26
+## 0.58.0 — 2026-12-26
 - Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.
 - Zegar ustawia „w toku” porcjami i od razu z dzierżawą węzła.
+- Gałąź czekająca na miejsce dla agenta oddaje miejsce w kolejce silnika, więc wiele gałęzi się nie zakleszcza.
 - Czekający na blokadę i na gałęzie szukani w SQL, bez wczytywania wszystkich czekających przebiegów.
 - Indeksy listy i cyklu silnika (migracja `0122`). Lista przebiegów zwykłego konta idzie po indeksach właściciela.
 
-## 0.56.0 — 2026-12-26
+## 0.57.0 — 2026-12-26
 - Skróconą treść (dane wejściowe, wyniki kroków, poprzednią wersję, uwagi) agent doczytuje w całości narzędziem `step_read` (`excerpts.py`, migracja `0121`). Oznaczenie w poleceniu mówi, jak. Narzędzie dostaje tylko przebieg kroku lub bramki, któremu coś skrócono, i widzi tylko to, co trafiło do jego polecenia.
 - Asystent zadania manualnego dostaje oznaczenie skrócenia i pełne treści do czytania (`task_read`).
 - Agent przez API bez narzędzi działa jak dotąd (samo „skrócone”).
 - `step_read` nie trafia do danych `tool:` kroku.
 
-## 0.55.0 — 2026-12-26
+## 0.56.0 — 2026-12-26
 - `run_access` oddaje zapytanie SQL, nowe `run_name_column`: lista zadań filtruje i szuka w bazie.
+
+## 0.55.0 — 2026-12-26
+- Bramka „wszystkimi naraz”: warunek osobno dla każdej gałęzi (z danych albo słowny dla AI, jedno pytanie o wszystkie). Niespełniona gałąź nie rusza, bez żadnej przebieg idzie za „Połącz”.
 
 ## 0.54.0 — 2026-12-26
 - Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.

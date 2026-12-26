@@ -521,6 +521,12 @@ async def _session_started(s: AsyncSession, conv_id: str) -> bool:
     return bool(await s.scalar(stmt))
 
 
+def _task_origin(task: human.HumanTask) -> Mark | None:
+    """Zadanie bez zapisanego pochodzenia (sprzed wyboru agenta) traktujemy jak treść z zewnątrz."""
+    stored = task.assistant or {}
+    return Mark.from_dict(stored["taint"]) if "taint" in stored else foreign("task", task.title)
+
+
 async def _origin(
     s: AsyncSession, conv: Conversation, pending: list[Attachment], record_ids: list[str]
 ) -> Mark:
@@ -529,7 +535,7 @@ async def _origin(
     return join(
         *(foreign("file", a.name) for a in pending),
         await objects.records.origin(s, record_ids) if record_ids else None,
-        Mark.from_dict((task.assistant or {}).get("taint")) if task is not None else None,
+        _task_origin(task) if task is not None else None,
     )
 
 
@@ -563,9 +569,11 @@ async def send(
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
     if via_page and conv.page_id is None:
         raise NotFound("rozmowa", conv.id)
-    if conv.task_id is None and not via_page:
-        # agent mógł od założenia rozmowy stać się prywatny (asystenta zadania wybiera autor procesu)
-        await agents.get_for(s, actor, conv.agent_id)
+    if not via_page:
+        # agent mógł od założenia rozmowy stać się prywatny. Asystenta z kroku procesu wybiera autor procesu
+        task = await s.get(human.HumanTask, conv.task_id) if conv.task_id else None
+        if task is None or (task.assistant or {}).get("agent_id") != conv.agent_id:
+            await agents.get_for(s, actor, conv.agent_id)
     busy = await s.scalar(
         select(exists().where(AgentRun.conversation_id == conv.id, AgentRun.status.in_(ACTIVE)))
     )

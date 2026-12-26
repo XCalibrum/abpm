@@ -154,3 +154,30 @@ async def test_tools_disappear_when_task_is_done(client, container, runtime):
     await _say(client, container, conv["id"], "I co?")
     assert "mcp__abpm__task_propose" not in runtime.specs[-1].allowed_tools
     assert (await client.post(f"/api/tasks/{task['id']}/conversation")).status_code == 409
+
+
+async def test_person_chooses_another_agent_and_it_is_remembered(client, container, runtime):
+    agent, task = await _manual_task(client, container)
+    other = (await client.post("/api/agents", json={"name": "Analityk"})).json()["id"]
+    url = f"/api/tasks/{task['id']}/assistant"
+    seen = (await client.get(url)).json()
+    assert seen["agent"]["agent_id"] == agent and seen["total"] == 2
+    found = (await client.get(f"{url}/agents?q=anal")).json()
+    assert [a["agent_id"] for a in found["items"]] == [other]
+    conv = await client.post(f"/api/tasks/{task['id']}/conversation", json={"agent_id": other})
+    assert conv.json()["agent_id"] == other
+    assert (await client.get(url)).json()["agent"]["agent_id"] == other
+    back = await client.post(f"/api/tasks/{task['id']}/conversation", json={"agent_id": agent})
+    assert back.json()["agent_id"] == agent
+    assert (await client.get(url)).json()["agent"]["agent_id"] == agent
+
+
+async def test_task_without_step_agent_gets_the_chosen_one_with_context(client, container, runtime):
+    agent, task = await _manual_task(client, container, pool="system")
+    url = f"/api/tasks/{task['id']}/assistant"
+    assert (await client.get(url)).json() == {"agent": None, "total": 1}
+    conv = await client.post(f"/api/tasks/{task['id']}/conversation", json={"agent_id": agent})
+    run = await _say(client, container, conv.json()["id"], "Pomóż")
+    assert "mcp__abpm__task_get" in runtime.specs[-1].allowed_tools
+    state = await _call(container, run, "task_get", {})
+    assert "Wniosek 7" in state["process_context"]

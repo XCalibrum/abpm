@@ -59,4 +59,21 @@ describe("Asystent zadania manualnego", () => {
     await user.type(screen.getByLabelText(/Kwota/), "42");
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ values: { kwota: "42" }, records: {} }), { timeout: 3000 });
   });
+
+  it("pozwala wybrać innego agenta, gdy krok nie ma własnego", async () => {
+    const user = userEvent.setup();
+    const other = { agent_id: "a9", name: "Analityk", color: "blue" };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /tasks/t1/assistant": () => ({ json: { agent: null, total: 2 } }),
+      "GET /tasks/t1/assistant/agents": () => ({ json: { items: [other], total: 1 } }),
+      "POST /tasks/t1/conversation": () => ({ json: { ...CONVERSATION, agent_id: "a9" } }),
+    });
+    renderApp(<TaskForm task={{ ...TASK, assistant: null, proposals: [] }} onDone={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Wybierz agenta do pomocy" }));
+    await user.click(await screen.findByRole("radio", { name: /Analityk/ }));
+    expect(await screen.findByRole("complementary", { name: "Asystent: Analityk" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asystent: Analityk" })).toBeInTheDocument();
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/tasks/t1/conversation")?.body).toEqual({ agent_id: "a9" }));
+  });
 });

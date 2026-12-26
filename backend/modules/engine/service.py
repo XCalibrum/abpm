@@ -2693,24 +2693,26 @@ class Engine(Parallel, Rewind, Locking, Twin):
     async def _task_assistant(
         s: AsyncSession, run: ProcessRun, spec: ProcessSpec, st: dict[str, Any], step: Step
     ) -> dict[str, Any] | None:
-        """Zadanie manualne w torze agenta: agent pomaga człowiekowi i dostaje to, co proces już wie."""
-        pool = spec.pool(step.pool)
-        if pool is None or pool.system or not pool.agent_id or run.world_id:  # w próbie bez agenta
-            return None
-        try:
-            agent = await agents.get(s, pool.agent_id)
-        except DomainError:  # agent usunięty: zadanie zostaje bez asystenta
+        """To, co proces już wie, dla agenta pomagającego przy zadaniu manualnym. Zadanie w torze agenta dostaje go
+        od razu jako asystenta, przy pozostałych człowiek wybiera agenta sam."""
+        if run.world_id:  # w próbie bez agenta
             return None
         done = [f"## {r['title']}\n{r['text']}" for r in st["results"]]
         context = "\n\n".join(x for x in [run.input or "", *done] if x)
-        avatar = agent.spec.get("avatar") or {}
-        return {
-            "agent_id": agent.id,
-            "name": agent.name,
-            "color": avatar.get("color") or "blue",
+        found: dict[str, Any] = {
             "context": context[:12_000],
             "taint": provenance.context(st).to_dict(),
         }
+        pool = spec.pool(step.pool)
+        if pool is None or pool.system or not pool.agent_id:
+            return found
+        try:
+            agent = await agents.get(s, pool.agent_id)
+        except DomainError:  # agent usunięty: zadanie zostaje bez asystenta
+            return found
+        avatar = agent.spec.get("avatar") or {}
+        color = avatar.get("color") or "blue"
+        return {**found, "agent_id": agent.id, "name": agent.name, "color": color}
 
     async def _object_records(
         self, s: AsyncSession, st: dict[str, Any], f: FormField, obj: Any

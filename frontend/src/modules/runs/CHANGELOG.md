@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.33.0 — 2026-12-26
+- Ikony w nagłówku zadania: agent do pomocy (z wyborem), „Biorę to”, prowadzenie przez proces i przejście do przebiegu.
+
 ## 0.32.0 — 2026-12-26
 - Karta „Obce wartości, które sterują narzędziem” w przebiegu i raport `/runs/foreign` (przycisk „Obce dane” na liście przebiegów).
 - Własne widoki w menu przy filtrach (Przebiegi i Wyniki), wybór kolumn w tabeli wyników.

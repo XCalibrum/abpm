@@ -27,6 +27,7 @@ export function ProcessEditorPage() {
   const [before, setBefore] = useState<ProcessSpec | null>(null);
   const [working, setWorking] = useState(false);
   const [chatting, setChatting] = useState(false);
+  const [agentSlot, setAgentSlot] = useState<HTMLSpanElement | null>(null);
   const current = process?.spec;
   const changed = useMemo(() => (before && current ? changedSteps(before, current) : undefined), [before, current]);
   const edit = (next: ProcessSpec) => {
@@ -68,6 +69,8 @@ export function ProcessEditorPage() {
       title={shownName}
       crumbs={[{ label: t("nav.processes"), to: "/processes" }]}
       actions={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+        <span ref={setAgentSlot} className="contents" />
         <div className="flex flex-wrap items-center justify-end gap-2 aria-disabled:opacity-50" aria-disabled={working || undefined} {...(working ? { inert: "" } : {})}>
           <PresenceMark kind="process" id={process.id} />
           <LinkButton to={`${base}/properties`} variant="ghost" aria-label={t("process.edit")} title={t("process.edit")}>
@@ -107,6 +110,7 @@ export function ProcessEditorPage() {
             {t("process.pool.new")}
           </LinkButton>
         </div>
+        </div>
       }
     >
       <p className="text-sm text-muted" data-testid="process-state">
@@ -134,6 +138,7 @@ export function ProcessEditorPage() {
         <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenStart={() => !working && navigate(`${base}/start`)} />
       )}
       <ProcessAssistant
+        slot={agentSlot}
         process={process}
         changed={(changed?.size ?? 0) > 0 || (!!before && JSON.stringify(before) !== JSON.stringify(s))}
         beforeSend={async () => {

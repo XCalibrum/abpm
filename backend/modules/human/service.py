@@ -441,7 +441,7 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "notify": task.notify,
         "assistant": (
             {k: task.assistant.get(k) for k in ("agent_id", "name", "color")}
-            if task.assistant
+            if task.assistant.get("agent_id")
             else None
         ),
         "draft": {k: v for k, v in (task.draft or {}).items() if k != "proposals"},

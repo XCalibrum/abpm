@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.9.0 — 2026-12-26
+- Agenta do pomocy przy zadaniu manualnym wybiera człowiek: GET `/api/tasks/{id}/assistant` (i `/agents`), POST `/api/tasks/{id}/conversation` z `agent_id`. Kontekst przebiegu i jego pochodzenie silnik zapisuje przy każdym zadaniu manualnym.
+
 ## 0.8.0 — 2026-12-26
 - Załączniki, dołączone rekordy i zadanie przekazują agentowi swoje pochodzenie (etykiety, A46).
 

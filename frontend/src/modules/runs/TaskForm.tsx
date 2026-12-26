@@ -20,13 +20,13 @@ import type { CompleteBody, HumanTask } from "./runsApi";
  * Odpowiedź człowieka na zadanie procesu: pytanie agenta (tekst), akceptacja wyniku (zaakceptuj / odrzuć z uwagami)
  * albo zadanie manualne (formularz). Po sukcesie woła `onDone` — widok odświeża się i pokazuje dalszy ciąg.
  */
-export function TaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
+export function TaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: () => void; kept?: Kept; /** nagłówek karty na ikony zadania (agent, „Biorę to”) */ slot?: HTMLElement | null }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     // nie `onInputCapture`: przerysowanie przed `onChange` pola cofnęłoby pierwszy wpis (np. wklejony tekst)
     <div className="space-y-3" onInput={() => setTyped(task.id)}>
-      <ClaimBar taskId={task.id} typing={typed === task.id} />
-      {task.can_decide === false ? <WatchOnly task={task} /> : isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />}
+      <ClaimBar taskId={task.id} typing={typed === task.id} slot={slot} />
+      {task.can_decide === false ? <WatchOnly task={task} /> : isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} slot={slot} />}
     </div>
   );
 }
@@ -42,7 +42,7 @@ function WatchOnly({ task }: { task: HumanTask }) {
   );
 }
 
-function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
+function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: () => void; kept?: Kept; slot?: HTMLElement | null }) {
   const t = useT();
   const scope = useTaskScope(task);
   const [text, setText] = useKept(kept, `${task.id}:text`, () => "");
@@ -135,7 +135,7 @@ function PlainTaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => 
         className="space-y-4"
       >
         {task.body && <Markdown text={task.body} />}
-        <TaskAssistant draft={draft} />
+        <TaskAssistant key={task.id} draft={draft} slot={slot} />
         {allows("form.use") && (
           <TemplateBar
             form={task.form}

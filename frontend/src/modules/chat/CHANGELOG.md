@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.7.0 — 2026-12-26
+- `AgentControl` i `AgentPickerDialog`: ikona wybranego agenta ze zmianą (zadanie manualne, edytor procesu).
+
 ## 0.6.0 — 2026-12-25
 - `AssistantPanel` działa przy dowolnym elemencie (zadanie, proces): rozmowę podaje `start`, do tego `labels`, `empty`, `actions` i `onWorking`.
 

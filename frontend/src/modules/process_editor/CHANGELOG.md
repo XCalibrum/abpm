@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.52.0 — 2026-12-26
+- W nagłówku edytora ikona agenta, który zmienia proces rozmową, z wyborem agenta (ten sam układ co przy zadaniu).
+
 ## 0.51.0 — 2026-12-26
 - Jedna „Bramka” w palecie, w jej ustawieniach wybór: jedną drogą (warunek) albo wszystkimi naraz (dawne „Rozdziel”).
 - „Połącz” wstawia, przesuwa i usuwa system (`joins.ts`): stoi tam, gdzie gałęzie się schodzą. Nie ma go w palecie ani kosza.

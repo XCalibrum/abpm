@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError
 from modules import agents, human, mcp_gateway, objects
 from modules.chat.models import Conversation
@@ -23,15 +24,82 @@ from modules.runtime import AgentRun
 GET, PROPOSE = "task_get", "task_propose"
 
 
-async def open_conversation(s: AsyncSession, actor: Principal, task_id: str) -> Conversation:
-    """Rozmowa tej osoby z asystentem zadania (jedna na zadanie)."""
+async def _manual_task(s: AsyncSession, actor: Principal, task_id: str) -> human.HumanTask:
     task = await human.get(s, task_id, actor)
-    agent_id = (task.assistant or {}).get("agent_id")
-    if task.kind != "manual" or not agent_id:
+    if task.kind != "manual":
         raise DomainError("chat.no_assistant", "To zadanie nie ma asystenta.", status_code=422)
+    return task
+
+
+def _agent_out(agent: agents.Agent) -> dict[str, Any]:
+    color = agents.AgentSpec.model_validate(agent.spec).avatar.color
+    return {"agent_id": agent.id, "name": agent.name, "color": color}
+
+
+async def _chosen(s: AsyncSession, actor: Principal, task: human.HumanTask) -> agents.Agent | None:
+    """Agent z ostatniej rozmowy tej osoby przy zadaniu, a bez niej asystent z kroku procesu."""
+    default = (task.assistant or {}).get("agent_id")
+    last = await s.scalar(
+        select(Conversation.agent_id)
+        .where(Conversation.task_id == task.id, Conversation.owner_id == actor.user_id)
+        .order_by(Conversation.updated_at.desc())
+        .limit(1)
+    )
+    for agent_id in (last, default):
+        if not agent_id:
+            continue
+        try:
+            if agent_id == default:
+                return await agents.get(s, agent_id)
+            return await agents.get_for(s, actor, agent_id)
+        except DomainError:  # agent usunięty albo już niewidoczny
+            continue
+    return None
+
+
+async def overview(s: AsyncSession, actor: Principal, task_id: str) -> dict[str, Any]:
+    """Wybrany agent zadania i liczba agentów do wyboru."""
+    task = await _manual_task(s, actor, task_id)
+    agent = await _chosen(s, actor, task)
+    total = len(await agents.list_agents(s, actor))
+    return {"agent": _agent_out(agent) if agent else None, "total": total}
+
+
+async def agent_page(
+    s: AsyncSession,
+    actor: Principal,
+    task_id: str,
+    *,
+    q: str = "",
+    ids: str = "",
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Strona agentów do okna wyboru."""
+    await _manual_task(s, actor, task_id)
+    found = await agents.list_agents(s, actor)
+    if ids:
+        wanted = set(ids.split(","))
+        found = [a for a in found if a.id in wanted]
+    if q.strip():
+        found = [a for a in found if q.strip().lower() in a.name.lower()]
+    return {"items": [_agent_out(a) for a in found[offset : offset + limit]], "total": len(found)}
+
+
+async def open_conversation(
+    s: AsyncSession, actor: Principal, task_id: str, agent_id: str | None = None
+) -> Conversation:
+    """Rozmowa tej osoby z wybranym agentem przy zadaniu (jedna na parę zadanie i agent)."""
+    task = await _manual_task(s, actor, task_id)
     if task.status != "open":
         raise Conflict("human.closed", "To zadanie zostało już zamknięte.")
-    await agents.get(s, agent_id)
+    if agent_id is None:
+        chosen = await _chosen(s, actor, task)
+        if chosen is None:
+            raise DomainError("chat.no_assistant", "Wybierz agenta do pomocy.", status_code=422)
+        agent_id = chosen.id
+    elif agent_id != (task.assistant or {}).get("agent_id"):
+        await agents.get_for(s, actor, agent_id)
     conv = await s.scalar(
         select(Conversation)
         .where(
@@ -49,7 +117,8 @@ async def open_conversation(s: AsyncSession, actor: Principal, task_id: str) -> 
             owner_id=actor.user_id,
         )
         s.add(conv)
-        await s.flush()
+    conv.updated_at = utcnow()  # po tym poznajemy, którego agenta ta osoba wybrała ostatnio
+    await s.flush()
     return conv
 
 

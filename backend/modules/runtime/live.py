@@ -16,7 +16,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -39,6 +39,10 @@ SPEAK_EVERY_S = 0.4
 MAX_STREAMS_PER_USER = 12
 PING_S = 15.0
 EVENT_WINDOW_S = 6.0
+#: co ile sekund węzeł czyta z bazy znaczniki zmian elementów (tylko gdy ktoś słucha)
+CHANGES_EVERY_S = 1.5
+#: okno wstecz dla znaczników (transakcja mogła zatwierdzić się po czasie zapisu)
+CHANGES_WINDOW_S = 10.0
 LiveKind = Literal[
     "run.queued",
     "run.started",
@@ -115,6 +119,18 @@ def _iso(ts: datetime) -> str:
 ASSISTANT_ID = "assistant"
 
 
+class ChangeSource(Protocol):
+    """Źródło zmian elementów (A45), wpinane w ``app/cooperation.py``."""
+
+    async def changes_since(
+        self, s: AsyncSession, since: datetime
+    ) -> list[tuple[str, str, datetime]]: ...
+
+    async def allowed(
+        self, s: AsyncSession, actor: Principal, kind: str, element_id: str
+    ) -> bool: ...
+
+
 class LiveHub:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self.sessionmaker = sessionmaker
@@ -125,6 +141,11 @@ class LiveHub:
         self._last_poll: datetime | None = None
         #: nowy przebieg na tym węźle: pętla uzgadniania wraca do szybkiego rytmu bez czekania
         self._wake = asyncio.Event()
+        self.changes: ChangeSource | None = None
+        self._changes_task: asyncio.Task[None] | None = None
+        #: od kiedy zmiany są nowe dla tej listy odbiorców i które już wysłano
+        self._changes_from: datetime = utcnow()
+        self._sent: set[tuple[str, str, datetime]] = set()
 
     # ------------------------------------------------------------ subskrypcje
 
@@ -138,10 +159,14 @@ class LiveHub:
             self._subs.discard(old)
             self._push(old, None)
         sub = Subscription(p)
+        if not self._subs:
+            self._changes_from = utcnow()
         self._subs.add(sub)
         log.debug("Strumień na żywo +1: użytkownik %s ma %d", p.user_id, self._count(p.user_id))
         if self._loop_task is None or self._loop_task.done():
             self._loop_task = asyncio.create_task(self._reconcile_loop())
+        if self.changes is not None and (self._changes_task is None or self._changes_task.done()):
+            self._changes_task = asyncio.create_task(self._changes_loop())
         return sub
 
     def _count(self, user_id: str) -> int:
@@ -155,9 +180,14 @@ class LiveHub:
                 sub.principal.user_id,
                 self._count(sub.principal.user_id),
             )
-        if not self._subs and self._loop_task is not None:
-            self._loop_task.cancel()
-            self._loop_task = None
+        if not self._subs:
+            self._stop_loops()
+
+    def _stop_loops(self) -> None:
+        for task in (self._loop_task, self._changes_task):
+            if task is not None:
+                task.cancel()
+        self._loop_task = self._changes_task = None
 
     async def stream(self, sub: Subscription) -> AsyncIterator[dict[str, Any]]:
         """Migawka, potem zdarzenia różnicowe, ``ping`` co 15 s, ``bye`` przy zamknięciu węzła."""
@@ -184,9 +214,7 @@ class LiveHub:
         """Zamknięcie węzła: ``bye`` i koniec wszystkich strumieni (klient połączy się z nowym węzłem)."""
         for sub in list(self._subs):
             self._push(sub, None)
-        if self._loop_task is not None:
-            self._loop_task.cancel()
-            self._loop_task = None
+        self._stop_loops()
 
     def _push(self, sub: Subscription, item: dict[str, Any] | None) -> None:
         try:
@@ -380,6 +408,39 @@ class LiveHub:
                 "cost_usd": round(sum(r.cost_usd or 0.0 for r in recent), 4),
             },
         }
+
+    # ------------------------------------------------------------ zmiany elementów
+
+    async def _changes_loop(self) -> None:
+        while True:
+            await asyncio.sleep(CHANGES_EVERY_S)
+            try:
+                await self.push_changes()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning("Zdarzenia o zmianach nie zostały wysłane", exc_info=True)
+
+    async def push_changes(self) -> None:
+        """Zdarzenie ``element.changed`` dla osób, które widzą zmieniony element. Bez treści."""
+        source = self.changes
+        if source is None or not self._subs:
+            return
+        since = max(self._changes_from, utcnow() - timedelta(seconds=CHANGES_WINDOW_S))
+        async with self.sessionmaker() as s:
+            found = await source.changes_since(s, since)
+            fresh = [c for c in found if c not in self._sent]
+            self._sent = set(found)
+            for kind, element_id, _ in fresh:
+                allowed: dict[str, bool] = {}
+                for sub in list(self._subs):
+                    who = sub.principal.user_id
+                    if who not in allowed:
+                        allowed[who] = await source.allowed(s, sub.principal, kind, element_id)
+                    if allowed[who]:
+                        self._push(
+                            sub, {"kind": "element.changed", "element": kind, "id": element_id}
+                        )
 
     # ------------------------------------------------------------ uzgadnianie z bazą
 

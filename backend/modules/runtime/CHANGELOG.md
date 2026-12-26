@@ -5,6 +5,7 @@
 - `outside.py`: narzędzia wbudowane CLI i zewnętrzne serwery MCP zgłaszane obserwatorowi A46 ze strumienia zdarzeń.
 
 ## Niewydane
+- Strumień na żywo wysyła też `element.changed` (rodzaj i identyfikator, bez treści) ze źródła wpiętego przez A45, tylko osobom z dostępem do elementu.
 - Serwer MCP wymagający podpisu (`sigv4`) trafia do konfiguracji agenta jako przekaźnik XBPM, po wydaniu przepustki.
 - Źródło zużycia AI `desktop`: rozmowa z agentem w aplikacji na pulpicie.
 - Zużycie AI per wywołanie CLI (`usage.py`, tabela `ai_usage`, migracja `0099` z uzupełnieniem z `agent_runs` i `ai_calls`): źródło (chat, page, builder, process, agent, repair, assist), proces i przebieg procesu, agent, użytkownik, rozmowa, tokeny wejścia/wyjścia/pamięci podręcznej, koszt `total_cost_usd`, tury, czas wykonania. Wiersz przebiegu powstaje przy starcie (`start(source=...)`, delegacja dziedziczy po rodzicu), liczby dopisuje koniec przebiegu, krótkie zapytania (`complete`) zapisują liczby z wyniku CLI. Statystyki administratora (`usage_stats.py`, `usage_router.py`): `GET /api/usage/summary|groups|calls|models` (settings.manage).

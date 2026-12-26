@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session, get_container
 from app.wiring import Container
 from modules import audit
-from modules.human import draft, service
+from modules.human import claims, draft, service
+from modules.human.models import HumanTask
 from modules.human.service import Decision
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
@@ -39,10 +40,12 @@ async def list_tasks(
         s, open_only=not all, run_id=run_id, viewer=p, oldest_first=order == "oldest"
     )
     names = await service.run_names(s, [t.run_id for t in tasks])
+    holders = await claims.names(s, [h for t in tasks if (h := claims.holder(t))])
     return {
         "items": [
             {
                 **service.to_dict(t),
+                "claim": claims.to_dict(t, p, holders),
                 "process_name": names.get(t.run_id, ""),
                 "can_decide": service.can_decide(t, p),
             }
@@ -179,6 +182,7 @@ async def save_draft(
 ) -> dict[str, Any]:
     """Tylko zmienione pola: szkic widzi asystent, a człowiek nie traci pracy po odświeżeniu."""
     task = await service.get_to_decide(s, task_id, p)
+    await _not_taken(s, p, task)
     await draft.save(s, task, body.values, body.records)
     return service.to_dict(task)
 
@@ -197,6 +201,7 @@ async def decide_proposal(
 ) -> dict[str, Any]:
     """Zgoda albo odmowa na zmianę zaproponowaną przez asystenta. Tylko człowiek."""
     task = await service.get_to_decide(s, task_id, p)
+    await _not_taken(s, p, task)
     await draft.decide(s, task, proposal_id, body.accept)
     audit.record(
         s,
@@ -210,6 +215,69 @@ async def decide_proposal(
     )
     await s.commit()
     return service.to_dict(task)
+
+
+async def _not_taken(s: AsyncSession, p: Principal, task: HumanTask) -> None:
+    """Szkic i propozycje zmienia tylko przyjmujący (albo ktokolwiek, gdy zadanie jest wolne)."""
+    who = claims.holder(task)
+    if who not in (None, p.user_id):
+        raise await claims.taken_error(s, task)
+
+
+async def _claim_view(s: AsyncSession, p: Principal, task: HumanTask) -> dict[str, Any]:
+    who = claims.holder(task)
+    known = await claims.names(s, [who] if who else [])
+    return {
+        "status": task.status,
+        "claim": claims.to_dict(task, p, known),
+        "shared": await claims.is_shared(s, task),
+        "can_decide": service.can_decide(task, p),
+    }
+
+
+class ClaimIn(BaseModel):
+    #: przejęcie: identyfikator osoby, od której świadomie przejmujemy zadanie
+    take_from: str | None = Field(default=None, max_length=36)
+
+
+@router.get("/{task_id}/claim")
+async def get_claim(
+    task_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await _claim_view(s, p, await service.get(s, task_id, p))
+
+
+@router.post("/{task_id}/claim")
+async def claim_task(
+    task_id: str,
+    body: ClaimIn,
+    p: Principal = Depends(work),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    task = await service.get_to_decide(s, task_id, p)
+    await claims.claim(s, p, task, take_from=body.take_from)
+    await s.commit()
+    return await _claim_view(s, p, task)
+
+
+@router.post("/{task_id}/claim/renew")
+async def renew_claim(
+    task_id: str, p: Principal = Depends(work), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    task = await service.get_to_decide(s, task_id, p)
+    await claims.renew(s, p, task)
+    await s.commit()
+    return await _claim_view(s, p, task)
+
+
+@router.delete("/{task_id}/claim")
+async def release_claim(
+    task_id: str, p: Principal = Depends(work), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    task = await service.get_to_decide(s, task_id, p)
+    await claims.release(s, p, task)
+    await s.commit()
+    return await _claim_view(s, p, task)
 
 
 @router.post("/{task_id}/complete")

@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.17.0 — 2026-12-26
+- Przyjęcie zadania (`claims`): „Biorę to”, oddanie, przejęcie, wygaśnięcie po 30 min bez aktywności (migracja `0115`). Odpowiedź, szkic i propozycje asystenta są odrzucane, gdy zadanie ma kto inny (`human.claimed`). Zadanie nieprzyjęte przyjmuje odpowiedź jak dawniej. Zamknięcie zadania jest warunkowe, więc z dwóch równoczesnych odpowiedzi zapisuje się jedna.
+
 ## 0.16.0 — 2026-12-25
 - `needs_input`: czy zadanie wymaga czegoś więcej niż decyzji (używa go odpowiedź zbiorcza, moduł `attention`). Rozstrzyganie bez zmian.
 

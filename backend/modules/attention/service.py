@@ -103,7 +103,14 @@ async def _groups(s: AsyncSession, viewer: Principal) -> dict[str, tuple[str, li
     )
     tasks = list(await s.scalars(stmt))
     seen = await human.visible_set(s, tasks, viewer)
-    tasks = [t for t in tasks if t.id in seen and human.can_decide(t, viewer)]
+    # sprawy przyjęte przez kogoś innego nie wchodzą do wspólnej decyzji
+    tasks = [
+        t
+        for t in tasks
+        if t.id in seen
+        and human.can_decide(t, viewer)
+        and human.claims.holder(t) in (None, viewer.user_id)
+    ]
     keys = await _keys(s, tasks)
     out: dict[str, tuple[str, list[HumanTask]]] = {}
     for t in tasks:

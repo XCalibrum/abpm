@@ -66,6 +66,10 @@ class HumanTask(Owned, Base):
     response: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: przyjęcie zadania (``claims``): kto je ma, od kiedy i kiedy ostatnio pulsował
+    claimed_by: Mapped[str | None] = mapped_column(String(36))
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    claim_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class TaskResult(Owned, Foldered, Base):

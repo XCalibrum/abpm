@@ -30,6 +30,7 @@ import modules.mail
 import modules.mcp_gateway
 import modules.objects
 import modules.pages
+import modules.presence
 import modules.processes
 import modules.quick_actions
 import modules.repair
@@ -77,4 +78,5 @@ REGISTERED = (
     modules.effects,
     modules.traces,
     modules.immunity,
+    modules.presence,
 )

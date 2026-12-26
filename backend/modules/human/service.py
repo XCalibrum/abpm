@@ -14,10 +14,11 @@ from sqlalchemy import String, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError, Forbidden, Issue, NotFound
+from app.core.errors import DomainError, Forbidden, Issue, NotFound
 from app.core.redaction import redact
 from modules import audit
 from modules.forms import Form, validate_values
+from modules.human import claims
 from modules.human.draft import proposals
 from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, ResultShelf, TaskResult
 from modules.identity import Permission, Principal, access
@@ -278,7 +279,9 @@ async def complete(
     """Zapisuje odpowiedź (bez commita — robi to wołający, potem wywołuje nasłuchiwaczy)."""
     task = await get_to_decide(s, task_id, actor)
     if task.status != "open":
-        raise Conflict("human.closed", "To zadanie zostało już zamknięte.")
+        raise claims.closed_error()
+    if claims.holder(task) not in (None, actor.user_id):
+        raise await claims.taken_error(s, task)
     text = text.strip()
     if len(text) > MAX_TEXT:
         raise _invalid(f"Tekst może mieć najwyżej {MAX_TEXT} znaków.", "text")
@@ -357,6 +360,7 @@ async def complete(
                 raise _invalid("Poprawki danych obiektu mają niepoprawny format.", "values")
             response["objects"] = object_edits
             response["by"] = actor.user_id
+    await claims.close_if_free(s, actor, task)
     task.response = response
     task.status = "done"
     task.completed_at = utcnow()

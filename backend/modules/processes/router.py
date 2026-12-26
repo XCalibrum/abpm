@@ -112,11 +112,12 @@ async def get_process(
 async def update_process(
     process_id: str,
     body: ProcessSpec,
+    base: str | None = Query(default=None, max_length=32),
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await service.get_for(s, p, process_id, edit=True)
-    process = await service.update(s, p, process_id, body)
+    process = await service.update(s, p, process_id, body, base=base)
     await s.commit()
     return await service.detail(s, process)
 

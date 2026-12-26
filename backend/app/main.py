@@ -64,6 +64,7 @@ from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
 from modules.pages.router import router as pages_router
+from modules.presence.router import router as presence_router
 from modules.processes.router import router as processes_router
 from modules.proof.router import router as proof_router
 from modules.quick_actions.router import router as quick_actions_router
@@ -264,6 +265,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         processes_router,
         repair_router,
         human_router,
+        presence_router,
         attention_router,
         human_results_router,
         engine_router,

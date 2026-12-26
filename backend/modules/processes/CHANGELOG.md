@@ -2,6 +2,7 @@
 
 ## Niewydane
 - Rodzaj kroku `script` (`script`, `script_inputs`) i jego walidacja.
+- Wersja szkicu `revision` w odpowiedziach i `PUT /api/processes/{id}?base=`: zapis z nieaktualnej wersji kończy się `409 processes.stale`. Bez `base` działa jak dawniej.
 
 ## 0.37.0 — 2026-12-26
 - `GET /api/processes`: filtry `trigger`, `human_tasks`, `published`, `agent` oraz strony (`limit`, `offset`, `letter`, `sort`, `dir`, `in_folder`). Lista zwraca `human_tasks`. Eksport `ProcessFilters`.

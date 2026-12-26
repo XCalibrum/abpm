@@ -349,3 +349,22 @@ async def test_batch_size_is_limited(client):
     too_many = [f"id{i}" for i in range(attention.MAX_BATCH + 1)]
     assert (await _answer(client, "k", too_many)).status_code == 422
     assert (await _answer(client, "k", [])).status_code == 422
+
+
+async def test_task_taken_by_someone_else_leaves_group_and_is_skipped(client, container):
+    pid = await _process(client, _spec("Urlopy", _review(_field("numer"))))
+    runs = [await _go(client, container, pid, numer=f"U{i}") for i in (1, 2, 3)]
+    [group] = await _groups(client)
+    taken = _task_id(runs[0])
+    async with container.db.sessionmaker() as s:
+        other = Principal(
+            user_id="ola", username="ola", display_name="Ola", permissions=frozenset({"*"})
+        )
+        await human.claims.claim(s, other, await human.get(s, taken))
+        await s.commit()
+    [left] = await _groups(client)
+    assert left["count"] == 2
+    r = await _answer(client, group["key"], [_task_id(x) for x in runs])
+    assert r.status_code == 200, r.text
+    assert len(r.json()["done"]) == 2
+    assert [x["code"] for x in r.json()["skipped"]] == ["human.claimed"]

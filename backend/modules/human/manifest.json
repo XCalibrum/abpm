@@ -1,7 +1,7 @@
 {
   "id": "A16",
   "name": "human",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "status": "DONE",
   "source": "adaptacja: xbpm human (zadanie, walidacja odpowiedzi, idempotentne tworzenie) — bez ról, przypisań, plików i eskalacji",
   "provides": [
@@ -9,9 +9,10 @@
     "encja `HumanTask` (Owned): rodzaje `question` (agent dopytuje), `approval` (akceptacja/odrzucenie wyniku, `final` po wyczerpaniu poprawek), `manual` (formularz A20)",
     "`create` (idempotentne po kroku i rodzaju), `complete` (walidacja, audyt `task.complete`), `get`, `list_tasks`, `cancel_for_run`, `needs_input`, `to_dict`, `TaskListener`",
     "API: GET /api/tasks (?all, ?run_id), GET /api/tasks/{id}, POST /api/tasks/{id}/complete (task.work)",
+    "`claims` (przyjęcie zadania: `claim`, `renew`, `release`, `holder`, wygasa po 30 min); API GET, POST, DELETE /api/tasks/{id}/claim i POST /api/tasks/{id}/claim/renew. `complete` odrzuca odpowiedź na zadanie przyjęte przez kogoś innego (`human.claimed`)",
     "asystent zadania manualnego: `HumanTask.assistant` i `draft`; `draft` (szkic i propozycje zmian, zapis tylko za zgodą człowieka); API PATCH /api/tasks/{id}/draft, POST /api/tasks/{id}/proposals/{pid} (task.work)"
   ],
-  "requires": ["A03", "A04", "A20", "core (db, errors, redaction)"],
+  "requires": ["A03", "A04", "A20", "A45", "core (db, errors, redaction)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/human"
 }

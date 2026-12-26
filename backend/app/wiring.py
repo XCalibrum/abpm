@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app import command_tools, graphics, icon_access, mail_tools
+from app import command_tools, cooperation, graphics, icon_access, mail_tools
 from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
@@ -186,6 +186,7 @@ def build_container(settings: Settings) -> Container:
     files.READERS[:] = [human.file_reader]
     files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
+    cooperation.wire(runs.live)  # A45: kto widzi i edytuje element oraz zdarzenia o zmianach
     return Container(
         settings=settings,
         db=db,

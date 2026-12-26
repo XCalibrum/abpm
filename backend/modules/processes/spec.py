@@ -347,8 +347,9 @@ class Step(_Strict):
     @classmethod
     def _drop_proof(cls, data: Any) -> Any:
         """Definicje zapisane w wersji 0.4.9 mają pole usuniętej funkcji „Wynik z dowodem”."""
-        if isinstance(data, dict):
-            data.pop("proof", None)
+        # kopia: wejściem bywa ``Process.spec``, a z niego liczy się wersja zapisu (``app.core.revision``)
+        if isinstance(data, dict) and "proof" in data:
+            return {k: v for k, v in data.items() if k != "proof"}
         return data
 
     @model_validator(mode="before")

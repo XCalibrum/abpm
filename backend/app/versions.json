@@ -245,6 +245,12 @@
       "date": "2026-12-26",
       "pl": "Poczekalnia: operacje nieodwracalne i maile agentów mogą odczekać ustalony czas i da się je zatrzymać. Raport przewidywalnych decyzji przy procesie. Ostrzeżenie o cudzych zmianach także przy agentach, obiektach, stronach, wiedzy i szablonach.",
       "en": "Waiting room: irreversible operations and agent emails can wait for a set time and be stopped. Report of predictable decisions for a process. Warning about other people's changes now also covers agents, objects, pages, knowledge and templates."
+    },
+    {
+      "commits": 490,
+      "date": "2026-12-26",
+      "pl": "Poprawka zapisu procesów po usunięciu „Wyniku z dowodem”, przewodnik udostępniania i przyjmowanie zadań w Desktopie w przeglądarce",
+      "en": "Fixed saving processes after the removal of verified results, sharing guide and taking tasks in the browser Desktop"
     }
   ]
 }

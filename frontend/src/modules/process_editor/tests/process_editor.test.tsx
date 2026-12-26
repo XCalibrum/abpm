@@ -286,7 +286,7 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1/steps/g" });
     await user.type(await screen.findByLabelText("Co rozstrzyga bramka"), "Czy właściciel zgodził się?");
     for (const gone of ["Pool", "Rodzaj kroku", "Proces zaczyna się tutaj"]) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(1); // tylko rodzaj warunków bramki
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(2); // „Którędy iść dalej” i „Jak wybierać drogę”
     await user.type(screen.getByLabelText("Warunek 1"), "zgoda");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await screen.findByRole("group", { name: "Przebieg" });

@@ -19,9 +19,11 @@ import { describeRule } from "./sourceExpr";
 import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
 import { branches, connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
+import { syncJoins } from "./joins";
 
 const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode };
 const KINDS = STEP_KINDS;
+const LINK_COLORS: Record<LinkMode, string> = { next: "rgb(var(--accent))", rework: "rgb(var(--reject))", error: "rgb(var(--danger))" };
 
 type CanvasNode = PoolCanvasNode | LoopCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode;
 /** Uwagi dotyczące startu procesu — pokazywane na bloczku startowym. */
@@ -270,7 +272,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
           <X size={13} aria-hidden />
         </button>
       </div>
-      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: [...SYSTEM_KINDS.filter((k) => k !== "loop_end"), "gate" as StepKind] }].map((pool) => (
+      {[...spec.pools.filter((p) => !p.system).map((p) => ({ id: p.id, kinds: KINDS.filter((k) => !isSystemKind(k) || k === "manual") })), { id: SYSTEM_POOL, kinds: [...SYSTEM_KINDS.filter((k) => k !== "loop_end" && k !== "fork" && k !== "join"), "gate" as StepKind] }].map((pool) => (
         <div key={pool.id} className="border-t border-border py-1">
           <p className="truncate px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{poolName(pool.id)}</p>
           {pool.kinds
@@ -343,11 +345,14 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const title = (id: string | undefined) => spec.steps.find((s) => s.id === id)?.title ?? "";
   const poolName = (id: string) => (id === SYSTEM_POOL ? t("process.pool.system") : pools.find((p) => p.id === id)?.name || t("process.pool.agent"));
 
+  /** Zmiana układu strzałek: „Połącz” idzie za miejscem, w którym gałęzie się schodzą. */
+  const change = (next: ProcessSpec) => onChange(syncJoins(spec, next));
+
   const insert = (slot: Slot, kind: StepKind) => {
-    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`), undefined, t(kind === "fork" ? "process.kind.join" : "process.kind.loop_end"));
+    const out = insertStep(spec, slot, kind, t(`process.kind.${kind}`), undefined, t("process.kind.loop_end"));
     setPicked(null);
     if (!out) return;
-    onChange(out.spec);
+    change(out.spec);
     setNotice(t("process.drag.inserted", { kind: t(`process.kind.${kind}`) }));
   };
 
@@ -384,8 +389,8 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const possible = payload.kind === "palette" ? pool !== null : moveStep(spec, payload.id, p) !== null;
     return possible ? { ok: true, text: where(p, pool) } : { ok: false, text: t("process.drag.no_pool") };
   };
-  const latest = useRef({ verdict, layout, spec, insert, onChange });
-  latest.current = { verdict, layout, spec, insert, onChange };
+  const latest = useRef({ verdict, layout, spec, insert, change });
+  latest.current = { verdict, layout, spec, insert, change };
   useEffect(
     () =>
       dragStore.setSession({
@@ -398,7 +403,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
           if (payload.kind === "palette") return latest.current.insert(p, payload.step);
           const moved = p.move ? moveToPool(sp, payload.id, p.pool) : moveStep(sp, payload.id, p);
           if (!moved) return;
-          latest.current.onChange(moved);
+          latest.current.change(moved);
           setNotice(t("process.drag.moved", { name: payload.label }));
         },
         missed: () => setNotice(t("process.drag.cancelled")),
@@ -465,7 +470,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
 
   const removeOnCanvas = (id: string) => {
     const name = title(id);
-    onChange(detachStep(spec, id));
+    change(detachStep(spec, id));
     setUndo({ spec, name });
     setNotice(t("process.step.removed", { name }));
   };
@@ -484,10 +489,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const cur = linkRef.current;
     setLink(null);
     if (!cur || !target) return;
-    const { spec: sp, onChange: change } = latest.current;
+    const { spec: sp, change: apply } = latest.current;
     const next = connectSteps(sp, cur.source, target, cur.mode);
     if (!next) return setNotice(t("process.link.unavailable"));
-    change(next);
+    apply(next);
     setNotice(t("process.link.done", { a: sp.steps.find((s) => s.id === cur.source)?.title ?? "", b: sp.steps.find((s) => s.id === target)?.title ?? "" }));
   };
   const linkRef = useRef(link);
@@ -525,7 +530,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") setPickedWire(null);
       if (e.key === "Delete" && !readOnly) {
-        onChange(removeEdge(spec, pickedWire));
+        onChange(syncJoins(spec, removeEdge(spec, pickedWire)));
         setPickedWire(null);
       }
     };
@@ -555,7 +560,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       setPickedWire(id);
     },
     removeEdge: (id) => {
-      onChange(removeEdge(spec, id));
+      change(removeEdge(spec, id));
       setPickedWire(null);
       setNotice(t("process.link.removed"));
     },
@@ -613,7 +618,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       };
       if (e?.kind === "error") return { ...common, color: "rgb(var(--danger))", dash: "2 5", label: t("process.wire.error"), labelPos: r.label, outlined: true };
       if (e?.kind === "rework" && src?.kind === "wait") return { ...common, color: "rgb(var(--muted))", dash: "3 4", label: t("process.wire.retry"), labelPos: r.label, outlined: true };
-      if (e?.kind === "rework") return { ...common, color: src?.approval || src?.kind === "review" ? "rgb(var(--danger))" : "rgb(var(--warning))", dash: "6 5", label: t(src?.approval || src?.kind === "review" ? "process.wire.rejected" : "process.wire.rework"), labelPos: r.label, outlined: true };
+      if (e?.kind === "rework") return { ...common, color: "rgb(var(--reject))", dash: "6 5", label: t(src?.approval || src?.kind === "review" ? "process.wire.rejected" : "process.wire.rework"), labelPos: r.label, outlined: true };
       if (src && branches(src.kind)) {
         const ways = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
         const at = ways.findIndex((x) => x.id === r.id);
@@ -771,13 +776,13 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             <svg aria-hidden className="pointer-events-none absolute inset-0 z-30 h-full w-full overflow-visible">
               <defs>
                 <marker id="abpm-link-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                  <path d="M 0 0 L 10 5 L 0 10 z" fill={link.mode === "next" ? "rgb(var(--accent))" : "rgb(var(--danger))"} />
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill={LINK_COLORS[link.mode]} />
                 </marker>
               </defs>
               <path
                 d={`M ${link.sx} ${link.sy} C ${link.sx + 60} ${link.sy}, ${link.x - 60} ${link.y}, ${link.x} ${link.y}`}
                 fill="none"
-                stroke={link.mode === "next" ? "rgb(var(--accent))" : "rgb(var(--danger))"}
+                stroke={LINK_COLORS[link.mode]}
                 strokeWidth={2.5}
                 strokeDasharray="6 4"
                 markerEnd="url(#abpm-link-arrow)"

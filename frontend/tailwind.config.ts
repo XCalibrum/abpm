@@ -19,6 +19,7 @@ export default {
         danger: "rgb(var(--danger) / <alpha-value>)",
         success: "rgb(var(--success) / <alpha-value>)",
         warning: "rgb(var(--warning) / <alpha-value>)",
+        reject: "rgb(var(--reject) / <alpha-value>)",
         advanced: "rgb(var(--advanced) / <alpha-value>)",
         kind: {
           agent: "rgb(var(--kind-agent) / <alpha-value>)",

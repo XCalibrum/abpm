@@ -282,7 +282,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
         aria-expanded={folded ? listOpen : undefined}
         onClick={() => (canvas.linking ? canvas.finishLink(step.id) : folded ? setListOpen(!listOpen) : canvas.openStep(step.id))}
         onKeyDown={(e) => {
-          if (e.key === "Delete") {
+          if (e.key === "Delete" && step.kind !== "join") {
             e.preventDefault();
             canvas.removeStep(step.id);
           }
@@ -352,7 +352,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
           })}
         </div>
       )}
-      {!canvas.readOnly && <button
+      {!canvas.readOnly && step.kind !== "join" && <button
         type="button"
         aria-label={t("process.step.remove", { name: step.title })}
         title={t("process.step.remove", { name: step.title })}
@@ -412,11 +412,11 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
             style={{ pointerEvents: "auto", touchAction: "none", top: `${anchorTop(anchors, mode)}%` }}
             className={cn(
               "nopan absolute -right-[9px] z-20 grid h-[18px] w-[18px] -translate-y-1/2 cursor-crosshair place-items-center rounded-full border-2 bg-surface shadow-sm transition-[opacity,transform] hover:scale-125 focus-visible:opacity-100 motion-reduce:transition-none",
-              mode === "next" ? "border-accent text-accent" : "border-danger text-danger",
+              mode === "next" ? "border-accent text-accent" : mode === "rework" ? "border-reject text-reject" : "border-danger text-danger",
               active ? "scale-125 opacity-100" : "opacity-0 group-hover:opacity-100",
             )}
           >
-            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", mode === "next" ? "bg-accent" : "bg-danger")} />
+            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", mode === "next" ? "bg-accent" : mode === "rework" ? "bg-reject" : "bg-danger")} />
           </button>
         );
       })}

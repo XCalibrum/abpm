@@ -218,9 +218,9 @@
     },
     {
       "commits": 430,
-      "date": "2026-12-25",
-      "pl": "Jedna decyzja dla wielu podobnych zadań, dziennik skutków przebiegu w usługach zewnętrznych, czat w edytorze procesu, krok Skrypt i limity tokenów obejmujące krótkie zapytania AI",
-      "en": "One decision for many similar tasks, a journal of what a run changed in external services, chat in the process editor, the Script step and token limits covering short AI queries"
+      "date": "2026-12-26",
+      "pl": "Dodatki w Ustawieniach (UDM: urządzenia jako narzędzia agentów, XBPM Voice: dyktowanie, od teraz do doinstalowania), jedna decyzja dla wielu podobnych zadań, dziennik skutków przebiegu, czat w edytorze procesu, krok Skrypt i limity tokenów dla krótkich zapytań AI",
+      "en": "Add-ons in Settings (UDM: devices as agent tools, XBPM Voice: dictation, now installed as an add-on), one decision for many similar tasks, a journal of what a run changed, chat in the process editor, the Script step and token limits for short AI queries"
     }
   ]
 }

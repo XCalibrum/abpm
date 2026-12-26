@@ -1,6 +1,7 @@
 # CHANGELOG — F05 chat
 
 ## 0.7.0 — 2026-12-26
+- `AgentWorking`: plakietka „agent pracuje” dla formularza i schematu.
 - `AgentControl` i `AgentPickerDialog`: ikona wybranego agenta ze zmianą (zadanie manualne, edytor procesu).
 
 ## 0.6.0 — 2026-12-25

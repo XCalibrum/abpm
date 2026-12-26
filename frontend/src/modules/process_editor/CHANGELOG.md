@@ -1,6 +1,7 @@
 # CHANGELOG — F06 process_editor
 
 ## 0.52.0 — 2026-12-26
+- Praca agenta nie przerysowuje schematu: paleta zostaje zablokowana, widok rusza się tylko przy zmianie kroków, plakietka z ośmiornicą i klepsydrą.
 - W nagłówku edytora ikona agenta, który zmienia proces rozmową, z wyborem agenta (ten sam układ co przy zadaniu).
 
 ## 0.51.0 — 2026-12-26

@@ -1,6 +1,8 @@
 # CHANGELOG — F07 runs
 
 ## 0.33.0 — 2026-12-26
+- Ośmiornica w prawym dolnym rogu zadania manualnego otwiera czat z agentem, jak w edytorze procesu.
+- Praca agenta przy zadaniu jest widoczna: plakietka z ośmiornicą i klepsydrą.
 - Skutki czekające w poczekalni na karcie przebiegu: odliczanie, „Zatrzymaj”, rozstrzygnięcie wyniku niepewnego. Karta „Poczekalnia” na liście przebiegów obejmuje też skutki z rozmów. Stany „Czeka w poczekalni” i „Rozstrzygnij wynik”.
 - Ikony w nagłówku zadania: agent do pomocy (z wyborem), „Biorę to”, prowadzenie przez proces i przejście do przebiegu.
 

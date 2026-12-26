@@ -2,10 +2,11 @@
 import { MessageSquarePlus, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AgentControl, AgentPickerDialog, InSlot } from "@/modules/chat/AgentControl";
+import { AgentWorking } from "@/modules/chat/AgentWorking";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
+import { CornerOctopus } from "@/modules/chat/CornerOctopus";
 import { Button } from "@/modules/design_system";
-import { LoginOctopus } from "@/modules/shell/LoginOctopus";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { ProcessDetail, ProcessSpec } from "./processApi";
@@ -87,19 +88,17 @@ export function ProcessAssistant({ slot, process, changed, beforeSend, onActivit
           onPick={() => setPicking(true)}
         />
       </InSlot>
+      {open && working && <AgentWorking name={agent.name} />}
       {!open && (
-        <button
-          type="button"
-          aria-label={t("process.chat.hint")}
-          onClick={() => {
+        <CornerOctopus
+          working={working}
+          hint={t("process.chat.hint")}
+          busyText={t("process.chat.working")}
+          onOpen={() => {
             setStarted(true);
             setOpen(true);
           }}
-          className="save-octo-in group fixed bottom-3 right-3 z-40 flex items-end gap-1 rounded-2xl"
-        >
-          <span className={`mb-4 rounded-2xl border border-accent/50 bg-surface px-3 py-1.5 text-sm shadow-md ${working ? "" : "hidden group-hover:block group-focus-visible:block"}`}>{t(working ? "process.chat.working" : "process.chat.hint")}</span>
-          <LoginOctopus mood={working ? "busy" : "happy"} hue={200} className="octo-small pointer-events-none h-16 w-24 shrink-0 [&_.login-octo-clickable]:pointer-events-none" />
-        </button>
+        />
       )}
       {started && (
         <AssistantPanel

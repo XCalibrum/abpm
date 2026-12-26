@@ -2,8 +2,10 @@
 import { Check, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AgentControl, AgentPickerDialog, InSlot } from "@/modules/chat/AgentControl";
+import { AgentWorking } from "@/modules/chat/AgentWorking";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
+import { CornerOctopus } from "@/modules/chat/CornerOctopus";
 import { Button } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
@@ -138,6 +140,7 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
   const open = useSyncExternalStore(subscribe, () => openTask) === task.id;
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<{ agent: Assistant | null; total: number } | null>(null);
   const [picked, setPicked] = useState<Assistant | null>(null);
@@ -192,6 +195,19 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
           onPick={() => setPicking(true)}
         />
       </InSlot>
+      {working && open && assistant && <AgentWorking name={assistant.name} />}
+      {!open && (
+        <CornerOctopus
+          working={working}
+          hint={t("assistant.octopus")}
+          busyText={t("assistant.octopus.working")}
+          onOpen={() => {
+            if (!assistant) return setPicking(true);
+            setStarted(true);
+            setOpenTask(task.id);
+          }}
+        />
+      )}
       {waiting.length > 0 && (
         <button
           type="button"
@@ -229,6 +245,7 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
           onClose={() => setOpenTask(null)}
           beforeSend={draft.flush}
           onActivity={draft.refresh}
+          onWorking={setWorking}
           footer={
             (waiting.length > 0 || error) && (
               <div className="max-h-[45%] shrink-0 space-y-2 overflow-y-auto overflow-x-hidden border-t border-border p-3">

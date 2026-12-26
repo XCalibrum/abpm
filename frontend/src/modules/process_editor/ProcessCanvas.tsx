@@ -41,6 +41,8 @@ interface Props {
   onOpenStart: () => void;
   /** podgląd wersji: bez palety, „+”, przeciągania i usuwania */
   readOnly?: boolean;
+  /** chwilowa blokada (agent pracuje): paleta zostaje na miejscu, żeby schemat nie zmieniał szerokości */
+  busy?: boolean;
   /** wybór źródła wartości: klikalne tylko kroki poprzedzające, reszta wygaszona, edytowany i wybrany krok wyróżnione */
   pick?: { selectable: ReadonlySet<string>; current: string; selected?: string | null };
   /** podgląd przebiegu: kroki i przewody, którymi przeszedł przebieg do bieżącego miejsca, reszta wygaszona (bez ręcznego wygaszania) */
@@ -301,7 +303,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false }: Props) {
   const t = useT();
   const { resolved: theme } = useTheme();
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -417,12 +419,14 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const nodes = changed && [...changed].map((id) => ({ id: `step:${id}` })).filter((n) => rf.getNode(n.id));
     void rf.fitView({ padding: 0.12, maxZoom: 1, minZoom: 0.4, duration, ...(nodes?.length ? { nodes } : {}) });
   };
+  // widok rusza się tylko, gdy zmienił się zestaw kroków, nie po każdym odświeżeniu definicji
+  const changedKey = changed ? [...changed].sort().join() : "";
   useEffect(() => {
-    if (!follow) return;
+    if (!follow || !changedKey) return;
     // po ułożeniu nowych kroków na schemacie
-    const id = setTimeout(() => show.current(340), 80);
+    const id = setTimeout(() => show.current(600), 80);
     return () => clearTimeout(id);
-  }, [follow, changed]);
+  }, [follow, changedKey]);
   useEffect(() => {
     const el = box.current;
     if (!(fitOnResize || follow) || !el || typeof ResizeObserver === "undefined") return;
@@ -697,19 +701,23 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   return (
     <CanvasContext.Provider value={api}>
       <div className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
-        {!readOnly && <Palette
-          spec={spec}
-          focusKinds={focusKinds}
-          onFocus={(kind) => {
-            const kinds = focusKinds.includes(kind) ? focusKinds.filter((k) => k !== kind) : [...focusKinds, kind];
-            setFocus(kinds.length ? { id: processId, kinds } : null);
-            setNotice(kinds.length ? t("process.focus.hidden", { kind: kinds.map((k) => t(`process.kind.${k}`)).join(", ") }) : t("process.focus.shown"));
-          }}
-          onAdd={(kind) => {
-            // klik: na końcu procesu (pool z palety dobiera `poolFor`)
-            insert({}, kind);
-          }}
-        />}
+        {(!readOnly || busy) && (
+          <div className={cn("flex transition-opacity motion-reduce:transition-none", busy && "opacity-50")} {...(busy ? { inert: "" } : {})}>
+            <Palette
+              spec={spec}
+              focusKinds={focusKinds}
+              onFocus={(kind) => {
+                const kinds = focusKinds.includes(kind) ? focusKinds.filter((k) => k !== kind) : [...focusKinds, kind];
+                setFocus(kinds.length ? { id: processId, kinds } : null);
+                setNotice(kinds.length ? t("process.focus.hidden", { kind: kinds.map((k) => t(`process.kind.${k}`)).join(", ") }) : t("process.focus.shown"));
+              }}
+              onAdd={(kind) => {
+                // klik: na końcu procesu (pool z palety dobiera `poolFor`)
+                insert({}, kind);
+              }}
+            />
+          </div>
+        )}
         <div ref={box} className="abpm-canvas relative min-w-0 flex-1 overflow-hidden" role="group" aria-label={t("process.flow")}>
           <ReactFlow<CanvasNode>
             nodes={nodes}

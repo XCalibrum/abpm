@@ -139,7 +139,7 @@ export function ProcessEditorPage() {
           }
         />
       ) : (
-        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenStart={() => !working && navigate(`${base}/start`)} />
+        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} busy={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenStart={() => !working && navigate(`${base}/start`)} />
       )}
       <ProcessAssistant
         slot={agentSlot}

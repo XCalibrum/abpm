@@ -76,4 +76,13 @@ describe("Asystent zadania manualnego", () => {
     expect(screen.getByRole("button", { name: "Asystent: Analityk" })).toBeInTheDocument();
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/tasks/t1/conversation")?.body).toEqual({ agent_id: "a9" }));
   });
+
+  it("ośmiornica w rogu otwiera rozmowę z agentem zadania i znika, gdy panel jest otwarty", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "POST /tasks/t1/conversation": () => ({ json: CONVERSATION }) });
+    renderApp(<TaskForm task={TASK} onDone={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Poproś agenta o pomoc w tym zadaniu" }));
+    expect(await screen.findByRole("complementary", { name: "Asystent: Doradca" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Poproś agenta o pomoc w tym zadaniu" })).toBeNull();
+  });
 });

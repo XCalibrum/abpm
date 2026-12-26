@@ -95,14 +95,16 @@ describe("Czat w edytorze procesu", () => {
     await waitFor(() => expect(within(panel).getByRole("button", { name: "Wyślij" })).toBeEnabled());
     await user.type(within(panel).getByRole("textbox"), "Zmień nazwę{Enter}");
 
-    // agent pracuje: palety i „+” nie ma, żeby zapis człowieka nie nadpisał zmian agenta
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Rodzaje kroków" })).toBeNull());
+    // agent pracuje: paleta zostaje na miejscu (schemat nie skacze), ale jest zablokowana, i widać, kto pracuje
+    await waitFor(() => expect(screen.getByRole("complementary", { name: "Rodzaje kroków" }).closest("[inert]")).not.toBeNull());
+    expect(screen.getByText("Architekt pracuje…")).toBeInTheDocument();
     release();
 
     const step = await screen.findByRole("button", { name: /^Zadanie · Ocena ryzyka/ });
     expect(step.closest("[data-mark]")).toHaveAttribute("data-mark", "selected");
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
-    expect(await screen.findByRole("complementary", { name: "Rodzaje kroków" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("complementary", { name: "Rodzaje kroków" }).closest("[inert]")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Architekt pracuje…")).toBeNull());
 
     await user.click(await within(panel).findByRole("button", { name: "Cofnij zmiany" }));
     expect(await screen.findByRole("button", { name: /^Zadanie · Analiza/ })).toBeInTheDocument();

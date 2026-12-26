@@ -23,7 +23,8 @@ import type { CompleteBody, HumanTask } from "./runsApi";
 export function TaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
   const [typed, setTyped] = useState<string | null>(null);
   return (
-    <div className="space-y-3" onInputCapture={() => setTyped(task.id)}>
+    // nie `onInputCapture`: przerysowanie przed `onChange` pola cofnęłoby pierwszy wpis (np. wklejony tekst)
+    <div className="space-y-3" onInput={() => setTyped(task.id)}>
       <ClaimBar taskId={task.id} typing={typed === task.id} />
       {task.can_decide === false ? <WatchOnly task={task} /> : isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />}
     </div>

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError
 from app.core.redaction import is_truthy_flag, redact
 from app.version import VERSION
+from modules.mcp_gateway import observe
 from modules.mcp_gateway.catalog import ToolInfo, tools_for
 from modules.mcp_gateway.grants import Grant
 from modules.services import ServiceGateway
@@ -120,8 +121,10 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     builtin = ctx.builtins.get(name)
     if builtin is not None and name in ctx.grant.builtins:
         args = _check_args(builtin.input_schema, arguments or {})
+        await observe.before(ctx, builtin, args)
         try:
             value = await builtin.handler(ctx.grant, args)
+            await observe.after(ctx, builtin, value)
             if isinstance(value, RichResult):
                 result = _text_result(value.value, is_error=False)
                 result["content"] += [
@@ -141,6 +144,7 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
         "run_id": ctx.grant.run_id,
     }
     ref = tool.ref
+    await observe.before(ctx, tool, args)
     try:
         if tool.fresh_arg is None:
             result = await ctx.services.call(ref.service_id, ref.operation, args, **who)
@@ -153,6 +157,7 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     except DomainError as exc:
         # komunikat ludzki trafia do agenta, by mógł poprawić argumenty albo zgłosić problem
         return _text_result(exc.message, is_error=True)
+    await observe.after(ctx, tool, result)
     flag = {"mock": True, "mock_example": result.get("mock_example")} if result.get("mock") else {}
     if "trace" in result:  # wynik ze śladu, a nie z wywołania usługi
         flag["trace"] = result["trace"]

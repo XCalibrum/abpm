@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from modules.runtime import RunManager
 
 #: klucze stanu przebiegu indeksowane krokiem, które po „Połącz” przechodzą z gałęzi do przebiegu nadrzędnego
-STEP_KEYS = ("data", "tools", "values", "records", "matches", "saved", "forks")
+STEP_KEYS = ("data", "tools", "values", "records", "matches", "saved", "forks", "taint")
 #: klucze, których gałąź nie dziedziczy po rozgałęzieniu
 _OWN_KEYS = ("pending", "resume", "restarts", "repair", "repair_resumes", "history", "error_rounds")
 

@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
+from app.core.taint import CLEAN, foreign
 from modules import audit, engine, files, forms, human, objects, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
@@ -184,6 +185,8 @@ async def start(
         )
     text, values = _input(spec, client, body)
     attached = await _owned_files(s, p, client, body.files)
+    # pracownik pisze w aplikacji sam, ale wiadomość z poczty napisał ktoś inny
+    origin = CLEAN if body.mail is None else foreign("mail", client.name)
     run = await runner.start(
         s,
         p,
@@ -191,7 +194,7 @@ async def start(
         text,
         "",
         values,
-        {"kind": "app", "label": client.name},
+        {"kind": "app", "label": client.name, "origin": origin.to_dict()},
         files=attached,
     )
     audit.record(

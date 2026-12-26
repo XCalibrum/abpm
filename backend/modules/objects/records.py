@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, and_, event, func, or_, select
+from sqlalchemy import ColumnElement, and_, event, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 
-from app.core import crypto, filter_expr
+from app.core import crypto, filter_expr, taint
 from app.core.db import utcnow
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
@@ -412,6 +412,37 @@ async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectR
     if rec is None or rec.object_id != obj.id or rec.deleted_at is not None:
         raise NotFound("rekord", record_id)
     return rec
+
+
+async def mark_origin(s: AsyncSession, rec: ObjectRecord, label: taint.Label) -> None:
+    """Dopisuje do zapisanego rekordu obce pochodzenie. Nie zmienia czasu edycji ani historii rekordu."""
+    if label != taint.FOREIGN or rec.taint == taint.FOREIGN:
+        return
+    await s.execute(
+        update(ObjectRecord)
+        .where(ObjectRecord.id == rec.id)
+        .values(taint=label, updated_at=ObjectRecord.updated_at)
+        .execution_options(synchronize_session=False)
+    )
+    set_committed_value(rec, "taint", label)
+
+
+async def origin(s: AsyncSession, record_ids: list[str]) -> taint.Mark:
+    """Pochodzenie danych z tych rekordów: własne dane firmy, a gdy któryś ma obce wartości, obce z nazwą obiektu."""
+    names: set[str] = set()
+    for start in range(0, len(record_ids), 500):
+        names.update(
+            await s.scalars(
+                select(ObjectDef.name)
+                .join(ObjectRecord, ObjectRecord.object_id == ObjectDef.id)
+                .where(
+                    ObjectRecord.id.in_(record_ids[start : start + 500]),
+                    ObjectRecord.taint == taint.FOREIGN,
+                )
+                .distinct()
+            )
+        )
+    return taint.join(taint.OWN_DATA, *(taint.foreign("record", n) for n in sorted(names)))
 
 
 async def context_text(s: AsyncSession, object_id: str, record_id: str) -> str:

@@ -24,6 +24,7 @@ from modules import (
     effects,
     files,
     human,
+    immunity,
     knowledge,
     library,
     mail,
@@ -116,6 +117,7 @@ def build_container(settings: Settings) -> Container:
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
     gateway.effects = effects.Journal(db.sessionmaker)  # A41: co przebiegi zrobiły na zewnątrz
     gateway.traces = traces.Traces(db.sessionmaker)  # A44: wspólne odczyty usług
+    gateway.watch = immunity.Watch(db.sessionmaker)  # A42: skąd pochodzą argumenty sterujące
     runs = RunManager(db.sessionmaker, settings, gateway)
     runs.post_run.append(artifacts.collector(db.sessionmaker))  # A17: pliki i linki z wyniku
     # A37: własna kopia plików w bibliotece (po A17, korzysta z jego wpisów)

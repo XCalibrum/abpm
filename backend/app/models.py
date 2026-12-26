@@ -22,6 +22,7 @@ import modules.forms
 import modules.guides
 import modules.human
 import modules.identity
+import modules.immunity
 import modules.knowledge
 import modules.library
 import modules.local_commands
@@ -75,4 +76,5 @@ REGISTERED = (
     modules.translations,
     modules.effects,
     modules.traces,
+    modules.immunity,
 )

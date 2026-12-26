@@ -334,7 +334,11 @@ class RecordTriggers:
                     actor,
                     spec.process_id,
                     values=param_values(spec.params, info, change.record_id, data),
-                    source={"kind": "record_trigger", "label": spec.label},
+                    source={
+                        "kind": "record_trigger",
+                        "label": spec.label,
+                        "origin": (await objects.records.origin(s, [rec.id])).to_dict(),
+                    },
                 )
             except DomainError as exc:
                 await s.rollback()

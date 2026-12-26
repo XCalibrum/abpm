@@ -78,6 +78,8 @@ class ServiceSettingsIn(BaseModel):
     mock: bool = False
     #: wybrany przykład MOCK per operacja (``{"operacja": "nazwa przykładu"}``), ma pierwszeństwo przed regułą
     mock_active: dict[str, str] = Field(default_factory=dict, max_length=300)
+    #: „Dane z zewnątrz”: odpowiedzi niosą treść spoza firmy (poczta, zgłoszenia klientów). Brak = bez zmian
+    external_data: bool | None = None
     environments: dict[Literal["test", "production"], EnvironmentConfigIn]
     #: tylko usługa brokera (Kafka, RabbitMQ)
     broker: BrokerSettingsIn | None = None

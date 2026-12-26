@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
+from app.core.taint import foreign
 from modules import anonymizer, audit, engine, human, processes, settings
 from modules.engine import Engine, ProcessRun
 from modules.forms import Form, FormField, FormSection
@@ -713,7 +714,13 @@ class Repair:
     ) -> tuple[bool, str]:
         """Praca agenta budującego (uprawnienia człowieka, który zatwierdził). ``(udało się, tekst wyniku)``."""
         started = await self.runs.start(
-            agent_id=agent_id, prompt=prompt, owner_id=owner_id, workdir_key=key, kind="repair"
+            agent_id=agent_id,
+            prompt=prompt,
+            owner_id=owner_id,
+            workdir_key=key,
+            kind="repair",
+            # polecenie cytuje błąd i opis zbudowany z danych przebiegu, a te mogły przyjść z zewnątrz
+            taint=foreign("error"),
         )
         await self.runs.wait(started.id)
         async with self.sessionmaker() as s:

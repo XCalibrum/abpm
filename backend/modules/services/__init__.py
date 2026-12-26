@@ -25,6 +25,16 @@ from modules.services.catalog import (
 from modules.services.catalog import create as create_service
 from modules.services.catalog import delete as delete_service
 from modules.services.client import CallResult
+from modules.services.control import (
+    ControlArg,
+    ToolShape,
+    ToolWatch,
+    Via,
+    control_args,
+    mark_of,
+    operation_shape,
+    response_mark,
+)
 from modules.services.effect import EffectCall, EffectJournal
 from modules.services.errors import ServiceCallError
 from modules.services.importer import import_definition
@@ -40,6 +50,7 @@ __all__ = [
     "PLAINTEXT_REFUSED",
     "SIGV4",
     "CallResult",
+    "ControlArg",
     "EffectCall",
     "EffectClass",
     "EffectJournal",
@@ -55,8 +66,12 @@ __all__ = [
     "Ticket",
     "TokenCache",
     "TraceStore",
+    "ToolShape",
+    "ToolWatch",
+    "Via",
     "add_operation",
     "check_broker_targets",
+    "control_args",
     "create_service",
     "credential_usage",
     "delete_operation",
@@ -66,8 +81,11 @@ __all__ = [
     "kafka_security_options",
     "load_definition",
     "local_servers",
+    "mark_of",
     "may_write",
+    "operation_shape",
     "operations_of",
+    "response_mark",
     "search",
     "to_dict",
     "update_operation",

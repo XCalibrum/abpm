@@ -34,8 +34,9 @@ from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import redact, redact_message
+from app.core.taint import Mark
 from modules import agents, audit, mcp_gateway, settings
-from modules.runtime import agent_home, delegation, limits, usage
+from modules.runtime import agent_home, delegation, limits, outside, provenance, usage
 from modules.runtime.catalog import ModelCatalog
 from modules.runtime.cli import (
     AgentRuntime,
@@ -230,6 +231,8 @@ class RunManager:
         self._cancel: dict[str, asyncio.Event] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._extra: dict[str, list[str]] = {}
+        #: klucze zewnętrznych serwerów MCP przebiegu (etykiety pochodzenia: ich odpowiedzi są obce)
+        self._external: dict[str, frozenset[str]] = {}
         self._seq: dict[str, int] = {}
         #: żywe przebiegi delegowane przez rodzica (przerwanie rodzica przerywa dzieci)
         self._children: dict[str, set[str]] = {}
@@ -270,14 +273,18 @@ class RunManager:
         kind: str = "agent",
         context_ref: str | None = None,
         source: str | None = None,
+        taint: Mark | None = None,
     ) -> AgentRun:
+        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy)."""
         if not prompt.strip():
             raise DomainError("runs.empty_prompt", "Napisz, co agent ma zrobić.", status_code=422)
         async with self.sessionmaker() as s:
             agent = await agents.get(s, agent_id)
             depth = 0
+            parent: AgentRun | None = None
             if parent_run_id:
-                depth = (await self.get(s, parent_run_id)).depth + 1
+                parent = await self.get(s, parent_run_id)
+                depth = parent.depth + 1
             else:  # delegacja dziedziczy zgodę rodzica, nowy przebieg musi się mieścić w limitach tokenów
                 await limits.ensure_within(
                     s,
@@ -285,6 +292,13 @@ class RunManager:
                     kind=kind,
                     runtime=str(agent.spec.get("runtime") or "claude-cli"),
                 )
+            mark = await provenance.at_start(
+                s,
+                taint,
+                parent=parent,
+                conversation_id=conversation_id,
+                session_id=session_id if resume else None,
+            )
             run = AgentRun(
                 agent_id=agent.id,
                 agent_version=agent.version,
@@ -301,6 +315,7 @@ class RunManager:
                 context_ref=context_ref,
                 owner_node=NODE_ID,
                 lease_until=lease_until(),
+                **provenance.values(mark),
             )
             s.add(run)
             await s.flush()
@@ -956,6 +971,9 @@ class RunManager:
             # przepustka żyje tyle, co przebieg (z zapasem), a nie stałe 4 godziny
             ttl=timedelta(minutes=minutes + GRANT_MARGIN_MINUTES),
         )
+        self._external[run.id] = frozenset(
+            [key for key, _, _ in external] + [key for key, _, _ in relayed]
+        )
         servers: dict[str, Any] = {}
         builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
         allowed = list(builtin)
@@ -1069,6 +1087,9 @@ class RunManager:
                     data={"input": data.get("input", {})},
                 )
             await es.commit()
+        if kind == "tool_use" and agent_id:
+            external = self._external.get(run_id, frozenset())
+            await outside.observe(self.services.watch, run_id, data, external)
         self.hub.publish(run_id, {"seq": seq, "kind": kind, "data": clean})
         self._live(self.live.run_event, run_id, kind, seq, data)
 
@@ -1202,5 +1223,6 @@ class RunManager:
         self._cancel.pop(run_id, None)
         self._tasks.pop(run_id, None)
         self._extra.pop(run_id, None)
+        self._external.pop(run_id, None)
         self._seq.pop(run_id, None)
         self._bypass.discard(run_id)

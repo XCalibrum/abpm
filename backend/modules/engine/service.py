@@ -45,6 +45,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
 from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
 from app.core.redaction import MASK, TOKEN_LITERAL, redact, redact_text
+from app.core.taint import OWN_DATA, Mark, join
 from modules import (
     agents,
     artifacts,
@@ -58,7 +59,7 @@ from modules import (
     services,
     settings,
 )
-from modules.engine import links, protocol, structured, visibility
+from modules.engine import links, protocol, provenance, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.locking import Locking
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
@@ -74,6 +75,7 @@ from modules.forms import Form, FormField, parse_date_value, summarize, validate
 from modules.identity import Permission, Principal, access
 from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
 from modules.runtime import AgentRun, LimitExceeded, RunEvent, RunManager, metrics
+from modules.runtime import provenance as agent_provenance
 
 log = logging.getLogger("abpm.engine")
 
@@ -363,7 +365,15 @@ def _arg_typed(value: Any, schema: dict[str, Any]) -> Any:
     return value
 
 
-def _put_result(st: dict[str, Any], step: Step, text: str) -> None:
+def _put_result(
+    st: dict[str, Any],
+    step: Step,
+    text: str,
+    mark: Mark | None = None,
+    fields: provenance.Fields | None = None,
+) -> None:
+    """Wynik kroku razem z pochodzeniem (bez ``mark`` i ``fields`` wynika ono z definicji kroku)."""
+    provenance.note(st, step, mark, fields)
     item = {"step": step.id, "title": step.title, "text": text}
     results: list[dict[str, Any]] = st["results"]
     for i, r in enumerate(results):
@@ -590,7 +600,8 @@ class Engine(Parallel, Rewind, Locking):
         """``stop_at``: krok, przed którym przebieg się zatrzyma (status ``paused``).
         ``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
         ``files``: opisy plików z magazynu (A25), które agent dostanie w ``attachments/`` swojego katalogu roboczego.
-        ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu)."""
+        ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu),
+        opcjonalnie ``origin`` z etykietą pochodzenia danych (``app.core.taint.Mark.to_dict``)."""
         if records:
             attached = [await objects.records.context_text(s, o, r) for o, r in records]
             input_text = "\n\n".join([input_text.strip(), *attached]).strip()
@@ -603,6 +614,11 @@ class Engine(Parallel, Rewind, Locking):
             await links.link(s, run.id, object_id, record_id, "attached")
         if files:
             run.state = {**run.state, "files": [*run.state.get("files", []), *files]}
+        if records or files:
+            read = await objects.records.origin(s, [r for _, r in records or []])
+            run.state = provenance.widen_input(
+                run.state, join(read, provenance.of_files(files or []))
+            )
         await s.commit()
         self._launch(run)
         return run
@@ -650,6 +666,7 @@ class Engine(Parallel, Rewind, Locking):
                 status_code=409,
             )
         params: dict[str, Any] = {}
+        given_mark = provenance.of_source(source)
         attached_files: list[dict[str, Any]] = []
         if not spec.inputs.empty:
             # rekord podany polami: najpierw sprawdź pozostałe parametry, dopiero potem załóż rekord
@@ -663,12 +680,18 @@ class Engine(Parallel, Rewind, Locking):
                 if (source or {}).get("kind", "manual") in ("manual", "chat"):
                     actor.require(Permission.RECORD_MANAGE)
                 for key, (field, data) in fresh.items():
-                    params[key] = await self._create_input_record(s, actor, field, data)
+                    params[key] = await self._create_input_record(s, actor, field, data, given_mark)
             attached_files = await _param_files(s, actor, process.owner_id, spec, params)
             # parametry trafiają do agentów jako informacja o zadaniu (przed daną wejściową od człowieka)
             block = f"{_PARAMS_HEAD}\n" + await self._params_text(s, spec.inputs, params)
             input_text = f"{block}\n\n{input_text}".strip()
         start_source = _clean_source(source)
+        read_records = [
+            str(params[f.key])
+            for f in spec.inputs.input_fields()
+            if f.type == "record" and params.get(f.key)
+        ]
+        read = await objects.records.origin(s, read_records) if read_records else None
         run = ProcessRun(
             owner_id=actor.user_id,
             process_id=process.id,
@@ -678,7 +701,14 @@ class Engine(Parallel, Rewind, Locking):
             current_step=spec.start,
             input=input_text.strip()[:MAX_INPUT],
             summary=summary.strip()[:MAX_SUMMARY],
-            state={**_fresh_state(), "params": params, "source": start_source},
+            state={
+                **_fresh_state(),
+                "params": params,
+                "source": start_source,
+                provenance.KEY: provenance.begin(
+                    source, join(read, provenance.of_files(attached_files))
+                ),
+            },
         )
         payload = (source or {}).get("payload")
         if isinstance(
@@ -708,7 +738,7 @@ class Engine(Parallel, Rewind, Locking):
 
     @staticmethod
     async def _create_input_record(
-        s: AsyncSession, actor: Principal, field: FormField, data: dict[str, Any]
+        s: AsyncSession, actor: Principal, field: FormField, data: dict[str, Any], mark: Mark
     ) -> str:
         """Nowy rekord z pól podanych zamiast istniejącego rekordu. Błędy pól wracają pod parametrem."""
         try:
@@ -716,6 +746,7 @@ class Engine(Parallel, Rewind, Locking):
             record = await objects.records.create_record(
                 s, obj, _coerce_record(obj.fields, data), created_by=actor.user_id
             )
+            await objects.records.mark_origin(s, record, mark.label)
         except DomainError as exc:
             issues = [
                 Issue(
@@ -1266,7 +1297,12 @@ class Engine(Parallel, Rewind, Locking):
             old.input,
             old.summary,
             dict((old.state or {}).get("params") or {}),
-            {"kind": "event" if event is not None else "manual", "label": label, "payload": event},
+            {
+                "kind": "event" if event is not None else "manual",
+                "label": label,
+                "payload": event,
+                "origin": provenance.of_input(old.state or {}).to_dict(),
+            },
         )
 
     async def recover(self, *, startup: bool = True) -> int:
@@ -1546,6 +1582,7 @@ class Engine(Parallel, Rewind, Locking):
                 source={
                     "kind": "error",
                     "label": f"Błąd w {run.name}, krok {step_title}".strip(", "),
+                    "origin": provenance.context(run.state or {}).to_dict(),
                 },
             )
         except DomainError as exc:
@@ -1565,6 +1602,7 @@ class Engine(Parallel, Rewind, Locking):
         self, run: ProcessRun, st: dict[str, Any], step: Step, message: str, target: str
     ) -> None:
         st["error"] = {"step": step.id, "title": step.title, "message": message}
+        provenance.note_error(st, step)
         st["results"].append(
             {"step": "_error", "title": f"Błąd w kroku „{step.title}”", "text": message}
         )
@@ -1702,10 +1740,12 @@ class Engine(Parallel, Rewind, Locking):
         workdir: str | None,
         resume: bool,
     ) -> tuple[AgentRun | None, str]:
+        mark: Mark | None = None
         try:
             async with self.sessionmaker() as s:
                 run = await s.get(ProcessRun, run_id)
                 if run is not None:
+                    mark = provenance.context(run.state or {})
                     await self._check_usable(s, run, await agents.get(s, agent_id), "Agent")
                     if not resume and run.state.get("files"):
                         prompt += await self._stage_files(
@@ -1721,6 +1761,7 @@ class Engine(Parallel, Rewind, Locking):
                 workdir_key=workdir or f"{run_id}-{rec_id}",
                 session_id=session_id,
                 resume=resume,
+                taint=mark,
             )
         except DomainError as exc:
             return None, exc.message
@@ -1792,7 +1833,12 @@ class Engine(Parallel, Rewind, Locking):
                 failure = f"{exc.message} {detail}".strip()
             else:
                 self._end_rec(rec, "done", output=output)
-                _put_result(st, step, output)
+                read = (
+                    await objects.records.origin(s, st["records"][step.id])
+                    if step.kind == "object_read"
+                    else None
+                )
+                _put_result(st, step, output, read)
                 self._go(run, st, _next_target(spec, step))
                 await s.commit()
                 return True
@@ -1808,6 +1854,7 @@ class Engine(Parallel, Rewind, Locking):
         Odpowiedź czyta się dalej jak narzędzie agenta (``tool:<krok>.<operacja>.<ścieżka>``, ``@status``)
         albo jak dane (``data:<krok>.<ścieżka>``). Status poza 2xx i błąd połączenia kończą krok błędem."""
         failure = ""
+        origin = OWN_DATA
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
             rec = await self._record(s, run, step)
@@ -1825,11 +1872,14 @@ class Engine(Parallel, Rewind, Locking):
                         f"Usługa „{svc.name}” nie ma operacji „{step.service_operation}”.",
                     )
                 args = self._call_args(step, st, op)
+                origin = services.response_mark(svc)
+                shape = services.operation_shape(svc, step.service_operation, op)
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
         if not failure:
             try:
                 assert self.gateway is not None and step.service_id is not None
+                await self._watch_call(run_id, rec_id, step, st, shape, args)
                 result = await self.gateway.call(
                     step.service_id,
                     step.service_operation,
@@ -1842,11 +1892,35 @@ class Engine(Parallel, Rewind, Locking):
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
             else:
-                return await self._service_done(run_id, rec_id, step, args, result)
+                return await self._service_done(run_id, rec_id, step, args, result, origin)
         return await self._fail_step(run_id, rec_id, step, failure.strip())
 
+    async def _watch_call(
+        self,
+        run_id: str,
+        rec_id: str,
+        step: Step,
+        st: dict[str, Any],
+        shape: services.ToolShape,
+        args: dict[str, Any],
+    ) -> None:
+        """Zgłasza argumenty i ich pochodzenie obserwatorowi (A42). Jego błąd nie zmienia kroku."""
+        watch = self.gateway.watch if self.gateway is not None else None
+        if watch is None:
+            return
+        try:
+            await watch.step_call(run_id, rec_id, shape, args, provenance.call_args(step, st))
+        except Exception:
+            log.warning("Pochodzenie argumentów kroku %s pominięte", step.id, exc_info=True)
+
     async def _service_done(
-        self, run_id: str, rec_id: str, step: Step, args: dict[str, Any], result: dict[str, Any]
+        self,
+        run_id: str,
+        rec_id: str,
+        step: Step,
+        args: dict[str, Any],
+        result: dict[str, Any],
+        origin: Mark,
     ) -> bool:
         body = result.get("body")
         status = result.get("status")
@@ -1886,7 +1960,7 @@ class Engine(Parallel, Rewind, Locking):
                 st.setdefault("data", {})[step.id] = stored
             output = text or f"Status {status}"
             self._end_rec(rec, "done", output=output)
-            _put_result(st, step, output)
+            _put_result(st, step, output, origin)
             self._go(run, st, _next_target(spec, step))
             await s.commit()
         return True
@@ -2068,6 +2142,7 @@ class Engine(Parallel, Rewind, Locking):
         created = updated = skipped = 0
         matches: list[dict[str, Any]] = []
         by = f"run:{run.id}"
+        label = join(*provenance.saved_fields(step, st).values()).label
         last: dict[str, Any] | None = None
         for n, row in enumerate(rows, 1):
             row = {**row, "#": n} if row is not None else None
@@ -2110,6 +2185,7 @@ class Engine(Parallel, Rewind, Locking):
                     "engine.object", f"Zapis do „{obj.name}”{where}: {detail}"
                 ) from None
             if saved is not None:
+                await objects.records.mark_origin(s, saved, label)
                 await links.link(
                     s, st.get("root") or run.id, obj.id, saved.id, "created" if new else "updated"
                 )
@@ -2474,13 +2550,19 @@ class Engine(Parallel, Rewind, Locking):
                 else:
                     output = summarize(step.form, resp.get("values", {}))
                 records: dict[str, Any] = {}
+                marks = provenance.answered(
+                    step, st, resp.get("values") or {}, await self._offered(s, pending)
+                )
                 if "objects" in resp:
                     if not await self._hold_turn(s, run_id):
                         return False
                     try:
                         for f in _object_elements(step):
                             with objects.locks.writing(self._writer(run, st)):
-                                records[f.key], text = await self._apply_object(s, run, st, f, resp)
+                                records[f.key], text, read = await self._apply_object(
+                                    s, run, st, f, resp
+                                )
+                            marks[f.key] = read.seen_by_human()
                             output = f"{output}\n\n{text}".strip()
                     except DomainError as exc:
                         await s.rollback()
@@ -2501,7 +2583,7 @@ class Engine(Parallel, Rewind, Locking):
                 rec = await s.get(StepRun, pending["record"])
                 if rec is not None:
                     self._end_rec(rec, "done", output=output)
-                _put_result(st, step, output)
+                _put_result(st, step, output, fields=marks)
                 st.setdefault("values", {})[step.id] = {**resp.get("values", {}), **records}
                 self._go(run, st, _next_target(spec, step))
                 await s.commit()
@@ -2550,6 +2632,12 @@ class Engine(Parallel, Rewind, Locking):
         return False
 
     @staticmethod
+    async def _offered(s: AsyncSession, pending: dict[str, Any]) -> dict[str, Any] | None:
+        """Wartości, które formularz podpowiedział człowiekowi (do odróżnienia wpisanych od przyjętych)."""
+        task = await s.get(human.HumanTask, pending["task"]) if pending.get("task") else None
+        return task.prefill if task is not None else None
+
+    @staticmethod
     async def _answers_text(s: AsyncSession, step: Step, answers: list[dict[str, Any]]) -> str:
         """Wynik kroku z osobnymi zadaniami: kto odpowiedział (albo czyje zadanie anulowano) i co wpisał."""
         ids = [a["by"] for a in answers if a.get("by")]
@@ -2591,6 +2679,7 @@ class Engine(Parallel, Rewind, Locking):
             "name": agent.name,
             "color": avatar.get("color") or "blue",
             "context": context[:12_000],
+            "taint": provenance.context(st).to_dict(),
         }
 
     async def _object_records(
@@ -2647,8 +2736,9 @@ class Engine(Parallel, Rewind, Locking):
         st: dict[str, Any],
         f: FormField,
         resp: dict[str, Any],
-    ) -> tuple[list[dict[str, Any]], str]:
-        """Poprawki człowieka: zapis w rekordach (gdy ``save``), audyt kto i co zmienił. Zwraca tabelę i opis."""
+    ) -> tuple[list[dict[str, Any]], str, Mark]:
+        """Poprawki człowieka: zapis w rekordach (gdy ``save``), audyt kto i co zmienił. Zwraca tabelę, opis
+        i pochodzenie danych z tych rekordów."""
         obj = await objects.get_live(s, f.object_id)
         # element tylko do odczytu nie przyjmuje zmian od klienta
         edits: dict[str, Any] = (resp.get("objects") or {}).get(f.key) or {} if f.editable else {}
@@ -2699,7 +2789,8 @@ class Engine(Parallel, Rewind, Locking):
                 f"Sprawdzone dane obiektu „{obj.name}” ({len(table)} rekordów), poprawki {where}: "
                 + (" | ".join(lines) if lines else "brak")
             )
-        return table, f"{head}\n{forms.table_text(table)}" if table else head
+        read = await objects.records.origin(s, [r.id for r in rows])
+        return table, f"{head}\n{forms.table_text(table)}" if table else head, read
 
     async def _populate(
         self, s: AsyncSession, run_id: str, st: dict[str, Any], step: Step
@@ -2932,7 +3023,9 @@ class Engine(Parallel, Rewind, Locking):
                     output += f"\n\nKomentarz: {resp['text']}"
                 if rec is not None:
                     self._end_rec(rec, "done", output=output)
-                _put_result(st, step, output)
+                offered = await self._offered(s, pending)
+                marks = provenance.answered(step, st, resp.get("values") or {}, offered)
+                _put_result(st, step, output, fields=marks)
                 st.setdefault("values", {})[step.id] = resp.get("values", {})
                 recorded = None
                 if not step.form.empty:
@@ -3154,7 +3247,9 @@ class Engine(Parallel, Rewind, Locking):
                     rec = await s.get(StepRun, rec_id)
                     if rec is not None:
                         self._end_rec(rec, "done", output=output)
-                    _put_result(st, step, output)
+                    _put_result(
+                        st, step, output, provenance.outcome(child.state if child else None)
+                    )
                     self._go(run, st, _next_target(spec, step))
                     await s.commit()
                     return True
@@ -3208,8 +3303,13 @@ class Engine(Parallel, Rewind, Locking):
                     "\n\n".join(lines),
                     parent={"run": run.id, "step": step.id, "lineage": lineage},
                     values=values,
-                    source={"kind": "subprocess", "label": run.name},
+                    source={
+                        "kind": "subprocess",
+                        "label": run.name,
+                        "origin": provenance.subprocess_params(step, st).to_dict(),
+                    },
                 )
+                child.state = provenance.widen_input(child.state, provenance.context(st))
                 if (
                     st.get("event") is not None
                 ):  # podproces czyta te same dane zdarzenia (``input:a.b``)
@@ -3463,7 +3563,7 @@ class Engine(Parallel, Rewind, Locking):
             tools = await structured.collect_tools(s, done.id)
             if tools:
                 st.setdefault("tools", {})[step.id] = tools
-            _put_result(st, step, text)
+            _put_result(st, step, text, agent_provenance.of_run(done))
             if reviewer and protocol.rejected(verdict):
                 return await self._reject(s, run, spec, step, st, rec, text, verdict or "")
             if step.approval:
@@ -3520,6 +3620,7 @@ class Engine(Parallel, Rewind, Locking):
         output = pending.get("output", "")
         if resp.get("decision") == "approve":
             self._end_rec(rec, "done", output=output, note=resp.get("text") or "Zaakceptowane")
+            provenance.confirm(st, step)
             self._go(run, st, _next_target(spec, step))
             await s.commit()
             return True

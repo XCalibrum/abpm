@@ -70,6 +70,10 @@ class AgentRun(Owned, Base):
     cancel_requested: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0", nullable=False
     )
+    #: najgorsze pochodzenie tego, co agent dotąd przeczytał (``app.core.taint``), puste: przebieg sprzed etykiet
+    taint: Mapped[str | None] = mapped_column(String(10))
+    #: obce źródła ``[{kind, name}]``
+    taint_sources: Mapped[list[dict[str, str]] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

@@ -57,6 +57,7 @@ from modules.human.router import results_router as human_results_router
 from modules.human.router import router as human_router
 from modules.identity.deps import COOKIE
 from modules.identity.router import router as identity_router
+from modules.immunity.router import router as immunity_router
 from modules.knowledge.router import router as knowledge_router
 from modules.library.router import router as library_router
 from modules.local_commands.router import router as local_commands_router
@@ -269,6 +270,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         proof_router,
         effects_router,
         traces_router,
+        immunity_router,
         forms_router,
         knowledge_router,
         sources_router,

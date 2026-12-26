@@ -76,6 +76,7 @@ def write_tools(
                     source_url=url or None,
                     credential_id=cred_id,
                     broker=broker,
+                    external_data=args.get("external_data") is True,
                 )
                 raw_ops = args.get("operations") or {}
                 if not isinstance(raw_ops, dict):
@@ -95,6 +96,7 @@ def write_tools(
                     "link": link_for("service", out["id"]),
                     "name": out["name"],
                     "base_url": out["base_url"],
+                    "external_data": out["settings"]["external_data"],
                     "operations": sorted(svc.operations),
                 }
             )
@@ -245,6 +247,11 @@ def write_tools(
                     "operations": {
                         "type": "object",
                         "description": "{nazwa_operacji: OperationDef}",
+                    },
+                    "external_data": {
+                        "type": "boolean",
+                        "description": "true, gdy odpowiedzi usługi niosą treść spoza firmy (poczta, zgłoszenia "
+                        "klientów, strony WWW). Domyślnie false. Tylko do raportu, niczego nie blokuje.",
                     },
                 },
                 [],

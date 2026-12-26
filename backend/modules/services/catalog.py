@@ -28,6 +28,7 @@ from modules.identity import Principal, access
 from modules.identity import library as shared
 from modules.services import brokers, client, trace
 from modules.services.auth import TokenCache, credential_headers
+from modules.services.control import ToolWatch
 from modules.services.effect import EffectCall, EffectJournal, maybe_sent
 from modules.services.errors import ServiceCallError
 from modules.services.importer import MAX_IMPORT_BYTES, import_definition
@@ -225,6 +226,7 @@ def settings_of(svc: Service) -> dict[str, Any]:
         "active_environment": active,
         "mock": mock,
         "mock_active": mock_active,
+        "external_data": isinstance(raw, dict) and raw.get("external_data") is True,
     }
     if svc.format in brokers.BROKER_FORMATS:
         out["broker"] = brokers.clean_broker_settings(
@@ -253,7 +255,9 @@ async def _normalize_settings(
     fallback_credential: str | None,
     fmt: str = "manual",
     fallback_broker: Any = None,
+    fallback_external: bool = False,
 ) -> tuple[dict[str, Any], str, str | None]:
+    given_external = (settings or {}).get("external_data")
     if settings is None:
         settings = {
             "active_environment": "test",
@@ -348,6 +352,8 @@ async def _normalize_settings(
         "mock_active": {
             str(k): str(v) for k, v in (settings.get("mock_active") or {}).items() if v
         },
+        # pominięte zostaje bez zmian, żeby zapis środowisk nie zgubił oznaczenia
+        "external_data": fallback_external if given_external is None else bool(given_external),
     }
     if fmt in brokers.BROKER_FORMATS:
         given = settings.get("broker")
@@ -536,6 +542,7 @@ async def create(
     disabled: list[str] | None = None,
     settings: dict[str, Any] | None = None,
     broker: dict[str, Any] | None = None,
+    external_data: bool = False,
 ) -> Service:
     """Usługa z definicji (import), ręczna REST albo, z ``broker`` = ``{kind, tls, ca_pem, sasl_mechanism}``,
     usługa publikująca do tematu Kafki lub exchange RabbitMQ (adres w ``base_url``)."""
@@ -590,6 +597,7 @@ async def create(
         fallback_credential=credential_id,
         fmt=service_format,
         fallback_broker=broker_settings,
+        fallback_external=external_data,
     )
     await access.ensure_bindable(
         s, actor, Credential, _credential_ids(normalized, active_credential), "credential_id"
@@ -647,6 +655,7 @@ async def update(
             fallback_credential=svc.credential_id,
             fmt=svc.format,
             fallback_broker=settings_of(svc).get("broker"),
+            fallback_external=settings_of(svc)["external_data"],
         )
         svc.settings = normalized
         svc.base_url = active_url
@@ -816,6 +825,8 @@ class ServiceGateway:
         self.effects: EffectJournal | None = None
         #: ślady odczytów (A44), wpinane w ``app/wiring.py``
         self.traces: trace.TraceStore | None = None
+        #: obserwator pochodzenia argumentów (A42), wpinany w ``app/wiring.py``
+        self.watch: ToolWatch | None = None
 
     async def credential_headers(self, cred_id: str) -> dict[str, str]:
         """Nagłówki z poświadczenia (np. dla serwera MCP przekazywanego do Claude CLI)."""

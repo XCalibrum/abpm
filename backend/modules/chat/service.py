@@ -23,7 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from modules import agents, audit, files, objects, settings
+from app.core.taint import Mark, foreign, join
+from modules import agents, audit, files, human, objects, settings
 from modules.chat.models import Attachment, Conversation, ConversationTag
 from modules.identity import Principal
 from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, metrics, to_dict
@@ -520,6 +521,18 @@ async def _session_started(s: AsyncSession, conv_id: str) -> bool:
     return bool(await s.scalar(stmt))
 
 
+async def _origin(
+    s: AsyncSession, conv: Conversation, pending: list[Attachment], record_ids: list[str]
+) -> Mark:
+    """Pochodzenie wiadomości: tekst pisze człowiek, ale treść załączników, rekordów i zadania mogła przyjść z zewnątrz."""
+    task = await s.get(human.HumanTask, conv.task_id) if conv.task_id else None
+    return join(
+        *(foreign("file", a.name) for a in pending),
+        await objects.records.origin(s, record_ids) if record_ids else None,
+        Mark.from_dict((task.assistant or {}).get("taint")) if task is not None else None,
+    )
+
+
 RECORDS_HEADER = "Rekordy dołączone do rozmowy:"
 
 
@@ -572,6 +585,7 @@ async def send(
         )
     attached = [await objects.records.context_text(s, o, r) for o, r in record_refs or []]
     resume = await _session_started(s, conv.id)
+    origin = await _origin(s, conv, pending, [r for _, r in record_refs or []])
     if conv.title == DEFAULT_TITLE and text.strip():
         conv.title = text.strip().splitlines()[0][:TITLE_FROM_MESSAGE]
     conv.updated_at = utcnow()
@@ -591,6 +605,7 @@ async def send(
         workdir_key=conv.id,
         session_id=conv.session_id,
         resume=resume,
+        taint=origin,
     )
     for a in pending:
         a.run_id = run.id

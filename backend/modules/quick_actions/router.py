@@ -157,7 +157,11 @@ async def run_action(
         p,
         item.process_id,
         values=service.values_for(spec, info, record_id, data),
-        source={"kind": "manual", "label": f"Szybka akcja: {item.label}"},
+        source={
+            "kind": "manual",
+            "label": f"Szybka akcja: {item.label}",
+            "origin": (await objects.records.origin(s, [record_id])).to_dict(),
+        },
         records=None if service.uses_record(spec) else [(object_id, record_id)],
     )
     return {"run_id": run.id}

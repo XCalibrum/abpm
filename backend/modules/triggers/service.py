@@ -30,6 +30,7 @@ from app.core.db import UTCDateTime, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
+from app.core.taint import CLEAN
 from modules import audit, credentials, files, forms
 from modules.credentials import CredentialStore
 from modules.engine import Engine
@@ -1189,6 +1190,8 @@ class Triggers:
                     values, payload, form_cfg, {f.key: f.type for f in spec.inputs.all_fields()}
                 )
                 source = {"kind": "web_form", "label": svc_name, "payload": payload}
+                if form_cfg.get("login_required") is True:  # wypełnił go zalogowany pracownik
+                    source["origin"] = CLEAN.to_dict()
             elif scheduled:
                 text = f"Uruchomienie z harmonogramu „{svc_name}” ({expr})."
                 source = {"kind": "schedule", "label": svc_name, "payload": payload}

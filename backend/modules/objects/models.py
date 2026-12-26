@@ -90,6 +90,9 @@ class ObjectRecord(Base):
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: ``foreign``: do rekordu zapisano wartość spoza firmy (``app.core.taint``). Dotyczy całego rekordu i już nie znika.
+    #: Puste: dane własne albo rekord sprzed etykiet
+    taint: Mapped[str | None] = mapped_column(String(10))
 
 
 class ObjectListView(Base):

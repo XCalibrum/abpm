@@ -1,11 +1,11 @@
 {
   "id": "F06",
   "name": "process_editor",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/editor/canvas (layout.ts, PoolNode, BlockNode, WiresNode, canvas.css, pointerDnd.ts, DragLayer, tests/flow-polyfills) — @xyflow/react do przesuwania i powiększania",
   "provides": [
-    "ProcessesPage, ProcessCreatePage, ProcessEditorPage, PoolFormPage, StepFormPage",
+    "ProcessesPage, ProcessCreatePage, ProcessEditorPage, PoolFormPage, StepFormPage, AutonomyPage (raport modułu A48)",
     "ProcessCanvas (React Flow, paleta, menu +), computeLayout (layout.ts), PoolNode/StepNode/WiresNode, KIND_ICONS",
     "pointerDnd (dragStore, DragLayer)",
     "muting (computeMuted, unmuteRoots, pruneRoots, errorRoots), useMuted: wygaszanie ścieżek na kanwie (stan widokowy)",

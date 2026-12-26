@@ -138,6 +138,7 @@ class LiveHub:
         self._meta: dict[str, _RunMeta] = {}
         self._agents: dict[str, tuple[str, dict[str, Any]]] = {}
         self._loop_task: asyncio.Task[None] | None = None
+        self._stopping: set[asyncio.Task[None]] = set()
         self._last_poll: datetime | None = None
         #: nowy przebieg na tym węźle: pętla uzgadniania wraca do szybkiego rytmu bez czekania
         self._wake = asyncio.Event()
@@ -187,6 +188,8 @@ class LiveHub:
         for task in (self._loop_task, self._changes_task):
             if task is not None:
                 task.cancel()
+                self._stopping.add(task)
+                task.add_done_callback(self._stopping.discard)
         self._loop_task = self._changes_task = None
 
     async def stream(self, sub: Subscription) -> AsyncIterator[dict[str, Any]]:
@@ -215,6 +218,8 @@ class LiveHub:
         for sub in list(self._subs):
             self._push(sub, None)
         self._stop_loops()
+        # przerwane zapytanie musi zamknąć połączenie, zanim węzeł zamknie bazę
+        await asyncio.gather(*self._stopping, return_exceptions=True)
 
     def _push(self, sub: Subscription, item: dict[str, Any] | None) -> None:
         try:

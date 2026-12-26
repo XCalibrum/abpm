@@ -68,6 +68,10 @@ async def start_background(app_state: Any) -> None:
     app_state.effect_ticker = asyncio.create_task(c.waiting.loop())
 
 
+#: ile najwyżej ``demote`` czeka na przerwane pętle
+DEMOTE_WAIT_SECONDS = 5.0
+
+
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
     """Zatrzymuje pętle pracy w tle. Zwraca przerwane zadania, żeby zamknięcie aplikacji mogło na nie poczekać
     (pętla przerwana w połowie zapytania do bazy po zamknięciu puli połączeń czekałaby w nieskończoność)."""
@@ -114,6 +118,10 @@ async def demote(
     """Węzeł kończy bieżącą pracę, ale nie budzi już przebiegów (zegar wyłączony). Strumienie na żywo
     dostają ``bye`` i łączą się z nowym węzłem (proxy kieruje już ruch tam), więc nie wstrzymują wygaszania."""
     _check(request, x_node_token)
-    stop_background(request.app.state)
+    stopped = stop_background(request.app.state)
     await request.app.state.container.runs.live.close()
+    if (
+        stopped
+    ):  # pętla przerwana w połowie zapytania musi zamknąć połączenie, zanim węzeł zamknie bazę
+        await asyncio.wait(stopped, timeout=DEMOTE_WAIT_SECONDS)
     return {"role": "standby"}

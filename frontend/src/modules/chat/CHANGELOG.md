@@ -1,6 +1,7 @@
 # CHANGELOG — F05 chat
 
 ## 0.7.0 — 2026-12-26
+- Ośmiornica w rogu (edytor procesu, zadanie manualne) i w `AgentWorking` jest ułożona w spinacz (`ClipOctopus`), a dymek wygląda jak z Windows 95.
 - `AgentWorking`: plakietka „agent pracuje” dla formularza i schematu.
 - `AgentControl` i `AgentPickerDialog`: ikona wybranego agenta ze zmianą (zadanie manualne, edytor procesu).
 

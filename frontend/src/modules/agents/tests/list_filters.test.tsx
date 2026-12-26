@@ -32,7 +32,7 @@ const list: Handler = (_body, _init, url) => {
   const found = url.searchParams.get("sub_agents") === "false" ? [] : ALL;
   const offset = Number(url.searchParams.get("offset"));
   const items = found.slice(offset, offset + Number(url.searchParams.get("limit")));
-  return { json: { items, total: found.length, letters: [["A", found.length]], folder_counts: {}, all_total: ALL.length, models: ["@default", "opus"] } };
+  return { json: { items, total: found.length, letters: [["A", found.length], ["B", 1]], folder_counts: {}, all_total: ALL.length, models: ["@default", "opus"] } };
 };
 
 const open = () => {

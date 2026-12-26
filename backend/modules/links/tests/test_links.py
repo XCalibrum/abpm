@@ -285,7 +285,9 @@ def _row(kind: str, model, values: dict):
             data[column.name] = {}
         else:
             python = column.type.python_type
-            data[column.name] = {str: f"w-{kind}", int: 1, bool: True}[python]
+            # PostgreSQL pilnuje długości VARCHAR(n), SQLite nie
+            length = getattr(column.type, "length", None)
+            data[column.name] = {str: f"w-{kind}"[:length], int: 1, bool: True}[python]
     return model(**data)
 
 

@@ -227,6 +227,12 @@
       "date": "2026-12-26",
       "pl": "Próba procesu w zamkniętym świecie, ślady wywołań usług, pochodzenie danych z zewnątrz, praca kilku osób nad jednym zadaniem i trwałe filtry list.",
       "en": "Process trials in a closed world, service call traces, origin labels for outside data, several people working on one task and lasting list filters."
+    },
+    {
+      "commits": 450,
+      "date": "2026-12-26",
+      "pl": "Host dodatków z instalacją bez restartu, XBPM Voice jako dodatek, układy rekordu i filtr list po rodzaju.",
+      "en": "Add-on host with installs without a restart, XBPM Voice as an add-on, record layouts and a list filter by type."
     }
   ]
 }

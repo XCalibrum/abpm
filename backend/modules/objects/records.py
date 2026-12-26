@@ -14,13 +14,13 @@ from sqlalchemy import ColumnElement, and_, event, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 
-from app.core import crypto, filter_expr, taint
+from app.core import crypto, filter_expr, taint, world
 from app.core.db import utcnow
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import audit, files, forms
 from modules.identity import new_id
-from modules.objects import indexing, locks
+from modules.objects import indexing, locks, overlay
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
 
@@ -47,6 +47,7 @@ CHANGE_HOOKS: list[Callable[[AsyncSession, RecordChange], Awaitable[None]]] = []
 
 
 async def _notify(s: AsyncSession, change: RecordChange) -> None:
+    world.forbid("objects.hooks", "Bliźniak nie uruchamia wyzwalaczy rekordów.")
     for hook in CHANGE_HOOKS:
         await hook(s, change)
 
@@ -136,6 +137,7 @@ async def _persist(
     s: AsyncSession, obj: ObjectDef, rec: ObjectRecord, plain: dict[str, Any]
 ) -> None:
     """Zapis do bazy z szyfrowaniem pól poufnych. W pamięci zostaje tekst jawny (bez ponownego zapisu)."""
+    world.forbid("db:object_records", "Bliźniak nie zapisuje rekordów w bazie.")
     if not rec.id:
         rec.id = new_id()
     rec.data = seal_values(obj, plain, rec.id)
@@ -308,6 +310,9 @@ async def _check_references(s: AsyncSession, obj: ObjectDef, data: dict[str, Any
                 ObjectRecord.deleted_at.is_(None),
             )
         )
+        alive, touched = await overlay.live_ids(s, f.get("ref_object", ""), {str(value)})
+        if touched:
+            found = str(value) if alive else None
         if found is None:
             issues.append(
                 Issue(
@@ -351,7 +356,12 @@ async def labels_for(
                     ObjectRecord.id.in_(ids), ObjectRecord.object_id == target.id
                 )
             )
-            names = {r.id: str(r.data.get(key) or r.id) if key else r.id for r in rows}
+            layer = overlay.active()
+            shadows = await layer.all(s, target.id) if layer is not None else {}
+            named = {r.id: r.data for r in rows} | {
+                k: v.data for k, v in shadows.items() if k in ids
+            }
+            names = {i: str(d.get(key) or i) if key else i for i, d in named.items()}
         out[f["key"]] = {i: names.get(i, i) for i in ids}
     return out
 
@@ -408,7 +418,9 @@ def audit_read(
 
 
 async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectRecord:
-    rec = await s.get(ObjectRecord, record_id)
+    layer = overlay.active()
+    shadow = await layer.one(s, record_id) if layer is not None else None
+    rec = shadow.as_record() if shadow else await s.get(ObjectRecord, record_id)
     if rec is None or rec.object_id != obj.id or rec.deleted_at is not None:
         raise NotFound("rekord", record_id)
     return rec
@@ -495,6 +507,9 @@ async def create_record(
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, None)
+    layer = overlay.active()
+    if layer is not None:  # bliźniak: bez bazy, blokad, audytu zapisu i wyzwalaczy
+        return await overlay.save_new(s, layer, obj, new_id(), clean, created_by)
     rec = ObjectRecord(object_id=obj.id, def_version=obj.version, data={}, created_by=created_by)
     s.add(rec)
     await _persist(s, obj, rec, clean)
@@ -515,12 +530,16 @@ async def update_record(
     run_id: str | None = None,
 ) -> ObjectRecord:
     rec = await get_record(s, obj, record_id)
-    await locks.ensure_free(s, rec.id, run_id)
+    layer = overlay.active()
+    if layer is None:
+        await locks.ensure_free(s, rec.id, run_id)
     before = dict(rec.data or {})
     clean = _validated(obj, data, rec.data)
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, rec.id)
+    if layer is not None:
+        return await overlay.save_change(s, layer, obj, rec, clean)
     await locks.claim(s, obj, rec, created=False, before=seal_values(obj, before, rec.id))
     rec.def_version, rec.updated_at = obj.version, utcnow()
     await _persist(s, obj, rec, clean)
@@ -622,6 +641,10 @@ async def upsert_by_keys(
 
 async def delete_record(s: AsyncSession, obj: ObjectDef, record_id: str, *, actor_id: str) -> None:
     rec = await get_record(s, obj, record_id)
+    layer = overlay.active()
+    if layer is not None:
+        await overlay.save_change(s, layer, obj, rec, dict(rec.data or {}), deleted=True)
+        return
     await locks.ensure_free(s, rec.id)
     rec.deleted_at = utcnow()
     await indexing.drop_record(s, rec.id)
@@ -755,6 +778,17 @@ async def query_records(
         else:
             clauses.append(clause)
     where = (ObjectRecord.object_id == obj.id, ObjectRecord.deleted_at.is_(None), *clauses)
+    layer = overlay.active()
+    shadows = await layer.all(s, obj.id) if layer is not None else {}
+    if shadows:  # rekordy zmienione w próbie zastępują te z bazy i przechodzą przez te same warunki
+        where = (*where, ObjectRecord.id.not_in(list(shadows)))
+        tops = list(tree.items) if tree.op == "and" else [tree] if tree.items else []
+        changed = [
+            v.as_record()
+            for v in shadows.values()
+            if not v.deleted and all(_shadow_holds(obj, item, v.data) for item in tops)
+        ]
+        return await _merged(s, where, rest, changed, sort, desc, limit, offset)
     if not rest:
         order = _sql_order(obj, sort, desc)
         if order is not None:
@@ -770,6 +804,49 @@ async def query_records(
         .limit(MAX_SCAN)
     )
     rows = [r for r in await s.scalars(stmt) if all(_holds(item, r.data) for item in rest)]
+    rows = _sorted(rows, sort, desc)
+    return rows[offset : offset + limit], len(rows)
+
+
+def _shadow_holds(obj: ObjectDef, item: Condition | FilterGroup, data: dict[str, Any]) -> bool:
+    """Warunek na rekordzie z warstwy bliźniaka: jak w indeksie, gdy dla rekordów z bazy liczy go SQL."""
+    if _sql(obj, item) is None:
+        return _holds(item, data)
+
+    def leaf(c: Condition) -> bool:
+        return indexing.holds(obj, c.field, c.op, c.value, data.get(c.field))
+
+    return leaf(item) if isinstance(item, Condition) else filter_expr.evaluate(item, leaf)
+
+
+async def _merged(
+    s: AsyncSession,
+    where: tuple[ColumnElement[bool], ...],
+    rest: list[Condition | FilterGroup],
+    changed: list[ObjectRecord],
+    sort: str | None,
+    desc: bool,
+    limit: int,
+    offset: int,
+) -> tuple[list[ObjectRecord], int]:
+    """Strona wyników w bliźniaku: rekordy z bazy bez zmienionych w próbie i zmienione razem. Domyślna kolejność
+    bez warunków spoza indeksu bierze z bazy tylko potrzebny początek, inaczej przegląd jak poza bliźniakiem."""
+    base = select(ObjectRecord).where(*where)
+    if not rest and sort is None:
+        total = await s.scalar(select(func.count()).select_from(ObjectRecord).where(*where))
+        page = await s.scalars(
+            base.order_by(ObjectRecord.created_at.desc(), ObjectRecord.id).limit(offset + limit)
+        )
+        rows = _sorted([*page, *changed], None, False)
+        return rows[offset : offset + limit], int(total or 0) + len(changed)
+    scan = base.order_by(ObjectRecord.created_at, ObjectRecord.id).limit(MAX_SCAN)
+    rows = [r for r in await s.scalars(scan) if all(_holds(item, r.data) for item in rest)]
+    rows = _sorted([*rows, *changed], sort, desc)
+    return rows[offset : offset + limit], len(rows)
+
+
+def _sorted(rows: list[ObjectRecord], sort: str | None, desc: bool) -> list[ObjectRecord]:
+    rows = sorted(rows, key=lambda r: r.id) if world.current() else rows
     if sort in ("created_at", "updated_at"):
         rows.sort(key=lambda r: getattr(r, str(sort)), reverse=desc)
     elif sort:
@@ -782,7 +859,7 @@ async def query_records(
         rows = have + [r for r in rows if r.data.get(sort) is None]
     else:
         rows.sort(key=lambda r: r.created_at, reverse=True)
-    return rows[offset : offset + limit], len(rows)
+    return rows
 
 
 def _cell(value: Any) -> str:

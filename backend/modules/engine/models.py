@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core import world
 from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import Owned, new_id
 
@@ -46,7 +47,10 @@ class ProcessRun(Owned, Base):
     #: węzeł API prowadzący przebieg i ważność jego dzierżawy (ADR-005), puste gdy nikt nie pracuje
     owner_node: Mapped[str | None] = mapped_column(String(40))
     lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    #: przebieg próbny w bliźniaku (moduł ``twin``): bez ruchu na zewnątrz i poza listami oraz statystykami.
+    #: Puste = zwykły przebieg
+    world_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=world.now, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
@@ -73,7 +77,7 @@ class StepRun(Base):
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
     #: unieważniony przy wznowieniu od wcześniejszego kroku (zostaje w historii)
     voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=world.now, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 

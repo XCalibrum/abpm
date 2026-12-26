@@ -70,6 +70,7 @@ def _runs_of_published(process_id: str | None = None) -> Any:
             ProcessRun.parent_run_id.is_(None),
             ProcessRun.status == "succeeded",
             ProcessRun.process_version == processes.Process.published_version,
+            ProcessRun.world_id.is_(None),  # przebiegi próbne (bliźniak) nie liczą się Doktorowi
         )
         .group_by(ProcessRun.process_id)
     )
@@ -125,6 +126,7 @@ async def material(s: AsyncSession, process_id: str, version: int) -> dict[str, 
                 ProcessRun.process_version == version,
                 ProcessRun.parent_run_id.is_(None),
                 ProcessRun.status == "succeeded",
+                ProcessRun.world_id.is_(None),
             )
             .order_by(ProcessRun.created_at.desc())
             .limit(MAX_RUNS)
@@ -207,6 +209,7 @@ async def sources(s: AsyncSession, process_id: str, version: int) -> dict[str, A
             ProcessRun.process_version == version,
             ProcessRun.parent_run_id.is_(None),
             ProcessRun.status == "succeeded",
+            ProcessRun.world_id.is_(None),
         )
         .order_by(ProcessRun.created_at.desc())
         .limit(1)
@@ -527,6 +530,7 @@ async def _replay_cases(
         ProcessRun.process_version == version,
         ProcessRun.parent_run_id.is_(None),
         ProcessRun.status == "succeeded",
+        ProcessRun.world_id.is_(None),
     )
     runs = select(ProcessRun.id).where(
         ProcessRun.id.in_(roots) | ProcessRun.parent_run_id.in_(roots)
@@ -652,6 +656,7 @@ async def _replay_scripts(
                 ProcessRun.process_id == process_id,
                 ProcessRun.process_version == version,
                 ProcessRun.status == "succeeded",
+                ProcessRun.world_id.is_(None),
                 StepRun.step_id.in_(wanted),
                 StepRun.status == "done",
                 StepRun.voided.is_(False),

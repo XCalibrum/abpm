@@ -32,6 +32,8 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
   (`records.mark_origin`), odczytuje `records.origin`. Dotyczy całego rekordu i nie znika po poprawce.
 
 ## (d) Granice
+- W przebiegu próbnym (bliźniak, A43) zapis idzie do warstwy próby (`overlay.py`), a odczyt łączy bazę z warstwą. Nowe zapytanie
+  o rekordy używane przez kroki procesu musi uwzględnić `overlay.active()`.
 - Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
 
 ## (e) Testy

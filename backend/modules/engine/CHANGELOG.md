@@ -3,6 +3,9 @@
 ## 0.52.0 — 2026-12-26
 - Pochodzenie danych w przebiegu (`provenance.py`, `state.taint`): etykieta wejścia, kroków i pól, przekazywana do agentów, gałęzi, podprocesów i zapisanych rekordów. `source.origin` podaje dokładniejsze pochodzenie startu.
 - Krok „Wywołaj usługę” zgłasza argumenty z etykietami obserwatorowi A46.
+- Przebiegi próbne (bliźniak, A43): kolumna `process_runs.world_id` (migracja `0113`), `worlds.py` z portem `Worlds`, listą dozwolonych kroków (`step_problem`), wirtualnym zegarem (`settle_world`) i zamykaniem świata po odmowie (`close_world`, `stop_world`, `delete_world`).
+- Przebieg próbny nie trafia na listy, do próbek danych, historii agenta, powiązań rekordów, asystenta napraw ani wyników zadań. Widać go tylko przez moduł `twin`.
+- Czas kroków i terminy liczy `world.now()`. W zwykłym przebiegu to dalej zwykły zegar.
 
 ## Niewydane
 - Krok „Wywołaj usługę” podaje rekord kroku do `ServiceGateway.call`, więc skutek w dzienniku (A41) ma swój krok.

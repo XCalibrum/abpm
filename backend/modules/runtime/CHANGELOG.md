@@ -3,6 +3,7 @@
 ## 0.27.0 — 2026-12-26
 - Pochodzenie danych agenta: `agent_runs.taint` i `taint_sources` (migracja `0112`), `provenance`, `RunManager.start(taint=)`. Etykieta przechodzi na wznowioną sesję i sub-agenta.
 - `outside.py`: narzędzia wbudowane CLI i zewnętrzne serwery MCP zgłaszane obserwatorowi A46 ze strumienia zdarzeń.
+- Bliźniak (A43): start agenta, krótkie zapytanie AI, osadzenia i Claude CLI odmawiają w przebiegu próbnym. Start agenta sprawdza też przebieg procesu w bazie, więc działa mimo zgubionego kontekstu.
 
 ## Niewydane
 - Strumień na żywo wysyła też `element.changed` (rodzaj i identyfikator, bez treści) ze źródła wpiętego przez A45, tylko osobom z dostępem do elementu.

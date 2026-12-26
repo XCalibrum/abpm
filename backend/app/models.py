@@ -43,6 +43,7 @@ import modules.traces
 import modules.transfer
 import modules.translations
 import modules.triggers
+import modules.twin
 
 REGISTERED = (
     modules.identity,
@@ -79,4 +80,5 @@ REGISTERED = (
     modules.traces,
     modules.immunity,
     modules.presence,
+    modules.twin,
 )

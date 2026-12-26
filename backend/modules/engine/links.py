@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import world
 from app.core.errors import NotFound
 from modules import mcp_gateway, objects
 from modules.engine.models import ProcessRun, RunRecord
@@ -42,6 +43,8 @@ async def link(
 ) -> RunRecord | None:
     """Zapisuje powiązanie (raz na przebieg, rekord i rolę). Brak rekordu albo obiektu nie przerywa procesu."""
     assert role in ROLES
+    if world.current() is not None:
+        return None  # próba w bliźniaku nie zostawia śladu przy prawdziwym rekordzie
     known = await s.scalar(
         select(RunRecord.id).where(
             RunRecord.run_id == run_id,

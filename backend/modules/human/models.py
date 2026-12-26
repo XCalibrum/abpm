@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core import world
 from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import Foldered, Owned, new_id
 
@@ -64,7 +65,9 @@ class HumanTask(Owned, Base):
     status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)
     #: ``{"decision": "approve"|"reject", "text": …, "values": {…}}``
     response: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    #: zadanie z przebiegu próbnego (moduł ``twin``): widać je i rozstrzyga się tylko w tym świecie
+    world_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=world.now, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     #: przyjęcie zadania (``claims``): kto je ma, od kiedy i kiedy ostatnio pulsował
     claimed_by: Mapped[str | None] = mapped_column(String(36))

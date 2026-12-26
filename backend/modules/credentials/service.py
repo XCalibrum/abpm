@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import crypto
+from app.core import crypto, world
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.locks import cluster_lock
@@ -572,6 +572,7 @@ class CredentialStore:
             return cred.kind, hashlib.sha256(raw.encode()).hexdigest()
 
     async def resolve(self, cred_id: str, *, run_id: str | None = None) -> ResolvedCredential:
+        world.forbid("credentials.resolve", "Bliźniak nie otwiera poświadczeń.")
         async with self.sessionmaker() as s:
             cred = await _usable(s, cred_id)
             try:

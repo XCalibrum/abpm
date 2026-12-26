@@ -54,6 +54,16 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+async def _connect_asyncpg(*args: Any, **kwargs: Any) -> Any:
+    """Połączenie z własną bazą jest jedynym gniazdem dozwolonym w bliźniaku (``app.core.world``)."""
+    import asyncpg  # type: ignore[import-untyped]
+
+    from app.core import world  # world importuje ten moduł
+
+    with world.outside("db"):
+        return await asyncpg.connect(*args, **kwargs)
+
+
 def create_engine(
     url: str, *, pool_size: int = 10, max_overflow: int = 20, pool_timeout: float = 30
 ) -> AsyncEngine:
@@ -67,6 +77,8 @@ def create_engine(
         kwargs = {"connect_args": {"timeout": 30}}
         if ":memory:" not in url:  # baza w pamięci ma pulę jednopołączeniową — bez parametrów
             kwargs |= pool
+    elif "+asyncpg" in url.split("://", 1)[0]:
+        kwargs["connect_args"] = {"async_creator_fn": _connect_asyncpg}
     engine = create_async_engine(url, **kwargs)
     if url.startswith("sqlite"):
 

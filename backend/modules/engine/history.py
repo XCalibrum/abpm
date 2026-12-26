@@ -46,7 +46,11 @@ async def search(
         select(StepRun, ProcessRun)
         .join(ProcessRun, ProcessRun.id == StepRun.run_id)
         .join(AgentRun, AgentRun.id == StepRun.agent_run_id)
-        .where(AgentRun.agent_id == agent_id, StepRun.started_at >= since)
+        .where(
+            AgentRun.agent_id == agent_id,
+            StepRun.started_at >= since,
+            ProcessRun.world_id.is_(None),  # przebiegi próbne nie są pamięcią agenta
+        )
         .order_by(StepRun.started_at.desc())
         .limit(MAX_SCAN)
     )

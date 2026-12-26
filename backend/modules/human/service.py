@@ -13,6 +13,7 @@ from typing import Any, Literal
 from sqlalchemy import String, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import world
 from app.core.db import utcnow
 from app.core.errors import DomainError, Forbidden, Issue, NotFound
 from app.core.redaction import redact
@@ -86,7 +87,7 @@ async def create(
         allow_reject=allow_reject,
         assistant=assistant or {},
         assignees=assignees or {},
-        notify=notify,
+        notify=notify and world.current() is None,  # próba w bliźniaku nikogo nie powiadamia
     )
     s.add(task)
     await s.flush()
@@ -114,6 +115,12 @@ async def visible_set(
     grupy) oraz, o ile krok nie ogranicza zadania do wskazanych, osoby z dostępem do procesu (``RUN_ACCESS``)."""
     if viewer is None:
         return {t.id for t in tasks}
+    here = world.current_id()
+    if here is not None:  # w bliźniaku osoba, która prowadzi próbę, odpowiada za wszystkich
+        return {t.id for t in tasks if t.world_id == here}
+    tasks = [
+        t for t in tasks if t.world_id is None
+    ]  # zadań z próby nie widzi nikt, także administrator
     seen: set[str] = set()
     rest: list[HumanTask] = []
     for task in tasks:
@@ -144,6 +151,9 @@ async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) ->
 def can_decide(task: HumanTask, actor: Principal) -> bool:
     """Rozstrzyga administrator i wskazani w zadaniu. Gdy krok nikogo nie wskazał, każdy, kto widzi zadanie.
     Pozostali z dostępem do procesu widzą zadanie, ale go nie zatwierdzają."""
+    here = world.current_id()
+    if here is not None or task.world_id is not None:
+        return task.world_id == here
     if task.kind in REPAIR_KINDS or access.is_admin(actor) or is_assignee(task, actor):
         return True
     given = task.assignees or {}
@@ -183,6 +193,8 @@ async def list_tasks(
         stmt = stmt.where(HumanTask.status == "open")
     if run_id:
         stmt = stmt.where(HumanTask.run_id == run_id)
+    else:  # zadania z prób nie zajmują miejsca na zwykłej liście
+        stmt = stmt.where(HumanTask.world_id == world.current_id())
     tasks = list(await s.scalars(stmt.limit(200)))
     seen = await visible_set(s, tasks, viewer)
     return [t for t in tasks if t.id in seen]
@@ -363,7 +375,7 @@ async def complete(
     await claims.close_if_free(s, actor, task)
     task.response = response
     task.status = "done"
-    task.completed_at = utcnow()
+    task.completed_at = world.now()
     audit.record(
         s,
         action="task.complete",
@@ -409,7 +421,7 @@ async def cancel_for_run(s: AsyncSession, run_id: str) -> None:
     """Przebieg zakończony przed odpowiedzią — zadania przestają czekać."""
     for task in await list_tasks(s, run_id=run_id):
         task.status = "cancelled"
-        task.completed_at = utcnow()
+        task.completed_at = world.now()
 
 
 def to_dict(task: HumanTask) -> dict[str, Any]:
@@ -498,6 +510,7 @@ async def record_result(
     """Zapisuje wynik kroku z formularzem. Domyślnie każde wejście w krok to nowy wynik. ``update``: aktualizuje
     ostatni wynik tego kroku (ten sam proces i właściciel) powiązany z tym samym rekordem (``subject``). Gdy go nie ma,
     ``missing`` decyduje: ``create`` tworzy nowy, ``error`` zgłasza błąd."""
+    world.forbid("human.results", "Bliźniak nie zapisuje wyników zadań.")
     if update:
         found = None
         if subject and subject.get("value"):

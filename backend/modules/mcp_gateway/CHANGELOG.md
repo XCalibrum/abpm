@@ -3,6 +3,7 @@
 ## 0.9.0 — 2026-12-25
 - Narzędzie operacji z czasem ważności odczytu ma argument `fresh` (wymusza źródło), a wynik ze śladu pole `trace` (A44). `ToolInfo.fresh_arg`.
 - `observe.py`: `tools/call` zgłasza argumenty i pochodzenie wyniku obserwatorowi A46. Jego błąd nie zmienia wyniku narzędzia.
+- Bliźniak (A43): wywołanie narzędzia, zewnętrzny serwer MCP i przekaźnik w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
 
 ## 0.8.0 — 2026-12-23
 - Serwery MCP HTTP z poświadczeniem `sigv4`: XBPM podpisuje wykrywanie i wywołania narzędzi, agenci CLI dostają przekaźnik `POST/DELETE /api/mcp/relay` (`relay.py`) zamiast adresu i kluczy. `needs_relay`.

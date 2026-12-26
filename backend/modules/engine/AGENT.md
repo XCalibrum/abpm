@@ -60,6 +60,12 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
 ## Dane strukturalne kroków
 Dane strukturalne kroków (`structured.py`: blok `abpm-data`, odpowiedzi narzędzi z RunEvent), `_at_publish`, `step-samples`, `retry`. Testy: `tests/test_publish.py`, `tests/test_event_paths.py`.
 
+## Przebiegi próbne (bliźniak, A43)
+`ProcessRun.world_id` oznacza przebieg próbny. `worlds.py` prowadzi go w zamkniętym świecie (`app/core/world.py`), a stanem świata
+zarządza moduł `twin` przez port `Worlds`. Nowy rodzaj kroku jest w próbie zamknięty, dopóki nie trafi do `WORLD_STEPS`. Terminy
+i czasy kroków licz przez `world.now()`, dzierżawy przez `utcnow()`. Nowa lista albo statystyka przebiegów musi pomijać
+wiersze z `world_id`.
+
 ## Krok „Skrypt”
 `_at_script`: `script_inputs` (nazwa → źródło jak w `record_map`) trafiają do `main(data)` w Starlarku. Słownik z
 wyniku to dane kroku (`data:<krok>.<pole>`), jego `text` to wynik dla człowieka. Starlark nie ma plików, sieci,

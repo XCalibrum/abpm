@@ -60,7 +60,7 @@ async def step_samples(
     """``{"event", "data", "tools": [{operation, response}], "from": "run"|"mock"}`` dla kroku procesu."""
     runs = await s.scalars(
         select(ProcessRun)
-        .where(ProcessRun.process_id == process_id)
+        .where(ProcessRun.process_id == process_id, ProcessRun.world_id.is_(None))
         .order_by(ProcessRun.created_at.desc())
         .limit(20)
     )

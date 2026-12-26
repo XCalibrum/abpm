@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from app.core import world
 from app.core.child_env import CLAUDE_PREFIXES, child_env
 from modules.runtime.jobs import ProcessJob
 from modules.runtime.stream import RuntimeEvent, parse_line
@@ -254,6 +255,7 @@ class ClaudeCliRuntime:
         return spec.prompt
 
     async def run(self, spec: RunSpec, on_event: EventSink, cancel: asyncio.Event) -> RunOutcome:
+        world.forbid("runtime.cli", "Bliźniak nie uruchamia wykonawcy AI.")
         spec.workdir.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(remove_planted, spec.workdir)
         loop = asyncio.get_running_loop()

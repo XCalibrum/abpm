@@ -2,7 +2,7 @@
 """Slady odczytow uslug: wynik z czasem waznosci, zapis w toku i licznik trafien.
 
 Revision ID: 0114
-Revises: 0112
+Revises: 0113
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from alembic import op
 import app.core.db
 
 revision = "0114"
-down_revision = "0112"
+down_revision = "0113"
 branch_labels = None
 depends_on = None
 

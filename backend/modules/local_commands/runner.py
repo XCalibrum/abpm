@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core import world
 from app.core.errors import DomainError
 from modules.local_commands.spec import PLACEHOLDER, CommandSpec
 
@@ -171,6 +172,7 @@ def _decode(raw: bytes, limit: int) -> tuple[str, bool]:
 
 async def run(cmd: CommandSpec, values: dict[str, Any]) -> Result:
     """Wykonuje komendę. Błędy parametrów i konfiguracji to ``DomainError`` z czytelnym komunikatem."""
+    world.forbid("local_commands.run", "Bliźniak nie uruchamia komend lokalnych.")
     if not cmd.enabled:
         raise bad("disabled", "Ta komenda jest wyłączona.", 409)
     args = build_argv(cmd, values)

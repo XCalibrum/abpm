@@ -1,7 +1,7 @@
 {
   "id": "A28",
   "name": "mail",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "status": "DONE",
   "source": "nowy",
   "provides": [

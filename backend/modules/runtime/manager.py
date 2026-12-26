@@ -25,10 +25,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import column, func, select, table, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import launcher, local_dirs
+from app.core import launcher, local_dirs, world
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
@@ -85,6 +85,19 @@ ASSIST_SYSTEM = (
 )
 ASSIST_MARKDOWN = "Zachowaj format Markdown edytora: nagłówki #, listy -, pogrubienie **, kod w `."
 ASSIST_PLAIN = "Zwróć czysty tekst bez formatowania Markdown."
+
+
+AGENT_IN_WORLD = "Krok agenta nie działa w bliźniaku: nie da się dowieść, że wykonawca AI nie ma wyjścia na zewnątrz."
+#: bez importu silnika: jedna kolumna z tabeli przebiegów procesów
+_process_runs = table("process_runs", column("id"), column("world_id"))
+
+
+async def _refuse_world_run(s: AsyncSession, process_run_id: str) -> None:
+    here = await s.scalar(
+        select(_process_runs.c.world_id).where(_process_runs.c.id == process_run_id)
+    )
+    if here is not None:
+        raise world.WorldClosed(world.CLOSED, AGENT_IN_WORLD)
 
 
 def _strip_fence(text: str) -> str:
@@ -276,9 +289,14 @@ class RunManager:
         taint: Mark | None = None,
     ) -> AgentRun:
         """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy)."""
+        world.forbid("runtime.agent", AGENT_IN_WORLD)
         if not prompt.strip():
             raise DomainError("runs.empty_prompt", "Napisz, co agent ma zrobić.", status_code=422)
         async with self.sessionmaker() as s:
+            if (
+                kind == "process" and context_ref
+            ):  # wołający zgubił kontekst świata: rozstrzyga baza
+                await _refuse_world_run(s, context_ref)
             agent = await agents.get(s, agent_id)
             depth = 0
             parent: AgentRun | None = None
@@ -360,6 +378,7 @@ class RunManager:
         żeby wołający pokazał powód zamiast pracować na pustej odpowiedzi. Bez ``owner_id`` obowiązuje limit systemowy.
         ``process``: praca poola systemowego w przebiegu, wykonawca i model z ustawienia „AI poola systemowego”,
         a gdy wykonawca jest pusty, z „Asystenta AI”."""
+        world.forbid("runtime.complete", "Bliźniak nie pyta modelu AI.")
         started = time.monotonic()
         runtime, model = "", None
         status = "failed"
@@ -818,6 +837,7 @@ class RunManager:
     async def embed(self, texts: list[str]) -> tuple[list[list[float]] | None, str]:
         """Osadzenia z ``/embeddings`` serwera API zgodnego z OpenAI (model z Ustawień, D5). Brak modelu albo
         adresu: ``(None, "")``. Błąd serwera: wyjątek (indeks zostaje przy tekście i ponowi później)."""
+        world.forbid("runtime.embed", "Bliźniak nie pyta modelu AI.")
         async with self.sessionmaker() as s:
             model = str(await settings.get_value(s, settings.EMBEDDING_MODEL)).strip()
             if not model or not str(await settings.get_value(s, settings.OPENAI_BASE_URL)).strip():

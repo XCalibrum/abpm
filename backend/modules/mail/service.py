@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import world
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.outbound import OutboundDenied, OutboundPolicy
@@ -320,6 +321,7 @@ async def send(
     html: bool = False,
 ) -> int:
     """Wysyła wiadomość (tekst albo HTML), zwraca liczbę adresatów. Błędy serwera → ``mail.send_failed`` (502)."""
+    world.forbid("mail.send", "Bliźniak nie wysyła poczty.")
     if not cfg.can_send:
         raise _invalid("Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.")
     _validate(cfg)

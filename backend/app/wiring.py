@@ -48,6 +48,7 @@ from modules.runtime import RunContext, RunManager, delegation
 from modules.services import ServiceGateway
 from modules.sources import KnowledgeTools, SourceIndex
 from modules.triggers import Triggers
+from modules.twin import RecordLayer, Twins
 
 
 @dataclass
@@ -63,6 +64,8 @@ class Container:
     repair: Repair
     #: wyzwalacze rekordów (A34): proces po utworzeniu albo zmianie rekordu, start w tle po zapisie
     record_triggers: RecordTriggers
+    #: bliźniak (A43): próby procesów w zamkniętym świecie
+    twins: Twins
     #: „Dane z XBPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
     vectors: objects.VectorIndex
     #: indeks źródeł wiedzy (A27) i narzędzia agenta
@@ -170,6 +173,9 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
     mail_auth = CredentialMailAuth(credentials, http)
     engine = Engine(db.sessionmaker, runs, gateway)
+    twins = Twins(db.sessionmaker, engine)  # A43: przebiegi próbne w zamkniętym świecie
+    engine.worlds = twins
+    objects.overlay.PROVIDER = RecordLayer()  # A43: zmiany rekordów z próby zostają w próbie
     triggers = Triggers(
         db.sessionmaker, engine, settings.schedule_timezone, http=http, credential_store=credentials
     )
@@ -198,6 +204,7 @@ def build_container(settings: Settings) -> Container:
         triggers=triggers,
         repair=repair,
         record_triggers=record_triggers,
+        twins=twins,
         vectors=vectors,
         sources=sources,
         knowledge_tools=knowledge_tools,

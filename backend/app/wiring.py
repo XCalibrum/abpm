@@ -20,6 +20,7 @@ from app.mail_auth import credential_usage as mail_credential_usage
 from modules import (
     agents,
     artifacts,
+    autonomy,
     builder,
     effects,
     files,
@@ -64,6 +65,8 @@ class Container:
     repair: Repair
     #: wyzwalacze rekordów (A34): proces po utworzeniu albo zmianie rekordu, start w tle po zapisie
     record_triggers: RecordTriggers
+    #: ciche przewidywanie decyzji (A48), bez wpływu na procesy
+    autonomy: autonomy.Observer
     #: bliźniak (A43): próby procesów w zamkniętym świecie
     twins: Twins
     #: „Dane z XBPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
@@ -88,6 +91,7 @@ class Container:
         # zdarzenia w tle (zapis do bazy) zatrzymane przed zamknięciem puli połączeń
         await self.triggers.shutdown()
         await self.record_triggers.drain()
+        await self.autonomy.drain()
         await self.services.close()
         await self.db.dispose()
 
@@ -188,6 +192,8 @@ def build_container(settings: Settings) -> Container:
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
     human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
+    observer = autonomy.Observer(db.sessionmaker)
+    human.CREATED[:] = [observer.note]  # A48: przewidywanie zapisane przed decyzją
     # plik z formularza zadania pobiera ten, kto widzi zadanie
     files.READERS[:] = [human.file_reader]
     files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element
@@ -204,6 +210,7 @@ def build_container(settings: Settings) -> Container:
         triggers=triggers,
         repair=repair,
         record_triggers=record_triggers,
+        autonomy=observer,
         twins=twins,
         vectors=vectors,
         sources=sources,

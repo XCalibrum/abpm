@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.18.0 — 2026-12-26
+- Hak `CREATED` (obserwatorzy nowego zadania, błąd zostaje w logu) i `untouched_values` (wartości podglądu przyjętego bez zmian), oba dla modułu `autonomy`. Zachowanie zadań bez zmian.
+
 ## 0.17.0 — 2026-12-26
 - Przyjęcie zadania (`claims`): „Biorę to”, oddanie, przejęcie, wygaśnięcie po 30 min bez aktywności (migracja `0115`). Odpowiedź, szkic i propozycje asystenta są odrzucane, gdy zadanie ma kto inny (`human.claimed`). Zadanie nieprzyjęte przyjmuje odpowiedź jak dawniej. Zamknięcie zadania jest warunkowe, więc z dwóch równoczesnych odpowiedzi zapisuje się jedna.
 - Zadania z przebiegów próbnych (`human_tasks.world_id`, migracja `0113`): nie ma ich na listach i w powiadomieniach, rozstrzyga je tylko osoba prowadząca próbę w module `twin`. `record_result` w próbie odmawia.

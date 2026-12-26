@@ -7,6 +7,7 @@ Moduł tylko zapisuje rozstrzygnięcie — wznowienie procesu robi silnik (A15) 
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
@@ -25,6 +26,8 @@ from modules.human.models import KINDS, REPAIR_KINDS, HumanTask, ResultShelf, Ta
 from modules.identity import Permission, Principal, access
 from modules.identity import folders as identity_folders
 
+log = logging.getLogger("abpm.human")
+
 Decision = Literal["approve", "reject"]
 TaskListener = Callable[[HumanTask], Awaitable[None]]
 #: sprawdzenia przed zapisem odpowiedzi (np. asystent napraw: czy wybrany tryb jest możliwy), rodzaj → funkcja
@@ -36,6 +39,9 @@ RUN_NAMES: list[RunNames] = []
 #: przebiegi (identyfikatory), do których oglądający ma dostęp przez proces, dostarcza je silnik (A15)
 RunAccess = Callable[[AsyncSession, Principal, list[str]], Awaitable[set[str]]]
 RUN_ACCESS: list[RunAccess] = []
+#: obserwatorzy nowego zadania (moduł ``autonomy``). Nic nie zwracają, nie mogą czekać ani zmieniać zadania
+CreatedHook = Callable[[AsyncSession, HumanTask], None]
+CREATED: list[CreatedHook] = []
 MAX_TEXT = 20_000
 
 
@@ -91,6 +97,11 @@ async def create(
     )
     s.add(task)
     await s.flush()
+    for note in CREATED:
+        try:
+            note(s, task)
+        except Exception:
+            log.exception("Obserwator nowego zadania zawiódł")
     return task
 
 
@@ -277,6 +288,11 @@ def needs_input(task: HumanTask) -> bool:
         ):
             return True
     return bool(_review_values(task, form, {})[1])
+
+
+def untouched_values(task: HumanTask) -> dict[str, Any]:
+    """Wartości, które zapisałby podgląd przyjęty bez żadnej zmiany w formularzu."""
+    return _review_values(task, Form.model_validate(task.form), {})[0]
 
 
 async def complete(

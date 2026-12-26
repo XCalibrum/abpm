@@ -12,6 +12,7 @@ from app.about import about
 from modules import engine, human, mcp_gateway, services, sources
 from modules.agents import ResolvedAgentSpec
 from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
+from modules.builder.autonomy import AUTONOMY_TOOL, autonomy_tool
 from modules.builder.comments_tools import COMMENT_TOOLS, comment_tools
 from modules.builder.delete import DELETE_TOOLS, delete_tools
 from modules.builder.doctor import DOCTOR_TOOL, doctor_tool
@@ -77,6 +78,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         *ACTIVITY_TOOLS,
         RESULTS_TOOL,
         DOCTOR_TOOL,
+        AUTONOMY_TOOL,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
@@ -180,6 +182,7 @@ def builtins(
         ACCESS_TOOL: access_tool(sessionmaker),
         RESULTS_TOOL: results_tool(sessionmaker),
         DOCTOR_TOOL: doctor_tool(sessionmaker),
+        AUTONOMY_TOOL: autonomy_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

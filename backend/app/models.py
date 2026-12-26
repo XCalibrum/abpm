@@ -9,6 +9,7 @@ from __future__ import annotations
 import modules.agents
 import modules.artifacts
 import modules.audit
+import modules.autonomy
 import modules.builder
 import modules.chat
 import modules.comments
@@ -79,6 +80,7 @@ REGISTERED = (
     modules.effects,
     modules.traces,
     modules.immunity,
+    modules.autonomy,
     modules.presence,
     modules.twin,
 )

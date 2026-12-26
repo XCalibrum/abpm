@@ -1,0 +1,16 @@
+{
+  "id": "A48",
+  "name": "autonomy",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Observer(sessionmaker)`: obserwator nowych zadań (`human.CREATED`), pętla nadrabiająca `loop` na węźle prowadzącym",
+    "`report(s, actor, process_id, target=)`: zgodność na bieżąco i wstecz, `TARGETS`, `DEFAULT_TARGET`",
+    "encje `DecisionPrediction`, `RequiredStep`",
+    "API: GET /api/autonomy/processes/{id} (`target` 0.9, 0.95, 0.99), PUT /api/autonomy/processes/{id}/steps/{step_id} (`required`)"
+  ],
+  "requires": ["A03", "A04", "A14", "A15", "A16", "A20", "A46", "core (db, world, redaction)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/autonomy"
+}

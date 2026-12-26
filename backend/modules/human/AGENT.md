@@ -22,6 +22,8 @@ Zatrzymanie procesu na pytanie agenta, akceptację wyniku albo zadanie manualne 
 5. Zamknięte zadanie nie przyjmuje drugiej odpowiedzi (409), także przy dwóch równoczesnych (warunkowy `UPDATE`).
 6. Przyjęcie (`claims`): „Biorę to” nie jest wymagane, ale zadanie przyjęte przez kogoś innego odrzuca odpowiedź
    (`human.claimed`). Wygasa po 30 min bez pulsu, przejęcie tylko ze wskazaniem, od kogo.
+7. Lista ma strony (najwyżej 200). Kto widzi i kto rozstrzyga, liczy baza (`visible_where`, `decide_where`) przed
+   stronicowaniem i przed każdym limitem. Nie filtruj zadań w Pythonie po `limit`.
 
 ## (d) Granice
 - Zadanie z `world_id` (bliźniak, A43) widać i rozstrzyga się tylko w swoim świecie, przez moduł `twin`.

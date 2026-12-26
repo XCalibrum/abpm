@@ -143,7 +143,7 @@ describe("Asystent napraw", () => {
     const user = userEvent.setup();
     api([], {
       "GET /process-runs?limit=50&offset=0": () => ({ json: { items: [], total: 0 } }),
-      "GET /repair/cases?all=true&no_run=true": () => ({
+      "GET /repair/cases": () => ({
         json: {
           items: [
             { id: "c1", kind: "start", status: "resolved", process_id: "p1", process_name: "Zamówienie", run_id: null, step_title: "", error: "Proces ma uwagi do poprawy.", events: 3, proposal: { ai: true, confidence: 88 }, resolution: { process: "applied" }, created_at: "2026-12-02T10:00:00Z", resolved_at: null },
@@ -161,7 +161,7 @@ describe("Asystent napraw", () => {
   it("stary adres historii napraw prowadzi do przebiegów", async () => {
     api([], {
       "GET /process-runs?limit=50&offset=0": () => ({ json: { items: [], total: 0 } }),
-      "GET /repair/cases?all=true&no_run=true": () => ({ json: { items: [] } }),
+      "GET /repair/cases": () => ({ json: { items: [] } }),
     });
     renderApp(<App />, { route: "/repairs" });
     expect(await screen.findByText("Nic jeszcze nie uruchomiono.")).toBeInTheDocument();

@@ -944,22 +944,26 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             raise DomainError("not_found", "Nie znaleziono: przebieg procesu.", status_code=404)
         return run
 
-    async def run_access(self, s: AsyncSession, viewer: Principal, run_ids: list[str]) -> set[str]:
-        """Przebiegi, do których oglądający ma dostęp: własne albo procesu, który może oglądać (A16, lista zadań)."""
-        rows = await s.execute(
-            select(ProcessRun.id, ProcessRun.owner_id, Process)
+    def run_access(self, viewer: Principal) -> Select[str]:
+        """Przebiegi, do których oglądający ma dostęp: własne albo procesu, który może oglądać (A16, lista zadań).
+        Zapytanie, nie lista: widoczność zadań liczy baza przed stronicowaniem."""
+        owner = ProcessRun.owner_id == viewer.user_id
+        visible = access.visible_clause(Process, viewer)
+        allowed = Process.id.is_not(None) if visible is None else visible
+        return (
+            select(ProcessRun.id)
             .outerjoin(Process, Process.id == ProcessRun.process_id)
-            .where(ProcessRun.id.in_(run_ids))
+            .where(or_(owner, allowed))
         )
-        return {
-            run_id
-            for run_id, owner_id, process in rows
-            if owner_id == viewer.user_id
-            or (
-                process is not None
-                and access.can_view(viewer, process.owner_id, process.visibility, process.id)
-            )
-        }
+
+    def run_name_column(self) -> ColumnElement[str]:
+        """Nazwa przebiegu zadania jako podzapytanie (A16: szukanie i filtr listy zadań)."""
+        return (
+            select(ProcessRun.name)
+            .where(ProcessRun.id == human.HumanTask.run_id)
+            .correlate(human.HumanTask)
+            .scalar_subquery()
+        )
 
     async def run_names(self, s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
         rows = await s.execute(

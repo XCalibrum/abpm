@@ -441,13 +441,20 @@ async def run_events(
 @v1.get("/tasks")
 async def open_tasks(
     request: Request,
+    q: str = Query(default="", max_length=100),
+    limit: int = Query(default=api.TASKS_PAGE, ge=1, le=api.TASKS_PAGE),
+    offset: int = Query(default=0, ge=0),
     caller: Caller = Depends(scope("tasks.read")),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Otwarte zadania osoby. Aplikacja odpytuje je co chwilę (działa też przez most, który nie przenosi
     strumieni) i powiadamia o nowych. Każde zadanie ma ``kind`` (``ack`` = do odhaczenia), ``title``,
-    ``summary`` (krótka treść bez Markdown) i ``notify`` (pokaż jako powiadomienie systemowe)."""
-    return {"items": await api.open_tasks(s, caller.principal, await web_base(request, s))}
+    ``summary`` (krótka treść bez Markdown) i ``notify`` (pokaż jako powiadomienie systemowe). Strona ma najwyżej
+    200 zadań, ``total`` liczy wszystkie, ``q`` szuka w tytule i nazwie procesu."""
+    items = await api.open_tasks(
+        s, caller.principal, await web_base(request, s), q=q, limit=limit, offset=offset
+    )
+    return {"items": items, "total": await api.count_open_tasks(s, caller.principal, q)}
 
 
 @v1.get("/tasks/events")

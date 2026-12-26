@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import utcnow
 from app.core.errors import DomainError, Issue
 from modules import audit, engine, human
 from modules.human import HumanTask
@@ -84,10 +85,15 @@ async def _groups(s: AsyncSession, viewer: Principal) -> dict[str, tuple[str, li
     run = engine.ProcessRun
     step = (run.process_id, run.process_version, HumanTask.step_id, HumanTask.kind)
     # bez zadań z przebiegów próbnych (bliźniak)
+    # widoczność i prawo decyzji liczy baza, przed limitem: inaczej cudze sprawy wypierałyby swoje
     is_open = (
         HumanTask.status == "open",
         HumanTask.kind.in_(KINDS),
         HumanTask.world_id.is_(None),
+        *human.visible_where(viewer),
+        *human.decide_where(viewer),
+        # sprawy przyjęte przez kogoś innego nie wchodzą do wspólnej decyzji
+        human.claims.free_for(viewer.user_id, utcnow()),
     )
     pairs = (
         select(*step)
@@ -107,15 +113,6 @@ async def _groups(s: AsyncSession, viewer: Principal) -> dict[str, tuple[str, li
         .limit(MAX_SCAN)
     )
     tasks = list(await s.scalars(stmt))
-    seen = await human.visible_set(s, tasks, viewer)
-    # sprawy przyjęte przez kogoś innego nie wchodzą do wspólnej decyzji
-    tasks = [
-        t
-        for t in tasks
-        if t.id in seen
-        and human.can_decide(t, viewer)
-        and human.claims.holder(t) in (None, viewer.user_id)
-    ]
     keys = await _keys(s, tasks)
     out: dict[str, tuple[str, list[HumanTask]]] = {}
     for t in tasks:

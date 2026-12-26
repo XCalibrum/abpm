@@ -8,7 +8,7 @@ import json
 
 from modules.engine.tests.test_engine import _agent, _edge, _end, _process, _task
 from modules.human import HumanTask, visible_set
-from modules.identity import Principal
+from modules.identity import Principal, User
 from modules.repair.tests.test_start_repair import (
     ONLY_ORDER,
     PAYLOAD,
@@ -257,15 +257,20 @@ def _task_row(kind: str) -> HumanTask:
     return HumanTask(id=kind, run_id="r", step_id="s", kind=kind, title="t", owner_id="u")
 
 
-async def test_resume_task_needs_run_permission_and_process_task_needs_edit_permission():
+async def test_resume_task_needs_run_permission_and_process_task_needs_edit_permission(db):
     runner = Principal("u", "u", "u", permissions=frozenset({"process.run", "task.work"}))
     editor = Principal("e", "e", "e", permissions=frozenset({"process.manage", "task.work"}))
     nobody = Principal("n", "n", "n", permissions=frozenset({"audit.read"}))
     rows = [_task_row("repair"), _task_row("repair_process")]
-    # zadania naprawy zależą tylko od uprawnień, sesja bazy nie jest potrzebna
-    assert await visible_set(None, rows, runner) == {"repair"}
-    assert "repair_process" in await visible_set(None, rows, editor)
-    assert await visible_set(None, rows, nobody) == set()
+    # zadania naprawy zależą tylko od uprawnień
+    async with db.sessionmaker() as s:
+        s.add(User(id="u", username="u", display_name="u"))
+        await s.flush()
+        s.add_all(rows)
+        await s.commit()
+        assert await visible_set(s, rows, runner) == {"repair"}
+        assert "repair_process" in await visible_set(s, rows, editor)
+        assert await visible_set(s, rows, nobody) == set()
 
 
 _ = (_task,)

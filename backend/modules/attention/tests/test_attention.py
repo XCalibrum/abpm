@@ -334,8 +334,8 @@ async def test_visible_but_not_decided_tasks_are_left_out(client, container):
     assert (await client.get(f"/api/attention/groups/{key}")).status_code == 404
 
 
-async def _sees_everything(s, viewer, run_ids):
-    return set(run_ids)
+def _sees_everything(viewer):
+    return select(human.HumanTask.run_id)
 
 
 async def test_without_permission_no_groups_and_no_answer(client, container):
@@ -368,3 +368,12 @@ async def test_task_taken_by_someone_else_leaves_group_and_is_skipped(client, co
     assert r.status_code == 200, r.text
     assert len(r.json()["done"]) == 2
     assert [x["code"] for x in r.json()["skipped"]] == ["human.claimed"]
+
+
+async def test_foreign_cases_do_not_push_own_group_out_of_the_scan(client, container, monkeypatch):
+    _ids, key = await _assigned(client, container)  # dwie starsze sprawy u1, dwie nowsze u2
+    monkeypatch.setattr("modules.attention.service.MAX_SCAN", 2)
+    human.RUN_ACCESS[:] = [_sees_everything]
+    client._transport.app.state.identity_stub_principal = _person("u2")
+    [group] = await _groups(client)
+    assert group["key"] == key and group["count"] == 2

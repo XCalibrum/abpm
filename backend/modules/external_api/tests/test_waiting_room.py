@@ -12,6 +12,7 @@ from modules import identity
 from modules.effects import Effect
 from modules.engine import ProcessRun
 from modules.external_api.tests.helpers import bearer, enable, login
+from modules.human import HumanTask
 from modules.identity import User, UserRole
 
 READ = "/api/ext/v1/effects?state=waiting"
@@ -96,3 +97,29 @@ async def test_stranger_sees_nothing_and_cannot_stop(client, container):
     assert (await client.get(READ, headers=h)).json()["items"] == []
     r = await client.post(f"/api/ext/v1/effects/{effect_id}/stop", headers=h)
     assert r.status_code == 404, r.text
+
+
+async def test_task_list_has_total_pages_and_search(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    h = await _token(client, "tasks.read")
+    async with container.db.sessionmaker() as s:
+        owner = (await s.scalars(select(User.id))).first()
+        for n in range(205):
+            s.add(
+                HumanTask(
+                    owner_id=owner,
+                    run_id="r",
+                    step_id=f"s{n}",
+                    kind="ack",
+                    title=f"Sprawa {n:03d}",
+                    created_at=utcnow() - timedelta(minutes=300 - n),
+                )
+            )
+        await s.commit()
+    page = (await client.get("/api/ext/v1/tasks", headers=h)).json()
+    assert page["total"] == 205 and len(page["items"]) == 200
+    assert page["items"][0]["title"] == "Sprawa 204"
+    rest = (await client.get("/api/ext/v1/tasks?offset=200", headers=h)).json()
+    assert [t["title"] for t in rest["items"]] == [f"Sprawa {n:03d}" for n in range(4, -1, -1)]
+    found = (await client.get("/api/ext/v1/tasks?q=sprawa 01&limit=3", headers=h)).json()
+    assert found["total"] == 10 and len(found["items"]) == 3

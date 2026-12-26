@@ -14,7 +14,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from sqlalchemy import event, func, select
+from sqlalchemy import Select, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -1102,9 +1102,29 @@ class Repair:
         viewer: Principal | None = None,
         run_id: str | None = None,
         no_run: bool = False,
+        limit: int = 200,
+        offset: int = 0,
     ) -> list[RepairCase]:
-        stmt = select(RepairCase).order_by(RepairCase.created_at.desc()).limit(200)
-        stmt = stmt.where(RepairCase.kind != doctor.KIND)
+        stmt = self._filtered(open_only, viewer, run_id, no_run)
+        order = (RepairCase.created_at.desc(), RepairCase.id.desc())
+        return list(await s.scalars(stmt.order_by(*order).limit(limit).offset(offset)))
+
+    async def count(
+        self,
+        s: AsyncSession,
+        *,
+        open_only: bool = True,
+        viewer: Principal | None = None,
+        run_id: str | None = None,
+        no_run: bool = False,
+    ) -> int:
+        stmt = self._filtered(open_only, viewer, run_id, no_run).subquery()
+        return await s.scalar(select(func.count()).select_from(stmt)) or 0
+
+    def _filtered(
+        self, open_only: bool, viewer: Principal | None, run_id: str | None, no_run: bool
+    ) -> Select[RepairCase]:
+        stmt = select(RepairCase).where(RepairCase.kind != doctor.KIND)
         if run_id:
             stmt = stmt.where(RepairCase.run_id == run_id)
         if no_run:
@@ -1116,7 +1136,7 @@ class Repair:
             stmt = stmt.where(
                 RepairCase.process_id.in_(select(processes.Process.id).where(visible))
             )
-        return list(await s.scalars(stmt))
+        return stmt
 
 
 def _start_body(case: RepairCase, proposal: dict[str, Any], events: int) -> str:

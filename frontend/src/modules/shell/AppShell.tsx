@@ -38,8 +38,8 @@ function useOpenTasks(refreshKey: string): number {
   useEffect(() => {
     let stop = false;
     const load = () =>
-      api<{ items: unknown[] }>("/tasks")
-        .then((r) => r.items.length, () => 0)
+      api<{ items: unknown[]; total?: number }>("/tasks?count=true")
+        .then((r) => r.total ?? r.items.length, () => 0)
         .then((open) => !stop && setCount(open));
     void load();
     const timer = setInterval(() => void load(), TASKS_POLL_MS);

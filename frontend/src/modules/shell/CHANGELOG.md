@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.24.0 — 2026-12-26
+- Licznik przy „Zadania” pyta tylko o liczbę (`/tasks?count=true`), więc nie urywa się na 200.
+
 ## 0.23.0 — 2026-12-26
 - `main.tsx` używa `SentenceRouter` (moduł `links`) zamiast `BrowserRouter`, doszły trasy `__pending` i `__missing`.
 

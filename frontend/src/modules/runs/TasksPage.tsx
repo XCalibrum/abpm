@@ -14,7 +14,7 @@ import { FOLLOW_POLL_MS, FollowBar, RunWaiting } from "./RunFollow";
 import { formatTime } from "./runsFormat";
 import { TaskForm } from "./TaskForm";
 import { TaskGroupsCard, useTaskGroups } from "./TaskGroups";
-import { TasksQueue } from "./TasksQueue";
+import { QUEUE_PAGE, TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
 import { savedLocally } from "@/shared/saveStatus";
 
@@ -35,7 +35,26 @@ function TaskLink({ task }: { task: HumanTask }) {
 }
 
 const ORDER_KEY = "tasks.order";
+const SEARCH_DELAY_MS = 250;
 type Order = "oldest" | "newest";
+
+interface TasksReply {
+  items: HumanTask[];
+  total?: number;
+  offset?: number;
+  processes?: { name: string; count: number }[];
+  total_all?: number;
+}
+
+/** Strona kolejki z serwera. `asked` = wskazane zadanie, dla którego pytaliśmy (starsza odpowiedź nic o nim nie mówi). */
+interface TaskPage {
+  items: HumanTask[];
+  total: number;
+  offset: number;
+  processes: { name: string; count: number }[];
+  totalAll: number;
+  asked: string | null;
+}
 
 function countByProcess(items: HumanTask[]) {
   const counts = new Map<string, number>();
@@ -49,28 +68,71 @@ function countByProcess(items: HumanTask[]) {
  */
 export function TasksPage() {
   const t = useT();
-  const [items, setItems] = useState<HumanTask[] | null>(null);
+  const [data, setData] = useState<TaskPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
   const [groups, loadGroups] = useTaskGroups();
   const [order, setOrder] = useState<Order>(() => (localStorage.getItem(ORDER_KEY) === "newest" ? "newest" : "oldest"));
   const [query, setQuery] = useState("");
+  const [needle, setNeedle] = useState("");
   const [process, setProcess] = useState<string | null>(null);
   const [kept] = useState<Kept>(() => new Map());
   const [params, setParams] = useSearchParams();
   const selected = params.get("task");
   // tryb procesu: widać tylko zadania jednego przebiegu, a między nimi ośmiornica czeka na kolejne
   const followRun = params.get("run");
-  const load = useCallback(
-    () => {
-      void api<{ unread: number }>("/results?limit=1").then((r) => setUnread(r.unread), () => undefined);
-      return api<{ items: HumanTask[] }>(`/tasks?order=${order}`).then(
-        (r) => setItems(r.items),
-        (e: unknown) => setError(humanMessage(e)),
-      );
+  useEffect(() => {
+    const timer = setTimeout(() => setNeedle(query.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const held = useRef<HumanTask | null>(null);
+  /** przesunięcie ostatnio pokazanej strony: gdy wskazane zadanie znika, zostajemy w tym samym miejscu */
+  const offset = useRef(0);
+  const request = useRef(0);
+  const fetchPage = useCallback(
+    (from: number, around: string | null) => {
+      const q = new URLSearchParams({ order, limit: String(QUEUE_PAGE) });
+      if (followRun) q.set("run_id", followRun);
+      else {
+        if (needle) q.set("q", needle);
+        if (process !== null) q.set("process", process);
+      }
+      if (from > 0) q.set("offset", String(from));
+      if (around) q.set("around", around);
+      return api<TasksReply>(`/tasks?${q}`);
     },
-    [order],
+    [order, needle, process, followRun],
   );
+  const show = useCallback(
+    (r: TasksReply, asked: string | null) => {
+      const items = followRun ? r.items.filter((i) => i.run_id === followRun) : r.items;
+      const total = r.total ?? items.length;
+      offset.current = r.offset ?? 0;
+      setData({ items, total, offset: offset.current, processes: r.processes ?? countByProcess(r.items), totalAll: r.total_all ?? Math.max(total, r.items.length), asked });
+    },
+    [followRun],
+  );
+  // po zmianie szukania, filtra albo kolejności zaczynamy od początku listy (wskazane zadanie zostaje, jeśli pasuje)
+  const filters = JSON.stringify([order, needle, process, followRun]);
+  const shownFilters = useRef(filters);
+  const [lastAt, setLastAt] = useState(0);
+  const load = useCallback(() => {
+    void api<{ unread: number }>("/results?limit=1").then((r) => setUnread(r.unread), () => undefined);
+    const mine = ++request.current;
+    const changed = shownFilters.current !== filters;
+    return fetchPage(changed ? 0 : offset.current, selected).then(
+      (r) => {
+        if (mine !== request.current) return;
+        if (changed) {
+          shownFilters.current = filters;
+          held.current = null;
+          setLastAt(0);
+        }
+        show(r, selected);
+      },
+      (e: unknown) => setError(humanMessage(e)),
+    );
+  }, [fetchPage, show, selected, filters]);
   useEffect(() => {
     void load();
     const timer = setInterval(() => void load(), followRun ? FOLLOW_POLL_MS : 5000);
@@ -80,7 +142,6 @@ export function TasksPage() {
   useElementLive("task", null, () => void load());
   /** zadania, w których coś wpisano: zamknięte przez kogoś innego zostają na ekranie */
   const typed = useRef(new Set<string>());
-  const held = useRef<HumanTask | null>(null);
   /** miejsce w nagłówku karty na ikony zadania */
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
 
@@ -109,21 +170,22 @@ export function TasksPage() {
     [setParams],
   );
 
-  const needle = query.trim().toLocaleLowerCase("pl");
-  const filtered = (items ?? []).filter((i) =>
-    followRun ? i.run_id === followRun : (process === null || (i.process_name ?? "") === process) && (!needle || `${i.title} ${i.process_name ?? ""}`.toLocaleLowerCase("pl").includes(needle)),
-  );
+  const items = data?.items ?? null;
+  const filtered = items ?? [];
+  // zadania wybranego procesu się skończyły: filtr nie ma już czego pokazać
+  if (data && process !== null && !data.processes.some((p) => p.name === process)) setProcess(null);
   // nazwa śledzonego procesu: z jego zadań (zapamiętana, gdy chwilowo żadnego nie ma)
   const [followName, setFollowName] = useState("");
   const runName = filtered[0]?.process_name ?? "";
   if (followRun && runName && runName !== followName) setFollowName(runName);
   // po wysłaniu odpowiedzi zadanie znika, a na jego miejsce wchodzi następne z tej samej pozycji
-  const [lastAt, setLastAt] = useState(0);
   const at = filtered.findIndex((i) => i.id === selected);
   if (at >= 0 && at !== lastAt) setLastAt(at);
-  const gone = !!selected && !!items && held.current?.id === selected && typed.current.has(selected) && !items.some((i) => i.id === selected);
-  const current = gone ? held.current! : filtered[at >= 0 ? at : Math.min(lastAt, filtered.length - 1)];
-  held.current = current ?? null;
+  // strona jeszcze nie odpowiada wskazanemu zadaniu (np. przeskok do innego): nie podmieniamy go na inne
+  const stale = !!selected && at < 0 && data?.asked !== selected;
+  const gone = !!selected && !!items && !stale && held.current?.id === selected && typed.current.has(selected) && at < 0;
+  const current = gone ? held.current! : stale ? undefined : filtered[at >= 0 ? at : Math.min(lastAt, filtered.length - 1)];
+  if (!stale) held.current = current ?? null;
   // wybrane zadanie trafia do adresu, żeby nowe w kolejce nie podmieniło formularza pod ręką
   useEffect(() => {
     if (current && current.id !== selected) select(current.id);
@@ -153,14 +215,26 @@ export function TasksPage() {
     void load();
   };
   const mark = () => void typed.current.add(current!.id);
-  const sameRun = current ? (items ?? []).filter((i) => i.run_id === current.run_id && i.id !== current.id) : [];
-  const filter = (change: () => void) => {
-    change();
-    setLastAt(0);
+  const sameRun = current?.same_run;
+  /** poprzednie i następne zadanie, także przez granicę strony */
+  const step = (by: 1 | -1) => {
+    const near = filtered[at + by];
+    if (near) return select(near.id);
+    const from = (data?.offset ?? 0) + (by > 0 ? filtered.length : -QUEUE_PAGE);
+    const mine = ++request.current;
+    void fetchPage(Math.max(from, 0), null).then(
+      (r) => {
+        const target = r.items[by > 0 ? 0 : r.items.length - 1];
+        if (mine !== request.current || !target) return;
+        show(r, target.id);
+        select(target.id);
+      },
+      (e: unknown) => setError(humanMessage(e)),
+    );
   };
 
   if (followRun) {
-    const others = (items ?? []).filter((i) => i.run_id !== followRun).length;
+    const others = data ? Math.max(data.totalAll - data.total, 0) : 0;
     return (
       <Page title={t("nav.tasks")}>
         <TasksTabs current="open" unread={unread} />
@@ -192,17 +266,35 @@ export function TasksPage() {
 
   return (
     <Page title={t("nav.tasks")}>
-      {(groups.length > 0 || !(items && items.length > 1 && current)) && <TasksTabs current="open" unread={unread} />}
+      {(groups.length > 0 || !(data && data.totalAll > 1 && current)) && <TasksTabs current="open" unread={unread} />}
       {error && <Alert>{error}</Alert>}
       <TaskGroupsCard groups={groups} />
-      {items && items.length === 0 && !current && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
-      {items && items.length > 1 && current && !gone && (
-        <TasksQueue lead={groups.length > 0 ? undefined : <TasksTabs current="open" unread={unread} />} query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
+      {data && data.totalAll === 0 && !current && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
+      {data && data.totalAll > 1 && current && !gone && (
+        <TasksQueue
+          lead={groups.length > 0 ? undefined : <TasksTabs current="open" unread={unread} />}
+          query={query}
+          onQuery={setQuery}
+          order={order}
+          onOrder={(v) => {
+            localStorage.setItem(ORDER_KEY, v);
+            savedLocally();
+            setOrder(v);
+          }}
+          items={filtered}
+          offset={data.offset}
+          total={data.total}
+          loadPage={(from) => fetchPage(from, null).then((r) => r.items)}
+          onStep={step}
+          current={current}
+          onSelect={select}
+          processes={data.processes}
+          process={process}
+          onProcess={setProcess}
+        />
       )}
-      {items && items.length > 1 && !current && (
-        <FilterBar search={query} onSearch={(v) => filter(() => setQuery(v))} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />
-      )}
-      {items && items.length > 0 && !current && <EmptyState icon={ClipboardCheck} text={t("tasks.queue.no_match")} />}
+      {data && data.totalAll > 1 && !current && <FilterBar search={query} onSearch={setQuery} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />}
+      {data && data.totalAll > 0 && !current && !stale && <EmptyState icon={ClipboardCheck} text={t("tasks.queue.no_match")} />}
       {current && (
         <Card
           key={current.id}
@@ -221,17 +313,17 @@ export function TasksPage() {
         >
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted">
             <span>{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</span>
-            {sameRun.length > 0 && (
+            {sameRun && (
               <button
                 type="button"
                 className="text-xs link"
                 onClick={() => {
                   setQuery("");
                   setProcess(null);
-                  select(sameRun[0]!.id);
+                  select(sameRun.id);
                 }}
               >
-                {t("tasks.queue.same_run", { count: sameRun.length })}
+                {t("tasks.queue.same_run", { count: sameRun.count })}
               </button>
             )}
           </div>

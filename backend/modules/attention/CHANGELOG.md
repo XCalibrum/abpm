@@ -1,5 +1,8 @@
 # CHANGELOG: A39 attention
 
+## 0.2.0 — 2026-12-26
+- Poprawka: grupy liczone są tylko z zadań, które oglądający widzi i rozstrzyga, przed limitem przeglądu. Cudze sprawy nie wypierają już własnych.
+
 ## 0.1.1 (2026-12-26)
 - Sprawy przyjęte przez kogoś innego nie wchodzą do grupy, a przyjęte po podglądzie są pomijane z powodem.
 - Grupy zadań pomijają zadania z przebiegów próbnych (bliźniak, A43).

@@ -29,11 +29,32 @@ const MANUAL: HumanTask = {
   form: { sections: [{ title: "", columns: 1, fields: [{ key: "kwota", label: "Kwota", type: "text", required: true, help: "", options: [] }] }] },
 };
 
+/** Serwer w miniaturze: filtry, strony i liczniki jak w `GET /api/tasks`. */
+function serve(open: HumanTask[], q: URLSearchParams) {
+  const needle = (q.get("q") ?? "").toLowerCase();
+  const process = q.get("process");
+  const found = open.filter((t) => (process === null || t.process_name === process) && (!needle || `${t.title} ${t.process_name}`.toLowerCase().includes(needle)));
+  const limit = Number(q.get("limit") ?? 200);
+  const around = found.findIndex((t) => t.id === q.get("around"));
+  const offset = around >= 0 ? around - (around % limit) : Math.min(Number(q.get("offset") ?? 0), Math.max(found.length - 1, 0));
+  const names = [...new Set(open.map((t) => t.process_name!))];
+  return {
+    items: found.slice(offset, offset + limit).map((t) => {
+      const near = open.filter((o) => o.run_id === t.run_id && o.id !== t.id);
+      return { ...t, same_run: near.length ? { count: near.length, id: near[0]!.id } : null };
+    }),
+    total: found.length,
+    offset,
+    processes: names.map((name) => ({ name, count: open.filter((t) => t.process_name === name).length })).sort((a, b) => b.count - a.count),
+    total_all: open.length,
+  };
+}
+
 function start(route = "/tasks", tasks = TASKS) {
   let open = tasks;
   const calls = mockApi({
     "GET /me": () => ({ json: ADMIN }),
-    "GET /tasks": () => ({ json: { items: open } }),
+    "GET /tasks": (_body, _init, url) => ({ json: serve(open, url.searchParams) }),
     "POST /tasks/t1/complete": () => ((open = open.filter((t) => t.id !== "t1")), { json: {} }),
   });
   renderApp(<App />, { route });
@@ -49,7 +70,7 @@ describe("kolejka zadań", () => {
     const user = userEvent.setup();
     const calls = start("/tasks", [MANUAL, ...TASKS.slice(1)]);
     expect(await screen.findByText("Pytanie t1")).toBeInTheDocument();
-    expect(calls.some((c) => c.path === "/tasks?order=oldest")).toBe(true);
+    expect(calls.some((c) => c.path.startsWith("/tasks?order=oldest&limit=10"))).toBe(true);
     expect(screen.queryByText("Pytanie t2")).not.toBeInTheDocument();
     expect(within(queue()).getByText("Zadanie 1 z 3")).toBeInTheDocument();
 
@@ -84,6 +105,30 @@ describe("kolejka zadań", () => {
     await user.click(within(screen.getByRole("list", { name: "Zadania w kolejce" })).getByRole("button", { name: /Trzecie/ }));
     expect(await screen.findByText("Pytanie t3")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Zadania w kolejce" })).not.toBeInTheDocument();
+  });
+
+  it("więcej zadań niż strona: kolejne przez granicę strony, lista stronami z serwera i szukanie po serwerze", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 23 }, (_, i) => question(`t${i + 1}`, `Sprawa ${i + 1}`, "Faktury"));
+    const calls = start("/tasks?task=t10", many);
+    expect(await screen.findByText("Pytanie t10")).toBeInTheDocument();
+    expect(within(queue()).getByText("Zadanie 10 z 23")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Następne zadanie" }));
+    expect(await screen.findByText("Pytanie t11")).toBeInTheDocument();
+    expect(within(queue()).getByText("Zadanie 11 z 23")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Poprzednie zadanie" }));
+    expect(await screen.findByText("Pytanie t10")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pokaż kolejkę" }));
+    await user.click(screen.getByRole("button", { name: "Następne" }));
+    const list = screen.getByRole("list", { name: "Zadania w kolejce" });
+    expect(await within(list).findByRole("button", { name: /Sprawa 11/ })).toBeInTheDocument();
+    expect(screen.getByText("Pytanie t10")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: /Sprawa 14/ }));
+    expect(await screen.findByText("Pytanie t14")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Filtry/ }));
+    await user.type(screen.getByRole("searchbox", { name: /Szukaj/ }), "Sprawa 2");
+    expect(await within(queue()).findByText("Zadanie 1 z 5")).toBeInTheDocument();
+    expect(calls.some((c) => c.path.includes("q=Sprawa+2"))).toBe(true);
   });
 
   it("adres wskazuje zadanie, a kolejne z tego samego przebiegu są pod ręką", async () => {
@@ -134,7 +179,7 @@ describe("kolejka zadań", () => {
     await screen.findByText("Pytanie t1");
     await user.click(screen.getByRole("button", { name: /Filtry/ }));
     await user.click(screen.getByRole("radio", { name: "Od najnowszych" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/tasks?order=newest")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith("/tasks?order=newest"))).toBe(true));
     expect(localStorage.getItem("tasks.order")).toBe("newest");
   });
 });

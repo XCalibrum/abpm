@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.4.0 — 2026-12-26
+- `GET /v1/tasks`: opcjonalne `q`, `limit`, `offset` i pole `total`. Poprawka: zadania osoby nie znikają za cudzymi nowszymi.
+
 ## 0.3.0 — 2026-12-26
 - `GET /v1/effects?state=waiting` (`runs.read`) i `POST /v1/effects/{id}/stop` (`tasks.decide`): poczekalnia skutków w aplikacjach, pod przełącznikiem zadań.
 - `POST` i `DELETE /api/ext/v1/tasks/{id}/claim` („Biorę to”, „Oddaj”, przejęcie z `take_from`), zakres `tasks.decide`, funkcja „zadania w aplikacji”, audyt `ext.task_claim` i `ext.task_release`.

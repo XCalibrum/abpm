@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,19 +28,50 @@ class CompleteIn(BaseModel):
     values: dict[str, Any] = Field(default_factory=dict)
 
 
+PAGE_MAX = 200
+
+
 @router.get("")
 async def list_tasks(
     all: bool = False,
     run_id: str | None = None,
     order: Literal["newest", "oldest"] = "newest",
+    q: str = Query(default="", max_length=100),
+    process: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=PAGE_MAX, ge=1, le=PAGE_MAX),
+    offset: int = Query(default=0, ge=0),
+    around: str | None = Query(default=None, max_length=36),
+    count: bool = False,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    """Strona zadań. ``total`` liczy wszystkie pasujące, ``around`` zwraca stronę ze wskazanym zadaniem,
+    ``processes`` i ``total_all`` podsumowują całą skrzynkę (bez szukania i filtrów). ``count`` oddaje samą
+    liczbę (licznik przy menu)."""
+    mine = service.TaskFilter(p, open_only=not all, run_id=run_id, q=q, process=process)
+    total = await service.count_tasks(s, mine)
+    if count:
+        return {"items": [], "total": total}
+    oldest = order == "oldest"
+    if around and (at := await service.position(s, mine, around, oldest_first=oldest)) is not None:
+        offset = at - at % limit
+    if offset >= total:  # strona zniknęła, gdy zadania zamknięto: pokazujemy ostatnią
+        offset = max(total - 1, 0) // limit * limit
     tasks = await service.list_tasks(
-        s, open_only=not all, run_id=run_id, viewer=p, oldest_first=order == "oldest"
+        s,
+        open_only=not all,
+        run_id=run_id,
+        viewer=p,
+        oldest_first=oldest,
+        q=q,
+        process=process,
+        limit=limit,
+        offset=offset,
     )
     names = await service.run_names(s, [t.run_id for t in tasks])
     holders = await claims.names(s, [h for t in tasks if (h := claims.holder(t))])
+    siblings = await service.same_run(s, tasks, p)
+    processes = await service.process_counts(s, service.TaskFilter(p, open_only=not all))
     return {
         "items": [
             {
@@ -48,9 +79,14 @@ async def list_tasks(
                 "claim": claims.to_dict(t, p, holders),
                 "process_name": names.get(t.run_id, ""),
                 "can_decide": service.can_decide(t, p),
+                "same_run": siblings.get(t.id),
             }
             for t in tasks
-        ]
+        ],
+        "total": total,
+        "offset": offset,
+        "processes": [{"name": name, "count": n} for name, n in processes],
+        "total_all": sum(n for _, n in processes),
     }
 
 

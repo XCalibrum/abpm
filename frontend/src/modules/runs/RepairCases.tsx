@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Pagination, usePageSize } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
@@ -21,24 +22,33 @@ export interface RepairCase {
   resolved_at: string | null;
 }
 
-/** Sprawy asystenta napraw: z jednego przebiegu (`runId`) albo błędy startu, które przebiegu nie utworzyły (`noRun`). */
-export function useRepairCases(filter: { runId?: string; noRun?: boolean }): RepairCase[] | null {
+/** Sprawy asystenta napraw: z jednego przebiegu (`runId`) albo błędy startu, które przebiegu nie utworzyły (`noRun`).
+ * Serwer oddaje stronę, `pager` to jej stronicowanie (pod listą). */
+export function useRepairCases(filter: { runId?: string; noRun?: boolean }): { items: RepairCase[] | null; total: number; pager: ReactNode } {
   const [items, setItems] = useState<RepairCase[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = usePageSize("rows");
   const { runId, noRun } = filter;
   useEffect(() => {
     let alive = true;
-    const query = new URLSearchParams({ all: "true" });
+    const query = new URLSearchParams({ all: "true", limit: String(size), offset: String((page - 1) * size) });
     if (runId) query.set("run_id", runId);
     if (noRun) query.set("no_run", "true");
-    api<{ items: RepairCase[] }>(`/repair/cases?${query}`).then(
-      (r) => alive && setItems(r.items),
+    api<{ items: RepairCase[]; total?: number }>(`/repair/cases?${query}`).then(
+      (r) => {
+        if (!alive) return;
+        setItems(r.items);
+        setTotal(r.total ?? r.items.length);
+      },
       () => alive && setItems([]),
     );
     return () => {
       alive = false;
     };
-  }, [runId, noRun]);
-  return items;
+  }, [runId, noRun, page, size]);
+  const pager = <Pagination kind="rows" page={page} size={size} total={total} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />;
+  return { items, total, pager };
 }
 
 /** Lista spraw napraw: co AI zaproponowała i jak się skończyło. W przebiegu nazwa procesu jest zbędna, widać krok. */

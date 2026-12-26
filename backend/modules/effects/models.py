@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime
@@ -17,6 +18,7 @@ class Effect(Base):
     __table_args__ = (
         Index("ix_effects_process_run", "process_run_id", "started_at"),
         Index("ix_effects_agent_run", "agent_run_id", "started_at"),
+        Index("ix_effects_outcome", "outcome", "send_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -39,6 +41,7 @@ class Effect(Base):
     #: klasa operacji z chwili wywołania (``services.EffectClass``)
     effect_class: Mapped[str] = mapped_column(String(16), nullable=False)
     #: done | uncertain
+    #: waiting | sending | stopped | unsent (tylko poczekalnia)
     outcome: Mapped[str] = mapped_column(String(12), nullable=False)
     #: kod HTTP odpowiedzi (brak, gdy odpowiedzi nie było albo to wiadomość brokera)
     status: Mapped[int | None] = mapped_column(Integer)
@@ -48,3 +51,23 @@ class Effect(Base):
     args_truncated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    #: service | mail (wiadomość agenta)
+    kind: Mapped[str] = mapped_column(String(12), default="service", nullable=False)
+    #: rekord kroku procesu, z którego wyszło wywołanie (bez klucza obcego)
+    step_run_id: Mapped[str | None] = mapped_column(String(36))
+    #: skutek przeszedł przez poczekalnię
+    held: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: najwcześniejsza chwila wysłania
+    send_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: zaszyfrowane argumenty, tylko dopóki skutek czeka
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    #: zaszyfrowana odpowiedź, dopóki nie przejmie jej krok procesu
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    #: odcisk usługi i operacji z chwili odłożenia
+    scope: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    #: węzeł, który wysyła, i ważność jego dzierżawy (ADR-005)
+    owner_node: Mapped[str | None] = mapped_column(String(40))
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    #: kto zatrzymał skutek albo rozstrzygnął niepewny
+    decided_by: Mapped[str | None] = mapped_column(String(36))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

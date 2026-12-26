@@ -1,5 +1,10 @@
 # CHANGELOG — A41 effects
 
+## 0.3.0 — 2026-12-26
+- Poczekalnia (etap 2 „Cofania świata”): `WaitingRoom` z odłożeniem, zatrzymaniem, wysłaniem po czasie i decyzją człowieka przy wyniku niepewnym. Migracja `0117`.
+- Stany `waiting`, `sending`, `stopped`, `unsent`, pola `kind`, `send_at`, `undecided` i `can_decide` w API, `GET /api/effects/waiting`, `POST /api/effects/{id}/stop` i `/resolve`.
+- Wiadomości agentów są w dzienniku (rodzaj `mail`), bez treści.
+
 ## 0.2.0 — 2026-12-26
 - Zapis zamiaru przed wywołaniem. Awaria API w trakcie wywołania zostawia wpis „niepewny” zamiast żadnego.
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.10.0 — 2026-12-26
+- Operacja z poczekalnią zwraca agentowi `status: held` z numerem zamiast wyniku, a jej opis o tym uprzedza (A41).
+
 ## 0.9.0 — 2026-12-25
 - Narzędzie operacji z czasem ważności odczytu ma argument `fresh` (wymusza źródło), a wynik ze śladu pole `trace` (A44). `ToolInfo.fresh_arg`.
 - `observe.py`: `tools/call` zgłasza argumenty i pochodzenie wyniku obserwatorowi A46. Jego błąd nie zmienia wyniku narzędzia.

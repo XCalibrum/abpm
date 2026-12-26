@@ -47,7 +47,9 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
 
 10. **Skutki.** `OperationDef.effect_class` mówi, czy zapis da się cofnąć (domyślnie `unknown`). Tuż przed wysłaniem operacji
    zapisu z przebiegu `ServiceGateway` zgłasza zamiar (`EffectCall`) do portu `effects` (A41), a po odpowiedzi wynik
-   (`EffectResult`). Błąd dziennika zostaje w logu.
+   (`EffectResult`). Błąd dziennika zostaje w logu. `hold_minutes` operacji nieodwracalnej odkłada wywołanie z przebiegu do
+   poczekalni (port `waiting`), a wynik ma wtedy pole `held`. Odcisk adresu, poświadczenia i operacji pilnuje, żeby po
+   zmianie w czasie czekania nic nie wyszło.
 
 11. **Ślady odczytu** (`trace.py`, port `TraceStore`, implementacja A44). `OperationDef.fresh_seconds` (0 = wyłączone) włącza je dla
    operacji `read_only`. Agent woła wtedy `ServiceGateway.read`, pozostali (`call`: silnik, ekran, Budowniczy) zawsze pytają usługę.

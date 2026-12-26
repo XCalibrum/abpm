@@ -1,5 +1,9 @@
 # CHANGELOG — A07 services
 
+## 0.16.0 — 2026-12-26
+- Pole `hold_minutes` operacji nieodwracalnej (domyślnie 0, wyłączone) i port `EffectHold`: wywołanie z przebiegu trafia do poczekalni A41, a `ServiceGateway.call(release=...)` wysyła je później.
+- Nienawiązane połączenie nie jest już skutkiem „niepewnym”, bo żądanie nie wyszło.
+
 ## 0.15.0 — 2026-12-26
 - Port `EffectJournal` ma dwa kroki: `begin` przed wysłaniem i `finish` po odpowiedzi (wcześniej jedno `record` po wywołaniu).
 

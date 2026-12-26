@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
 from app.core.taint import CLEAN, foreign
-from modules import audit, engine, files, forms, human, objects, processes, settings
+from modules import audit, effects, engine, files, forms, human, objects, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
 from modules.human import HumanTask
@@ -241,6 +241,41 @@ async def run_detail(s: AsyncSession, run: ProcessRun, web: str) -> dict[str, An
         for a in st["artifacts"]
     ]
     return {**brief(run, web), "result": full["result"], "artifacts": files}
+
+
+def effect_brief(e: dict[str, Any], web: str) -> dict[str, Any]:
+    """Skutek w poczekalni na liście aplikacji (bez identyfikatorów kroków i węzłów)."""
+    keys = ("id", "kind", "title", "service_name", "step_title", "args", "send_at")
+    run = e["process_run_id"]
+    return {
+        **{k: e[k] for k in keys},
+        "state": e["outcome"],
+        "run_id": run,
+        "url": f"{web}/runs/{run}" if run else None,
+    }
+
+
+async def waiting_effects(
+    s: AsyncSession, p: Principal, client: Client, web: str, limit: int, offset: int
+) -> dict[str, Any]:
+    """Poczekalnia w aplikacji to decyzje, więc włącza ją ten sam przełącznik co zadania."""
+    await _require(s, client, "tasks")
+    page = await effects.list_waiting(s, p, limit=limit, offset=offset)
+    return {**page, "items": [effect_brief(e, web) for e in page["items"]]}
+
+
+async def stop_effect(
+    s: AsyncSession,
+    room: effects.WaitingRoom,
+    p: Principal,
+    client: Client,
+    effect_id: str,
+    web: str,
+) -> dict[str, Any]:
+    await _require(s, client, "tasks")
+    effect = await effects.get_editable(s, p, effect_id)
+    await room.stop(s, effect, p)
+    return effect_brief(effects.to_dict(effect), web)
 
 
 async def recent_runs(s: AsyncSession, p: Principal, web: str, limit: int) -> list[dict[str, Any]]:

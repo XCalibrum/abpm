@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.16.0 — 2026-12-26
+- „Poczekalnia” (`HoldField`) w formularzu operacji nieodwracalnej, REST i publikacji do brokera.
+
 ## 0.15.0 — 2026-12-25
 - „Ważność odczytu” w formularzu operacji tylko odczytu, z licznikiem odczytów obsłużonych wcześniejszym wynikiem.
 - Przełącznik „Dane z zewnątrz” w karcie połączenia usługi.

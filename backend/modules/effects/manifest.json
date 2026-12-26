@@ -1,15 +1,16 @@
 {
   "id": "A41",
   "name": "effects",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "`Journal(sessionmaker)`: implementacja portu `services.EffectJournal`, wpinana w `app/wiring.py` jako `gateway.effects`",
     "`for_process_run`, `for_agent_run`, encja `Effect`",
-    "API: GET /api/process-runs/{id}/effects, GET /api/runs/{id}/effects (`limit`, `offset`, wynik `items`, `total`, `uncertain`)"
+    "API: GET /api/process-runs/{id}/effects, GET /api/runs/{id}/effects (`limit`, `offset`, wynik `items`, `total`, `uncertain`, `waiting`, `can_decide`), GET /api/effects/waiting (do zatrzymania i rozstrzygnięcia), POST /api/effects/{id}/stop, POST /api/effects/{id}/resolve",
+    "`WaitingRoom(sessionmaker)`: porty `services.EffectHold` i `engine.Holds`, wysyłka po czasie (`loop`), `Sender` dla rodzaju skutku, `ServiceSender`, `reseal` do rotacji klucza"
   ],
-  "requires": ["A03", "A07", "A09", "A15", "core (db, redaction)"],
+  "requires": ["A03", "A04", "A07", "A09", "A10", "A14", "A15", "core (crypto, db, nodes, redaction, world)"],
   "api_requires": ["A03 (deps: current_user)"],
   "tests": "pytest modules/effects"
 }

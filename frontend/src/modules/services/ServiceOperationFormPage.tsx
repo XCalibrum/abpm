@@ -11,6 +11,7 @@ import { emptyParam, paramBody, paramDraft, paramSchema, type Location, type Par
 import { BrokerOperationForm, isBroker } from "./BrokerPages";
 import { EffectClassField } from "./EffectClassField";
 import { FreshField } from "./FreshField";
+import { HoldField, holdMinutes } from "./HoldField";
 import type { EffectClass, MockExample, ServiceItem } from "./servicesApi";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -87,6 +88,7 @@ export function ServiceOperationFormPage() {
   const [path, setPath] = useState("/");
   const [readOnly, setReadOnly] = useState(true);
   const [effectClass, setEffectClass] = useState<EffectClass>("unknown");
+  const [hold, setHold] = useState("");
   const [freshSeconds, setFreshSeconds] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [params, setParams] = useState<ParamDraft[]>([]);
@@ -132,6 +134,7 @@ export function ServiceOperationFormPage() {
     setPath(existing.path);
     setReadOnly(existing.read_only);
     setEffectClass(existing.effect_class ?? "unknown");
+    setHold(existing.hold_minutes ? String(existing.hold_minutes) : "");
     setFreshSeconds(existing.fresh_seconds ? String(existing.fresh_seconds) : "");
     setEnabled(existing.enabled);
     setParams(existing.params.map(paramDraft));
@@ -170,6 +173,7 @@ export function ServiceOperationFormPage() {
         mock_examples: mockExamples.map(mockBody),
         read_only: readOnly,
         effect_class: effectClass,
+        hold_minutes: holdMinutes(hold, effectClass, readOnly),
         fresh_seconds: Number(freshSeconds) || 0,
         enabled,
       };
@@ -293,6 +297,7 @@ export function ServiceOperationFormPage() {
       </div>
       <Switch checked={readOnly} onChange={setReadOnly} label={t("svc.operation.read_only")} />
       {readOnly ? <FreshField value={freshSeconds} onChange={setFreshSeconds} serviceId={serviceId} operation={editing ? operation : null} /> : <EffectClassField value={effectClass} onChange={setEffectClass} />}
+      {!readOnly && effectClass === "irreversible" && <HoldField value={hold} onChange={setHold} />}
       <Switch checked={enabled} onChange={setEnabled} label={t("svc.operation.enabled")} />
 
       <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.params")}>

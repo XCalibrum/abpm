@@ -1220,6 +1220,8 @@ export const EN: Record<string, string> = {
   "run.status.cancelled": "Cancelled",
   "run.status.paused": "Paused",
   "run.status.waiting_lock": "Waiting for a lock",
+  "run.status.waiting_effect": "In the waiting room",
+  "run.status.waiting_result": "Settle the result",
   "run.status.waiting_branches": "Waiting for branches",
   "run.waiting_lock": "Waiting for a record locked by run {holder}.",
   "run.rolled_back": "Record writes undone: {count}.",

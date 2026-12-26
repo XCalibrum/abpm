@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.9.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
+**wersja kontraktu:** 0.10.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
 `_error`, kody JSON-RPC, limity, maskowanie; `client.py`: `rpc`, `discover_tools`, `parse_tools`).
 Nowe: przepustki uruchomień, transport stdio, narzędzia generowane z usług.
 

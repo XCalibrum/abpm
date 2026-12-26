@@ -13,6 +13,7 @@ import { ForkFields, JoinFields, type ForkDraft } from "./ForkFields";
 import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
 import { ScriptFields, applyScriptDraft, scriptDraftOf } from "./ScriptFields";
+import { SkipHoldSwitch } from "./SkipHoldSwitch";
 import { ServiceCallFields, applyServiceDraft, serviceDraftOf } from "./ServiceCallFields";
 import { SourceButton, SourceScopeProvider } from "./SourcePicker";
 import { opLabel } from "./sourceExpr";
@@ -207,6 +208,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
   const [objectDraft, setObjectDraft] = useState(() => draftOf(existing));
   const [serviceDraft, setServiceDraft] = useState(() => serviceDraftOf(existing));
   const [scriptDraft, setScriptDraft] = useState(() => scriptDraftOf(existing));
+  const [skipHold, setSkipHold] = useState(!!existing.skip_hold);
   const hasRework = !!reworkOf(spec, existing.id);
   const [human, setHuman] = useState<Record<HumanOption, boolean>>({ ask_human: !!existing.ask_human, approval: !!existing.approval });
   const [branches, setBranches] = useState<Branch[]>(() =>
@@ -228,7 +230,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "script" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
-      ...(kind === "task" ? { scope, scope_fallback: scopeFallback } : {}),
+      ...(kind === "task" ? { scope, scope_fallback: scopeFallback, skip_hold: skipHold } : {}),
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
       ...(kind === "fork" ? { branch_names: forkDraft.names.map((n) => n.trim()), transaction: forkDraft.transaction, lock_timeout_seconds: Math.min(86400, Math.max(1, Math.floor(Number(forkDraft.timeout) || 300))) } : {}),
       ...(kind === "join" ? { join_mode: joinMode } : {}),
@@ -312,6 +314,11 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       )}
 
       {kind === "gate" && <GateFields dataOnly={!!spec.pools.find((p) => p.id === existing.pool)?.system} byData={byData || !!spec.pools.find((p) => p.id === existing.pool)?.system} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
+      {kind === "task" && (
+        <AdvancedOnly>
+          <SkipHoldSwitch checked={skipHold} onChange={setSkipHold} />
+        </AdvancedOnly>
+      )}
       {kind === "task" && (human.approval || hasRework) && (
         <AdvancedOnly>
           <InputField className="max-w-xs" type="number" label={t("process.step.max_rounds")} value={maxRounds} onChange={setMaxRounds} />

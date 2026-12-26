@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.33.0 — 2026-12-26
+- Skutki czekające w poczekalni na karcie przebiegu: odliczanie, „Zatrzymaj”, rozstrzygnięcie wyniku niepewnego. Karta „Poczekalnia” na liście przebiegów obejmuje też skutki z rozmów. Stany „Czeka w poczekalni” i „Rozstrzygnij wynik”.
+
 ## 0.32.0 — 2026-12-26
 - Karta „Obce wartości, które sterują narzędziem” w przebiegu i raport `/runs/foreign` (przycisk „Obce dane” na liście przebiegów).
 - Własne widoki w menu przy filtrach (Przebiegi i Wyniki), wybór kolumn w tabeli wyników.

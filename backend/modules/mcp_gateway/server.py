@@ -25,7 +25,7 @@ from app.version import VERSION
 from modules.mcp_gateway import observe
 from modules.mcp_gateway.catalog import ToolInfo, tools_for
 from modules.mcp_gateway.grants import Grant
-from modules.services import ServiceGateway
+from modules.services import ServiceGateway, held_message
 
 SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_RESULT_CHARS = 100_000
@@ -159,6 +159,10 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     except DomainError as exc:
         # komunikat ludzki trafia do agenta, by mógł poprawić argumenty albo zgłosić problem
         return _text_result(exc.message, is_error=True)
+    if held := result.get("held"):  # poczekalnia (A41): nic jeszcze nie wyszło
+        return _text_result(
+            {"status": "held", "held": held, "message": held_message(held)}, is_error=False
+        )
     await observe.after(ctx, tool, result)
     flag = {"mock": True, "mock_example": result.get("mock_example")} if result.get("mock") else {}
     if "trace" in result:  # wynik ze śladu, a nie z wywołania usługi

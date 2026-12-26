@@ -23,6 +23,8 @@ KEY_ARG = "key"
 FRESH_ARG = "fresh"
 BROKER_PROTOCOLS = ("kafka", "amqp")
 #: czy i jak da się cofnąć skutek operacji zapisu na zewnątrz (dziennik skutków A41)
+#: najdłuższe czekanie w poczekalni (doba)
+MAX_HOLD_MINUTES = 1440
 EffectClass = Literal["reversible", "restorable", "compensable", "irreversible", "unknown"]
 
 
@@ -153,7 +155,22 @@ class OperationDef(_Strict):
             "agenta tego samego właściciela dostaje wcześniejszy wynik ze znacznikiem czasu."
         ),
     )
+    #: poczekalnia (A41): 0 = wyłączona, operacja wychodzi od razu
+    hold_minutes: int = Field(
+        default=0,
+        ge=0,
+        le=MAX_HOLD_MINUTES,
+        description=(
+            "Poczekalnia w minutach (tylko effect_class irreversible, 0 = wyłączona). Wywołanie z przebiegu czeka tyle "
+            "przed wysłaniem i człowiek może je w tym czasie zatrzymać. Krok procesu czeka na wynik, a agent dostaje "
+            "od razu odpowiedź, że operacja czeka. Krok ze skip_hold wysyła od razu."
+        ),
+    )
     enabled: bool = True
+
+    def holds(self) -> bool:
+        """Czy wywołanie z przebiegu trafia do poczekalni."""
+        return self.hold_minutes > 0 and self.effect_class == "irreversible" and not self.read_only
 
     def fresh_arg(self) -> str | None:
         """Nazwa argumentu narzędzia, który wymusza pytanie do źródła. ``None``, gdy operacja nie zostawia śladów."""

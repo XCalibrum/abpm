@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
+import httpx
+
 from app.core.errors import DomainError
 from modules.services.spec import EffectClass
 
@@ -48,6 +50,8 @@ class EffectCall:
     effect_class: EffectClass
     args: dict[str, Any]
     started_at: datetime
+    #: ``service`` albo ``mail`` (wiadomość agenta, moduł ``mail``)
+    kind: str = "service"
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,56 @@ class EffectJournal(Protocol):
         """Wynik wywołania. ``None``: nic nie wyszło, więc wpis znika. Bez ``effect_id`` (zamiar się nie zapisał)
         zakłada cały wpis."""
         ...
+
+
+@dataclass(frozen=True)
+class Held:
+    """Skutek odłożony do poczekalni: jeszcze nic nie wyszło."""
+
+    id: str
+    number: str
+    send_at: datetime
+
+
+@dataclass(frozen=True)
+class Release:
+    """Zgoda poczekalni na wysłanie skutku. ``scope`` to odcisk usługi i operacji z chwili odłożenia."""
+
+    id: str
+    scope: str
+
+
+class EffectHold(Protocol):
+    """Poczekalnia. W odróżnieniu od dziennika jej błąd zatrzymuje wywołanie: nic wtedy nie wychodzi."""
+
+    async def hold(
+        self, call: EffectCall, *, minutes: int, scope: str = "", effect_id: str | None = None
+    ) -> Held | None:
+        """Odkłada skutek. ``None``: krok procesu ma wyjątek, wyślij od razu."""
+        ...
+
+    async def claim(self, effect_id: str) -> None:
+        """Tuż przed wysłaniem. Rzuca wyjątek, gdy skutek zatrzymano albo wysyła go inny węzeł."""
+        ...
+
+
+def held_result(held: Held) -> dict[str, Any]:
+    """Odpowiedź ``ServiceGateway.call`` dla odłożonego skutku."""
+    return {
+        "status": None,
+        "ok": True,
+        "body": None,
+        "held": {"id": held.id, "number": held.number, "send_at": held.send_at.isoformat()},
+    }
+
+
+def held_message(held: dict[str, Any]) -> str:
+    """Co ma wiedzieć agent. Bez obietnicy sukcesu i z zakazem powtórki."""
+    return (
+        f"Operacja czeka w poczekalni pod numerem {held['number']} i wyjdzie najwcześniej {held['send_at']}. Człowiek "
+        "może ją do tego czasu zatrzymać. Jeszcze nic się nie stało i w tym uruchomieniu nie poznasz wyniku. "
+        "Nie powtarzaj wywołania i nie pisz, że się udało. Napisz, że czeka, i podaj numer."
+    )
 
 
 async def note_begin(journal: EffectJournal | None, call: EffectCall | None) -> str | None:
@@ -104,5 +158,8 @@ async def note_finish(
 
 
 def maybe_sent(exc: BaseException) -> bool:
-    """Czy po tym błędzie żądanie mogło dotrzeć do usługi. Przerwanie i błąd nieznany: mogło."""
+    """Czy po tym błędzie żądanie mogło dotrzeć do usługi. Przerwanie i błąd nieznany: mogło. Nienawiązane połączenie:
+    nie mogło."""
+    if isinstance(exc.__cause__, httpx.ConnectError | httpx.ConnectTimeout):
+        return False
     return not isinstance(exc, DomainError) or exc.code in _MAYBE_SENT

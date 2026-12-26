@@ -60,6 +60,8 @@ async def start_background(app_state: Any) -> None:
     )
     # wyniki odczytów po czasie ważności
     app_state.trace_ticker = asyncio.create_task(traces.purge_loop(c.db.sessionmaker))
+    # poczekalnia skutków: wysyłka po czasie i porządki po awariach
+    app_state.effect_ticker = asyncio.create_task(c.waiting.loop())
 
 
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
@@ -77,6 +79,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "library_ticker",
         "push_ticker",
         "trace_ticker",
+        "effect_ticker",
     ):
         task = getattr(app_state, attr, None)
         if task is not None:

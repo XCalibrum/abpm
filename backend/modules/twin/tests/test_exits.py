@@ -77,6 +77,8 @@ GATES: dict[str, tuple[str, Callable[[Any], Callable[..., Any]]]] = {
     "LDAP": ("ldap", lambda c: ldap.LdapConnection.open),
     "dziennik skutków": ("effects", lambda c: effects.Journal(c.db.sessionmaker).begin),
     "dziennik skutków, wynik": ("effects", lambda c: effects.Journal(c.db.sessionmaker).finish),
+    "poczekalnia, odłożenie": ("effects.hold", lambda c: c.waiting.hold),
+    "poczekalnia, wysłanie": ("effects.claim", lambda c: c.waiting.claim),
     "wyzwalacze rekordów": ("objects.hooks", lambda c: records._notify),
 }
 

@@ -61,6 +61,8 @@ from modules import (
 )
 from modules.engine import links, protocol, provenance, structured, visibility
 from modules.engine import structured as structured_limits
+from modules.engine.holds import PHASE as HOLD_PHASE
+from modules.engine.holds import Holding
 from modules.engine.locking import Locking
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.parallel import Parallel, branch_tree, lost_race, rolled_back
@@ -73,7 +75,7 @@ from modules.engine.rewind import (
 from modules.engine.structured import dig
 from modules.engine.worlds import Twin
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
-from modules.identity import Permission, Principal, access
+from modules.identity import Permission, Principal, access, new_id
 from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
 from modules.runtime import AgentRun, LimitExceeded, RunEvent, RunManager, metrics
 from modules.runtime import provenance as agent_provenance
@@ -557,7 +559,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel, Rewind, Locking, Twin):
+class Engine(Parallel, Rewind, Locking, Holding, Twin):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -1538,6 +1540,9 @@ class Engine(Parallel, Rewind, Locking, Twin):
         run.state = st
         if status in ("failed", "cancelled") and run.world_id is None:
             await self._undo_run(s, run)
+            if self.holds is not None:
+                below = await self._descendants(s, [run.id])
+                await self.holds.stop_runs(s, [run.id, *(r.id for r in below)])
         await human.cancel_for_run(s, run.id)
         for rec in await s.scalars(
             select(StepRun).where(
@@ -1672,7 +1677,7 @@ class Engine(Parallel, Rewind, Locking, Twin):
             return False
 
     @staticmethod
-    async def _check_usable(s: AsyncSession, run: ProcessRun, row: Any, kind: str) -> None:
+    async def check_usable(s: AsyncSession, run: ProcessRun, row: Any, kind: str) -> None:
         """Krok działa uprawnieniami właściciela procesu: agent i usługa muszą być nadal dla niego widoczne
         (przy zapisie procesu sprawdza to moduł procesów, tu przypadek zmiany widoczności po zapisie)."""
         process = await s.get(Process, run.process_id) if run.process_id else None
@@ -1776,7 +1781,7 @@ class Engine(Parallel, Rewind, Locking, Twin):
                 run = await s.get(ProcessRun, run_id)
                 if run is not None:
                     mark = provenance.context(run.state or {})
-                    await self._check_usable(s, run, await agents.get(s, agent_id), "Agent")
+                    await self.check_usable(s, run, await agents.get(s, agent_id), "Agent")
                     if not resume and run.state.get("files"):
                         prompt += await self._stage_files(
                             s, run.state["files"], workdir or f"{run_id}-{rec_id}", agent_id
@@ -1885,6 +1890,12 @@ class Engine(Parallel, Rewind, Locking, Twin):
         albo jak dane (``data:<krok>.<ścieżka>``). Status poza 2xx i błąd połączenia kończą krok błędem."""
         failure = ""
         origin = OWN_DATA
+        hold_id: str | None = None
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            waits = (st.get("pending") or {}).get("phase") == HOLD_PHASE
+        if waits:
+            return await self._at_effect(run_id, step)
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
             rec = await self._record(s, run, step)
@@ -1894,7 +1905,7 @@ class Engine(Parallel, Rewind, Locking, Twin):
                 if self.gateway is None or not step.service_id or not step.service_operation:
                     raise DomainError("engine.service", "Krok nie ma wybranej usługi i operacji.")
                 svc = await services.get(s, step.service_id)
-                await self._check_usable(s, run, svc, "Usługa")
+                await self.check_usable(s, run, svc, "Usługa")
                 op = services.operations_of(svc).get(step.service_operation)
                 if op is None:
                     raise DomainError(
@@ -1904,6 +1915,12 @@ class Engine(Parallel, Rewind, Locking, Twin):
                 args = self._call_args(step, st, op)
                 origin = services.response_mark(svc)
                 shape = services.operation_shape(svc, step.service_operation, op)
+                if op.holds() and not step.skip_hold and run.world_id is None:
+                    # numer skutku przed odłożeniem: po awarii krok wróci do niego, zamiast odłożyć drugi
+                    hold_id = new_id()
+                    st["pending"] = {"phase": HOLD_PHASE, "effect": hold_id, "record": rec_id}
+                    run.state = st
+                    await s.commit()
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
         if not failure:
@@ -1918,10 +1935,13 @@ class Engine(Parallel, Rewind, Locking, Twin):
                     actor_id=None,
                     run_id=run_id,
                     step_run_id=rec_id,
+                    hold_id=hold_id,
                 )
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
             else:
+                if result.get("held"):
+                    return await self._at_effect(run_id, step)
                 return await self._service_done(run_id, rec_id, step, args, result, origin)
         return await self._fail_step(run_id, rec_id, step, failure.strip())
 
@@ -3706,6 +3726,8 @@ def to_dict(run: ProcessRun, current_title: str | None = None) -> dict[str, Any]
         "branch_name": run.branch_name,
         #: przebieg czeka na rekord zablokowany przez inny przebieg
         "waiting_lock": ((run.state or {}).get("lock_wait") or {}).get("holder"),
+        #: krok czeka na skutek w poczekalni (A41)
+        "waiting_effect": ((run.state or {}).get("pending") or {}).get("phase") == HOLD_PHASE,
         "name": run.name,
         "status": run.status,
         "current_step": run.current_step,

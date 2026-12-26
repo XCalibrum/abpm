@@ -106,6 +106,10 @@ def _operation_description(op: services.OperationDef) -> str:
     ):
         if value is not None:
             parts.append(f"{label}:\n{json.dumps(value, ensure_ascii=False, indent=2)}")
+    if op.holds():
+        parts.append(
+            f"Wywołanie czeka {op.hold_minutes} min w poczekalni i człowiek może je zatrzymać. Dostaniesz numer, nie wynik."
+        )
     return "\n\n".join(part for part in parts if part)
 
 

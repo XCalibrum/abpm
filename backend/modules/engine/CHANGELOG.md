@@ -1,5 +1,10 @@
 # CHANGELOG — A15 engine
 
+## 0.53.0 — 2026-12-26
+- Krok „Wywołaj usługę” czeka na skutek z poczekalni (`holds.py`, faza `effect`, port `Holds`), a wznawia go `wake_effect`. Wynik niepewny ustawia `waiting_human`, zatrzymanie jest zwykłym błędem kroku.
+- Przerwany albo nieudany przebieg zatrzymuje swoje czekające skutki w tej samej transakcji. `waiting_effect` w odpowiedzi, `Engine.check_usable` jest publiczne.
+- Wywołanie agenta odłożone do poczekalni nie liczy się bramkom jako udane.
+
 ## 0.52.0 — 2026-12-26
 - Pochodzenie danych w przebiegu (`provenance.py`, `state.taint`): etykieta wejścia, kroków i pól, przekazywana do agentów, gałęzi, podprocesów i zapisanych rekordów. `source.origin` podaje dokładniejsze pochodzenie startu.
 - Krok „Wywołaj usługę” zgłasza argumenty z etykietami obserwatorowi A46.

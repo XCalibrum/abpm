@@ -78,6 +78,8 @@ export interface Operation extends OperationSummary {
   error_example: unknown;
   mock_examples?: MockExample[];
   effect_class?: EffectClass;
+  /** poczekalnia w minutach, 0 = wyłączona */
+  hold_minutes?: number;
   /** Ważność odczytu w sekundach (0 = wyłączone, tylko operacja odczytu). */
   fresh_seconds?: number;
   broker?: BrokerTarget | null;

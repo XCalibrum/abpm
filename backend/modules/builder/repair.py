@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError, NotFound
-from modules import human, identity, mcp_gateway, repair
+from modules import human, identity, mcp_gateway, processes, repair
 from modules.builder.helpers import actor_for, audit_write
 
 REPAIR_TOOLS = (
@@ -42,23 +42,38 @@ def _summary(case: repair.RepairCase) -> dict[str, Any]:
     }
 
 
+async def _sees(s: AsyncSession, actor: identity.Principal, case: repair.RepairCase) -> bool:
+    if identity.access.is_admin(actor):
+        return True
+    process = await s.get(processes.Process, case.process_id) if case.process_id else None
+    return process is not None and identity.access.can_view(
+        actor, process.owner_id, process.visibility, process.id
+    )
+
+
 def repair_tools(
     sessionmaker: async_sessionmaker[AsyncSession],
     listeners: Callable[[], list[human.TaskListener]],
 ) -> dict[str, mcp_gateway.BuiltinTool]:
     async def list_cases(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             stmt = select(repair.RepairCase).order_by(repair.RepairCase.created_at.desc()).limit(50)
+            # sprawę widzi ten, kto widzi proces (jak na ekranie napraw), warunek przed limitem
+            visible = identity.access.visible_clause(processes.Process, actor)
+            if visible is not None:
+                stmt = stmt.where(
+                    repair.RepairCase.process_id.in_(select(processes.Process.id).where(visible))
+                )
             if not args.get("all"):
                 stmt = stmt.where(repair.RepairCase.status.in_(repair.OPEN_STATUSES))
             return {"items": [_summary(c) for c in await s.scalars(stmt)]}
 
     async def get_case(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
+            actor = await actor_for(s, grant, PERMISSION)
             case = await s.get(repair.RepairCase, str(args.get("case_id") or ""))
-            if case is None:
+            if case is None or not await _sees(s, actor, case):
                 raise NotFound("sprawa naprawy", str(args.get("case_id") or ""))
             return repair.to_dict(case)
 

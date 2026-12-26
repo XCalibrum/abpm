@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.56.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
+**wersja kontraktu:** 0.57.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
 ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów (rozgałęzienie równoległe
 tworzy przebiegi gałęzi), bez lease
 i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).

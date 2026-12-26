@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.db import utcnow
 from app.core.errors import DomainError, Forbidden, NotFound
 from app.core.ratelimit import RateLimiter
@@ -782,19 +784,55 @@ async def list_permissions(_: Principal = Depends(manage_users)) -> dict[str, An
     }
 
 
+@dataclass(frozen=True)
+class _UserRow:
+    """Konto jako wiersz stronicowanej listy (``app.core.listing``): tylko to, po czym się szuka i sortuje."""
+
+    id: str
+    name: str
+    username: str
+    email: str
+    created_at: datetime
+    folder_id: str | None = None
+
+    @property
+    def updated_at(self) -> datetime:
+        return self.created_at
+
+    def matches(self, needle: str) -> bool:
+        return any(needle in text for text in (self.username, self.name.lower(), self.email))
+
+
 @router.get("/users")
 async def list_users(
-    q: str = "", _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+    q: str = "",
+    letter: str = "",
+    limit: int = Query(default=listing.MAX_PAGE, ge=1, le=listing.MAX_PAGE),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    users = [u for u, _roles in await service.list_users(s)]
+    """Strona kont po nazwie (kont mogą być tysiące): ``q`` = fragment nazwy, loginu albo e-maila, ``letter`` =
+    pierwsza litera nazwy. ``total`` to wszyscy pasujący, ``letters`` litery pasujących z liczbą kont."""
+    found = await s.execute(
+        select(User.id, User.display_name, User.username, User.email, User.created_at)
+    )
+    rows = [_UserRow(i, name, login, email or "", at) for i, name, login, email, at in found]
     needle = q.strip().lower()
-    if needle:
-        users = [
-            u
-            for u in users
-            if needle in u.username or needle in u.display_name.lower() or needle in (u.email or "")
-        ]
-    return {"items": [await _user(s, u) for u in users]}
+    page = listing.arrange(
+        rows,
+        match=(lambda r: r.matches(needle)) if needle else None,
+        letter=letter,
+        limit=limit,
+        offset=offset,
+    )
+    ids = [r.id for r in page.items]
+    users = {u.id: u for u in await s.scalars(select(User).where(User.id.in_(ids)))}
+    return {
+        "items": [await _user(s, users[i]) for i in ids],
+        "total": page.total,
+        "letters": page.letters,
+    }
 
 
 @router.get("/user-options")

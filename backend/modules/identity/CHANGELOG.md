@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.16.0 — 2026-12-26
+- `GET /api/users` oddaje stronę (`q`, `letter`, `limit` do 200, `offset`) z `total` i `letters`. Wcześniej wszystkie konta naraz.
+
 ## 0.15.2 — 2026-12-26
 - `hold_minutes` w `PUT /api/auth/mail`.
 

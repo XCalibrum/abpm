@@ -44,6 +44,7 @@ class TriggerEvent(Base):
     __table_args__ = (
         UniqueConstraint("service_id", "dedupe_key"),
         Index("ix_trigger_events_status", "status", "received_at"),
+        Index("ix_trigger_events_received", "service_id", "received_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

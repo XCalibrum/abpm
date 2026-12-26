@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.26.1 — 2026-12-26
+- Indeks dziennika zdarzeń po usłudze i czasie (migracja `0122`).
+
 ## 0.26.0 — 2026-12-26
 - Rodzaj `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Usługę zakłada tylko dodatek (`save_addon`), a ekran usług i Budowniczy zmieniają nazwę, zdarzenie i stan, nie źródło. Słuchacz, dziennik, ponawianie i testowe zdarzenie jak w innych rodzajach.
 - Ekran testowego zdarzenia wypełnia treść przykładem usługi.

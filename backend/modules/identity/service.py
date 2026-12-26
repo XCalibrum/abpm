@@ -394,11 +394,6 @@ async def resolve_principal(session: AsyncSession) -> Principal:
     return await principal_for(session, user)
 
 
-async def list_users(session: AsyncSession) -> list[tuple[User, frozenset[str]]]:
-    users = list(await session.scalars(select(User).order_by(User.username)))
-    return [(u, await roles_of(session, u.id)) for u in users]
-
-
 async def ensure_email_free(session: AsyncSession, email: str, user_id: str | None = None) -> None:
     """E-mail jest loginem, więc nie może należeć do innego konta (także jako jego nazwa)."""
     taken = await session.scalars(

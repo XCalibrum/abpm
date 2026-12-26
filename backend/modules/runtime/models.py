@@ -23,6 +23,8 @@ class AgentRun(Owned, Base):
         Index("ix_agent_runs_status", "status"),
         Index("ix_agent_runs_parent", "parent_run_id"),
         Index("ix_agent_runs_owner_created", "owner_id", "created_at"),
+        Index("ix_agent_runs_finished", "finished_at"),
+        Index("ix_agent_runs_list", "parent_run_id", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)

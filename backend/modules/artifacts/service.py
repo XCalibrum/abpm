@@ -90,6 +90,20 @@ async def for_run(s: AsyncSession, run_id: str) -> list[Artifact]:
     return list(rows)
 
 
+async def for_runs(s: AsyncSession, run_ids: list[str]) -> dict[str, list[Artifact]]:
+    """Artefakty wielu uruchomień jednym zapytaniem (przebieg procesu ma ich setki)."""
+    out: dict[str, list[Artifact]] = {}
+    if run_ids:
+        rows = await s.scalars(
+            select(Artifact)
+            .where(Artifact.run_id.in_(run_ids))
+            .order_by(Artifact.kind, Artifact.location)
+        )
+        for art in rows:
+            out.setdefault(art.run_id, []).append(art)
+    return out
+
+
 async def file_path(s: AsyncSession, runs_dir: Path, artifact_id: str) -> tuple[Path, str]:
     """Ścieżka pliku artefaktu — tylko wewnątrz katalogu roboczego uruchomienia."""
     art = await s.get(Artifact, artifact_id)

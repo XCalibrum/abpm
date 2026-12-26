@@ -2,7 +2,7 @@
 import { Lock, ShieldCheck, ShieldPlus, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList, type TabItem } from "@/modules/design_system";
+import { Alert, AlphaBar, EmptyState, FilterBar, LinkButton, Page, Pagination, SavedViewsMenu, Tabs, Tile, TileGrid, TileIcon, usePageSize, useSavedViews, type SavedView, type TabItem } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { GROUPS_BASE, GroupsTab } from "./GroupPages";
@@ -42,32 +42,73 @@ export function UsersPage() {
   );
 }
 
+interface UsersState {
+  query: string;
+  letter: string;
+}
+
+interface UsersReply {
+  items: UserItem[];
+  total: number;
+  letters: [string, number][];
+}
+
+/** Kont mogą być tysiące, więc szukanie, litery i strony robi serwer. */
 function UsersTab() {
   const t = useT();
   const roleLabel = useRoleLabels();
-  const [items, setItems] = useState<UserItem[] | null>(null);
+  const [data, setData] = useState<UsersReply | null>(null);
   const [query, setQuery] = useState("");
+  const [letter, setLetter] = useState("");
+  const [page, setPage] = useState(1);
+  const [viewId, setViewId] = useState("");
+  const [size, setSize] = usePageSize();
+  const saved = useSavedViews<UsersState>("users");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    api<{ items: UserItem[] }>(`/users${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`, { signal: ctrl.signal }).then(
-      (r) => setItems(r.items),
+    const params = new URLSearchParams({ limit: String(size), offset: String((page - 1) * size) });
+    if (query.trim()) params.set("q", query.trim());
+    if (letter) params.set("letter", letter);
+    api<UsersReply>(`/users?${params}`, { signal: ctrl.signal }).then(
+      (r) => setData(r),
       (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
     );
     return () => ctrl.abort();
-  }, [query]);
+  }, [query, letter, page, size]);
 
-  const list = useClientList({ key: "users", items: items ?? [], nameOf: (u) => u.display_name, query, onQuery: setQuery });
+  const search = (q: string) => (setQuery(q), setPage(1));
+  const items = data?.items ?? null;
+  const active = saved.views.find((v) => v.id === viewId);
+  const dirty = active ? active.state.query !== query || active.state.letter !== letter : query !== "" || letter !== "";
+  const apply = (view: SavedView<UsersState> | null) => {
+    search(view?.state.query ?? "");
+    setLetter(view?.state.letter ?? "");
+    setViewId(view?.id ?? "");
+  };
+  const views = (
+    <SavedViewsMenu
+      views={saved.views}
+      activeId={viewId}
+      dirty={dirty}
+      onApply={apply}
+      onSave={(name, id) => setViewId(saved.save(name, { query, letter }, id).id)}
+      onRemove={(id) => {
+        saved.remove(id);
+        apply(null);
+      }}
+    />
+  );
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      <FilterBar viewToggle extra={list.views} search={query} onSearch={setQuery} searchLabel={t("user.search")} label={t("filters.title")} active={[]} />
-      {list.bar}
+      <FilterBar viewToggle extra={views} search={query} onSearch={search} searchLabel={t("user.search")} label={t("filters.title")} active={[]} />
+      <AlphaBar letters={data?.letters ?? []} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />
       {items && items.length === 0 && <EmptyState icon={UserRound} text={t("empty.users")} />}
       {items && items.length > 0 && (
         <TileGrid label={t("nav.users")}>
-          {list.shown.map((u) => (
+          {items.map((u) => (
             <Tile
               key={u.id}
               to={`${BASE}/${u.id}`}
@@ -91,7 +132,7 @@ function UsersTab() {
           ))}
         </TileGrid>
       )}
-      {list.pager}
+      <Pagination page={page} size={size} total={data?.total ?? 0} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
     </>
   );
 }

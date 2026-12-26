@@ -61,3 +61,18 @@ async def test_require_dependency_refuses_with_human_message():
         r = await ac.get("/x")
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "forbidden"
+
+
+async def test_users_are_paged_and_searched_on_the_server(client):
+    people = (("lukasz", "Łukasz Testowy", "lt@example.com"), ("zofia", "Zofia Testowa", ""))
+    for login, name, mail in people:
+        body = {"username": login, "display_name": name, "email": mail}
+        r = await client.post("/api/users", json={**body, "roles": ["executor"]})
+        assert r.status_code == 201, r.text
+    page = (await client.get("/api/users?limit=1&offset=1")).json()
+    assert page["total"] == 3 and len(page["items"]) == 1
+    assert ["L", 1] in page["letters"]
+    found = (await client.get("/api/users?letter=L")).json()
+    assert [u["display_name"] for u in found["items"]] == ["Łukasz Testowy"]
+    by_mail = (await client.get("/api/users?q=lt@example")).json()
+    assert by_mail["total"] == 1

@@ -73,6 +73,7 @@ from modules.engine.rewind import (
     next_reused,
     remember_saved,
 )
+from modules.engine.seats import Seat, released
 from modules.engine.structured import dig
 from modules.engine.worlds import Twin
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
@@ -86,6 +87,13 @@ log = logging.getLogger("abpm.engine")
 MAX_INPUT = 50_000
 MAX_SUMMARY = 300
 TICK_SECONDS = 15
+#: ile przebiegów naraz pracuje na bazie w jednym węźle, reszta czeka w kolejce (inaczej tysiące naraz wyczerpują
+#: pulę połączeń i przebiegi kończą się błędem). Czekanie na agenta nie zajmuje miejsca.
+MAX_DRIVING = 16
+#: z tego tylu to przebiegi budzone przez zegar i przejęcie, żeby zaległości nie zatrzymały startów od ludzi
+MAX_WOKEN_DRIVING = 8
+#: ilu przebiegom zegar ustawia „w toku” jednym zapisem
+WAKE_BATCH = 500
 #: ile razy z rzędu (bez ukończonego kroku) przebieg wznawia się sam po restarcie serwera
 MAX_AUTO_RESUMES = 10
 #: losowy odczyt rekordów: z ilu pasujących rekordów losujemy
@@ -574,6 +582,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         #: wywołania usług z kroku „Wywołaj usługę” (bez agenta); bez bramy krok kończy się błędem
         self.gateway = gateway
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._gate = asyncio.Semaphore(MAX_DRIVING)
+        self._woken_gate = asyncio.Semaphore(MAX_WOKEN_DRIVING)
         #: wszystkie żyjące zadania przebiegów, także te, które jeszcze powiadamiają przebieg nadrzędny
         self._driving: set[asyncio.Task[None]] = set()
         #: limit równoległych agentów gałęzi, po przebiegu głównym
@@ -984,12 +994,14 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         """Ile przebiegów prowadzi ten węzeł (zadania w tle)."""
         return sum(1 for t in self._tasks.values() if not t.done())
 
-    def spawn(self, run_id: str) -> None:
+    def spawn(self, run_id: str, *, woken: bool = False) -> None:
+        """``woken``: przebieg budzony hurtem (zegar, przejęcie), czeka w węższej kolejce."""
         task = self._tasks.get(run_id)
         if task is not None and not task.done():
             self._again.add(run_id)  # wznowienie w trakcie pracy — pętla obejdzie się jeszcze raz
             return
-        task = self._tasks[run_id] = asyncio.create_task(self._drive(run_id))
+        gates = (self._woken_gate, self._gate) if woken else (self._gate,)
+        task = self._tasks[run_id] = asyncio.create_task(self._drive(run_id, Seat(gates)))
         self._driving.add(task)
         task.add_done_callback(self._driving.discard)
 
@@ -1036,30 +1048,38 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
 
     async def tick(self) -> int:
         """Budzi przebiegi, którym minął czas oczekiwania. Każdy przebieg zajmuje się warunkowym UPDATE,
-        więc dwa węzły nie obudzą tego samego dwa razy."""
+        więc dwa węzły nie obudzą tego samego dwa razy. Obudzony dostaje od razu dzierżawę tego węzła (czeka
+        w kolejce), więc po śmierci węzła przejmie go inny."""
         async with self.sessionmaker() as s:
             ids = list(
                 await s.scalars(
-                    select(ProcessRun.id).where(
+                    select(ProcessRun.id)
+                    .where(
                         ProcessRun.status == "waiting_time",
                         ProcessRun.wake_at <= utcnow(),
                         ProcessRun.world_id.is_(None),  # próby budzi wirtualny zegar
                     )
+                    .order_by(ProcessRun.wake_at)
                 )
             )
-        woken = []
-        for run_id in ids:
+        woken: list[str] = []
+        for start in range(0, len(ids), WAKE_BATCH):
             async with self.sessionmaker() as s:
-                res = await s.execute(
+                taken = await s.scalars(
                     update(ProcessRun)
-                    .where(ProcessRun.id == run_id, ProcessRun.status == "waiting_time")
-                    .values(status="running")
+                    .where(
+                        ProcessRun.id.in_(ids[start : start + WAKE_BATCH]),
+                        ProcessRun.status == "waiting_time",
+                    )
+                    .values(status="running", owner_node=NODE_ID, lease_until=lease_until())
+                    .returning(ProcessRun.id)
+                    .execution_options(synchronize_session=False)
                 )
+                batch = set(taken)
                 await s.commit()
-            if res.rowcount == 1:  # type: ignore[attr-defined]
-                woken.append(run_id)
+            woken += [i for i in ids[start : start + WAKE_BATCH] if i in batch]
         for run_id in woken:
-            self.spawn(run_id)
+            self.spawn(run_id, woken=True)
         return len(woken)
 
     async def loop(self) -> None:
@@ -1375,7 +1395,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 resumed.append(run.id)
             await s.commit()
         for run_id in resumed:
-            self.spawn(run_id)
+            self.spawn(run_id, woken=True)
         return len(rows)
 
     async def shutdown(self) -> None:
@@ -1386,14 +1406,15 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
 
     # ---------------------------------------------------------------- pętla
 
-    async def _drive(self, run_id: str) -> None:
-        # zadanie dziedziczy kontekst wołającego, a o świecie przebiegu rozstrzyga baza
-        with world.entered(None):
-            world_id = await self._world_of(run_id)
-            if world_id is None:
-                await self._drive_run(run_id)
-            else:
-                await self._drive_in_world(run_id, world_id)
+    async def _drive(self, run_id: str, seat: Seat) -> None:
+        async with seat:
+            # zadanie dziedziczy kontekst wołającego, a o świecie przebiegu rozstrzyga baza
+            with world.entered(None):
+                world_id = await self._world_of(run_id)
+                if world_id is None:
+                    await self._drive_run(run_id)
+                else:
+                    await self._drive_in_world(run_id, world_id)
 
     async def _drive_run(self, run_id: str) -> None:
         if not await self._claim(run_id):
@@ -1832,7 +1853,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 }
                 run.state = st
             await s.commit()
-        await self.runs.wait(started.id)
+        async with released():  # praca agenta trwa minuty i nie dotyka bazy przebiegu
+            await self.runs.wait(started.id)
         async with self.sessionmaker() as s:
             done = await s.get(AgentRun, started.id)
             if done is None:
@@ -1944,16 +1966,17 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             try:
                 assert self.gateway is not None and step.service_id is not None
                 await self._watch_call(run_id, rec_id, step, st, shape, args)
-                result = await self.gateway.call(
-                    step.service_id,
-                    step.service_operation,
-                    args,
-                    actor_type=audit.ActorType.SYSTEM,
-                    actor_id=None,
-                    run_id=run_id,
-                    step_run_id=rec_id,
-                    hold_id=hold_id,
-                )
+                async with released():
+                    result = await self.gateway.call(
+                        step.service_id,
+                        step.service_operation,
+                        args,
+                        actor_type=audit.ActorType.SYSTEM,
+                        actor_id=None,
+                        run_id=run_id,
+                        step_run_id=rec_id,
+                        hold_id=hold_id,
+                    )
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
             else:
@@ -2042,7 +2065,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             rec_id = rec.id
         try:
             data = self.script_data(step.script_inputs, st)
-            result = await script.run_script(step.script, data)
+            async with released():
+                result = await script.run_script(step.script, data)
         except DomainError as exc:
             return await self._fail_step(run_id, rec_id, step, exc.message)
         text = self.script_text(result)
@@ -2907,15 +2931,16 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 f.type == "info"
             ):  # tekst informacyjny „wygenerowany przez AI”: prompt to wymaganie dla AI
                 await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
-                answer = await self.runs.complete(
-                    "Na podstawie wyników poprzednich kroków napisz krótką treść informacyjną dla człowieka "
-                    "(Markdown, bez wstępu). Gdy nie masz podstaw, odpowiedz dokładnie: BRAK."
-                    f"\nTytuł: {f.label}\nWymaganie: {f.prompt}\n\nWyniki kroków:\n{context}",
-                    timeout=60.0,
-                    purpose="process",
-                    context_ref=run_id,
-                    owner_id=run.owner_id if run else None,
-                )
+                async with released():
+                    answer = await self.runs.complete(
+                        "Na podstawie wyników poprzednich kroków napisz krótką treść informacyjną dla człowieka "
+                        "(Markdown, bez wstępu). Gdy nie masz podstaw, odpowiedz dokładnie: BRAK."
+                        f"\nTytuł: {f.label}\nWymaganie: {f.prompt}\n\nWyniki kroków:\n{context}",
+                        timeout=60.0,
+                        purpose="process",
+                        context_ref=run_id,
+                        owner_id=run.owner_id if run else None,
+                    )
                 values[f.key] = "" if answer.strip().upper().startswith("BRAK") else answer.strip()
                 continue
             if f.source == "const" and f.type == "table":
@@ -2966,15 +2991,16 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     else ""
                 )
                 await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
-                answer = await self.runs.complete(
-                    "Na podstawie wyników poprzednich kroków podaj wartość pola formularza. Odpowiedz samą "
-                    f"wartością; gdy nie masz pewności, odpowiedz dokładnie: BRAK.\nPole: {f.label}{hint}{options}"
-                    f"\n\nWyniki kroków:\n{context}",
-                    timeout=60.0,
-                    purpose="process",
-                    context_ref=run_id,
-                    owner_id=run.owner_id if run else None,
-                )
+                async with released():
+                    answer = await self.runs.complete(
+                        "Na podstawie wyników poprzednich kroków podaj wartość pola formularza. Odpowiedz samą "
+                        f"wartością; gdy nie masz pewności, odpowiedz dokładnie: BRAK.\nPole: {f.label}{hint}{options}"
+                        f"\n\nWyniki kroków:\n{context}",
+                        timeout=60.0,
+                        purpose="process",
+                        context_ref=run_id,
+                        owner_id=run.owner_id if run else None,
+                    )
                 raw = "" if answer.strip().upper().startswith("BRAK") else answer.strip()
             values[f.key] = _coerce(f, raw)
         undecided = [f.key for f in step.form.input_fields() if values.get(f.key) in (None, "", [])]
@@ -3287,13 +3313,14 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             "Dane z przebiegu:\n" + "\n\n".join(context)[:12000]
         )
         await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
-        answer = await self.runs.complete(
-            prompt,
-            timeout=90.0,
-            purpose="process",
-            context_ref=run.id,
-            owner_id=run.owner_id,
-        )
+        async with released():
+            answer = await self.runs.complete(
+                prompt,
+                timeout=90.0,
+                purpose="process",
+                context_ref=run.id,
+                owner_id=run.owner_id,
+            )
         built = _json_object(answer)
         if not isinstance(built, dict):
             raise DomainError(
@@ -3818,13 +3845,19 @@ async def list_runs(
 ) -> tuple[list[dict[str, Any]], int]:
     """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące.
     ``viewer`` zawęża listę do przebiegów, które ta osoba może oglądać (``visibility``)."""
+    scope = visibility.visible_clause(viewer) if viewer is not None else None
     where: list[ColumnElement[bool]] = [
         ProcessRun.parent_run_id.is_(None),
         ProcessRun.world_id.is_(None),
     ]
-    scope = visibility.visible_clause(viewer) if viewer is not None else None
     if scope is not None:
-        where.append(scope)
+        # przy zawężeniu do osoby baza ma iść po indeksach właściciela i procesu, nie po całej liście od
+        # najnowszych (kilka własnych przebiegów wśród dziesiątek tysięcy), więc te dwa warunki bez indeksu
+        where = [
+            func.coalesce(ProcessRun.parent_run_id, "") == "",
+            func.coalesce(ProcessRun.world_id, "") == "",
+            scope,
+        ]
     if since:
         where.append(ProcessRun.created_at >= since)
     if process_id:
@@ -3913,11 +3946,13 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
     records = list(
         await s.scalars(select(StepRun).where(StepRun.run_id == run.id).order_by(StepRun.seq))
     )
-    agent_metrics = await metrics.load(s, [r.agent_run_id for r in records if r.agent_run_id])
+    agent_run_ids = [r.agent_run_id for r in records if r.agent_run_id]
+    agent_metrics = await metrics.load(s, agent_run_ids)
+    produced = await artifacts.for_runs(s, agent_run_ids)
     for rec in records:
         step = spec.step(rec.step_id)
         agent = known.get(pool_agent.get(step.pool, "") or "") if step else None
-        found = await artifacts.for_run(s, rec.agent_run_id) if rec.agent_run_id else []
+        found = produced.get(rec.agent_run_id or "", [])
         steps.append(
             {
                 "id": rec.id,

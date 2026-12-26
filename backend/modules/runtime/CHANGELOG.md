@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.30.1 — 2026-12-26
+- `GET /runs/queue` zawęża do widocznych agentów przed limitami, więc nowsze cudze przebiegi nie wypierają własnych. Indeksy `agent_runs` (migracja `0122`).
+
 ## 0.30.0 — 2026-12-26
 - `RunManager.can_use_tools`: czy przebieg agenta dostanie narzędzia (agent API bez narzędzi nie).
 

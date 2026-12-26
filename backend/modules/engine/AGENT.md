@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.54.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
+**wersja kontraktu:** 0.56.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
 ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów (rozgałęzienie równoległe
 tworzy przebiegi gałęzi), bez lease
 i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).
@@ -51,6 +51,12 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
     kroku i pól formularza. Każdy zapis wyniku idzie przez `_put_result`, który ją nadaje. Etykieta kroku tylko się
     pogarsza. Wartość wpisana przez człowieka jest zaufana, przyjęta z podpowiedzi zachowuje pochodzenie
     (`confirmed`). Sama obserwacja: błąd etykiety zostaje w logu.
+
+13. **Skrócone treści** (`excerpts.py`): polecenie kroku, bramki i kontekst asystenta zadania pokazują początek długiej
+   treści (6000 znaków, asystent 12000) z oznaczeniem, a pełny tekst z chwili budowy polecenia zapisuje się w
+   `process_step_excerpts` i `process_excerpt_texts` (raz na przebieg). `step_read` (asystent: `task_read`) oddaje porcje po
+   12000 znaków. Dostęp: przebieg agenta tej samej sesji kroku, bez delegacji i cudzych kroków. Agent przez API bez
+   narzędzi dostaje samo „skrócone”.
 
 ## (d) Granice
 - Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi

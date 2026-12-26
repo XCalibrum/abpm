@@ -42,8 +42,39 @@ def _clip(text: str, limit: int = RESULT_LIMIT) -> str:
     return text if len(text) <= limit else text[:limit] + "\n…(skrócone)"
 
 
-def _result(r: dict[str, Any]) -> str:
-    return f"### {r['title']}\n{_clip(r['text'])}"
+#: narzędzie bramki MCP, którym agent doczytuje skrócone treści (``engine/excerpts.py``)
+READ_TOOL = "step_read"
+
+
+class Excerpts:
+    """Skracanie treści dla agenta, który może je doczytać: oznaczenie mówi jak, a pełny tekst zostaje w ``parts``
+    (część → tytuł i tekst)."""
+
+    def __init__(self) -> None:
+        self.parts: dict[str, tuple[str, str]] = {}
+
+    def clip(self, part: str, title: str, text: str) -> str:
+        if len(text) <= RESULT_LIMIT:
+            return text
+        self.parts[part] = (title, text)
+        return (
+            f"{text[:RESULT_LIMIT]}\n…(skrócone: pokazano pierwsze {RESULT_LIMIT} z {len(text)} znaków. Dalszy ciąg "
+            f'czytaj narzędziem `{READ_TOOL}`: part="{part}", offset={RESULT_LIMIT})'
+        )
+
+
+READ_RULE = (
+    f"Część treści jest skrócona. Gdy zadanie od niej zależy, doczytaj ją narzędziem `{READ_TOOL}` przed odpowiedzią "
+    "(kolejne porcje aż do końca). Nie zgaduj tego, czego nie widzisz."
+)
+
+
+def _cut(reader: Excerpts | None, part: str, title: str, text: str) -> str:
+    return _clip(text) if reader is None else reader.clip(part, title, text)
+
+
+def _result(r: dict[str, Any], reader: Excerpts | None) -> str:
+    return f"### {r['title']}\n{_cut(reader, 'wynik:' + str(r.get('step', '')), r['title'], r['text'])}"
 
 
 def step_prompt(
@@ -60,21 +91,26 @@ def step_prompt(
     table_columns: list[list[tuple[str, str]]] | None = None,
     direct: bool = False,
     scoped: bool = False,
+    reader: Excerpts | None = None,
 ) -> str:
+    """``reader``: agent ma narzędzia i może doczytać to, co skrócone (bez niego samo „skrócone”)."""
     parts = [f"Proces „{process}”, Twój krok: „{title}”."]
     if focus:
         parts.append(f"Wskazówki do tego kroku:\n{focus}")
     if input_text.strip():
-        parts.append(f"Dane wejściowe procesu:\n{_clip(input_text)}")
+        title = "Dane wejściowe procesu"
+        parts.append(f"{title}:\n{_cut(reader, 'dane', title, input_text)}")
     if results:
-        body = "\n\n".join(_result(r) for r in results if r.get("text"))
+        body = "\n\n".join(_result(r, reader) for r in results if r.get("text"))
         if body:
             parts.append(f"Wyniki wcześniejszych kroków:\n{body}")
     if previous:
-        parts.append(f"Twoja poprzednia wersja wyniku:\n{_clip(previous)}")
+        cut = _cut(reader, "poprzednia", "Twoja poprzednia wersja wyniku", previous)
+        parts.append(f"Twoja poprzednia wersja wyniku:\n{cut}")
     if notes:
-        parts.append(f"Uwagi do poprawy (uwzględnij je):\n{_clip(notes)}")
-    rules = []
+        cut = _cut(reader, "uwagi", "Uwagi do poprawy", notes)
+        parts.append(f"Uwagi do poprawy (uwzględnij je):\n{cut}")
+    rules = [READ_RULE] if reader is not None and reader.parts else []
     if can_ask:
         rules.append(
             "Jeśli brakuje Ci informacji, bez których nie wykonasz kroku rzetelnie, zakończ odpowiedź "
@@ -107,15 +143,23 @@ def step_prompt(
 
 
 def gate_prompt(
-    *, process: str, question: str, results: list[dict[str, Any]], options: list[str], default: bool
+    *,
+    process: str,
+    question: str,
+    results: list[dict[str, Any]],
+    options: list[str],
+    default: bool,
+    reader: Excerpts | None = None,
 ) -> str:
     lines = [
         f"Proces „{process}”. Rozstrzygasz, którą drogą pójdzie proces.",
         f"Pytanie: {question}",
     ]
-    body = "\n\n".join(_result(r) for r in results if r.get("text"))
+    body = "\n\n".join(_result(r, reader) for r in results if r.get("text"))
     if body:
         lines.append(f"Wyniki dotychczasowych kroków:\n{body}")
+    if reader is not None and reader.parts:
+        lines.append(READ_RULE)
     opts = [f"{i}. {o}" for i, o in enumerate(options, 1)]
     if default:
         opts.append("0. w pozostałych przypadkach")

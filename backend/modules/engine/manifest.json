@@ -1,11 +1,12 @@
 {
   "id": "A15",
   "name": "engine",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "status": "DONE",
   "source": "adaptacja: xbpm engine (tokeny→jeden krok bieżący, stan w bazie, wznowienie po zdarzeniu, ścieżka błędu) — bez kolejki arq (gałęzie równoległe jako przebiegi potomne); agent jako wykonawca kroku (A09)",
   "provides": [
     "`provenance`: etykiety pochodzenia danych w stanie przebiegu",
+    "`excerpts`: skrócone treści do doczytania, narzędzie MCP `step_read`",
     "`Engine` (`container.engine`): `start`, `cancel`, `get`, `wait`, `spawn`, `tick`, `loop`, `recover`, `on_task_done` (nasłuchiwacz A16), `shutdown`",
     "encje `ProcessRun` (Owned, z migawką definicji), `StepRun`; `detail`, `list_runs`, `to_dict`",
     "API: POST /api/process-runs (process.run), GET /api/process-runs (?process_id), GET /api/process-runs/by-record (strony, ?process_id), GET /api/process-runs/by-record/summary, GET /api/process-runs/by-record/{id}/snapshot, GET /api/process-runs/{id}, POST /api/process-runs/{id}/cancel, POST /api/process-runs/{id}/resume (from_step, stop_at), POST /api/process-runs/{id}/continue"

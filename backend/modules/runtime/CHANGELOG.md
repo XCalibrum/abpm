@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.30.0 — 2026-12-26
+- `RunManager.can_use_tools`: czy przebieg agenta dostanie narzędzia (agent API bez narzędzi nie).
+
 ## 0.29.0 — 2026-12-26
 - Usunięte numerowanie wyników i poprawka wyniku.
 

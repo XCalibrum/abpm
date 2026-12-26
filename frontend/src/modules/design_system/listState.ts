@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { savedLocally } from "@/shared/saveStatus";
 
 /** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
@@ -177,4 +177,55 @@ export function useListView(): [ListView, (view: ListView) => void] {
     [path],
   );
   return [view, set];
+}
+
+/** Kolumny tabeli, które można włączyć i ustawić w kolejności. Nazwa i akcje są zawsze. */
+export const BASE_COLUMNS = ["description", "info", "created", "updated"] as const;
+
+const columnListeners = new Set<() => void>();
+
+/**
+ * Widoczne kolumny tabeli listy (ścieżki) w kolejności, zapamiętane w przeglądarce osobno dla użytkownika.
+ * `null` = domyślne (kolumny podstawowe). Ten sam stan czytają przycisk „Kolumny” i sama tabela.
+ */
+export function useListColumns(): [string[] | null, (columns: string[] | null) => void] {
+  const path = typeof window === "undefined" ? "/" : window.location.pathname;
+  const storage = () => `abpm.list.columns.${sortUser}.${path}`;
+  const raw = useSyncExternalStore(
+    (cb) => {
+      columnListeners.add(cb);
+      sortListeners.add(cb);
+      return () => {
+        columnListeners.delete(cb);
+        sortListeners.delete(cb);
+      };
+    },
+    () => read(storage()),
+    () => null,
+  );
+  const columns = useMemo(() => parseColumns(raw), [raw]);
+  const set = useCallback(
+    (next: string[] | null) => {
+      write(`abpm.list.columns.${sortUser}.${path}`, JSON.stringify(next));
+      columnListeners.forEach((cb) => cb());
+    },
+    [path],
+  );
+  return [columns, set];
+}
+
+function parseColumns(raw: string | null): string[] | null {
+  try {
+    const value = JSON.parse(raw ?? "null") as unknown;
+    return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kolumny do pokazania: zapisane (bez nieznanych) albo domyślne. */
+export function shownColumns(saved: string[] | null | undefined, extra: readonly { id: string }[] = []): string[] {
+  if (!saved) return [...BASE_COLUMNS];
+  const known = new Set<string>([...BASE_COLUMNS, ...extra.map((c) => c.id)]);
+  return saved.filter((id, i) => known.has(id) && saved.indexOf(id) === i);
 }

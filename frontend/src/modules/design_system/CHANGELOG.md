@@ -6,6 +6,9 @@
 - `InputField`: opcjonalne `translateRef` (ikona wartości w innych językach), `Tile`: `title` może być węzłem.
 - `TextField`: opcjonalne `info` (ikona (i) przy etykiecie).
 
+## 0.40.0 — 2026-12-26
+- Własne widoki listy to menu przy filtrach (`SavedViewsMenu` zamiast `SavedViewsBar`, bez osobnej linii, widoczne tylko gdy są widoki albo jest co zapisać). Widok tabeli ma wybór i kolejność kolumn (`ColumnsMenu`, `useListColumns`, `TileGrid columns`, `Tile cells`), zapisywane dla użytkownika i w widoku. `FolderView`: tryb stron z serwera (`fetchPage`, `filters`, `columns`), `EntityFilter`, `yesNoFilter`, `Popover`. `useClientList` zwraca też `views`.
+
 ## 0.39.0 — 2026-12-24
 - Udostępnianie folderu z kafelka i z widoku folderu, cudze foldery bez akcji zmiany.
 

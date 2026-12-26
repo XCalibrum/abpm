@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronLeft, ChevronRight, Save, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Save, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
+import { Popover } from "./Popover";
 import { letterCounts, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, usePageSize, type ListKind, useSavedViews, type SavedView } from "./listState";
 import { Segmented } from "./Segmented";
 
@@ -68,60 +69,79 @@ export function AlphaBar({ letters, value, onChange }: { letters: [string, numbe
 }
 
 /**
- * Własne widoki listy: „Wszystkie” plus zapisane (kliknięcie stosuje ustawienia). `dirty` — bieżące ustawienia różnią się
- * od zapisanych w aktywnym widoku (albo nie ma widoku, a coś jest ustawione): wtedy można zapisać pod nazwą.
+ * Własne widoki listy jako menu przy filtrach: „Wszystkie” i zapisane (kliknięcie stosuje ustawienia), usuwanie oraz
+ * zapis bieżących ustawień. `dirty` — ustawienia różnią się od aktywnego widoku (albo nie ma widoku, a coś jest
+ * ustawione). Przycisk widać tylko wtedy, gdy są zapisane widoki albo jest co zapisać.
  */
-export function SavedViewsBar<S>({ views, activeId, dirty, onApply, onSave, onRemove }: { views: SavedView<S>[]; activeId: string; dirty: boolean; onApply: (view: SavedView<S> | null) => void; onSave: (name: string, id?: string) => void; onRemove: (id: string) => void }) {
+export function SavedViewsMenu<S>({ views, activeId, dirty, onApply, onSave, onRemove }: { views: SavedView<S>[]; activeId: string; dirty: boolean; onApply: (view: SavedView<S> | null) => void; onSave: (name: string, id?: string) => void; onRemove: (id: string) => void }) {
   const t = useT();
-  const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const active = views.find((v) => v.id === activeId);
   if (views.length === 0 && !dirty) return null;
-  const choices = [{ value: "", label: t("list.view.all") }, ...views.map((v) => ({ value: v.id, label: v.name }))];
-  const submit = () => {
-    if (!name.trim()) return;
-    onSave(name);
-    setName("");
-    setNaming(false);
-  };
+  const Icon = views.length === 0 ? BookmarkPlus : Bookmark;
+  const item = (on: boolean) => cn("min-w-0 flex-1 break-words rounded-md px-2 py-1 text-left", on ? "bg-accent/20 font-medium" : "hover:bg-raised");
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("list.view.label")}>
-      {views.length > 0 && <Segmented<string> label={t("list.view.label")} value={activeId} onChange={(id) => onApply(views.find((v) => v.id === id) ?? null)} options={choices} />}
-      {active && (
-        <Button variant="ghost" aria-label={`${t("list.view.delete")}: ${active.name}`} title={t("list.view.delete")} onClick={() => onRemove(active.id)}>
-          <Trash2 size={14} aria-hidden />
-        </Button>
-      )}
-      {active && dirty && (
-        <Button variant="ghost" onClick={() => onSave(active.name, active.id)}>
-          <Save size={14} aria-hidden />
-          {t("list.view.update")}
-        </Button>
-      )}
-      {dirty &&
-        (naming ? (
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <input ref={(el) => el?.focus()} value={name} onChange={(e) => setName(e.target.value)} aria-label={t("list.view.name")} placeholder={t("list.view.name")} className="rounded-md border border-field bg-surface px-2.5 py-1.5 text-sm" />
-            <Button type="submit" variant="primary" disabled={!name.trim()}>
-              {t("common.save")}
+    <Popover
+      label={views.length === 0 ? t("list.view.save_as") : active ? `${t("list.view.label")}: ${active.name}` : t("list.view.label")}
+      className={cn(active && "border-accent/60 text-accent")}
+      trigger={
+        <>
+          <Icon size={14} aria-hidden className="shrink-0" />
+          {active && <span className="hidden max-w-32 truncate sm:inline">{active.name}</span>}
+          {dirty && views.length > 0 && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />}
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          {views.length > 0 && (
+            <ul aria-label={t("list.view.label")} className="max-h-60 space-y-0.5 overflow-y-auto overflow-x-hidden">
+              <li className="flex">
+                <button type="button" aria-current={!active || undefined} className={item(!active)} onClick={() => (onApply(null), close())}>
+                  {t("list.view.all")}
+                </button>
+              </li>
+              {views.map((v) => (
+                <li key={v.id} className="flex items-center gap-1">
+                  <button type="button" aria-current={v.id === activeId || undefined} className={item(v.id === activeId)} onClick={() => (onApply(v), close())}>
+                    {v.name}
+                  </button>
+                  <Button variant="ghost" className="h-7 w-7 shrink-0 p-0" aria-label={`${t("list.view.delete")}: ${v.name}`} title={t("list.view.delete")} onClick={() => onRemove(v.id)}>
+                    <Trash2 size={14} aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {active && dirty && (
+            <Button variant="ghost" onClick={() => (onSave(active.name, active.id), close())}>
+              <Save size={14} aria-hidden />
+              {t("list.view.update")}
             </Button>
-            <Button variant="ghost" onClick={() => setNaming(false)}>
-              {t("common.cancel")}
-            </Button>
-          </form>
-        ) : (
-          <Button variant="ghost" onClick={() => setNaming(true)}>
-            <Save size={14} aria-hidden />
-            {t("list.view.save_as")}
-          </Button>
-        ))}
-    </div>
+          )}
+          {dirty && (
+            <form
+              className={cn("space-y-1.5", views.length > 0 && "border-t border-border pt-2")}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!name.trim()) return;
+                onSave(name);
+                setName("");
+                close();
+              }}
+            >
+              <label className="block space-y-1">
+                <span className="text-muted">{t("list.view.save_as")}</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("list.view.name")} placeholder={t("list.view.name")} className="w-full rounded-md border border-field bg-surface px-2.5 py-1.5 text-sm" />
+              </label>
+              <Button type="submit" variant="primary" disabled={!name.trim()}>
+                {t("common.save")}
+              </Button>
+            </form>
+          )}
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -132,10 +152,10 @@ interface SimpleState {
 
 /**
  * Listy wczytywane w całości (użytkownicy, strony…): filtr alfabetyczny, własne widoki (szukanie + litera) i strony.
- * Szukaniem zarządza wywołujący (`query`), bo bywa po stronie serwera. Zwraca pozycje bieżącej strony, pasek
- * (`bar`, pod polem szukania) i stronicowanie (`pager`, pod listą).
+ * Szukaniem zarządza wywołujący (`query`), bo bywa po stronie serwera. Zwraca pozycje bieżącej strony, menu widoków
+ * (`views`, do `FilterBar extra`), pasek liter (`bar`, pod polem szukania) i stronicowanie (`pager`, pod listą).
  */
-export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; bar: ReactNode; pager: ReactNode } {
+export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode } {
   const [letter, setLetter] = useState("");
   const [page, setPage] = useState(1);
   const [viewId, setViewId] = useState("");
@@ -155,22 +175,20 @@ export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: 
     setViewId(view?.id ?? "");
     setPage(1);
   };
-  const bar = (
-    <>
-      <AlphaBar letters={letters} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />
-      <SavedViewsBar
-        views={saved.views}
-        activeId={viewId}
-        dirty={dirty}
-        onApply={apply}
-        onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
-        onRemove={(id) => {
-          saved.remove(id);
-          apply(null);
-        }}
-      />
-    </>
+  const bar = <AlphaBar letters={letters} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />;
+  const views = (
+    <SavedViewsMenu
+      views={saved.views}
+      activeId={viewId}
+      dirty={dirty}
+      onApply={apply}
+      onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+      onRemove={(id) => {
+        saved.remove(id);
+        apply(null);
+      }}
+    />
   );
   const pager = <Pagination page={here} size={size} total={filtered.length} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />;
-  return { shown: pageSlice(filtered, here, size), total: filtered.length, bar, pager };
+  return { shown: pageSlice(filtered, here, size), total: filtered.length, views, bar, pager };
 }

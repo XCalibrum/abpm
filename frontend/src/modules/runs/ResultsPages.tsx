@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder, FolderUp, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, SavedViewsBar, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
 import { DRAG_TYPE } from "@/modules/design_system/Tile";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
@@ -164,6 +164,19 @@ export function ResultsPage() {
         <TextField label={t("results.folder_name")} value={current.label ?? ""} placeholder={process} onCommit={(label) => void run(() => api("/results/shelves", { method: "PUT", body: { process, label }, note: "save.saved" }))} />
       )}
       <FilterBar viewToggle
+        extra={
+          <SavedViewsMenu
+            views={saved.views}
+            activeId={viewId}
+            dirty={dirty}
+            onApply={apply}
+            onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+            onRemove={(id) => {
+              saved.remove(id);
+              apply(null);
+            }}
+          />
+        }
         search={query}
         onSearch={(v) => {
           setQuery(v);
@@ -197,17 +210,6 @@ export function ResultsPage() {
           ]}
         />
       </FilterBar>
-      <SavedViewsBar
-        views={saved.views}
-        activeId={viewId}
-        dirty={dirty}
-        onApply={apply}
-        onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
-        onRemove={(id) => {
-          saved.remove(id);
-          apply(null);
-        }}
-      />
       {(showFolders || here) && (
         <TileGrid label={t("results.folders")}>
           {here && <Tile variant="folder" to={customUrl(here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} dnd={{ onDropItem: (d) => (d.kind === "folder" ? nest(d, here.parent_id) : move(d.id, null)) }} />}

@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowDown, ArrowUp, ArrowUpDown, PencilLine, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AuthorLine, type AuditInfo } from "./AuthorLine";
 import { useElementIcon, type IconOwner } from "./elementIcons";
-import { useListView, type ListView } from "./listState";
+import { shownColumns, useListColumns, useListView, type ListView } from "./listState";
 import type { VersionState } from "./VersionKit";
 
 /** Sposób pokazania bieżącej listy; kafelki i ich ikony czytają go z najbliższego `TileGrid`. */
 const ViewContext = createContext<ListView>("tiles");
+/** Widoczne kolumny tabeli w kolejności (bez nazwy i akcji, te są zawsze). */
+const ColumnsContext = createContext<string[]>([]);
+
+/** Dodatkowa kolumna tabeli danej listy (np. model agenta). Wartość komórki daje `Tile` w `cells`. */
+export interface TableColumn {
+  id: string;
+  label: string;
+}
 
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("pl-PL") : "");
 const who = (p: { name: string } | null | undefined, iso?: string) => [p?.name, day(iso)].filter(Boolean).join(", ");
@@ -29,9 +37,13 @@ export interface TableSort {
  * Gdy użytkownik wybrał widok tabeli (przełącznik w pasku szukania), ta sama lista jest tabelą: każdy `Tile`
  * staje się wierszem (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
  */
-export function TileGrid({ label, children, sort }: { label: string; children: ReactNode; sort?: TableSort }) {
+export function TileGrid({ label, children, sort, columns }: { label: string; children: ReactNode; sort?: TableSort; /** dodatkowe kolumny tej listy, domyślnie ukryte */ columns?: TableColumn[] }) {
   const [view] = useListView();
+  const [savedColumns] = useListColumns();
   const t = useT();
+  const shown = shownColumns(savedColumns, columns);
+  const titles: Record<string, string> = { description: t("list.col.description"), info: t("list.col.info"), created: t("audit.created"), updated: t("audit.updated") };
+  for (const c of columns ?? []) titles[c.id] = c.label;
   if (view === "table") {
     const th = "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted";
     // nagłówek kolumny, po której można sortować: kliknięcie sortuje rosnąco, ponowne odwraca kierunek
@@ -50,21 +62,22 @@ export function TileGrid({ label, children, sort }: { label: string; children: R
     };
     return (
       <ViewContext.Provider value="table">
+        <ColumnsContext.Provider value={shown}>
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
           <table aria-label={label} className="w-full border-collapse text-sm">
             <thead className="border-b border-border bg-raised">
               <tr>
                 {head("name", t("list.col.name"))}
-                {head("description", t("list.col.description"))}
-                {head("info", t("list.col.info"))}
-                {head("created", t("audit.created"))}
-                {head("updated", t("audit.updated"))}
+                {shown.map((id) => (
+                  <Fragment key={id}>{head(id, titles[id] ?? id)}</Fragment>
+                ))}
                 <th scope="col" className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
               </tr>
             </thead>
             <tbody>{children}</tbody>
           </table>
         </div>
+        </ColumnsContext.Provider>
       </ViewContext.Provider>
     );
   }
@@ -112,7 +125,7 @@ export interface TileDnd {
  * `version` (element z publikacją): nieopublikowany ma kreskowany cały kafelek, opublikowany ze zmianami w szkicu
  * tylko górny pas, w obu przypadkach z plakietką. Opublikowany bez zmian dostaje numer wersji w metadanych.
  */
-export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; /** odnośnik tłumaczenia opisu (`page:<id>:description`): opis w języku widoku */ subtitleRef?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean }) {
+export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false, cells }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; /** odnośnik tłumaczenia opisu (`page:<id>:description`): opis w języku widoku */ subtitleRef?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean; /** wartości dodatkowych kolumn tabeli (`TileGrid columns`) */ cells?: Record<string, ReactNode> }) {
   const t = useT();
   const subtitle = useLocalized(subtitleRef, rawSubtitle ?? "") || rawSubtitle;
   const [over, setOver] = useState(false);
@@ -141,6 +154,7 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
     }
   };
   const table = useContext(ViewContext) === "table";
+  const columns = useContext(ColumnsContext);
   const navigate = useNavigate();
   if (table) {
     const folder = variant === "folder";
@@ -171,22 +185,39 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
             )}
           </Link>
         </td>
-        <td className={cn(cell, "max-w-[22rem] text-muted")} title={folder ? undefined : subtitle}>
-          {!folder && <span className="line-clamp-2 break-words">{subtitle}</span>}
-        </td>
-        <td className={cn(cell, "text-muted")}>
-          {!folder && items.length > 0 && (
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {items.map((m, i) => (
-                <span key={i} className="flex min-w-0 items-center gap-1.5 break-words">
-                  {m}
-                </span>
-              ))}
-            </span>
-          )}
-        </td>
-        <td className={cn(cell, "text-xs text-muted")}>{!folder && audit?.created_at ? who(audit.created_by, audit.created_at) : ""}</td>
-        <td className={cn(cell, "text-xs text-muted")}>{!folder && audit?.created_at ? who(audit.updated_by, audit.updated_at) : ""}</td>
+        {columns.map((id) => {
+          if (id === "description")
+            return (
+              <td key={id} className={cn(cell, "max-w-[22rem] text-muted")} title={folder ? undefined : subtitle}>
+                {!folder && <span className="line-clamp-2 break-words">{subtitle}</span>}
+              </td>
+            );
+          if (id === "info")
+            return (
+              <td key={id} className={cn(cell, "text-muted")}>
+                {!folder && items.length > 0 && (
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {items.map((m, i) => (
+                      <span key={i} className="flex min-w-0 items-center gap-1.5 break-words">
+                        {m}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </td>
+            );
+          if (id === "created" || id === "updated")
+            return (
+              <td key={id} className={cn(cell, "text-xs text-muted")}>
+                {!folder && audit?.created_at ? (id === "created" ? who(audit.created_by, audit.created_at) : who(audit.updated_by, audit.updated_at)) : ""}
+              </td>
+            );
+          return (
+            <td key={id} className={cn(cell, "break-words text-muted")}>
+              {folder ? "" : cells?.[id]}
+            </td>
+          );
+        })}
         <td className={cn(cell, "w-px whitespace-nowrap text-right")}>{action}</td>
       </tr>
     );

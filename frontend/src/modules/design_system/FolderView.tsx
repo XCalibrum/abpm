@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ShareButton } from "./ShareDialog";
 import { Folder, FolderUp, Pencil, Plus, SearchX, Trash2, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -16,9 +16,9 @@ import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
 import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
-import { letterCounts, matchesLetter, pageCount, pageSlice, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
-import { AlphaBar, Pagination, SavedViewsBar } from "./ListControls";
-import { Tile, TileGrid, TileIcon, type TableSort, type DragItem, type TileDnd } from "./Tile";
+import { letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
+import { AlphaBar, Pagination, SavedViewsMenu } from "./ListControls";
+import { Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
 
 export type Scope = "all" | "mine" | "public";
 
@@ -30,7 +30,12 @@ interface ListState {
   /** kierunek; w widokach zapisanych przed jego dodaniem brak, wtedy domyślny dla klucza */
   dir?: SortDir;
   letter: string;
+  /** filtry listy (nazwa parametru → wartość); w dawnych widokach brak */
+  filters?: Record<string, string>;
+  /** widoczne kolumny tabeli w kolejności; w dawnych widokach brak (kolumny bez zmian) */
+  columns?: string[];
 }
+const sameFilters = (a: Record<string, string> = {}, b: Record<string, string> = {}) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 type SortKey = "name" | "updated" | "created";
 const SORT_KEYS: readonly SortKey[] = ["name", "created", "updated"];
 type SortDir = "asc" | "desc";
@@ -43,6 +48,25 @@ export interface ListToggle<T> {
   label: string;
   /** element przechodzi włączony filtr, gdy `match` zwróci true */
   match: (item: T) => boolean;
+}
+
+/** Filtr listy stronicowanej na serwerze: `id` to parametr zapytania, wartość "" wyłącza filtr. */
+export interface ListFilter<M = unknown> {
+  id: string;
+  label: string;
+  /** opis włączonego filtra na przycisku „Filtry” */
+  summary: (value: string) => string;
+  /** kontrolka w panelu filtrów; `meta` to odpowiedź serwera (np. modele w użyciu) */
+  control: (value: string, onChange: (value: string) => void, meta: M | null) => ReactNode;
+}
+
+/** Strona listy z serwera (`GET …?in_folder&q&letter&sort&dir&limit&offset` i filtry). */
+export interface PagedItems<T> {
+  items: T[];
+  total: number;
+  letters: [string, number][];
+  folder_counts: Record<string, number>;
+  all_total: number;
 }
 
 export interface FolderViewProps<T> {
@@ -65,7 +89,14 @@ export interface FolderViewProps<T> {
   transfer?: TransferKind;
   /** własne przyciski akcji obok „Nowy folder” (np. import z pliku) */
   extraActions?: (ctx: { fail: (message: string) => void; reload: () => Promise<void> }) => ReactNode;
-  fetchItems: (scope: Scope) => Promise<T[]>;
+  /** cała lista naraz (filtrowanie i strony w przeglądarce) */
+  fetchItems?: (scope: Scope) => Promise<T[]>;
+  /** strony, szukanie, sortowanie i filtry na serwerze (zamiast `fetchItems`) */
+  fetchPage?: (query: URLSearchParams) => Promise<PagedItems<T>>;
+  /** filtry po stronie serwera (tylko z `fetchPage`); włączony filtr przeszukuje wszystkie foldery */
+  filters?: ListFilter<never>[];
+  /** dodatkowe kolumny tabeli, domyślnie ukryte */
+  columns?: TableColumn[];
   idOf: (item: T) => string;
   nameOf: (item: T) => string;
   folderOf: (item: T) => string | null | undefined;
@@ -85,7 +116,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,21 +143,22 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     );
   const { folders, reload: reloadFolders } = useFolders(folderScope);
   const current = params.get("folder");
+  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [savedColumns, setColumns] = useListColumns();
+  const activeFilters = (filters ?? []).filter((f) => filterValues[f.id]);
   const searching = query.trim().length > 0;
-
-  const load = () =>
-    fetchItems(scope).then(
-      (r) => setItems(r),
-      (e: unknown) => setError(humanMessage(e)),
-    );
+  /** szukanie i filtry pokazują wyniki ze wszystkich folderów */
+  const flat = searching || activeFilters.length > 0;
+  const server = fetchPage !== undefined;
+  const [needle, setNeedle] = useState("");
   useEffect(() => {
-    void load();
-    if (!refreshMs) return;
-    // ciche odświeżanie: błąd pojedynczego odczytu nie zasłania listy
-    const timer = setInterval(() => void fetchItems(scope).then(setItems, () => undefined), refreshMs);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, refreshMs]);
+    const timer = setTimeout(() => setNeedle(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const [data, setData] = useState<PagedItems<T> | null>(null);
+  /** którego folderu dotyczą pobrane pozycje: po przejściu dalej nie pokazujemy cudzej zawartości */
+  const [dataFolder, setDataFolder] = useState<string | null>(null);
+  const sequence = useRef(0);
 
   const chain = useMemo(() => folderChain(folders, current), [folders, current]);
   const here = chain.at(-1) ?? null;
@@ -143,9 +175,17 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
   const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && toggleOn.every((t) => t.match(i)));
   const dateOf = (field: "updated_at" | "created_at") => (i: T) => (i as Record<string, string | undefined>)[field] ?? "";
-  const subfoldersAll = searching ? [] : subfolders;
+  const subfoldersAll = flat ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
   const letters = letterCounts([...inScope.map(nameOf), ...subfoldersAll.map((f) => f.name)]);
+  if (server) {
+    for (const [l, n] of data?.letters ?? []) {
+      const at = letters.findIndex(([x]) => x === l);
+      if (at >= 0) letters[at] = [l, letters[at]![1] + n];
+      else letters.push([l, n]);
+    }
+    letters.sort(([a], [b]) => (a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b, "pl")));
+  }
   const matching = inScope.filter((i) => matchesLetter(nameOf(i), letter));
   const sign = dir === "asc" ? 1 : -1;
   const byDate = dateOf(sort === "created" ? "created_at" : "updated_at");
@@ -156,19 +196,67 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     .sort((a, b) => sign * (foldersField ? (a[foldersField] ?? "").localeCompare(b[foldersField] ?? "") : a.name.localeCompare(b.name, "pl")) || a.name.localeCompare(b.name, "pl"));
   // jedna lista stron: najpierw foldery, potem zasoby
   const entries: ({ folder: FolderItem } | { item: T })[] = [...foldersShown.map((folder) => ({ folder })), ...sorted.map((item) => ({ item }))];
-  const pages = pageCount(entries.length, size);
+  // z serwera: najpierw foldery (mamy je wszystkie), a resztę strony dopełnia serwer od właściwego miejsca
+  const folderRows = foldersShown.slice((page - 1) * size, page * size);
+  const itemOffset = Math.max(0, (page - 1) * size - foldersShown.length);
+  const request = new URLSearchParams({ scope, sort, dir, limit: String(size - folderRows.length), offset: String(itemOffset) });
+  if (!flat) request.set("in_folder", current && known.has(current) ? current : "root");
+  if (needle) request.set("q", needle);
+  if (letter) request.set("letter", letter);
+  for (const f of activeFilters) request.set(f.id, filterValues[f.id]!);
+  const requestKey = server ? request.toString() : "";
+  const stale = server && data !== null && dataFolder !== request.get("in_folder");
+  const found = server && !stale ? data : null;
+  const total = server ? foldersShown.length + (found?.total ?? 0) : entries.length;
+  const pages = pageCount(total, size);
   const here_page = Math.min(page, pages);
-  const pageEntries = pageSlice(entries, here_page, size);
-  const state: ListState = { query, scope, sort, dir, letter };
+  const pageEntries: typeof entries = server ? [...folderRows.map((folder) => ({ folder })), ...(found?.items ?? []).map((item) => ({ item }))] : pageSlice(entries, here_page, size);
+
+  const load = async () => {
+    const mine = ++sequence.current;
+    try {
+      if (fetchPage) {
+        const r = await fetchPage(new URLSearchParams(requestKey));
+        if (mine !== sequence.current) return;
+        setData({ ...r, total: r.total ?? r.items.length, letters: r.letters ?? [], folder_counts: r.folder_counts ?? {}, all_total: r.all_total ?? r.total ?? r.items.length });
+        setDataFolder(new URLSearchParams(requestKey).get("in_folder"));
+        setItems(r.items);
+      } else if (fetchItems) setItems(await fetchItems(scope));
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+  useEffect(() => {
+    void load();
+    if (!refreshMs || !fetchItems) return;
+    // ciche odświeżanie: błąd pojedynczego odczytu nie zasłania listy
+    const timer = setInterval(() => void fetchItems(scope).then(setItems, () => undefined), refreshMs);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, refreshMs, requestKey]);
+  // strona za końcem (np. po usunięciu ostatniego elementu) wraca na ostatnią
+  useEffect(() => {
+    if (server && !stale && data && page > 1 && data.items.length === 0 && folderRows.length === 0) setPage(pageCount(foldersShown.length + data.total, size));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const changedColumns = shownColumns(savedColumns, columns);
+  const state: ListState = { query, scope, sort, dir, letter, filters: Object.fromEntries(activeFilters.map((f) => [f.id, filterValues[f.id]!])), columns: changedColumns };
   const activeView = saved.views.find((v) => v.id === viewId);
-  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter;
-  const dirty = activeView ? !same(activeView.state, state) : !same(DEFAULT_STATE, state);
+  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter && sameFilters(a.filters, b.filters);
+  // dawny widok bez kolumn: różnicą jest dopiero zmiana względem domyślnych
+  const sameColumns = (saved: string[] | undefined) => (saved ? shownColumns(saved, columns) : shownColumns(null)).join() === changedColumns.join();
+  const reference = activeView?.state ?? DEFAULT_STATE;
+  const dirty = !same(reference, state) || !sameColumns(reference.columns);
   const apply = (view: SavedView<ListState> | null) => {
     const s = view?.state ?? DEFAULT_STATE;
     setQuery(s.query);
     setScope(s.scope);
     setSorting({ key: s.sort, dir: s.dir ?? defaultDir(s.sort) });
     setLetter(s.letter);
+    setFilterValues(s.filters ?? {});
+    setNeedle(s.query.trim());
+    if (s.columns) setColumns(s.columns);
     setViewId(view?.id ?? "");
     setPage(1);
   };
@@ -192,7 +280,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       setPage(1);
     },
   };
-  const countIn = (folderId: string) => (items ?? []).filter((i) => folderOf(i) === folderId).length + folders.filter((f) => f.parent_id === folderId).length;
+  const countIn = (folderId: string) => (server ? (data?.folder_counts[folderId] ?? 0) : (items ?? []).filter((i) => folderOf(i) === folderId).length) + folders.filter((f) => f.parent_id === folderId).length;
 
   /** Przeniesienie przeciągniętego zasobu albo folderu do folderu `target` (``null`` — katalog główny). */
   const move = async (drag: DragItem, target: string | null) => {
@@ -252,38 +340,49 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     </>
   );
   const crumbs = here ? [{ label: title, to: base }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))] : undefined;
-  const nothing = items !== null && items.length === 0 && folders.length === 0;
+  const nothing = items !== null && folders.length === 0 && (server ? data?.all_total === 0 && scope === "all" : items.length === 0);
 
   return (
     <Page title={here?.name ?? title} crumbs={crumbs} actions={actions}>
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>
-          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
+          <FilterBar viewToggle columns={columns} extra={
+            <SavedViewsMenu
+              views={saved.views}
+              activeId={viewId}
+              dirty={dirty}
+              onApply={apply}
+              onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+              onRemove={(id) => {
+                saved.remove(id);
+                apply(null);
+              }}
+            />
+          } search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...activeFilters.map((f) => f.summary(filterValues[f.id]!)), ...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
             <Segmented label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
             {(toggles ?? []).map((t) => (
               <Switch key={t.id} label={t.label} checked={Boolean(toggleState[t.id])} onChange={(on) => { setToggleState((prev) => ({ ...prev, [t.id]: on })); setPage(1); }} />
             ))}
+            {filters && filters.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {filters.map((f) => (
+                  <div key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-muted">{f.label}</span>
+                    {f.control(filterValues[f.id] ?? "", changed((v: string) => setFilterValues((prev) => ({ ...prev, [f.id]: v }))), data as never)}
+                  </div>
+                ))}
+              </div>
+            )}
           </FilterBar>
           <AlphaBar letters={letters} value={letter} onChange={changed(setLetter)} />
-          <SavedViewsBar
-            views={saved.views}
-            activeId={viewId}
-            dirty={dirty}
-            onApply={apply}
-            onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
-            onRemove={(id) => {
-              saved.remove(id);
-              apply(null);
-            }}
-          />
         </>
       )}
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
       {items && !nothing && (
-        <TileGrid label={here?.name ?? title} sort={headerSort}>
-          {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+        <TileGrid label={here?.name ?? title} sort={headerSort} columns={columns}>
+          {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
             if ("item" in entry) {
               const i = entry.item;
@@ -318,7 +417,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           })}
         </TileGrid>
       )}
-      {items && !nothing && <Pagination page={here_page} size={size} total={entries.length} onPage={setPage} onSize={changed(setSize)} />}
+      {items && !nothing && <Pagination page={here_page} size={size} total={total} onPage={setPage} onSize={changed(setSize)} />}
       {!here && footer}
       <ConfirmDialog
         open={folderToDelete !== null}
@@ -328,7 +427,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         confirmLabel={t("common.delete")}
         onConfirm={removeFolder}
       />
-      {items && !nothing && entries.length === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
+      {items && !nothing && !stale && total === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
     </Page>
   );
 }

@@ -62,7 +62,7 @@ function PackageList() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      {items && items.length > 0 && <FilterBar viewToggle search={query} onSearch={setQuery} searchLabel={t("sharing.search")} label={t("filters.title")} active={[]} />}
+      {items && items.length > 0 && <FilterBar viewToggle extra={list.views} search={query} onSearch={setQuery} searchLabel={t("sharing.search")} label={t("filters.title")} active={[]} />}
       {list.bar}
       {items && items.length === 0 && (
         <EmptyState

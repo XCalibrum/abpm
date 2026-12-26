@@ -39,9 +39,10 @@ describe("Lista użytkowników: strony, litery, własne widoki", () => {
     await u.click(screen.getByRole("button", { name: /Zapisz jako widok/ }));
     await u.type(screen.getByLabelText("Nazwa widoku"), "Na L");
     await u.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(await screen.findByRole("radio", { name: "Na L" })).toBeChecked();
+    const views = await screen.findByRole("button", { name: "Widoki listy: Na L" });
     expect(JSON.parse(localStorage.getItem("abpm.views.users") ?? "[]")).toMatchObject([{ name: "Na L", state: { letter: "L" } }]);
-    await u.click(screen.getByRole("radio", { name: "Wszystkie" }));
+    await u.click(views);
+    await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Wszystkie" }));
     expect(within(screen.getByRole("list", { name: "Użytkownicy" })).getAllByRole("listitem")).toHaveLength(16);
   });
 });

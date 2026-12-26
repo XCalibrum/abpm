@@ -246,6 +246,8 @@ export interface ProcessSummary extends AuditInfo {
   updated_at: string;
   /** rodzaj startu (`process` = proces pomocniczy, uruchamia go tylko inny proces) */
   trigger_kind?: TriggerKind;
+  /** ktoś z ludzi dostaje zadanie (krok manualny, podgląd, akceptacja) */
+  human_tasks?: boolean;
 }
 
 export interface ProcessDetail extends ProcessSummary {

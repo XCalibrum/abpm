@@ -67,7 +67,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
   return (
     <Page title={t("nav.pages")}>
       {error && <Alert>{error}</Alert>}
-      {items && items.some((p) => p.component_count > 0) && <FilterBar viewToggle search={query} onSearch={setQuery} searchLabel={t("pages.search")} label={t("filters.title")} active={[]} />}
+      {items && items.some((p) => p.component_count > 0) && <FilterBar viewToggle extra={list.views} search={query} onSearch={setQuery} searchLabel={t("pages.search")} label={t("filters.title")} active={[]} />}
       {list.bar}
       {items && visible.length === 0 && <EmptyState icon={LayoutDashboard} text={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")} />}
       {items && visible.length > 0 && (

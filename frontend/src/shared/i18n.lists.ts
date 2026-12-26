@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/** Teksty widoków, kolumn i filtrów list. PL i EN mają ten sam zestaw kluczy, dołącza je `shared/i18n.ts`. */
+
+export const LISTS_PL: Record<string, string> = {
+  "list.columns": "Kolumny",
+  "list.columns.move": "Kolejność: przeciągnij albo Alt i strzałka",
+  "list.columns.reset": "Domyślne kolumny",
+  "list.filter.all": "Wszystkie",
+  "list.filter.yes": "Tak",
+  "list.filter.no": "Nie",
+  "list.filter.default": "Domyślny",
+  "list.filter.clear": "Usuń filtr: {name}",
+  "list.filter.model": "Model",
+  "list.filter.effort": "Wysiłek",
+  "list.filter.skill": "Skill",
+  "list.filter.sub_agents": "Sub-agenci",
+  "list.filter.trigger": "Element startowy",
+  "list.filter.human": "Zadania dla ludzi",
+  "list.filter.published": "Opublikowany",
+  "list.filter.agent": "Agent",
+  "list.column.skills": "Skille",
+  "list.column.steps": "Kroki",
+  "list.column.version": "Wersja",
+};
+
+export const LISTS_EN: Record<string, string> = {
+  "list.columns": "Columns",
+  "list.columns.move": "Order: drag, or Alt with an arrow key",
+  "list.columns.reset": "Default columns",
+  "list.filter.all": "All",
+  "list.filter.yes": "Yes",
+  "list.filter.no": "No",
+  "list.filter.default": "Default",
+  "list.filter.clear": "Remove filter: {name}",
+  "list.filter.model": "Model",
+  "list.filter.effort": "Effort",
+  "list.filter.skill": "Skill",
+  "list.filter.sub_agents": "Sub-agents",
+  "list.filter.trigger": "Start element",
+  "list.filter.human": "Tasks for people",
+  "list.filter.published": "Published",
+  "list.filter.agent": "Agent",
+  "list.column.skills": "Skills",
+  "list.column.steps": "Steps",
+  "list.column.version": "Version",
+};

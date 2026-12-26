@@ -2,7 +2,7 @@
 import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, LinkButton, Page, Pagination, SavedViewsBar, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
@@ -202,6 +202,17 @@ export function RunsPage() {
           <SlidersHorizontal size={14} aria-hidden />
           {activeFilters > 0 ? t("log.filters_active", { count: activeFilters }) : t("log.filters")}
         </Button>
+        <SavedViewsMenu
+          views={saved.views}
+          activeId={viewId}
+          dirty={dirty}
+          onApply={apply}
+          onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
+          onRemove={(id) => {
+            saved.remove(id);
+            apply(null);
+          }}
+        />
         {selected.size > 0 && (
           <Button onClick={() => setConfirming(true)}>
             <Trash2 size={14} aria-hidden />
@@ -245,17 +256,6 @@ export function RunsPage() {
           )}
         </div>
       )}
-      <SavedViewsBar
-        views={saved.views}
-        activeId={viewId}
-        dirty={dirty}
-        onApply={apply}
-        onSave={(name, id) => setViewId(saved.save(name, state, id).id)}
-        onRemove={(id) => {
-          saved.remove(id);
-          apply(null);
-        }}
-      />
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} title={t("run.delete_title")} message={t("run.delete_selected_confirm", { count: selected.size })} confirmLabel={t("common.delete")} onConfirm={removeSelected} />
       {items && items.length === 0 && <EmptyState icon={CirclePause} text={t(filter === "all" && !search && !processId && period === "all" ? "empty.runs" : "empty.runs_filtered")} />}
       {items && items.length > 0 && (

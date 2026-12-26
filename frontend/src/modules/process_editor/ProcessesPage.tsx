@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAccess } from "@/modules/shell";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
-import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, Tile, TileActions, TileIcon, useElementIcon, type TileDnd } from "@/modules/design_system";
+import { Button, FolderView, FormPage, InputField, RichTextField, ShareButton, Tile, TileActions, TileIcon, useElementIcon, type PagedItems, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useDoctorReady } from "./DoctorPage";
 import type { PoolOut, ProcessDetail, ProcessSummary } from "./processApi";
+import { useProcessFilters } from "./processFilters";
 
 /** Znak kafelka: własna ikona procesu, awatary agentów z torów (najwyżej trzy) albo ikona procesu. */
 function PoolStack({ processId, pools }: { processId: string; pools: PoolOut[] }) {
@@ -68,6 +69,12 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
       subtitle={subtitle}
       meta={meta}
       version={p}
+      cells={{
+        trigger: p.trigger_kind ? t(`process.trigger.${p.trigger_kind}`) : "",
+        human_tasks: t(p.human_tasks ? "list.filter.yes" : "list.filter.no"),
+        steps: p.step_count,
+        version: p.published_version === null ? t("list.filter.no") : `v${p.published_version}`,
+      }}
       action={
         <TileActions
           editTo={`/processes/${p.id}`}
@@ -109,6 +116,7 @@ export function ProcessesPage() {
   const [duplicating, setDuplicating] = useState<Set<string>>(new Set());
   const readOnly = !useAccess().allows("process.manage");
   const doctorReady = useDoctorReady(!readOnly);
+  const { filters, columns } = useProcessFilters();
   return (
     <FolderView<ProcessSummary>
       readOnly={readOnly}
@@ -120,7 +128,9 @@ export function ProcessesPage() {
       emptyText={t("empty.processes")}
       searchLabel={t("process.search")}
       newItem={{ to: "/processes/new", label: t("process.new") }}
-      fetchItems={(scope) => api<{ items: ProcessSummary[] }>(`/processes${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
+      fetchPage={(query) => api<PagedItems<ProcessSummary>>(`/processes?${query}`)}
+      filters={filters}
+      columns={columns}
       idOf={(p) => p.id}
       nameOf={(p) => p.name}
       folderOf={(p) => p.folder_id}

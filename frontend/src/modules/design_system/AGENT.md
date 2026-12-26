@@ -38,3 +38,5 @@ listy, formatowanie tekstu i blok kodu; wartość = Markdown, kolory poziomów `
 ## (e) Kryteria akceptacji i testy
 - [x] kontrast tokenów WCAG AA; brak poziomego przewijania (testy w `src/test`)
 - Komenda: `cd frontend && npx vitest run src/test`
+
+**Listy (widoki, kolumny, strony):** `SavedViewsMenu` w wierszu `FilterBar` (`extra`), `ColumnsMenu` w widoku tabeli (`columns` w `TileGrid` i `FilterBar`, wartości w `Tile cells`), `FolderView` z `fetchPage` i `filters` dla list stronicowanych na serwerze (`ListFilter`, `EntityFilter`, `yesNoFilter`).

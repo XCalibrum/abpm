@@ -7,7 +7,7 @@ import { AdvancedViewProvider, CurrentUserProvider, type Me } from "@/modules/sh
 
 type Reply = { status?: number; json?: unknown; text?: string; contentType?: string };
 /** Odpowiedź atrapy: `json` albo surowy `text` (np. strumień SSE z ramkami `data: …`). */
-export type Handler = (body: unknown, init: RequestInit) => Reply | Promise<Reply>;
+export type Handler = (body: unknown, init: RequestInit, url: URL) => Reply | Promise<Reply>;
 
 /** Atrapa ``fetch``: klucz ``"METODA /ścieżka"`` (bez prefiksu /api); nieznane trasy → 404. */
 export function mockApi(routes: Record<string, Handler>) {
@@ -20,7 +20,7 @@ export function mockApi(routes: Record<string, Handler>) {
     // tło (tłumaczenia pól) nie jest akcją użytkownika, więc testy go nie liczą
     if (path !== "/translations/fields/resolve") calls.push({ method, path, body });
     const handler = routes[`${method} ${path}`] ?? routes[`${method} ${url.pathname.replace(/^\/api/, "")}`];
-    const res = handler ? await handler(body, init) : { status: 404, json: { error: { code: "not_found", message: "Nie znaleziono.", issues: [] } } };
+    const res = handler ? await handler(body, init, url) : { status: 404, json: { error: { code: "not_found", message: "Nie znaleziono.", issues: [] } } };
     const status = res.status ?? 200;
     if (res.text !== undefined) return new Response(res.text, { status, headers: { "Content-Type": res.contentType ?? "text/event-stream" } });
     return new Response(status === 204 ? null : JSON.stringify(res.json ?? {}), {

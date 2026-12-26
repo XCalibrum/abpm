@@ -124,7 +124,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   (motyw, widok zaawansowany) wyłącznie w Ustawieniach.
 - **Listy rosną, więc każda ma strony, filtr alfabetyczny i własne widoki** (2026-12-15): kafelki w `FolderView` i `useClientList`
   (strony 12/24/48/96, pasek liter z „Ł” jako „L”, „#” dla cyfr), listy wierszy i dane z serwera w `Pagination kind="rows"`
-  (25/50/100). Własny widok listy (`SavedViewsBar`, `useSavedViews`) zapisuje szukanie, filtry, sortowanie i literę
+  (25/50/100). Własny widok listy (`SavedViewsMenu` przy filtrach, `useSavedViews`) zapisuje szukanie, filtry, sortowanie, literę i kolumny tabeli
   w pamięci przeglądarki użytkownika. Rekordy obiektów mają widoki zapisywane na serwerze (kolumny, filtry). Nowa lista
   nie rysuje własnych przycisków „Dalej”.
 - Kolejność elementów zmieniana przeciąganiem, nie przyciskami góra/dół.

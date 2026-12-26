@@ -636,7 +636,19 @@ describe("Biblioteka", () => {
     const FOLDERS = { items: [{ id: "f1", name: "Finanse", parent_id: null, owner_id: "u1" }, { id: "f2", name: "Faktury", parent_id: "f1", owner_id: "u1" }] };
     const AGENTS = [mk("a1", "Analityk", null), mk("a2", "Księgowy", "f1"), mk("a3", "Skanista", "f2")];
     const fsApi = (extra: Record<string, Handler> = {}) =>
-      mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /agents": () => ({ json: { items: AGENTS } }), "GET /folders": () => ({ json: FOLDERS }), ...extra });
+      mockApi({
+        "GET /me": () => ({ json: ADMIN }),
+        // jak serwer: zawartość folderu albo wyniki szukania z wszystkich
+        "GET /agents": (_body, _init, url) => {
+          const folder = url.searchParams.get("in_folder");
+          const q = url.searchParams.get("q")?.toLowerCase() ?? "";
+          const items = AGENTS.filter((a) => (!folder || (a.folder_id ?? "root") === folder) && a.name.toLowerCase().includes(q));
+          const counts = { f1: 1, f2: 1 };
+          return { json: { items, total: items.length, letters: [], folder_counts: counts, all_total: AGENTS.length, models: [] } };
+        },
+        "GET /folders": () => ({ json: FOLDERS }),
+        ...extra,
+      });
     const dt = () => {
       const store: Record<string, string> = {};
       return { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? "", effectAllowed: "" };
@@ -718,7 +730,6 @@ describe("Biblioteka", () => {
       const calls = fsApi({
         "GET /sharing/agent/a1": () => ({ json: { name: "Analityk", visibility: "private", users: [], dependencies: [] } }),
         "PUT /sharing/agent/a1/visibility": () => ({ json: { name: "Analityk", visibility: "public", users: [], dependencies: [] } }),
-        "GET /agents?scope=public": () => ({ json: { items: [mk("a1", "Analityk", null, { visibility: "public" })] } }),
       });
       renderApp(<App />, { route: "/agents" });
       await user.click(await screen.findByRole("button", { name: "Udostępnianie: Analityk" }));
@@ -727,7 +738,7 @@ describe("Biblioteka", () => {
       await user.keyboard("{Escape}");
       await user.click(screen.getByRole("button", { name: "Filtry" }));
       await user.click(screen.getByRole("radio", { name: "Publiczne" }));
-      await waitFor(() => expect(calls.some((c) => c.path === "/agents?scope=public")).toBe(true));
+      await waitFor(() => expect(calls.some((c) => c.path.startsWith("/agents?scope=public&"))).toBe(true));
     });
 
     it("duplikuje agenta z kafelka i odświeża listę", async () => {
@@ -800,7 +811,7 @@ describe("Biblioteka", () => {
     const folders = { items: [{ id: "f1", name: "Finanse", parent_id: null, owner_id: "u1", scope: "agents" }] };
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /agents": () => ({ json: { items: [{ ...AGENT, id: "a2", name: "Księgowy", folder_id: "f1", spec: { ...SPEC, name: "Księgowy" } }] } }),
+      "GET /agents": () => ({ json: { items: [{ ...AGENT, id: "a2", name: "Księgowy", folder_id: "f1", spec: { ...SPEC, name: "Księgowy" } }], folder_counts: { f1: 1 } } }),
       "GET /folders": () => ({ json: folders }),
       "DELETE /folders/f1": () => ({ status: 204 }),
     });

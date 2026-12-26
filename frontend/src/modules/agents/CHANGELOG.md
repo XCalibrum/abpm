@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.24.0 — 2026-12-26
+- Lista agentów stronicowana na serwerze, filtry: model, wysiłek, skill (okno z szukaniem), sub-agenci. Dodatkowe kolumny tabeli.
+
 ## 0.25.0 — 2026-12-22
 - „Kiedy zlecać” przy sub-agencie to edytor WYSIWYG z przełącznikiem na tekst (limit wskazówki 2000 znaków). Asystent AI pola ma przycisk „Zaproponuj na podstawie ustawień sub-agenta”: AI dostaje rolę, opis, cel, skille i zasady sub-agenta (`POST /forms/assist-text` z polem `context`).
 

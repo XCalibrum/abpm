@@ -10,6 +10,7 @@ import { namesPreview } from "@/shared/namesPreview";
 import { useLiveSelector } from "@/shared/live";
 import { useAccess } from "@/modules/shell";
 import { AgentAvatar } from "./AgentAvatar";
+import { effortLabel, modelLabel, useAgentFilters, type AgentPage } from "./agentFilters";
 import { COLORS, isAlias, type AgentDetail, type AgentSummary } from "./agentsApi";
 
 function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onError, dnd }: { agent: AgentSummary; readOnly: boolean; onDuplicate: (id: string) => void; duplicating: boolean; onDeleted: () => void | Promise<void>; onError: (message: string) => void; dnd: TileDnd }) {
@@ -85,6 +86,12 @@ function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onErr
       meta={meta}
       dnd={dnd}
       audit={agent}
+      cells={{
+        model: modelLabel(t, agent.model),
+        effort: effortLabel(t, agent.effort),
+        skills: agent.skill_count,
+        sub_agents: agent.sub_agent_count ?? 0,
+      }}
       action={
         <TileActions
           editTo={`/agents/${agent.id}`}
@@ -121,6 +128,7 @@ export function AgentsPage() {
   const t = useT();
   const [duplicating, setDuplicating] = useState<Set<string>>(new Set());
   const readOnly = !useAccess().allows("agent.manage");
+  const { filters, columns } = useAgentFilters();
   return (
     <FolderView<AgentSummary>
       readOnly={readOnly}
@@ -132,7 +140,9 @@ export function AgentsPage() {
       emptyText={t("empty.agents")}
       searchLabel={t("agent.tree.search")}
       newItem={{ to: "/agents/new", label: t("agent.new") }}
-      fetchItems={(scope) => api<{ items: AgentSummary[] }>(`/agents${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
+      fetchPage={(query) => api<AgentPage>(`/agents?${query}`)}
+      filters={filters}
+      columns={columns}
       idOf={(a) => a.id}
       nameOf={(a) => a.name}
       folderOf={(a) => a.folder_id}

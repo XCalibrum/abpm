@@ -37,7 +37,7 @@ export function RolesTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      <FilterBar viewToggle search={query} onSearch={setQuery} searchLabel={t("picker.search")} label={t("filters.title")} active={[]} />
+      <FilterBar viewToggle extra={list.views} search={query} onSearch={setQuery} searchLabel={t("picker.search")} label={t("filters.title")} active={[]} />
       {list.bar}
       {items && found.length === 0 && <EmptyState icon={ShieldCheck} text={t("picker.no_results")} />}
       {found.length > 0 && (

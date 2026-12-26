@@ -264,9 +264,19 @@ def summary(body: str) -> str:
     return text if len(text) <= SUMMARY_CHARS else text[: SUMMARY_CHARS - 1].rstrip() + "…"
 
 
-def task_brief(t: HumanTask, names: dict[str, str], web: str) -> dict[str, Any]:
-    """Zadanie na liście aplikacji. ``notify`` = pokaż je jako powiadomienie systemowe (``title`` i ``summary``)."""
+async def _claims(s: AsyncSession, p: Principal, tasks: list[HumanTask]) -> dict[str, Any]:
+    """Kto ma które zadanie („Biorę to”), wolne nie mają wpisu."""
+    known = await human.claims.names(s, [h for t in tasks if (h := human.claims.holder(t))])
+    return {t.id: c for t in tasks if (c := human.claims.to_dict(t, p, known))}
+
+
+def task_brief(
+    t: HumanTask, names: dict[str, str], web: str, claim: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Zadanie na liście aplikacji. ``notify`` = pokaż je jako powiadomienie systemowe (``title`` i ``summary``),
+    ``claim`` = kto je przyjął (``None``, gdy wolne)."""
     return {
+        "claim": claim,
         "id": t.id,
         "kind": t.kind,
         "title": t.title,
@@ -305,7 +315,8 @@ async def open_tasks(s: AsyncSession, p: Principal, web: str) -> list[dict[str, 
     pierwsze. Aplikacja porównuje identyfikatory i powiadamia o nowych, ``url`` otwiera zadanie w XBPM."""
     tasks = await _own_open(s, p)
     names = await human.run_names(s, [t.run_id for t in tasks])
-    return [task_brief(t, names, web) for t in tasks]
+    held = await _claims(s, p, tasks)
+    return [task_brief(t, names, web, held.get(t.id)) for t in tasks]
 
 
 async def read_record(
@@ -563,7 +574,9 @@ async def task_detail(
             ]
             body = f"{body}\n\n**Proponowane zmiany**\n\n" + "\n\n".join(lines)
     decide = human.can_decide(task, p)
+    held = await _claims(s, p, [task])
     return {
+        "claim": held.get(task.id),
         "id": task.id,
         "kind": task.kind,
         "title": task.title,
@@ -593,6 +606,48 @@ class DecisionIn(BaseModel):
     text: str = Field(default="", max_length=MAX_TEXT)
     #: wartości pól formularza (zadanie manualne i podgląd z polami do poprawy); tabela = numery wierszy
     values: dict[str, Any] = Field(default_factory=dict, max_length=100)
+
+
+class ClaimIn(BaseModel):
+    #: przejęcie: identyfikator osoby z pola ``claim``, od której świadomie przejmujemy zadanie
+    take_from: str | None = Field(default=None, max_length=36)
+
+
+async def claim_task(
+    s: AsyncSession,
+    p: Principal,
+    client: Client,
+    task_id: str,
+    take_from: str | None,
+    ip: str | None,
+    *,
+    release: bool = False,
+) -> dict[str, Any]:
+    """„Biorę to” i „Oddaj” z aplikacji: te same reguły co w UI. Ponowne przyjęcie przez tę samą osobę
+    przedłuża je (wygasa po 30 min bez aktywności)."""
+    await _require(s, client, "tasks")
+    p.require(Permission.TASK_WORK)
+    task = await human.get_to_decide(s, task_id, p)
+    before = human.claims.holder(task)
+    if release:
+        await human.claims.release(s, p, task)
+    else:
+        await human.claims.claim(s, p, task, take_from=take_from)
+    if human.claims.holder(task) != before:
+        audit.record(
+            s,
+            action="ext.task_release" if release else "ext.task_claim",
+            actor_type="user",
+            actor_id=p.user_id,
+            target_type="task",
+            target_id=task.id,
+            run_id=task.run_id,
+            data={"client": client.id},
+            ip=ip,
+        )
+    await s.commit()
+    held = await _claims(s, p, [task])
+    return {"id": task.id, "claim": held.get(task.id)}
 
 
 async def decide_task(
@@ -654,7 +709,8 @@ async def new_tasks(
         return []
     rows = list(await s.scalars(select(HumanTask).where(HumanTask.id.in_(ids[:20]))))
     names = await human.run_names(s, [t.run_id for t in rows])
-    return [task_brief(t, names, web) for t in rows]
+    held = await _claims(s, p, rows)
+    return [task_brief(t, names, web, held.get(t.id)) for t in rows]
 
 
 async def task_file(

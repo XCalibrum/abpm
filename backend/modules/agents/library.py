@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import local_dirs
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
+from app.core.revision import revision
 from modules import audit, local_commands, mcp_gateway, services
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import (
@@ -418,6 +419,21 @@ def as_skill_in(skill: LibrarySkill) -> SkillIn:
     )
 
 
+def skill_content(skill: LibrarySkill) -> dict[str, Any]:
+    return as_skill_in(skill).model_dump()
+
+
+def knowledge_content(item: LibraryKnowledge) -> dict[str, Any]:
+    """Bez przepisu pobierania: układa go serwer w tle i nie może to wyglądać na cudzą edycję."""
+    config = {k: v for k, v in (item.config or {}).items() if k != "recipe"}
+    return {
+        "title": item.title,
+        "value": item.value,
+        "credential_id": item.credential_id,
+        "config": config,
+    }
+
+
 async def skill_out(
     s: AsyncSession, skill: LibrarySkill, index: ToolIndex, viewer: Principal | None = None
 ) -> dict[str, Any]:
@@ -458,6 +474,7 @@ async def skill_out(
         "used_by": await _used_by(s, "skills", skill.id, viewer),
         "used_by_agents": await _used_by_agents(s, "skills", skill.id, viewer),
         "updated_at": skill.updated_at.isoformat(),
+        "revision": revision(skill_content(skill)),
     }
 
 
@@ -625,6 +642,7 @@ async def knowledge_out(
         "used_by_skills": await knowledge_skills(s, item.id, viewer),
         "used_by_agents": await knowledge_agents(s, item.id, viewer),
         "updated_at": item.updated_at.isoformat(),
+        "revision": revision(knowledge_content(item)),
     }
 
 

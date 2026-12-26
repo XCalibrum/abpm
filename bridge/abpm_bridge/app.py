@@ -60,6 +60,7 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/ext/v1/tasks/events", ("GET",)),
     ("/api/ext/v1/tasks/{task_id}", ("GET",)),
     ("/api/ext/v1/tasks/{task_id}/decision", ("POST",)),
+    ("/api/ext/v1/tasks/{task_id}/claim", ("POST", "DELETE")),
     ("/api/ext/v1/files", ("POST",)),
     ("/api/ext/v1/files/{file_id}", ("GET",)),
     ("/api/ext/v1/agents", ("GET",)),

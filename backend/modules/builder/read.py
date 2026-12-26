@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import DomainError
 from app.core.redaction import redact
 from modules import agents, credentials, identity, local_commands, mcp_gateway, processes, services
+from modules.builder import seen
 from modules.builder.helpers import actor_for
 
 MAX_LIMIT = 50
@@ -255,10 +256,12 @@ def read_tools(
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             process = await processes.get_for(s, actor, process_id)
             d = await processes.detail(s, process)
+            seen.remember(grant, process.id, d["revision"])
             return {
                 k: d[k]
                 for k in (
                     "id",
+                    "revision",
                     "published_version",
                     "has_unpublished_changes",
                     "ready",

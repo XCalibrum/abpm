@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import FilterGroup
+from app.core.revision import revision
 from app.core.text import contains
 from modules import audit, forms
 from modules.identity import Principal
@@ -118,6 +119,21 @@ def upgrade_fields(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def content(obj: ObjectDef) -> dict[str, Any]:
+    """Treść podmieniana przez zapis definicji. Układy rekordu zapisują się osobno i mają własną wersję."""
+    return {
+        "key": obj.key,
+        "name": obj.name,
+        "description": obj.description,
+        "fields": obj.fields,
+        "sections": obj.sections,
+    }
+
+
+def layouts_content(obj: ObjectDef) -> Any:
+    return obj.layouts or []
+
+
 def to_dict(obj: ObjectDef) -> dict[str, Any]:
     return {
         "id": obj.id,
@@ -133,6 +149,8 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "has_unpublished_changes": has_unpublished_changes(obj),
         "created_at": obj.created_at.isoformat(),
         "updated_at": obj.updated_at.isoformat(),
+        "revision": revision(content(obj)),
+        "layouts_revision": revision(layouts_content(obj)),
     }
 
 

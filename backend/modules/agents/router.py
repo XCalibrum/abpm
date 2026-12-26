@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import listing
 from app.core.errors import Issue, ValidationFailed
+from app.core.revision import guarded
 from app.deps import db_session
 from modules import mcp_gateway
 from modules.agents import library, service
@@ -25,6 +26,8 @@ router = APIRouter(
 )
 manage = require(Permission.AGENT_MANAGE)
 library_manage = require(Permission.SKILL_MANAGE)  # skille i wiedza: rola skill_author
+#: wersja, na której pracował zapisujący (``revision`` z odpowiedzi), patrz ``app.core.revision``
+Base = Query(default=None, max_length=32)
 
 
 @router.get("/agents")
@@ -174,11 +177,22 @@ async def get_agent(
 async def update_agent(
     agent_id: str,
     body: AgentSpec,
+    base: str | None = Base,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await service.get_for(s, p, agent_id, edit=True)
-    agent = await service.update(s, p, agent_id, body)
+    async with guarded(
+        s,
+        Agent,
+        agent_id,
+        base,
+        service.content,
+        kind="agents",
+        what="agent",
+        subject="Agent zmienił się",
+    ):
+        agent = await service.update(s, p, agent_id, body)
     await s.commit()
     return await service.detail(s, agent, p)
 
@@ -384,11 +398,22 @@ async def get_skill(
 async def update_skill(
     skill_id: str,
     body: SkillIn,
+    base: str | None = Base,
     p: Principal = Depends(library_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await library.skill_for(s, p, skill_id, edit=True)
-    skill = await library.update_skill(s, p, skill_id, body)
+    async with guarded(
+        s,
+        LibrarySkill,
+        skill_id,
+        base,
+        library.skill_content,
+        kind="skills",
+        what="skill",
+        subject="Skill zmienił się",
+    ):
+        skill = await library.update_skill(s, p, skill_id, body)
     await s.commit()
     return await library.skill_out(s, skill, await library.tool_index(s), p)
 
@@ -466,11 +491,22 @@ async def get_knowledge(
 async def update_knowledge(
     item_id: str,
     body: KnowledgeIn,
+    base: str | None = Base,
     p: Principal = Depends(library_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await library.knowledge_for(s, p, item_id, edit=True)
-    item = await library.update_knowledge(s, p, item_id, body)
+    async with guarded(
+        s,
+        LibraryKnowledge,
+        item_id,
+        base,
+        library.knowledge_content,
+        kind="knowledge",
+        what="źródło wiedzy",
+        subject="Źródło wiedzy zmieniło się",
+    ):
+        item = await library.update_knowledge(s, p, item_id, body)
     await s.commit()
     return await library.knowledge_out(s, item, p)
 

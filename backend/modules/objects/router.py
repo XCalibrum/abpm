@@ -6,13 +6,14 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
 from app.core.errors import Forbidden, Issue, ValidationFailed
 from app.core.filter_expr import FilterGroup
+from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
 from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
@@ -130,10 +131,21 @@ async def object_meta(
 async def update_object(
     object_id: str,
     body: ObjectSpec,
+    base: str | None = Query(default=None, max_length=32),
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.update(s, p, object_id, body)
+    async with guarded(
+        s,
+        ObjectDef,
+        object_id,
+        base,
+        service.content,
+        kind="objects",
+        what="obiekt",
+        subject="Obiekt zmienił się",
+    ):
+        obj = await service.update(s, p, object_id, body)
     await s.commit()
     return service.to_dict(obj)
 
@@ -146,10 +158,22 @@ class LayoutsIn(BaseModel):
 async def update_layouts(
     object_id: str,
     body: LayoutsIn,
+    base: str | None = Query(default=None, max_length=32),
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.set_layouts(s, p, object_id, body.layouts)
+    """``base`` to ``layouts_revision``: układy mają wersję osobną od pól."""
+    async with guarded(
+        s,
+        ObjectDef,
+        object_id,
+        base,
+        service.layouts_content,
+        kind="objects",
+        what="obiekt",
+        subject="Układy rekordu zmieniły się",
+    ):
+        obj = await service.set_layouts(s, p, object_id, body.layouts)
     await s.commit()
     return service.to_dict(obj)
 

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.revision import revision
 from app.core.text import contains
 from modules import agents, audit, identity, objects
 from modules.identity import Principal
@@ -37,6 +38,11 @@ def to_view(page: Page) -> dict[str, Any]:
     return {**to_dict(page), "components": page.published_components or []}
 
 
+def content(page: Page) -> dict[str, Any]:
+    """Treść podmieniana przez zapis szkicu."""
+    return {"name": page.name, "description": page.description, "components": page.components}
+
+
 def to_dict(page: Page) -> dict[str, Any]:
     return {
         "id": page.id,
@@ -50,6 +56,7 @@ def to_dict(page: Page) -> dict[str, Any]:
         "owner_id": page.owner_id,
         "created_at": page.created_at.isoformat(),
         "updated_at": page.updated_at.isoformat(),
+        "revision": revision(content(page)),
     }
 
 

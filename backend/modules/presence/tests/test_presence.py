@@ -118,3 +118,44 @@ async def test_looking_does_not_announce(container: Container) -> None:
     async with container.db.sessionmaker() as s:
         assert await presence.look(s, boss, "process", pid) == []
     assert await beat(container, anna, pid) == []
+
+
+NEW_KINDS = [
+    ("agent", "/api/agents", {"name": "Recepcja"}),
+    ("skill", "/api/skills", {"name": "Odpowiedzi"}),
+    ("knowledge", "/api/knowledge", {"kind": "text", "title": "Cennik", "value": "x"}),
+    ("object", "/api/objects", {"name": "Reklamacja", "fields": []}),
+    ("page", "/api/pages", {"name": "Pulpit", "components": []}),
+    (
+        "form_template",
+        "/api/form-templates",
+        {
+            "name": "Zgłoszenie",
+            "form": {"sections": [{"fields": [{"key": "t", "label": "T", "type": "text"}]}]},
+        },
+    ),
+]
+
+
+async def test_new_kinds_are_watched_and_hidden_from_strangers(
+    client, container: Container
+) -> None:
+    """Obecność i znacznik zmiany dla agentów, skilli, wiedzy, obiektów, stron i szablonów."""
+    since = utcnow()
+    stranger = Principal(
+        user_id="obcy", username="obcy", display_name="Obcy", permissions=frozenset()
+    )
+    await users(container, "obcy", "jan")
+    for kind, path, body in NEW_KINDS:
+        r = await client.post(path, json=body)
+        assert r.status_code == 201, r.text
+        item = r.json()["id"]
+        r = await client.put(f"/api/presence/{kind}/{item}")
+        assert r.status_code == 200, (kind, r.text)
+        async with container.db.sessionmaker() as s:
+            assert [o["name"] for o in await presence.others(s, stranger, kind, item)], kind
+            assert not await presence.allowed(s, stranger, kind, item), kind
+            assert not await presence.allowed(s, stranger, kind, item, edit=True), kind
+            assert await presence.allowed(s, person("jan", admin=True), kind, item, edit=True), kind
+            changed = [(k, i) for k, i, _ in await presence.changes_since(s, since)]
+            assert (kind, item) in changed

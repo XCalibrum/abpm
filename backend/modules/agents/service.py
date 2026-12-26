@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
+from app.core.revision import revision
 from modules import audit, mcp_gateway
 from modules.agents import inherit, library, prompt
 from modules.agents.models import Agent, AgentVersion, LibrarySkill
@@ -177,6 +178,11 @@ async def get(s: AsyncSession, agent_id: str) -> Agent:
     if agent is None:
         raise NotFound("agent", agent_id)
     return agent
+
+
+def content(agent: Agent) -> dict[str, Any]:
+    """Treść, którą podmienia zapis konfiguracji (do ``revision``)."""
+    return agent.spec
 
 
 async def update(s: AsyncSession, actor: Principal, agent_id: str, spec: AgentSpec) -> Agent:
@@ -557,6 +563,7 @@ async def detail(s: AsyncSession, agent: Agent, viewer: Principal | None = None)
         **await shared.audit_of(s, agent),
         **await _inheritance(s, agent),
         "spec": spec.model_dump(),
+        "revision": revision(content(agent)),
         "effective_tools": [
             {
                 **library.resolve_tool(ref, index),

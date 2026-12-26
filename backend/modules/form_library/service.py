@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, NotFound, ValidationFailed
+from app.core.revision import revision
 from app.core.text import contains
 from modules import audit, forms, identity
 from modules.form_library.models import FormTemplate
@@ -86,6 +87,17 @@ def _labels(item: FormTemplate) -> list[str]:
     return [f["label"] for s in item.form["sections"] for f in s["fields"] if f["type"] in STORABLE]
 
 
+def content(item: FormTemplate) -> dict[str, Any]:
+    """Treść podmieniana przez zapis szablonu."""
+    return {
+        "name": item.name,
+        "description": item.description,
+        "visibility": item.visibility,
+        "form": item.form,
+        "values": item.values,
+    }
+
+
 def to_dict(item: FormTemplate, me: Principal) -> dict[str, Any]:
     return {
         "id": item.id,
@@ -99,6 +111,7 @@ def to_dict(item: FormTemplate, me: Principal) -> dict[str, Any]:
         "can_edit": access.can_edit(me, item.owner_id),
         "created_at": item.created_at.isoformat(),
         "updated_at": item.updated_at.isoformat(),
+        "revision": revision(content(item)),
     }
 
 

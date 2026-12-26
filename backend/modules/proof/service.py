@@ -32,7 +32,19 @@ _CONTEXT_CHARS = 60
 _READABLE = re.compile(r"(```)abpm-(table|data)(?=[ \t]*\r?\n)")
 _steps = table(
     "process_step_runs",
-    *(column(c) for c in ("run_id", "seq", "step_id", "title", "status", "voided", "agent_run_id")),
+    *(
+        column(c)
+        for c in (
+            "run_id",
+            "seq",
+            "step_id",
+            "title",
+            "status",
+            "voided",
+            "agent_run_id",
+            "started_at",
+        )
+    ),
 )
 _process_runs = table("process_runs", column("id"), column("parent_run_id"), column("branch_index"))
 
@@ -244,27 +256,27 @@ async def run_report(s: AsyncSession, run: AgentRun) -> dict[str, Any]:
     return _report(run, material, await asyncio.to_thread(analyze, material))
 
 
-async def check_run(
-    s: AsyncSession, run: AgentRun, process_run_id: str, upstream: Collection[str] = ()
-) -> Analysis:
+async def check_run(s: AsyncSession, run: AgentRun, process_run_ids: Collection[str]) -> Analysis:
     """Sprawdzenie wyniku kroku zaraz po odpowiedzi agenta. Dana niepotwierdzona w kroku, z którego ten krok dostał
-    wynik, zostaje niepotwierdzona. ``upstream`` to przebiegi nadrzędne (gałąź dostaje wyniki sprzed „Rozdziel”)."""
+    wynik, zostaje niepotwierdzona. ``process_run_ids``: przebieg kroku razem z nadrzędnymi i gałęziami."""
     suspect: set[str] = set()
     suspect_unknown: set[str] = set()
     rows = await s.execute(
         select(_steps.c.step_id, _steps.c.agent_run_id)
+        .join(AgentRun, AgentRun.id == _steps.c.agent_run_id)
         .where(
-            _steps.c.run_id.in_([process_run_id, *upstream]),
-            _steps.c.agent_run_id.is_not(None),
+            _steps.c.run_id.in_(process_run_ids),
             _steps.c.voided.is_(False),
+            AgentRun.session_id != run.session_id,
         )
-        .order_by(_steps.c.seq)
+        .order_by(_steps.c.started_at, _steps.c.seq)
     )
-    # polecenie niesie tylko ostatni wynik każdego kroku, więc wcześniejsze obroty pętli nie są potrzebne
+    # polecenie niesie tylko ostatni wynik każdego kroku (także poprzednią wersję tego samego), więc wcześniejsze obroty
+    # pętli nie są potrzebne
     latest = {step_id: agent_run_id for step_id, agent_run_id in rows}
     for agent_run_id in latest.values():
-        before = await s.get(AgentRun, agent_run_id) if agent_run_id != run.id else None
-        if before is None or before.session_id == run.session_id:
+        before = await s.get(AgentRun, agent_run_id)
+        if before is None:
             continue
         found = await asyncio.to_thread(analyze, await _material(s, before))
         _carry(found.findings, suspect, suspect_unknown)

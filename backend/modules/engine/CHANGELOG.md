@@ -1,5 +1,10 @@
 # CHANGELOG — A15 engine
 
+## 0.53.0 — 2026-12-26
+- Krok „Wynik z dowodem” (`Step.proof`, `proving.py`): zasada w poleceniu, sprawdzenie odpowiedzi ze źródłami i najwyżej jedna poprawka w tej samej sesji. Proces się nie zatrzymuje.
+- Wyrok w `StepRun.proof` (migracja `0118`), w szczegółach przebiegu i na osi czasu. Niepotwierdzone wartości są oznaczone w akceptacji i w poleceniach następnych agentów. Tekst wyniku zostaje bez zmian.
+- Krok bez pola działa jak dotąd, łącznie z treścią polecenia.
+
 ## 0.52.0 — 2026-12-26
 - Pochodzenie danych w przebiegu (`provenance.py`, `state.taint`): etykieta wejścia, kroków i pól, przekazywana do agentów, gałęzi, podprocesów i zapisanych rekordów. `source.origin` podaje dokładniejsze pochodzenie startu.
 - Krok „Wywołaj usługę” zgłasza argumenty z etykietami obserwatorowi A46.

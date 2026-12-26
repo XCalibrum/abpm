@@ -22,6 +22,8 @@ _STREAM_LIMIT = 100_000
 ECHO_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit", "TodoWrite", "memory_save"})
 #: narzędzia, które oddają tekst napisany wcześniej przez agenta: wartość stamtąd nie jest potwierdzona w źródle
 AGENT_TOOLS = frozenset({"delegate_to_agent", "memory_search"})
+#: maskowanie sekretów w zdarzeniu zdejmuje cudzysłów (``"token": ***``), przez co wynik przestaje być JSON-em
+_MASKED = re.compile(r"(:\s*)\*\*\*(?=\s*[,}\]])")
 _READ_LINE = re.compile(r"^[ \t]*\d+(?:→|\t)", re.MULTILINE)
 #: łączny rozmiar źródeł jednego przebiegu, dalsze traktujemy jak ucięte
 MAX_SOURCE_CHARS = 2_000_000
@@ -89,10 +91,12 @@ class ToolOutput:
         """Odpowiedź jako JSON albo ``None``, gdy to zwykły tekst lub ucięty fragment."""
         if self.cut or not self.body.lstrip().startswith(("{", "[")):
             return None
-        try:
-            return load_json(self.body)
-        except ValueError:
-            return None
+        for text in (self.body, _MASKED.sub(r'\1"***"', self.body)):
+            try:
+                return load_json(text)
+            except ValueError:
+                continue
+        return None
 
     @property
     def mock(self) -> bool:

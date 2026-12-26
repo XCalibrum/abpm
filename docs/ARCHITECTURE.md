@@ -70,6 +70,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A15 engine ────── wykonanie procesów
  ├─ A16 human ─────── pytania/akceptacje człowieka
  ├─ A17 artifacts ─── wyniki kroków
+ ├─ A40 proof ─────── wynik z dowodem: wartości z wyniku agenta zestawione ze źródłami
  ├─ A41 effects ───── dziennik skutków w usługach zewnętrznych
  ├─ A44 traces ────── ślady odczytów: wspólny wynik operacji read_only dla agentów jednego właściciela
  ├─ A46 immunity ──── pochodzenie danych: obce wartości, które sterują narzędziem

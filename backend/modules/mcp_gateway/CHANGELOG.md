@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.10.0 — 2026-12-26
+- Numery wyników narzędzi (`t1`, `t2`…) dla kroku „Wynik z dowodem” (A40): `issue(number_from=)`, `split_number`, `last_number`, kolumna `mcp_grants.result_no` (migracja `0118`). Numer jest osobnym blokiem treści. Bez `number_from` odpowiedzi są takie jak dotąd.
+
 ## 0.9.0 — 2026-12-25
 - Narzędzie operacji z czasem ważności odczytu ma argument `fresh` (wymusza źródło), a wynik ze śladu pole `trace` (A44). `ToolInfo.fresh_arg`.
 - `observe.py`: `tools/call` zgłasza argumenty i pochodzenie wyniku obserwatorowi A46. Jego błąd nie zmienia wyniku narzędzia.

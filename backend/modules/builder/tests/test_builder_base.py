@@ -253,6 +253,15 @@ def test_process_schema_explains_reachable_sources():
     assert "result_update" in text and "result_missing" in text
 
 
+def test_process_schema_explains_result_with_proof():
+    from modules.builder.schemas import schema_for
+
+    schema = schema_for("process")
+    text = json.dumps(schema, ensure_ascii=False)
+    assert "Krok task z proof=true" in text and "Procesu nie zatrzymuje" in text
+    assert '"proof"' in text  # pole jest w schemacie, nie tylko w opisie
+
+
 def test_operation_schema_explains_param_label():
     from modules.builder.schemas import schema_for
 

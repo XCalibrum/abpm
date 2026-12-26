@@ -2,7 +2,8 @@
 """Atrapa Claude CLI dla testów A09: odtwarza nagrany strumień, zapisuje argumenty.
 
 Sterowanie słowami w prompcie (stdin): ``SLEEP`` — czeka (przerwanie/limit czasu), ``FAIL`` —
-wynik z błędem i kod 1, ``FILE`` — tworzy plik w katalogu roboczym (artefakty A17).
+wynik z błędem i kod 1, ``FILE`` — tworzy plik w katalogu roboczym (artefakty A17), ``INVOICES`` — woła narzędzie
+faktur i podaje sumę bez dowodu, a po poleceniu poprawki dodaje blok ``abpm-proof``.
 """
 
 import json
@@ -82,6 +83,24 @@ if "FAIL" in prompt:
     sys.exit(1)
 if "FILE" in prompt:
     (cwd / "raport.md").write_text("# Raport\nhttps://example.com/wynik\n", encoding="utf-8")
+fixing = prompt.startswith("[XBPM: sprawdzenie wyniku ze źródłami]")
+if "INVOICES" in prompt or fixing:
+    text = "Faktury na 1 240,50 zł i 2 479,50 zł, razem 3 720,00 zł."
+    if fixing:
+        claim = {"id": "c1", "kind": "calc", "from": ["t1:items[*].total"], "expr": "sum(s1)"}
+        block = json.dumps({"claims": [{**claim, "value": "3 720,00 zł"}]}, ensure_ascii=False)
+        text += f"\n```abpm-proof\n{block}\n```"
+    else:
+        rows = {"items": [{"total": 1240.5}, {"total": 2479.5}]}
+        use = {"type": "tool_use", "id": "u1", "name": "mcp__abpm__faktury", "input": {}}
+        emit({"type": "assistant", "message": {"content": [use]}})
+        parts = [{"type": "text", "text": x} for x in ("[t1]\n", json.dumps({"data": rows}))]
+        got = {"type": "tool_result", "tool_use_id": "u1", "content": parts}
+        emit({"type": "user", "message": {"content": [got]}})
+    usage = {"input_tokens": 100, "output_tokens": 20}
+    done = {"type": "result", "subtype": "success", "is_error": False, "result": text}
+    emit({**done, "session_id": session, "usage": usage, "num_turns": 1})
+    sys.exit(0)
 for line in (FIXTURES / "tool_call.jsonl").read_text(encoding="utf-8").splitlines():
     obj = json.loads(line)
     if obj.get("type") == "system" and obj.get("subtype") == "init":

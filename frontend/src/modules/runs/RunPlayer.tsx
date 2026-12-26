@@ -9,6 +9,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { useMediaQuery } from "@/shared/useMediaQuery";
+import { StepProof, type StepProofResult } from "./StepProof";
 
 export interface TimelineEvent {
   seq: number;
@@ -22,6 +23,7 @@ export interface TimelineEvent {
   duration_ms: number | null;
   output: string;
   note: string;
+  proof?: StepProofResult | null;
   edge: { id: string; kind: "next" | "rework" | "error"; source: string; target: string } | null;
   run_id?: string;
   /** nazwa gałęzi, `null` = sam przebieg */
@@ -262,6 +264,7 @@ export function RunPlayer({ runId, processId }: { runId: string; processId?: str
           </dl>
           {current.note && <p className="text-warning">{current.note}</p>}
           {current.output ? <Markdown text={current.output} /> : <p className="text-xs text-muted">{t("run.player.no_output")}</p>}
+          <StepProof proof={current.proof} />
         </section>
 
         {done && (

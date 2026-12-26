@@ -11,6 +11,8 @@ import json
 import re
 from typing import Any
 
+from modules.proof import NOTE, RULE
+
 MAX_QUESTIONS = 5
 RESULT_LIMIT = 6000
 MARKER = re.compile(
@@ -42,6 +44,13 @@ def _clip(text: str, limit: int = RESULT_LIMIT) -> str:
     return text if len(text) <= limit else text[:limit] + "\n…(skrócone)"
 
 
+def _result(r: dict[str, Any]) -> str:
+    """Wynik kroku w poleceniu, z oznaczeniem wartości, których źródła nie potwierdziły (krok „Wynik z dowodem”)."""
+    body = f"### {r['title']}\n{_clip(r['text'])}"
+    mark = str(r.get("unproven") or "")
+    return f"{body}\n({mark})" if mark else body
+
+
 def step_prompt(
     *,
     process: str,
@@ -56,6 +65,7 @@ def step_prompt(
     table_columns: list[list[tuple[str, str]]] | None = None,
     direct: bool = False,
     scoped: bool = False,
+    proof: bool = False,
 ) -> str:
     parts = [f"Proces „{process}”, Twój krok: „{title}”."]
     if focus:
@@ -63,9 +73,7 @@ def step_prompt(
     if input_text.strip():
         parts.append(f"Dane wejściowe procesu:\n{_clip(input_text)}")
     if results:
-        body = "\n\n".join(
-            f"### {r['title']}\n{_clip(r['text'])}" for r in results if r.get("text")
-        )
+        body = "\n\n".join(_result(r) for r in results if r.get("text"))
         if body:
             parts.append(f"Wyniki wcześniejszych kroków:\n{body}")
     if previous:
@@ -99,6 +107,10 @@ def step_prompt(
             "Twój wynik trafia wprost do aplikacji osoby, która uruchomiła proces (pokazany albo wklejony "
             "w miejsce zaznaczenia). Oddaj sam wynik, bez wstępu, komentarza i podsumowania tego, co zrobiłeś."
         )
+    if proof:
+        rules.append(RULE)
+        if any(r.get("unproven") for r in results):
+            rules.append(f"Wartości z dopiskiem „{NOTE}” sprawdź narzędziem, zanim ich użyjesz.")
     if rules:
         parts.append("Zasady współpracy:\n" + "\n".join(f"- {r}" for r in rules))
     return "\n\n".join(parts)
@@ -111,7 +123,7 @@ def gate_prompt(
         f"Proces „{process}”. Rozstrzygasz, którą drogą pójdzie proces.",
         f"Pytanie: {question}",
     ]
-    body = "\n\n".join(f"### {r['title']}\n{_clip(r['text'])}" for r in results if r.get("text"))
+    body = "\n\n".join(_result(r) for r in results if r.get("text"))
     if body:
         lines.append(f"Wyniki dotychczasowych kroków:\n{body}")
     opts = [f"{i}. {o}" for i, o in enumerate(options, 1)]

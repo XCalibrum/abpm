@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A15 — silnik procesów (przebieg krok po kroku, agenci, człowiek, czas). Publiczne API modułu."""
 
-from modules.engine import history, provenance, visibility
+from modules.engine import excerpts, history, provenance, visibility
 from modules.engine.holds import EffectState, Holds
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.service import (
@@ -24,6 +24,7 @@ __all__ = [
     "StepRun",
     "Worlds",
     "detail",
+    "excerpts",
     "history",
     "list_runs",
     "provenance",

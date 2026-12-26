@@ -163,6 +163,8 @@ async def _process_of(s: AsyncSession, agent: AgentRun) -> tuple[ProcessRun | No
 
 async def _builtin_mark(s: AsyncSession, run_id: str, name: str, value: Any) -> Mark:
     """Pochodzenie wyniku narzędzia wbudowanego. Czego nie umiemy rozstrzygnąć, to własne dane firmy."""
+    if name == engine.excerpts.TOOL:
+        return CLEAN  # treść z polecenia, jej pochodzenie przebieg agenta ma od startu
     data = getattr(value, "value", value)  # ``RichResult`` niesie wartość obok obrazów
     if name == delegation.DELEGATE:
         # wynik ma pochodzenie tego sub-agenta. Równoległych nie rozróżniamy, więc liczą się wszyscy

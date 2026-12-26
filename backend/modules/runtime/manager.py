@@ -931,6 +931,29 @@ class RunManager:
             ), status.version or "?"
         return ClaudeCliRuntime(executable), status.version or "?"
 
+    async def can_use_tools(
+        self, s: AsyncSession, agent_id: str, scope: agents.ToolScope | None = None
+    ) -> bool:
+        """Czy przebieg tego agenta dostanie narzędzia. ``False`` tylko dla agenta API bez narzędzi: taki
+        rozmawia zwykłym czatem (``_execute``) i dołożenie narzędzia zmieniłoby sposób uruchomienia."""
+        try:
+            agent = await agents.get(s, agent_id)
+            if agent.spec.get("runtime") != OPENAI_RUNTIME:
+                return True
+            spec = await agents.resolve(s, await agents.get_version(s, agent.id, agent.version))
+        except DomainError:  # brak agenta zgłosi start przebiegu
+            return True
+        tools = await agents.effective_tools(s, spec)
+        servers = await agents.effective_mcp_servers(s, spec)
+        if scope is not None:
+            tools, servers = scope.narrow(tools, servers)
+        return bool(
+            tools
+            or servers
+            or spec.allowed_builtin_tools()
+            or any(p(spec) for p in self.builtin_providers)
+        )
+
     async def _prepare(self, s: AsyncSession, run: AgentRun) -> tuple[RunSpec, str, list[str]]:
         """Specyfikacja uruchomienia; zwraca też token przepustki i nazwy narzędzi (do audytu)."""
         # narzędzia wbudowane i zakresy budowania agent dostaje ze skilli (stan skilli w chwili startu)

@@ -59,7 +59,8 @@ from modules import (
     services,
     settings,
 )
-from modules.engine import links, protocol, provenance, structured, visibility
+from modules.agents import ToolScope
+from modules.engine import excerpts, links, protocol, provenance, structured, visibility
 from modules.engine import structured as structured_limits
 from modules.engine.holds import PHASE as HOLD_PHASE
 from modules.engine.holds import Holding
@@ -409,6 +410,8 @@ def _previous(st: dict[str, Any], step: Step) -> str:
     return next((r["text"] for r in st["results"] if r["step"] == step.id), "")
 
 
+#: ile znaków tego, co proces wie, dostaje od razu asystent zadania manualnego
+ASSISTANT_CONTEXT = 12_000
 #: najwięcej osobnych zadań z jednego kroku (każda osoba z grupy dostaje własne)
 MAX_SPLIT_TASKS = 200
 #: wstawki w tytule i treści zadania człowieka, np. ``{input:tytul}`` (inne nawiasy klamrowe zostają)
@@ -913,6 +916,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             await human.cancel_for_run(s, run.id)
             await s.execute(delete(human.HumanTask).where(human.HumanTask.run_id == run.id))
             await s.execute(delete(StepRun).where(StepRun.run_id == run.id))
+            await excerpts.drop(s, run.id)
             audit.record(
                 s,
                 action="process.run_delete",
@@ -1729,6 +1733,15 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             "\n\nOsoba dołączyła pliki do zadania, ale nie masz umiejętności odczytu plików, więc ich "
             f"nie otworzysz. Napisz o tym w odpowiedzi, jeśli są potrzebne:\n{listing}"
         )
+
+    async def _reader(
+        self, s: AsyncSession, agent_id: str | None, scope: ToolScope | None
+    ) -> protocol.Excerpts | None:
+        """Skracanie z doczytywaniem tylko dla agenta z narzędziami. Model bez nich (czat przez API) dostaje
+        samo „skrócone”, bo dołożenie narzędzia zmieniłoby sposób jego uruchomienia."""
+        if agent_id and await self.runs.can_use_tools(s, agent_id, scope):
+            return protocol.Excerpts()
+        return None
 
     async def _call_agent(
         self,
@@ -2655,7 +2668,9 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 return await self._fail_step(run_id, rec.id, step, exc.message)
             if not await self._still_open(s, run, rec):
                 return False
-            assistant = None if step.ack else await self._task_assistant(s, run, spec, st, step)
+            assistant = (
+                None if step.ack else await self._task_assistant(s, run, spec, st, step, rec.id)
+            )
             tasks = [
                 await human.create(
                     s,
@@ -2711,7 +2726,12 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
 
     @staticmethod
     async def _task_assistant(
-        s: AsyncSession, run: ProcessRun, spec: ProcessSpec, st: dict[str, Any], step: Step
+        s: AsyncSession,
+        run: ProcessRun,
+        spec: ProcessSpec,
+        st: dict[str, Any],
+        step: Step,
+        step_run_id: str,
     ) -> dict[str, Any] | None:
         """To, co proces już wie, dla agenta pomagającego przy zadaniu manualnym. Zadanie w torze agenta dostaje go
         od razu jako asystenta, przy pozostałych człowiek wybiera agenta sam."""
@@ -2719,10 +2739,19 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             return None
         done = [f"## {r['title']}\n{r['text']}" for r in st["results"]]
         context = "\n\n".join(x for x in [run.input or "", *done] if x)
-        found: dict[str, Any] = {
-            "context": context[:12_000],
-            "taint": provenance.context(st).to_dict(),
-        }
+        found: dict[str, Any] = {"taint": provenance.context(st).to_dict()}
+        if len(context) > ASSISTANT_CONTEXT:  # całość agent doczyta przez ``task_read``
+            parts = {"dane": ("Dane wejściowe procesu", run.input or "")}
+            parts |= {f"wynik:{r['step']}": (r["title"], r["text"]) for r in st["results"]}
+            parts = {k: v for k, v in parts.items() if v[1]}
+            await excerpts.save(s, run.id, step_run_id, parts)
+            found["excerpts"] = step_run_id
+            listing = ", ".join(f'part="{k}" ({len(v[1])} znaków)' for k, v in parts.items())
+            context = (
+                f"{context[:ASSISTANT_CONTEXT]}\n…(skrócone: pokazano pierwsze {ASSISTANT_CONTEXT} z "
+                f"{len(context)} znaków. Pełne treści czytaj narzędziem `task_read`: {listing})"
+            )
+        found["context"] = context
         pool = spec.pool(step.pool)
         if pool is None or pool.system or not pool.agent_id:
             return found
@@ -3443,18 +3472,22 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             rec = await self._record(s, run, step)
             rec_id = rec.id
             edges = spec.outgoing(step.id, "next")
+            branches = [e for e in edges if e.condition]
+            default = next((e for e in edges if not e.condition), None)
+            reader = await self._reader(s, agent_id, None)
+            prompt = protocol.gate_prompt(
+                process=process_name,
+                question=step.instructions,
+                results=results,
+                options=[e.condition for e in branches],
+                default=default is not None,
+                reader=reader,
+            )
+            if reader is not None:
+                await excerpts.save(s, run_id, rec_id, reader.parts)
             await s.commit()
         if agent_id is None:
             return await self._fail_step(run_id, rec_id, step, MESSAGES["no_agent"])
-        branches = [e for e in edges if e.condition]
-        default = next((e for e in edges if not e.condition), None)
-        prompt = protocol.gate_prompt(
-            process=process_name,
-            question=step.instructions,
-            results=results,
-            options=[e.condition for e in branches],
-            default=default is not None,
-        )
         done, error = await self._call_agent(run_id, rec_id, agent_id, prompt, owner_id=owner_id)
         if error or done is None:
             return await self._fail_step(run_id, rec_id, step, error)
@@ -3487,6 +3520,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             session_id: str | None = None
             workdir: str | None = None
             resume = False
+            reader: protocol.Excerpts | None = None
             if pending.get("phase") == "question" and "response" in pending:
                 rec = await s.get(StepRun, pending["record"])
                 answer = pending["response"].get("text", "")
@@ -3496,6 +3530,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             else:
                 rec = None
                 notes = str(st["notes"].pop(step.id, ""))
+                full = step.id in st.get("full_scope", [])
+                reader = await self._reader(s, agent_id, None if full else step.scope)
                 prompt = protocol.step_prompt(
                     process=spec.name,
                     title=step.title,
@@ -3508,7 +3544,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     reviewer=bool(spec.outgoing(step.id, "rework")) and not step.approval,
                     table_columns=_table_columns(spec, step.id),
                     direct=_direct_result(spec, st, step.id),
-                    scoped=step.scope is not None and step.id not in st.get("full_scope", []),
+                    scoped=step.scope is not None and not full,
+                    reader=reader,
                 )
             cont = st.pop("resume", None)
             if cont is not None:  # wznowienie po restarcie / ręczne „Wznów”
@@ -3516,12 +3553,15 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 if cont.get("resume"):
                     session_id, resume = cont.get("session"), True
                     prompt = RESUME_PROMPT
+                    reader = None  # sesja ma już pierwsze polecenie i jego skrócone części
                 else:
                     prompt = f"{prompt}\n\n{RESUME_PROMPT}"
             if rec is None:
                 rec = await self._record(s, run, step)
             rec.status = "running"
             rec_id = rec.id
+            if reader is not None:
+                await excerpts.save(s, run.id, rec_id, reader.parts)
             st["pending"] = {"phase": "agent", "record": rec_id, "asked": asked}
             run.state = st
             await s.commit()

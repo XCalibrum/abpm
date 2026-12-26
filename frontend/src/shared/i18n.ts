@@ -1299,6 +1299,7 @@ const PL: Record<string, string> = {
   "assistant.placeholder": "Napisz do asystenta…",
   "assistant.tool.get": "Czytanie zadania",
   "assistant.tool.propose": "Propozycja zmian",
+  "assistant.tool.read": "Czytanie danych procesu",
   "assistant.proposal.title": "Asystent chce zmienić formularz",
   "assistant.proposal.before": "Jest",
   "assistant.proposal.after": "Będzie",

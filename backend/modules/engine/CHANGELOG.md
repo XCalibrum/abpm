@@ -1,5 +1,11 @@
 # CHANGELOG — A15 engine
 
+## 0.55.0 — 2026-12-26
+- Skróconą treść (dane wejściowe, wyniki kroków, poprzednią wersję, uwagi) agent doczytuje w całości narzędziem `step_read` (`excerpts.py`, migracja `0121`). Oznaczenie w poleceniu mówi, jak. Narzędzie dostaje tylko przebieg kroku lub bramki, któremu coś skrócono, i widzi tylko to, co trafiło do jego polecenia.
+- Asystent zadania manualnego dostaje oznaczenie skrócenia i pełne treści do czytania (`task_read`).
+- Agent przez API bez narzędzi działa jak dotąd (samo „skrócone”).
+- `step_read` nie trafia do danych `tool:` kroku.
+
 ## 0.54.0 — 2026-12-26
 - Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.
 

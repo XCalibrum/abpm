@@ -52,6 +52,12 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
     pogarsza. Wartość wpisana przez człowieka jest zaufana, przyjęta z podpowiedzi zachowuje pochodzenie
     (`confirmed`). Sama obserwacja: błąd etykiety zostaje w logu.
 
+13. **Skrócone treści** (`excerpts.py`): polecenie kroku, bramki i kontekst asystenta zadania pokazują początek długiej
+   treści (6000 znaków, asystent 12000) z oznaczeniem, a pełny tekst z chwili budowy polecenia zapisuje się w
+   `process_step_excerpts` i `process_excerpt_texts` (raz na przebieg). `step_read` (asystent: `task_read`) oddaje porcje po
+   12000 znaków. Dostęp: przebieg agenta tej samej sesji kroku, bez delegacji i cudzych kroków. Agent przez API bez
+   narzędzi dostaje samo „skrócone”.
+
 ## (d) Granice
 - Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi
   potomne (`parallel.py`), a ich agentów ogranicza `processes.max_parallel_branches`.

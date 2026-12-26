@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.engine import protocol
 from modules.runtime import RunEvent
 
 MAX_DATA_CHARS = 200_000
@@ -83,7 +84,9 @@ async def collect_tools(s: AsyncSession, agent_run_id: str) -> list[dict[str, An
     calls: list[dict[str, Any]] = []
     for ev in events:
         if ev.kind == "tool_use":
-            uses[str(ev.data.get("id", ""))] = ev.data
+            # doczytywanie skróconej treści to nie odpowiedź usługi: nie może wypchnąć prawdziwych wywołań
+            if ev.data.get("name") != f"mcp__abpm__{protocol.READ_TOOL}":
+                uses[str(ev.data.get("id", ""))] = ev.data
             continue
         use = uses.get(str(ev.data.get("tool_use_id", "")))
         if use is None:

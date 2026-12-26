@@ -239,7 +239,7 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
           subtitle={task.title}
           assistant={assistant}
           start={() => api<ConversationDetail>(`/tasks/${task.id}/conversation`, { method: "POST", body: { agent_id: assistant.agent_id }, note: "save.conversation" })}
-          labels={{ task_get: t("assistant.tool.get"), task_propose: t("assistant.tool.propose") }}
+          labels={{ task_get: t("assistant.tool.get"), task_propose: t("assistant.tool.propose"), task_read: t("assistant.tool.read") }}
           empty={t("assistant.empty")}
           open={open}
           onClose={() => setOpenTask(null)}

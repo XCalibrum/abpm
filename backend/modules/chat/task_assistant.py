@@ -15,13 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError
-from modules import agents, human, mcp_gateway, objects
+from app.core.redaction import redact
+from modules import agents, engine, human, mcp_gateway, objects
 from modules.chat.models import Conversation
 from modules.forms import RESULT_TYPES, Form, FormField, validate_values
 from modules.identity import Principal
 from modules.runtime import AgentRun
 
-GET, PROPOSE = "task_get", "task_propose"
+GET, PROPOSE, READ = "task_get", "task_propose", "task_read"
 
 
 async def _manual_task(s: AsyncSession, actor: Principal, task_id: str) -> human.HumanTask:
@@ -134,7 +135,11 @@ async def _task_of_run(s: AsyncSession, run_id: str | None) -> human.HumanTask |
 
 
 async def tools_for_run(s: AsyncSession, run: AgentRun) -> list[str]:
-    return [GET, PROPOSE] if await _task_of_run(s, run.id) else []
+    task = await _task_of_run(s, run.id)
+    if task is None:
+        return []
+    # doczytywanie tylko, gdy kontekst zadania jest skrócony
+    return [GET, PROPOSE, READ] if (task.assistant or {}).get("excerpts") else [GET, PROPOSE]
 
 
 async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, run_id: str) -> str:
@@ -319,7 +324,26 @@ def builtins(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str, mcp_ga
                 "errors": errors,
             }
 
+    async def read_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            task = await _task_of_run(s, grant.run_id)
+            if task is None:
+                return "Zadanie nie czeka już na odpowiedź."
+            step_run_id = (task.assistant or {}).get("excerpts")
+            steps = [step_run_id] if step_run_id else []
+            # ta sama maska co przy ``task_get``
+            return await engine.excerpts.read(s, task.run_id or "", steps, args, clean=redact)
+
     return {
+        READ: mcp_gateway.BuiltinTool(
+            name=READ,
+            description=(
+                "Doczytuje dane wejściowe i wyniki wcześniejszych kroków, gdy `process_context` z task_get jest "
+                "oznaczony jako skrócony. Jedno wywołanie zwraca porcję i podaje offset następnej."
+            ),
+            input_schema=engine.excerpts.INPUT_SCHEMA,
+            handler=read_tool,
+        ),
         GET: mcp_gateway.BuiltinTool(
             name=GET,
             description=(

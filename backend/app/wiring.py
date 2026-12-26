@@ -39,6 +39,7 @@ from modules import triggers as triggers_module
 from modules.chat import task_assistant
 from modules.credentials import CredentialStore, OAuthLogin, UsageCheck
 from modules.engine import Engine
+from modules.engine import excerpts as engine_excerpts
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
 from modules.engine import scope as engine_scope
@@ -168,6 +169,7 @@ def build_container(settings: Settings) -> Container:
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
     runs.scope_providers.append(engine_scope.scope_for_run)  # zawężenie narzędzi kroku procesu
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
+    runs.run_tool_providers.append(engine_excerpts.tools_for_run)  # A15: step_read
     runs.prompt_providers.append(task_assistant.prompt_for)
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
     runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
@@ -222,6 +224,7 @@ def build_container(settings: Settings) -> Container:
         library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
+        engine_excerpts.builtins(db.sessionmaker),
     )
     return Container(
         settings=settings,

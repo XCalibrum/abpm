@@ -81,6 +81,33 @@ class StepRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
+class ExcerptText(Base):
+    """Pełna treść skrócona w poleceniu. Jedna kopia na przebieg, choć dostaje ją wiele kroków."""
+
+    __tablename__ = "process_excerpt_texts"
+
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("process_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class StepExcerpt(Base):
+    """Co polecenie danego rekordu kroku skróciło: tylko to agent tego kroku może doczytać."""
+
+    __tablename__ = "process_step_excerpts"
+
+    step_run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    #: ``dane``, ``wynik:<krok>``, ``poprzednia``, ``uwagi``
+    part: Mapped[str] = mapped_column(String(60), primary_key=True)
+    run_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("process_runs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class RunRecord(Base):
     """Powiązanie przebiegu z rekordem obiektu: z jakim rekordem proces wystartował albo który zapisał.
 

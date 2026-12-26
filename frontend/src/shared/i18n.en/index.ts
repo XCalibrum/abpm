@@ -1267,6 +1267,7 @@ export const EN: Record<string, string> = {
   "assistant.placeholder": "Message the assistant…",
   "assistant.tool.get": "Reading the task",
   "assistant.tool.propose": "Proposing changes",
+  "assistant.tool.read": "Reading process data",
   "assistant.proposal.title": "The assistant wants to change the form",
   "assistant.proposal.before": "Now",
   "assistant.proposal.after": "New",

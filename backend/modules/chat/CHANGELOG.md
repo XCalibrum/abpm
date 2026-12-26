@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.10.0 — 2026-12-26
+- Narzędzie `task_read`: asystent zadania manualnego doczytuje dane wejściowe i wyniki kroków, gdy kontekst zadania jest skrócony (ta sama maska co `task_get`).
+
 ## 0.9.0 — 2026-12-26
 - Agenta do pomocy przy zadaniu manualnym wybiera człowiek: GET `/api/tasks/{id}/assistant` (i `/agents`), POST `/api/tasks/{id}/conversation` z `agent_id`. Kontekst przebiegu i jego pochodzenie silnik zapisuje przy każdym zadaniu manualnym.
 

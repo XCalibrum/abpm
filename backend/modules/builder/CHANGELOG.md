@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.62.0 — 2026-12-26
+- Narzędzie `builder_get_autonomy_report` (tylko odczyt raportu z modułu `autonomy`). Znacznika kroku obowiązkowego i przyszłych mandatów agent nie zmienia, to decyzja człowieka.
+
 ## 0.61.0 — 2026-12-26
 - `external_data` w `builder_create_service` i opis pochodzenia danych w schematach Budowniczego.
 - `builder_list_agents` filtruje po `model`, `effort`, `skill_id`, `has_sub_agents`, a `builder_list_processes` po `trigger`, `human_tasks`, `published`, `agent_id` (zwraca też `trigger_kind` i `human_tasks`).

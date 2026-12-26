@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AppWindow, History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow } from "lucide-react";
+import { AppWindow, Gauge, History, Pencil, Play, Plus, Rocket, Trash2, Undo2, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
@@ -85,6 +85,11 @@ export function ProcessEditorPage() {
           <LinkButton to={`${base}/history`} variant="ghost" aria-label={t("process.history")} title={t("process.history")}>
             <History size={14} aria-hidden />
           </LinkButton>
+          {published && (
+            <LinkButton to={`${base}/autonomy`} variant="ghost" aria-label={t("autonomy.title")} title={t("autonomy.title")}>
+              <Gauge size={14} aria-hidden />
+            </LinkButton>
+          )}
           {published && process.has_unpublished_changes && (
             <Button variant="ghost" aria-label={t("process.discard")} title={t("process.discard")} onClick={() => setDiscarding(true)}>
               <Undo2 size={14} aria-hidden />

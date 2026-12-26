@@ -46,6 +46,14 @@ export function AddonsTab() {
     }
   };
 
+  // instalacja z pliku stoi obok „Zainstaluj…”, a gdy nie ma czego proponować, pod listą
+  const upload = admin && (
+    <Button busy={busy === "upload"} onClick={() => file.current?.click()}>
+      <Upload size={14} aria-hidden />
+      {t("addons.upload")}
+    </Button>
+  );
+
   return (
     <>
       {error && <Alert>{error}</Alert>}
@@ -74,7 +82,7 @@ export function AddonsTab() {
           <AddonSlot addon={a} part="Settings" />
         </div>
       ))}
-      {available.map((a) => (
+      {available.map((a, index) => (
         <Card key={a.id} title={a.name} icon={Puzzle}>
           <p className="text-sm">{text(a.description)}</p>
           <div className="flex flex-wrap items-center gap-3">
@@ -84,33 +92,29 @@ export function AddonsTab() {
                 {t("addons.install", { name: a.name })}
               </Button>
             )}
+            {index === 0 && upload}
             <a className="text-sm text-accent hover:underline" href={a.homepage} target="_blank" rel="noreferrer">
               {t("addons.homepage")}
             </a>
           </div>
         </Card>
       ))}
+      {!available.length && upload && <div>{upload}</div>}
       {admin && (
-        <div>
-          <Button busy={busy === "upload"} onClick={() => file.current?.click()}>
-            <Upload size={14} aria-hidden />
-            {t("addons.upload")}
-          </Button>
-          <input
-            ref={file}
-            type="file"
-            accept=".zip,application/zip"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden
-            data-testid="addon-file"
-            onChange={(e) => {
-              const picked = e.target.files?.[0];
-              e.target.value = "";
-              if (picked) void run("upload", () => send("/upload", "POST", picked));
-            }}
-          />
-        </div>
+        <input
+          ref={file}
+          type="file"
+          accept=".zip,application/zip"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          data-testid="addon-file"
+          onChange={(e) => {
+            const picked = e.target.files?.[0];
+            e.target.value = "";
+            if (picked) void run("upload", () => send("/upload", "POST", picked));
+          }}
+        />
       )}
       <ConfirmDialog
         open={removing !== null}

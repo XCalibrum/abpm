@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.40.0 — 2026-12-26
+- Przejścia z `fork` mogą mieć `condition` albo `when` (jedno na gałąź, różne rodzaje w jednej bramce).
+
 ## 0.39.1 — 2026-12-26
 - Poprawka: w procesie zapisanym z polem `proof` każdy zapis kończył się błędem „Proces zmienił się”. Wczytanie definicji nie zmienia już zapisanych danych.
 

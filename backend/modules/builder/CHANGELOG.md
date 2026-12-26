@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.64.0 — 2026-12-26
+- Schemat procesu opisuje warunki gałęzi bramki „wszystkimi naraz”.
+
 ## 0.63.0 — 2026-12-26
 - Schemat procesu bez usuniętego pola `proof`.
 

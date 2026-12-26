@@ -3394,6 +3394,17 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         self._launch(child)
         return False
 
+    def _rule_holds(
+        self, spec: ProcessSpec, rule: Rule, st: dict[str, Any], seen: dict[str, str]
+    ) -> bool:
+        """Warunek z danych. ``seen`` zbiera sprawdzone wartości do zapisu w kroku."""
+        value = self._resolve(rule.source, st)
+        seen[_source_name(spec, rule.source)] = _clip_value(value)
+        expected = (
+            _value_text(self._resolve(rule.value_from, st)) if rule.value_from else rule.value
+        )
+        return structured.rule_matches(value, rule.op, expected)
+
     async def _at_data_gate(self, run_id: str, step: Step) -> bool:
         """Bramka z warunkami z danych: bez agenta, pierwsza pasująca gałąź, inaczej „w pozostałych przypadkach”."""
         async with self.sessionmaker() as s:
@@ -3407,15 +3418,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             for edge in edges:
                 if edge.when is None:
                     continue
-                value = self._resolve(edge.when.source, st)
-                name = _source_name(spec, edge.when.source)
-                seen[name] = _clip_value(value)
-                expected = (
-                    _value_text(self._resolve(edge.when.value_from, st))
-                    if edge.when.value_from
-                    else edge.when.value
-                )
-                if structured.rule_matches(value, edge.when.op, expected):
+                if self._rule_holds(spec, edge.when, st, seen):
                     chosen = edge
                     break
             chosen = chosen or next((e for e in edges if not e.when and not e.condition), None)

@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.55.0 — 2026-12-26
+- Bramka „wszystkimi naraz”: warunek osobno dla każdej gałęzi (z danych albo słowny dla AI, jedno pytanie o wszystkie). Niespełniona gałąź nie rusza, bez żadnej przebieg idzie za „Połącz”.
+
 ## 0.54.0 — 2026-12-26
 - Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.
 

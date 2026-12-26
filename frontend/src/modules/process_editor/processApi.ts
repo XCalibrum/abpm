@@ -311,13 +311,13 @@ export const nextOf = (spec: ProcessSpec, stepId: string) => spec.edges.filter((
 export const reworkOf = (spec: ProcessSpec, stepId: string) => spec.edges.find((e) => e.source === stepId && e.kind === "rework");
 
 /**
- * Zapis kroku z formularza: treść kroku, a dla bramki warunki jej gałęzi (słowne i z danych, w kolejności wyjść).
+ * Zapis kroku z formularza: treść kroku, a dla bramki (obu trybów) warunki jej gałęzi (słowne i z danych, w kolejności wyjść).
  * Przejścia, pool, rodzaj i start zmienia się na kanwie — formularz ich nie dotyka.
  */
 export function updateStep(spec: ProcessSpec, step: Step, conditions: string[] = [], rules?: (Rule | null)[]): ProcessSpec {
   let n = 0;
   const edges = spec.edges.map((e) => {
-    if (step.kind !== "gate" || e.source !== step.id || e.kind !== "next") return e;
+    if (!branches(step.kind) || e.source !== step.id || e.kind !== "next") return e;
     const at = n++;
     const condition = conditions[at];
     if (condition === undefined) return e;

@@ -19,6 +19,7 @@ from modules.processes.spec import (
     OBJECT_KINDS,
     REWORK_SOURCES,
     SYSTEM_KINDS,
+    Edge,
     ProcessSpec,
     Rule,
     Step,
@@ -205,7 +206,7 @@ def _edges(v: _V) -> None:
                 path,
                 source,
             )
-        if (e.condition or e.when) and source.kind != "gate":
+        if (e.condition or e.when) and source.kind not in ("gate", "fork"):
             v.err("condition_source", "Warunek mają tylko przejścia z bramki.", path, source)
 
 
@@ -270,6 +271,8 @@ def _routing(v: _V) -> None:
                     s,
                 )
             continue
+        if s.kind == "fork":
+            _fork_conditions(v, s, nxt, path)
         if s.kind == "review":
             earlier = {x.id for x in v.spec.steps if x.id != s.id}
             for fld in s.form.all_fields():
@@ -469,6 +472,26 @@ def _before(spec: ProcessSpec, step_id: str) -> set[str]:
         seen.add(sid)
         stack.extend(incoming.get(sid, []))
     return seen
+
+
+def _fork_conditions(v: _V, s: Step, edges: list[Edge], path: str) -> None:
+    """Bramka „wszystkimi naraz”: każda gałąź rusza zawsze, z warunku słownego (AI) albo z warunku z danych."""
+    for n, e in enumerate(edges, 1):
+        if e.condition and e.when:
+            v.err(
+                "gate_mixed",
+                f"Gałąź {n} bramki {_name(s)} ma warunek słowny i z danych. Zostaw jeden.",
+                path,
+                s,
+            )
+        _gate_rule(v, s, e.when, n, path)
+    if any(e.condition for e in edges) and pool_is_system(v, s):
+        v.err(
+            "gate_system_data",
+            f"Bramka {_name(s)} stoi w ścieżce systemowej, więc nie ma agenta. Ustaw warunki z danych albo przenieś ją do toru agenta.",
+            path,
+            s,
+        )
 
 
 def _gate_rule(v: _V, s: Step, rule: Rule | None, n: int, path: str) -> None:

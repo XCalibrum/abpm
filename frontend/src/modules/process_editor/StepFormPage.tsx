@@ -6,18 +6,17 @@ import { AgentSummary } from "@/modules/agents/AgentSummary";
 import { Alert, Button, ConfirmDialog, FormPage, InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
-import { useTheme } from "@/shared/theme";
-import { BRANCH_COLORS, HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
+import { HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
 import { externalEffects, forkBody } from "./forks";
 import { setParallel } from "./joins";
+import { branchMode, ForkBranches, GateFields, type Branch } from "./BranchSections";
 import { ForkFields, JoinFields, type ForkDraft } from "./ForkFields";
-import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
+import { formatMinutes, nextOf, removeStep, reworkOf, tidySystemPool, updateStep, type ProcessDetail, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
 import { ScriptFields, applyScriptDraft, scriptDraftOf } from "./ScriptFields";
 import { SkipHoldSwitch } from "./SkipHoldSwitch";
 import { ServiceCallFields, applyServiceDraft, serviceDraftOf } from "./ServiceCallFields";
 import { SourceButton, SourceScopeProvider } from "./SourcePicker";
-import { opLabel } from "./sourceExpr";
 import { SubprocessFields, type SubprocessDraft } from "./SubprocessFields";
 import { ToolScopeField } from "./ToolScopeField";
 import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
@@ -105,68 +104,6 @@ function LoopEndInfo({ loopTitle }: { loopTitle: string }) {
   return <p className="text-sm text-muted">{t("process.loop.end_of", { name: loopTitle })}</p>;
 }
 
-interface Branch {
-  target: string;
-  condition: string;
-  rule: Rule;
-}
-
-/**
- * Gałęzie bramki: warunki słowne (drogę wybiera AI) albo warunki z danych (porównanie bez AI). Gałąź bez warunku
- * to „w pozostałych przypadkach”.
- */
-function GateFields({ dataOnly, byData, setByData, branches, setBranches, question, setQuestion }: { dataOnly: boolean; byData: boolean; setByData: (v: boolean) => void; branches: Branch[]; setBranches: (v: Branch[]) => void; question: string; setQuestion: (v: string) => void }) {
-  const t = useT();
-  const { resolved: theme } = useTheme();
-  const palette = BRANCH_COLORS[theme];
-  const patch = (i: number, part: Partial<Branch>) => setBranches(branches.map((b, j) => (j === i ? { ...b, ...part } : b)));
-  const dot = (i: number, className: string) => <span aria-hidden className={`${className} h-3 w-3 shrink-0 rounded-full`} style={{ backgroundColor: palette[i % palette.length] }} />;
-  return (
-    <>
-      {branches.length > 0 && !dataOnly && (
-        <Segmented
-          label={t("process.gate.mode")}
-          value={byData ? "data" : "ai"}
-          onChange={(v) => setByData(v === "data")}
-          options={[
-            { value: "ai", label: t("process.gate.mode_ai") },
-            { value: "data", label: t("process.gate.mode_data") },
-          ]}
-        />
-      )}
-      {!byData && !dataOnly && <TextArea label={t("process.instructions.gate")} value={question} onChange={setQuestion} rows={2} />}
-      <fieldset className="space-y-3">
-        <legend className="mb-1 text-sm text-muted">{t("process.gate.branches")}</legend>
-        {branches.length === 0 && <p className="text-sm text-muted">{t("process.gate.no_branches")}</p>}
-        {branches.map((b, i) =>
-          byData ? (
-            <div key={i} role="group" aria-label={t("process.gate.way_to", { name: b.target })} className="space-y-2">
-              <p className="flex items-center gap-2 text-sm">
-                {dot(i, "")}
-                {t("process.gate.way_to", { name: b.target })}
-              </p>
-              <SourceButton label={t("process.gate.value_from", { n: i + 1 })} value={b.rule.source} allowConst={false} onChange={(source) => patch(i, { rule: { ...b.rule, source } })} />
-              {b.rule.source ? (
-                <div className="flex flex-wrap items-end gap-2">
-                  <Segmented label={t("process.gate.op", { n: i + 1 })} value={b.rule.op} onChange={(op) => patch(i, { rule: { ...b.rule, op } })} options={RULE_OPS.map((op) => ({ value: op, label: opLabel(op, t) }))} />
-                  <InputField className="min-w-40 flex-1" label={t("process.gate.value", { n: i + 1 })} value={b.rule.value} onChange={(value) => patch(i, { rule: { ...b.rule, value } })} />
-                </div>
-              ) : (
-                <p className="text-xs text-muted">{t("process.gate.otherwise")}</p>
-              )}
-            </div>
-          ) : (
-            <div key={i} className="flex items-end gap-2">
-              {dot(i, "mb-2.5")}
-              <InputField className="flex-1" label={t("process.gate.condition", { n: i + 1 })} value={b.condition} placeholder={t("process.gate.otherwise")} onChange={(condition) => patch(i, { condition })} />
-            </div>
-          ),
-        )}
-      </fieldset>
-    </>
-  );
-}
-
 /** Nagłówek każdego kroku: ikona i nazwa rodzaju („Zapis do obiektu”) widoczne bez najeżdżania, pod nimi nazwa kroku. */
 export function StepKindHeader({ kind, title, setTitle }: { kind: Step["kind"]; title: string; setTitle: (v: string) => void }) {
   const t = useT();
@@ -221,6 +158,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
   const [loopDraft, setLoopDraft] = useState<LoopDraft>(() => ({ mode: existing.loop_mode ?? "list", items: existing.loop_items ?? "", count: String(existing.loop_count ?? 3), countFrom: existing.loop_count_from ?? "", max: String(existing.loop_max ?? 100) }));
   const [forkDraft, setForkDraft] = useState<ForkDraft>(() => ({ names: existing.branch_names ?? [], transaction: !!existing.transaction, timeout: String(existing.lock_timeout_seconds ?? 300) }));
   const [joinMode, setJoinMode] = useState(existing.join_mode ?? "all");
+  const dataOnly = !!spec.pools.find((p) => p.id === existing.pool)?.system;
   const loopStart = kind === "loop_end" ? spec.steps.find((s) => s.id === existing.loop_of) : undefined;
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -246,9 +184,10 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
     const home = kind === "subprocess" && !existing.process_id && sub.startAgentId && spec.pools.find((p) => p.id === existing.pool)?.system ? spec.pools.find((p) => p.agent_id === sub.startAgentId && !p.system) : undefined;
     if (home) edited.pool = home.id;
     const step = kind === "object_save" || kind === "object_read" ? applyDraft(edited, objectDraft) : kind === "service_call" ? applyServiceDraft(edited, serviceDraft) : kind === "script" ? applyScriptDraft(edited, scriptDraft) : edited;
-    // bramka ma jeden rodzaj warunków: drugi znika przy zapisie
-    const conditions = branches.map((b) => (byData ? "" : b.condition));
-    const rules = branches.map((b) => (byData && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
+    // gałąź ma jeden rodzaj warunku (w bramce „jedną drogą” wszystkie ten sam): drugi znika przy zapisie
+    const modes = branches.map((b) => (kind === "fork" ? branchMode(b) : byData || dataOnly ? "data" : "ai"));
+    const conditions = branches.map((b, i) => (modes[i] === "ai" ? b.condition : ""));
+    const rules = branches.map((b, i) => (modes[i] === "data" && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
     const saved = await save((fresh) => {
       if (!fresh.steps.some((s) => s.id === step.id)) return null;
       const next = updateStep(isGateway ? setParallel(fresh, step.id, parallel, t("process.kind.join")) : fresh, step, conditions, rules);
@@ -307,7 +246,8 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
           ]}
         />
       )}
-      {kind === "fork" && <ForkFields targets={nextOf(preview, existing.id).map((e) => preview.steps.find((s) => s.id === e.target)?.title ?? e.target)} draft={forkDraft} setDraft={setForkDraft} effects={externalEffects(preview, existing.id).map((s) => s.title)} agents={forkBody(preview, existing.id).filter((s) => s.kind === "task").length} />}
+      {kind === "fork" && <ForkBranches dataOnly={dataOnly} branches={branches} setBranches={setBranches} draft={forkDraft} setDraft={setForkDraft} agents={forkBody(preview, existing.id).filter((s) => s.kind === "task").length} />}
+      {kind === "fork" && <ForkFields draft={forkDraft} setDraft={setForkDraft} effects={externalEffects(preview, existing.id).map((s) => s.title)} />}
       {kind === "join" && <JoinFields mode={joinMode} setMode={setJoinMode} />}
       {kind === "loop" && <LoopFields draft={loopDraft} setDraft={setLoopDraft} />}
       {kind === "loop_end" && <LoopEndInfo loopTitle={loopStart?.title ?? ""} />}
@@ -330,7 +270,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
         </fieldset>
       )}
 
-      {kind === "gate" && <GateFields dataOnly={!!spec.pools.find((p) => p.id === existing.pool)?.system} byData={byData || !!spec.pools.find((p) => p.id === existing.pool)?.system} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
+      {kind === "gate" && <GateFields dataOnly={dataOnly} byData={byData || dataOnly} setByData={setByData} branches={branches} setBranches={setBranches} question={instructions} setQuestion={setInstructions} />}
       {kind === "task" && (
         <AdvancedOnly>
           <SkipHoldSwitch checked={skipHold} onChange={setSkipHold} />

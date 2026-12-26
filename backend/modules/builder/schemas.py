@@ -348,6 +348,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "join (bez przejść między gałęziami, wyjścia poza parę i kroku end w gałęzi). Pary można zagnieżdżać. fork: "
         "branch_names (nazwy w kolejności przejść), transaction (true: zapisane rekordy są blokowane do join, błąd albo "
         "anulowanie cofa zapisy, wywołań usług i publikacji nie da się cofnąć), lock_timeout_seconds (domyślnie 300). "
+        "Gałąź może mieć warunek, osobno dla każdego przejścia next z fork: when (z danych, bez AI, jak w bramce), "
+        "condition (słowny, oceniany przez AI) albo nic (rusza zawsze). Gałąź z niespełnionym warunkiem nie rusza, a gdy "
+        "nie rusza żadna, proces idzie od razu za join. Warunek słowny wymaga, żeby fork stał w torze agenta. "
         "join: join_mode all (czekaj na wszystkie, błąd dowolnej kończy krok błędem) albo first (idź dalej po pierwszej "
         "udanej, reszta jest anulowana). Dalsze kroki czytają wyniki gałęzi jak wyniki zwykłych kroków.",
         "zakres_narzedzi": "Krok task może zawęzić narzędzia agenta: scope {tools: [{service_id, operation}], "

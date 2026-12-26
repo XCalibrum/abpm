@@ -75,9 +75,11 @@ def step_problem(spec: ProcessSpec, step: Step) -> str:
     title = f"Krok „{step.title}”"
     if step.kind == "service_call":
         return f"{title}: wywołanie usługi jest nieznane w bliźniaku."
-    # bramkę bez warunków z danych rozstrzyga agent
-    word_gate = step.kind == "gate" and not any(e.when for e in spec.outgoing(step.id, "next"))
-    if step.kind == "task" or word_gate:
+    # bramkę bez warunków z danych i warunki słowne gałęzi rozstrzyga agent
+    ways = spec.outgoing(step.id, "next")
+    word_gate = step.kind == "gate" and not any(e.when for e in ways)
+    word_fork = step.kind == "fork" and any(e.condition for e in ways)
+    if step.kind == "task" or word_gate or word_fork:
         return (
             f"{title}: krok agenta nie działa w bliźniaku, bo wykonawca AI ma wyjście na zewnątrz."
         )

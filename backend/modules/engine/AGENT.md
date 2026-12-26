@@ -43,6 +43,8 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    człowieka/czas zostają bez zmian.
 
 10. **Rozgałęzienie** (`parallel.py`): każda gałąź to przebieg potomny, rodzic czeka na kroku `fork`. Transakcja
+    Przed rozdziałem warunki gałęzi: `when` liczy silnik, wszystkie `condition` ocenia agent jednym pytaniem
+    (nieczytelna odpowiedź to błąd kroku). Niespełniona gałąź nie ma przebiegu, bez żadnej idzie się za `join`.
     (`locking.py`, `objects.locks`) blokuje zapisane rekordy do `join` i cofa zapisy przy błędzie albo anulowaniu.
 11. **Wznawianie od kroku** (`rewind.py`): `from_step` unieważnia dalsze kroki, `stop_at` zatrzymuje przed krokiem
     (`paused`), `continue` idzie dalej. Utworzone wcześniej rekordy są aktualizowane, nie tworzone drugi raz.

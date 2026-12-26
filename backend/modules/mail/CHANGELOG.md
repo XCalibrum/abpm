@@ -1,5 +1,8 @@
 # CHANGELOG A28 mail
 
+## 0.3.1 — 2026-12-26
+- Bliźniak (A43): `send` w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
+
 ## Niewydane
 - `agent_domains` w konfiguracji poczty: agent wysyła e-mail tylko do tych domen (puste = domena nadawcy, `*` = wszystkie), `agent_may_write_to`.
 

@@ -23,12 +23,11 @@ import httpx
 import pytest
 from sqlalchemy import select, text, update
 
-import app.autostart
 import app.updates
 from app.core import world
 from app.core.db import _connect_asyncpg, utcnow
 from app.core.outbound import CLOSED_IN_WORLD
-from modules import effects, local_commands, mail, mcp_gateway, runtime, services
+from modules import effects, local_commands, mail, services
 from modules.audit import AuditLog
 from modules.engine import ProcessRun
 from modules.external_api import push
@@ -37,7 +36,6 @@ from modules.mcp_gateway import external, relay, server
 from modules.objects import records
 from modules.runtime import cli
 from modules.settings import claude_cli
-from modules.voice import service as voice
 
 BACKEND = Path(__file__).resolve().parents[3]
 
@@ -432,8 +430,3 @@ def test_every_file_with_a_low_level_exit_is_known():
                 found[rel.as_posix()] = sorted(hits)
     assert {k: v for k, v in found.items() if k not in KNOWN} == {}
     assert set(KNOWN) - set(found) == set(), "wpisy bez pokrycia w kodzie"
-
-
-def test_modules_used_by_the_list_exist():
-    assert all((BACKEND / name).is_file() for name in KNOWN)
-    assert voice and runtime and mcp_gateway and app.autostart

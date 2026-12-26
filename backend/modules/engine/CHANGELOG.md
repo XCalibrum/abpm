@@ -1,5 +1,10 @@
 # CHANGELOG — A15 engine
 
+## 0.52.0 — 2026-12-26
+- Przebiegi próbne (bliźniak, A43): kolumna `process_runs.world_id` (migracja `0113`), `worlds.py` z portem `Worlds`, listą dozwolonych kroków (`step_problem`), wirtualnym zegarem (`settle_world`) i zamykaniem świata po odmowie (`close_world`, `stop_world`, `delete_world`).
+- Przebieg próbny nie trafia na listy, do próbek danych, historii agenta, powiązań rekordów, asystenta napraw ani wyników zadań. Widać go tylko przez moduł `twin`.
+- Czas kroków i terminy liczy `world.now()`. W zwykłym przebiegu to dalej zwykły zegar.
+
 ## Niewydane
 - Krok „Wywołaj usługę” podaje rekord kroku do `ServiceGateway.call`, więc skutek w dzienniku (A41) ma swój krok.
 - Limit tokenów w AI ścieżki systemowej (pola formularza, parametry podprocesu): krok kończy się błędem z powodem, a nie idzie dalej na pustej wartości. Zużycie liczy się właścicielowi przebiegu. Podsumowanie i opis wyniku są wtedy pomijane.

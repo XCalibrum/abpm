@@ -29,6 +29,8 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 - Sekcja układu może mieć `images` (do 5 grafik nad polami). To tylko wygląd, nie pola danych.
 
 ## (d) Granice
+- W przebiegu próbnym (bliźniak, A43) zapis idzie do warstwy próby (`overlay.py`), a odczyt łączy bazę z warstwą. Nowe zapytanie
+  o rekordy używane przez kroki procesu musi uwzględnić `overlay.active()`.
 - Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
 
 ## (e) Testy

@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.9.1 — 2026-12-26
+- Bliźniak (A43): otwarcie poświadczenia (`resolve`) w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
+
 ## 0.9.0 — 2026-12-25
 - `CredentialStore.version(cred_id)`: rodzaj i skrót wersji poświadczenia bez otwierania sekretu i bez audytu `credential.use`. Dla okresowych sprawdzeń, czy poświadczenie się zmieniło.
 

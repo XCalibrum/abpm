@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.13.1 — 2026-12-26
+- Bliźniak (A43): wywołanie operacji w przebiegu próbnym kończy się odmową `twin.unknown` („nieznane w bliźniaku”), także w trybie MOCK. Test połączenia i brokery odmawiają.
+
 ## 0.13.0 — 2026-12-25
 - Pole `effect_class` operacji (odwracalny, odtwarzalny, wyrównywalny, nieodwracalny, nieustalony) i port `EffectJournal`: operacje zapisu z przebiegów trafiają do dziennika skutków (A41). `call` przyjmuje `step_run_id`.
 

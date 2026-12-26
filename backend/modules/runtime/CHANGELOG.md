@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.26.1 — 2026-12-26
+- Bliźniak (A43): start agenta, krótkie zapytanie AI, osadzenia i Claude CLI odmawiają w przebiegu próbnym. Start agenta sprawdza też przebieg procesu w bazie, więc działa mimo zgubionego kontekstu.
+
 ## Niewydane
 - Serwer MCP wymagający podpisu (`sigv4`) trafia do konfiguracji agenta jako przekaźnik XBPM, po wydaniu przepustki.
 - Źródło zużycia AI `desktop`: rozmowa z agentem w aplikacji na pulpicie.

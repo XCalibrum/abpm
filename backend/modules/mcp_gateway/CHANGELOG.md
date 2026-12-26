@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.8.1 — 2026-12-26
+- Bliźniak (A43): wywołanie narzędzia, zewnętrzny serwer MCP i przekaźnik w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
+
 ## 0.8.0 — 2026-12-23
 - Serwery MCP HTTP z poświadczeniem `sigv4`: XBPM podpisuje wykrywanie i wywołania narzędzi, agenci CLI dostają przekaźnik `POST/DELETE /api/mcp/relay` (`relay.py`) zamiast adresu i kluczy. `needs_relay`.
 

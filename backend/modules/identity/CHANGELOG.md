@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.15.1 — 2026-12-26
+- Bliźniak (A43): połączenie LDAP w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
+
 ## Niewydane
 - Uprawnienia `library.view` i `library.manage` (role robocze), folder `library`, `folders.split_path`, `folders.find_path` i `folders.ensure_path` („A/B/C” z tworzeniem brakujących folderów).
 - Cudze konto z uprawnieniami wykraczającymi poza uprawnienia zarządzającego jest dla niego tylko do podglądu (hasło, link, e-mail, stan, role, uprawnienia, odblokowanie): wcześniej `user.manage` wystarczało do przejęcia konta administratora.

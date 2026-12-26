@@ -1,7 +1,7 @@
 {
   "id": "A04",
   "name": "audit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "DONE",
   "source": "kopia: xbpm modules/audit (instance_id → run_id, aktor `agent` zamiast `ai`)",
   "provides": [

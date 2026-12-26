@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.17.0 — 2026-12-26
+- Zadania z przebiegów próbnych (`human_tasks.world_id`, migracja `0113`): nie ma ich na listach i w powiadomieniach, rozstrzyga je tylko osoba prowadząca próbę w module `twin`. `record_result` w próbie odmawia.
+
 ## 0.16.0 — 2026-12-25
 - `needs_input`: czy zadanie wymaga czegoś więcej niż decyzji (używa go odpowiedź zbiorcza, moduł `attention`). Rozstrzyganie bez zmian.
 

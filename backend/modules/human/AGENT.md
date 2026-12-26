@@ -22,6 +22,7 @@ Zatrzymanie procesu na pytanie agenta, akceptację wyniku albo zadanie manualne 
 5. Zamknięte zadanie nie przyjmuje drugiej odpowiedzi (409).
 
 ## (d) Granice
+- Zadanie z `world_id` (bliźniak, A43) widać i rozstrzyga się tylko w swoim świecie, przez moduł `twin`.
 - Nie zna procesu ani agentów (A14/A15) — `run_id`/`step_id` to tylko znaczniki. Przydział: krok (`Step.assignees`) wskazuje osoby
   i grupy (`identity.groups`), a zadanie widzi je dodatkowo do osób z dostępem do procesu (`RUN_ACCESS` dostarcza silnik);
   `only` zawęża widok do wskazanych i administratora. Brak plików w odpowiedzi i eskalacji czasowej.

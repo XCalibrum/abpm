@@ -275,7 +275,7 @@ def _wrap_executor() -> None:
             func = partial(copy_context().run, func)
         return original(self, executor, func, *args)
 
-    asyncio.BaseEventLoop.run_in_executor = run_in_executor  # type: ignore[method-assign]
+    asyncio.BaseEventLoop.run_in_executor = run_in_executor  # type: ignore[assignment, method-assign]
 
 
 def _install() -> None:

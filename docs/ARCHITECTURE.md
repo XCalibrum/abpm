@@ -71,6 +71,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A16 human ─────── pytania/akceptacje człowieka
  ├─ A17 artifacts ─── wyniki kroków
  ├─ A41 effects ───── dziennik skutków w usługach zewnętrznych
+ ├─ A43 twin ──────── bliźniak: próba procesu w zamkniętym świecie (blokada wyjść w `app/core/world.py`)
  ├─ A18 connectors ── Jira, Confluence, Git, pliki
  ├─ A19 templates ─── szablony startowe
  ├─ A27 sources ───── wiedza z linków: konektory, indeks sekcji, wyszukiwanie dla agentów

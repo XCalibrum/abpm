@@ -1,5 +1,9 @@
 # CHANGELOG A35 external_api
 
+## 0.2.3 — 2026-12-26
+- Bliźniak (A43): wysyłka powiadomienia push w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
+- Lista ostatnich przebiegów pomija przebiegi próbne.
+
 ## 0.2.2 — 2026-12-24
 - Równoległe odświeżenie tokenu przez Salesforce nie odbiera już zgody (okno 30 s, bez wydawania tokenów).
 

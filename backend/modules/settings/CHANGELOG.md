@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.16.0 — 2026-12-26
+- Ustawienie `twin.enabled` (bliźniak procesu), domyślnie wyłączone, na razie bez przełącznika w UI.
+
 ## 0.15.0 — 2026-12-24
 - Ustawienie `processes.doctor_after_runs`.
 

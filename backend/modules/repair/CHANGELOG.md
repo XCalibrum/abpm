@@ -1,5 +1,8 @@
 # CHANGELOG — A26 repair
 
+## 0.7.1 — 2026-12-26
+- Doktor procesów nie liczy i nie analizuje przebiegów próbnych (bliźniak, A43).
+
 ## Niewydane
 - Limit tokenów agentów systemowych: Doktor odmawia od razu (429 z powodem), a zadanie naprawy podaje powód braku propozycji AI.
 

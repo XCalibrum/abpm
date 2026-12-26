@@ -239,6 +239,12 @@
       "date": "2026-12-26",
       "pl": "Adresy stron są zdaniami po polsku i po angielsku, z nazwą elementu w adresie. Dawne adresy działają dalej.",
       "en": "Page addresses now read as sentences in Polish and English, with the item name in them. Old addresses keep working."
+    },
+    {
+      "commits": 480,
+      "date": "2026-12-26",
+      "pl": "Poczekalnia: operacje nieodwracalne i maile agentów mogą odczekać ustalony czas i da się je zatrzymać. Wynik z dowodem: liczby i daty z odpowiedzi agenta są zestawiane ze źródłami. Raport przewidywalnych decyzji przy procesie. Ostrzeżenie o cudzych zmianach także przy agentach, obiektach, stronach, wiedzy i szablonach.",
+      "en": "Waiting room: irreversible operations and agent emails can wait for a set time and be stopped. Proven results: numbers and dates in an agent's answer are checked against their sources. Report of predictable decisions for a process. Warning about other people's changes now also covers agents, objects, pages, knowledge and templates."
     }
   ]
 }

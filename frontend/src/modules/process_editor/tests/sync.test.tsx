@@ -44,8 +44,8 @@ function server() {
     "GET /processes/w1": () => ({ json: current }),
     "GET /processes": () => ({ json: { items: [] } }),
     "GET /settings": () => ({ json: { items: [] } }),
-    "PUT /processes/w1": (body, init) => put(body, init),
-    "PUT /processes/w1?base=r1": (body, init) => (current.revision === "r1" ? put(body, init) : { status: 409, json: { error: { code: "processes.stale", message: "Nieaktualne.", issues: [] } } }),
+    "PUT /processes/w1": (body, init, url) => put(body, init, url),
+    "PUT /processes/w1?base=r1": (body, init, url) => (current.revision === "r1" ? put(body, init, url) : { status: 409, json: { error: { code: "processes.stale", message: "Nieaktualne.", issues: [] } } }),
   };
   return { calls: mockApi(routes), other: (description: string, revision = "r2") => (current = detail(description, revision)) };
 }

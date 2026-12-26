@@ -16,6 +16,7 @@ from modules.autonomy.model import (
     Decided,
     Feature,
     Prediction,
+    _tidy,
     lower_bound,
     needed,
     nice,
@@ -154,6 +155,13 @@ def test_case_changed_by_the_human_is_never_predictable():
 
 def test_nice_thresholds():
     assert [nice(x) for x in (0, 183, 240, 0.034, 7400, -183)] == [0, 200, 200, 0.03, 8000, -200]
+
+
+def test_same_range_has_one_name():
+    low, high = Condition("k", "K", "gt", 100.0), Condition("k", "K", "le", 400.0)
+    kind = Condition("a", "A", "is", "x")
+    wide = Condition("k", "K", "le", 500.0)
+    assert _tidy([wide, low, kind, high]) == _tidy([kind, high, low]) == (kind, low, high)
 
 
 def test_missing_value_goes_to_the_other_side():

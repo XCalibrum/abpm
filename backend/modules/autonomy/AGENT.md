@@ -25,7 +25,7 @@ on odpowie, a raport liczy zgodność. Zero wpływu na procesy: niczego nie zatw
    w przebiegu, akceptacja po wyczerpaniu poprawek, obca wartość w argumencie sterującym (A46).
 4. **Czego nie ma w cechach:** tekstów, dat, osób, grup, rekordów, plików, pól o nazwach sekretów i numerów identyfikacyjnych.
    Pola poufne przychodzą zamaskowane i odpadają. Kto odpowiadał, moduł nie czyta ani nie zapisuje.
-5. **Model** (`model.py`): drzewo o najwyżej dwóch warunkach, z okrągłymi progami, co najmniej 10 decyzji po obu stronach i istotnym
+5. **Model** (`model.py`): drzewo o najwyżej trzech warunkach, z okrągłymi progami, co najmniej 10 decyzji po obu stronach i istotnym
    zyskiem (test G). Poniżej 5 decyzji nie ma przewidywania. Uczy się z 500 ostatnich decyzji, od 50 co dziesięć nowych.
 6. **Wstecz** (`replay`): ta sama funkcja idzie po historii w czasie. Każda sprawa widzi tylko decyzje sprzed jej utworzenia.
 7. **Odcięcie historii** (`definition.py`): zmiana treści kroku, kroku, który do niego prowadzi, przejścia między nimi, agenta toru albo

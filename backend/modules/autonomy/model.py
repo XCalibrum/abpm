@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Przewidywanie decyzji człowieka z historii tego samego kroku. Zwykły kod, bez AI, bazy i zegara.
 
-Model to drzewo o najwyżej dwóch warunkach, więc każde przewidywanie da się przeczytać: „kwota do 200, stały klient”.
+Model to drzewo o najwyżej trzech warunkach, więc każde przewidywanie da się przeczytać: „kwota do 200, stały klient”.
 Ta sama funkcja ``predict`` liczy na bieżąco i wstecz, więc oba wyniki znaczą to samo.
 """
 
@@ -23,7 +23,7 @@ OUTCOMES = ("approve", "changed", "reject")
 MIN_HISTORY = 5
 #: ile decyzji musi zostać po każdej stronie warunku
 MIN_LEAF = 10
-MAX_DEPTH = 2
+MAX_DEPTH = 3
 #: najmniejszy zysk warunku w teście G (jeden stopień swobody, p = 0,001), żeby nie dzielić na szumie
 MIN_GAIN = 10.83
 #: z ilu ostatnich decyzji uczy się model i co ile nowych uczy się od nowa
@@ -182,7 +182,12 @@ def _candidates(rows: Sequence[_Row]) -> list[tuple[Condition, Condition]]:
                 kind = (type(f.value).__name__, f.value)
                 kinds[kind] += 1
                 texts[kind] = f.text
-        for kind in sorted(kinds, key=lambda k: (-kinds[k], str(k)))[:_MAX_VALUES]:
+        ranked = sorted(kinds, key=lambda k: (-kinds[k], str(k)))[:_MAX_VALUES]
+        if len(ranked) == 2 and not any(isinstance(k[1], bool) for k in ranked):
+            ranked = [
+                min(ranked, key=str)
+            ]  # dwie wartości to jedno pytanie, zawsze tak samo zadane
+        for kind in ranked:
             if kind[1] is False:
                 continue  # „nie” to druga strona warunku „tak”
             args = (kind[1], texts[kind])
@@ -233,7 +238,20 @@ class Model:
             following = node.yes if hit else node.no
             assert following is not None
             node = following
-        return Prediction(_top(node.counts), _top(self.root.counts), tuple(rule), self.size)
+        return Prediction(_top(node.counts), _top(self.root.counts), _tidy(rule), self.size)
+
+
+def _tidy(rule: Sequence[Condition]) -> tuple[Condition, ...]:
+    """Jeden zapis tego samego przedziału: bez warunków, które już wynikają z innych, w stałej kolejności."""
+    kept: dict[tuple[str, str, str], Condition] = {}
+    for c in rule:
+        slot = (c.key, c.op, "" if c.op in ("le", "gt") else str(c.value))
+        old = kept.get(slot)
+        if old is None or (c.op == "le" and c.value < old.value):  # type: ignore[operator]
+            kept[slot] = c
+        elif c.op == "gt" and c.value > old.value:  # type: ignore[operator]
+            kept[slot] = c
+    return tuple(kept[slot] for slot in sorted(kept))
 
 
 def by_time(history: Sequence[Decided]) -> list[Decided]:

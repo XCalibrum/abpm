@@ -54,7 +54,7 @@ describe("raport przewidywalnych decyzji", () => {
     expect(card).toHaveTextContent(/Przewidywalne: 66% decyzji/);
     // procent w dół: 99,13% nie udaje stu
     expect(card).toHaveTextContent(/Zgodność: 114 z 115 \(99%\), co najmniej 95% z ufnością 95%.*Zawsze najczęstsza decyzja: 61%/);
-    expect(card).toHaveTextContent(/w tym zbiorcze: 1 \(169 spraw łącznie/);
+    expect(card).toHaveTextContent(/w tym zbiorcze: 1 \(sprawy łącznie: 169/);
     const [first, second] = within(screen.getByRole("list", { name: "Rodzaje decyzji: Sprawdź zwrot" })).getAllByRole("listitem");
     expect(first).toHaveTextContent(/Kwota do 200, Obca wartość w narzędziu: nie → przyjęcie.*przewidywalne/);
     expect(second).toHaveTextContent(/Typ: Hurt → odrzucenie.*poniżej progu/);
@@ -66,7 +66,7 @@ describe("raport przewidywalnych decyzji", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "Na bieżąco" }));
     const card = screen.getByRole("region", { name: "Wynik procesu" });
     expect(card).toHaveTextContent(/Za mało danych, żeby ocenić ten proces/);
-    expect(card).toHaveTextContent(/Za mało danych: 0 przewidywań, potrzeba 30/);
+    expect(card).toHaveTextContent(/Za mało danych \(przewidywania: 0, potrzeba 30\)/);
     expect(card).not.toHaveTextContent(/%/);
     expect(card).not.toHaveTextContent(/Wynik wstecz/);
   });

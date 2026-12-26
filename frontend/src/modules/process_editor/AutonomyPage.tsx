@@ -87,13 +87,13 @@ function ruleText(t: Translate, rule: Condition[]): string {
 }
 
 /** Zgodność z punktem odniesienia albo wprost „za mało danych”. */
-function Agreement({ of, min }: { of: Measure; min: number }) {
+function Agreement({ of, min, bare }: { of: Measure; min: number; bare?: boolean }) {
   const t = useT();
   if (of.agreement === null) return <p className="text-muted">{t("autonomy.too_few", { measured: of.measured, min })}</p>;
   return (
     <>
       <p>{t("autonomy.agreement", { agreed: of.agreed ?? 0, measured: of.measured, agreement: percent(of.agreement), lower: percent(of.lower) })}</p>
-      <p className="text-muted">{t("autonomy.baseline", { baseline: percent(of.baseline) })}</p>
+      {!bare && <p className="text-muted">{t("autonomy.baseline", { baseline: percent(of.baseline) })}</p>}
     </>
   );
 }
@@ -135,7 +135,7 @@ function StepCard({ step, report, onRequired }: { step: StepStats; report: Auton
                 </span>
                 <span className={`rounded px-1.5 py-0.5 text-xs ${STATUS[c.status]}`}>{t(`autonomy.status.${c.status}`, { needed: report.needed })}</span>
               </div>
-              <Agreement of={c} min={report.min_sample} />
+              <Agreement of={c} min={report.min_sample} bare />
             </li>
           ))}
         </ul>

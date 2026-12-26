@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import select, text, update
 
 import app.updates
+import modules.addons.service as addons_service
 from app.core import world
 from app.core.db import _connect_asyncpg, utcnow
 from app.core.outbound import CLOSED_IN_WORLD
@@ -176,6 +177,14 @@ async def _rabbit() -> None:
     await aio_pika.connect("amqp://192.0.2.10/")
 
 
+async def _addon_download() -> None:
+    await addons_service._download("https://example.com/dodatek.zip")
+
+
+async def _addon_libraries() -> None:
+    addons_service._pip_install(Path("wymagania.txt"), Path("cel"))
+
+
 async def _update_check() -> None:
     await app.updates._get("https://raw.githubusercontent.com/x", {}, limit=10)
 
@@ -204,6 +213,8 @@ RAW: dict[str, Callable[[], Awaitable[None]]] = {
         _kafka,
         _rabbit,
         _update_check,
+        _addon_download,
+        _addon_libraries,
         _claude_status,
     )
 }
@@ -377,6 +388,7 @@ LOW_LEVEL = {
 
 #: pliki z niskopoziomowym wyjściem i to, co je zatrzymuje w bliźniaku
 KNOWN = {
+    "modules/addons/service.py": "hak audytu (httpx, podproces)",
     "app/autostart.py": "hak audytu (podproces)",
     "app/core/db.py": "wyjątek: połączenie z własną bazą",
     "app/core/outbound.py": "brama http",

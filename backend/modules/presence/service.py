@@ -18,6 +18,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.core import world
 from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
 from modules.identity import Principal, User
@@ -51,7 +52,7 @@ def _mark(conn: Connection, items: set[tuple[str, str]]) -> None:
 
 @event.listens_for(Session, "after_flush")
 def _track(session: Session, _context: Any) -> None:
-    if not WATCHED:
+    if not WATCHED or world.current() is not None:  # próby w bliźniaku nikt nie ogląda na żywo
         return
     items: set[tuple[str, str]] = set()
     for obj in [*session.new, *session.deleted]:
@@ -67,6 +68,8 @@ def _track(session: Session, _context: Any) -> None:
 
 async def touch(s: AsyncSession, kind: str, element_id: str) -> None:
     """Zmiana zapisana z pominięciem ORM (np. ``update()``)."""
+    if world.current() is not None:
+        return
     conn = await s.connection()
     await conn.execute(_upsert(conn.dialect.name, kind, element_id))
 

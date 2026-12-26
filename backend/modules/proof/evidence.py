@@ -14,10 +14,14 @@ from typing import Any
 
 from modules.proof.atoms import Atom, extract
 
-#: dopisek ``bounded_event`` (runtime) na końcu uciętego napisu
-_CUT = re.compile(r"\n\[ucięto \d+ znaków\]\Z")
+#: ślad ucięcia na końcu napisu: ``bounded_event`` (runtime) albo brama MCP
+_CUT = re.compile(r"(?:\n\[ucięto \d+ znaków\]|…\(obcięto\)…?)\Z")
+#: parser strumienia ucina wynik tej długości i dopisuje samo „…”
+_STREAM_LIMIT = 100_000
 #: narzędzia, których odpowiedź powtarza treść napisaną przez agenta, więc niczego nie dowodzi
-ECHO_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit", "TodoWrite"})
+ECHO_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit", "TodoWrite", "memory_save"})
+#: narzędzia, które oddają tekst napisany wcześniej przez agenta: wartość stamtąd nie jest potwierdzona w źródle
+AGENT_TOOLS = frozenset({"delegate_to_agent", "memory_search"})
 _READ_LINE = re.compile(r"^[ \t]*\d+(?:→|\t)", re.MULTILINE)
 #: łączny rozmiar źródeł jednego przebiegu, dalsze traktujemy jak ucięte
 MAX_SOURCE_CHARS = 2_000_000
@@ -45,7 +49,8 @@ def usable(number: Decimal) -> bool:
 
 @dataclass(frozen=True)
 class ToolOutput:
-    """Wynik jednego wywołania narzędzia. ``ref`` to ``t1``, ``t2``… w kolejności wywołań w przebiegu."""
+    """Wynik jednego wywołania narzędzia. ``ref`` to ``t1``, ``t2``…: numer nadany przez bramę MCP, a w przebiegach bez
+    numerów kolejność wywołań. Puste, gdy brama numeruje, a to wywołanie jej nie przeszło."""
 
     ref: str
     use_id: str
@@ -53,10 +58,26 @@ class ToolOutput:
     #: ``None`` = wyniku nie ma w zapisie (przepadł przy przycinaniu albo wywołanie się nie skończyło)
     text: str | None
     is_error: bool = False
+    #: ``ref`` nadała brama, więc jest wspólny dla całej sesji agenta
+    numbered: bool = False
+
+    @property
+    def short_name(self) -> str:
+        return self.name.rsplit("__", 1)[-1]
+
+    @property
+    def echo(self) -> bool:
+        return self.short_name in ECHO_TOOLS
+
+    @property
+    def by_agent(self) -> bool:
+        return self.short_name in AGENT_TOOLS
 
     @property
     def cut(self) -> bool:
-        return self.text is None or bool(_CUT.search(self.text))
+        if self.text is None or _CUT.search(self.text):
+            return True
+        return len(self.text) > _STREAM_LIMIT and self.text.endswith("…")
 
     @property
     def body(self) -> str:
@@ -175,7 +196,7 @@ class Evidence:
             self.add_text(source, "\n".join(texts))
 
     def add_tool(self, tool: ToolOutput) -> None:
-        if tool.name in ECHO_TOOLS:
+        if tool.echo:
             return
         if tool.cut:
             self.incomplete = True
@@ -245,10 +266,12 @@ class Evidence:
 def gather(
     tools: Iterable[ToolOutput], texts: Iterable[tuple[str, str]], days: Iterable[str] = ()
 ) -> Evidence:
-    """Zbiór źródeł: najpierw narzędzia, potem teksty wejściowe, na końcu dni znane agentowi z kontekstu."""
+    """Zbiór źródeł: najpierw narzędzia, potem teksty wejściowe, na końcu dni znane agentowi z kontekstu.
+    Bez odpowiedzi innych agentów i pamięci (``AGENT_TOOLS``)."""
     ev = Evidence()
     for tool in tools:
-        ev.add_tool(tool)
+        if not tool.by_agent:
+            ev.add_tool(tool)
     for source, text in texts:
         ev.add_text(source, text)
     for day in days:
@@ -256,4 +279,13 @@ def gather(
     return ev
 
 
-__all__ = ["ECHO_TOOLS", "Evidence", "Hit", "ToolOutput", "gather", "load_json", "usable"]
+__all__ = [
+    "AGENT_TOOLS",
+    "ECHO_TOOLS",
+    "Evidence",
+    "Hit",
+    "ToolOutput",
+    "gather",
+    "load_json",
+    "usable",
+]

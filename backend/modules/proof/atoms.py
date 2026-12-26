@@ -56,7 +56,7 @@ _WORDY = re.compile(
     r"(?:[ \u00a0]+(?P<day2>\d{1,2})(?:st|nd|rd|th)?,)?(?:[ \u00a0]+(?P<year>\d{4}))?(?!\w)",
     re.IGNORECASE,
 )
-_TIME = re.compile(r"(?<![\w:])\d{1,2}:\d{2}(?::\d{2})?(?![\w:])")
+_TIME = re.compile(r"(?<![\w:])\d{1,2}:\d{2}(?::\d{2})?(?!\w|:\d)")
 _TOKEN = re.compile(r"(?<![^\W_])[^\W_]+(?:[-/_#][^\W_]+)*")
 _NUMBER = re.compile(
     rf"(?<!\w)(?<!\d[.,])(?:"

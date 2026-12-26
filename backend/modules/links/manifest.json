@@ -1,0 +1,14 @@
+{
+  "id": "A47",
+  "name": "links",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`resolve(session, principal, kind, ref)` i `KINDS`: element o pełnym identyfikatorze albo skrócie (od 8 znaków), tylko gdy ta osoba może go otworzyć",
+    "API: GET /api/links/{kind}/{ref} (brak, brak dostępu i niejednoznaczny skrót dają 404), GET /api/links?ref=kind:id (nazwy paczką, do 50, niedostępne pominięte)"
+  ],
+  "requires": ["A03", "A06", "A07", "A08", "A10", "A11", "A14", "A09", "A15", "A16", "A19", "A22", "A23", "A24", "A29", "A31", "A34", "A37", "core (db, errors, crypto)"],
+  "api_requires": ["A03 (deps: current_user)"],
+  "tests": "pytest modules/links"
+}

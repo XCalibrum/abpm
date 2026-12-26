@@ -62,6 +62,7 @@ from modules.identity.router import router as identity_router
 from modules.immunity.router import router as immunity_router
 from modules.knowledge.router import router as knowledge_router
 from modules.library.router import router as library_router
+from modules.links.router import router as links_router
 from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
@@ -287,6 +288,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         pages_router,
         form_library_router,
         library_router,
+        links_router,
         addons_router,
         guides_router,
         translations_router,

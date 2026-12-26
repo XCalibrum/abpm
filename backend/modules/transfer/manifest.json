@@ -1,10 +1,11 @@
 {
   "id": "A24",
   "name": "transfer",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór: eksport i import obiektów A22 oraz stron A23)",
   "provides": [
+    "`get_package(session, actor, id)`: paczka widoczna dla tej osoby (używa A47 links)",
     "`export_item(session, kind, id)` i `import_item(session, actor, kind, payload)` dla rodzajów `skill`, `knowledge`, `agent`, `process`, `service`, `mcp` (format `abpm.<rodzaj>/1`); `KINDS`",
     "odwołania do innych elementów jako lista `refs` (id, rodzaj, nazwa), przy imporcie szukane po nazwie; brak elementu to błąd 422 z prośbą o import go najpierw; sekretów w pliku nie ma",
     "API: GET /api/transfer/{rodzaj}/{id}/export, POST /api/transfer/{rodzaj}/import (uprawnienie zarządzania danym rodzajem)",

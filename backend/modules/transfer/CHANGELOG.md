@@ -1,6 +1,7 @@
 # CHANGELOG: transfer
 
 ## Niewydane
+- 0.12.0: publiczne `get_package` (rozwiązywanie adresów stron, A47).
 - Import paczki na SQLite jest znów całością: błąd bazy w połowie nie zostawia części elementów.
 - Eksport agenta w formacie dostawcy: `GET /transfer/agent/{id}/export/provider?provider=` zwraca ZIP z agentem i skillami (Claude Code `.claude/`, Copilot `.github/`, Cursor `.cursor/`, `AGENTS.md`), domyślnie wg wykonawcy agenta. Okno eksportu agenta ma obok formatu XBPM przycisk formatu dostawcy.
 - Paczka „Salesforce dla programistów”: komenda `sf_deploy_resume` (`sf project deploy resume --job-id`), skill każe po przekroczeniu czasu czekać na to samo zadanie zamiast walidować od nowa.

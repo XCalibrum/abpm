@@ -37,7 +37,7 @@ export function EntityFilter<T>({ label, source, value, onChange }: { label: str
   const current = value && page?.items[0] ? source.toItem(page.items[0]) : null;
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <PickerChoiceField label={label} labelHidden modalOnly source={source} value={value || null} currentLabel={current?.id === value ? current.label : undefined} onChange={onChange} empty={<span className="text-muted">{t("picker.no_results")}</span>} />
+      <PickerChoiceField label={label} labelHidden modalOnly noneLabel={t("list.filter.all")} source={source} value={value || null} currentLabel={current?.id === value ? current.label : undefined} onChange={onChange} empty={<span className="text-muted">{t("picker.no_results")}</span>} />
       {value && (
         <Button variant="ghost" className="h-7 w-7 p-0" aria-label={t("list.filter.clear", { name: label })} title={t("list.filter.clear", { name: label })} onClick={() => onChange("")}>
           <X size={14} aria-hidden />

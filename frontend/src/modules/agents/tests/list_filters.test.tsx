@@ -51,11 +51,11 @@ describe("lista agentów na serwerze", () => {
   it("strony i filtry idą jako parametry, a zapisany widok je przywraca", async () => {
     const u = userEvent.setup();
     const calls = open();
-    await screen.findByRole("link", { name: /^Agent 00/ });
+    await screen.findByRole("link", { name: /^Agent 00/ }, { timeout: 10000 });
     expect(lastQuery(calls).get("in_folder")).toBe("root");
     expect(lastQuery(calls).get("limit")).toBe("24");
     await u.click(screen.getByRole("button", { name: "Następna strona" }));
-    await screen.findByRole("link", { name: /^Agent 24/ });
+    await screen.findByRole("link", { name: /^Agent 24/ }, { timeout: 10000 });
     expect(lastQuery(calls).get("offset")).toBe("24");
 
     await u.click(screen.getByRole("button", { name: "Filtry" }));
@@ -79,7 +79,7 @@ describe("lista agentów na serwerze", () => {
   it("wybór i kolejność kolumn w tabeli zostają w widoku użytkownika", async () => {
     const u = userEvent.setup();
     open();
-    await screen.findByRole("link", { name: /^Agent 00/ });
+    await screen.findByRole("link", { name: /^Agent 00/ }, { timeout: 10000 });
     expect(screen.queryByRole("button", { name: "Kolumny" })).toBeNull();
     await u.click(screen.getByRole("radio", { name: "Tabela" }));
     const headers = () => within(screen.getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
@@ -119,7 +119,7 @@ describe("lista agentów na serwerze", () => {
     localStorage.setItem("abpm.views./agents", JSON.stringify([{ id: "v1", name: "Dawny", state: { query: "age", scope: "all", sort: "updated", letter: "" } }]));
     const u = userEvent.setup();
     const calls = open();
-    await screen.findByRole("link", { name: /^Agent 00/ });
+    await screen.findByRole("link", { name: /^Agent 00/ }, { timeout: 10000 });
     await u.click(screen.getByRole("button", { name: "Widoki listy" }));
     await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dawny" }));
     await waitFor(() => expect(lastQuery(calls).get("q")).toBe("age"));

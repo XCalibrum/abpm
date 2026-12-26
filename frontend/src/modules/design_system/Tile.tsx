@@ -64,8 +64,8 @@ export function TileGrid({ label, children, sort, columns }: { label: string; ch
       <ViewContext.Provider value="table">
         <ColumnsContext.Provider value={shown}>
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
-          <table aria-label={label} className="w-full border-collapse text-sm">
-            <thead className="border-b border-border bg-raised">
+          <table aria-label={label} className="block w-full border-collapse text-sm sm:table">
+            <thead className="hidden border-b border-border bg-raised sm:table-header-group">
               <tr>
                 {head("name", t("list.col.name"))}
                 {shown.map((id) => (
@@ -74,7 +74,7 @@ export function TileGrid({ label, children, sort, columns }: { label: string; ch
                 <th scope="col" className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
               </tr>
             </thead>
-            <tbody>{children}</tbody>
+            <tbody className="block sm:table-row-group">{children}</tbody>
           </table>
         </div>
         </ColumnsContext.Provider>
@@ -83,7 +83,7 @@ export function TileGrid({ label, children, sort, columns }: { label: string; ch
   }
   return (
     <ViewContext.Provider value="tiles">
-      <ul aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(25.5rem,1fr))] gap-[1.125rem]">
+      <ul aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(min(25.5rem,100%),1fr))] gap-[1.125rem]">
         {children}
       </ul>
     </ViewContext.Provider>
@@ -158,14 +158,15 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
   const navigate = useNavigate();
   if (table) {
     const folder = variant === "folder";
-    const cell = "px-3 py-2 align-middle";
+    // na wąskim ekranie wiersz jest kartą: komórki jedna pod drugą, puste znikają
+    const cell = "block px-3 py-1 align-middle empty:hidden sm:table-cell sm:py-2 sm:empty:table-cell";
     const open = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest("a,button,input,[role=dialog]")) return;
       navigate(to);
     };
     return (
       <tr
-        className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-raised", folder && "bg-raised/40", publication === "unpublished" && "border-dashed")}
+        className={cn("flex cursor-pointer flex-col border-b border-border py-1 last:border-0 hover:bg-raised sm:table-row sm:py-0", folder && "bg-raised/40", publication === "unpublished" && "border-dashed")}
         draggable={!!dnd?.item}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
@@ -218,7 +219,7 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
             </td>
           );
         })}
-        <td className={cn(cell, "w-px whitespace-nowrap text-right")}>{action}</td>
+        <td className={cn(cell, "whitespace-nowrap text-right sm:w-px")}>{action}</td>
       </tr>
     );
   }

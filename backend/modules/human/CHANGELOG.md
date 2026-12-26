@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.19.1 — 2026-12-26
+- `human.claimed` to wyjątek `claims.Taken` z `holder_name`, żeby API aplikacji mogło dać komunikat w swoim języku. Komunikat w UI bez zmian.
+
 ## 0.19.0 — 2026-12-26
 - Poprawka: lista zadań brała 200 najnowszych zadań z całej firmy i dopiero potem sprawdzała widoczność, więc starsze zadania osoby znikały. Widoczność i prawo decyzji liczy teraz baza (`visible_where`, `decide_where`), przed stronicowaniem. `GET /api/tasks`: `q`, `process`, `limit`, `offset`, `around`, `count`, w odpowiedzi `total`, `offset`, `processes`, `total_all`, `same_run`.
 - Poprawka: `cancel_for_run` i widok przebiegu obejmują wszystkie zadania przebiegu (dotąd najwyżej 200).

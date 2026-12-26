@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import DomainError, NotFound
+from app.core.errors import Conflict, DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container
 from app.version import VERSION
@@ -531,7 +531,12 @@ async def decide_task(
 ) -> dict[str, Any]:
     """Odpowiedź na zadanie: ``approve`` albo ``reject`` z ``text``, odpowiedź na pytanie w ``text``, wartości
     formularza w ``values``. Zadanie do odhaczenia (``kind = ack``) zamyka ``{"decision": "approve"}``."""
-    task = await api.decide_task(s, caller.principal, caller.client, task_id, body, _ip(request))
+    try:
+        task = await api.decide_task(
+            s, caller.principal, caller.client, task_id, body, _ip(request)
+        )
+    except Conflict as err:
+        raise api.task_error(err, request.headers.get("accept-language", "")) from err
     for listener in c.task_listeners:  # silnik wznawia proces (A15), jak po odpowiedzi w UI
         await listener(task)
     return {"id": task.id, "status": task.status}
@@ -548,9 +553,23 @@ async def claim_task(
     """„Biorę to”: zadanie ma odtąd ta osoba i tylko ona może na nie odpowiedzieć. Cudze przejmuje się z
     ``take_from`` (``claim.user_id`` pokazane osobie), inaczej 409 ``human.claimed``."""
     take_from = body.take_from if body else None
-    return await api.claim_task(
-        s, caller.principal, caller.client, task_id, take_from, _ip(request)
-    )
+    try:
+        return await api.claim_task(
+            s, caller.principal, caller.client, task_id, take_from, _ip(request)
+        )
+    except Conflict as err:
+        raise api.task_error(err, request.headers.get("accept-language", "")) from err
+
+
+@v1.post("/tasks/{task_id}/claim/renew")
+async def renew_task_claim(
+    task_id: str,
+    caller: Caller = Depends(scope("tasks.decide")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Przedłużenie przyjęcia, gdy zadanie jest otwarte na ekranie (przyjęcie wygasa po 30 min). Nie bierze
+    zadania, którego ta osoba już nie ma: ``claim`` w odpowiedzi mówi, kto je teraz ma."""
+    return await api.renew_claim(s, caller.principal, caller.client, task_id)
 
 
 @v1.delete("/tasks/{task_id}/claim")

@@ -40,7 +40,8 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    (`Engine.start(files=)`, stan `files`), a silnik kopiuje je do `attachments/` katalogu roboczego agenta i dopisuje
    do promptu ścieżki (agent bez „Odczyt plików” dostaje tylko informację).
    `POST /v1/tasks/{id}/claim` (opcjonalnie `take_from`) i `DELETE` (`tasks.decide`, ta sama funkcja): przyjęcie jak w UI
-   (`human.claims`), ponowne przyjęcie przedłuża, odpowiedź zwraca `{id, claim}`. Pole `claim` jest w liście, szczegółach
+   (`human.claims`), ponowne przyjęcie przedłuża, odpowiedź zwraca `{id, claim}`. `POST ./claim/renew` przedłuża bez brania (po „Oddaj” nic nie
+   robi). Szczegóły mają też `shared`, a 409 ma komunikat w języku z `Accept-Language` (`api.task_error`). Pole `claim` jest w liście, szczegółach
    i nowych zadaniach strumienia. Sama zmiana przyjęcia nie wysyła zdarzenia `tasks`, aplikacja widzi ją przy odpytaniu.
 5b. Pulpit, rozmowy z agentami (`agent_chat.py`, zakres `agents.chat`, `features.agents`): działa, gdy administrator
    włączył `external_api.desktop.agents`, agent ma „Dostępny w aplikacji desktop” (`spec.desktop`, dziedziczone jak

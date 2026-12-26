@@ -46,12 +46,20 @@ async def name_of(s: AsyncSession, user_id: str) -> str:
     return str(await s.scalar(select(User.display_name).where(User.id == user_id)) or "")
 
 
+class Taken(Conflict):
+    """409 ``human.claimed``. ``holder_name`` pozwala innemu kanałowi (aplikacje) zbudować własny komunikat."""
+
+    def __init__(self, holder_name: str) -> None:
+        self.holder_name = holder_name
+        who = holder_name or "inna osoba"
+        super().__init__(
+            "human.claimed",
+            f"Zadanie ma teraz: {who}. Przejmij je w XBPM, żeby odpowiedzieć. Wpisany tekst zostaje.",
+        )
+
+
 async def taken_error(s: AsyncSession, task: HumanTask) -> Conflict:
-    who = await name_of(s, task.claimed_by or "") or "inna osoba"
-    return Conflict(
-        "human.claimed",
-        f"Zadanie ma teraz: {who}. Przejmij je w XBPM, żeby odpowiedzieć. Wpisany tekst zostaje.",
-    )
+    return Taken(await name_of(s, task.claimed_by or ""))
 
 
 def closed_error() -> Conflict:

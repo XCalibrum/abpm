@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import DomainError
+from app.core.errors import Conflict, DomainError
 from app.core.taint import CLEAN, foreign
 from modules import audit, effects, engine, files, forms, human, objects, processes, settings
 from modules.engine import ProcessRun
@@ -305,6 +305,31 @@ async def _claims(s: AsyncSession, p: Principal, tasks: list[HumanTask]) -> dict
     """Kto ma które zadanie („Biorę to”), wolne nie mają wpisu."""
     known = await human.claims.names(s, [h for t in tasks if (h := human.claims.holder(t))])
     return {t.id: c for t in tasks if (c := human.claims.to_dict(t, p, known))}
+
+
+#: komunikaty 409 zadania dla aplikacji (bez odsyłania do XBPM, bo przejęcie jest też w aplikacji)
+TASK_ERRORS = {
+    "pl": {
+        "human.claimed": "Zadanie ma teraz: {name}. Żeby odpowiedzieć, najpierw trzeba je przejąć. Wpisany tekst zostaje.",
+        "human.closed": "To zadanie zostało już zamknięte.",
+        "someone": "inna osoba",
+    },
+    "en": {
+        "human.claimed": "{name} has this task now. Take it over to answer. Your text stays.",
+        "human.closed": "This task is already closed.",
+        "someone": "Another person",
+    },
+}
+
+
+def task_error(err: Conflict, accept_language: str) -> Conflict:
+    """Ten sam błąd (kod i status) z komunikatem po polsku albo po angielsku, zależnie od ``Accept-Language``
+    aplikacji (bez nagłówka po polsku, jak dawniej)."""
+    texts = TASK_ERRORS["en" if accept_language.strip().lower().startswith("en") else "pl"]
+    if err.code not in texts:
+        return err
+    name = getattr(err, "holder_name", "") or texts["someone"]
+    return Conflict(err.code, texts[err.code].format(name=name))
 
 
 def task_brief(
@@ -607,6 +632,8 @@ async def task_detail(
     held = await _claims(s, p, [task])
     return {
         "claim": held.get(task.id),
+        # czy zadanie może rozstrzygnąć więcej niż jedna osoba (wtedy „Biorę to” ma sens)
+        "shared": await human.claims.is_shared(s, task),
         "id": task.id,
         "kind": task.kind,
         "title": task.title,
@@ -675,6 +702,20 @@ async def claim_task(
             data={"client": client.id},
             ip=ip,
         )
+    await s.commit()
+    held = await _claims(s, p, [task])
+    return {"id": task.id, "claim": held.get(task.id)}
+
+
+async def renew_claim(
+    s: AsyncSession, p: Principal, client: Client, task_id: str
+) -> dict[str, Any]:
+    """Puls otwartego zadania: przedłuża przyjęcie tylko temu, kto je nadal ma. Po „Oddaj”, przejęciu albo
+    zamknięciu nic nie zmienia i zwraca stan."""
+    await _require(s, client, "tasks")
+    p.require(Permission.TASK_WORK)
+    task = await human.get_to_decide(s, task_id, p)
+    await human.claims.renew(s, p, task)
     await s.commit()
     held = await _claims(s, p, [task])
     return {"id": task.id, "claim": held.get(task.id)}

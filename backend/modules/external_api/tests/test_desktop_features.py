@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select
 
@@ -434,6 +436,83 @@ async def test_claim_held_by_someone_else(client, container):
     assert seen["user_id"] == "jan" and seen["name"] == "Jan" and seen["mine"] is False
     r = await client.post(url, json={"take_from": "jan"}, headers=h)
     assert r.status_code == 200 and r.json()["claim"]["mine"] is True
+
+
+async def test_claim_renew_never_takes_the_task_again(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    h = bearer(await login(client, scope=ALL))
+    tid = await _task(container)
+    url = f"/api/ext/v1/tasks/{tid}/claim"
+    assert (await client.post(f"{url}/renew")).status_code == 401
+    # wolne zadanie: puls niczego nie bierze
+    assert (await client.post(f"{url}/renew", headers=h)).json() == {"id": tid, "claim": None}
+
+    mine = (await client.post(url, headers=h)).json()["claim"]
+    async with container.db.sessionmaker() as s:
+        task = await s.get(human.HumanTask, tid)
+        task.claim_seen_at = utcnow() - timedelta(minutes=20)
+        await s.commit()
+    assert (await client.post(f"{url}/renew", headers=h)).json()["claim"] == mine
+    async with container.db.sessionmaker() as s:
+        task = await s.get(human.HumanTask, tid)
+        assert task.claim_seen_at > utcnow() - timedelta(minutes=1)
+
+    await client.delete(url, headers=h)
+    r = await client.post(f"{url}/renew", headers=h)
+    assert r.status_code == 200 and r.json()["claim"] is None
+    async with container.db.sessionmaker() as s:
+        assert (await s.get(human.HumanTask, tid)).claimed_by is None
+
+
+async def test_task_detail_says_whether_more_than_one_person_can_decide(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    h = bearer(await login(client, scope=ALL))
+    tid = await _task(container)
+    url = f"/api/ext/v1/tasks/{tid}"
+    async with container.db.sessionmaker() as s:
+        task = await s.get(human.HumanTask, tid)
+        task.assignees = {"user_ids": [task.owner_id]}
+        await s.commit()
+    assert (await client.get(url, headers=h)).json()["shared"] is False
+    async with container.db.sessionmaker() as s:
+        s.add(identity.User(id="jan", username="jan", display_name="Jan"))
+        task = await s.get(human.HumanTask, tid)
+        task.assignees = {"user_ids": [task.owner_id, "jan"]}
+        await s.commit()
+    assert (await client.get(url, headers=h)).json()["shared"] is True
+
+
+async def test_claim_messages_follow_the_language_of_the_app(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    h = bearer(await login(client, scope=ALL))
+    tid = await _task(container)
+    async with container.db.sessionmaker() as s:
+        s.add(identity.User(id="jan", username="jan", display_name="Jan"))
+        await s.flush()
+        task = await s.get(human.HumanTask, tid)
+        task.claimed_by, task.claimed_at, task.claim_seen_at = "jan", utcnow(), utcnow()
+        await s.commit()
+    url = f"/api/ext/v1/tasks/{tid}"
+    calls = [(f"{url}/claim", None), (f"{url}/decision", {"decision": "approve"})]
+    for path, body in calls:
+        for lang, expected in (
+            ({}, "Zadanie ma teraz: Jan."),
+            ({"Accept-Language": "*"}, "Zadanie ma teraz: Jan."),
+            ({"Accept-Language": "en-GB,en;q=0.9"}, "Jan has this task now."),
+        ):
+            r = await client.post(path, json=body, headers={**h, **lang})
+            err = r.json()["error"]
+            assert r.status_code == 409 and err["code"] == "human.claimed"
+            assert err["message"].startswith(expected) and "XBPM" not in err["message"]
+    async with container.db.sessionmaker() as s:
+        (await s.get(human.HumanTask, tid)).status = "done"
+        await s.commit()
+    r = await client.post(f"{url}/claim", headers={**h, "Accept-Language": "en"})
+    assert r.status_code == 409 and r.json()["error"] == {
+        "code": "human.closed",
+        "message": "This task is already closed.",
+        "issues": [],
+    }
 
 
 async def test_claim_needs_token_scope_and_own_task(client, container):

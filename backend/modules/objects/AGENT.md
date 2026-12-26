@@ -23,9 +23,11 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
    Rekordy listy czyta zwykłe API rekordów obiektu podrzędnego z filtrem `pole = id rekordu`. Usunięte pole łączące
    daje `broken`, usunięcie któregokolwiek obiektu usuwa listę.
 
-- Nazwane układy rekordu (`layouts`, wygląd bez wersji): `{key, name, default, sections: [{title, columns, fields}]}`.
-  Klucz z nazwy, stały (wskazują go komponenty stron). Jeden domyślny zastępuje układ z pól (formularz rekordu, strony).
-  Usunięte pole znika z układów (`_pruned`). `layout_sections(obj, key)` daje sekcje `{title, columns, keys}`.
+- Nazwane układy rekordu (`layouts`, wygląd bez wersji): `{key, name, default, when, sections: [{title, columns, halign,
+  valign, images, fields}]}`. Klucz z nazwy, stały (wskazują go komponenty stron). Pierwszy od góry układ z pasującym
+  `when` wygrywa, bez takiego domyślny, potem układ z pól. `PUT /{id}/layouts` zapisuje same układy.
+  Usunięte pole znika z układów, a warunek z takim albo poufnym polem przestaje działać (`_pruned`).
+  `layout_sections(obj, key, data)` daje sekcje `{title, columns, keys}`. Te same reguły ma `pickLayout` w przeglądarce.
 - Sekcja układu może mieć `images` (do 5 grafik nad polami). To tylko wygląd, nie pola danych.
 
 ## (d) Granice

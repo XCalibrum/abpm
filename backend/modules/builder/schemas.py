@@ -156,7 +156,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "
         '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
         '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '
-        "when (opcjonalne) to warunek, kiedy układ się pojawia, np. {op: \"and\", items: [{field: \"priorytet\", op: \"gt\", "
+        'when (opcjonalne) to warunek, kiedy układ się pojawia, np. {op: "and", items: [{field: "priorytet", op: "gt", '
         "value: 5}]}. Układy sprawdzane są po kolei, pierwszy pasujący wygrywa. "
         "Domyślny układ (gdy żaden warunek nie pasuje) zastępuje układ z pól w formularzu rekordu i na stronach. Komponenty stron record, form i timeline "
         "wskazują układ polem layout. Pominięte layouts = bez zmiany, [] usuwa układy.",

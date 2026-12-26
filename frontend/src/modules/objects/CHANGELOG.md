@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## Niewydane
+
+- Układy rekordu edytuje się na podstronie (`layouts/_new|:key`) kreatorem formularza (`FormBuilder layout`) z warunkiem „Kiedy się pojawia” (`pickLayout`). Lista w edytorze obiektu ustala pierwszeństwo.
+
 ## 0.20.0 — 2026-12-21
 - Karta „Układy rekordu” w edytorze obiektu: nazwane układy (sekcje, kolumny, pola w kolejności), jeden domyślny. Domyślny układ prowadzi formularz rekordu w Danych obiektu (wymagane pola spoza układu dochodzą na końcu, `withLayout`).
 - `RecordFields` przyjmuje gotowe `refOptions` (bez pobierania rekordów obiektów docelowych).

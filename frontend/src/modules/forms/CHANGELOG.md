@@ -1,6 +1,7 @@
 # CHANGELOG — F08 forms
 
 ## Niewydane
+- `FormBuilder layout`: tryb układu rekordu (paleta z gotowymi polami obiektu, bez tworzenia i edycji pól).
 - Pole „Plik” w parametrach procesu. Wybór obiektu i rekordu w oknie z szukaniem (rekordy stronami). `FileFieldInput` i `FileValue` przeniesione z `objects`.
 
 ## 0.31.0 — 2026-12-21

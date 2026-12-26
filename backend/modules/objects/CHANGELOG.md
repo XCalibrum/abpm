@@ -1,5 +1,9 @@
 # Changelog: objects (A22)
 
+## Niewydane
+
+- Układ rekordu ma warunek `when`, wyrównanie i grafiki sekcji. `PUT /objects/{id}/layouts` zapisuje same układy, `layout_sections(obj, key, data)` wybiera układ pasujący do rekordu.
+
 ## 0.24.0 — 2026-12-23
 - `locks`: blokady rekordów i dziennik cofania dla transakcji procesu. Zapis i usunięcie zablokowanego rekordu kończy się błędem `objects.record_locked`, odczyt nie czeka.
 

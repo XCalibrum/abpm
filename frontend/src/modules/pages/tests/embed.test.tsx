@@ -144,9 +144,9 @@ describe("Układy rekordu", () => {
     await user.clear(name);
     await user.type(name, "Krótki");
     await user.click(screen.getByRole("switch", { name: "Domyślny" }));
-    await user.type(screen.getByLabelText("Nagłówek sekcji 1"), "Liczby");
-    await user.click(screen.getByRole("button", { name: "Dodaj: Obrót" }));
-    expect(screen.queryByRole("button", { name: "Dodaj: Obrót" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nazwa sekcji 1"), "Liczby");
+    await user.click(screen.getByRole("button", { name: "Dodaj pole: Obrót" }));
+    expect(screen.queryByRole("button", { name: "Dodaj pole: Obrót" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({

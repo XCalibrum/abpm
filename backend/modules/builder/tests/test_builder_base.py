@@ -265,3 +265,26 @@ def test_skill_schema_explains_abpm_data():
 
     text = json.dumps(SkillIn.model_json_schema(), ensure_ascii=False)
     assert "abpm_data" in text and "objects_search" in text
+
+
+async def test_list_tools_filter_agents_and_processes(client, container):
+    """Te same filtry, co na ekranach Agenci i Procesy."""
+    await client.post("/api/agents", json={"name": "Ala", "model": "opus"})
+    await client.post("/api/agents", json={"name": "Ola"})
+    await client.post("/api/processes", json={"name": "Obieg"})
+    async with container.db.sessionmaker() as s:
+        admin = await identity.resolve_principal(s)
+    h = await _headers(
+        container, ["builder_list_agents", "builder_list_processes"], user_id=admin.user_id
+    )
+
+    async def names(tool: str, **args) -> list[str]:
+        is_error, text = await _call(client, h, tool, **args)
+        assert not is_error, text
+        return [i["name"] for i in json.loads(text)["items"]]
+
+    assert await names("builder_list_agents", model="opus") == ["Ala"]
+    assert await names("builder_list_agents", model="@default", has_sub_agents=False) == ["Ola"]
+    assert await names("builder_list_processes", trigger="manual", human_tasks=False) == ["Obieg"]
+    assert await names("builder_list_processes", published=True) == []
+    assert (await _call(client, h, "builder_list_processes", human_tasks="tak"))[0]

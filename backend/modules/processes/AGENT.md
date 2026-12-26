@@ -50,3 +50,5 @@ Definicja procesu: poole agentów, kroki i przejścia, z wersjami i uwagami do g
 
 ## Publikacja wyniku i źródła wartości
 Krok `publish` („Publikuj wynik”), `record_keys`, `record_skip_empty`, źródła `input:` ze ścieżką, `data:`, `tool:`, `tpl:`, `system:`.
+
+**Lista z filtrami (0.37.0):** `GET /api/processes` filtruje po `trigger`, `human_tasks`, `published`, `agent` i stronicuje (`app/core/listing.py`), po zawężeniu uprawnieniami. Eksport `ProcessFilters`.

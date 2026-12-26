@@ -13,6 +13,9 @@
 - `builtin_tools` skilla przyjmuje też wpisy `cmd:<id>` (komendy lokalne z modułu `local_commands`, A33). W edytorze skilla wybór komend w oknie z szukaniem i stronami.
 - Listy agentów (`GET /api/agents`, `summary`) zwracają też `description` agenta.
 
+## 0.20.0 — 2026-12-26
+- `GET /api/agents`: filtry `model`, `effort` (`@default` = brak własnego), `skill`, `sub_agents`, strony z `letter`, `sort`, `dir`, `in_folder`. Odpowiedź ma też `letters`, `folder_counts`, `all_total` i `models` (tylko z widocznych agentów). Eksport `AgentFilters`, `DEFAULT_CHOICE`.
+
 ## 0.19.0 — 2026-12-24
 - `ToolScope` i `GET /api/agents/{id}/tool-scope` (narzędzia agenta do wyboru zakresu).
 

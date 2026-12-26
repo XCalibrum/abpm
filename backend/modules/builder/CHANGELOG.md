@@ -2,6 +2,7 @@
 
 ## 0.61.0 — 2026-12-26
 - `external_data` w `builder_create_service` i opis pochodzenia danych w schematach Budowniczego.
+- `builder_list_agents` filtruje po `model`, `effort`, `skill_id`, `has_sub_agents`, a `builder_list_processes` po `trigger`, `human_tasks`, `published`, `agent_id` (zwraca też `trigger_kind` i `human_tasks`).
 
 ## 0.60.0 — 2026-12-25
 - Czat w edytorze procesu (`process_chat.py`): `GET /api/processes/{id}/assistant`, `GET /api/processes/{id}/assistant/agents`, `POST /api/processes/{id}/assistant`. Wybór tylko z agentów z pełnym zakresem Budowniczego.

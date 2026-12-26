@@ -60,3 +60,5 @@ konfiguracja gotowa do uruchomienia przez A09.
 - PLAN-REALIZACJI.md: model pojęciowy „Agent”, Faza 1 p.8
 
 
+
+**Lista z filtrami (0.20.0):** `GET /api/agents` filtruje po `model`, `effort`, `skill`, `sub_agents` i stronicuje (`app/core/listing.py`), po zawężeniu uprawnieniami. Eksport `AgentFilters`.

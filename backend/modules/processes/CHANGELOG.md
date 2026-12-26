@@ -3,6 +3,9 @@
 ## Niewydane
 - Rodzaj kroku `script` (`script`, `script_inputs`) i jego walidacja.
 
+## 0.37.0 — 2026-12-26
+- `GET /api/processes`: filtry `trigger`, `human_tasks`, `published`, `agent` oraz strony (`limit`, `offset`, `letter`, `sort`, `dir`, `in_folder`). Lista zwraca `human_tasks`. Eksport `ProcessFilters`.
+
 ## 0.36.0 — 2026-12-24
 - Krok `task`: `scope` (zawężenie narzędzi MCP i usług) i `scope_fallback`.
 

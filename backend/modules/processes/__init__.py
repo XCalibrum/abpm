@@ -5,6 +5,7 @@ from modules.processes.forks import Branch, Fork, branch_steps
 from modules.processes.forks import analyze as analyze_forks
 from modules.processes.models import Process, ProcessVersion
 from modules.processes.service import (
+    ProcessFilters,
     accepting_record,
     detail,
     get,
@@ -58,6 +59,7 @@ __all__ = [
     "MatchRule",
     "Pool",
     "Process",
+    "ProcessFilters",
     "ProcessSpec",
     "ProcessVersion",
     "Rule",

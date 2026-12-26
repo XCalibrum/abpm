@@ -33,6 +33,29 @@ _PAGE = {
     "offset": {"type": "integer", "minimum": 0},
 }
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
+_AGENT_FILTERS = {
+    "model": {"type": "string", "description": "model agenta, @default = domyślny z Ustawień"},
+    "effort": {"type": "string", "enum": ["@default", "low", "medium", "high", "xhigh", "max"]},
+    "skill_id": {"type": "string", "description": "id skilla, który ma agent"},
+    "has_sub_agents": {"type": "boolean"},
+}
+_PROCESS_FILTERS = {
+    "trigger": {"type": "string", "enum": ["manual", "form", "event", "object", "process"]},
+    "human_tasks": {"type": "boolean", "description": "krok manualny, podgląd albo akceptacja"},
+    "published": {"type": "boolean"},
+    "agent_id": {"type": "string", "description": "id agenta, który pracuje w procesie"},
+}
+
+
+def _with_filters(extra: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "object", "properties": {**_PAGE, **extra}}
+
+
+def _flag(args: dict[str, Any], key: str) -> bool | None:
+    value = args.get(key)
+    if value is None or isinstance(value, bool):
+        return value
+    raise DomainError("builder.bad_args", f"{key} musi być prawdą albo fałszem.")
 
 
 def _page(args: dict[str, Any]) -> tuple[str, int, int]:
@@ -165,6 +188,13 @@ def read_tools(
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             rows = await agents.list_agents(s, actor, **({"q": q} if q else {}))
+            flt = agents.AgentFilters(
+                model=str(args.get("model") or ""),
+                effort=str(args.get("effort") or ""),
+                skill=str(args.get("skill_id") or ""),
+                sub_agents=_flag(args, "has_sub_agents"),
+            )
+            rows = [a for a in rows if flt.matches(a)]
             page = rows[offset : offset + limit]
             items = [
                 {k: d[k] for k in ("id", "name", "role", "model", "version")}
@@ -189,6 +219,13 @@ def read_tools(
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             rows = await processes.list_processes(s, actor, **({"q": q} if q else {}))
+            flt = processes.ProcessFilters(
+                trigger=str(args.get("trigger") or ""),
+                human_tasks=_flag(args, "human_tasks"),
+                published=_flag(args, "published"),
+                agent_id=str(args.get("agent_id") or ""),
+            )
+            rows = [p for p in rows if flt.matches(p)]
             page = rows[offset : offset + limit]
             items = []
             for p in page:
@@ -201,6 +238,8 @@ def read_tools(
                             "name",
                             "ready",
                             "step_count",
+                            "trigger_kind",
+                            "human_tasks",
                             "published_version",
                             "has_unpublished_changes",
                         )
@@ -299,15 +338,17 @@ def read_tools(
             ),
             tool(
                 "builder_list_agents",
-                "Lista agentów widocznych dla użytkownika.",
-                page,
+                "Lista agentów widocznych dla użytkownika. Filtry jak na ekranie Agenci: model, wysiłek, skill, "
+                "sub-agenci.",
+                _with_filters(_AGENT_FILTERS),
                 list_agents,
             ),
             tool("builder_get_agent", "Pełna specyfikacja agenta.", _ID, get_agent),
             tool(
                 "builder_list_processes",
-                "Lista procesów (ready = gotowy do uruchomienia).",
-                page,
+                "Lista procesów (ready = gotowy do uruchomienia). Filtry jak na ekranie Procesy: element startowy, "
+                "zadania dla ludzi, opublikowany, agent.",
+                _with_filters(_PROCESS_FILTERS),
                 list_processes,
             ),
             tool(

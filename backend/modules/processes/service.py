@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select
@@ -447,6 +448,46 @@ async def delete(s: AsyncSession, actor: Principal, process_id: str) -> None:
     _audit(s, actor, "process.delete", process)
 
 
+#: rodzaje kroków, na których pracuje człowiek (zadanie agenta liczy się, gdy wymaga akceptacji wyniku)
+HUMAN_STEP_KINDS = frozenset({"manual", "review"})
+
+
+def trigger_kind_of(spec: dict[str, Any]) -> str:
+    """Rodzaj elementu startowego z zapisanego JSON (dawny „schedule” to dziś start ręczny)."""
+    kind = str((spec.get("trigger") or {}).get("kind") or "manual")
+    return "manual" if kind == "schedule" else kind
+
+
+def has_human_tasks(spec: dict[str, Any]) -> bool:
+    """Czy w procesie ktoś dostaje zadanie: krok manualny, podgląd albo akceptacja wyniku agenta."""
+    return any(
+        st.get("kind") in HUMAN_STEP_KINDS or (st.get("kind") == "task" and st.get("approval"))
+        for st in spec.get("steps") or []
+    )
+
+
+@dataclass(frozen=True)
+class ProcessFilters:
+    """Filtry listy procesów, liczone z bieżącej definicji (szkicu), tej samej, którą pokazuje kafelek."""
+
+    trigger: str = ""
+    human_tasks: bool | None = None
+    published: bool | None = None
+    agent_id: str = ""
+
+    def matches(self, process: Process) -> bool:
+        spec = process.spec
+        if self.trigger and trigger_kind_of(spec) != self.trigger:
+            return False
+        if self.human_tasks is not None and has_human_tasks(spec) != self.human_tasks:
+            return False
+        if self.published is not None and (process.published_version is not None) != self.published:
+            return False
+        return not self.agent_id or any(
+            p.get("agent_id") == self.agent_id for p in spec.get("pools") or []
+        )
+
+
 async def list_processes(
     s: AsyncSession, actor: Principal | None = None, **filters: Any
 ) -> list[Process]:
@@ -735,6 +776,8 @@ async def _out(s: AsyncSession, process: Process, *, full: bool) -> dict[str, An
         "step_count": len([st for st in spec.steps if st.kind != "end"]),
         #: rodzaj startu (``process`` = proces pomocniczy, bez ręcznego uruchamiania)
         "trigger_kind": spec.trigger.kind,
+        #: ktoś z ludzi dostaje zadanie (krok manualny, podgląd, akceptacja)
+        "human_tasks": has_human_tasks(process.spec),
         "ready": not found,
         "issue_count": len(found),
         "version": process.version,

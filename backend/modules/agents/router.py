@@ -3,19 +3,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import Issue, ValidationFailed
 from app.deps import db_session
 from modules import mcp_gateway
 from modules.agents import library, service
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import AgentSpec, KnowledgeIn, SkillIn
-from modules.identity import Permission, Principal, Visibility, access
+from modules.identity import Permission, Principal, Visibility, access, folders
 from modules.identity import library as shared
 from modules.identity.deps import current_user, require
 
@@ -33,24 +34,52 @@ async def list_agents(
     tag: str | None = None,
     q: str = "",
     ids: str = "",
-    limit: int | None = Query(default=None, ge=1, le=200),
+    limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),
     offset: int = Query(default=0, ge=0),
+    in_folder: str | None = None,
+    letter: str = "",
+    sort: listing.SortKey = "name",
+    direction: listing.SortDir | None = Query(default=None, alias="dir"),
+    model: str = Query(default="", max_length=100),
+    effort: Literal["", "@default", "low", "medium", "high", "xhigh", "max"] = "",
+    skill: str = Query(default="", max_length=36),
+    sub_agents: bool | None = None,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Agenci widoczni dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
-    ``ids`` (po przecinku), ``limit`` i ``offset`` dają stronę do okna wyboru (``total`` = wszystkie pasujące)."""
-    found = await service.list_agents(s, p, scope=scope, folder_id=folder_id, tag=tag, q=q)
+    Filtry: ``model`` i ``effort`` (``@default`` = brak własnego), ``skill`` (id), ``sub_agents``.
+    ``in_folder`` pokazuje zawartość folderu tak jak lista w UI (``root`` obejmuje agentów z niewidocznych folderów).
+    ``ids`` (po przecinku), ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` dają stronę: ``total`` to wszyscy
+    pasujący, ``letters`` i ``folder_counts`` opisują listę, ``models`` to modele do filtra."""
+    rows = await service.list_agents(s, p, scope=scope, folder_id=folder_id, tag=tag)
     if ids:
         wanted = set(ids.split(",")[:200])
-        found = [a for a in found if a.id in wanted]
-    total = len(found)
-    if limit is not None:
-        found = found[offset : offset + limit]
+        rows = [a for a in rows if a.id in wanted]
+    filters = service.AgentFilters(model=model, effort=effort, skill=skill, sub_agents=sub_agents)
+    found = listing.arrange(
+        rows,
+        known_folders=[f.id for f in await folders.list_for(s, p, "agents")] if in_folder else (),
+        in_folder=in_folder,
+        q=q,
+        match=filters.matches,
+        letter=letter,
+        sort=sort,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
     counts = await service.counts(s)
-    kc = await service.capability_counts(s, found)
+    kc = await service.capability_counts(s, found.items)
     usage = await service.sub_agent_usage(s, p)
-    return {"items": [service.summary(a, counts, kc, usage) for a in found], "total": total}
+    return {
+        "items": [service.summary(a, counts, kc, usage) for a in found.items],
+        "total": found.total,
+        "letters": found.letters,
+        "folder_counts": found.folder_counts,
+        "all_total": found.all_total,
+        "models": service.models_in_use(rows),
+    }
 
 
 @router.get("/agents/mcp-servers/{server_id}/usage")

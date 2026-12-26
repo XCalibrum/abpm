@@ -20,9 +20,9 @@ from modules.agents.library import (
 )
 from modules.agents.models import Agent, AgentVersion, LibraryKnowledge, LibrarySkill
 from modules.agents.prompt import compose
-from modules.agents.service import create as create_agent
-from modules.agents.service import delete as delete_agent
 from modules.agents.service import (
+    DEFAULT_CHOICE,
+    AgentFilters,
     detail,
     effective_knowledge,
     effective_knowledge_info,
@@ -39,6 +39,8 @@ from modules.agents.service import (
     system_prompt,
     writable_knowledge_dirs,
 )
+from modules.agents.service import create as create_agent
+from modules.agents.service import delete as delete_agent
 from modules.agents.service import update as update_agent
 from modules.agents.spec import (
     BUILDER_PERMISSIONS,
@@ -62,9 +64,11 @@ from modules.agents.spec import (
 __all__ = [
     "BUILDER_PERMISSIONS",
     "BUILTIN_TOOLS",
+    "DEFAULT_CHOICE",
     "INDEXED_KINDS",
     "SHELL_PERMISSION",
     "Agent",
+    "AgentFilters",
     "AgentSpec",
     "AgentVersion",
     "BuilderScope",

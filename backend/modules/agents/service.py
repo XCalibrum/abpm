@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select
@@ -396,6 +397,36 @@ async def sub_agent_usage(
         for ref in spec.get("sub_agents") or []:
             out.setdefault(ref["agent_id"], []).append({"id": agent_id, "name": name})
     return out
+
+
+#: wartość filtrów ``model`` i ``effort`` oznaczająca brak własnego ustawienia (domyślny z Ustawień)
+DEFAULT_CHOICE = "@default"
+
+
+@dataclass(frozen=True)
+class AgentFilters:
+    """Filtry listy agentów po polach konfiguracji (efektywnej, więc child liczy się z dziedziczonymi)."""
+
+    model: str = ""
+    effort: str = ""
+    skill: str = ""
+    sub_agents: bool | None = None
+
+    def matches(self, agent: Agent) -> bool:
+        spec = agent.spec
+        if self.model and (spec.get("model") or DEFAULT_CHOICE) != self.model:
+            return False
+        if self.effort and (spec.get("effort") or DEFAULT_CHOICE) != self.effort:
+            return False
+        if self.skill and self.skill not in (spec.get("skills") or []):
+            return False
+        return self.sub_agents is None or bool(spec.get("sub_agents")) == self.sub_agents
+
+
+def models_in_use(found: list[Agent]) -> list[str]:
+    """Modele wybrane w podanych agentach (bez powtórzeń), do listy filtra. Domyślny: ``DEFAULT_CHOICE``."""
+    used = {str(a.spec.get("model") or DEFAULT_CHOICE) for a in found}
+    return sorted(used, key=lambda m: (m != DEFAULT_CHOICE, m.lower()))
 
 
 async def list_agents(

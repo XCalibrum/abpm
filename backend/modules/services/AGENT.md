@@ -45,8 +45,11 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
    pola `broker.key_field`. TLS i SASL jak u słuchaczy A19 (wspólne `kafka_security_options`), poświadczenie A06
    rozwiązywane w pamięci. Adres brokera ustawia człowiek, więc polityka SSRF go nie dotyczy (jak u słuchaczy A19).
 
-10. **Skutki.** `OperationDef.effect_class` mówi, czy zapis da się cofnąć (domyślnie `unknown`). Po wysłaniu operacji zapisu
-   z przebiegu `ServiceGateway` zgłasza `EffectCall` do portu `effects` (A41). Błąd dziennika zostaje w logu.
+10. **Skutki.** `OperationDef.effect_class` mówi, czy zapis da się cofnąć (domyślnie `unknown`). Tuż przed wysłaniem operacji
+   zapisu z przebiegu `ServiceGateway` zgłasza zamiar (`EffectCall`) do portu `effects` (A41), a po odpowiedzi wynik
+   (`EffectResult`). Błąd dziennika zostaje w logu. `hold_minutes` operacji nieodwracalnej odkłada wywołanie z przebiegu do
+   poczekalni (port `waiting`), a wynik ma wtedy pole `held`. Odcisk adresu, poświadczenia i operacji pilnuje, żeby po
+   zmianie w czasie czekania nic nie wyszło.
 
 11. **Ślady odczytu** (`trace.py`, port `TraceStore`, implementacja A44). `OperationDef.fresh_seconds` (0 = wyłączone) włącza je dla
    operacji `read_only`. Agent woła wtedy `ServiceGateway.read`, pozostali (`call`: silnik, ekran, Budowniczy) zawsze pytają usługę.

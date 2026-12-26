@@ -99,6 +99,8 @@ class MailConfig:
     self_reset: bool = False
     #: domeny, do których agent może wysłać e-mail (po przecinku, ``*`` = wszystkie, puste = domena nadawcy)
     agent_domains: str = ""
+    #: poczekalnia (A41): ile minut wiadomość agenta czeka przed wysłaniem (0 = wychodzi od razu)
+    hold_minutes: int = 0
 
     @property
     def agent_domain_list(self) -> list[str]:
@@ -142,6 +144,7 @@ def _config(row: MailSettings | None) -> MailConfig:
         port=int(data.get("port", 587)),
         security=str(data.get("security", "starttls")),
         self_reset=bool(data.get("self_reset", False)),
+        hold_minutes=int(data.get("hold_minutes", 0)),
     )
 
 
@@ -156,6 +159,7 @@ def to_dict(row: MailSettings | None) -> dict[str, Any]:
         "port": cfg.port,
         "security": cfg.security,
         "self_reset": cfg.self_reset,
+        "hold_minutes": cfg.hold_minutes,
         "can_send": cfg.can_send,
         "can_send_links": cfg.can_send_links,
     }
@@ -221,7 +225,7 @@ async def save(s: AsyncSession, changes: dict[str, Any]) -> tuple[MailSettings, 
             config[key] = str(changes[key]).strip()
     if "app_url" in changes:
         config["app_url"] = str(config["app_url"]).rstrip("/")
-    for key in ("port", "security", "self_reset"):
+    for key in ("port", "security", "self_reset", "hold_minutes"):
         if key in changes:
             config[key] = changes[key]
     # sekret poświadczenia wybrano dla konkretnego serwera: po jego zmianie nie wolno go wysłać gdzie indziej
@@ -291,8 +295,19 @@ def _deliver(cfg: MailConfig, address: str, message: EmailMessage, auth: MailAut
         client.close()
 
 
-def _failed(reason: str, exc: Exception) -> DomainError:
-    return DomainError(
+class MailRefused(DomainError):
+    """Serwer odmówił przed przyjęciem treści, więc wiadomość na pewno nie wyszła."""
+
+
+def maybe_sent(exc: BaseException) -> bool:
+    """Czy po tym błędzie wiadomość mogła wyjść. Pozostałe błędy ``mail.*`` powstają przed połączeniem."""
+    if isinstance(exc, MailRefused):
+        return False
+    return not isinstance(exc, DomainError) or exc.code == "mail.send_failed"
+
+
+def _failed(reason: str, exc: Exception, *, refused: bool = False) -> DomainError:
+    return (MailRefused if refused else DomainError)(
         "mail.send_failed",
         f"Nie udało się wysłać wiadomości. {reason}",
         technical=f"{type(exc).__name__}: {exc}"[:300],
@@ -307,21 +322,14 @@ def _addresses(value: str | list[str] | None) -> list[str]:
     return list(dict.fromkeys(normalize_address(a) for a in items))
 
 
-async def send(
+def check_message(
     cfg: MailConfig,
-    policy: OutboundPolicy,
     to: str | list[str],
+    cc: list[str] | None,
+    bcc: list[str] | None,
     subject: str,
-    body: str,
-    auth: MailAuth | None = None,
-    *,
-    cc: list[str] | None = None,
-    bcc: list[str] | None = None,
-    reply_to: str = "",
-    html: bool = False,
-) -> int:
-    """Wysyła wiadomość (tekst albo HTML), zwraca liczbę adresatów. Błędy serwera → ``mail.send_failed`` (502)."""
-    world.forbid("mail.send", "Bliźniak nie wysyła poczty.")
+) -> tuple[list[str], list[str], list[str]]:
+    """Odbiorcy, DW i UDW bez powtórzeń albo błąd, zanim cokolwiek wyjdzie."""
     if not cfg.can_send:
         raise _invalid("Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.")
     _validate(cfg)
@@ -340,6 +348,25 @@ async def send(
         )
     if "\r" in subject or "\n" in subject:
         raise DomainError("mail.bad_subject", "Temat musi być w jednej linii.", status_code=422)
+    return recipients, copies, hidden
+
+
+async def send(
+    cfg: MailConfig,
+    policy: OutboundPolicy,
+    to: str | list[str],
+    subject: str,
+    body: str,
+    auth: MailAuth | None = None,
+    *,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    reply_to: str = "",
+    html: bool = False,
+) -> int:
+    """Wysyła wiadomość (tekst albo HTML), zwraca liczbę adresatów. Błędy serwera → ``mail.send_failed`` (502)."""
+    world.forbid("mail.send", "Bliźniak nie wysyła poczty.")
+    recipients, copies, hidden = check_message(cfg, to, cc, bcc, subject)
     message = EmailMessage()
     message["From"] = formataddr((cfg.from_name, cfg.from_address))
     message["To"] = ", ".join(recipients)
@@ -364,17 +391,20 @@ async def send(
             )
         return len(recipients) + len(copies) + len(hidden)
     except OutboundDenied as exc:
-        raise _failed(exc.message, exc) from exc
+        raise _failed(exc.message, exc, refused=True) from exc
     except smtplib.SMTPAuthenticationError as exc:
-        raise _failed("Serwer odrzucił logowanie do skrzynki. Sprawdź poświadczenie.", exc) from exc
+        raise _failed(
+            "Serwer odrzucił logowanie do skrzynki. Sprawdź poświadczenie.", exc, refused=True
+        ) from exc
     except ssl.SSLCertVerificationError as exc:
-        raise _failed("Certyfikat serwera pocztowego nie jest zaufany.", exc) from exc
+        raise _failed("Certyfikat serwera pocztowego nie jest zaufany.", exc, refused=True) from exc
     except smtplib.SMTPNotSupportedError as exc:
         raise _failed(
             "Serwer nie obsługuje wybranego szyfrowania albo logowania. Sprawdź port i szyfrowanie.",
             exc,
+            refused=True,
         ) from exc
     except (smtplib.SMTPSenderRefused, smtplib.SMTPRecipientsRefused) as exc:
-        raise _failed("Serwer odrzucił adres nadawcy albo odbiorcy.", exc) from exc
+        raise _failed("Serwer odrzucił adres nadawcy albo odbiorcy.", exc, refused=True) from exc
     except (smtplib.SMTPException, OSError, TimeoutError, ValueError) as exc:
         raise _failed("Sprawdź adres serwera, port i szyfrowanie.", exc) from exc

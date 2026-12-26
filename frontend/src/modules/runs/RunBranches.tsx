@@ -5,7 +5,7 @@ import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { formatDuration } from "./RunPlayer";
 import { StatusMark } from "./RunsPage";
-import type { RunBranch } from "./runsApi";
+import { statusKey, type RunBranch } from "./runsApi";
 
 const lasted = (from: string, to: string | null) => (to ? formatDuration(Date.parse(to) - Date.parse(from)) : null);
 
@@ -65,7 +65,7 @@ export function RunBranches({ branches }: { branches: RunBranch[] }) {
                   <StatusMark status={b.status} />
                   <span className="shrink-0 font-medium">{b.branch_name}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-muted">
-                    {b.waiting_lock ? t("run.waiting_lock", { holder: b.waiting_lock }) : b.status === "failed" || b.status === "cancelled" ? b.error : b.status === "succeeded" ? "" : b.current_title}
+                    {b.waiting_lock ? t("run.waiting_lock", { holder: b.waiting_lock }) : b.waiting_effect ? t(statusKey(b)) : b.status === "failed" || b.status === "cancelled" ? b.error : b.status === "succeeded" ? "" : b.current_title}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-muted">{lasted(b.created_at, b.finished_at)}</span>
                 </Link>

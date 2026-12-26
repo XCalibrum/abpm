@@ -69,6 +69,8 @@ class Container:
     autonomy: autonomy.Observer
     #: bliźniak (A43): próby procesów w zamkniętym świecie
     twins: Twins
+    #: poczekalnia skutków (A41): co czeka na wysłanie i da się jeszcze zatrzymać
+    waiting: effects.WaitingRoom
     #: „Dane z XBPM”: indeks wektorowy rekordów obiektów (odświeżanie w tle na węźle prowadzącym)
     vectors: objects.VectorIndex
     #: indeks źródeł wiedzy (A27) i narzędzia agenta
@@ -92,6 +94,7 @@ class Container:
         await self.triggers.shutdown()
         await self.record_triggers.drain()
         await self.autonomy.drain()
+        await self.waiting.shutdown()
         await self.services.close()
         await self.db.dispose()
 
@@ -122,7 +125,10 @@ def build_container(settings: Settings) -> Container:
     oauth_login = OAuthLogin(http)
     credentials = CredentialStore(db.sessionmaker, refresher=oauth_login.refresh)
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
-    gateway.effects = effects.Journal(db.sessionmaker)  # A41: co przebiegi zrobiły na zewnątrz
+    journal = effects.Journal(db.sessionmaker)
+    waiting = effects.WaitingRoom(db.sessionmaker)
+    gateway.effects = journal  # A41: co przebiegi zrobiły na zewnątrz
+    gateway.waiting = waiting  # A41: skutki, które czekają i dają się zatrzymać
     gateway.traces = traces.Traces(db.sessionmaker)  # A44: wspólne odczyty usług
     gateway.watch = immunity.Watch(db.sessionmaker)  # A46: skąd pochodzą argumenty sterujące
     runs = RunManager(db.sessionmaker, settings, gateway)
@@ -177,6 +183,12 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
     mail_auth = CredentialMailAuth(credentials, http)
     engine = Engine(db.sessionmaker, runs, gateway)
+    engine.holds = waiting  # A41: krok procesu czeka na skutek z poczekalni
+    waiting.wake = engine.wake_effect
+    waiting.senders = {
+        "service": effects.ServiceSender(gateway),
+        "mail": mail_tools.MailSender(waiting, http, mail_auth),
+    }
     twins = Twins(db.sessionmaker, engine)  # A43: przebiegi próbne w zamkniętym świecie
     engine.worlds = twins
     objects.overlay.PROVIDER = RecordLayer()  # A43: zmiany rekordów z próby zostają w próbie
@@ -212,6 +224,7 @@ def build_container(settings: Settings) -> Container:
         record_triggers=record_triggers,
         autonomy=observer,
         twins=twins,
+        waiting=waiting,
         vectors=vectors,
         sources=sources,
         knowledge_tools=knowledge_tools,
@@ -233,7 +246,7 @@ def build_container(settings: Settings) -> Container:
             engine_history.builtins(db.sessionmaker),
             engine_links.builtins(db.sessionmaker),
             objects.abpm_data.builtins(db.sessionmaker, vectors),
-            mail_tools.builtins(db.sessionmaker, http, mail_auth),
+            mail_tools.builtins(db.sessionmaker, http, mail_auth, journal, waiting),
             library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
             knowledge_tools.builtins(),
             task_assistant.builtins(db.sessionmaker),

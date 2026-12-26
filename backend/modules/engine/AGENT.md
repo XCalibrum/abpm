@@ -33,6 +33,8 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    wcześniejszego kroku (`rework`, najwyżej `max_rounds`) albo dalej.
 7. **Błąd kroku:** wejście ścieżki błędu (krok poola `error` bez przejść do niego; agent widzi komunikat jako wynik),
    a bez niej — przebieg `failed` z komunikatem. Koniec przez ścieżkę błędu = `succeeded` z adnotacją „Obsłużony błąd”.
+   **Poczekalnia (A41):** krok „Wywołaj usługę” z operacją `hold_minutes` zapisuje numer skutku w `state.pending`
+   (faza `effect`), zanim go odłoży, i czeka jako `waiting_time` bez `wake_at`. Budzi go `wake_effect` (`holds.py`).
 8. `cancel` przerywa uruchomienie agenta i zamyka zadania człowieka.
 9. **Wznawianie:** `resume_run` (API „Wznów”) i `recover` po restarcie serwera ustawiają `state.resume` (sesja i katalog
    ostatniego uruchomienia kroku) i prowadzą przebieg od bieżącego kroku: agent dostaje `--resume` tej samej sesji i

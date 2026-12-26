@@ -324,6 +324,8 @@ class Step(_Strict):
     service_id: str | None = Field(default=None, min_length=1, max_length=36)
     service_operation: str = Field(default="", max_length=64)
     call_params: dict[str, str] = Field(default_factory=dict, max_length=100)
+    #: wyjątek od poczekalni (A41): wywołania z tego kroku, także agenta, wychodzą od razu
+    skip_hold: bool = False
     #: skrypt (bez agenta i tokenów): kod Starlark z funkcją ``main(data)`` i skąd brać wartości ``data`` (nazwa →
     #: źródło jak w ``record_map``). Słownik zwrócony przez ``main`` to dane kroku (``data:<krok>.<pole>``)
     script: str = Field(default="", max_length=20_000)

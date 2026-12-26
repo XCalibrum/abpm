@@ -1255,6 +1255,8 @@ const PL: Record<string, string> = {
   "run.status.cancelled": "Przerwany",
   "run.status.paused": "Zatrzymany",
   "run.status.waiting_lock": "Czeka na blokadę",
+  "run.status.waiting_effect": "Czeka w poczekalni",
+  "run.status.waiting_result": "Rozstrzygnij wynik",
   "run.status.waiting_branches": "Czeka na gałęzie",
   "run.waiting_lock": "Czeka na rekord zablokowany przez przebieg {holder}.",
   "run.rolled_back": "Cofnięto zapisy rekordów: {count}.",

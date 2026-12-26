@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.3.0 — 2026-12-26
+- `GET /v1/effects?state=waiting` (`runs.read`) i `POST /v1/effects/{id}/stop` (`tasks.decide`): poczekalnia skutków w aplikacjach, pod przełącznikiem zadań.
+
 ## 0.2.3 — 2026-12-26
 - Start z wiadomością z poczty oznacza dane jako obce, start bez niej jako zaufane (etykiety pochodzenia, A46).
 - Bliźniak (A43): wysyłka powiadomienia push w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.

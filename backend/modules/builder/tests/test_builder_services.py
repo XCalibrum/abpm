@@ -48,10 +48,10 @@ def rpc(tool, **arguments):
     }
 
 
-async def _headers(container, user_id):
+async def _headers(container, user_id, builtins=TOOLS):
     async with container.db.sessionmaker() as s:
         token = await mcp_gateway.issue(
-            s, tools=[], builtins=TOOLS, run_id="run-b2", agent_id="agent-b2", user_id=user_id
+            s, tools=[], builtins=builtins, run_id="run-b2", agent_id="agent-b2", user_id=user_id
         )
         await s.commit()
     return {"Authorization": f"Bearer {token}"}
@@ -234,6 +234,49 @@ async def test_effect_class_is_set_kept_and_described(client, container):
     schema = schema_for("service_operation")
     assert "irreversible" in schema["schema"]["properties"]["effect_class"]["enum"]
     assert "effect_class" in schema["example"]["uwaga"]
+
+
+async def test_waiting_room_is_set_kept_and_described(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client, h, "builder_create_service", name="Bank", base_url="https://bank.example"
+    )
+    assert not err, text
+    sid = json.loads(text)["id"]
+
+    async def save(tool, **operation):
+        body = {"method": "POST", "path": "/transfers", **operation}
+        return await _call(client, h, tool, service_id=sid, name="transfer", operation=body)
+
+    err, text = await save("builder_add_operation", hold_minutes=5)
+    assert err and "irreversible" in text  # bez klasy „nieodwracalna” poczekalnia nie działa
+    err, text = await save("builder_add_operation", effect_class="irreversible", hold_minutes=5)
+    assert not err and json.loads(text)["hold_minutes"] == 5, text
+    err, text = await save("builder_update_operation", title="Przelew")  # pominięte zostaje
+    assert not err and json.loads(text)["hold_minutes"] == 5, text
+    [op] = (await client.get(f"/api/services/{sid}")).json()["operations"]
+    assert op["hold_minutes"] == 5  # formularz musi widzieć ustawienie, inaczej by je skasował
+    err, text = await save("builder_update_operation", hold_minutes=1441)
+    assert err and "hold_minutes" in text
+    # poczekalnia chroni przed agentem: wydłużyć może, skrócić, wyłączyć ani obejść nie
+    for change in ({"hold_minutes": 4}, {"hold_minutes": 0}, {"effect_class": "reversible"}):
+        err, text = await save("builder_update_operation", **change)
+        assert err and "poczekalni" in text, text
+    deleting = await _headers(
+        container, await _admin(container, client), ("builder_delete_operation",)
+    )
+    err, text = await _call(
+        client, deleting, "builder_delete_operation", service_id=sid, name="transfer"
+    )
+    assert err and "poczekalni" in text, text
+    err, text = await save("builder_update_operation", hold_minutes=9)
+    assert not err and json.loads(text)["hold_minutes"] == 9, text
+    schema = schema_for("service_operation")
+    assert schema["schema"]["properties"]["hold_minutes"]["maximum"] == 1440
+    assert "hold_minutes" in schema["example"]["uwaga"]
+    process = schema_for("process")
+    assert "skip_hold" in json.dumps(process["schema"])
+    assert "skip_hold" in process["example"]["wywolanie_uslugi"]
 
 
 async def test_fresh_seconds_is_set_kept_and_described(client, container):

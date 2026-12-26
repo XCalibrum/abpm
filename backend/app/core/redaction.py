@@ -13,7 +13,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 MASK = "***"
 _SECRET_KEY = re.compile(
-    r"(pass(word)?|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key)",
+    r"(pass(word)?|secret|token|api[_-]?key|authorization|cookie|credential|private[_-]?key"
+    # polskie nazwy pól z procesów użytkowników („sekretarz” i „sekretariat” to nie sekrety)
+    r"|has[łl]o|sekret(?!ar)|klucz[ _-]?(api|prywatny|dost[eę]pu))",
     re.IGNORECASE,
 )
 _BEARER = re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
@@ -21,7 +23,8 @@ _TRUTHY_STRINGS = frozenset({"true", "1", "yes", "y", "on", "t"})
 # ``klucz=wartość`` / ``klucz: wartość`` / ``"klucz": "wartość"`` w dowolnym tekście (także podglądzie
 # ładunku, który nie jest JSON-em); wartość może zaczynać się od schematu ``Bearer``/``Basic``
 _TEXT_SECRET = re.compile(
-    r"(?i)((?:password|passwd|secret|token|api[_-]?key|authorization|bearer)[\w-]{0,32})"
+    r"(?i)((?:password|passwd|secret|token|api[_-]?key|authorization|bearer"
+    r"|has[łl]o|sekret(?!ar)|klucz[ _-]?(?:api|prywatny|dost[eę]pu))[\w-]{0,32})"
     r"([\"']?\s*[=:]\s*)"
     r"((?:(?:bearer|basic)\s+)?(?:\"[^\"]*\"|'[^']*'|[^\s,;&\"'}\])]+))"
 )

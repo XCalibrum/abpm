@@ -64,6 +64,8 @@ async def start_background(app_state: Any) -> None:
     app_state.trace_ticker = asyncio.create_task(traces.purge_loop(c.db.sessionmaker))
     # przewidywania dla zadań, które powstały tuż przed zatrzymaniem węzła (A48)
     app_state.autonomy_ticker = asyncio.create_task(c.autonomy.loop())
+    # poczekalnia skutków: wysyłka po czasie i porządki po awariach
+    app_state.effect_ticker = asyncio.create_task(c.waiting.loop())
 
 
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
@@ -82,6 +84,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "push_ticker",
         "trace_ticker",
         "autonomy_ticker",
+        "effect_ticker",
     ):
         task = getattr(app_state, attr, None)
         if task is not None:

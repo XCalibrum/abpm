@@ -2,6 +2,7 @@
 
 ## 0.51.0 — 2026-12-26
 - Raport „Przewidywalne decyzje” (`/processes/:id/autonomy`, wejście z nagłówka edytora): zgodność przewidywań z decyzjami na bieżąco i wstecz, znacznik „Zawsze człowiek” przy kroku.
+- Przełącznik „Wysyłaj od razu, bez poczekalni” w kroku „Wywołaj usługę” i, w widoku zaawansowanym, w kroku agenta (`skip_hold`).
 
 ## 0.50.0 — 2026-12-26
 - Lista procesów stronicowana na serwerze, filtry: element startowy, zadania dla ludzi, opublikowany, agent. Dodatkowe kolumny tabeli.

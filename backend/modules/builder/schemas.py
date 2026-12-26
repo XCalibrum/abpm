@@ -328,6 +328,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "schematu argumentu. Każdy wymagany argument musi mieć źródło, inaczej uwaga service_params_missing. Odpowiedź czytają "
         "dalsze kroki jak odpowiedź narzędzia agenta: tool:<krok>.<operacja>.<ścieżka> (@status) albo data:<krok>.<ścieżka>. "
         "Status poza 2xx i błąd połączenia kończą krok błędem, więc ścieżka błędu (przejście error) go obsłuży. "
+        "Operacja z hold_minutes czeka w poczekalni i proces czeka razem z nią. Człowiek może ją zatrzymać, co kończy krok "
+        "błędem. skip_hold: true na kroku service_call albo na kroku agenta (task) pomija poczekalnię: wywołania z tego kroku "
+        "wychodzą od razu. Włącza go tylko człowiek w edytorze, zapis z nowym skip_hold: true zostanie odrzucony. "
         'Przykład: {"id": "kredyt", "pool": "system", "kind": "service_call", "title": "Sprawdź limit", "service_id": '
         '"<id usługi>", "service_operation": "credit", "call_params": {"city": "input:miasto", "body.Amount": "field:dane.kwota"}}.',
         "petla": "Pętla to para kroków w poolu systemowym: loop (początek) i loop_end (koniec, loop_of = id początku). "
@@ -483,7 +486,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "uwaga": "effect_class mówi, czy skutek operacji zapisu da się cofnąć: reversible (jest operacja odwrotna, np. "
         "DELETE po utworzeniu), restorable (da się przywrócić poprzednią wartość), compensable (np. wysłany mail albo "
         "faktura, zostaje korekta), irreversible (np. przelew, usunięcie bez kosza), unknown (nie wiadomo, domyślnie). "
-        "Trafia do dziennika skutków przebiegu, niczego nie blokuje. Nie zgaduj: bez pewności zostaw unknown. "
+        "Trafia do dziennika skutków przebiegu. Nie zgaduj: bez pewności zostaw unknown. "
+        "hold_minutes (0 do 1440, tylko effect_class irreversible, domyślnie 0 = wyłączona) to poczekalnia: wywołanie z "
+        "przebiegu czeka tyle minut i człowiek może je zatrzymać, zanim wyjdzie. Krok service_call czeka na wynik, a agent "
+        "dostaje od razu numer zamiast wyniku. Wyjątek na kroku procesu to skip_hold. Możesz poczekalnię włączyć "
+        "i wydłużyć. Skraca ją, wyłącza i omija tylko człowiek w UI. "
         "fresh_seconds (0 do 3600, tylko read_only, domyślnie 0 = wyłączone) to ważność odczytu: to samo pytanie agentów "
         "jednego właściciela dostaje w tym czasie wcześniejszy wynik ze znacznikiem czasu, a zapis w usłudze go kasuje. "
         "Ustawiaj tylko na życzenie człowieka i nie dla kwot, stanów ani uprawnień. "

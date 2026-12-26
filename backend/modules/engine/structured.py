@@ -101,7 +101,8 @@ async def collect_tools(s: AsyncSession, agent_run_id: str) -> list[dict[str, An
                 "tool": str(use.get("name", "")),
                 "request": request.get("body", request),
                 "status": parsed.get("status"),
-                "ok": not error,
+                # skutek odłożony do poczekalni jeszcze nie zaszedł
+                "ok": not error and not parsed.get("held"),
                 "mock": bool(parsed.get("mock")),
                 "mock_example": parsed.get("mock_example"),
                 "response": body if parsed else str(ev.data.get("text", ""))[:2000],

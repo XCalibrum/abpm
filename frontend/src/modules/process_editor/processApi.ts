@@ -104,6 +104,8 @@ export interface Step {
   service_id?: string | null;
   service_operation?: string;
   call_params?: Record<string, string>;
+  /** wywołania z tego kroku pomijają poczekalnię */
+  skip_hold?: boolean;
   script?: string;
   script_inputs?: Record<string, string>;
   /** publikacja wyniku: wartość klucza rekordu (`object_id` + `record_key`), status i teksty do wyszukiwania (źródła jak w `record_map`) */

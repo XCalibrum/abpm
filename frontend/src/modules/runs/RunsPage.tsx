@@ -7,7 +7,8 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { RepairCaseList, useRepairCases } from "./RepairCases";
-import { OPEN, type RunStatus, type RunSummary } from "./runsApi";
+import { WaitingEffects } from "./RunEffects";
+import { OPEN, statusKey, type RunStatus, type RunSummary } from "./runsApi";
 import { formatTime } from "./runsFormat";
 
 export { formatTime };
@@ -39,13 +40,14 @@ const PILL: Record<RunStatus, string> = {
 };
 
 /** Status jako plakietka: ikona i słowo, żeby stan było widać bez czytania całego wiersza. */
-function StatusPill({ status, locked }: { status: RunStatus; locked?: boolean }) {
+function StatusPill({ run }: { run: RunSummary }) {
+  const { status } = run;
   const t = useT();
   const { icon: Icon, spin } = STATUS_ICONS[status];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${PILL[status]}`}>
       <Icon size={13} aria-hidden className={spin ? "motion-safe:animate-spin" : ""} />
-      {t(locked ? "run.status.waiting_lock" : `run.status.${status}`)}
+      {t(statusKey(run))}
     </span>
   );
 }
@@ -257,6 +259,7 @@ export function RunsPage() {
         </div>
       )}
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} title={t("run.delete_title")} message={t("run.delete_selected_confirm", { count: selected.size })} confirmLabel={t("common.delete")} onConfirm={removeSelected} />
+      <WaitingEffects />
       {items && items.length === 0 && <EmptyState icon={CirclePause} text={t(filter === "all" && !search && !processId && period === "all" ? "empty.runs" : "empty.runs_filtered")} />}
       {items && items.length > 0 && (
         <ul aria-label={t("nav.runs")} className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
@@ -275,7 +278,7 @@ export function RunsPage() {
                 />
                 <Link to={`/runs/${r.id}`} className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-3 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto]">
                   <span className="order-2 sm:order-none">
-                    <StatusPill status={r.status} locked={!!r.waiting_lock} />
+                    <StatusPill run={r} />
                   </span>
                   <span className="order-1 col-span-2 min-w-0 sm:order-none sm:col-span-1">
                     <span className="block truncate text-sm font-medium">{r.name}</span>

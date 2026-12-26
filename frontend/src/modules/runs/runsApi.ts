@@ -69,7 +69,12 @@ export interface RunSummary {
   branch_name?: string | null;
   /** kto trzyma rekord, na który przebieg czeka */
   waiting_lock?: string | null;
+  /** krok czeka na skutek w poczekalni */
+  waiting_effect?: boolean;
 }
+
+/** Nazwa stanu: co naprawdę wstrzymuje przebieg. */
+export const statusKey = (r: Pick<RunSummary, "status" | "waiting_lock" | "waiting_effect">): string => `run.status.${r.waiting_lock ? "waiting_lock" : r.waiting_effect && r.status === "waiting_time" ? "waiting_effect" : r.waiting_effect && r.status === "waiting_human" ? "waiting_result" : r.status}`;
 
 export interface RunBranch extends RunSummary {
   fork_step: string;
@@ -107,8 +112,14 @@ export interface RunEffect {
   operation: string;
   title: string;
   effect_class: EffectClass;
-  /** `uncertain`: próba nieudana albo bez odpowiedzi, zapis mógł dojść do skutku */
-  outcome: "done" | "uncertain";
+  /** `uncertain`: próba nieudana albo bez odpowiedzi, zapis mógł dojść do skutku. `waiting`: jeszcze da się zatrzymać */
+  outcome: "waiting" | "sending" | "done" | "uncertain" | "stopped" | "unsent";
+  /** wiadomość agenta albo operacja usługi */
+  kind: "service" | "mail";
+  /** kiedy skutek wyjdzie z poczekalni */
+  send_at: string | null;
+  /** wynik musi rozstrzygnąć człowiek */
+  undecided: boolean;
   status: number | null;
   error: string | null;
   /** JSON argumentów po redakcji sekretów, długi jest ucięty */
@@ -122,6 +133,9 @@ export interface RunEffectsPage {
   items: RunEffect[];
   total: number;
   uncertain: number;
+  waiting: number;
+  /** czy osoba może zatrzymać i rozstrzygnąć skutki tego przebiegu */
+  can_decide: boolean;
 }
 
 /** Obca wartość w argumencie sterującym narzędzia (`GET /process-runs/:id/taint`). */

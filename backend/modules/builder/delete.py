@@ -23,6 +23,7 @@ from modules import (
 from modules.builder import session
 from modules.builder.dependents import ensure_unused
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
+from modules.builder.hold_guard import ensure_operation
 
 DELETE_TOOLS = (
     "builder_delete_service",
@@ -110,7 +111,10 @@ def delete_tools(
         svc_id, name = _str(args, "service_id"), _str(args, "name")
 
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
-            identity.access.ensure_edit(actor, await services.get(s, svc_id), "usługa")
+            svc = await services.get(s, svc_id)
+            identity.access.ensure_edit(actor, svc, "usługa")
+            if (current := services.operations_of(svc).get(name)) is not None:
+                ensure_operation(current, None)
             await services.delete_operation(s, svc_id, actor, name)
 
         return await remove(

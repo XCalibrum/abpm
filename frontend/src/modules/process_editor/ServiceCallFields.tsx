@@ -6,6 +6,7 @@ import type { Operation, ServiceItem } from "@/modules/services/servicesApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { Step } from "./processApi";
+import { SkipHoldSwitch } from "./SkipHoldSwitch";
 import { SourceButton } from "./SourcePicker";
 
 /** Ustawienia kroku „Wywołaj usługę”: usługa, operacja i skąd brać każdy argument. */
@@ -13,15 +14,17 @@ export interface ServiceDraft {
   service_id: string;
   operation: string;
   params: Record<string, string>;
+  skipHold: boolean;
 }
 
-export const serviceDraftOf = (s: Step): ServiceDraft => ({ service_id: s.service_id ?? "", operation: s.service_operation ?? "", params: s.call_params ?? {} });
+export const serviceDraftOf = (s: Step): ServiceDraft => ({ service_id: s.service_id ?? "", operation: s.service_operation ?? "", params: s.call_params ?? {}, skipHold: !!s.skip_hold });
 
 export const applyServiceDraft = (step: Step, d: ServiceDraft): Step => ({
   ...step,
   service_id: d.service_id || null,
   service_operation: d.operation,
   call_params: Object.fromEntries(Object.entries(d.params).filter(([, v]) => v.trim())),
+  skip_hold: d.skipHold,
 });
 
 const SERVICE_SOURCE: PickerSource<{ id: string; name: string; folder_id?: string | null }> = { path: "/services", folderScope: "services", toItem: (s) => ({ id: s.id, label: s.name, folder_id: s.folder_id }) };
@@ -107,6 +110,7 @@ export function ServiceCallFields({ draft, setDraft }: { draft: ServiceDraft; se
               {op ? `${opLabel(op)} · ${op.method} ${op.path}`.trim() : t("svc.call.operation_pick")}
             </Button>
             <FieldPickerDialog open={picking} onOpenChange={setPicking} fields={operations.map((o) => ({ key: o.name, label: opLabel(o) }))} recentKey={`svc.call.${service.id}`} title={t("svc.call.operation_pick")} onPick={(name) => set({ operation: name, params: name === draft.operation ? draft.params : {} })} />
+            {op && (!!op.hold_minutes || draft.skipHold) && <SkipHoldSwitch checked={draft.skipHold} onChange={(skipHold) => set({ skipHold })} />}
             {operations.length === 0 && <p className="text-sm text-muted">{t("svc.call.no_operations")}</p>}
           </div>
         )}

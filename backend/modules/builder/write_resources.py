@@ -12,6 +12,7 @@ from app.core.errors import DomainError
 from modules import agents, identity, mcp_gateway, processes
 from modules import sources as sources_module
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+from modules.builder.hold_guard import ensure_process
 from modules.builder.process_edit import EDIT_TOOL, apply_changes
 
 SKILL_ONLY_TOOLS = ("builder_create_skill", "builder_update_skill")
@@ -295,6 +296,7 @@ def write_resource_tools(
 
     async def create_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         spec = parse(processes.ProcessSpec, args.get("spec"), "proces")
+        ensure_process(spec, None)
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             return await _process_out(s, await processes.create_process(s, actor, spec))
@@ -306,7 +308,8 @@ def write_resource_tools(
         spec = parse(processes.ProcessSpec, args.get("spec"), "proces")
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
-            await processes.get_for(s, actor, process_id, edit=True)
+            current = await processes.get_for(s, actor, process_id, edit=True)
+            ensure_process(spec, processes.ProcessSpec.model_validate(current.spec))
             return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
@@ -317,8 +320,9 @@ def write_resource_tools(
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await processes.get_for(s, actor, process_id, edit=True)
-            base = processes.ProcessSpec.model_validate(current.spec).model_dump()
-            spec = parse(processes.ProcessSpec, apply_changes(base, args), "proces")
+            before = processes.ProcessSpec.model_validate(current.spec)
+            spec = parse(processes.ProcessSpec, apply_changes(before.model_dump(), args), "proces")
+            ensure_process(spec, before)
             return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)

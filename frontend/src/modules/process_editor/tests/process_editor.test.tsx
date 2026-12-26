@@ -824,6 +824,27 @@ describe("Krok „Wywołaj usługę”", () => {
   });
 });
 
+describe("Wyjątek od poczekalni", () => {
+  it("krok wywołania operacji z poczekalnią zapisuje skip_hold", async () => {
+    const spec: ProcessSpec = {
+      ...SPEC,
+      pools: [...SPEC.pools, { id: "system", name: "", agent_id: null, system: true } as ProcessSpec["pools"][number]],
+      steps: [...SPEC.steps, { id: "call", pool: "system", kind: "service_call", title: "Przelew", instructions: "", max_rounds: 3, service_id: "svc1", service_operation: "pay", call_params: {} }],
+    };
+    const pay = { name: "pay", title: "Przelew", method: "POST", path: "/pay", params: [], body_schema: null, body_required: false, enabled: true, effect_class: "irreversible", hold_minutes: 5 };
+    const calls = api({
+      "GET /processes/w1": () => ({ json: { ...PROCESS, spec } }),
+      "GET /services/svc1": () => ({ json: { id: "svc1", name: "Bank", operations: [pay] } }),
+      "GET /services": () => ({ json: { items: [{ id: "svc1", name: "Bank" }] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/call" });
+    await user.click(await screen.findByRole("switch", { name: "Wysyłaj od razu, bez poczekalni" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "call")).toMatchObject({ skip_hold: true }));
+  });
+});
+
 describe("Wybór źródła ze schematu procesu", () => {
   const FIELDS = [
     { key: "nip", label: "NIP", type: "text", unique: true, filterable: true, required: false },

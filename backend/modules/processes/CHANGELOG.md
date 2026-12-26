@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.38.0 — 2026-12-26
+- Pole kroku `skip_hold`: wywołania z tego kroku, także agenta, pomijają poczekalnię (A41).
+
 ## Niewydane
 - Rodzaj kroku `script` (`script`, `script_inputs`) i jego walidacja.
 - Wersja szkicu `revision` w odpowiedziach i `PUT /api/processes/{id}?base=`: zapis z nieaktualnej wersji kończy się `409 processes.stale`. Bez `base` działa jak dawniej.

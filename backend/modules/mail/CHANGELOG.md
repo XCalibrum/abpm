@@ -1,5 +1,8 @@
 # CHANGELOG A28 mail
 
+## 0.4.0 — 2026-12-26
+- `hold_minutes` w konfiguracji poczty (poczekalnia wiadomości agentów, domyślnie 0), `check_message` i `maybe_sent`.
+
 ## 0.3.1 — 2026-12-26
 - Bliźniak (A43): `send` w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
 

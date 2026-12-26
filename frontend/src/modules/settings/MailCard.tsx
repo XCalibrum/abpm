@@ -19,6 +19,8 @@ interface MailSettings {
   app_url: string;
   ca_cert: string;
   agent_domains: string;
+  /** poczekalnia wiadomości agentów w minutach, 0 = wyłączona */
+  hold_minutes: number;
   self_reset: boolean;
   /** poświadczenie, którym skrzynka się loguje (bez sekretu) */
   credential: Pick<Credential, "id" | "name" | "kind"> | null;
@@ -105,6 +107,7 @@ export function MailCard() {
       </Card>
       <Card title={t("mail.agents")} info={t("mail.agents.hint")} collapseKey="mail-agents">
         {field("agent_domains", t("mail.agent_domains"), mail.from_address.split("@")[1] || "firma.pl")}
+        <TextField type="number" label={t("effects.hold.mail")} value={mail.hold_minutes ? String(mail.hold_minutes) : ""} placeholder={t("effects.hold.off")} onCommit={(v) => void save({ hold_minutes: Number.parseInt(v, 10) || 0 })} />
       </Card>
       <Card title={t("mail.links")} collapseKey="mail-links">
         {field("app_url", t("mail.app_url"), window.location.origin)}

@@ -7,6 +7,8 @@ pobieranie definicji z adresu z kontrolą SSRF). Kreator UI: import lub ręczna 
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 from datetime import datetime
@@ -30,7 +32,17 @@ from modules.identity import library as shared
 from modules.services import brokers, client, trace
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.control import ToolWatch
-from modules.services.effect import EffectCall, EffectJournal, maybe_sent
+from modules.services.effect import (
+    EffectCall,
+    EffectHold,
+    EffectJournal,
+    EffectResult,
+    Release,
+    held_result,
+    maybe_sent,
+    note_begin,
+    note_finish,
+)
 from modules.services.errors import ServiceCallError
 from modules.services.importer import MAX_IMPORT_BYTES, import_definition
 from modules.services.models import Service
@@ -376,6 +388,24 @@ def _arg_value(args: dict[str, Any], path: str) -> Any:
     return cur
 
 
+def _message_problem(op: OperationDef, args: dict[str, Any]) -> str | None:
+    """Dlaczego wiadomości nie da się wysłać do brokera (argumenty operacji publikacji)."""
+    if unknown := sorted(set(args) - {BODY_ARG, KEY_ARG}):
+        return f"Nieznany argument: {unknown[0]}."
+    if args.get(BODY_ARG) is None:
+        return "Podaj treść wiadomości (body)."
+    return check_message(op.body_schema or {"type": "object"}, args[BODY_ARG])
+
+
+def _sending_scope(base_url: str, cred_id: str | None, op: OperationDef, broker: Any) -> str:
+    """Odcisk tego, dokąd i czym wychodzi operacja. Zmiana w czasie czekania zatrzymuje wysyłkę."""
+    sent = op.model_dump(
+        by_alias=True, include={"protocol", "method", "path", "params", "soap", "broker"}
+    )
+    text = json.dumps([base_url, cred_id, sent, broker], sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def pick_mock(op: OperationDef, args: dict[str, Any], chosen: str | None) -> MockExample | None:
     """Odpowiedź MOCK: wybrana w ustawieniach usługi, potem pierwszy przykład z pasującą regułą, potem pierwszy przykład."""
     if not op.mock_examples:
@@ -482,6 +512,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "read_only": op.read_only,
                 "effect_class": op.effect_class,
                 "fresh_seconds": op.fresh_seconds,
+                "hold_minutes": op.hold_minutes,
                 "enabled": op.enabled,
                 "input_schema": op.input_schema(),
             }
@@ -709,6 +740,7 @@ async def add_operation(
             "Popraw identyfikator operacji.",
             [Issue("services.operation_name", "Użyj małych liter, cyfr i podkreśleń.", "name")],
         )
+    _check_hold(operation)
     svc = await get(s, svc_id)
     if name in svc.operations:
         raise Conflict("services.operation_exists", "Operacja o tym identyfikatorze już istnieje.")
@@ -721,6 +753,7 @@ async def add_operation(
 async def update_operation(
     s: AsyncSession, svc_id: str, actor: Principal, name: str, operation: OperationDef
 ) -> Service:
+    _check_hold(operation)
     svc = await get(s, svc_id)
     if name not in svc.operations:
         raise NotFound("operacja usługi", name)
@@ -728,6 +761,21 @@ async def update_operation(
     svc.operations = {**svc.operations, name: operation.model_dump(by_alias=True)}
     _audit(s, actor, "service.operation_update", svc, operation=name)
     return svc
+
+
+def _check_hold(operation: OperationDef) -> None:
+    if operation.hold_minutes and not operation.holds():
+        raise ValidationFailed(
+            "Popraw poczekalnię operacji.",
+            [
+                Issue(
+                    "services.hold_class",
+                    "Poczekalnia (hold_minutes) działa tylko dla operacji zapisu ze skutkiem nieodwracalnym "
+                    "(effect_class irreversible).",
+                    "hold_minutes",
+                )
+            ],
+        )
 
 
 def _check_protocol(svc: Service, operation: OperationDef) -> None:
@@ -824,6 +872,8 @@ class ServiceGateway:
         self.brokers = brokers.BrokerPublisher(policy=http.policy)
         #: dziennik skutków (A41), wpinany w ``app/wiring.py``
         self.effects: EffectJournal | None = None
+        #: poczekalnia skutków (A41), wpinana w ``app/wiring.py``
+        self.waiting: EffectHold | None = None
         #: ślady odczytów (A44), wpinane w ``app/wiring.py``
         self.traces: trace.TraceStore | None = None
         #: obserwator pochodzenia argumentów (A46), wpinany w ``app/wiring.py``
@@ -847,49 +897,74 @@ class ServiceGateway:
         """Zamyka połączenia z brokerami (przy wyłączaniu serwera)."""
         await self.brokers.close()
 
-    async def _note_effect(
-        self,
+    @staticmethod
+    def _effect_call(
         svc_id: str,
         name: str,
         op_name: str,
         op: OperationDef,
         args: dict[str, Any],
-        *,
         run_id: str | None,
         step_run_id: str | None,
-        started_at: datetime,
-        ok: bool,
-        status: int | None,
-        raised: BaseException | None,
-    ) -> None:
-        """Zgłasza skutek wysłanego wywołania do dziennika. Odczyt i próba spoza przebiegu nie są skutkami przebiegu.
-        Błąd dziennika zostaje w logu, bo wywołanie już się odbyło."""
-        if self.effects is None or run_id is None or op.read_only:
-            return
+    ) -> EffectCall | None:
+        """Skutek wywołania. Odczyt i próba spoza przebiegu nie są skutkami przebiegu."""
+        if run_id is None or op.read_only:
+            return None
+        return EffectCall(
+            run_id=run_id,
+            step_run_id=step_run_id,
+            service_id=svc_id,
+            service_name=name,
+            operation=op_name,
+            title=op.title,
+            effect_class=op.effect_class,
+            args=args,
+            started_at=utcnow(),
+        )
+
+    @staticmethod
+    def _effect_result(
+        sent_at: datetime, ok: bool, status: int | None, raised: BaseException | None
+    ) -> EffectResult | None:
         if not ok and raised is not None and not maybe_sent(raised):
-            return
+            return None
+        return EffectResult(
+            outcome="done" if ok else "uncertain",
+            status=status,
+            error=raised.message if not ok and isinstance(raised, DomainError) else None,
+            duration_ms=int((utcnow() - sent_at).total_seconds() * 1000),
+        )
+
+    async def _hold(
+        self, call: EffectCall, base_url: str, op: OperationDef, scope: str, hold_id: str | None
+    ) -> dict[str, Any] | None:
+        """Odkłada operację do poczekalni po sprawdzeniu argumentów. Gdy się nie da, nic nie wychodzi."""
+        if op.protocol in BROKER_OP_PROTOCOLS:
+            if problem := _message_problem(op, call.args):
+                raise DomainError("service.bad_args", f"Wiadomość: {problem}", status_code=422)
+        else:
+            client.build_request(base_url, op, call.args)
         try:
-            await self.effects.record(
-                EffectCall(
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    service_id=svc_id,
-                    service_name=name,
-                    operation=op_name,
-                    title=op.title,
-                    effect_class=op.effect_class,
-                    args=args,
-                    outcome="done" if ok else "uncertain",
-                    status=status,
-                    error=raised.message if not ok and isinstance(raised, DomainError) else None,
-                    started_at=started_at,
-                    duration_ms=int((utcnow() - started_at).total_seconds() * 1000),
-                )
+            if self.waiting is None:
+                raise RuntimeError("Poczekalnia nie jest wpięta")
+            held = await self.waiting.hold(
+                call, minutes=op.hold_minutes, scope=scope, effect_id=hold_id
             )
-        except Exception:
-            log.warning(
-                "Nie zapisano skutku operacji %s przebiegu %s", op_name, run_id, exc_info=True
-            )
+        except DomainError:
+            raise
+        except Exception as exc:
+            log.exception("Nie odłożono operacji %s przebiegu %s", call.operation, call.run_id)
+            raise DomainError(
+                "service.hold_failed",
+                "Nie udało się odłożyć operacji do poczekalni, więc nic nie zostało wysłane.",
+                status_code=503,
+            ) from exc
+        return held_result(held) if held is not None else None
+
+    async def _claim(self, release: Release | None) -> None:
+        if release is not None:
+            assert self.waiting is not None
+            await self.waiting.claim(release.id)
 
     async def _broker_config(
         self,
@@ -952,19 +1027,13 @@ class ServiceGateway:
         actor_id: str | None,
         run_id: str | None,
         step_run_id: str | None,
+        release: Release | None = None,
     ) -> dict[str, Any]:
         """Publikacja wiadomości (argument ``body``) w temacie albo exchange operacji. Klucz z ``key`` albo z pola
         ``broker.key_field`` wiadomości. Każda wysyłka (także nieudana i MOCK) zostaje w audycie ``service.call``."""
         assert op.broker is not None
-        unknown = sorted(set(args) - {BODY_ARG, KEY_ARG})
         message = args.get(BODY_ARG)
-        problem = (
-            f"Nieznany argument: {unknown[0]}."
-            if unknown
-            else "Podaj treść wiadomości (body)."
-            if message is None
-            else check_message(op.body_schema or {"type": "object"}, message)
-        )
+        problem = _message_problem(op, args)
         raw_key = args.get(KEY_ARG)
         if raw_key in (None, "") and op.broker.key_field:
             raw_key = (
@@ -984,6 +1053,12 @@ class ServiceGateway:
         error: str | None = None
         sent_at: datetime | None = None
         raised: BaseException | None = None
+        effect = (
+            None
+            if release
+            else self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+        )
+        effect_id: str | None = None
         try:
             if problem:
                 raise DomainError("service.bad_args", f"Wiadomość: {problem}", status_code=422)
@@ -997,6 +1072,8 @@ class ServiceGateway:
                     "mock_example": None,
                 }
             cfg = await self._broker_config(fmt, address, broker, cred_id, run_id)
+            await self._claim(release)
+            effect_id = await note_begin(self.effects, effect)
             started = time.monotonic()
             sent_at = utcnow()
             placed = await self.brokers.publish(fmt, cfg, destination, message, key, headers)
@@ -1015,18 +1092,11 @@ class ServiceGateway:
             raise
         finally:
             if sent_at is not None:
-                await self._note_effect(
-                    svc_id,
-                    name,
-                    op_name,
-                    op,
-                    args,
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    started_at=sent_at,
-                    ok=placed is not None,
-                    status=None,
-                    raised=raised,
+                await note_finish(
+                    self.effects,
+                    effect_id,
+                    effect,
+                    self._effect_result(sent_at, placed is not None, None, raised),
                 )
             async with self.sessionmaker() as s:
                 audit.record(
@@ -1134,9 +1204,14 @@ class ServiceGateway:
         actor_id: str | None,
         run_id: str | None = None,
         step_run_id: str | None = None,
+        hold_id: str | None = None,
+        release: Release | None = None,
     ) -> dict[str, Any]:
         """Wywołuje operację. ``run_id`` to przebieg agenta albo procesu, ``step_run_id`` rekord kroku procesu
-        (gdy woła silnik). Każde wywołanie trafia do audytu, a zapis z przebiegu także do dziennika skutków."""
+        (gdy woła silnik). Każde wywołanie trafia do audytu, a zapis z przebiegu także do dziennika skutków.
+
+        Operacja z poczekalnią (``OperationDef.holds``) wywołana z przebiegu nic nie wysyła i zwraca wynik z polem
+        ``held``. ``hold_id`` to numer nadany przez wołającego. Wysyła ją potem poczekalnia, podając ``release``."""
         async with self.sessionmaker() as s:
             svc = await get(s, svc_id)
             raw = svc.operations.get(op_name)
@@ -1159,6 +1234,19 @@ class ServiceGateway:
             f"Usługa „{name}”, operacja „{op.title or op_name}”: nieznane w bliźniaku.",
             code=world.UNKNOWN,
         )
+        scope = _sending_scope(base_url, cred_id, op, cfg.get("broker"))
+        if release is not None:
+            if mock or scope != release.scope:
+                raise Conflict(
+                    "service.changed",
+                    f"Usługa „{name}” albo operacja „{op.title or op_name}” zmieniła się w czasie czekania.",
+                )
+        elif run_id and op.holds() and not mock:
+            waiting = self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+            assert waiting is not None
+            held = await self._hold(waiting, base_url, op, scope, hold_id)
+            if held is not None:
+                return held
         if op.protocol in BROKER_OP_PROTOCOLS:
             return await self._publish(
                 svc_id,
@@ -1175,6 +1263,7 @@ class ServiceGateway:
                 actor_id=actor_id,
                 run_id=run_id,
                 step_run_id=step_run_id,
+                release=release,
             )
         outcome: audit.Outcome = "success"
         status: int | None = None
@@ -1182,6 +1271,12 @@ class ServiceGateway:
         accepted = False
         raised: BaseException | None = None
         write_id: str | None = None
+        effect = (
+            None  # wpis już jest i prowadzi go poczekalnia
+            if release
+            else self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+        )
+        effect_id: str | None = None
         try:
             mock_name: str | None = None
             if mock:
@@ -1216,7 +1311,9 @@ class ServiceGateway:
                     )
             else:
                 cred = await self.credentials.resolve(cred_id, run_id=run_id) if cred_id else None
+                await self._claim(release)
                 write_id = await trace.begin_write(self.traces, svc_id, op, operations, timeout)
+                effect_id = await note_begin(self.effects, effect)
                 sent_at = utcnow()
                 result = await client.call(
                     base_url=base_url,
@@ -1257,18 +1354,11 @@ class ServiceGateway:
                 await trace.end_write(
                     self.traces, svc_id, op, write_id, status=status, raised=raised
                 )
-                await self._note_effect(
-                    svc_id,
-                    name,
-                    op_name,
-                    op,
-                    args,
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    started_at=sent_at,
-                    ok=accepted,
-                    status=status,
-                    raised=raised,
+                await note_finish(
+                    self.effects,
+                    effect_id,
+                    effect,
+                    self._effect_result(sent_at, accepted, status, raised),
                 )
             async with self.sessionmaker() as s:
                 audit.record(

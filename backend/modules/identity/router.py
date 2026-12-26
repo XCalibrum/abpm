@@ -334,6 +334,8 @@ class MailIn(BaseModel):
     agent_domains: str | None = Field(default=None, max_length=1000)
     ca_cert: str | None = Field(default=None, max_length=20000)
     self_reset: bool | None = None
+    #: poczekalnia wiadomości agentów w minutach (0 = wychodzą od razu)
+    hold_minutes: int | None = Field(default=None, ge=0, le=1440)
 
 
 class MailTestIn(BaseModel):

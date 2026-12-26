@@ -16,7 +16,7 @@ import binascii
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
@@ -361,6 +361,33 @@ async def get_run(
 ) -> dict[str, Any]:
     run = await api.get_run(s, caller.principal, run_id)
     return await api.run_detail(s, run, await web_base(request, s))
+
+
+@v1.get("/effects")
+async def waiting_effects(
+    request: Request,
+    state: Literal["waiting"] = "waiting",
+    limit: int = 50,
+    offset: int = 0,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Skutki w poczekalni, które osoba może zatrzymać, z godziną wysłania (``send_at``)."""
+    web = await web_base(request, s)
+    return await api.waiting_effects(s, caller.principal, caller.client, web, limit, offset)
+
+
+@v1.post("/effects/{effect_id}/stop")
+async def stop_effect(
+    effect_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("tasks.decide")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """Zatrzymuje skutek z poczekalni. 409, gdy zdążył wyjść, 404 dla cudzego."""
+    web = await web_base(request, s)
+    return await api.stop_effect(s, c.waiting, caller.principal, caller.client, effect_id, web)
 
 
 def _sse(event: str, data: dict[str, Any]) -> bytes:

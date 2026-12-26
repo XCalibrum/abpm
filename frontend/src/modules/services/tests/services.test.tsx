@@ -431,6 +431,31 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ read_only: false, effect_class: "irreversible" }));
   });
 
+  it("poczekalnia: tylko dla nieodwracalnej, wczytana, zmieniona i zerowana po zmianie klasy", async () => {
+    const user = userEvent.setup();
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: false, effect_class: "irreversible", hold_minutes: 5 })) };
+    const calls = api({ "GET /services/s1": () => ({ json: service }), "PUT /services/s1/operations/credit": () => ({ json: service }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    const field = await screen.findByRole("spinbutton", { name: "Czas czekania w minutach" });
+    expect(field).toHaveValue(5);
+    await user.clear(field);
+    await user.type(field, "15");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ effect_class: "irreversible", hold_minutes: 15 }));
+  });
+
+  it("poczekalnia znika razem z klasą nieodwracalną", async () => {
+    const user = userEvent.setup();
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: false, effect_class: "irreversible", hold_minutes: 5 })) };
+    const calls = api({ "GET /services/s1": () => ({ json: service }), "PUT /services/s1/operations/credit": () => ({ json: service }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    await screen.findByRole("spinbutton", { name: "Czas czekania w minutach" });
+    await user.click(within(screen.getByRole("radiogroup", { name: "Czy skutek da się cofnąć" })).getByRole("radio", { name: /^Odwracalny/ }));
+    expect(screen.queryByRole("spinbutton", { name: "Czas czekania w minutach" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ effect_class: "reversible", hold_minutes: 0 }));
+  });
+
   it("operacja tylko odczytu nie pyta o skutek", async () => {
     const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: true })) };
     api({ "GET /services/s1": () => ({ json: service }) });

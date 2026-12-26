@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.15.2 — 2026-12-26
+- `hold_minutes` w `PUT /api/auth/mail`.
+
 ## 0.15.1 — 2026-12-26
 - Bliźniak (A43): połączenie LDAP w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
 

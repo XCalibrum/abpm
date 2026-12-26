@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""API obecności: puls i wyjście."""
+"""API obecności: podgląd, puls i wyjście."""
 
 from __future__ import annotations
 
@@ -18,6 +18,17 @@ router = APIRouter(prefix="/presence", tags=["presence"])
 
 _Kind = PathParam(max_length=24)
 _Id = PathParam(max_length=36)
+
+
+@router.get("/{kind}/{element_id}")
+async def watching(
+    kind: str = _Kind,
+    element_id: str = _Id,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Kto pracuje nad elementem, bez zgłaszania siebie (samo otwarcie zadania to jeszcze nie praca)."""
+    return {"others": await service.look(s, p, kind, element_id)}
 
 
 @router.put("/{kind}/{element_id}")

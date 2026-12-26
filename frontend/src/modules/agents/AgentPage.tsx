@@ -6,6 +6,7 @@ import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, In
 import type { McpServerItem } from "@/modules/services/McpPage";
 import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { SubAgentPicker } from "./SubAgentPicker";
+import { PresenceMark } from "@/modules/presence";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -752,6 +753,7 @@ export function AgentPage() {
       crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(agent.parent_id ? [{ label: shownParent, to: `/agents/${agent.parent_id}` }] : [])]}
       actions={
         <>
+          <PresenceMark kind="agent" id={agent.id} />
           <ExportLink kind="agent" id={agent.id} name={agent.name} runtime={s.runtime} />
           <Button variant="ghost" aria-label={t("agent.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />

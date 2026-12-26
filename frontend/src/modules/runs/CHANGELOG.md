@@ -3,6 +3,7 @@
 ## 0.32.0 — 2026-12-26
 - Karta „Obce wartości, które sterują narzędziem” w przebiegu i raport `/runs/foreign` (przycisk „Obce dane” na liście przebiegów).
 - Własne widoki w menu przy filtrach (Przebiegi i Wyniki), wybór kolumn w tabeli wyników.
+- „Biorę to” przy zadaniu (oddanie, przejęcie po potwierdzeniu, kto i od kiedy, także w kolejce), lista odświeża się zdarzeniami. Zadanie zamknięte przez kogoś innego zostaje na ekranie z wpisanym tekstem.
 
 ## 0.31.0 — 2026-12-25
 - Zadania: karta „Jedna decyzja dla wielu spraw” i podgląd grupy (`/tasks/together/:groupKey`) z częścią wspólną, różnicami, zaznaczaniem i jedną decyzją (A39 `attention`).

@@ -26,6 +26,7 @@ import {
   type FormField,
   type Values,
 } from "@/modules/forms";
+import { PresenceMark } from "@/modules/presence";
 import { api } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
@@ -39,7 +40,9 @@ import {
   type TriggerKind,
 } from "./processApi";
 import { TRIGGER_ICONS } from "./triggerIcons";
+import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
+import { useTouched } from "./useTouched";
 
 /** Podwidok procesu z formularzem zapisującym całą definicję; po zapisie wraca do kanwy. */
 export function ProcessForm({
@@ -56,7 +59,8 @@ export function ProcessForm({
   const t = useT();
   const navigate = useNavigate();
   const { processId = "" } = useParams();
-  const { process, error, saveErrors, save } = useProcess(processId);
+  const touched = useTouched();
+  const { process, error, saveErrors, save, conflict, stale, epoch, load, overwrite } = useProcess(processId, { dirty: touched.dirty });
   const [busy, setBusy] = useState(false);
   const shownName = useLocalized(process ? `process:${process.id}:name` : null, process?.name ?? "");
   if (!process) return error ? <Alert>{error}</Alert> : null;
@@ -68,9 +72,16 @@ export function ProcessForm({
       return;
     }
     setBusy(true);
-    const saved = await save(change(process.spec));
+    const saved = await save(change);
     setBusy(false);
     if (saved) navigate(base, { replace: true });
+  };
+  const reload = () => {
+    touched.reset();
+    void load();
+  };
+  const force = async () => {
+    if (await overwrite()) navigate(base, { replace: true });
   };
   return (
     <FormPage
@@ -84,8 +95,12 @@ export function ProcessForm({
       busy={busy}
       errors={saveErrors}
       audit={showAudit ? process : undefined}
+      extraActions={<PresenceMark kind="process" id={process.id} />}
     >
-      {children(process)}
+      <SyncNotice conflict={conflict} stale={stale} onLoad={reload} onOverwrite={() => void force()} />
+      <div key={epoch} className="space-y-4" {...touched.props}>
+        {children(process)}
+      </div>
     </FormPage>
   );
 }

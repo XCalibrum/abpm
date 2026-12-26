@@ -105,7 +105,11 @@ export interface LiveState {
 }
 
 /** Zdarzenie dla subskrybentów różnicowych: migawka (po połączeniu) albo zdarzenie `run.*`. */
-export type LiveMessage = { type: "snapshot"; snapshot: LiveSnapshot } | { type: "event"; event: LiveEvent };
+export type LiveMessage =
+  | { type: "snapshot"; snapshot: LiveSnapshot }
+  | { type: "event"; event: LiveEvent }
+  /** ktoś zmienił element (tylko rodzaj i identyfikator, treść pobiera się z API) */
+  | { type: "element"; element: string; id: string };
 
 export const EMPTY_STATE: LiveState = {
   status: "connecting",
@@ -143,6 +147,7 @@ export function reduce(state: LiveState, msg: LiveMessage): LiveState {
     for (const r of s.runs) runs[r.run_id] = r;
     return { ...state, status: "live", runs, slots: s.slots, queued: s.queued, lastHour: s.last_hour, loaded: true, error: null, attempt: 0 };
   }
+  if (msg.type === "element") return state;
   const e = msg.event;
   const runs = { ...state.runs };
   const old = runs[e.run_id];
@@ -589,6 +594,8 @@ export class LiveClient {
             bye = true;
           } else if (item.kind === "replaced") {
             replaced = true;
+          } else if (item.kind === "element.changed") {
+            this.deliver({ type: "element", element: String(item.element), id: String(item.id) });
           } else if (typeof item.kind === "string" && item.kind.startsWith("run.")) {
             this.deliver({ type: "event", event: item as unknown as LiveEvent });
           }
@@ -687,4 +694,29 @@ export function useLiveReload(match: (e: LiveEvent) => boolean, reload: () => vo
     };
   }, [client]);
   return live;
+}
+
+/**
+ * Element (np. proces albo zadanie) zmienił się u kogoś innego: woła `reload` (po 300 ms, zmiany się zlewają).
+ * `id` `null` = każdy element tego rodzaju. Po ponownym połączeniu też odświeża, bo zmiany mogły przepaść.
+ */
+export function useElementLive(element: string, id: string | null, reload: () => void, client: LiveClient = liveClient): void {
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = client.subscribe((msg) => {
+      const hit = msg.type === "snapshot" || (msg.type === "element" && msg.element === element && (id === null || msg.id === id));
+      if (!hit) return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        reloadRef.current();
+      }, 300);
+    });
+    return () => {
+      off();
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [client, element, id]);
 }

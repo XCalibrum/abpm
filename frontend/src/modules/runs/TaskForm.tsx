@@ -9,6 +9,7 @@ import { useAccess } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { ClaimBar } from "./ClaimBar";
 import { changedOnly, initialEdits, ObjectFormTask, type ObjectEdits, type ObjectFormPayload } from "./ObjectFormTask";
 import { useKept, type Kept } from "./keep";
 import { isRepair, RepairTask } from "./RepairTask";
@@ -20,8 +21,13 @@ import type { CompleteBody, HumanTask } from "./runsApi";
  * albo zadanie manualne (formularz). Po sukcesie woła `onDone` — widok odświeża się i pokazuje dalszy ciąg.
  */
 export function TaskForm({ task, onDone, kept }: { task: HumanTask; onDone: () => void; kept?: Kept }) {
-  if (task.can_decide === false) return <WatchOnly task={task} />;
-  return isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />;
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <div className="space-y-3" onInputCapture={() => setTyped(task.id)}>
+      <ClaimBar taskId={task.id} typing={typed === task.id} />
+      {task.can_decide === false ? <WatchOnly task={task} /> : isRepair(task) ? <RepairTask task={task} onDone={onDone} kept={kept} /> : <PlainTaskForm task={task} onDone={onDone} kept={kept} />}
+    </div>
+  );
 }
 
 /** Zadanie z osobami wskazanymi w kroku oglądane przez kogoś spoza nich: treść bez formularza decyzji. */

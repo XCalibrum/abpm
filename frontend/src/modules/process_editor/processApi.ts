@@ -244,6 +244,8 @@ export interface ProcessSummary extends AuditInfo {
   published_version: number | null;
   has_unpublished_changes: boolean;
   updated_at: string;
+  /** skrót szkicu, do wykrycia zapisu z nieaktualnej wersji */
+  revision?: string;
   /** rodzaj startu (`process` = proces pomocniczy, uruchamia go tylko inny proces) */
   trigger_kind?: TriggerKind;
   /** ktoś z ludzi dostaje zadanie (krok manualny, podgląd, akceptacja) */

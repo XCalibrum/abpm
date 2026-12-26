@@ -119,6 +119,7 @@ export function TasksQueue({
                   className={`flex w-full flex-wrap items-baseline gap-x-3 px-3 py-2 text-left text-sm hover:bg-raised ${task.id === current.id ? "bg-accent/10 font-medium" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                  {task.claim && !task.claim.mine && <span className="text-xs text-muted">{t("claim.other", { name: task.claim.name, time: formatTime(task.claim.since) })}</span>}
                   <span className="text-xs text-muted">{nameOf(task.process_name ?? "")}</span>
                   <span className="text-xs text-muted">{formatTime(task.created_at)}</span>
                 </button>

@@ -231,6 +231,8 @@ export interface HumanTask {
   process_name?: string;
   /** false: zadanie rozstrzygają osoby wskazane w kroku, ta osoba tylko je widzi */
   can_decide?: boolean;
+  /** kto przyjął zadanie (lista zadań), `null` gdy wolne */
+  claim?: TaskClaim | null;
 }
 
 export interface RunDetail extends RunSummary {
@@ -254,3 +256,18 @@ export interface CompleteBody {
 
 /** Ile milisekund odświeżać widok trwającego przebiegu. */
 export const POLL_MS = 2500;
+
+export interface TaskClaim {
+  user_id: string;
+  name: string;
+  since: string;
+  mine: boolean;
+}
+
+/** `GET /api/tasks/{id}/claim`: przyjęcie zadania i czy w ogóle ma sens (`shared` = więcej niż jedna osoba). */
+export interface ClaimView {
+  status: "open" | "done" | "cancelled";
+  claim: TaskClaim | null;
+  shared: boolean;
+  can_decide: boolean;
+}

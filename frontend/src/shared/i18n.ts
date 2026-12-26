@@ -28,6 +28,7 @@ import { EFFECTS_EN, EFFECTS_PL } from "./i18n.effects";
 import { TRACES_EN, TRACES_PL } from "./i18n.traces";
 import { IMMUNITY_EN, IMMUNITY_PL } from "./i18n.immunity";
 import { LANGS_EN, LANGS_PL } from "./i18n.langs";
+import { COOPERATION_EN, COOPERATION_PL } from "./i18n.cooperation";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -3110,6 +3111,8 @@ Object.assign(PL, TRACES_PL);
 Object.assign(EN, TRACES_EN);
 Object.assign(PL, IMMUNITY_PL);
 Object.assign(EN, IMMUNITY_EN);
+Object.assign(PL, COOPERATION_PL);
+Object.assign(EN, COOPERATION_EN);
 Object.assign(PL, LANGS_PL);
 Object.assign(EN, LANGS_EN);
 Object.assign(PL, CHARTS_PL);

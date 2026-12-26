@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileText, Sparkles, Trash2 } from "lucide-react";
 import { Alert, Button, Card, ChoiceField, ConfirmDialog, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
@@ -7,6 +7,7 @@ import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
 import type { AgentSummary } from "@/modules/agents/agentsApi";
+import { PresenceMark } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
@@ -15,7 +16,9 @@ import { NO_ASSIGNEES, removeStep, setAssistant, updateStep, type Assignees, typ
 import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
+import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
+import { useTouched } from "./useTouched";
 
 /** Dokłada sekcje drugiego formularza, bez pól, które krok już ma (ten sam klucz i rodzaj). */
 function appendSections(form: Form, extra: Form): Form {
@@ -34,7 +37,7 @@ function appendSections(form: Form, extra: Form): Form {
   return { ...form, sections: [...form.sections, ...sections] };
 }
 
-function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; step: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[] }) {
+function Builder({ process, step, save, saveErrors, notice, touch }: { process: ProcessDetail; step: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
   const sourcePicker = useFormSourcePicker();
   const t = useT();
   const navigate = useNavigate();
@@ -93,7 +96,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
   };
 
   const remove = async () => {
-    if (await save(removeStep(process.spec, step.id))) navigate(back, { replace: true });
+    if (await save((fresh) => removeStep(fresh, step.id))) navigate(back, { replace: true });
     setDeleting(false);
   };
 
@@ -111,11 +114,14 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       ...(manual || step.kind === "review" ? { assignees: assignees.user_ids.length || assignees.group_ids.length || assignees.sources?.length ? assignees : NO_ASSIGNEES } : {}),
     };
     const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
-    // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
-    const spec = step.kind === "review" && !canReject ? { ...process.spec, edges: process.spec.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : process.spec;
-    const updated = updateStep(spec, next);
     const moved = manual && assistant !== (pool && !pool.system ? (pool.agent_id ?? "") : "");
-    const saved = await save(moved ? setAssistant(updated, step.id, assistant || null) : updated);
+    const saved = await save((fresh) => {
+      if (!fresh.steps.some((s) => s.id === step.id)) return null;
+      // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
+      const spec = step.kind === "review" && !canReject ? { ...fresh, edges: fresh.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : fresh;
+      const updated = updateStep(spec, next);
+      return moved ? setAssistant(updated, step.id, assistant || null) : updated;
+    });
     setBusy(false);
     if (saved) navigate(back, { replace: true });
   };
@@ -130,6 +136,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       ]}
       actions={
         <>
+          <PresenceMark kind="process" id={process.id} />
           {step.kind === "review" && (
             <Button busy={suggesting} onClick={() => void suggest()}>
               <Sparkles size={14} aria-hidden />
@@ -155,6 +162,8 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       }
     >
       {saveErrors.length > 0 && <Alert>{saveErrors.join(" ")}</Alert>}
+      {notice}
+      <div className="space-y-4" {...touch}>
       {suggestError && <Alert>{suggestError}</Alert>}
       <Card>
         <StepKindHeader kind={step.kind} title={title} setTitle={setTitle} />
@@ -200,6 +209,7 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
       )}
       {step.kind === "publish" && <PublishFields spec={process.spec} step={step} draft={publishDraft} setDraft={setPublishDraft} />}
       {!(manual && ack) && <FormBuilder translateScope={`process:${process.id}:step:${step.id}`} form={form} onChange={setForm} object={step.kind === "manual" ? { settings: (field, patch) => <ObjectElementSettings spec={process.spec} field={field} onChange={patch} />, preview: (field) => <ObjectElementPreview field={field} /> } : undefined} review={{ processId: process.id, sourcePicker, steps: process.spec.steps.filter((s) => s.id !== step.id && s.kind !== "end").map((s) => ({ id: s.id, title: s.title, ...(s.kind === "manual" || s.kind === "review" ? { fields: (s.form?.sections ?? []).flatMap((sec) => sec.fields).filter(isInput).map((x) => ({ key: x.key, label: x.label })) } : {}) })) }} />}
+      </div>
       <TemplatePicker open={library} onOpenChange={setLibrary} onPick={(item) => void insert(item.id)} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.step.delete_title")} message={t("process.step.delete_confirm", { name: step.title })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>
@@ -210,13 +220,33 @@ function Builder({ process, step, save, saveErrors }: { process: ProcessDetail; 
 export function StepFormBuilderPage() {
   const t = useT();
   const { processId = "", stepId = "" } = useParams();
-  const { process, error, saveErrors, save } = useProcess(processId);
+  const touched = useTouched();
+  const navigate = useNavigate();
+  const { process, error, saveErrors, save, conflict, stale, epoch, load, overwrite } = useProcess(processId, { dirty: touched.dirty });
   if (!process) return error ? <Alert>{error}</Alert> : null;
   const step = process.spec.steps.find((s) => s.id === stepId);
   if (!step || (step.kind !== "manual" && step.kind !== "review" && step.kind !== "publish")) return <Alert>{t("errors.not_found")}</Alert>;
   return (
     <SourceScopeProvider value={{ process, stepId: step.id, crumbs: [process.name, step.title] }}>
-      <Builder key={step.id} process={process} step={step} save={save} saveErrors={saveErrors} />
+      <Builder
+        key={`${step.id}:${epoch}`}
+        process={process}
+        step={step}
+        save={save}
+        saveErrors={saveErrors}
+        touch={touched.props}
+        notice={
+          <SyncNotice
+            conflict={conflict}
+            stale={stale}
+            onLoad={() => {
+              touched.reset();
+              void load();
+            }}
+            onOverwrite={() => void overwrite().then((saved) => saved && navigate(`/processes/${process.id}`, { replace: true }))}
+          />
+        }
+      />
     </SourceScopeProvider>
   );
 }

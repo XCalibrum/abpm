@@ -1,0 +1,10 @@
+{
+  "id": "F45",
+  "name": "presence",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": ["PresenceMark, usePresence (puls i lista innych edytujących)"],
+  "requires": ["A45 (API /api/presence)"],
+  "tests": "vitest run src/modules/presence"
+}

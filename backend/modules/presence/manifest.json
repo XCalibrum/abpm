@@ -7,7 +7,7 @@
   "provides": [
     "`heartbeat`, `others`, `leave`, `allowed`, rejestr `ACCESS` (rodzaj, kto widzi i edytuje), encja `ElementPresence`",
     "`watch(model, kind)`, `touch`, `changes_since`, encja `ElementChange` (źródło zdarzeń `element.changed`)",
-    "API: PUT i DELETE /api/presence/{kind}/{id}"
+    "API: GET, PUT i DELETE /api/presence/{kind}/{id}"
   ],
   "requires": ["A03", "core (db, errors)"],
   "api_requires": ["A03 (deps: current_user)"],

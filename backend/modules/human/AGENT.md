@@ -19,7 +19,9 @@ Zatrzymanie procesu na pytanie agenta, akceptację wyniku albo zadanie manualne 
 3. `manual` — formularz `Step.form`; odpowiedź walidowana przez A20 (typy, wymagane, opcje); nieznane klucze odpadają.
 4. `create` jest idempotentne (krok + rodzaj + status `open`); `complete` zapisuje i audytuje, nie wznawia procesu —
    router po `commit` woła nasłuchiwaczy (`Container.task_listeners`), silnik A15 wznawia przebieg.
-5. Zamknięte zadanie nie przyjmuje drugiej odpowiedzi (409).
+5. Zamknięte zadanie nie przyjmuje drugiej odpowiedzi (409), także przy dwóch równoczesnych (warunkowy `UPDATE`).
+6. Przyjęcie (`claims`): „Biorę to” nie jest wymagane, ale zadanie przyjęte przez kogoś innego odrzuca odpowiedź
+   (`human.claimed`). Wygasa po 30 min bez pulsu, przejęcie tylko ze wskazaniem, od kogo.
 
 ## (d) Granice
 - Nie zna procesu ani agentów (A14/A15) — `run_id`/`step_id` to tylko znaczniki. Przydział: krok (`Step.assignees`) wskazuje osoby

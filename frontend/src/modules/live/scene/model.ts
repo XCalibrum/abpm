@@ -258,7 +258,7 @@ export class SeaModel {
 
   apply(msg: LiveMessage): void {
     if (msg.type === "snapshot") this.applySnapshot(msg.snapshot.runs);
-    else this.applyEvent(msg.event);
+    else if (msg.type === "event") this.applyEvent(msg.event);
   }
 
   private accepts(conversationId: string | null | undefined): boolean {

@@ -108,6 +108,14 @@ async def others(
     return [{"user_id": u, "name": n, "since": at.isoformat()} for u, n, at in rows.all()]
 
 
+async def look(
+    s: AsyncSession, actor: Principal, kind: str, element_id: str
+) -> list[dict[str, Any]]:
+    if not await allowed(s, actor, kind, element_id):
+        raise NotFound("element", element_id)
+    return await others(s, actor, kind, element_id)
+
+
 async def heartbeat(
     s: AsyncSession, actor: Principal, kind: str, element_id: str
 ) -> list[dict[str, Any]]:

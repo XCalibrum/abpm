@@ -17,6 +17,7 @@
     "design_system",
     "forms (FormBuilder, typy)",
     "shell (AdvancedOnly)",
+    "presence (PresenceMark)",
     "agents (AgentAvatar, typy)",
     "A14 (API /api/processes)",
     "A10 (GET /api/agents)"

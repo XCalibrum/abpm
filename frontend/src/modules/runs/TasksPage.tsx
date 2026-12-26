@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ClipboardCheck, Route } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, EmptyState, FilterBar, Page } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { useElementLive } from "@/shared/live";
 import { TasksTabs } from "./ResultsPages";
 import type { Kept } from "./keep";
 import { repairMeta } from "./RepairTask";
@@ -79,6 +80,11 @@ export function TasksPage() {
     const timer = setInterval(() => void load(), followRun ? FOLLOW_POLL_MS : 5000);
     return () => clearInterval(timer);
   }, [load, followRun]);
+  // ktoś przyjął, zamknął albo dodał zadanie: lista odświeża się od razu, bez czekania na kolejne pytanie
+  useElementLive("task", null, () => void load());
+  /** zadania, w których coś wpisano: zamknięte przez kogoś innego zostają na ekranie */
+  const typed = useRef(new Set<string>());
+  const held = useRef<HumanTask | null>(null);
 
   const select = useCallback(
     (id: string) =>
@@ -117,12 +123,38 @@ export function TasksPage() {
   const [lastAt, setLastAt] = useState(0);
   const at = filtered.findIndex((i) => i.id === selected);
   if (at >= 0 && at !== lastAt) setLastAt(at);
-  const current = filtered[at >= 0 ? at : Math.min(lastAt, filtered.length - 1)];
+  const gone = !!selected && !!items && held.current?.id === selected && typed.current.has(selected) && !items.some((i) => i.id === selected);
+  const current = gone ? held.current! : filtered[at >= 0 ? at : Math.min(lastAt, filtered.length - 1)];
+  held.current = current ?? null;
   // wybrane zadanie trafia do adresu, żeby nowe w kolejce nie podmieniło formularza pod ręką
   useEffect(() => {
     if (current && current.id !== selected) select(current.id);
   }, [current, selected, select]);
 
+  const next = () => {
+    typed.current.delete(current!.id);
+    held.current = null;
+    setParams(
+      (p) => {
+        p.delete("task");
+        return p;
+      },
+      { replace: true },
+    );
+  };
+  const goneNotice = gone && (
+    <Alert>
+      <span className="flex flex-wrap items-center gap-2">
+        <span>{t("claim.gone")}</span>
+        <Button onClick={next}>{t("claim.next")}</Button>
+      </span>
+    </Alert>
+  );
+  const answered = () => {
+    typed.current.delete(current!.id);
+    void load();
+  };
+  const mark = () => void typed.current.add(current!.id);
   const sameRun = current ? (items ?? []).filter((i) => i.run_id === current.run_id && i.id !== current.id) : [];
   const filter = (change: () => void) => {
     change();
@@ -141,7 +173,10 @@ export function TasksPage() {
           <div key={current.id} className="animate-fade-in motion-reduce:animate-none">
             <Card title={current.title} actions={<TaskLink task={current} />}>
               <p className="text-xs text-muted">{[current.process_name, formatTime(current.created_at)].filter(Boolean).join(" · ")}</p>
-              <TaskForm task={current} onDone={() => void load()} kept={kept} />
+              {goneNotice}
+              <div onInputCapture={mark}>
+                <TaskForm task={current} onDone={answered} kept={kept} />
+              </div>
             </Card>
           </div>
         )}
@@ -154,8 +189,8 @@ export function TasksPage() {
       {(groups.length > 0 || !(items && items.length > 1 && current)) && <TasksTabs current="open" unread={unread} />}
       {error && <Alert>{error}</Alert>}
       <TaskGroupsCard groups={groups} />
-      {items && items.length === 0 && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
-      {items && items.length > 1 && current && (
+      {items && items.length === 0 && !current && <EmptyState icon={ClipboardCheck} text={t("empty.tasks")} />}
+      {items && items.length > 1 && current && !gone && (
         <TasksQueue lead={groups.length > 0 ? undefined : <TasksTabs current="open" unread={unread} />} query={query} onQuery={(v) => filter(() => setQuery(v))} order={order} onOrder={(v) => { localStorage.setItem(ORDER_KEY, v); savedLocally(); filter(() => setOrder(v)); }} items={filtered} current={current} onSelect={select} processes={countByProcess(items)} process={process} onProcess={(p) => filter(() => setProcess(p))} />
       )}
       {items && items.length > 1 && !current && (
@@ -193,14 +228,17 @@ export function TasksPage() {
               </button>
             )}
           </div>
-          <TaskForm
-            task={current}
-            onDone={() => {
-              void load();
-              loadGroups();
-            }}
-            kept={kept}
-          />
+          {goneNotice}
+          <div onInputCapture={mark}>
+            <TaskForm
+              task={current}
+              onDone={() => {
+                answered();
+                loadGroups();
+              }}
+              kept={kept}
+            />
+          </div>
         </Card>
       )}
     </Page>

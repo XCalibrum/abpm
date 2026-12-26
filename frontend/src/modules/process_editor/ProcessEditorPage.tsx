@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
 import { useChannelKinds } from "@/modules/settings/api";
+import { PresenceMark } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
 import type { ProcessDetail, ProcessSpec } from "./processApi";
 import { changedSteps, ProcessAssistant } from "./ProcessAssistant";
+import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
 
 /** Edytor procesu `/processes/:processId`: kanwa z bloczkiem startowym, poolami i krokami; każda zmiana zapisuje się od razu. */
@@ -17,7 +19,7 @@ export function ProcessEditorPage() {
   const t = useT();
   const { processId = "" } = useParams();
   const navigate = useNavigate();
-  const { process, error, saveErrors, save, replace, settle, refresh } = useProcess(processId);
+  const { process, error, saveErrors, save, replace, settle, refresh, conflict, stale, load, overwrite } = useProcess(processId);
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function ProcessEditorPage() {
       crumbs={[{ label: t("nav.processes"), to: "/processes" }]}
       actions={
         <div className="flex flex-wrap items-center justify-end gap-2 aria-disabled:opacity-50" aria-disabled={working || undefined} {...(working ? { inert: "" } : {})}>
+          <PresenceMark kind="process" id={process.id} />
           <LinkButton to={`${base}/properties`} variant="ghost" aria-label={t("process.edit")} title={t("process.edit")}>
             <Pencil size={14} aria-hidden />
           </LinkButton>
@@ -111,6 +114,7 @@ export function ProcessEditorPage() {
       </p>
       {actionError && <Alert>{actionError}</Alert>}
       {saveErrors.length > 0 && <Alert>{saveErrors.join(" ")}</Alert>}
+      <SyncNotice conflict={conflict} stale={stale} onLoad={() => { setBefore(null); void load(); }} onOverwrite={() => void overwrite()} />
       {process.pools.length === 0 ? (
         <EmptyState
           icon={Workflow}

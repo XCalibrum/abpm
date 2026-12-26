@@ -109,3 +109,12 @@ async def test_live_stream_sends_change_only_to_people_with_access(container: Co
     finally:
         hub.unsubscribe(mine)
         hub.unsubscribe(other)
+
+
+async def test_looking_does_not_announce(container: Container) -> None:
+    await users(container, "anna", "jan")
+    pid = await make_process(container, "anna", public=True)
+    anna, boss = person("anna"), person("jan", admin=True)
+    async with container.db.sessionmaker() as s:
+        assert await presence.look(s, boss, "process", pid) == []
+    assert await beat(container, anna, pid) == []

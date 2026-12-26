@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AgentSummary } from "@/modules/agents/AgentSummary";
 import { Alert, Button, ConfirmDialog, FormPage, InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
@@ -18,7 +18,10 @@ import { SourceButton, SourceScopeProvider } from "./SourcePicker";
 import { opLabel } from "./sourceExpr";
 import { SubprocessFields, type SubprocessDraft } from "./SubprocessFields";
 import { ToolScopeField } from "./ToolScopeField";
+import { PresenceMark } from "@/modules/presence";
+import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
+import { useTouched } from "./useTouched";
 
 const WAIT_PRESETS = [5, 15, 60, 1440];
 
@@ -186,7 +189,7 @@ export function StepKindHeader({ kind, title, setTitle }: { kind: Step["kind"]; 
  * w definicji agenta — jej podsumowanie obok); bramka: warunki gałęzi; oczekiwanie: czas. Rodzaj, pool, przejścia
  * (strzałki z kotwic) i start widać i zmienia się na kanwie.
  */
-function StepForm({ process, existing, save, saveErrors }: { process: ProcessDetail; existing: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[] }) {
+function StepForm({ process, existing, save, saveErrors, notice, touch }: { process: ProcessDetail; existing: Step; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
   const t = useT();
   const navigate = useNavigate();
   const spec = process.spec;
@@ -240,14 +243,17 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
     // bramka ma jeden rodzaj warunków: drugi znika przy zapisie
     const conditions = branches.map((b) => (byData ? "" : b.condition));
     const rules = branches.map((b) => (byData && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
-    const next = updateStep(spec, step, conditions, rules);
-    const saved = await save(home ? tidySystemPool(next) : next);
+    const saved = await save((fresh) => {
+      if (!fresh.steps.some((s) => s.id === step.id)) return null;
+      const next = updateStep(fresh, step, conditions, rules);
+      return home ? tidySystemPool(next) : next;
+    });
     setBusy(false);
     if (saved) navigate(base, { replace: true });
   };
 
   const remove = async () => {
-    if (await save(removeStep(spec, existing.id))) navigate(base, { replace: true });
+    if (await save((fresh) => removeStep(fresh, existing.id))) navigate(base, { replace: true });
     setDeleting(false);
   };
 
@@ -263,12 +269,17 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
       busy={busy}
       errors={saveErrors}
       extraActions={
+        <>
+        <PresenceMark kind="process" id={process.id} />
         <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
           <Trash2 size={14} aria-hidden />
         </Button>
+        </>
       }
       aside={agentId && kind === "task" ? <AgentSummary agentId={agentId} /> : undefined}
     >
+      {notice}
+      <div className="space-y-4" {...touch}>
       <StepKindHeader kind={kind} title={title} setTitle={setTitle} />
       {kind === "task" && <RichTextField label={t("process.instructions.task")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.task_placeholder")} minRows={3} />}
       {kind === "task" && agentId && <ToolScopeField agentId={agentId} scope={scope} setScope={setScope} fallback={scopeFallback} setFallback={setScopeFallback} />}
@@ -306,6 +317,7 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
           <InputField className="max-w-xs" type="number" label={t("process.step.max_rounds")} value={maxRounds} onChange={setMaxRounds} />
         </AdvancedOnly>
       )}
+      </div>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("process.step.delete_title")} message={t("process.step.delete_confirm", { name: existing.title })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </FormPage>
   );
@@ -315,7 +327,9 @@ function StepForm({ process, existing, save, saveErrors }: { process: ProcessDet
 export function StepFormPage() {
   const t = useT();
   const { processId = "", stepId = "" } = useParams();
-  const { process, error, saveErrors, save } = useProcess(processId);
+  const touched = useTouched();
+  const navigate = useNavigate();
+  const { process, error, saveErrors, save, conflict, stale, epoch, load, overwrite } = useProcess(processId, { dirty: touched.dirty });
   if (!process) return error ? <Alert>{error}</Alert> : null;
   const step = process.spec.steps.find((s) => s.id === stepId);
   if (!step) return <Alert>{t("errors.not_found")}</Alert>;
@@ -323,7 +337,25 @@ export function StepFormPage() {
   if (step.kind === "manual" || step.kind === "review" || step.kind === "publish") return <Navigate to={`/processes/${process.id}/steps/${step.id}/form`} replace />;
   return (
     <SourceScopeProvider value={{ process, stepId: step.id, crumbs: [process.name, step.title] }}>
-      <StepForm key={step.id} process={process} existing={step} save={save} saveErrors={saveErrors} />
+      <StepForm
+        key={`${step.id}:${epoch}`}
+        process={process}
+        existing={step}
+        save={save}
+        saveErrors={saveErrors}
+        touch={touched.props}
+        notice={
+          <SyncNotice
+            conflict={conflict}
+            stale={stale}
+            onLoad={() => {
+              touched.reset();
+              void load();
+            }}
+            onOverwrite={() => void overwrite().then((saved) => saved && navigate(`/processes/${process.id}`, { replace: true }))}
+          />
+        }
+      />
     </SourceScopeProvider>
   );
 }

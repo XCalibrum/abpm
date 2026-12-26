@@ -1458,6 +1458,8 @@ export const EN: Record<string, string> = {
   "list.view.delete": "Delete view",
   "list.view.name": "View name",
   "filters.title": "Filters",
+  "filters.kind": "Type",
+  "filters.kind.all": "All types",
   "sort.label": "Sorting",
   "sort.name": "Name",
   "sort.updated": "Recently changed",

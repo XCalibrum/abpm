@@ -1484,6 +1484,8 @@ const PL: Record<string, string> = {
   "list.view.delete": "Usuń widok",
   "list.view.name": "Nazwa widoku",
   "filters.title": "Filtry",
+  "filters.kind": "Rodzaj",
+  "filters.kind.all": "Wszystkie rodzaje",
   "sort.label": "Sortowanie",
   "sort.name": "Nazwa",
   "sort.updated": "Ostatnio zmienione",

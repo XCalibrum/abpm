@@ -30,13 +30,15 @@ interface ListState {
   /** kierunek; w widokach zapisanych przed jego dodaniem brak, wtedy domyślny dla klucza */
   dir?: SortDir;
   letter: string;
+  /** wybrany rodzaj ("" = wszystkie); w widokach zapisanych przed jego dodaniem brak */
+  kind?: string;
 }
 type SortKey = "name" | "updated" | "created";
 const SORT_KEYS: readonly SortKey[] = ["name", "created", "updated"];
 type SortDir = "asc" | "desc";
 /** nazwy od A, daty od najnowszych */
 const defaultDir = (key: SortKey): SortDir => (key === "name" ? "asc" : "desc");
-const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", dir: "asc", letter: "" };
+const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", dir: "asc", letter: "", kind: "" };
 
 export interface ListToggle<T> {
   id: string;
@@ -76,6 +78,14 @@ export interface FolderViewProps<T> {
   refreshMs?: number;
   /** przełączalne filtry w panelu „Filtry” (np. „tylko wymagające autoryzacji”); filtrują kafelki zasobów, nie foldery */
   toggles?: ListToggle<T>[];
+  /** filtr po rodzaju w panelu „Filtry”: wybór rodzaju pokazuje pasujące zasoby ze wszystkich folderów */
+  kinds?: ListKinds<T>;
+}
+
+export interface ListKinds<T> {
+  of: (item: T) => string;
+  /** kolejność i nazwy rodzajów; na liście są tylko te, które występują wśród zasobów */
+  options: { value: string; label: string }[];
 }
 
 const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${id}` : base);
@@ -85,7 +95,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +106,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [{ key: sort, dir }, setSorting] = useListSort<SortKey>(base, SORT_KEYS, { key: "name", dir: "asc" });
   const [letter, setLetter] = useState("");
   const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
+  const [kind, setKind] = useState("");
   const [viewId, setViewId] = useState("");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<ListState>(base);
@@ -141,9 +152,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     return folder && known.has(folder) ? folder : null;
   };
   const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
-  const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && toggleOn.every((t) => t.match(i)));
+  const kindsShown = kinds?.options.filter((o) => o.value === kind || (items ?? []).some((i) => kinds.of(i) === o.value)) ?? [];
+  const kindLabel = kinds?.options.find((o) => o.value === kind)?.label;
+  // szukanie i wybrany rodzaj przeszukują wszystkie foldery
+  const flat = searching || kind !== "";
+  const inScope = (items ?? []).filter((i) => (flat ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && (!kind || kinds?.of(i) === kind) && toggleOn.every((t) => t.match(i)));
   const dateOf = (field: "updated_at" | "created_at") => (i: T) => (i as Record<string, string | undefined>)[field] ?? "";
-  const subfoldersAll = searching ? [] : subfolders;
+  const subfoldersAll = flat ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
   const letters = letterCounts([...inScope.map(nameOf), ...subfoldersAll.map((f) => f.name)]);
   const matching = inScope.filter((i) => matchesLetter(nameOf(i), letter));
@@ -159,9 +174,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const pages = pageCount(entries.length, size);
   const here_page = Math.min(page, pages);
   const pageEntries = pageSlice(entries, here_page, size);
-  const state: ListState = { query, scope, sort, dir, letter };
+  const state: ListState = { query, scope, sort, dir, letter, kind };
   const activeView = saved.views.find((v) => v.id === viewId);
-  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter;
+  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter && (a.kind ?? "") === (b.kind ?? "");
   const dirty = activeView ? !same(activeView.state, state) : !same(DEFAULT_STATE, state);
   const apply = (view: SavedView<ListState> | null) => {
     const s = view?.state ?? DEFAULT_STATE;
@@ -169,6 +184,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     setScope(s.scope);
     setSorting({ key: s.sort, dir: s.dir ?? defaultDir(s.sort) });
     setLetter(s.letter);
+    setKind(s.kind ?? "");
     setViewId(view?.id ?? "");
     setPage(1);
   };
@@ -259,7 +275,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>
-          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
+          <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(kindLabel ? [kindLabel] : []), ...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
+            {kindsShown.length > 0 ? <Segmented label={t("filters.kind")} value={kind} onChange={changed(setKind)} options={[{ value: "", label: t("filters.kind.all") }, ...kindsShown]} /> : undefined}
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
             <Segmented label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
             {(toggles ?? []).map((t) => (
@@ -283,7 +300,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
       {items && !nothing && (
         <TileGrid label={here?.name ?? title} sort={headerSort}>
-          {!searching && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+          {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
             if ("item" in entry) {
               const i = entry.item;

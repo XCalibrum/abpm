@@ -327,6 +327,7 @@ export function KnowledgePage() {
       emptyIcon={BookOpen}
       emptyText={t("empty.knowledge")}
       searchLabel={t("knowledge.search")}
+      kinds={{ of: (k) => k.kind, options: KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`) })) }}
       newItem={{ to: `${KNOWLEDGE}/new`, label: t("knowledge.new") }}
       fetchItems={(scope) => api<{ items: LibraryKnowledge[] }>(`/knowledge${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
       idOf={(k) => k.id}

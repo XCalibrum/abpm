@@ -1,0 +1,16 @@
+{
+  "id": "A43",
+  "name": "twin",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Twins(sessionmaker, engine)`: port `engine.Worlds` (świat, wirtualny zegar, odmowa) i API prób, wpinany w `app/wiring.py`",
+    "`RecordLayer`: port `objects.overlay.Layer` (zmiany rekordów tylko w próbie), `reseal` dla rotacji klucza",
+    "encje `TwinWorld`, `TwinRecord`",
+    "API: POST/GET /api/twin/worlds, GET/DELETE /api/twin/worlds/{id}, POST …/tasks/{task_id}/complete, …/advance, …/cancel"
+  ],
+  "requires": ["A03", "A04", "A05", "A14", "A15", "A16", "A22", "core (db, errors, crypto, world)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/twin"
+}

@@ -12,6 +12,7 @@ from typing import Any
 
 import starlark as sl
 
+from app.core import world
 from app.core.child_env import child_env
 from app.core.errors import DomainError
 
@@ -52,7 +53,8 @@ async def run_script(script: str, data: dict[str, Any], *, timeout: float = TIME
     if len(script) > MAX_SCRIPT_CHARS or len(request) > MAX_INPUT_CHARS:
         raise DomainError("script.too_big", "Skrypt albo jego dane są za duże.")
     try:
-        code, out = await asyncio.to_thread(_run, request.encode("utf-8"), timeout)
+        with world.outside("script"):  # Starlark nie ma sieci, plików ani importów
+            code, out = await asyncio.to_thread(_run, request.encode("utf-8"), timeout)
     except subprocess.TimeoutExpired:
         raise DomainError(
             "script.timeout", f"Skrypt nie skończył się w {timeout:g} s i został przerwany."

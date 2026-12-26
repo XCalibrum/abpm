@@ -29,7 +29,10 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app.core import world
+
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+CLOSED_IN_WORLD = "Bliźniak nie łączy się z siecią."
 MAX_PINNED_ADDRESSES = 4  # tyle sprawdzonych adresów próbujemy po kolei przy błędzie połączenia
 # metadane chmur poza 169.254.0.0/16 (które i tak jest blokowane jako link-local)
 METADATA_CIDRS = (
@@ -101,6 +104,7 @@ class OutboundPolicy:
 
     def _target(self, url: str) -> tuple[str, int] | None:
         """Sprawdza adres bez DNS; zwraca (host, port) do rozwiązania albo ``None``, gdy gotowe."""
+        world.forbid("http", CLOSED_IN_WORLD)
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise OutboundDenied("Dozwolone są tylko adresy http i https.", url[:200])
@@ -156,6 +160,7 @@ class OutboundPolicy:
     async def acheck_host(self, host: str, port: int) -> None:
         """Serwer spoza HTTP (broker Kafka, RabbitMQ): te same zasady co dla adresów http (lista dozwolonych,
         literał IP, każdy adres z DNS). Bez przypinania IP, bo biblioteki brokerów łączą się same."""
+        world.forbid("network.host", CLOSED_IN_WORLD)
         host = host.strip().strip("[]").lower()
         if not host:
             raise OutboundDenied("Podaj adres serwera.", "")
@@ -257,6 +262,7 @@ class GuardedTransport(httpx.AsyncBaseTransport):
         raise last
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        world.forbid("http", CLOSED_IN_WORLD)  # klient utworzony przed wejściem do świata
         addresses = await self.policy.aresolve(str(request.url))
         # bez kompresji: limit rozmiaru liczy bajty z sieci, więc muszą być równe zdekodowanym
         request.headers["Accept-Encoding"] = "identity"
@@ -292,6 +298,7 @@ class HttpFactory:
         self, *, allow_local: bool = False, max_seconds: float = 120.0
     ) -> httpx.AsyncBaseTransport:
         """Sam transport z polityką (dla kodu, który składa własnego klienta, np. strumień modelu AI)."""
+        world.forbid("http", CLOSED_IN_WORLD)
         policy = replace(self.policy, allow_loopback=True) if allow_local else self.policy
         return self._transport or GuardedTransport(policy, max_seconds=max_seconds)
 
@@ -300,6 +307,7 @@ class HttpFactory:
     ) -> httpx.AsyncClient:
         """``allow_local``: endpoint skonfigurowany przez integratora (np. lokalny model AI)
         może leżeć na tym samym hoście; metadane chmury i link-local pozostają zablokowane."""
+        world.forbid("http", CLOSED_IN_WORLD)
         policy = replace(self.policy, allow_loopback=True) if allow_local else self.policy
         # własny certyfikat CA (np. firmowy IdP) zamiast domyślnego magazynu
         inner = httpx.AsyncHTTPTransport(retries=0, verify=verify) if verify else None

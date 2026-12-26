@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.core import world
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory, OutboundDenied, OutboundPolicy
 from modules.credentials import CredentialStore
@@ -406,6 +407,8 @@ class BrokerPublisher:
     ) -> dict[str, Any]:
         """Wysyła JSON i czeka na potwierdzenie brokera. Wynik: gdzie trafiła wiadomość (temat, partycja, offset
         albo exchange i routing key)."""
+        # połączenie bywa już otwarte, więc hak audytu gniazd by tego nie zatrzymał
+        world.forbid("brokers.publish", "Bliźniak nie wysyła wiadomości do brokera.")
         value = json.dumps(message, ensure_ascii=False).encode()
         if len(value) > MAX_MESSAGE:
             raise DomainError(
@@ -443,6 +446,7 @@ class BrokerPublisher:
         self, kind: str, cfg: dict[str, Any], destinations: list[dict[str, str]]
     ) -> None:
         """Test połączenia: łączy się i sprawdza, czy tematy albo exchange operacji istnieją (bez wysyłki)."""
+        world.forbid("brokers.check", "Bliźniak nie łączy się z brokerem.")
         client = self.factory(kind, cfg)
         try:
             await asyncio.wait_for(client.start(), timeout=CONNECT_TIMEOUT + 5)

@@ -168,6 +168,8 @@ LIBRARY_RETENTION_DAYS = "library.retention_days"
 REPAIR_ENABLED = "repair.enabled"
 #: Doktor procesów: po ilu udanych przebiegach wersji proponuje analizę (0 = wyłączony)
 DOCTOR_AFTER_RUNS = "processes.doctor_after_runs"
+#: Bliźniak: próba procesu w zamkniętym świecie (moduł ``twin``), bez ruchu na zewnątrz i bez zmian w danych
+TWIN_ENABLED = "twin.enabled"
 #: Wyniki zadań: AI nadaje tytuł, pisze krótki opis i wyciąga najważniejsze informacje na listę
 RESULTS_AI_DIGEST = "results.ai_digest"
 #: agent (z zakresem budowania procesów), któremu asystent napraw zleca trudniejsze poprawki w szkicu procesu
@@ -281,6 +283,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIBRARY_RETENTION_DAYS, "int", 365, minimum=0, maximum=3650),
         SettingDef(REPAIR_ENABLED, "bool", True),
         SettingDef(DOCTOR_AFTER_RUNS, "int", 10, minimum=0, maximum=1000),
+        SettingDef(TWIN_ENABLED, "bool", False, advanced=True),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),
         SettingDef(REPAIR_AGENT, "text", ""),
         SettingDef(ASSIST_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),

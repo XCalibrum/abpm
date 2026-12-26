@@ -84,6 +84,7 @@ from modules.translations.router import router as translations_router
 from modules.triggers.router import bridge as bridge_router
 from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
+from modules.twin.router import router as twin_router
 from modules.voice.router import router as voice_router
 
 API_PREFIX = "/api"
@@ -267,6 +268,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         engine_router,
         proof_router,
         effects_router,
+        twin_router,
         forms_router,
         knowledge_router,
         sources_router,

@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import world
 from app.core.redaction import redact, redact_message
 from modules.effects.models import Effect
 from modules.engine import ProcessRun, StepRun
@@ -36,6 +37,7 @@ class Journal:
         self.sessionmaker = sessionmaker
 
     async def record(self, call: EffectCall) -> None:
+        world.forbid("effects", "Bliźniak nie zostawia skutków w dzienniku.")
         async with self.sessionmaker() as s:
             agent_run, process_run, step = await _origin(s, call.run_id, call.step_run_id)
             if agent_run is None and process_run is None:

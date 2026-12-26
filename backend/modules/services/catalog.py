@@ -17,6 +17,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import world
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
@@ -1038,6 +1039,7 @@ class ServiceGateway:
     async def test(self, svc: Service) -> dict[str, Any]:
         """GET na adres bazowy z poświadczeniem: czy serwer odpowiada i przyjmuje dane logowania. Usługa brokera:
         połączenie i istnienie tematów albo exchange operacji."""
+        world.forbid("services.test")
         if settings_of(svc)["mock"]:
             return {
                 "ok": True,
@@ -1114,6 +1116,12 @@ class ServiceGateway:
             cfg = settings_of(svc)
             name, mock, chosen = svc.name, cfg["mock"], cfg["mock_active"].get(op_name)
             fmt = svc.format
+        # także w trybie MOCK: przykład odpowiedzi to nie wiedza bliźniaka o usłudze (model usług to etap 2)
+        world.forbid(
+            "services.call",
+            f"Usługa „{name}”, operacja „{op.title or op_name}”: nieznane w bliźniaku.",
+            code=world.UNKNOWN,
+        )
         if op.protocol in BROKER_OP_PROTOCOLS:
             return await self._publish(
                 svc_id,

@@ -40,6 +40,7 @@ import modules.sources
 import modules.transfer
 import modules.translations
 import modules.triggers
+import modules.twin
 
 REGISTERED = (
     modules.identity,
@@ -73,4 +74,5 @@ REGISTERED = (
     modules.comments,
     modules.translations,
     modules.effects,
+    modules.twin,
 )

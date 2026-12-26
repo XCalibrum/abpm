@@ -11,6 +11,7 @@ from modules.engine.service import (
     system_actor,
     to_dict,
 )
+from modules.engine.worlds import Worlds, step_problem
 
 __all__ = [
     "MAX_REPAIR_RESUMES",
@@ -18,9 +19,11 @@ __all__ = [
     "Engine",
     "ProcessRun",
     "StepRun",
+    "Worlds",
     "detail",
     "history",
     "list_runs",
+    "step_problem",
     "system_actor",
     "to_dict",
     "visibility",

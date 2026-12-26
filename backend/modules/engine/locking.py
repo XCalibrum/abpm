@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import world
 from app.core.db import utcnow
 from modules import objects
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
@@ -193,6 +194,8 @@ class Locking:
         return bool(result.rowcount == 1)  # type: ignore[attr-defined]
 
     async def _wake_lock_waiters(self) -> None:
+        if world.current() is not None:
+            return  # przebieg próbny nie zakłada blokad i nie budzi prawdziwych przebiegów
         async with self.sessionmaker() as s:
             waiting = list(
                 await s.scalars(

@@ -13,6 +13,7 @@ from typing import Any, Literal
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import world
 from app.core.redaction import redact
 from modules.audit.models import ActorType, AuditLog
 
@@ -55,7 +56,10 @@ def record(
     data: dict[str, Any] | None = None,
     ip: str | None = None,
 ) -> AuditLog:
-    """Dodaje wpis do bieżącej transakcji (zapis razem z akcją albo wcale)."""
+    """Dodaje wpis do bieżącej transakcji (zapis razem z akcją albo wcale). Wpis z przebiegu próbnego (bliźniak)
+    niesie ``data.world``, więc nie da się go pomylić z prawdziwą pracą."""
+    if here := world.current_id():
+        data = {**(data or {}), "world": here}
     entry = AuditLog(
         action=action,
         actor_type=str(actor_type),

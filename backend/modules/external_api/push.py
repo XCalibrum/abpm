@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import world
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from modules import settings
@@ -197,6 +198,7 @@ async def collect(s: AsyncSession) -> list[dict[str, Any]]:
 
 async def expo_send(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Wysyła do Expo, zwraca bilety w tej samej kolejności (``status`` ok albo error z ``details.error``)."""
+    world.forbid("push.send", "Bliźniak nie wysyła powiadomień.")
     tickets: list[dict[str, Any]] = []
     async with httpx.AsyncClient(timeout=15) as http:
         for i in range(0, len(messages), BATCH):

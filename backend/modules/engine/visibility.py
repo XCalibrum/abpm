@@ -31,6 +31,8 @@ def visible_clause(p: Principal) -> ColumnElement[bool] | None:
 
 
 async def can_access(s: AsyncSession, p: Principal, run: ProcessRun, *, edit: bool = False) -> bool:
+    if run.world_id is not None:
+        return False  # przebieg próbny widać tylko w bliźniaku (moduł ``twin`` sam sprawdza, czyj to świat)
     if access.is_admin(p) or run.owner_id == p.user_id:
         return True
     if not edit and p.can(Permission.AUDIT_READ):

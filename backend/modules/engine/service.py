@@ -39,7 +39,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import filter_expr, script
+from app.core import filter_expr, script, world
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
@@ -70,6 +70,7 @@ from modules.engine.rewind import (
     remember_saved,
 )
 from modules.engine.structured import dig
+from modules.engine.worlds import Twin
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access
 from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
@@ -546,7 +547,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel, Rewind, Locking):
+class Engine(Parallel, Rewind, Locking, Twin):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -563,6 +564,7 @@ class Engine(Parallel, Rewind, Locking):
         #: limit równoległych agentów gałęzi, po przebiegu głównym
         self._slots: dict[str, asyncio.Semaphore] = {}
         self._again: set[str] = set()
+        self._world_drives: dict[str, int] = {}
         self._background: set[asyncio.Task[None]] = set()
         #: haki awarii (asystent napraw): ``await hook(s, run, message)``; zwrócone ``True`` = sprawa przejęła
         #: błąd (jest zadanie dla człowieka), więc zwykła obsługa błędów (proces z Ustawień) nie rusza
@@ -608,7 +610,7 @@ class Engine(Parallel, Rewind, Locking):
         return run
 
     def _launch(self, run: ProcessRun) -> None:
-        if not run.summary and run.input:
+        if not run.summary and run.input and run.world_id is None:
             task = asyncio.create_task(self._summarize(run.id, run.input, run.owner_id))
             self._background.add(task)
             task.add_done_callback(self._background.discard)
@@ -679,7 +681,10 @@ class Engine(Parallel, Rewind, Locking):
             input=input_text.strip()[:MAX_INPUT],
             summary=summary.strip()[:MAX_SUMMARY],
             state={**_fresh_state(), "params": params, "source": start_source},
+            world_id=world.current_id(),
         )
+        if run.world_id and not run.summary:  # bez streszczenia od AI
+            run.summary = _first_line(run.input)
         payload = (source or {}).get("payload")
         if isinstance(
             payload, dict
@@ -759,6 +764,7 @@ class Engine(Parallel, Rewind, Locking):
         owner_id: str,
     ) -> None:
         """Wynik zadania dostaje od AI tytuł, opis i najważniejsze informacje (w tle, po zapisie wyniku)."""
+        world.forbid("engine.digest", "Bliźniak nie opisuje wyników.")
         async with self.sessionmaker() as s:
             if not await settings.get_value(s, settings.RESULTS_AI_DIGEST):
                 return
@@ -994,7 +1000,9 @@ class Engine(Parallel, Rewind, Locking):
             ids = list(
                 await s.scalars(
                     select(ProcessRun.id).where(
-                        ProcessRun.status == "waiting_time", ProcessRun.wake_at <= utcnow()
+                        ProcessRun.status == "waiting_time",
+                        ProcessRun.wake_at <= utcnow(),
+                        ProcessRun.world_id.is_(None),  # próby budzi wirtualny zegar
                     )
                 )
             )
@@ -1029,6 +1037,10 @@ class Engine(Parallel, Rewind, Locking):
                 await self._wake_forks()
             except Exception:
                 log.exception("Budzenie rozgałęzień zawiodło")
+            try:
+                await self.settle_worlds()
+            except Exception:
+                log.exception("Przesunięcie zegarów bliźniaka zawiodło")
             try:
                 await self.recover(startup=False)
             except Exception:
@@ -1329,6 +1341,15 @@ class Engine(Parallel, Rewind, Locking):
     # ---------------------------------------------------------------- pętla
 
     async def _drive(self, run_id: str) -> None:
+        # zadanie dziedziczy kontekst wołającego, a o świecie przebiegu rozstrzyga baza
+        with world.entered(None):
+            world_id = await self._world_of(run_id)
+            if world_id is None:
+                await self._drive_run(run_id)
+            else:
+                await self._drive_in_world(run_id, world_id)
+
+    async def _drive_run(self, run_id: str) -> None:
         if not await self._claim(run_id):
             self._tasks.pop(run_id, None)
             return  # prowadzi go inny węzeł
@@ -1374,6 +1395,8 @@ class Engine(Parallel, Rewind, Locking):
                 run.status, run.wake_at = "paused", None
                 await s.commit()
                 return False
+        if (here := world.current()) is not None:
+            return await self._advance_in_world(run_id, spec, step, here)
         try:
             return await self._dispatch(run_id, spec, step)
         except objects.locks.RecordLocked as locked:
@@ -1448,7 +1471,7 @@ class Engine(Parallel, Rewind, Locking):
     def _end_rec(
         rec: StepRun, status: str, output: str | None = None, note: str | None = None
     ) -> None:
-        rec.status, rec.finished_at = status, utcnow()
+        rec.status, rec.finished_at = status, world.now()
         if output is not None:
             rec.output = output
         if note is not None:
@@ -1472,12 +1495,12 @@ class Engine(Parallel, Rewind, Locking):
         error: str | None = None,
         actor_id: str | None = None,
     ) -> None:
-        run.status, run.error, run.finished_at, run.wake_at = status, error, utcnow(), None
+        run.status, run.error, run.finished_at, run.wake_at = status, error, world.now(), None
         st = copy.deepcopy(run.state)
         st["pending"] = None
         st.pop("lock_wait", None)
         run.state = st
-        if status in ("failed", "cancelled"):
+        if status in ("failed", "cancelled") and run.world_id is None:
             await self._undo_run(s, run)
         await human.cancel_for_run(s, run.id)
         for rec in await s.scalars(
@@ -1496,6 +1519,13 @@ class Engine(Parallel, Rewind, Locking):
             outcome="success" if status == "succeeded" else "failure",
             data={"run": run.id, "status": status},
         )
+        if run.world_id is not None:
+            # próba: bez asystenta napraw, a proces obsługi błędów tylko w tym samym, otwartym świecie
+            here = world.current()
+            inside = here is not None and here.id == run.world_id and not here.refused
+            if status == "failed" and not run.parent_run_id and inside:
+                await self._start_error_handler(s, run, error or "")
+            return
         if status == "failed" and not run.parent_run_id:  # błąd gałęzi obsługuje przebieg główny
             for hook in self.failure_hooks:
                 try:
@@ -2457,7 +2487,7 @@ class Engine(Parallel, Rewind, Locking):
             rec.status = "waiting"
             st["pending"] = {"phase": "wait", "record": rec.id}
             run.state, run.status = st, "waiting_time"
-            run.wake_at = utcnow() + timedelta(minutes=step.wait_minutes)
+            run.wake_at = world.now() + timedelta(minutes=step.wait_minutes)
             await s.commit()
         return False
 
@@ -2577,7 +2607,7 @@ class Engine(Parallel, Rewind, Locking):
     ) -> dict[str, Any] | None:
         """Zadanie manualne w torze agenta: agent pomaga człowiekowi i dostaje to, co proces już wie."""
         pool = spec.pool(step.pool)
-        if pool is None or pool.system or not pool.agent_id:
+        if pool is None or pool.system or not pool.agent_id or run.world_id:  # w próbie bez agenta
             return None
         try:
             agent = await agents.get(s, pool.agent_id)
@@ -2670,7 +2700,7 @@ class Engine(Parallel, Rewind, Locking):
                     s, obj, rec.id, data, actor_id=actor, run_id=run.id
                 )
                 data = saved.data
-            if diff:
+            if diff and run.world_id is None:  # poprawka z próby nie trafia do historii rekordu
                 audit.record(
                     s,
                     action="object_record.correct",
@@ -2685,6 +2715,7 @@ class Engine(Parallel, Rewind, Locking):
                         "changes": redact({k: {"old": o, "new": n} for k, (o, n) in diff.items()}),
                     },
                 )
+            if diff:
                 lines.append(
                     "; ".join(
                         f"{k}: {_value_text(o)} → {_value_text(n)}" for k, (o, n) in diff.items()
@@ -2829,35 +2860,40 @@ class Engine(Parallel, Rewind, Locking):
                 subject, status, search = await self._publish_meta(s, st, step)
                 if not status:
                     status = _status_from_form(step, values)
-                published = await human.record_result(
-                    s,
-                    owner_id=run.owner_id,
-                    run_id=run.id,
-                    step_id=step.id,
-                    process_name=run.name,
-                    title=step.title,
-                    form=step.form,
-                    values=values,
-                    step_titles={x.id: x.title for x in spec.steps},
-                    prefill=values,
-                    subject=subject,
-                    status=status,
-                    search=search,
-                    update=step.result_update,
-                    missing=step.result_missing,
-                )
+                published = None
+                if run.world_id is None:  # w bliźniaku wynik nie trafia do „Wyników zadań”
+                    published = await human.record_result(
+                        s,
+                        owner_id=run.owner_id,
+                        run_id=run.id,
+                        step_id=step.id,
+                        process_name=run.name,
+                        title=step.title,
+                        form=step.form,
+                        values=values,
+                        step_titles={x.id: x.title for x in spec.steps},
+                        prefill=values,
+                        subject=subject,
+                        status=status,
+                        search=search,
+                        update=step.result_update,
+                        missing=step.result_missing,
+                    )
             except (_TableError, DomainError) as exc:
                 await s.rollback()
                 failure = exc.message if isinstance(exc, DomainError) else str(exc)
             else:
                 output = f"Opublikowano wynik: {step.title}" + (f" ({status})" if status else "")
+                if published is None:
+                    output += "\n\nPróba w bliźniaku: wynik nie został zapisany w „Wynikach zadań”."
                 self._end_rec(rec, "done", output=output)
                 _put_result(st, step, output)
                 self._go(run, st, _next_target(spec, step))
                 await s.commit()
-                await self._spawn_digest(
-                    published.id, run.name, step, values, status, subject, run.owner_id
-                )
+                if published is not None:
+                    await self._spawn_digest(
+                        published.id, run.name, step, values, status, subject, run.owner_id
+                    )
                 return True
         async with self.sessionmaker() as s:
             run, _spec, _st = await self._load(s, run_id)
@@ -2935,7 +2971,7 @@ class Engine(Parallel, Rewind, Locking):
                 _put_result(st, step, output)
                 st.setdefault("values", {})[step.id] = resp.get("values", {})
                 recorded = None
-                if not step.form.empty:
+                if not step.form.empty and run.world_id is None:
                     recorded = await human.record_result(
                         s,
                         owner_id=run.owner_id,
@@ -3140,7 +3176,7 @@ class Engine(Parallel, Rewind, Locking):
                 )
                 if deadline is not None and deadline.tzinfo is None:
                     deadline = deadline.replace(tzinfo=UTC)
-                if resp is None and (deadline is None or utcnow() < deadline):
+                if resp is None and (deadline is None or world.now() < deadline):
                     # obudzony za wcześnie albo bez limitu czasu — czekaj dalej
                     run.status, run.wake_at = "waiting_time", deadline
                     await s.commit()
@@ -3220,7 +3256,7 @@ class Engine(Parallel, Rewind, Locking):
                 await s.commit()
                 return await self._fail_step(run_id, rec.id, step, exc.message)
             deadline = (
-                utcnow() + timedelta(minutes=step.timeout_minutes)
+                world.now() + timedelta(minutes=step.timeout_minutes)
                 if step.timeout_minutes is not None
                 else None
             )
@@ -3608,7 +3644,10 @@ async def list_runs(
 ) -> tuple[list[dict[str, Any]], int]:
     """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące.
     ``viewer`` zawęża listę do przebiegów, które ta osoba może oglądać (``visibility``)."""
-    where: list[ColumnElement[bool]] = [ProcessRun.parent_run_id.is_(None)]
+    where: list[ColumnElement[bool]] = [
+        ProcessRun.parent_run_id.is_(None),
+        ProcessRun.world_id.is_(None),
+    ]
     scope = visibility.visible_clause(viewer) if viewer is not None else None
     if scope is not None:
         where.append(scope)

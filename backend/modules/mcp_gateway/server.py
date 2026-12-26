@@ -18,6 +18,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import world
 from app.core.errors import DomainError
 from app.core.redaction import redact
 from app.version import VERSION
@@ -117,6 +118,7 @@ async def tools_listing(ctx: Context) -> list[dict[str, Any]]:
 
 
 async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
+    world.forbid("mcp.call_tool", "Bliźniak nie uruchamia narzędzi agentów.")
     builtin = ctx.builtins.get(name)
     if builtin is not None and name in ctx.grant.builtins:
         args = _check_args(builtin.input_schema, arguments or {})

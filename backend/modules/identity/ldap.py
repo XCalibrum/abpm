@@ -13,6 +13,8 @@ import ssl
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.core import world
+
 STARTTLS_OID = b"1.3.6.1.4.1.1466.20037"
 SUCCESS = 0
 INVALID_CREDENTIALS = 49
@@ -114,6 +116,7 @@ class LdapConnection:
         cls, address: str, port: int, *, server_name: str, context: ssl.SSLContext, start_tls: bool
     ) -> LdapConnection:
         """Łączy z ``address``, certyfikat sprawdza dla ``server_name``."""
+        world.forbid("ldap", "Bliźniak nie łączy się z katalogiem firmowym.")
         if not start_tls:
             reader, writer = await asyncio.open_connection(
                 address, port, ssl=context, server_hostname=server_name

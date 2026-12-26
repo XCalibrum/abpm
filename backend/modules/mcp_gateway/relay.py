@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
-from app.core import crypto
+from app.core import crypto, world
 from app.core.errors import DomainError
 from app.core.outbound import OutboundDenied
 from modules import audit
@@ -70,6 +70,7 @@ def _refuse(message: str, status: int, rpc_id: Any = None) -> JSONResponse:
 
 
 async def forward(container: Any, request: Request, token: str | None, raw: bytes) -> Response:
+    world.forbid("mcp.relay", "Zewnętrzne serwery MCP są w bliźniaku niedostępne.")
     message: dict[str, Any] = {}
     if request.method == "POST":
         try:

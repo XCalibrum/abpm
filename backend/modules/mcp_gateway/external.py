@@ -26,7 +26,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import crypto
+from app.core import crypto, world
 from app.core.child_env import child_env
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Forbidden, Issue, NotFound, ValidationFailed
@@ -203,6 +203,9 @@ def _init_params() -> dict[str, Any]:
     }
 
 
+CLOSED_IN_WORLD = "Zewnętrzne serwery MCP są w bliźniaku niedostępne."
+
+
 async def _http_exchange(
     http: HttpFactory,
     url: str,
@@ -212,6 +215,7 @@ async def _http_exchange(
     timeout: float,
     auth: httpx.Auth | None = None,
 ) -> Any:
+    world.forbid("mcp.external", CLOSED_IN_WORLD)
     async with http.client(timeout=timeout, allow_local=is_local_url(url)) as client:
         if auth is not None:
             client.auth = auth  # podpis każdego żądania osobno (także z ``Mcp-Session-Id``)
@@ -259,6 +263,7 @@ async def call_tool(
     server: McpServer, name: str, arguments: dict[str, Any], *, gateway: ServiceGateway
 ) -> str:
     """Wywołanie narzędzia zewnętrznego serwera przez XBPM (bez udziału CLI). Zwraca tekst wyniku."""
+    world.forbid("mcp.external", CLOSED_IN_WORLD)
     params = {"name": name, "arguments": arguments}
     if server.transport == "http":
         headers, auth = await _http_auth(server, gateway)
@@ -356,6 +361,7 @@ def _stdio_exchange(
 async def discover_stdio(
     command: str, args: list[str], env: dict[str, str], timeout: float = DISCOVER_TIMEOUT
 ) -> list[dict[str, Any]]:
+    world.forbid("mcp.external", CLOSED_IN_WORLD)
     exe = shutil.which(command) or command  # Windows: ``npx`` → ``npx.cmd``
     full_env = child_env(extra=env)  # bez sekretów XBPM ze środowiska serwera
     result = await asyncio.to_thread(

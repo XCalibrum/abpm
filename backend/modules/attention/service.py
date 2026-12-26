@@ -83,7 +83,12 @@ async def _groups(s: AsyncSession, viewer: Principal) -> dict[str, tuple[str, li
         return {}
     run = engine.ProcessRun
     step = (run.process_id, run.process_version, HumanTask.step_id, HumanTask.kind)
-    is_open = (HumanTask.status == "open", HumanTask.kind.in_(KINDS))
+    # bez zadań z przebiegów próbnych (bliźniak)
+    is_open = (
+        HumanTask.status == "open",
+        HumanTask.kind.in_(KINDS),
+        HumanTask.world_id.is_(None),
+    )
     pairs = (
         select(*step)
         .select_from(run)

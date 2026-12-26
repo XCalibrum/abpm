@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import "./index.css";
+import { SentenceRouter } from "./modules/links";
 import { AdvancedViewProvider, CurrentUserProvider } from "./modules/shell";
 import { registerServiceWorker } from "./shared/pwa";
 import { initTheme } from "./shared/theme";
@@ -16,12 +16,12 @@ if (!root) throw new Error("Brak elementu #root");
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <CurrentUserProvider>
+    <CurrentUserProvider>
+      <SentenceRouter>
         <AdvancedViewProvider>
           <App />
         </AdvancedViewProvider>
-      </CurrentUserProvider>
-    </BrowserRouter>
+      </SentenceRouter>
+    </CurrentUserProvider>
   </StrictMode>,
 );

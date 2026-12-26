@@ -59,6 +59,7 @@ import { GuidesPage } from "@/modules/guides/GuidesPage";
 import { LibraryFilePage } from "@/modules/library/LibraryFilePage";
 import { LibraryPage } from "@/modules/library/LibraryPage";
 import { ConsentPage } from "@/modules/ext_apps";
+import { MissingLinkPage, PendingLinkPage } from "@/modules/links";
 import { MySettingsPage } from "@/modules/shell/MySettingsPage";
 import { AppShell, AuthGate, Home, ServerGuard, useAccess } from "@/modules/shell";
 import { SetPasswordPage } from "@/modules/users/SetPasswordPage";
@@ -230,6 +231,8 @@ export function App() {
           <Route path="config/mcp/catalog/:slug" element={<McpPackagePage />} />
           <Route path="config/mcp/:serverId" element={<McpServerFormPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="__pending" element={<PendingLinkPage />} />
+          <Route path="__missing" element={<MissingLinkPage />} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

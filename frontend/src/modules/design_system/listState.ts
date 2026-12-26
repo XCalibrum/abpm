@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
 import { savedLocally } from "@/shared/saveStatus";
 
 /** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
@@ -160,7 +161,8 @@ const writeViews = (views: Record<string, ListView>) => {
   }
 };
 export function useListView(): [ListView, (view: ListView) => void] {
-  const path = typeof window === "undefined" ? "/" : window.location.pathname;
+  // ścieżka kanoniczna z routera (pasek adresu pokazuje zdanie), więc zapisane ustawienia zostają
+  const path = useLocation().pathname;
   const view = useSyncExternalStore(
     (cb) => {
       viewListeners.add(cb);
@@ -189,7 +191,7 @@ const columnListeners = new Set<() => void>();
  * `null` = domyślne (kolumny podstawowe). Ten sam stan czytają przycisk „Kolumny” i sama tabela.
  */
 export function useListColumns(): [string[] | null, (columns: string[] | null) => void] {
-  const path = typeof window === "undefined" ? "/" : window.location.pathname;
+  const path = useLocation().pathname;
   const storage = () => `abpm.list.columns.${sortUser}.${path}`;
   const raw = useSyncExternalStore(
     (cb) => {

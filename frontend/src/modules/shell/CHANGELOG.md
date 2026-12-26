@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.23.0 — 2026-12-26
+- `main.tsx` używa `SentenceRouter` (moduł `links`) zamiast `BrowserRouter`, doszły trasy `__pending` i `__missing`.
+
 ## 0.22.0 — 2026-12-24
 - Nakładki dodatków zamiast wbudowanej warstwy dyktowania.
 - Warstwa dyktowania (XBPM Voice) przy polach.

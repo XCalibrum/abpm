@@ -137,6 +137,8 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 - Po zapisie, usunięciu i anulowaniu formularza wracamy przez `navigate(..., { replace: true })` (albo `LinkButton replace`),
   żeby „Wstecz” nie prowadziło do wypełnionego już formularza.
 - Stan, który użytkownik odbiera jako „inny ekran” (krok kreatora, zakładka z treścią), ma własny adres (ścieżka albo `?param=`).
+- Ścieżki w kodzie są kanoniczne (`App.tsx`), użytkownik widzi zdania. Nowa trasa wymaga wpisu w
+  `frontend/src/modules/links/routes.ts`. Nie czytaj `window.location.pathname`, tylko `useLocation`.
 - Filtry i szukanie to stan lokalny, a nie wpis w historii. Nowy ekran zaczyna od góry, powrót przywraca pozycję (`AppShell`).
 
 ## 8. Praca agentów a koszt tokenów

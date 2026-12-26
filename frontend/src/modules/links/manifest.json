@@ -1,0 +1,13 @@
+{
+  "id": "F47",
+  "name": "links",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`SentenceRouter` (zamiast `BrowserRouter`): pasek adresu i `href` jako zdania PL i EN, w aplikacji ścieżki kanoniczne",
+    "`MissingLinkPage`, `PendingLinkPage`"
+  ],
+  "requires": ["shell (useCurrentUser)", "design_system", "A47 (GET /api/links)"],
+  "tests": "vitest run src/modules/links"
+}

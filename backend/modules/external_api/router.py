@@ -530,6 +530,35 @@ async def decide_task(
     return {"id": task.id, "status": task.status}
 
 
+@v1.post("/tasks/{task_id}/claim")
+async def claim_task(
+    task_id: str,
+    request: Request,
+    body: api.ClaimIn | None = None,
+    caller: Caller = Depends(scope("tasks.decide")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """„Biorę to”: zadanie ma odtąd ta osoba i tylko ona może na nie odpowiedzieć. Cudze przejmuje się z
+    ``take_from`` (``claim.user_id`` pokazane osobie), inaczej 409 ``human.claimed``."""
+    take_from = body.take_from if body else None
+    return await api.claim_task(
+        s, caller.principal, caller.client, task_id, take_from, _ip(request)
+    )
+
+
+@v1.delete("/tasks/{task_id}/claim")
+async def release_task(
+    task_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("tasks.decide")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """„Oddaj”: zadanie jest znów wolne. Cudzego nie zdejmuje (zwraca, kto je ma)."""
+    return await api.claim_task(
+        s, caller.principal, caller.client, task_id, None, _ip(request), release=True
+    )
+
+
 @v1.get("/files/{file_id}")
 async def task_file(
     file_id: str,

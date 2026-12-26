@@ -5,6 +5,8 @@
 - `hold_minutes` operacji (pominięte zostaje bez zmian) i `skip_hold` kroku w narzędziach i schematach.
 - Agent może poczekalnię włączyć i wydłużyć. Skrócenie, wyłączenie, zmiana klasy skutku, usunięcie operacji z poczekalnią i nowe `skip_hold` są odrzucane w kodzie (`hold_guard.py`).
 - Schemat procesu opisuje pole kroku `proof` („Wynik z dowodem”).
+- `builder_update_process` sprawdza wersję szkicu: `base` albo wersja widziana w tym przebiegu (`seen.py`). Nieaktualna: komunikat, żeby wczytać proces od nowa. `builder_get_process` i zapisy procesu zwracają `revision`.
+- Bez nowych narzędzi dla przyjmowania zadań i obecności: to działania osoby przy ekranie, nie elementy do budowania.
 
 ## 0.61.0 — 2026-12-26
 - `external_data` w `builder_create_service` i opis pochodzenia danych w schematach Budowniczego.

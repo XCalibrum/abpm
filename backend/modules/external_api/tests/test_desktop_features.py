@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from modules import files, forms, human
+from app.core.db import utcnow
+from modules import files, forms, human, identity
 from modules.audit.models import AuditLog
 from modules.external_api.tests.helpers import bearer, enable, login, process
 from modules.identity import resolve_principal
@@ -386,3 +387,64 @@ async def test_task_stream_sends_new_tasks_with_notification_fields(client, cont
     r = await client.get("/api/ext/v1/tasks/events", headers=bearer(tokens))
     events = [ln for ln in r.text.splitlines() if ln.startswith("data:") and '"new"' in ln]
     assert events and '"notify": true' in events[0] and '"title": "Nowe"' in events[0]
+
+
+async def test_claim_from_the_app(client, container):
+    await enable(client)
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    tid = await _task(container)
+    url = f"/api/ext/v1/tasks/{tid}/claim"
+    assert (await client.post(url, headers=h)).status_code == 404  # funkcja wyłączona
+    await enable(client, **{"external_api.desktop.tasks": True})
+
+    r = await client.post(url, headers=h)
+    assert r.status_code == 200, r.text
+    mine = r.json()["claim"]
+    assert mine["mine"] is True and mine["name"] and mine["since"]
+    again = await client.post(url, json={}, headers=h)
+    assert again.json()["claim"]["since"] == mine["since"]
+    assert (await client.get("/api/ext/v1/tasks", headers=h)).json()["items"][0]["claim"] == mine
+    assert (await client.get(f"/api/ext/v1/tasks/{tid}", headers=h)).json()["claim"] == mine
+
+    r = await client.delete(url, headers=h)
+    assert r.status_code == 200 and r.json() == {"id": tid, "claim": None}
+    items = (await client.get("/api/ext/v1/tasks", headers=h)).json()["items"]
+    assert items[0]["claim"] is None
+    async with container.db.sessionmaker() as s:
+        actions = [a.action for a in await s.scalars(select(AuditLog))]
+    assert actions.count("ext.task_claim") == 1 and actions.count("ext.task_release") == 1
+
+
+async def test_claim_held_by_someone_else(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    tokens = await login(client, scope=ALL)
+    h = bearer(tokens)
+    tid = await _task(container)
+    async with container.db.sessionmaker() as s:
+        s.add(identity.User(id="jan", username="jan", display_name="Jan"))
+        await s.flush()
+        task = await s.get(human.HumanTask, tid)
+        task.claimed_by, task.claimed_at, task.claim_seen_at = "jan", utcnow(), utcnow()
+        await s.commit()
+    url = f"/api/ext/v1/tasks/{tid}/claim"
+    r = await client.post(url, headers=h)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "human.claimed"
+    seen = (await client.get(f"/api/ext/v1/tasks/{tid}", headers=h)).json()["claim"]
+    assert seen["user_id"] == "jan" and seen["name"] == "Jan" and seen["mine"] is False
+    r = await client.post(url, json={"take_from": "jan"}, headers=h)
+    assert r.status_code == 200 and r.json()["claim"]["mine"] is True
+
+
+async def test_claim_needs_token_scope_and_own_task(client, container):
+    await enable(client, **{"external_api.desktop.tasks": True})
+    tid = await _task(container)
+    url = f"/api/ext/v1/tasks/{tid}/claim"
+    for call in (client.post, client.delete):
+        assert (await call(url)).status_code == 401
+    reader = await login(client, scope="tasks.read")
+    for call in (client.post, client.delete):
+        assert (await call(url, headers=bearer(reader))).status_code == 403
+    tokens = await login(client, scope=ALL)
+    r = await client.post("/api/ext/v1/tasks/nie-ma/claim", headers=bearer(tokens))
+    assert r.status_code == 404

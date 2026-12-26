@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.26.0 — 2026-12-26
+- Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 objects.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`). Układy rekordu mają osobną wersję `layouts_revision` dla `PUT …/layouts?base=`.
+
 ## 0.25.0 — 2026-12-26
 - Pochodzenie rekordu: `object_records.taint` (migracja `0112`), `records.mark_origin` i `records.origin`. Etykieta dotyczy całego rekordu i nie znika.
 - Warstwa danych bliźniaka (`overlay.py`, port `Layer`): w przebiegu próbnym rekordy czyta się z bazy, a dodane, zmienione i usunięte zostają w warstwie próby, bez wyzwalaczy, blokad i audytu zapisu. Bez wpiętej warstwy praca na rekordach w próbie jest odrzucana.

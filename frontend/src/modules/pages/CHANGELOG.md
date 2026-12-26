@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.16.0 — 2026-12-26
+- Edytor strony: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie.
+
 ## 0.15.0 — 2026-12-21
 - Komponent „Chat z agentem”: agent z okna wyboru, powitanie, wysokość, wcześniejsze rozmowy oglądającego. Rozmowa przez API strony (`EmbeddedChat` z modułu chat), bez prawa uruchamiania agentów.
 - Komponent „Formularz”: nowy rekord albo zmiana rekordu wybranego w oknie z szukaniem lub wskazanego filtrem strony, pola z układu albo wybrane, napis na przycisku i komunikat po zapisie, błędy przy polach.

@@ -26,7 +26,7 @@ import {
   type FormField,
   type Values,
 } from "@/modules/forms";
-import { PresenceMark } from "@/modules/presence";
+import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { api } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
@@ -40,9 +40,7 @@ import {
   type TriggerKind,
 } from "./processApi";
 import { TRIGGER_ICONS } from "./triggerIcons";
-import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
-import { useTouched } from "./useTouched";
 
 /** Podwidok procesu z formularzem zapisującym całą definicję; po zapisie wraca do kanwy. */
 export function ProcessForm({

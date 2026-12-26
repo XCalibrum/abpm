@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md)
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** nowy.
+**wersja kontraktu:** 0.2.0 · **Źródło:** nowy.
 
 ## (a) Cel
 Sygnał zamiast wspólnego pisania na żywo: „X edytuje” oraz odświeżenie widoku u innych po zmianie.
@@ -16,6 +16,9 @@ Sygnał zamiast wspólnego pisania na żywo: „X edytuje” oraz odświeżenie 
 2. `watch(model, kind)`: zapis modelu przez ORM stawia znacznik w `element_changes` w tej samej transakcji.
 3. `runtime.LiveHub` czyta znaczniki z bazy (działa przy dwóch węzłach) i wysyła `element.changed` w strumieniu
    `/api/live/stream`, tylko osobom z dostępem do elementu.
+
+4. Śledzone i wpięte: proces, zadanie, agent, skill, wiedza, obiekt, strona, szablon formularza. Konflikt zapisu to nie
+   ten moduł, tylko `app/core/revision.py` (`guarded`) w routerach modułów.
 
 ## (d) Granice
 - Nie zna procesów ani zadań: dostęp i śledzone modele wpina `app/wiring.py`.

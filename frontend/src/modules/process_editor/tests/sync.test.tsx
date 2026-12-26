@@ -61,7 +61,7 @@ describe("zapis z nieaktualnej wersji", () => {
     await userEvent.type(description(), "mój opis");
     api.other("cudzy opis");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(await screen.findByText("Ktoś zmienił ten proces, zanim zapisały się Twoje zmiany.")).toBeInTheDocument();
+    expect(await screen.findByText("Ktoś zapisał tu swoje zmiany, zanim zapisały się Twoje.")).toBeInTheDocument();
     expect(puts(api.calls).map((c) => c.path)).toEqual(["/processes/w1?base=r1"]);
     expect(description()).toHaveTextContent("mój opis");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz mimo to" }));
@@ -79,7 +79,7 @@ describe("zapis z nieaktualnej wersji", () => {
     const mine = description().textContent!.trim();
     api.other("jeszcze inny", "r3");
     live.changed[0]!();
-    expect(await screen.findByText("Ktoś zmienił ten proces. Twoje zmiany zostają na ekranie.")).toBeInTheDocument();
+    expect(await screen.findByText("Ktoś zapisał tu swoje zmiany. Twoje zostają na ekranie.")).toBeInTheDocument();
     expect(description()).toHaveTextContent(mine);
     await userEvent.click(screen.getByRole("button", { name: "Wczytaj nową wersję" }));
     await waitFor(() => expect(description()).toHaveTextContent("jeszcze inny"));

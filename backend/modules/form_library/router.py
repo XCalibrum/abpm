@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.revision import guarded
 from app.deps import db_session, page_params
 from modules.form_library import service
 from modules.form_library.models import FormTemplate
@@ -77,10 +78,21 @@ async def get_template(
 async def update_template(
     template_id: str,
     body: service.TemplateSpec,
+    base: str | None = Query(default=None, max_length=32),
     me: Principal = Depends(use),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    item = await service.update(s, me, template_id, body)
+    async with guarded(
+        s,
+        FormTemplate,
+        template_id,
+        base,
+        service.content,
+        kind="form_library",
+        what=service.KIND,
+        subject="Szablon zmienił się",
+    ):
+        item = await service.update(s, me, template_id, body)
     await s.commit()
     return service.to_dict(item, me)
 

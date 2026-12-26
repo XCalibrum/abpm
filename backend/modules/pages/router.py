@@ -7,11 +7,12 @@ import json
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, ValidationFailed
+from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
@@ -108,10 +109,21 @@ async def page_meta(
 async def update_page(
     page_id: str,
     body: PageSpec,
+    base: str | None = Query(default=None, max_length=32),
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    page = await service.update(s, p, page_id, body)
+    async with guarded(
+        s,
+        Page,
+        page_id,
+        base,
+        service.content,
+        kind="pages",
+        what="strona",
+        subject="Strona zmieniła się",
+    ):
+        page = await service.update(s, p, page_id, body)
     await s.commit()
     return service.to_dict(page)
 

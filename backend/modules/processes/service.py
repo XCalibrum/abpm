@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,8 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
-from app.core.db import begin_write
 from app.core.errors import Conflict, DomainError, Issue, NotFound
+from app.core.revision import guarded, revision
 from modules import agents, audit, objects, services
 from modules.identity import Principal, access, library
 from modules.processes.diff import diff_specs
@@ -422,38 +420,29 @@ async def get(s: AsyncSession, process_id: str) -> Process:
     return process
 
 
-def revision(spec: dict[str, Any]) -> str:
-    """Skrót szkicu: ta sama treść daje tę samą wersję, a zmiany widoczności czy tagów jej nie ruszają."""
-    text = json.dumps(spec, sort_keys=True, ensure_ascii=False, default=str)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
-
-
 async def update(
     s: AsyncSession, actor: Principal, process_id: str, spec: ProcessSpec, base: str | None = None
 ) -> Process:
     """Zapis zmienia tylko szkic. Opublikowana wersja (i działające przebiegi) zostaje bez zmian.
 
-    ``base`` to ``revision`` szkicu, na którym pracował zapisujący: gdy ktoś zmienił go w międzyczasie,
-    zapis jest odrzucany (``processes.stale``). Bez ``base`` (starsze wywołania) wygrywa ostatni zapis."""
-    if base is not None:
-        await begin_write(s)  # sprawdzenie i zapis bez wejścia drugiego zapisu pomiędzy
-        process = await s.get(Process, process_id, populate_existing=True, with_for_update=True)
-        if process is None:
-            raise NotFound("proces", process_id)
-    else:
+    ``base`` to ``revision`` szkicu, na którym pracował zapisujący (``app.core.revision``)."""
+    async with guarded(
+        s,
+        Process,
+        process_id,
+        base,
+        lambda p: p.spec,
+        kind="processes",
+        what="proces",
+        subject="Proces zmienił się",
+    ):
         process = await get(s, process_id)
-    await _check_name(s, spec.name, process.id)
-    data = spec.model_dump()
-    if data == process.spec:
-        return process  # bez zmian
-    if base is not None and base != revision(process.spec):
-        raise Conflict(
-            "processes.stale",
-            "Proces zmienił się od czasu, gdy go wczytano. Wczytaj nową wersję albo zapisz mimo to.",
-        )
-    await _check_access(s, actor, spec, _stored_spec(process))
-    process.name, process.spec = spec.name, data
-    _audit(s, actor, "process.update", process)
+        await _check_name(s, spec.name, process.id)
+        data = spec.model_dump()
+        if data != process.spec:
+            await _check_access(s, actor, spec, _stored_spec(process))
+            process.name, process.spec = spec.name, data
+            _audit(s, actor, "process.update", process)
     return process
 
 

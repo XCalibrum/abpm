@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Copy, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, Switch } from "@/modules/design_system";
 import { cleanForm, emptyForm, FormBuilder, FormFill, formOf, problems, withPrefill, type Form, type FormField, type Values } from "@/modules/forms";
+import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { fillable, keptValues, PALETTE, rekey, STORABLE, templateValues, type Template } from "./model";
@@ -21,13 +22,40 @@ function Editor({ template }: { template: Template | null }) {
   const [shared, setShared] = useState(template?.visibility === "public");
   const [form, setForm] = useState<Form>(() => (template ? formOf(template.form) : emptyForm()));
   const [values, setValues] = useState<Values>(() => (template ? withPrefill(formOf(template.form), template.values) : {}));
-  const [savedKeys] = useState(() => new Set((template?.form.sections ?? []).flatMap((s) => s.fields).map((f) => f.key)));
+  const [savedKeys, setSavedKeys] = useState(() => new Set((template?.form.sections ?? []).flatMap((s) => s.fields).map((f) => f.key)));
   // nowy szablon zaczyna się od pól, istniejący od danych
   const [tab, setTab] = useState<Tab>(template ? "data" : "fields");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const touched = useTouched();
   const readOnly = template ? !template.can_edit : false;
+  const show = useCallback(
+    (fresh: Template) => {
+      const next = formOf(fresh.form);
+      setName(fresh.name);
+      setDescription(fresh.description);
+      setShared(fresh.visibility === "public");
+      setForm(next);
+      setValues(withPrefill(next, fresh.values));
+      setSavedKeys(new Set(fresh.form.sections.flatMap((s) => s.fields).map((f) => f.key)));
+      setError(null);
+      touched.reset();
+    },
+    [touched],
+  );
+  const sync = useVersioned<Template>({
+    kind: "form_template",
+    id: template?.id ?? null,
+    load: () => api<Template>(`/form-templates/${template?.id}`),
+    adopt: show,
+    dirty: touched.dirty,
+    onError: setError,
+  });
+  const { seen } = sync;
+  useEffect(() => {
+    if (template) seen(template);
+  }, [template, seen]);
   const invalid = !name.trim() || problems(form).length > 0 || fillable(form).length === 0;
 
   const body = (templateName: string, visibility: "private" | "public") => {
@@ -53,7 +81,8 @@ function Editor({ template }: { template: Template | null }) {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      // `null` = konflikt zapisu, zostajemy na ekranie z wyborem
+      if ((await action()) === null) return setBusy(false);
       navigate(to, { replace: true });
     } catch (e) {
       setError(humanMessage(e));
@@ -64,15 +93,20 @@ function Editor({ template }: { template: Template | null }) {
   const save = () =>
     run(async () => {
       const data = body(name.trim(), shared ? "public" : "private");
-      if (template) return api(`/form-templates/${template.id}`, { method: "PUT", body: data });
+      if (template) return sync.write((query) => api(`/form-templates/${template.id}${query}`, { method: "PUT", body: data }));
       const made = await api<Template>("/form-templates", { method: "POST", body: data });
       if (folder) await api(`/form-templates/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
     }, back);
+
+  const overwrite = async () => {
+    if (await sync.rebase()) await save();
+  };
 
   /** Cudzy publiczny szablon: własna prywatna kopia z tym, co widać na ekranie. */
   const copy = () => run(() => api("/form-templates", { method: "POST", body: body(`${name} ${t("forms_lib.copy_suffix")}`.slice(0, 120), "private") }), "/forms");
 
   return (
+    <div {...touched.props}>
     <Page
       className="max-w-none"
       comments={template ? { kind: "form_template", id: template.id } : undefined}
@@ -80,6 +114,7 @@ function Editor({ template }: { template: Template | null }) {
       crumbs={[{ label: t("nav.forms"), to: back }]}
       actions={
         <>
+          {template && <PresenceMark kind="form_template" id={template.id} />}
           {template && (
             <Button busy={busy} onClick={() => void copy()}>
               <Copy size={14} aria-hidden />
@@ -103,6 +138,7 @@ function Editor({ template }: { template: Template | null }) {
       }
     >
       {error && <Alert>{error}</Alert>}
+      <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
       {!readOnly && (
         <>
           <Card>
@@ -126,7 +162,7 @@ function Editor({ template }: { template: Template | null }) {
         </>
       )}
       {!readOnly && tab === "fields" ? (
-        <FormBuilder form={form} onChange={changeForm} allowed={PALETTE} extra={constValue} />
+        <FormBuilder key={sync.epoch} form={form} onChange={changeForm} allowed={PALETTE} extra={constValue} />
       ) : (
         <Card>
           {fillable(form).length === 0 ? (
@@ -147,6 +183,7 @@ function Editor({ template }: { template: Template | null }) {
         />
       )}
     </Page>
+    </div>
   );
 }
 

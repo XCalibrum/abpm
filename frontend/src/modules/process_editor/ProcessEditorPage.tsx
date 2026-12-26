@@ -4,14 +4,13 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
 import { useChannelKinds } from "@/modules/settings/api";
-import { PresenceMark } from "@/modules/presence";
+import { PresenceMark, SyncNotice } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
 import type { ProcessDetail, ProcessSpec } from "./processApi";
 import { changedSteps, ProcessAssistant } from "./ProcessAssistant";
-import { SyncNotice } from "./SyncNotice";
 import { useProcess } from "./useProcess";
 
 /** Edytor procesu `/processes/:processId`: kanwa z bloczkiem startowym, poolami i krokami; każda zmiana zapisuje się od razu. */

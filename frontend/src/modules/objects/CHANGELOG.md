@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.21.0 — 2026-12-26
+- Edytor obiektu i układu rekordu: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie.
+
 ## Niewydane
 
 - Układy rekordu edytuje się na podstronie (`layouts/_new|:key`) kreatorem formularza (`FormBuilder layout`) z warunkiem „Kiedy się pojawia” (`pickLayout`). Lista w edytorze obiektu ustala pierwszeństwo.

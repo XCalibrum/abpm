@@ -7,10 +7,8 @@ import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, Switch } from "@/m
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { newId, removePool, tidySystemPool, type Pool, type ProcessDetail } from "./processApi";
-import { PresenceMark } from "@/modules/presence";
-import { SyncNotice } from "./SyncNotice";
+import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { useProcess } from "./useProcess";
-import { useTouched } from "./useTouched";
 
 function PoolForm({ process, poolId, agents, save, saveErrors, notice, touch }: { process: ProcessDetail; poolId: string; agents: AgentSummary[]; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
   const t = useT();

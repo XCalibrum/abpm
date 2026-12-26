@@ -8,9 +8,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.errors import DomainError
+from app.core.errors import Conflict, DomainError
+from app.core.revision import revision
 from modules import agents, identity, mcp_gateway, processes
 from modules import sources as sources_module
+from modules.builder import seen
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
 from modules.builder.hold_guard import ensure_process
 from modules.builder.process_edit import EDIT_TOOL, apply_changes
@@ -26,6 +28,10 @@ KNOWLEDGE_TOOLS = (
 )
 SKILL_TOOLS = (*SKILL_ONLY_TOOLS, *KNOWLEDGE_TOOLS)
 AGENT_TOOLS = ("builder_create_agent", "builder_update_agent", "builder_set_agent_desktop")
+STALE_PROCESS = (
+    "Proces zmienił się od czasu, gdy go wczytałeś, więc zapis został odrzucony. Wczytaj go od nowa "
+    "(builder_get_process), nałóż swoje zmiany na aktualną definicję i zapisz z nowym base."
+)
 ESCALATION_SKILL = "Agent nie nadaje zakresu budowania (builder) skillom. Włącza go człowiek w UI."
 ESCALATION_CAPABILITY = (
     "Agent nie nadaje powłoki (shell) ani komend lokalnych (cmd:<id>). Zostaw je takie jak w builder_get_skill, "
@@ -279,13 +285,17 @@ def write_resource_tools(
         return await save(grant, identity.Permission.AGENT_MANAGE, "update", work)
 
     # --- B5: procesy --------------------------------------------------------------------------
-    async def _process_out(s: AsyncSession, process: Any) -> tuple[str, str, dict[str, Any]]:
+    async def _process_out(
+        s: AsyncSession, grant: mcp_gateway.Grant, process: Any
+    ) -> tuple[str, str, dict[str, Any]]:
         d = await processes.detail(s, process)
+        seen.remember(grant, process.id, d["revision"])
         spec = processes.ProcessSpec.model_validate(d["spec"])
         return (
             "process",
             process.id,
             {
+                "revision": d["revision"],
                 "published_version": d["published_version"],
                 "has_unpublished_changes": d["has_unpublished_changes"],
                 "ready": d["ready"],
@@ -299,18 +309,25 @@ def write_resource_tools(
         ensure_process(spec, None)
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
-            return await _process_out(s, await processes.create_process(s, actor, spec))
+            return await _process_out(s, grant, await processes.create_process(s, actor, spec))
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "create", work)
 
     async def update_process(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         process_id = _id(args)
         spec = parse(processes.ProcessSpec, args.get("spec"), "proces")
+        base = str(args.get("base") or "") or seen.recall(grant, process_id)
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await processes.get_for(s, actor, process_id, edit=True)
             ensure_process(spec, processes.ProcessSpec.model_validate(current.spec))
-            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+            try:
+                saved = await processes.update_process(s, actor, process_id, spec, base=base)
+            except Conflict as exc:
+                if exc.code != "processes.stale":
+                    raise
+                raise Conflict(exc.code, STALE_PROCESS) from None
+            return await _process_out(s, grant, saved)
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
 
@@ -320,10 +337,12 @@ def write_resource_tools(
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await processes.get_for(s, actor, process_id, edit=True)
+            read = revision(current.spec)
             before = processes.ProcessSpec.model_validate(current.spec)
             spec = parse(processes.ProcessSpec, apply_changes(before.model_dump(), args), "proces")
             ensure_process(spec, before)
-            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+            saved = await processes.update_process(s, actor, process_id, spec, base=read)
+            return await _process_out(s, grant, saved)
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
 
@@ -338,8 +357,10 @@ def write_resource_tools(
 
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await processes.get_for(s, actor, process_id, edit=True)
+            read = revision(current.spec)
             spec = parse(processes.ProcessSpec, {**current.spec, "channels": channels}, "proces")
-            return await _process_out(s, await processes.update_process(s, actor, process_id, spec))
+            saved = await processes.update_process(s, actor, process_id, spec, base=read)
+            return await _process_out(s, grant, saved)
 
         return await save(grant, identity.Permission.PROCESS_MANAGE, "update", work)
 
@@ -484,8 +505,9 @@ def write_resource_tools(
             tool(
                 "builder_update_process",
                 "Zapisuje SZKIC procesu (pełny spec) po id. Przebiegi dalej działają według opublikowanej wersji. "
-                "Zwraca ready i issues.",
-                {"id": text, "spec": spec_arg},
+                "Zwraca ready i issues. W base podaj revision z ostatniego wczytania (builder_get_process) albo zapisu. "
+                "Gdy ktoś zmienił proces w międzyczasie, zapis jest odrzucany: wczytaj proces od nowa.",
+                {"id": text, "spec": spec_arg, "base": text},
                 ["id", "spec"],
                 update_process,
             ),

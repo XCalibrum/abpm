@@ -49,6 +49,7 @@ TOOLS = [
     "builder_update_page",
     "builder_publish_page",
     "builder_publish_process",
+    "builder_get_process",
 ]
 
 
@@ -507,3 +508,40 @@ async def test_files_knowledge_is_created_and_its_files_listed(client, container
     listed = json.loads(text)
     assert listed["total"] == 0
     assert listed["limits"] == {"max_file_mb": 5, "file_types": ["pdf", "docx"]}
+
+
+async def test_update_process_refuses_a_draft_changed_meanwhile(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_agent", spec=agent_spec("Analityk"))
+    assert not err, text
+    agent_id = json.loads(text)["id"]
+    err, text = await _call(client, h, "builder_create_process", spec=process_spec(agent_id))
+    assert not err, text
+    proc = json.loads(text)
+    url = f"/api/processes/{proc['id']}"
+
+    async def by_hand(description: str) -> None:
+        spec = (await client.get(url)).json()["spec"]
+        r = await client.put(url, json={**spec, "description": description})
+        assert r.status_code == 200, r.text
+
+    # bez base: liczy się wersja, którą agent widział w tym przebiegu
+    await by_hand("ręcznie")
+    mine = process_spec(agent_id, description="od agenta")
+    err, text = await _call(client, h, "builder_update_process", id=proc["id"], spec=mine)
+    assert err and "builder_get_process" in text, text
+    assert (await client.get(url)).json()["spec"]["description"] == "ręcznie"
+
+    err, text = await _call(client, h, "builder_get_process", id=proc["id"])
+    assert not err, text
+    read = json.loads(text)["revision"]
+    err, text = await _call(
+        client, h, "builder_update_process", id=proc["id"], spec=mine, base=read
+    )
+    assert not err, text
+
+    # podany stary base odpada, nawet gdy pamięć jest świeża
+    err, text = await _call(
+        client, h, "builder_update_process", id=proc["id"], spec=process_spec(agent_id), base=read
+    )
+    assert err and "builder_get_process" in text, text

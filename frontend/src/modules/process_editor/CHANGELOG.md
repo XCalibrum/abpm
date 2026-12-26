@@ -6,6 +6,7 @@
 - Jedna „Bramka” w palecie, w jej ustawieniach wybór: jedną drogą (warunek) albo wszystkimi naraz (dawne „Rozdziel”).
 - „Połącz” wstawia, przesuwa i usuwa system (`joins.ts`): stoi tam, gdzie gałęzie się schodzą. Nie ma go w palecie ani kosza.
 - Droga „gdy odrzucone” (kotwica, przewód, linia łączenia) jest żółta, „gdy błąd” zostaje czerwona.
+- Zapis procesu i komunikat o konflikcie na wspólnych `useVersioned` i `SyncNotice` z modułu presence.
 
 ## 0.50.0 — 2026-12-26
 - Lista procesów stronicowana na serwerze, filtry: element startowy, zadania dla ludzi, opublikowany, agent. Dodatkowe kolumny tabeli.

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, Download, Table2, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon } from "@/modules/design_system";
+import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
@@ -121,19 +122,37 @@ export function ObjectFormPage() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [audit, setAudit] = useState<ObjectDetail | null>(null);
+  const touched = useTouched();
+  const show = useCallback((o: ObjectDetail) => {
+    setAudit(o);
+    setName(o.name);
+    setApiName(o.key ?? "");
+    setDescription(o.description);
+    setForm(toForm(o.fields, o.sections));
+    setIssues([]);
+    setErrors([]);
+    touched.reset();
+  }, [touched]);
+  const sync = useVersioned<ObjectDetail>({
+    kind: "object",
+    id: editing ? objectId : null,
+    load: () => api<ObjectDetail>(`/objects/${objectId}`),
+    adopt: show,
+    dirty: touched.dirty,
+    same: setAudit,
+    onError: (message) => setErrors([message]),
+  });
+  const { seen } = sync;
   useEffect(() => {
     if (!editing) return;
     api<ObjectDetail>(`/objects/${objectId}`).then(
       (o) => {
-        setAudit(o);
-        setName(o.name);
-        setApiName(o.key ?? "");
-        setDescription(o.description);
-        setForm(toForm(o.fields, o.sections));
+        seen(o);
+        show(o);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
-  }, [editing, objectId]);
+  }, [editing, objectId, seen, show]);
 
   const { related, dialogs } = useRelatedBlocks(editing ? objectId : null);
 
@@ -153,8 +172,9 @@ export function ObjectFormPage() {
     try {
       const { fields, sections } = fromForm(form, (n) => t("obj.section.default", { n }));
       const body = { name, description, fields, sections, ...((editing || keyEdited) && apiName ? { key: apiName } : {}) };
-      if (editing) await api(`/objects/${objectId}`, { method: "PUT", body });
-      else {
+      if (editing) {
+        if (!(await sync.write((query) => api<ObjectDetail>(`/objects/${objectId}${query}`, { method: "PUT", body })))) return;
+      } else {
         const created = await api<{ id: string }>("/objects", { method: "POST", body });
         if (folder) await api(`/objects/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       }
@@ -165,6 +185,9 @@ export function ObjectFormPage() {
     } finally {
       setBusy(false);
     }
+  };
+  const overwrite = async () => {
+    if (await sync.rebase()) await submit();
   };
   const remove = async () => {
     try {
@@ -193,6 +216,7 @@ export function ObjectFormPage() {
 
   return (
     <>
+      <div {...touched.props}>
       <FormPage
         title={editing ? name || "…" : t("obj.new")}
         audit={audit ?? undefined}
@@ -208,6 +232,7 @@ export function ObjectFormPage() {
           (!editing || audit) && (
             <>
               <FormBuilder
+                key={sync.epoch}
                 translateScope={editing ? `object:${objectId}` : undefined}
                 form={form}
                 onChange={setForm}
@@ -223,6 +248,7 @@ export function ObjectFormPage() {
         extraActions={
           editing ? (
             <>
+              <PresenceMark kind="object" id={objectId} />
               {audit && <VersionActions apiBase={`/objects/${objectId}`} uiBase={`${BASE}/${objectId}`} state={audit} onChanged={() => window.location.reload()} />}
               <a href={`/api/objects/${objectId}/export`} download={`${name || "obiekt"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
                 <Download size={14} aria-hidden />
@@ -239,6 +265,7 @@ export function ObjectFormPage() {
           ) : undefined
         }
       >
+        <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
         {audit && <VersionStatus state={audit} />}
         <InputField label={t("obj.name")} translateRef={editing ? `object:${objectId}:name` : undefined} value={name} onChange={setName} required error={issues.find((x) => x.path === "name")?.message} />
         {editing && <IconField owner={{ kind: "object", id: objectId }} fallback={<TileIcon icon={Database} />} />}
@@ -256,6 +283,7 @@ export function ObjectFormPage() {
         </AdvancedOnly>
         <TextArea label={t("obj.description")} translateRef={editing ? `object:${objectId}:description` : undefined} value={description} onChange={setDescription} rows={2} />
       </FormPage>
+      </div>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.delete_title")} message={t("obj.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
   );

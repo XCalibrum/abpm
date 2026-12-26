@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.21.0 — 2026-12-26
+- Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 agents|skills|knowledge.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`). Dotyczy agentów, skilli i wiedzy (przepis pobierania układany przez serwer nie zmienia wersji).
+
 ## Niewydane
 - Grupa narzędzi wbudowanych `library` w skillu: agent dostaje `library_save`, `library_search`, `library_read` (moduł `library`).
 - `POST /api/agents/packages/{slug}/install`: paczka agenta tematycznego jako jedna operacja (skill z instrukcjami, zasadami i serwerami MCP paczki oraz agent z tym skillem). Wymaga zainstalowanych serwerów MCP paczki i uprawnienia `mcp.manage`, nazwa zajęta daje błąd (opcjonalne `name`).

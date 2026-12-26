@@ -3,7 +3,9 @@ import { useT } from "@/shared/i18n";
 import { usePresence } from "./usePresence";
 
 /** Dyskretny znacznik „X edytuje” przy elemencie. Sygnał, nie blokada. Nic nie rysuje, gdy nikogo nie ma. */
-export function PresenceMark({ kind, id, announce = true }: { kind: "process" | "agent" | "task"; id: string; announce?: boolean }) {
+export type PresenceKind = "process" | "agent" | "task" | "skill" | "knowledge" | "object" | "page" | "form_template";
+
+export function PresenceMark({ kind, id, announce = true }: { kind: PresenceKind; id: string; announce?: boolean }) {
   const t = useT();
   const others = usePresence(kind, id, announce);
   if (others.length === 0) return null;

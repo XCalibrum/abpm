@@ -1,6 +1,7 @@
 # CHANGELOG — design_system
 
 ## Niewydane
+- `FolderView`: opcjonalne `kinds`, filtr po rodzaju w panelu „Filtry” (usługi wyzwalające, usługi zewnętrzne, poświadczenia, wiedza). Wybrany rodzaj pokazuje pasujące elementy ze wszystkich folderów i zapisuje się we własnych widokach.
 - Sortowanie list (`FolderView`, także z nagłówków tabeli) jest zapamiętane w przeglądarce osobno dla każdego użytkownika i strony (`useListSort`, `setListUser`).
 - Listy z kafelkami: przełącznik kafelki / tabela (`FilterBar viewToggle`, `useListView`, osobny wybór dla każdej listy w ciasteczku `abpm_list_views`). `TileGrid` i `Tile` same renderują tabelę (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
 - `InputField`: opcjonalne `translateRef` (ikona wartości w innych językach), `Tile`: `title` może być węzłem.

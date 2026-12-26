@@ -168,6 +168,7 @@ export function TriggersPage() {
       emptyIcon={Zap}
       emptyText={t("empty.triggers")}
       searchLabel={t("trigger.search")}
+      kinds={{ of: (s) => s.kind, options: (Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k, label: t(`trigger.kind.${k}`) })) }}
       newItem={{ to: `${BASE}/new`, label: t("trigger.new") }}
       fetchItems={(scope) => api<{ items: TriggerService[] }>(`/trigger-services${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
       idOf={(s) => s.id}

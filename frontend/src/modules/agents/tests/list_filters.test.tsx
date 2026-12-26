@@ -52,6 +52,8 @@ describe("lista agentów na serwerze", () => {
     const u = userEvent.setup();
     const calls = open();
     await screen.findByRole("link", { name: /^Agent 00/ }, { timeout: 10000 });
+    // liczby liter przychodzą z serwera, pozycje bieżącej strony nie liczą się drugi raz
+    expect(screen.getByTitle("Pozycji: 30")).toHaveTextContent("A");
     expect(lastQuery(calls).get("in_folder")).toBe("root");
     expect(lastQuery(calls).get("limit")).toBe("24");
     await u.click(screen.getByRole("button", { name: "Następna strona" }));

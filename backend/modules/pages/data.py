@@ -80,12 +80,16 @@ def _labels(obj: Any) -> dict[str, dict[str, Any]]:
 
 
 def laid_out(
-    obj: Any, layout: str, chosen: list[str], fallback: list[str]
+    obj: Any,
+    layout: str,
+    chosen: list[str],
+    fallback: list[str],
+    data: dict[str, Any] | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
-    """Pola i sekcje widoku rekordu komponentu. Wskazany układ (albo, gdy nic nie wybrano, domyślny układ obiektu)
-    daje pola, kolejność i sekcje. Inaczej pola z ``chosen`` (puste = ``fallback``) w sekcjach z definicji obiektu."""
+    """Pola i sekcje widoku rekordu komponentu. Wskazany układ (albo, gdy nic nie wybrano, układ obiektu pasujący
+    warunkiem do ``data`` rekordu lub domyślny) daje pola, kolejność i sekcje. Inaczej pola z ``chosen`` (puste = ``fallback``) w sekcjach z definicji obiektu."""
     known = _labels(obj)
-    named = objects.layout_sections(obj, layout) if layout or not chosen else None
+    named = objects.layout_sections(obj, layout, data) if layout or not chosen else None
     if named is not None:
         sections = [{**sec, "keys": [k for k in sec["keys"] if k in known]} for sec in named]
         sections = [sec for sec in sections if sec["keys"]]
@@ -324,7 +328,7 @@ async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, An
     if not rows:
         return {"empty": True, "missing": True}
     rec = rows[0]
-    keys, sections = laid_out(obj, c.layout, c.columns, list(_labels(obj)))
+    keys, sections = laid_out(obj, c.layout, c.columns, list(_labels(obj)), rec.data)
     columns = _cols(obj, keys)
     related = []
     for rel in c.related:
@@ -499,7 +503,7 @@ async def record_detail(
     objects.records.audit_read(s, obj, [rec.id], actor_id=actor_id, via="page")
     secret = objects.records.confidential_keys(obj)
     keys, sections = laid_out(
-        obj, c.layout, c.detail_columns, [k for k in _labels(obj) if k not in secret]
+        obj, c.layout, c.detail_columns, [k for k in _labels(obj) if k not in secret], rec.data
     )
     columns = _cols(obj, keys)
     labels = await objects.records.labels_for(s, obj, [rec])

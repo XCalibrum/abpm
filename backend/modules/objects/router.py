@@ -19,7 +19,7 @@ from modules.identity import FolderMeta, Permission, Principal, audited_route, m
 from modules.identity.deps import current_user, require
 from modules.objects import portable, records, related, service, views
 from modules.objects.models import ObjectDef
-from modules.objects.spec import ObjectSpec
+from modules.objects.spec import MAX_LAYOUTS, ObjectSpec, RecordLayout
 
 router = APIRouter(prefix="/objects", tags=["objects"], route_class=audited_route(ObjectDef))
 manage = require(Permission.OBJECT_MANAGE)
@@ -134,6 +134,22 @@ async def update_object(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     obj = await service.update(s, p, object_id, body)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+class LayoutsIn(BaseModel):
+    layouts: list[RecordLayout] = Field(max_length=MAX_LAYOUTS)
+
+
+@router.put("/{object_id}/layouts")
+async def update_layouts(
+    object_id: str,
+    body: LayoutsIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    obj = await service.set_layouts(s, p, object_id, body.layouts)
     await s.commit()
     return service.to_dict(obj)
 

@@ -118,3 +118,31 @@ export function describeFilter(
   };
   return walk(g, false);
 }
+
+const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v);
+const text = (v: unknown) => String(v ?? "").toLowerCase();
+
+/** Jeden warunek na wartości pola, te same reguły co `_match` po stronie serwera (`objects/records.py`). */
+function holds(value: unknown, c: FilterCondition): boolean {
+  if (c.op === "contains") {
+    const needle = text(c.value);
+    return Array.isArray(value) ? value.some((v) => text(v).includes(needle)) : text(value).includes(needle);
+  }
+  if (value === undefined || value === null) return c.op === "ne" && c.value !== null && c.value !== undefined;
+  if (Array.isArray(value)) return c.op === "eq" ? value.includes(c.value) : c.op === "ne" ? !value.includes(c.value) : false;
+  if (typeof value === "boolean" || c.op === "eq" || c.op === "ne") {
+    const eq = norm(value) === norm(c.value) || text(value) === text(c.value);
+    return c.op === "eq" ? eq : !eq;
+  }
+  const right = typeof value === "number" ? (String(c.value ?? "").trim() === "" ? NaN : Number(c.value)) : String(c.value ?? "");
+  if (typeof right === "number" && Number.isNaN(right)) return false;
+  const [a, b] = [value as number | string, right];
+  return c.op === "gt" ? a > b : c.op === "gte" ? a >= b : c.op === "lt" ? a < b : c.op === "lte" ? a <= b : false;
+}
+
+/** Czy dane jednego rekordu spełniają filtr (pusta grupa: tak). */
+export function matchesFilter(g: FilterGroup, data: Record<string, unknown>): boolean {
+  if (!g.items.length) return true;
+  const test = (i: FilterItem) => (isGroup(i) ? matchesFilter(i, data) : holds(data[i.field], i));
+  return g.op === "and" ? g.items.every(test) : g.items.some(test);
+}

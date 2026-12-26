@@ -8,6 +8,9 @@ import { hostOf, type ServiceItem } from "./servicesApi";
 
 export const SERVICES = "/config/services";
 
+/** Rodzaj usługi do filtra: import OpenAPI/Swagger i ręczna definicja to REST, WSDL to SOAP, reszta to brokery. */
+const serviceKind = (format: string) => (format === "wsdl" ? "soap" : format === "kafka" || format === "rabbitmq" ? format : "rest");
+
 export function ServicesPage() {
   const t = useT();
   return (
@@ -19,6 +22,15 @@ export function ServicesPage() {
       emptyIcon={Plug}
       emptyText={t("empty.services")}
       searchLabel={t("svc.search")}
+      kinds={{
+        of: (s) => serviceKind(s.format),
+        options: [
+          { value: "rest", label: "REST" },
+          { value: "soap", label: "SOAP" },
+          { value: "kafka", label: t("trigger.kind.kafka") },
+          { value: "rabbitmq", label: t("trigger.kind.rabbitmq") },
+        ],
+      }}
       newItem={{ to: `${SERVICES}/new`, label: t("svc.add") }}
       fetchItems={(scope) => api<Page<ServiceItem>>(`/services?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}
       idOf={(s) => s.id}

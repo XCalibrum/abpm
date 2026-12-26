@@ -29,8 +29,8 @@ def media_type(headers: dict[bytes, bytes]) -> str:
     return headers.get(b"content-type", b"").decode("latin-1").split(";")[0].strip().lower()
 
 
-#: trasy, których ciałem są bajty, a nie tekst: nagranie WAV i paczka ZIP dodatku
-_BINARY_PATHS = ("/api/voice/transcribe", "/api/addons/upload")
+#: trasy, których ciałem są bajty, a nie tekst: paczka ZIP dodatku (nagrania przepuszcza typ ``audio/``)
+_BINARY_PATHS = ("/api/addons/upload",)
 
 
 class NulGuardMiddleware:
@@ -47,7 +47,8 @@ class NulGuardMiddleware:
         media = media_type(dict(scope["headers"]))
         # pliki (multipart) mogą zawierać dowolne bajty; każde inne ciało (JSON, ``+json``, brak
         # nagłówka, tekst) sprawdzamy — parser aplikacji potrafi je odczytać jako JSON
-        binary = scope["path"] in _BINARY_PATHS
+        # nagranie to bajty, a FastAPI nie czyta ``audio/*`` jako JSON
+        binary = scope["path"] in _BINARY_PATHS or media.startswith("audio/")
         if scope["method"] not in _METHODS or media.startswith("multipart/") or binary:
             await self.app(scope, receive, send)
             return

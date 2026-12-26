@@ -7,7 +7,7 @@ import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
 import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
-import { BROWSER_EDIT, type Credential } from "./credentialKinds";
+import { BROWSER_EDIT, KIND_ORDER, type Credential } from "./credentialKinds";
 import { leaveTo } from "./leaveTo";
 
 const BASE = "/config/credentials";
@@ -23,6 +23,7 @@ export function CredentialsPage() {
       emptyIcon={KeyRound}
       emptyText={t("empty.credentials")}
       searchLabel={t("cred.search")}
+      kinds={{ of: (c) => c.kind, options: KIND_ORDER.map((k) => ({ value: k, label: t(`cred.kind.${k}`) })) }}
       toggles={[{ id: "needs_auth", label: t("cred.filter.needs_auth"), match: (c) => !c.has_secret || c.connected === false }]}
       newItem={{ to: `${BASE}/new`, label: t("cred.add") }}
       fetchItems={(scope) => api<Page<Credential>>(`/credentials?limit=100${scope === "all" ? "" : `&scope=${scope}`}`).then((r) => r.items)}

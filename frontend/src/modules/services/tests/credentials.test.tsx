@@ -104,6 +104,23 @@ describe("Poświadczenia", () => {
     expect(screen.getByText("Wymaga autoryzacji")).toBeInTheDocument();
   });
 
+  it("filtr „Rodzaj” pokazuje poświadczenia wybranego rodzaju, także z folderów", async () => {
+    const token = { ...JIRA, id: "c2", name: "Token CRM", kind: "bearer", used_by: [], folder_id: "f1" };
+    api([JIRA, token], { "GET /folders?scope=credentials": () => ({ json: { items: [{ id: "f1", name: "Integracje", parent_id: null }] } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials" });
+    expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
+    expect(screen.queryByText("Token CRM")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Filtry/ }));
+    const group = screen.getByRole("radiogroup", { name: "Rodzaj" });
+    expect(within(group).getAllByRole("radio")).toHaveLength(3);
+    await user.click(within(group).getAllByRole("radio")[2]!);
+    expect(screen.getByText("Token CRM")).toBeInTheDocument();
+    expect(screen.queryByText("Jira produkcja")).not.toBeInTheDocument();
+    await user.click(within(group).getByRole("radio", { name: "Wszystkie rodzaje" }));
+    expect(screen.getByText("Jira produkcja")).toBeInTheDocument();
+  });
+
   it("pokazuje miejsca użycia na liście i w szczegółach", async () => {
     api([JIRA]);
     const user = userEvent.setup();

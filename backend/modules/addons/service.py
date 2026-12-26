@@ -49,7 +49,16 @@ CATALOG: dict[str, dict[str, Any]] = {
         },
         "url": "https://github.com/XCalibrum/xbpm-udm/releases/latest/download/xbpm-udm.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-udm",
-    }
+    },
+    "voice": {
+        "name": "XBPM Voice",
+        "description": {
+            "pl": "Dyktowanie treści do pól. Mowa jest rozpoznawana na serwerze XBPM.",
+            "en": "Dictate into fields. Speech is recognised on the XBPM server.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-voice/releases/latest/download/xbpm-voice.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-voice",
+    },
 }
 
 

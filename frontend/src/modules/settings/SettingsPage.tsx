@@ -26,7 +26,6 @@ import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 import { PacksCard } from "./PacksCard";
-import { VoiceCard } from "@/modules/voice";
 import { AddonsTab } from "@/modules/addons";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -178,7 +177,14 @@ export function SettingsPage() {
 
       {tab === "languages" && <LanguagesTab />}
 
-      {tab === "addons" && <AddonsTab />}
+      {tab === "addons" && (
+        <>
+          <AddonsTab />
+          {can("mcp.manage") && (
+            <PacksCard enabled={items[KEYS.packsOnline]?.value === true} error={errors[KEYS.packsOnline]} onToggle={(v) => save(KEYS.packsOnline, v)} />
+          )}
+        </>
+      )}
 
       {tab === "cli" && (
         <>
@@ -240,10 +246,6 @@ export function SettingsPage() {
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AutostartCard />
-          {can("settings.manage") && <VoiceCard />}
-          {can("mcp.manage") && (
-            <PacksCard enabled={items[KEYS.packsOnline]?.value === true} error={errors[KEYS.packsOnline]} onToggle={(v) => save(KEYS.packsOnline, v)} />
-          )}
           <AboutCard>
             <AdvancedOnly>
               <Row label={t("settings.version")}>

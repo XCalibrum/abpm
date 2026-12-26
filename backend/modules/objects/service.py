@@ -5,16 +5,19 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
+from app.core.filter_expr import FilterGroup
 from app.core.text import contains
 from modules import audit, forms
 from modules.identity import Principal
 from modules.objects import indexing, records
 from modules.objects.models import ObjectDef, ObjectDefVersion
-from modules.objects.spec import COMPATIBLE, MAX_OBJECTS, ObjectSpec
+from modules.objects.spec import COMPATIBLE, MAX_OBJECTS, ObjectSpec, RecordLayout
 
 
 def to_spec(obj: ObjectDef) -> ObjectSpec:
@@ -26,23 +29,33 @@ def to_spec(obj: ObjectDef) -> ObjectSpec:
             "description": obj.description,
             "fields": fields,
             "sections": obj.sections,
-            "layouts": _pruned(obj.layouts, {f["key"] for f in fields}),
+            "layouts": _pruned(obj.layouts, fields),
         }
     )
 
 
-def _pruned(layouts: list[dict[str, Any]] | None, keys: set[str]) -> list[dict[str, Any]]:
-    """Układy bez pól, których już nie ma w definicji (usunięte pole znika z układu)."""
-    return [
-        {
-            **x,
-            "sections": [
-                {**sec, "fields": [k for k in sec.get("fields", []) if k in keys]}
-                for sec in x.get("sections", [])
-            ],
-        }
-        for x in layouts or []
-    ]
+def _pruned(
+    layouts: list[dict[str, Any]] | None, fields: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Układy bez pól, których już nie ma w definicji (usunięte pole znika z układu). Warunek używający takiego pola
+    (albo pola, które stało się poufne) przestaje działać w całości, żeby układ nie pokazywał się częściej niż miał."""
+    keys = {f["key"] for f in fields}
+    testable = {f["key"] for f in fields if f.get("type") != "file" and not f.get("confidential")}
+    out = []
+    for x in layouts or []:
+        when = FilterGroup.model_validate(x.get("when") or {})
+        usable = all(c.field in testable for c in filter_expr.conditions(when))
+        out.append(
+            {
+                **x,
+                "when": when.model_dump() if usable else FilterGroup().model_dump(),
+                "sections": [
+                    {**sec, "fields": [k for k in sec.get("fields", []) if k in keys]}
+                    for sec in x.get("sections", [])
+                ],
+            }
+        )
+    return out
 
 
 def _sections(spec: ObjectSpec) -> list[dict[str, Any]] | None:
@@ -53,14 +66,16 @@ def _layouts(spec: ObjectSpec) -> list[dict[str, Any]] | None:
     return [x.model_dump() for x in spec.layouts] if spec.layouts is not None else None
 
 
-def layout_sections(obj: ObjectDef, key: str = "") -> list[dict[str, Any]] | None:
-    """Sekcje układu rekordu ``[{title, columns, keys}]``: wskazany kluczem albo, dla pustego klucza, domyślny.
-    ``None`` = układ z pól obiektu (bez nazwanego układu albo układ już nie istnieje)."""
+def layout_sections(
+    obj: ObjectDef, key: str = "", data: dict[str, Any] | None = None
+) -> list[dict[str, Any]] | None:
+    """Sekcje układu rekordu ``[{title, columns, keys}]``: wskazany kluczem albo, dla pustego klucza, pierwszy z
+    warunkiem spełnionym przez ``data`` rekordu, a bez takiego domyślny. ``None`` = układ z pól obiektu."""
     layouts = obj.layouts or []
-    found = next(
-        (x for x in layouts if (x.get("key") == key if key else x.get("default"))),
-        None,
-    )
+    if key:
+        found = next((x for x in layouts if x.get("key") == key), None)
+    else:
+        found = _matching(obj, data or {}) or next((x for x in layouts if x.get("default")), None)
     if found is None:
         return None
     return [
@@ -71,6 +86,17 @@ def layout_sections(obj: ObjectDef, key: str = "") -> list[dict[str, Any]] | Non
         }
         for sec in found.get("sections", [])
     ]
+
+
+def _matching(obj: ObjectDef, data: dict[str, Any]) -> dict[str, Any] | None:
+    """Pierwszy układ, którego niepusty warunek pasuje do rekordu (pole tak/nie bez wartości to „nie”)."""
+    fields = [f for f in obj.fields if not f.get("hidden")]
+    values = {**{f["key"]: False for f in fields if f.get("type") == "boolean"}, **data}
+    for x in _pruned(obj.layouts, fields):
+        when = FilterGroup.model_validate(x["when"])
+        if not when.empty and records.matches(when, values):
+            return x
+    return None
 
 
 def layout_keys(obj: ObjectDef) -> set[str]:
@@ -101,7 +127,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "folder_id": obj.folder_id,
         "fields": upgrade_fields([f for f in obj.fields if not f.get("hidden")]),
         "sections": obj.sections,
-        "layouts": _pruned(obj.layouts, {f["key"] for f in obj.fields if not f.get("hidden")}),
+        "layouts": _pruned(obj.layouts, [f for f in obj.fields if not f.get("hidden")]),
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
@@ -310,6 +336,25 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
     await s.flush()
     moved = {"key_from": old_key, "key_to": obj.key} if obj.key != old_key else {}
     _audit(s, actor, "object.update", obj, changed_fields=changed, **moved)
+    return obj
+
+
+async def set_layouts(
+    s: AsyncSession, actor: Principal, object_id: str, layouts: list[RecordLayout]
+) -> ObjectDef:
+    """Zapis samych układów rekordu: to wygląd, więc działa od razu i nie tworzy wersji ani zmian szkicu."""
+    obj = await get(s, object_id)
+    current = to_spec(obj).model_dump()
+    try:
+        spec = ObjectSpec.model_validate({**current, "layouts": [x.model_dump() for x in layouts]})
+    except ValidationError as e:
+        message = e.errors()[0]["msg"].removeprefix("Value error, ")
+        raise ValidationFailed(
+            "Popraw układ rekordu.", [Issue("objects.bad_layout", message, "layouts")]
+        ) from None
+    obj.layouts = _layouts(spec)
+    await s.flush()
+    _audit(s, actor, "object.update", obj, layouts=len(spec.layouts or []))
     return obj
 
 

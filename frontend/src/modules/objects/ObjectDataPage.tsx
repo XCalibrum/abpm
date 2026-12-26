@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
@@ -16,7 +16,7 @@ import { RecordRuns } from "./RecordRuns";
 import { recordPath, RecordTable, useSelection, type RecordItem } from "./RecordTable";
 import { RelatedRecords } from "./RelatedRecords";
 import { BulkBar, RunForRecord } from "./RunForRecord";
-import { defaultLayout, withLayout, type ObjectSection, type RecordLayout } from "./layout";
+import { pickLayout, withLayout, type ObjectSection, type RecordLayout } from "./layout";
 import { displayValue, type ObjectField } from "./ObjectsPage";
 
 export { formFor } from "./RecordFields";
@@ -242,6 +242,36 @@ export function ObjectDataPage() {
   );
 }
 
+const isTextEntry = (el: EventTarget) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "file", "button"].includes(el.type));
+
+/**
+ * Pola rekordu w układzie dobranym do wartości. Podczas pisania układ czeka na wyjście z pola, żeby formularz nie
+ * przestawiał się po każdym znaku.
+ */
+function LaidRecordFields({ objectId, object, values, onChange, errors, label }: { objectId: string; object: ObjectDetail | null; values: Values; onChange: (v: Values) => void; errors: Record<string, string>; label: string }) {
+  const typing = useRef(false);
+  const [settled, setSettled] = useState(values);
+  useEffect(() => {
+    if (!typing.current) setSettled(values);
+  }, [values]);
+  const fields = object?.fields ?? [];
+  const layout = pickLayout(object?.layouts, settled, fields);
+  const laid = useMemo(() => withLayout(object?.fields ?? [], object?.sections, layout), [object, layout]);
+  return (
+    <div
+      className="space-y-4"
+      onFocus={(e) => (typing.current = isTextEntry(e.target))}
+      onBlur={(e) => {
+        if (!isTextEntry(e.target)) return;
+        typing.current = false;
+        setSettled(values);
+      }}
+    >
+      <RecordFields objectId={objectId} fields={laid.fields} sections={laid.sections} values={values} onChange={onChange} errors={errors} label={label} collapseScope={`object.${objectId}`} />
+    </div>
+  );
+}
+
 /** Nowy rekord albo jego zmiana (`/config/objects/:id/data/new|:recordId`). */
 export function RecordFormPage() {
   const { objectId = "", recordId = "new" } = useParams();
@@ -319,7 +349,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           ) : undefined
         }
       >
-        {loaded && <RecordFields objectId={objectId} {...withLayout(raw?.fields ?? [], raw?.sections, defaultLayout(raw?.layouts))} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} collapseScope={`object.${objectId}`} />}
+        {loaded && <LaidRecordFields objectId={objectId} object={raw} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />

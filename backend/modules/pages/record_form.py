@@ -39,13 +39,13 @@ async def _object(s: AsyncSession, c: Component) -> Any:
 
 
 def form_layout(
-    obj: Any, c: Component, *, creating: bool
+    obj: Any, c: Component, *, creating: bool, data: dict[str, Any] | None = None
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """Pola formularza i sekcje. Przy tworzeniu dochodzą wymagane pola spoza układu (bez nich rekord nie powstanie)."""
     fields = objects.to_dict(obj)["fields"]
     secret = objects.records.confidential_keys(obj)
     keys, sections = laid_out(
-        obj, c.layout, c.columns, [f["key"] for f in fields if f["key"] not in secret]
+        obj, c.layout, c.columns, [f["key"] for f in fields if f["key"] not in secret], data
     )
     if creating:
         missing = [f["key"] for f in fields if f.get("required") and f["key"] not in keys]
@@ -115,7 +115,9 @@ async def view(
         if not record_id:
             missing = params.get(c.param, "") != ""
             return {"object": obj.name, "mode": c.form_mode, "empty": True, "missing": missing}
-    keys, sections = form_layout(obj, c, creating=not editing)
+    # układ z warunkiem zależy od wartości rekordu, więc rekord czytamy przed układem
+    rec = await _editable(s, obj, c, params, record_id) if editing and record_id else None
+    keys, sections = form_layout(obj, c, creating=not editing, data=rec.data if rec else None)
     by_key = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
     title_of = {k: sec["title"] for sec in sections for k in sec["keys"]}
     fields = [{**by_key[k], "section": title_of.get(k, "")} for k in keys]
@@ -129,8 +131,7 @@ async def view(
         "record_id": None,
         "values": {},
     }
-    if editing and record_id:
-        rec = await _editable(s, obj, c, params, record_id)
+    if rec is not None:
         objects.records.audit_read(s, obj, [rec.id], actor_id=actor_id, via="page")
         refs = await objects.records.labels_for(s, obj, [rec])
         key = objects.records.title_key(obj)
@@ -189,7 +190,8 @@ async def save(
             "Ten formularz nie pozwala na taki zapis. Odśwież stronę.",
             status_code=409,
         )
-    keys, _ = form_layout(obj, c, creating=creating)
+    current = None if record_id is None else await _editable(s, obj, c, params, record_id)
+    keys, _ = form_layout(obj, c, creating=creating, data=current.data if current else None)
     unknown = sorted(set(data) - set(keys))
     if unknown:
         raise ValidationFailed(
@@ -202,6 +204,5 @@ async def save(
     if record_id is None:
         rec = await objects.records.create_record(s, obj, data, created_by=actor_id)
     else:
-        await _editable(s, obj, c, params, record_id)
         rec = await objects.records.update_record(s, obj, record_id, data, actor_id=actor_id)
     return {"id": rec.id}

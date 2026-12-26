@@ -12,7 +12,7 @@ import { QuickActionsCard } from "./QuickActionsCard";
 import { RecordTriggersCard } from "./RecordTriggersCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
 import { fromForm, toForm } from "./builder";
-import type { ObjectSection, RecordLayout } from "./layout";
+import type { ObjectSection } from "./layout";
 import { RecordLayoutsCard } from "./RecordLayoutsCard";
 import { FIELD_TYPES, NOT_UNIQUE, type ObjectField, type ObjectFieldType } from "./ObjectsPage";
 import { RecordFields } from "./RecordFields";
@@ -27,7 +27,6 @@ interface ObjectDetail extends AuditInfo, VersionState {
   folder_id?: string | null;
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
-  layouts?: RecordLayout[];
 }
 
 /**
@@ -117,7 +116,6 @@ export function ObjectFormPage() {
   const [apiName, setApiName] = useState("");
   const [keyEdited, setKeyEdited] = useState(false);
   const [form, setForm] = useState<Form>(() => toForm([], null));
-  const [layouts, setLayouts] = useState<RecordLayout[]>([]);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -132,7 +130,6 @@ export function ObjectFormPage() {
         setApiName(o.key ?? "");
         setDescription(o.description);
         setForm(toForm(o.fields, o.sections));
-        setLayouts(o.layouts ?? []);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
@@ -155,10 +152,7 @@ export function ObjectFormPage() {
     setErrors([]);
     try {
       const { fields, sections } = fromForm(form, (n) => t("obj.section.default", { n }));
-      // układy obejmują tylko zapisane pola, które nadal są w obiekcie
-      const known = new Set(fields.map((f) => f.key).filter(Boolean));
-      const laid = layouts.map((l) => ({ ...l, sections: l.sections.map((s) => ({ ...s, fields: s.fields.filter((k) => known.has(k)) })) }));
-      const body = { name, description, fields, sections, ...(editing ? { layouts: laid } : {}), ...((editing || keyEdited) && apiName ? { key: apiName } : {}) };
+      const body = { name, description, fields, sections, ...((editing || keyEdited) && apiName ? { key: apiName } : {}) };
       if (editing) await api(`/objects/${objectId}`, { method: "PUT", body });
       else {
         const created = await api<{ id: string }>("/objects", { method: "POST", body });
@@ -220,7 +214,7 @@ export function ObjectFormPage() {
                 record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
-              {editing && <RecordLayoutsCard layouts={layouts} fields={allFields(form).filter((f) => f.saved && f.type !== "image").map((f) => ({ key: f.key, label: f.label, type: f.type }))} onChange={setLayouts} />}
+              {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && <RecordTriggersCard objectId={objectId} />}
             </>

@@ -408,7 +408,6 @@ KNOWN = {
     "modules/settings/claude_cli.py": "hak audytu (podproces)",
     "modules/sources/service.py": "tylko url2pathname, sieć przez bramę http",
     "modules/triggers/service.py": "konsumenci zdarzeń pracują poza światem, hak audytu",
-    "modules/voice/service.py": "hak audytu (podproces)",
 }
 
 

@@ -95,14 +95,24 @@ export interface RecordMode {
   related?: { onAdd: () => void; disabledHint?: string; blocks: ReactNode };
 }
 
+/** Kreator w trybie układu rekordu: rozkłada gotowe pola obiektu w sekcjach, bez zmiany ich definicji. */
+export interface LayoutMode {
+  /** wszystkie pola, które można położyć w układzie; w palecie są te, których jeszcze nie ma na płótnie */
+  fields: FormField[];
+  preview: () => ReactNode;
+}
+
+/** od tylu wolnych pól paleta układu dostaje szukanie */
+const SEARCH_FROM = 9;
+
 const NO_KEYS: ReadonlySet<string> = new Set();
 const DATE_INPUT = { date: "date", datetime: "datetime-local", time: "time" } as const;
 const ICON_BTN = "grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-text";
 
 type Sel = { kind: "field"; pos: Pos } | { kind: "section"; s: number } | null;
-type Drag = { kind: "new"; type: FieldType } | { kind: "move"; from: Pos } | { kind: "new-section" } | { kind: "section"; from: number } | { kind: "related" } | null;
-type FieldDrag = Extract<Drag, { kind: "new" | "move" }>;
-const isFieldDrag = (d: Drag): d is FieldDrag => d?.kind === "new" || d?.kind === "move";
+type Drag = { kind: "new"; type: FieldType } | { kind: "existing"; key: string } | { kind: "move"; from: Pos } | { kind: "new-section" } | { kind: "section"; from: number } | { kind: "related" } | null;
+type FieldDrag = Extract<Drag, { kind: "new" | "existing" | "move" }>;
+const isFieldDrag = (d: Drag): d is FieldDrag => d?.kind === "new" || d?.kind === "existing" || d?.kind === "move";
 const isSectionDrag = (d: Drag) => d?.kind === "new-section" || d?.kind === "section";
 
 /** „Zaawansowany” (przełącznik w oknie pola): wyłączony = użytkownik opisuje element słowami i wpisuje etykiety, włączony = ustawienia ręczne (klucze opcji, zakresy, formaty). */
@@ -488,6 +498,7 @@ function FormBuilderInner({
   extra,
   object,
   record,
+  layout,
   allowed,
 }: {
   /** właściciel formularza: pola dostają ikonę wartości w innych językach (odnośnik `<scope>:f:<klucz pola>:label`) */
@@ -496,6 +507,8 @@ function FormBuilderInner({
   allowed?: FieldType[];
   /** pola obiektu: ta sama paleta i płótno, bez źródeł i ustawień zadania */
   record?: RecordMode;
+  /** układ rekordu: paleta z polami obiektu, bez tworzenia i edycji pól */
+  layout?: LayoutMode;
   form: Form;
   onChange: (f: Form) => void;
   /** blok podglądu i akceptacji: kroki jako źródła danych */
@@ -525,7 +538,8 @@ function FormBuilderInner({
   const [deletingSection, setDeletingSection] = useState<number | null>(null);
   const [preview, setPreview] = useState<Values>(() => initialValues(form));
   const editing = sel?.kind === "field" && form.sections[sel.pos.s]?.fields[sel.pos.f] ? { pos: sel.pos, field: form.sections[sel.pos.s]!.fields[sel.pos.f]! } : null;
-  const found = problems(form);
+  const found = layout ? [] : problems(form);
+  const [fieldQuery, setFieldQuery] = useState("");
   const problemAt = (pos: Pos) => found.filter((p) => p.pos.s === pos.s && p.pos.f === pos.f).map((p) => t(`form.problem.${p.code}`));
 
   const defaultLabel = (type: FieldType) => t(type === "object" ? "form.type.object" : "form.field.default_label");
@@ -539,15 +553,24 @@ function FormBuilderInner({
     if (next === form) return;
     onChange(next);
   };
-  const addFromPalette = (type: FieldType) => {
+  /** Miejsce na element dodany kliknięciem w palecie: za zaznaczonym albo na końcu ostatniej sekcji. */
+  const paletteSpot = () => {
     const s = sel ? (sel.kind === "field" ? sel.pos.s : sel.s) : form.sections.length - 1;
-    const index = sel?.kind === "field" ? sel.pos.f + 1 : (form.sections[s]?.fields.length ?? 0);
+    return { s, index: sel?.kind === "field" ? sel.pos.f + 1 : (form.sections[s]?.fields.length ?? 0) };
+  };
+  const addFromPalette = (type: FieldType) => {
+    const { s, index } = paletteSpot();
     addAt(type, s, index);
+  };
+  const placeAt = (key: string, s: number, index: number) => {
+    const field = layout?.fields.find((f) => f.key === key);
+    if (field && !findPos(form, key)) onChange(insertField(form, s, index, field));
   };
   const dropAt = (s: number, index: number) => {
     const current = drag;
     setDrag(null);
     if (current?.kind === "new") return addAt(current.type, s, index);
+    if (current?.kind === "existing") return placeAt(current.key, s, index);
     if (current?.kind === "move") onChange(moveField(form, current.from, { s, f: index }));
   };
   /** Nowa sekcja na miejscu `at` i od razu zaznaczona (tytuł do wpisania). */
@@ -574,7 +597,7 @@ function FormBuilderInner({
     const cols = form.sections[s]?.columns ?? 2;
     if (!isFieldDrag(current)) return;
     // obiekt nie ma pustych linii, więc upuszczenie w kolumnie dokłada pole na koniec sekcji
-    if (record) return dropAt(s, form.sections[s]?.fields.length ?? 0);
+    if (record || layout || current.kind === "existing") return dropAt(s, form.sections[s]?.fields.length ?? 0);
     let base = form;
     let field: FormField | undefined;
     if (current.kind === "new") field = create(current.type);
@@ -609,7 +632,49 @@ function FormBuilderInner({
       {related.disabledHint && <InfoTip text={related.disabledHint} label={`${t("info.more")}: ${t("form.type.related")}`} />}
     </li>
   );
-  const palette = (
+  const unplaced = layout ? layout.fields.filter((f) => !findPos(form, f.key)) : [];
+  const needle = fieldQuery.trim().toLowerCase();
+  const offeredFields = needle ? unplaced.filter((f) => f.label.toLowerCase().includes(needle) || f.key.includes(needle)) : unplaced;
+  const layoutPalette = layout && (
+    <Card title={t("form.palette")}>
+      <nav aria-label={t("form.palette")} className="space-y-4">
+        <section aria-label={t("obj.layout.palette_fields")}>
+          <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("obj.layout.palette_fields")}</h4>
+          {unplaced.length >= SEARCH_FROM && <input type="search" aria-label={t("filter.search_field")} placeholder={t("filter.search_field")} value={fieldQuery} onChange={(e) => setFieldQuery(e.target.value)} className="mb-1.5 w-full rounded-md border border-field bg-surface px-2 py-1 text-sm" />}
+          {unplaced.length === 0 && <p className="text-xs text-muted">{t("obj.layout.all_placed")}</p>}
+          <ul className="space-y-1.5">
+            {offeredFields.map((f) => {
+              const Icon = TYPE_ICONS[f.type];
+              return (
+                <li key={f.key} draggable data-palette-field={f.key} onDragStart={() => setDrag({ kind: "existing", key: f.key })} onDragEnd={() => setDrag(null)} className="cursor-grab rounded-lg border border-border bg-raised active:cursor-grabbing">
+                  <button type="button" aria-label={t("form.add", { type: f.label })} onClick={() => { const { s, index } = paletteSpot(); placeAt(f.key, s, index); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface">
+                    <Icon size={15} aria-hidden className="shrink-0 text-accent" />
+                    <span className="min-w-0 break-words">
+                      {f.label}
+                      {f.required && f.type !== "boolean" && <span aria-hidden> *</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section aria-label={t("form.group.layout")}>
+          <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("form.group.layout")}</h4>
+          <ul className="space-y-1.5">
+            {sectionItem}
+            <li draggable data-palette="image" onDragStart={() => setDrag({ kind: "new", type: "image" })} onDragEnd={() => setDrag(null)} className="cursor-grab rounded-lg border border-border bg-raised active:cursor-grabbing">
+              <button type="button" aria-label={t("form.add", { type: t("form.type.image") })} onClick={() => addFromPalette("image")} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface">
+                <ImageIcon size={15} aria-hidden className="shrink-0 text-accent" />
+                {t("form.type.image")}
+              </button>
+            </li>
+          </ul>
+        </section>
+      </nav>
+    </Card>
+  );
+  const palette = layoutPalette || (
     <Card title={t("form.palette")}>
       <nav aria-label={t("form.palette")} className="space-y-4">
         {purpose === "params" && <ul className="space-y-1.5">{sectionItem}</ul>}
@@ -793,6 +858,13 @@ function FormBuilderInner({
     </div>
   );
 
+  const imageSettings = (pos: Pos, field: FormField) => (
+    <div className="space-y-4">
+      <InputField label={t("image.alt")} value={field.label} onChange={(label) => onChange(updateField(form, pos, { label }))} />
+      <ImageSetupField value={{ image_id: field.image_id ?? "", crop: field.crop ?? null, width: field.width ?? 0 }} alt={field.label} onChange={(v) => onChange(updateField(form, pos, v))} />
+    </div>
+  );
+
   const sectionSettings = (s: number, section: { title: string; halign?: HAlign; valign?: VAlign; fields: FormField[] }) => (
     <div className="mb-2 flex flex-wrap items-end gap-3 rounded-lg border border-accent/40 bg-raised/40 p-3">
       <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} translateRef={scope ? sectionRef(scope, s) : undefined} onChange={(title) => onChange(updateSection(form, s, { title }))} />
@@ -889,7 +961,9 @@ function FormBuilderInner({
       title={t("form.canvas")}
       actions={<><Segmented label={t("form.mode")} value={mode} onChange={(m) => { setMode(m); if (m === "preview") setPreview(initialValues(form)); }} options={[{ value: "edit", label: t("form.mode.edit") }, ...(review ? [{ value: "sources" as const, label: t("form.mode.sources") }] : []), { value: "preview", label: t("form.mode.preview") }]} /></>}
     >
-      {mode === "preview" && record ? (
+      {mode === "preview" && layout ? (
+        layout.preview()
+      ) : mode === "preview" && record ? (
         record.preview()
       ) : mode === "preview" ? (
         <FormFill form={form} values={preview} onChange={setPreview} label={t("form.fill")} renderObject={object?.preview} />
@@ -925,7 +999,7 @@ function FormBuilderInner({
                   <input
                     type="text"
                     value={sec.title}
-                    maxLength={record ? 80 : 160}
+                    maxLength={record || layout ? 80 : 160}
                     onFocus={() => setSel({ kind: "section", s })}
                     onChange={(e) => onChange(updateSection(form, s, { title: e.target.value }))}
                     placeholder={t("form.section", { n: s + 1 })}
@@ -966,7 +1040,7 @@ function FormBuilderInner({
                             className={cn("flex items-center gap-2 rounded-lg border bg-surface px-2 py-1.5", bad.length ? "border-warning/60" : "border-border")}
                           >
                             <GripVertical size={14} aria-hidden className="shrink-0 cursor-grab text-muted" />
-                            <button type="button" aria-haspopup="dialog" onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+                            <button type="button" aria-haspopup={layout && f.type !== "image" ? undefined : "dialog"} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
                               <Icon size={15} aria-hidden className="shrink-0 text-accent" />
                               <span className="min-w-0 flex-1 truncate">
                                 {f.label || (f.type === "spacer" || f.type === "image" ? <span className="text-muted">{t(`form.type.${f.type}`)}</span> : <span className="text-warning">{t("form.problem.label")}</span>)}
@@ -989,13 +1063,17 @@ function FormBuilderInner({
                                   {form.read_only || f.editable === false ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
                                 </button>
                               )}
-                              <button type="button" aria-label={t("form.field.edit")} title={t("form.field.edit")} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className={ICON_BTN}>
-                                <Pencil size={14} aria-hidden />
-                              </button>
-                              <button type="button" aria-label={t("form.field.duplicate")} title={t("form.field.duplicate")} onClick={() => onChange(duplicateField(form, { s, f: i }, t("form.field.copy")))} className={ICON_BTN}>
-                                <Copy size={14} aria-hidden />
-                              </button>
-                              <button type="button" aria-label={t("form.field.delete")} title={t("form.field.delete")} onClick={() => { onChange(removeField(form, { s, f: i })); setSel(null); }} className={cn(ICON_BTN, "hover:text-danger")}>
+                              {(!layout || f.type === "image") && (
+                                <button type="button" aria-label={t("form.field.edit")} title={t("form.field.edit")} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className={ICON_BTN}>
+                                  <Pencil size={14} aria-hidden />
+                                </button>
+                              )}
+                              {!layout && (
+                                <button type="button" aria-label={t("form.field.duplicate")} title={t("form.field.duplicate")} onClick={() => onChange(duplicateField(form, { s, f: i }, t("form.field.copy")))} className={ICON_BTN}>
+                                  <Copy size={14} aria-hidden />
+                                </button>
+                              )}
+                              <button type="button" aria-label={layout ? t("obj.layout.field_remove", { name: f.label }) : t("form.field.delete")} title={layout ? t("obj.layout.field_remove", { name: f.label }) : t("form.field.delete")} onClick={() => { onChange(removeField(form, { s, f: i })); setSel(null); }} className={cn(ICON_BTN, "hover:text-danger")}>
                                 <Trash2 size={14} aria-hidden />
                               </button>
                             </span>
@@ -1051,7 +1129,7 @@ function FormBuilderInner({
     <div className={cn("grid items-start gap-4", mode !== "sources" && "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
       {mode !== "sources" && palette}
       {canvas}
-      {editing && (
+      {editing && (!layout || editing.field.type === "image") && (
         <Modal
           open
           onOpenChange={(o) => {
@@ -1063,7 +1141,7 @@ function FormBuilderInner({
           kicker={t(`form.type.${editing.field.type}`)}
           title={editing.field.label || t(`form.type.${editing.field.type}`)}
           actions={
-            record ? undefined : (
+            record || layout ? undefined : (
               <Switch
                 checked={advanced}
                 onChange={(on) => {
@@ -1075,7 +1153,7 @@ function FormBuilderInner({
             )
           }
         >
-          {record ? recordSettings(editing.pos, editing.field, record) : fieldSettings(editing.pos, editing.field)}
+          {layout ? imageSettings(editing.pos, editing.field) : record ? recordSettings(editing.pos, editing.field, record) : fieldSettings(editing.pos, editing.field)}
         </Modal>
       )}
       <ConfirmDialog

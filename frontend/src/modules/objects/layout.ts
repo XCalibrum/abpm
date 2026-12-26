@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { conditionsOf, matchesFilter, type FilterGroup } from "@/modules/design_system/filterExpr";
 import type { HAlign, VAlign } from "@/modules/forms";
 import type { ObjectField } from "./ObjectsPage";
 
@@ -51,6 +52,9 @@ export interface LayoutSection {
   title: string;
   columns: number;
   fields: string[];
+  halign?: HAlign;
+  valign?: VAlign;
+  images?: SectionImage[];
 }
 /** Nazwany układ widoku rekordu (`ObjectSpec.layouts`): jeden może być domyślny zamiast układu z pól. */
 export interface RecordLayout {
@@ -58,6 +62,8 @@ export interface RecordLayout {
   name: string;
   default: boolean;
   sections: LayoutSection[];
+  /** warunek pokazania układu na polach rekordu, pusty = układ nie włącza się sam */
+  when?: FilterGroup;
 }
 
 /**
@@ -75,7 +81,7 @@ export function withLayout<F extends { key: string; section?: string; required?:
     let title = s.title;
     for (let n = 2; titles.has(title); n += 1) title = `${s.title || "·"} ${n}`.trim();
     titles.add(title);
-    secs.push({ title, columns: clamp(s.columns) });
+    secs.push({ title, columns: clamp(s.columns), halign: s.halign, valign: s.valign, images: s.images });
     for (const k of s.fields) {
       const f = byKey.get(k);
       if (f && !used.has(k)) {
@@ -94,5 +100,18 @@ export function withLayout<F extends { key: string; section?: string; required?:
   return { fields: out, sections: secs };
 }
 
-/** Domyślny nazwany układ obiektu (`null` = układ z pól). */
-export const defaultLayout = (layouts: RecordLayout[] | null | undefined): RecordLayout | null => (layouts ?? []).find((l) => l.default) ?? null;
+/**
+ * Układ dla rekordu o wartościach `values`: pierwszy, którego niepusty warunek pasuje, a bez takiego domyślny
+ * (`null` = układ z pól). Te same zasady co `layout_sections` po stronie serwera.
+ */
+export function pickLayout(layouts: RecordLayout[] | null | undefined, values: Record<string, unknown>, fields: { key: string; type: string }[]): RecordLayout | null {
+  const data: Record<string, unknown> = {};
+  for (const f of fields) {
+    const v = values[f.key];
+    if (f.type === "boolean") data[f.key] = v === true || v === "true";
+    else if (v !== "" && v !== undefined && v !== null) data[f.key] = f.type === "number" && !Number.isNaN(Number(v)) ? Number(v) : v;
+  }
+  const known = new Set(fields.map((f) => f.key));
+  const found = (layouts ?? []).find((l) => !!l.when?.items.length && conditionsOf(l.when).every((c) => known.has(c.field)) && matchesFilter(l.when, data));
+  return found ?? (layouts ?? []).find((l) => l.default) ?? null;
+}

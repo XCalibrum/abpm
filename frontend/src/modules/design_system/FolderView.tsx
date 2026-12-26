@@ -34,6 +34,8 @@ interface ListState {
   filters?: Record<string, string>;
   /** widoczne kolumny tabeli w kolejności; w dawnych widokach brak (kolumny bez zmian) */
   columns?: string[];
+  /** wybrany rodzaj ("" = wszystkie); w widokach zapisanych przed jego dodaniem brak */
+  kind?: string;
 }
 const sameFilters = (a: Record<string, string> = {}, b: Record<string, string> = {}) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 type SortKey = "name" | "updated" | "created";
@@ -41,7 +43,7 @@ const SORT_KEYS: readonly SortKey[] = ["name", "created", "updated"];
 type SortDir = "asc" | "desc";
 /** nazwy od A, daty od najnowszych */
 const defaultDir = (key: SortKey): SortDir => (key === "name" ? "asc" : "desc");
-const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", dir: "asc", letter: "" };
+const DEFAULT_STATE: ListState = { query: "", scope: "all", sort: "name", dir: "asc", letter: "", kind: "" };
 
 export interface ListToggle<T> {
   id: string;
@@ -107,6 +109,14 @@ export interface FolderViewProps<T> {
   refreshMs?: number;
   /** przełączalne filtry w panelu „Filtry” (np. „tylko wymagające autoryzacji”); filtrują kafelki zasobów, nie foldery */
   toggles?: ListToggle<T>[];
+  /** filtr po rodzaju w panelu „Filtry”: wybór rodzaju pokazuje pasujące zasoby ze wszystkich folderów */
+  kinds?: ListKinds<T>;
+}
+
+export interface ListKinds<T> {
+  of: (item: T) => string;
+  /** kolejność i nazwy rodzajów; na liście są tylko te, które występują wśród zasobów */
+  options: { value: string; label: string }[];
 }
 
 const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${id}` : base);
@@ -116,7 +126,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +137,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [{ key: sort, dir }, setSorting] = useListSort<SortKey>(base, SORT_KEYS, { key: "name", dir: "asc" });
   const [letter, setLetter] = useState("");
   const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
+  const [kind, setKind] = useState("");
   const [viewId, setViewId] = useState("");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<ListState>(base);
@@ -147,8 +158,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [savedColumns, setColumns] = useListColumns();
   const activeFilters = (filters ?? []).filter((f) => filterValues[f.id]);
   const searching = query.trim().length > 0;
-  /** szukanie i filtry pokazują wyniki ze wszystkich folderów */
-  const flat = searching || activeFilters.length > 0;
+  /** szukanie, rodzaj i filtry pokazują wyniki ze wszystkich folderów */
+  const flat = searching || kind !== "" || activeFilters.length > 0;
   const server = fetchPage !== undefined;
   const [needle, setNeedle] = useState("");
   useEffect(() => {
@@ -173,11 +184,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     return folder && known.has(folder) ? folder : null;
   };
   const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
-  const inScope = (items ?? []).filter((i) => (searching ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && toggleOn.every((t) => t.match(i)));
+  const kindsShown = kinds?.options.filter((o) => o.value === kind || (items ?? []).some((i) => kinds.of(i) === o.value)) ?? [];
+  const kindLabel = kinds?.options.find((o) => o.value === kind)?.label;
+  const inScope = (items ?? []).filter((i) => (flat ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && (!kind || kinds?.of(i) === kind) && toggleOn.every((t) => t.match(i)));
   const dateOf = (field: "updated_at" | "created_at") => (i: T) => (i as Record<string, string | undefined>)[field] ?? "";
   const subfoldersAll = flat ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
-  const letters = letterCounts([...inScope.map(nameOf), ...subfoldersAll.map((f) => f.name)]);
+  const letters = letterCounts([...(server ? [] : inScope.map(nameOf)), ...subfoldersAll.map((f) => f.name)]);
   if (server) {
     for (const [l, n] of data?.letters ?? []) {
       const at = letters.findIndex(([x]) => x === l);
@@ -241,9 +254,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   }, [data]);
 
   const changedColumns = shownColumns(savedColumns, columns);
-  const state: ListState = { query, scope, sort, dir, letter, filters: Object.fromEntries(activeFilters.map((f) => [f.id, filterValues[f.id]!])), columns: changedColumns };
+  const state: ListState = { query, scope, sort, dir, letter, kind, filters: Object.fromEntries(activeFilters.map((f) => [f.id, filterValues[f.id]!])), columns: changedColumns };
   const activeView = saved.views.find((v) => v.id === viewId);
-  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter && sameFilters(a.filters, b.filters);
+  const same = (a: ListState, b: ListState) => a.query === b.query && a.scope === b.scope && a.sort === b.sort && (a.dir ?? defaultDir(a.sort)) === (b.dir ?? defaultDir(b.sort)) && a.letter === b.letter && (a.kind ?? "") === (b.kind ?? "") && sameFilters(a.filters, b.filters);
   // dawny widok bez kolumn: różnicą jest dopiero zmiana względem domyślnych
   const sameColumns = (saved: string[] | undefined) => (saved ? shownColumns(saved, columns) : shownColumns(null)).join() === changedColumns.join();
   const reference = activeView?.state ?? DEFAULT_STATE;
@@ -257,6 +270,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     setFilterValues(s.filters ?? {});
     setNeedle(s.query.trim());
     if (s.columns) setColumns(s.columns);
+    setKind(s.kind ?? "");
     setViewId(view?.id ?? "");
     setPage(1);
   };
@@ -359,7 +373,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                 apply(null);
               }}
             />
-          } search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...activeFilters.map((f) => f.summary(filterValues[f.id]!)), ...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
+          } search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(kindLabel ? [kindLabel] : []), ...activeFilters.map((f) => f.summary(filterValues[f.id]!)), ...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
+            {kindsShown.length > 0 ? <Segmented label={t("filters.kind")} value={kind} onChange={changed(setKind)} options={[{ value: "", label: t("filters.kind.all") }, ...kindsShown]} /> : undefined}
             {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
             <Segmented label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
             {(toggles ?? []).map((t) => (

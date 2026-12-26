@@ -340,7 +340,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Przejścia: loop next do pierwszego kroku w pętli, ostatni krok w pętli next do loop_end, "
         "loop_end next za pętlę. Bez przejść powrotnych, krok end nie może stać w pętli. "
         "Zadanie manualne w pętli ma w tytule numer przejścia, np. „Przetłumacz (2/5)”. Rule.value_from działa też w bramce.",
-        "rozgalezienie_rownolegle": "Gałęzie pracujące jednocześnie to para kroków w poolu systemowym: fork (Rozdziel) "
+        "rozgalezienie_rownolegle": "Gałęzie pracujące jednocześnie to para kroków w poolu systemowym: fork (bramka wszystkie drogi naraz) "
         "i join (Połącz). Z fork wychodzi od 2 do 10 przejść next, każde to gałąź, i wszystkie muszą dojść do tego samego "
         "join (bez przejść między gałęziami, wyjścia poza parę i kroku end w gałęzi). Pary można zagnieżdżać. fork: "
         "branch_names (nazwy w kolejności przejść), transaction (true: zapisane rekordy są blokowane do join, błąd albo "

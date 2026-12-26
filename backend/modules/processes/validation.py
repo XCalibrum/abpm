@@ -38,7 +38,7 @@ KIND_LABELS = {
     "publish": "Publikuj wynik",
     "loop": "Pętla",
     "loop_end": "Koniec pętli",
-    "fork": "Rozdziel",
+    "fork": "Bramka",
     "join": "Połącz",
     "end": "Koniec",
 }
@@ -148,7 +148,7 @@ def _trigger(v: _V) -> None:
 #: w torze agenta nadal wykonuje człowiek, a agent toru jest jego asystentem (rozmowa i wypełnianie pól).
 #: Koniec może stać też w poolu systemowym (proces bez agentów, np. quiz z samymi zadaniami manualnymi).
 #: Bramka w poolu systemowym rozstrzyga wyłącznie z danych (bez agenta, bez tokenów), zob. ``_gates``
-ANY_POOL_KINDS = frozenset({"subprocess", "manual", "end", "gate"})
+ANY_POOL_KINDS = frozenset({"subprocess", "manual", "end", "gate", "fork"})
 
 
 def _pools(v: _V) -> None:
@@ -903,7 +903,7 @@ def _forks(v: _V) -> None:
     for i, s in enumerate(v.spec.steps):
         if s.kind == "join" and s.id not in used_joins:
             v.err(
-                "join_orphan", f"Krok {_name(s)} nie ma swojego kroku „Rozdziel”.", f"steps.{i}", s
+                "join_orphan", f"Krok {_name(s)} nie ma swojej bramki.", f"steps.{i}", s
             )
 
 

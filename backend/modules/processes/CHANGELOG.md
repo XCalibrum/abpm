@@ -1,6 +1,7 @@
 # CHANGELOG — A14 processes
 
 ## Niewydane
+- Bramka równoległa (`fork`) może stać w torze agenta, jak `gate`. Uwagi walidacji nazywają ją „Bramką”.
 - Rodzaj kroku `script` (`script`, `script_inputs`) i jego walidacja.
 - Wersja szkicu `revision` w odpowiedziach i `PUT /api/processes/{id}?base=`: zapis z nieaktualnej wersji kończy się `409 processes.stale`. Bez `base` działa jak dawniej.
 

@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.20.0 · **Źródło:** adaptacja — xbpm `frontend/src/modules/editor/canvas`: `layout.ts`
+**wersja kontraktu:** 0.21.0 · **Źródło:** adaptacja — xbpm `frontend/src/modules/editor/canvas`: `layout.ts`
 (rangi, tory, trasy, pętle), `PoolNode`/`BlockNode`/`WiresNode` (wygląd), `pointerDnd.ts` + `DragLayer`, `canvas.css`, `tests/flow-polyfills.ts`
 (lista zmian: poole z definicji zamiast z typu bloku; bez pod-bloków, zwijania, schowka, cofania i przeciągania
 regionów (bramka z gałęziami); cele przeciągania tylko punkty „+”; edycja kroku w podwidoku zamiast modalu).
@@ -40,6 +40,9 @@ Budowanie procesu z poolów agentów i kroków na kanwie, bez ręcznego rysowani
 4b. Wygaszanie ścieżek (`muting.ts`, `useMuted.ts`): oko na przewodzie przygasza ścieżkę od niego do końca albo do scalenia
    z widoczną ścieżką, suwak i „Pokaż wszystko” przy `+ − []`. Stan widokowy w pamięci przeglądarki, nie w definicji, działa też w podglądzie wersji.
    Układ: szczelina między rzędami rośnie z liczbą równoległych odcinków (`gapHeight`, `laneStep`).
+4c. Bramka to jeden bloczek: „jedną drogą” (`gate`) albo „wszystkimi naraz” (`fork`). „Połącz” (`join`) nie jest w palecie:
+   `joins.ts` stawia go przy przełączeniu bramki i po każdej zmianie strzałek przesuwa na pierwszy wspólny krok gałęzi.
+   Kolory kotwic: dalej niebieska, „gdy odrzucone” żółta (`--reject`), „gdy błąd” czerwona.
 5. Usunięcie poola usuwa jego kroki; rodzaj poola zmienia się tylko, gdy pool jest pusty.
 
 ## (d) Granice — czego moduł NIE robi

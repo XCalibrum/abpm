@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
 import { BRANCH_COLORS, HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./nodes";
 import { externalEffects, forkBody } from "./forks";
+import { setParallel } from "./joins";
 import { ForkFields, JoinFields, type ForkDraft } from "./ForkFields";
 import { formatMinutes, nextOf, removeStep, reworkOf, RULE_OPS, tidySystemPool, updateStep, type ProcessDetail, type Rule, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
@@ -194,7 +195,11 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
   const navigate = useNavigate();
   const spec = process.spec;
   const base = `/processes/${process.id}`;
-  const kind = existing.kind;
+  // bramka to jeden bloczek: „jedna droga” albo „wszystkie naraz” (w definicji `gate` i `fork`)
+  const isGateway = existing.kind === "gate" || existing.kind === "fork";
+  const [parallel, setParallelDraft] = useState(existing.kind === "fork");
+  const kind: Step["kind"] = isGateway ? (parallel ? "fork" : "gate") : existing.kind;
+  const preview = isGateway ? setParallel(spec, existing.id, parallel, t("process.kind.join")) : spec;
   const agentId = spec.pools.find((p) => p.id === existing.pool)?.agent_id ?? null;
 
   const [title, setTitle] = useState(existing.title);
@@ -224,6 +229,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
     setBusy(true);
     const edited: Step = {
       ...existing,
+      kind,
       title: title.trim() || t(`process.kind.${kind}`),
       instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "script" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
@@ -245,7 +251,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
     const rules = branches.map((b) => (byData && b.rule.source ? { ...b.rule, value: b.rule.value.trim() } : null));
     const saved = await save((fresh) => {
       if (!fresh.steps.some((s) => s.id === step.id)) return null;
-      const next = updateStep(fresh, step, conditions, rules);
+      const next = updateStep(isGateway ? setParallel(fresh, step.id, parallel, t("process.kind.join")) : fresh, step, conditions, rules);
       return home ? tidySystemPool(next) : next;
     });
     setBusy(false);
@@ -271,9 +277,11 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       extraActions={
         <>
         <PresenceMark kind="process" id={process.id} />
-        <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
-          <Trash2 size={14} aria-hidden />
-        </Button>
+        {kind !== "join" && (
+          <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
+            <Trash2 size={14} aria-hidden />
+          </Button>
+        )}
         </>
       }
       aside={agentId && kind === "task" ? <AgentSummary agentId={agentId} /> : undefined}
@@ -288,7 +296,18 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}
       {kind === "service_call" && <ServiceCallFields draft={serviceDraft} setDraft={setServiceDraft} />}
       {kind === "script" && <ScriptFields draft={scriptDraft} setDraft={setScriptDraft} />}
-      {kind === "fork" && <ForkFields targets={nextOf(spec, existing.id).map((e) => spec.steps.find((s) => s.id === e.target)?.title ?? e.target)} draft={forkDraft} setDraft={setForkDraft} effects={externalEffects(spec, existing.id).map((s) => s.title)} agents={forkBody(spec, existing.id).filter((s) => s.kind === "task").length} />}
+      {isGateway && (
+        <Segmented
+          label={t("process.gate.ways")}
+          value={parallel ? "all" : "one"}
+          onChange={(v) => setParallelDraft(v === "all")}
+          options={[
+            { value: "one", label: t("process.gate.ways_one") },
+            { value: "all", label: t("process.gate.ways_all") },
+          ]}
+        />
+      )}
+      {kind === "fork" && <ForkFields targets={nextOf(preview, existing.id).map((e) => preview.steps.find((s) => s.id === e.target)?.title ?? e.target)} draft={forkDraft} setDraft={setForkDraft} effects={externalEffects(preview, existing.id).map((s) => s.title)} agents={forkBody(preview, existing.id).filter((s) => s.kind === "task").length} />}
       {kind === "join" && <JoinFields mode={joinMode} setMode={setJoinMode} />}
       {kind === "loop" && <LoopFields draft={loopDraft} setDraft={setLoopDraft} />}
       {kind === "loop_end" && <LoopEndInfo loopTitle={loopStart?.title ?? ""} />}

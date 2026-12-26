@@ -257,8 +257,8 @@ export interface ProcessDetail extends ProcessSummary {
   issues: Issue[];
 }
 
-/** Rodzaje w palecie. „Koniec pętli” powstaje razem z „Pętlą”. */
-export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "script", "publish", "loop", "fork", "join", "end"];
+/** Rodzaje w palecie. „Koniec pętli” powstaje razem z „Pętlą”, „Połącz” i bramkę równoległą ustawia system (`joins.ts`). */
+export const STEP_KINDS: StepKind[] = ["task", "manual", "review", "gate", "wait", "subprocess", "object_save", "object_read", "service_call", "script", "publish", "loop", "end"];
 /** Rodzaje kroków stojące wyłącznie w poolu systemowym (bez agenta). */
 export const SYSTEM_KINDS: StepKind[] = ["wait", "manual", "review", "subprocess", "object_save", "object_read", "service_call", "script", "publish", "loop", "loop_end", "fork", "join"];
 export const isLoopKind = (kind: StepKind) => kind === "loop" || kind === "loop_end";
@@ -275,7 +275,7 @@ export const isSystemKind = (kind: StepKind) => SYSTEM_KINDS.includes(kind);
  * Rodzaje, które mogą stać też w torze agenta. „Uruchom proces” obok agenta, który zaczyna podproces: tylko układ.
  * Zadanie manualne nadal wykonuje człowiek, a agent toru jest jego asystentem.
  */
-export const ANY_POOL_KINDS: StepKind[] = ["subprocess", "manual", "gate"];
+export const ANY_POOL_KINDS: StepKind[] = ["subprocess", "manual", "gate", "fork"];
 /** Kroki z drogą `rework`: zadanie — „gdy odrzucone”, oczekiwanie — ponowienie. */
 export const REWORK_SOURCES: StepKind[] = ["task", "wait", "review"];
 export const SYSTEM_POOL = "system";

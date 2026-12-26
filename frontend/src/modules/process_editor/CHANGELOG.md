@@ -1,5 +1,10 @@
 # CHANGELOG — F06 process_editor
 
+## 0.51.0 — 2026-12-26
+- Jedna „Bramka” w palecie, w jej ustawieniach wybór: jedną drogą (warunek) albo wszystkimi naraz (dawne „Rozdziel”).
+- „Połącz” wstawia, przesuwa i usuwa system (`joins.ts`): stoi tam, gdzie gałęzie się schodzą. Nie ma go w palecie ani kosza.
+- Droga „gdy odrzucone” (kotwica, przewód, linia łączenia) jest żółta, „gdy błąd” zostaje czerwona.
+
 ## 0.50.0 — 2026-12-26
 - Lista procesów stronicowana na serwerze, filtry: element startowy, zadania dla ludzi, opublikowany, agent. Dodatkowe kolumny tabeli.
 - Znacznik „X edytuje”. Zapis z nieaktualnej wersji pokazuje wybór (wczytaj nową wersję albo zapisz mimo to, na świeżej wersji). Zmiany innych widać od razu, gdy na ekranie nic nie zmieniono, a przy zmianach tylko informacja.

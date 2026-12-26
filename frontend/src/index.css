@@ -17,6 +17,7 @@
   --danger: 197 34 31;   /* #c5221f */
   --success: 19 115 51;  /* #137333 */
   --warning: 150 82 0;   /* #965200 */
+  --reject: 214 158 0;   /* żółty: droga „gdy odrzucone” */
   --advanced: 234 118 0; /* #ea7600 — wyróżnienie widoku zaawansowanego */
   /* poziomy struktury w edytorze tekstów dla AI (sekcja, podsekcja, punkt, podpunkt) */
   --lvl1: 25 103 210;    /* #1967d2 */
@@ -47,6 +48,7 @@
   --danger: 255 122 122; /* #ff7a7a */
   --success: 84 214 151; /* #54d697 */
   --warning: 245 196 92; /* #f5c45c */
+  --reject: 250 214 40;
   --advanced: 255 150 50;/* #ff9632 */
   --lvl1: 104 160 255;   /* #68a0ff */
   --lvl2: 180 150 255;   /* #b496ff */

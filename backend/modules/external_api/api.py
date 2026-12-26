@@ -39,6 +39,8 @@ INLINE_KINDS = frozenset(
 )
 #: krótka treść zadania do powiadomienia systemowego (dymek na pulpicie)
 SUMMARY_CHARS = 200
+#: ile zadań aplikacja dostaje naraz (dalsze przez ``offset``, liczba wszystkich w ``total``)
+TASKS_PAGE = 200
 _MARKDOWN = re.compile(r"!\[[^\]]*\]\([^)]*\)|[*_`#>|]+|\[([^\]]*)\]\([^)]*\)")
 #: formularz, którego aplikacja nie pokaże (rekord, obiekt, tabela w naprawie): zadanie zostaje w XBPM
 UNSUPPORTED: Any = object()
@@ -324,34 +326,27 @@ def task_brief(
     }
 
 
-async def _own_open(s: AsyncSession, p: Principal) -> list[HumanTask]:
-    """Otwarte zadania, które ta osoba rozstrzyga. Zadanie przydzielone osobno innej osobie (krok z osobnym
-    zadaniem dla każdego) nie trafia do aplikacji administratora, choć administrator je widzi w XBPM."""
-    return [
-        t
-        for t in await human.list_tasks(s, viewer=p)
-        if human.can_decide(t, p) and not _someone_elses(t, p)
-    ]
-
-
-def _someone_elses(t: HumanTask, p: Principal) -> bool:
-    given = t.assignees or {}
-    users = given.get("user_ids") or []
-    return (
-        bool(given.get("only"))
-        and len(users) == 1
-        and not given.get("group_ids")
-        and (users[0] != p.user_id)
-    )
-
-
-async def open_tasks(s: AsyncSession, p: Principal, web: str) -> list[dict[str, Any]]:
+async def open_tasks(
+    s: AsyncSession,
+    p: Principal,
+    web: str,
+    *,
+    q: str = "",
+    limit: int = TASKS_PAGE,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
     """Otwarte zadania, które ta osoba rozstrzyga (te same funkcje co lista „Zadania” w XBPM), najnowsze
-    pierwsze. Aplikacja porównuje identyfikatory i powiadamia o nowych, ``url`` otwiera zadanie w XBPM."""
-    tasks = await _own_open(s, p)
+    pierwsze. Aplikacja porównuje identyfikatory i powiadamia o nowych, ``url`` otwiera zadanie w XBPM.
+    Zadanie przydzielone osobno innej osobie (krok z osobnym zadaniem dla każdego) nie trafia do aplikacji
+    administratora, choć administrator je widzi w XBPM."""
+    tasks = await human.list_tasks(s, viewer=p, own=True, q=q, limit=limit, offset=offset)
     names = await human.run_names(s, [t.run_id for t in tasks])
     held = await _claims(s, p, tasks)
     return [task_brief(t, names, web, held.get(t.id)) for t in tasks]
+
+
+async def count_open_tasks(s: AsyncSession, p: Principal, q: str = "") -> int:
+    return await human.count_tasks(s, human.TaskFilter(p, own=True, q=q))
 
 
 async def read_record(
@@ -725,15 +720,13 @@ async def _task_shows_file(s: AsyncSession, p: Principal, file_id: str) -> bool:
     """Plik jest w treści otwartego zadania, które ta osoba widzi (albo w jego danych, ``human.file_reader``)."""
     if await human.file_reader(s, p, file_id):
         return True
-    rows = list(
-        await s.scalars(select(HumanTask).where(HumanTask.body.like(f"%{file_id}%")).limit(50))
-    )
-    return bool(rows) and bool(await human.visible_set(s, rows, p))
+    found = select(HumanTask.id).where(HumanTask.body.like(f"%{file_id}%"), *human.visible_where(p))
+    return await s.scalar(found.limit(1)) is not None
 
 
 async def open_task_ids(s: AsyncSession, p: Principal) -> list[str]:
     """Identyfikatory otwartych zadań osoby (do strumienia zmian, bez treści)."""
-    return sorted(t.id for t in await _own_open(s, p))
+    return sorted(await human.task_ids(s, human.TaskFilter(p, own=True)))
 
 
 async def new_tasks(

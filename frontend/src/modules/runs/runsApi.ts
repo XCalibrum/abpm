@@ -242,6 +242,8 @@ export interface HumanTask {
   status: "open" | "done" | "cancelled";
   created_at: string;
   /** nazwa procesu (tylko lista zadań), pusta dla zadania bez przebiegu */
+  /** inne otwarte zadania tego przebiegu: ile ich czeka i jedno z nich */
+  same_run?: { count: number; id: string } | null;
   process_name?: string;
   /** false: zadanie rozstrzygają osoby wskazane w kroku, ta osoba tylko je widzi */
   can_decide?: boolean;

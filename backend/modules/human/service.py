@@ -9,9 +9,24 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
-from sqlalchemy import String, case, func, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    String,
+    and_,
+    case,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+    true,
+    tuple_,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import world
@@ -36,9 +51,13 @@ VALIDATORS: dict[str, Validator] = {}
 #: nazwy procesów dla listy zadań (identyfikatory przebiegów → nazwa), dostarcza je silnik (A15)
 RunNames = Callable[[AsyncSession, list[str]], Awaitable[dict[str, str]]]
 RUN_NAMES: list[RunNames] = []
-#: przebiegi (identyfikatory), do których oglądający ma dostęp przez proces, dostarcza je silnik (A15)
-RunAccess = Callable[[AsyncSession, Principal, list[str]], Awaitable[set[str]]]
+#: zapytanie o identyfikatory przebiegów, do których oglądający ma dostęp przez proces (silnik A15). To zapytanie,
+#: a nie lista, żeby widoczność zadań liczyła baza, przed stronicowaniem
+RunAccess = Callable[[Principal], Select[str]]
 RUN_ACCESS: list[RunAccess] = []
+#: nazwa procesu zadania jako podzapytanie skorelowane z ``HumanTask.run_id`` (silnik A15): szukanie i filtr listy
+RunNameColumn = Callable[[], ColumnElement[str]]
+RUN_NAME_COLUMN: list[RunNameColumn] = []
 #: obserwatorzy nowego zadania (moduł ``autonomy``). Nic nie zwracają, nie mogą czekać ani zmieniać zadania
 CreatedHook = Callable[[AsyncSession, HumanTask], None]
 CREATED: list[CreatedHook] = []
@@ -117,39 +136,79 @@ def is_assignee(task: HumanTask, viewer: Principal) -> bool:
     )
 
 
-async def visible_set(
-    s: AsyncSession, tasks: list[HumanTask], viewer: Principal | None
-) -> set[str]:
-    """Identyfikatory zadań, które widzi oglądający.
+def _assigned(viewer: Principal) -> ColumnElement[bool]:
+    """``is_assignee`` w SQL. Identyfikatory to UUID-y, więc wystarcza szukać ich w tekście JSON (SQLite i
+    PostgreSQL)."""
+    given = func.cast(HumanTask.assignees, String)
+    return or_(
+        *(
+            given.contains(f'"{who}"', autoescape=True)
+            for who in (viewer.user_id, *sorted(viewer.group_ids))
+        )
+    )
+
+
+def _listed(key: str) -> ColumnElement[int]:
+    """Ile osób (``user_ids``) albo grup (``group_ids``) wskazuje zadanie."""
+    return func.coalesce(func.json_array_length(HumanTask.assignees[key]), 0)
+
+
+def visible_where(viewer: Principal | None) -> list[ColumnElement[bool]]:
+    """Warunki SQL zadań, które widzi oglądający.
 
     Zadania naprawy tylko osoby z właściwym uprawnieniem. Pozostałe: administrator, wskazani w zadaniu (osoby i
     grupy) oraz, o ile krok nie ogranicza zadania do wskazanych, osoby z dostępem do procesu (``RUN_ACCESS``)."""
     if viewer is None:
-        return {t.id for t in tasks}
+        return []
     here = world.current_id()
     if here is not None:  # w bliźniaku osoba, która prowadzi próbę, odpowiada za wszystkich
-        return {t.id for t in tasks if t.world_id == here}
-    tasks = [
-        t for t in tasks if t.world_id is None
-    ]  # zadań z próby nie widzi nikt, także administrator
-    seen: set[str] = set()
-    rest: list[HumanTask] = []
-    for task in tasks:
-        if task.kind in REPAIR_KINDS:
-            if viewer.can(_REPAIR_PERMISSION[task.kind]):
-                seen.add(task.id)
-        elif access.is_admin(viewer) or is_assignee(task, viewer):
-            seen.add(task.id)
-        elif not (task.assignees or {}).get("only"):
-            rest.append(task)
-    if rest:
-        if not RUN_ACCESS:
-            return seen | {t.id for t in rest}
-        allowed: set[str] = set()
-        for provider in RUN_ACCESS:
-            allowed |= await provider(s, viewer, list({t.run_id for t in rest}))
-        seen |= {t.id for t in rest if t.run_id in allowed}
-    return seen
+        return [HumanTask.world_id == here]
+    repair = [kind for kind in REPAIR_KINDS if viewer.can(_REPAIR_PERMISSION[kind])]
+    plain: ColumnElement[bool] = HumanTask.kind.not_in(REPAIR_KINDS)
+    if not access.is_admin(viewer):
+        only = HumanTask.assignees["only"].as_boolean()
+        process = (
+            or_(*(HumanTask.run_id.in_(scope(viewer).correlate(None)) for scope in RUN_ACCESS))
+            if RUN_ACCESS
+            else true()
+        )
+        plain = and_(plain, or_(_assigned(viewer), and_(only.is_not(True), process)))
+    # zadań z próby nie widzi nikt, także administrator
+    return [HumanTask.world_id.is_(None), or_(HumanTask.kind.in_(repair), plain)]
+
+
+def decide_where(viewer: Principal) -> list[ColumnElement[bool]]:
+    """``can_decide`` w SQL (dla zadań już zawężonych przez ``visible_where``)."""
+    if world.current_id() is not None or access.is_admin(viewer):
+        return []
+    nobody = and_(_listed("user_ids") == 0, _listed("group_ids") == 0)
+    return [or_(HumanTask.kind.in_(REPAIR_KINDS), _assigned(viewer), nobody)]
+
+
+def _not_someone_elses(viewer: Principal) -> ColumnElement[bool]:
+    """Bez zadań przydzielonych osobno jednej innej osobie (krok z zadaniem dla każdego)."""
+    return not_(
+        and_(
+            HumanTask.assignees["only"].as_boolean().is_(True),
+            _listed("user_ids") == 1,
+            _listed("group_ids") == 0,
+            not_(_assigned(viewer)),
+        )
+    )
+
+
+async def visible_set(
+    s: AsyncSession, tasks: list[HumanTask], viewer: Principal | None
+) -> set[str]:
+    """Identyfikatory zadań z podanej listy, które widzi oglądający."""
+    if viewer is None:
+        return {t.id for t in tasks}
+    if not tasks:
+        return set()
+    stmt = select(HumanTask.id).where(
+        HumanTask.id.in_([t.id for t in tasks]), *visible_where(viewer)
+    )
+    return set(await s.scalars(stmt))
 
 
 async def get(s: AsyncSession, task_id: str, viewer: Principal | None = None) -> HumanTask:
@@ -186,8 +245,56 @@ async def file_reader(s: AsyncSession, viewer: Principal, file_id: str) -> bool:
         func.cast(col, String).like(pattern)
         for col in (HumanTask.prefill, HumanTask.draft, HumanTask.response)
     ]
-    tasks = list(await s.scalars(select(HumanTask).where(or_(*data)).limit(50)))
-    return bool(tasks) and bool(await visible_set(s, tasks, viewer))
+    found = select(HumanTask.id).where(or_(*data), *visible_where(viewer)).limit(1)
+    return await s.scalar(found) is not None
+
+
+def _name_column() -> ColumnElement[str]:
+    if not RUN_NAME_COLUMN:
+        return literal("")
+    return func.coalesce(RUN_NAME_COLUMN[0](), "")
+
+
+def _contains(column: SQLColumnExpression[str], needle: str) -> ColumnElement[bool]:
+    """Szukanie bez względu na wielkość liter. SQLite zmienia wielkość tylko liter ASCII, więc „ł” i „Ł”
+    sprawdzamy też wprost."""
+    variants = {needle, needle.lower(), needle.upper(), needle.capitalize(), needle.title()}
+    return or_(
+        func.lower(column).contains(needle.lower(), autoescape=True),
+        *(column.contains(v, autoescape=True) for v in sorted(variants)),
+    )
+
+
+@dataclass(frozen=True)
+class TaskFilter:
+    """Które zadania pokazać. Wszystko liczy baza, więc strony i liczniki nie gubią zadań."""
+
+    viewer: Principal | None = None
+    open_only: bool = True
+    #: zadania jednego przebiegu (bez ograniczenia do bieżącego świata)
+    run_id: str | None = None
+    #: szukanie w tytule i nazwie procesu
+    q: str = ""
+    #: nazwa procesu (pusta: zadania bez nazwy), ``None``: wszystkie
+    process: str | None = None
+    #: tylko te, które oglądający rozstrzyga sam (aplikacje na telefon i komputer)
+    own: bool = False
+
+    def where(self) -> list[ColumnElement[bool]]:
+        out = visible_where(self.viewer)
+        if self.open_only:
+            out.append(HumanTask.status == "open")
+        if self.run_id:
+            out.append(HumanTask.run_id == self.run_id)
+        else:  # zadania z prób nie zajmują miejsca na zwykłej liście
+            out.append(HumanTask.world_id == world.current_id())
+        if needle := self.q.strip():
+            out.append(or_(_contains(HumanTask.title, needle), _contains(_name_column(), needle)))
+        if self.process is not None:
+            out.append(_name_column() == self.process)
+        if self.own and self.viewer is not None:
+            out += [*decide_where(self.viewer), _not_someone_elses(self.viewer)]
+        return out
 
 
 async def list_tasks(
@@ -197,18 +304,79 @@ async def list_tasks(
     run_id: str | None = None,
     viewer: Principal | None = None,
     oldest_first: bool = False,
+    q: str = "",
+    process: str | None = None,
+    own: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[HumanTask]:
-    created = HumanTask.created_at
-    stmt = select(HumanTask).order_by(created.asc() if oldest_first else created.desc())
-    if open_only:
-        stmt = stmt.where(HumanTask.status == "open")
-    if run_id:
-        stmt = stmt.where(HumanTask.run_id == run_id)
-    else:  # zadania z prób nie zajmują miejsca na zwykłej liście
-        stmt = stmt.where(HumanTask.world_id == world.current_id())
-    tasks = list(await s.scalars(stmt.limit(200)))
-    seen = await visible_set(s, tasks, viewer)
-    return [t for t in tasks if t.id in seen]
+    """Strona zadań (``limit=None``: wszystkie, np. przy sprzątaniu przebiegu)."""
+    where = TaskFilter(viewer, open_only, run_id, q, process, own).where()
+    order = (HumanTask.created_at, HumanTask.id)
+    stmt = (
+        select(HumanTask)
+        .where(*where)
+        .order_by(*(c.asc() if oldest_first else c.desc() for c in order))
+        .offset(offset)
+    )
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return list(await s.scalars(stmt))
+
+
+async def count_tasks(s: AsyncSession, f: TaskFilter) -> int:
+    return await s.scalar(select(func.count()).select_from(HumanTask).where(*f.where())) or 0
+
+
+async def task_ids(s: AsyncSession, f: TaskFilter) -> list[str]:
+    return list(await s.scalars(select(HumanTask.id).where(*f.where())))
+
+
+async def position(
+    s: AsyncSession, f: TaskFilter, task_id: str, *, oldest_first: bool = False
+) -> int | None:
+    """Które z kolei (od zera) jest zadanie na liście po filtrach. ``None``: nie ma go na niej."""
+    where = f.where()
+    found = (
+        await s.execute(
+            select(HumanTask.created_at, HumanTask.id).where(HumanTask.id == task_id, *where)
+        )
+    ).first()
+    if found is None:
+        return None
+    key = tuple_(HumanTask.created_at, HumanTask.id)
+    mark = tuple_(literal(found[0], HumanTask.created_at.type), literal(found[1]))
+    before = key < mark if oldest_first else key > mark
+    return await s.scalar(select(func.count()).select_from(HumanTask).where(before, *where)) or 0
+
+
+async def process_counts(s: AsyncSession, f: TaskFilter) -> list[tuple[str, int]]:
+    """Nazwy procesów z liczbą zadań, od największej (podsumowanie i filtr listy)."""
+    rows = select(_name_column().label("name")).select_from(HumanTask).where(*f.where()).subquery()
+    stmt = select(rows.c.name, func.count()).group_by(rows.c.name)
+    found = [(str(name), count) for name, count in await s.execute(stmt)]
+    return sorted(found, key=lambda x: (-x[1], x[0].casefold()))
+
+
+async def same_run(
+    s: AsyncSession, tasks: list[HumanTask], viewer: Principal
+) -> dict[str, dict[str, Any]]:
+    """Dla zadań ze strony: ile innych czeka w tym samym przebiegu i jedno z nich (żeby do niego przejść)."""
+    if not tasks:
+        return {}
+    where = TaskFilter(viewer).where()
+    stmt = (
+        select(HumanTask.run_id, func.count(), func.min(HumanTask.id), func.max(HumanTask.id))
+        .where(HumanTask.run_id.in_({t.run_id for t in tasks}), *where)
+        .group_by(HumanTask.run_id)
+    )
+    runs = {run_id: (count, low, high) for run_id, count, low, high in await s.execute(stmt)}
+    out: dict[str, dict[str, Any]] = {}
+    for t in tasks:
+        count, low, high = runs.get(t.run_id, (0, "", ""))
+        if count > 1:
+            out[t.id] = {"count": count - 1, "id": high if low == t.id else low}
+    return out
 
 
 async def run_names(s: AsyncSession, run_ids: list[str]) -> dict[str, str]:

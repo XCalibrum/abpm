@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Modal, Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
 import type { HumanTask } from "./runsApi";
 
 const PAGE = 10;
+/** tyle zadań kolejki serwer oddaje naraz */
+export const QUEUE_PAGE = PAGE;
 
 /**
  * Kolejka zadań nad otwartym zadaniem: które to z ilu, poprzednie i następne, podsumowanie po procesach (zarazem
@@ -14,6 +16,10 @@ const PAGE = 10;
  */
 export function TasksQueue({
   items,
+  offset,
+  total: found,
+  loadPage,
+  onStep,
   current,
   onSelect,
   processes,
@@ -31,8 +37,13 @@ export function TasksQueue({
   onQuery: (v: string) => void;
   order: "oldest" | "newest";
   onOrder: (v: "oldest" | "newest") => void;
-  /** zadania po filtrach, w wybranej kolejności */
+  /** strona zadań po filtrach, w wybranej kolejności */
   items: HumanTask[];
+  /** które z kolei jest pierwsze zadanie strony i ile ich pasuje */
+  offset: number;
+  total: number;
+  loadPage: (offset: number) => Promise<HumanTask[]>;
+  onStep: (by: 1 | -1) => void;
   current: HumanTask;
   onSelect: (id: string) => void;
   processes: { name: string; count: number }[];
@@ -45,8 +56,24 @@ export function TasksQueue({
   const [page, setPage] = useState(0);
   const [picking, setPicking] = useState(false);
   const [tools, setTools] = useState(false);
-  const pages = Math.ceil(items.length / PAGE);
+  const pages = Math.max(1, Math.ceil(found / PAGE));
   const shown = Math.min(page, pages - 1);
+  // strona listy: ta z otwartym zadaniem jest już pobrana, inne dociągamy bez zmiany zadania
+  const here = shown === Math.floor(offset / PAGE);
+  const [other, setOther] = useState<{ page: number; items: HumanTask[] } | null>(null);
+  useEffect(() => {
+    if (!open || here) return;
+    let live = true;
+    void loadPage(shown * PAGE).then(
+      (r) => live && setOther({ page: shown, items: r }),
+      () => live && setOther({ page: shown, items: [] }),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadPage zmienia się razem z filtrami, a te zamykają stronę
+  }, [open, here, shown]);
+  const listed = here ? items : other?.page === shown ? other.items : [];
   const total = processes.reduce((sum, p) => sum + p.count, 0);
   const nameOf = (name: string) => name || t("tasks.queue.no_process");
 
@@ -54,13 +81,13 @@ export function TasksQueue({
     <nav aria-label={t("tasks.queue")} className="rounded-lg border border-border bg-surface">
       <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
         {lead && <div className="-my-1.5 mr-2 self-stretch [&>div]:h-full [&>div]:border-b-0">{lead}</div>}
-        <Button variant="ghost" aria-label={t("tasks.queue.prev")} disabled={at <= 0} onClick={() => onSelect(items[at - 1]!.id)}>
+        <Button variant="ghost" aria-label={t("tasks.queue.prev")} disabled={offset + at <= 0} onClick={() => onStep(-1)}>
           <ChevronLeft size={16} aria-hidden />
         </Button>
         <span className="text-sm font-medium" aria-live="polite">
-          {t("tasks.queue.position", { n: at + 1, total: items.length })}
+          {t("tasks.queue.position", { n: offset + at + 1, total: found })}
         </span>
-        <Button variant="ghost" aria-label={t("tasks.queue.next")} disabled={at >= items.length - 1} onClick={() => onSelect(items[at + 1]!.id)}>
+        <Button variant="ghost" aria-label={t("tasks.queue.next")} disabled={offset + at >= found - 1} onClick={() => onStep(1)}>
           <ChevronRight size={16} aria-hidden />
         </Button>
         {processes.length > 1 && (
@@ -86,7 +113,7 @@ export function TasksQueue({
          
           aria-expanded={open}
           onClick={() => {
-            setPage(Math.floor(at / PAGE));
+            setPage(Math.floor((offset + at) / PAGE));
             setOpen(!open);
           }}
         >
@@ -107,7 +134,7 @@ export function TasksQueue({
       {open && (
         <div className="border-t border-border">
           <ul aria-label={t("tasks.queue.list")} className="divide-y divide-border">
-            {items.slice(shown * PAGE, (shown + 1) * PAGE).map((task) => (
+            {listed.slice(0, PAGE).map((task) => (
               <li key={task.id}>
                 <button
                   type="button"
@@ -131,7 +158,7 @@ export function TasksQueue({
               <Button variant="ghost" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
                 {t("mcp.prev_page")}
               </Button>
-              <span>{t("picker.range", { from: shown * PAGE + 1, to: Math.min(items.length, (shown + 1) * PAGE), total: items.length })}</span>
+              <span>{t("picker.range", { from: shown * PAGE + 1, to: Math.min(found, (shown + 1) * PAGE), total: found })}</span>
               <Button variant="ghost" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
                 {t("mcp.next_page")}
               </Button>

@@ -1,5 +1,9 @@
 # CHANGELOG — F07 runs
 
+## 0.35.0 — 2026-12-26
+- Zadania: strony, szukanie i filtr procesu po stronie serwera (kolejka po 10, pozycja liczona z całej listy, adres `?task=` otwiera właściwą stronę).
+- Sprawy napraw mają strony.
+
 ## 0.34.0 — 2026-12-26
 - Usunięte oznaczenia „Wynik z dowodem” w przebiegu.
 

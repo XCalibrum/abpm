@@ -32,9 +32,11 @@ def holder(task: HumanTask) -> str | None:
     return task.claimed_by if task.claim_seen_at >= utcnow() - CLAIM_IDLE else None
 
 
-def _free_for(user_id: str, now: datetime) -> ColumnElement[bool]:
+def free_for(user_id: str, now: datetime) -> ColumnElement[bool]:
+    """``holder(task) in (None, user_id)`` w SQL (także warunek przyjęcia)."""
     return or_(
         HumanTask.claimed_by.is_(None),
+        HumanTask.claim_seen_at.is_(None),
         HumanTask.claimed_by == user_id,
         HumanTask.claim_seen_at < now - CLAIM_IDLE,
     )
@@ -75,7 +77,7 @@ async def _write(
 
 async def close_if_free(s: AsyncSession, actor: Principal, task: HumanTask) -> None:
     """Zamyka zadanie, o ile nadal jest otwarte i nie ma go ktoś inny (ochrona przed równoczesną odpowiedzią)."""
-    if not await _write(s, task, {"status": "done"}, _free_for(actor.user_id, utcnow())):
+    if not await _write(s, task, {"status": "done"}, free_for(actor.user_id, utcnow())):
         raise closed_error() if task.status != "open" else await taken_error(s, task)
 
 
@@ -102,7 +104,7 @@ async def claim(
     current = holder(task)
     if task.status != "open":
         raise closed_error()
-    where = _free_for(actor.user_id, now)
+    where = free_for(actor.user_id, now)
     if take_from and current and current != actor.user_id:
         where = or_(where, HumanTask.claimed_by == take_from)
     since = task.claimed_at if current == actor.user_id else now

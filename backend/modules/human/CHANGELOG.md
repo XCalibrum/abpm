@@ -1,5 +1,10 @@
 # CHANGELOG — A16 human
 
+## 0.19.0 — 2026-12-26
+- Poprawka: lista zadań brała 200 najnowszych zadań z całej firmy i dopiero potem sprawdzała widoczność, więc starsze zadania osoby znikały. Widoczność i prawo decyzji liczy teraz baza (`visible_where`, `decide_where`), przed stronicowaniem. `GET /api/tasks`: `q`, `process`, `limit`, `offset`, `around`, `count`, w odpowiedzi `total`, `offset`, `processes`, `total_all`, `same_run`.
+- Poprawka: `cancel_for_run` i widok przebiegu obejmują wszystkie zadania przebiegu (dotąd najwyżej 200).
+- `RUN_ACCESS` oddaje zapytanie o identyfikatory przebiegów (dotąd zbiór), nowy port `RUN_NAME_COLUMN`, `TaskFilter`.
+
 ## 0.18.0 — 2026-12-26
 - Hak `CREATED` (obserwatorzy nowego zadania, błąd zostaje w logu) i `untouched_values` (wartości podglądu przyjętego bez zmian), oba dla modułu `autonomy`. Zachowanie zadań bez zmian.
 - Eksport `get_to_decide` (przyjmowanie zadań w API zewnętrznym).

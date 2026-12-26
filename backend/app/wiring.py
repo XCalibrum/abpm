@@ -204,6 +204,7 @@ def build_container(settings: Settings) -> Container:
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
     human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
+    human.RUN_NAME_COLUMN[:] = [engine.run_name_column]
     observer = autonomy.Observer(db.sessionmaker)
     human.CREATED[:] = [observer.note]  # A48: przewidywanie zapisane przed decyzją
     # plik z formularza zadania pobiera ten, kto widzi zadanie

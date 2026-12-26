@@ -122,7 +122,7 @@ export function RunsPage() {
       () => undefined,
     );
   }, []);
-  const startErrors = useRepairCases({ noRun: true });
+  const { items: startErrors, total: startErrorsTotal, pager: startErrorsPager } = useRepairCases({ noRun: true });
   const state: RunsState = { filter, query, period, process: processId };
   const active = saved.views.find((v) => v.id === viewId);
   const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : filter !== "all" || query !== "" || period !== "all" || processId !== "";
@@ -294,9 +294,10 @@ export function RunsPage() {
       {items && <Pagination kind="rows" label={t("run.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
       {startErrors && startErrors.length > 0 && (
         <details className="group rounded-lg border border-border bg-surface">
-          <summary className="cursor-pointer list-none px-4 py-2 text-sm font-medium">{t("run.start_errors", { count: startErrors.length })}</summary>
-          <div className="border-t border-border p-3">
+          <summary className="cursor-pointer list-none px-4 py-2 text-sm font-medium">{t("run.start_errors", { count: startErrorsTotal })}</summary>
+          <div className="space-y-2 border-t border-border p-3">
             <RepairCaseList items={startErrors} showProcess />
+            {startErrorsPager}
           </div>
         </details>
       )}

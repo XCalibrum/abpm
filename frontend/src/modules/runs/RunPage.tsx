@@ -107,7 +107,7 @@ export function RunPage() {
   const { canOpen } = useAccess();
   const t = useT();
   const { runId = "" } = useParams();
-  const repairs = useRepairCases({ runId });
+  const { items: repairs, pager: repairsPager } = useRepairCases({ runId });
   const [run, setRun] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -302,6 +302,7 @@ export function RunPage() {
       {repairs && repairs.length > 0 && (
         <Card title={t("nav.repairs")} collapseKey="run.repairs">
           <RepairCaseList items={repairs} />
+          {repairsPager}
         </Card>
       )}
       <AdvancedOnly>

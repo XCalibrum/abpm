@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.55.0 — 2026-12-26
+- `run_access` oddaje zapytanie SQL, nowe `run_name_column`: lista zadań filtruje i szuka w bazie.
+
 ## 0.54.0 — 2026-12-26
 - Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.
 

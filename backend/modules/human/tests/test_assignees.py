@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import false, select
 
 from modules import human
+from modules.human import HumanTask
 from modules.identity import Principal, resolve_principal
 
 
@@ -24,8 +26,9 @@ def with_process_access():
     """Dostęp przez proces mają tylko osoby wymienione w ``allowed``."""
     allowed: set[str] = {"has-access"}
 
-    async def provider(s, viewer, run_ids):
-        return set(run_ids) if viewer.user_id in allowed else set()
+    def provider(viewer):
+        ids = select(HumanTask.run_id)
+        return ids if viewer.user_id in allowed else ids.where(false())
 
     human.RUN_ACCESS[:] = [provider]
     yield allowed

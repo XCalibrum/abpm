@@ -15,6 +15,7 @@ from modules.mcp_gateway.external import (
     search_servers,
 )
 from modules.mcp_gateway.external import create as create_server
+from modules.mcp_gateway.external import delete as delete_server
 from modules.mcp_gateway.external import get as get_server
 from modules.mcp_gateway.external import to_dict as server_view
 from modules.mcp_gateway.external import update as update_server
@@ -56,6 +57,7 @@ __all__ = [
     "client_config",
     "create_server",
     "credential_usage",
+    "delete_server",
     "discover",
     "export_package_catalog",
     "export_package_doc",

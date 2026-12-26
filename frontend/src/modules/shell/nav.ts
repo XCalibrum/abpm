@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BarChart3, BookOpen, Bot, ClipboardCheck, Compass, Database, FileText, Library, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Bot, Cable, ClipboardCheck, Compass, Database, FileText, Library, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 /** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
 export type Requirement = string | string[];
@@ -10,6 +10,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** uprawnienie potrzebne, by pozycja była w menu (brak = każdy zalogowany); serwer i tak pilnuje dostępu */
   permission?: Requirement;
+  /** pozycja podrzędna (dodatek pod pozycją menu) */
+  nested?: boolean;
 }
 
 export interface NavGroup {
@@ -67,3 +69,17 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+/** Dodatki w menu: pod wskazaną pozycją (np. MCP → UDM), inaczej na końcu Konfiguracji. Nazwa dodatku nie jest
+ * tłumaczona (`t` oddaje nieznany klucz bez zmian). */
+export function withAddons(groups: NavGroup[], addons: { id: string; menu?: { label: string; after?: string; permission?: string } | null }[]): NavGroup[] {
+  const out = groups.map((g) => ({ ...g, items: [...g.items] }));
+  for (const { id, menu } of addons) {
+    if (!menu) continue;
+    const item: NavItem = { to: `/addons/${id}`, labelKey: menu.label, icon: Cable, permission: menu.permission };
+    const group = out.find((g) => g.items.some((i) => i.to === menu.after));
+    if (group) group.items.splice(group.items.findIndex((i) => i.to === menu.after) + 1, 0, { ...item, nested: true });
+    else out.find((g) => g.labelKey === "nav.group.configuration")?.items.push(item);
+  }
+  return out;
+}

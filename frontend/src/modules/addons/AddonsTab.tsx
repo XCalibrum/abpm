@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { Download, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Card, ConfirmDialog } from "@/modules/design_system";
+import { useCurrentUser } from "@/modules/shell";
+import { humanMessage } from "@/shared/api";
+import { useLocale, useT } from "@/shared/i18n";
+import { AddonSlot } from "./AddonSlot";
+import { refreshAddons, useAddons, type Addon, type Texts } from "./api";
+
+async function send(path: string, method: string, body?: Blob): Promise<void> {
+  // plik idzie surowo (nie JSON), więc poza `api()`
+  const res = await fetch(`/api/addons${path}`, { method, body, headers: body ? { "Content-Type": "application/zip" } : undefined });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(data?.error?.message ?? "errors.generic");
+  }
+}
+
+export function AddonsTab() {
+  const t = useT();
+  const locale = useLocale();
+  const { can } = useCurrentUser();
+  const admin = can("server.execute");
+  const { installed, available } = useAddons();
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Addon | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const text = (v: Texts) => v[locale] ?? v.en ?? v.pl ?? "";
+
+  useEffect(() => {
+    refreshAddons().catch((e: unknown) => setError(humanMessage(e)));
+  }, []);
+
+  const run = async (key: string, action: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    try {
+      await action();
+      await refreshAddons();
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <>
+      {error && <Alert>{error}</Alert>}
+      {installed.map((a) => (
+        <div key={a.id} className="space-y-3">
+          <Card
+            title={a.name}
+            icon={Puzzle}
+            actions={
+              admin && (
+                <div className="flex gap-2">
+                  <Button variant="ghost" busy={busy === a.id} onClick={() => void run(a.id, () => send(`/${a.id}/install`, "POST"))}>
+                    <RefreshCw size={14} aria-hidden />
+                    {t("addons.update")}
+                  </Button>
+                  <Button variant="ghost" aria-label={t("addons.remove_named", { name: a.name })} onClick={() => setRemoving(a)}>
+                    <Trash2 size={14} aria-hidden />
+                  </Button>
+                </div>
+              )
+            }
+          >
+            <p className="text-sm">{text(a.description)}</p>
+            <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
+          </Card>
+          <AddonSlot addon={a} part="Settings" />
+        </div>
+      ))}
+      {available.map((a) => (
+        <Card key={a.id} title={a.name} icon={Puzzle}>
+          <p className="text-sm">{text(a.description)}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            {admin && (
+              <Button variant="primary" busy={busy === a.id} onClick={() => void run(a.id, () => send(`/${a.id}/install`, "POST"))}>
+                <Download size={14} aria-hidden />
+                {t("addons.install", { name: a.name })}
+              </Button>
+            )}
+            <a className="text-sm text-accent hover:underline" href={a.homepage} target="_blank" rel="noreferrer">
+              {t("addons.homepage")}
+            </a>
+          </div>
+        </Card>
+      ))}
+      {admin && (
+        <div>
+          <Button busy={busy === "upload"} onClick={() => file.current?.click()}>
+            <Upload size={14} aria-hidden />
+            {t("addons.upload")}
+          </Button>
+          <input
+            ref={file}
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            data-testid="addon-file"
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = "";
+              if (picked) void run("upload", () => send("/upload", "POST", picked));
+            }}
+          />
+        </div>
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={t("addons.remove_named", { name: removing?.name ?? "" })}
+        message={t("addons.remove_text")}
+        confirmLabel={t("addons.remove")}
+        onConfirm={async () => {
+          const target = removing;
+          setRemoving(null);
+          if (target) await run(target.id, () => send(`/${target.id}`, "DELETE"));
+        }}
+      />
+    </>
+  );
+}

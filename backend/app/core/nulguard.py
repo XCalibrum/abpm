@@ -29,7 +29,8 @@ def media_type(headers: dict[bytes, bytes]) -> str:
     return headers.get(b"content-type", b"").decode("latin-1").split(";")[0].strip().lower()
 
 
-_AUDIO_PATH = "/api/voice/transcribe"
+#: trasy, których ciałem są bajty, a nie tekst: nagranie WAV i paczka ZIP dodatku
+_BINARY_PATHS = ("/api/voice/transcribe", "/api/addons/upload")
 
 
 class NulGuardMiddleware:
@@ -46,8 +47,8 @@ class NulGuardMiddleware:
         media = media_type(dict(scope["headers"]))
         # pliki (multipart) mogą zawierać dowolne bajty; każde inne ciało (JSON, ``+json``, brak
         # nagłówka, tekst) sprawdzamy — parser aplikacji potrafi je odczytać jako JSON
-        audio = scope["path"] == _AUDIO_PATH  # nagranie WAV to bajty, nie tekst
-        if scope["method"] not in _METHODS or media.startswith("multipart/") or audio:
+        binary = scope["path"] in _BINARY_PATHS
+        if scope["method"] not in _METHODS or media.startswith("multipart/") or binary:
             await self.app(scope, receive, send)
             return
         chunks: list[bytes] = []

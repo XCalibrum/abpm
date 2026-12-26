@@ -33,6 +33,8 @@ from app.leader import leader_loop
 from app.version import VERSION
 from app.web import mount_web
 from app.wiring import Container, build_container
+from modules.addons.router import dispatch as addon_dispatch
+from modules.addons.router import router as addons_router
 from modules.agents.router import router as agents_router
 from modules.artifacts.router import router as artifacts_router
 from modules.attention.router import router as attention_router
@@ -279,6 +281,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         form_library_router,
         library_router,
         voice_router,
+        addons_router,
         guides_router,
         translations_router,
         transfer_router,
@@ -293,6 +296,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     ):
         app.include_router(r, prefix=API_PREFIX)
     app.include_router(ext_well_known_router)
+    app.mount(f"{API_PREFIX}/x", addon_dispatch(app))
     if settings.web_dir:
         mount_web(app, Path(settings.web_dir))
     return app

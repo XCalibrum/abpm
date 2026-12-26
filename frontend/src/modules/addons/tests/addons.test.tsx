@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { resetAddons } from "../api";
+import { setAddonImporter } from "../sdk";
+
+const UDM = { id: "udm", name: "UDM", version: "1.0.0", description: { pl: "Urządzenia" }, menu: { label: "UDM", after: "/config/mcp", permission: "server.execute" }, web: "/api/addons/udm/web/index.js?v=1.0.0" };
+
+describe("dodatki", () => {
+  beforeEach(() => {
+    resetAddons();
+    setAddonImporter(async () => ({ Page: () => <p>Ekran dodatku</p> }));
+  });
+
+  it("pokazuje dodatek w menu pod MCP i otwiera jego ekran", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [UDM], available: [] } }),
+    });
+    renderApp(<App />, { route: "/addons/udm" });
+    expect(await screen.findByText("Ekran dodatku")).toBeInTheDocument();
+    const menu = screen.getByRole("navigation", { name: "Menu główne" });
+    const links = within(menu).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links[links.indexOf("/config/mcp") + 1]).toBe("/addons/udm");
+  });
+
+  it("w Ustawieniach proponuje instalację dostępnego dodatku", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [], available: [{ id: "udm", name: "UDM", description: { pl: "Urządzenia" }, homepage: "https://example.invalid" }] } }),
+      "GET /settings": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=addons" });
+    expect(await screen.findByRole("button", { name: "Zainstaluj UDM" })).toBeInTheDocument();
+  });
+});

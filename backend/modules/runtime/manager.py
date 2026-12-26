@@ -339,6 +339,7 @@ class RunManager:
         kind: str = "process_ai",
         owner_id: str | None = None,
         context_ref: str | None = None,
+        choice: tuple[str, str | None] | None = None,
     ) -> str:
         """Jednorazowe krótkie zapytanie do AI (bez narzędzi). Zostawia wiersz w dzienniku (``ai_calls``).
         Pusty tekst przy porażce. Po przekroczeniu limitu tokenów zgłasza ``limits.LimitExceeded`` i nie pyta modelu,
@@ -350,7 +351,9 @@ class RunManager:
         status = "failed"
         try:
             async with self.sessionmaker() as s:
-                runtime, model = await self.assist_choice(s, purpose)
+                runtime, model = choice or await self.assist_choice(s, purpose)
+                if choice and not model:
+                    model = await self._default_model(s, runtime)
                 await limits.ensure_within(s, owner_id=owner_id, kind=kind, runtime=runtime)
                 effort = await self.assist_effort(s, purpose)
                 context_size = await self._context_size(s, runtime)
@@ -464,14 +467,16 @@ class RunManager:
             model = str(await settings.get_value(s, settings.ASSIST_MODEL)).strip()
         if runtime != "claude-cli" and model in settings.MODELS:
             model = ""  # alias Claude zostawiony po zmianie wykonawcy: bierzemy domyślny model wykonawcy
-        if not model:
-            key = {
-                OPENAI_RUNTIME: settings.OPENAI_DEFAULT_MODEL,
-                COPILOT_RUNTIME: settings.COPILOT_DEFAULT_MODEL,
-                CURSOR_RUNTIME: settings.CURSOR_DEFAULT_MODEL,
-            }.get(runtime, settings.DEFAULT_MODEL)
-            model = str(await settings.get_value(s, key)).strip()
-        return runtime, model or None
+        return runtime, model or await RunManager._default_model(s, runtime)
+
+    @staticmethod
+    async def _default_model(s: AsyncSession, runtime: str) -> str | None:
+        key = {
+            OPENAI_RUNTIME: settings.OPENAI_DEFAULT_MODEL,
+            COPILOT_RUNTIME: settings.COPILOT_DEFAULT_MODEL,
+            CURSOR_RUNTIME: settings.CURSOR_DEFAULT_MODEL,
+        }.get(runtime, settings.DEFAULT_MODEL)
+        return str(await settings.get_value(s, key)).strip() or None
 
     @staticmethod
     async def assist_effort(s: AsyncSession, purpose: Literal["assist", "process"]) -> str | None:

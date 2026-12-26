@@ -19,6 +19,7 @@ export interface Addon {
   description: Texts;
   menu?: AddonMenu | null;
   web: string;
+  layer?: boolean;
 }
 
 export interface AvailableAddon {

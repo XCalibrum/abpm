@@ -782,6 +782,42 @@ async def test_record_and_timeline_use_chosen_or_default_layout(client, world):
     assert [s["title"] for s in detail["sections"]] == ["Firma", "Inne"]
 
 
+async def test_object_layout_condition_picks_layout_for_record(client, world):
+    """Układ z warunkiem wygrywa z domyślnym dla rekordów, które go spełniają; wskazany kluczem nie zależy od warunku."""
+    base = f"/api/objects/{world['client']}"
+    when = {"op": "and", "items": [{"field": "obrot", "op": "gt", "value": "5"}]}
+    layouts = [
+        {"name": "Duzi", "when": when, "sections": [{"fields": ["obrot"]}]},
+        {"name": "Zwykly", "default": True, "sections": [{"fields": ["nazwa_firmy"]}]},
+    ]
+    r = await client.put(f"{base}/layouts", json={"layouts": layouts})
+    assert r.status_code == 200, r.text
+    assert r.json()["layouts"][0]["when"] == when
+
+    page = await _create(client, world)
+    spec = _page(world)
+    card = next(c for c in spec["components"] if c["id"] == "karta")
+    card["columns"] = []
+    assert (await client.put(f"/api/pages/{page['id']}", json=spec)).status_code == 200
+    out = (await _data(client, page["id"], "karta", {"firma": "Acme"})).json()
+    assert [f["key"] for f in out["fields"]] == ["obrot"]
+    layouts[0]["when"] = {"op": "and", "items": [{"field": "obrot", "op": "lt", "value": "0"}]}
+    assert (await client.put(f"{base}/layouts", json={"layouts": layouts})).status_code == 200
+    out = (await _data(client, page["id"], "karta", {"firma": "Acme"})).json()
+    assert [f["key"] for f in out["fields"]] == ["nazwa_firmy"]
+
+    bad = [{**layouts[0], "when": {"items": [{"field": "nie_ma", "value": 1}]}}]
+    r = await client.put(f"{base}/layouts", json={"layouts": bad})
+    assert r.status_code == 422 and "nie_ma" in r.text
+
+    # usunięte pole wyłącza warunek w całości, zamiast go poluzować
+    obj = (await client.get(base)).json()
+    fields = [f for f in obj["fields"] if f["key"] != "obrot"]
+    r = await client.put(base, json={"name": obj["name"], "fields": fields})
+    assert r.status_code == 200, r.text
+    assert r.json()["layouts"][0]["when"]["items"] == []
+
+
 async def _form_page(client, world, **extra) -> str:
     spec = {
         "name": f"Formularz {next(_CHARTS)}",

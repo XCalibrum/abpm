@@ -46,6 +46,7 @@ import { PageRecordPage } from "@/modules/pages/RecordPage";
 import { PagesPage, PageSharePage } from "@/modules/pages/PagesPage";
 import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
 import { ViewFormPage } from "@/modules/objects/ViewFormPage";
+import { RecordLayoutPage } from "@/modules/objects/RecordLayoutPage";
 import { RelatedFormPage } from "@/modules/objects/RelatedFormPage";
 import { QuickActionFormPage } from "@/modules/objects/QuickActionFormPage";
 import { RecordTriggerFormPage } from "@/modules/objects/RecordTriggerFormPage";
@@ -213,6 +214,7 @@ export function App() {
           <Route path="config/objects/:objectId/data" element={<ObjectDataPage />} />
           <Route path="config/objects/:objectId/data/:recordId" element={<RecordFormPage />} />
           <Route path="config/objects/:objectId/views/:viewId" element={<ViewFormPage />} />
+          <Route path="config/objects/:objectId/layouts/:layoutKey" element={<RecordLayoutPage />} />
           <Route path="config/objects/:objectId/related/:relatedId" element={<RelatedFormPage />} />
           <Route path="config/objects/:objectId/quick-actions/:actionId" element={<QuickActionFormPage />} />
           <Route path="config/objects/:objectId/record-triggers/:triggerId" element={<RecordTriggerFormPage />} />

@@ -45,6 +45,8 @@ def _public(manifest: dict[str, Any]) -> dict[str, Any]:
         "version": manifest.get("version", ""),
         "description": manifest.get("description", {}),
         "menu": manifest.get("menu"),
+        #: interfejs ma ``Layer``: ładowany od razu, widoczny na każdym ekranie
+        "layer": bool(manifest.get("layer")),
         "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}",
     }
 

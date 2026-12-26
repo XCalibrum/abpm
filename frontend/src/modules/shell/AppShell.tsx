@@ -14,7 +14,7 @@ import { useAddons } from "@/modules/addons/api";
 import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
 import { SaveOctopus } from "./SaveOctopus";
-import { VoiceLayer } from "@/modules/voice";
+import { AddonLayers } from "@/modules/addons/AddonLayers";
 import { UserMenu } from "./UserMenu";
 
 /** Od tej szerokości menu stoi obok treści; poniżej jest szufladą (wtedy jedyny pasek u góry: menu + logo). */
@@ -207,7 +207,7 @@ export function AppShell() {
       </div>
       <PresentOctopus lifted={wide} />
       <SaveOctopus lifted={wide} />
-      <VoiceLayer />
+      <AddonLayers />
     </div>
   );
 }

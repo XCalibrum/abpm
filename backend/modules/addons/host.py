@@ -35,6 +35,8 @@ class Host:
         self.data_dir = data_dir
         self._container = container
         self.admin = require(Permission.SERVER_EXECUTE)
+        #: zależność FastAPI dla wybranego uprawnienia, np. ``require("settings.manage")``
+        self.require = lambda name: require(Permission(name))
         #: interpreter, którym dodatek uruchamia swoje procesy (np. serwery MCP stdio)
         self.python = sys.executable
 

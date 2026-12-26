@@ -1,6 +1,7 @@
 # CHANGELOG — F01 shell
 
 ## 0.22.0 — 2026-12-24
+- Nakładki dodatków zamiast wbudowanej warstwy dyktowania.
 - Warstwa dyktowania (XBPM Voice) przy polach.
 
 ## Niewydane

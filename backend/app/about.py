@@ -23,9 +23,8 @@ def about() -> dict[str, Any]:
         "noncommercial": "PolyForm Noncommercial 1.0.0",
         "commercial_price_eur_year": 120,
         "portal_url": PORTAL_URL,
-        "addons": "XBPM Voice: dyktowanie do pól, rozpoznawanie mowy na serwerze XBPM. Instaluje administrator "
-        "w Ustawieniach, karta System. Dodatki w osobnych paczkach (np. UDM, urządzenia podłączone do serwera) instaluje "
-        "administrator w Ustawieniach, zakładka Dodatki.",
+        "addons": "Dodatki w osobnych paczkach instaluje administrator w Ustawieniach, zakładka Dodatki: XBPM Voice "
+        "(dyktowanie do pól) i UDM (urządzenia podłączone do serwera).",
         # instalacja z kreatora może się aktualizować z pliku ZIP (też bez internetu)
         "installer": updates.installer_managed(),
         "offline_bundle": updates.offline_bundle(),

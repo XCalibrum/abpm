@@ -7,6 +7,8 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core import filter_expr
+from app.core.filter_expr import FilterGroup
 from modules import forms
 
 MAX_FIELDS = 50
@@ -156,15 +158,21 @@ class LayoutSection(_Strict):
     title: str = Field(default="", max_length=80)
     columns: int = Field(default=2, ge=1, le=4)
     fields: list[str] = Field(default_factory=list, max_length=MAX_FIELDS)
+    halign: Literal["left", "center", "right"] = "left"
+    valign: Literal["top", "middle", "bottom"] = "top"
+    images: list[SectionImage] = Field(default_factory=list, max_length=MAX_SECTION_IMAGES)
 
 
 class RecordLayout(_Strict):
-    """Nazwany układ widoku rekordu: wybrane pola w sekcjach. Jeden może być domyślny (zamiast układu z pól)."""
+    """Nazwany układ widoku rekordu: wybrane pola w sekcjach. Pojawia się, gdy rekord spełnia ``when`` (kolejność
+    układów to pierwszeństwo), a bez pasującego warunku obowiązuje domyślny (zamiast układu z pól)."""
 
     key: str = Field(default="", pattern=LAYOUT_KEY)
     name: str = Field(min_length=1, max_length=80)
     default: bool = False
     sections: list[LayoutSection] = Field(min_length=1, max_length=MAX_SECTIONS)
+    #: warunek pokazania układu na polach rekordu, pusty = układ nie włącza się sam
+    when: FilterGroup = Field(default_factory=FilterGroup)
 
 
 class ObjectSpec(_Strict):
@@ -189,10 +197,12 @@ class ObjectSpec(_Strict):
         default=None,
         max_length=MAX_LAYOUTS,
         description=(
-            "Nazwane układy widoku rekordu: {key (puste = z nazwy, potem stały), name, default, sections: "
-            "[{title, columns 1 do 4, fields: klucze pól w kolejności}]}. Najwyżej jeden default: true, wtedy zastępuje "
-            "układ z pól w formularzu rekordu i na stronach. Komponenty stron (record, form, timeline) wskazują układ "
-            "kluczem w polu layout. Pominięte = bez zmiany, [] = bez układów."
+            "Nazwane układy widoku rekordu: {key (puste = z nazwy, potem stały), name, default, when, sections: "
+            "[{title, columns 1 do 4, fields: klucze pól w kolejności}]}. when to warunek na polach rekordu "
+            "{op: and|or, items: [{field, op: eq|ne|gt|gte|lt|lte|contains, value}]} (bez pól plikowych i poufnych): "
+            "pierwszy od góry układ z pasującym warunkiem zastępuje domyślny. Najwyżej jeden default: true, obowiązuje, "
+            "gdy żaden warunek nie pasuje, i zastępuje układ z pól w formularzu rekordu i na stronach. Komponenty stron "
+            "(record, form, timeline) mogą wskazać układ kluczem w polu layout. Pominięte = bez zmiany, [] = bez układów."
         ),
     )
 
@@ -209,7 +219,15 @@ class ObjectSpec(_Strict):
         used = {x.key for x in self.layouts if x.key}
         seen: set[str] = set()
         known = {f.key for f in self.fields if f.key}
+        hidden_values = {f.key for f in self.fields if f.confidential or f.type == "file"}
         for layout in self.layouts:
+            layout.when = filter_expr.map_conditions(layout.when, lambda c: c if c.field else None)
+            for c in filter_expr.conditions(layout.when):
+                if c.field in hidden_values or (known and c.field not in known):
+                    raise ValueError(
+                        f"Układ „{layout.name}”: warunek nie może używać pola „{c.field}” "
+                        "(nieznane, plikowe albo poufne)."
+                    )
             if not layout.key:
                 base = forms.slugify(layout.name, "uklad")[:36]
                 key, n = base, 2

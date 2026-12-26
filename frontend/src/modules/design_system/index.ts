@@ -22,6 +22,7 @@ export { FilterBar } from "./FilterBar";
 export { FieldPickerDialog, FilterBuilder, type FilterField, type FilterValueEditor } from "./FilterBuilder";
 export { InfoTip } from "./InfoTip";
 export { conditionsOf, describeFilter, emptyFilter, FILTER_OPS, isGroup, opsFor, pruneFilter, toFilterTree, type FilterCondition, type FilterGroup, type FilterItem, type FilterOp } from "./filterExpr";
+export { matchesFilter } from "./filterExpr";
 export { FolderFormPage, FolderView, type FolderViewProps, type ListToggle, type Scope } from "./FolderView";
 export { folderChain, folderPath, useFolders, type FolderItem } from "./folders";
 export { EmptyState } from "./EmptyState";

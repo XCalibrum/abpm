@@ -99,7 +99,7 @@ def render(sections: dict[str, dict[str, tuple[str, str]]]) -> str:
         "",
         "Claude CLI i OpenHands SDK nie są dołączane do XBPM, instaluje się je osobno.",
         "",
-        "Dodatek XBPM Voice (instaluje administrator) pobiera model NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0, autor NVIDIA,",
+        "Dodatek XBPM Voice (osobne repozytorium XCalibrum/xbpm-voice) pobiera model NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0, autor NVIDIA,",
         "eksport ONNX: istupakov) oraz bibliotekę onnx-asr (MIT) z zależnościami (ONNX Runtime, MIT).",
     ]
     for title, packages in sections.items():

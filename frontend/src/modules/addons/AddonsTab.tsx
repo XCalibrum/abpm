@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Download, Github, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, ConfirmDialog } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
@@ -58,10 +58,11 @@ export function AddonsTab() {
     <>
       {error && <Alert>{error}</Alert>}
       {installed.map((a) => (
-        <div key={a.id} className="space-y-3">
+        <div key={a.id}>
           <Card
             title={a.name}
             icon={Puzzle}
+            collapseKey={`settings-addon-${a.id}`}
             actions={
               admin && (
                 <div className="flex gap-2">
@@ -78,12 +79,12 @@ export function AddonsTab() {
           >
             <p className="text-sm">{text(a.description)}</p>
             <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
+            <AddonSlot addon={a} part="Settings" />
           </Card>
-          <AddonSlot addon={a} part="Settings" />
         </div>
       ))}
       {available.map((a, index) => (
-        <Card key={a.id} title={a.name} icon={Puzzle}>
+        <Card key={a.id} title={a.name} icon={Puzzle} collapseKey={`settings-addon-${a.id}`}>
           <p className="text-sm">{text(a.description)}</p>
           <div className="flex flex-wrap items-center gap-3">
             {admin && (
@@ -93,8 +94,15 @@ export function AddonsTab() {
               </Button>
             )}
             {index === 0 && upload}
-            <a className="text-sm text-accent hover:underline" href={a.homepage} target="_blank" rel="noreferrer">
-              {t("addons.homepage")}
+            <a
+              className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted transition-colors hover:border-accent hover:text-accent"
+              href={a.homepage}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("addons.homepage")}
+              title={t("addons.homepage")}
+            >
+              <Github size={18} aria-hidden />
             </a>
           </div>
         </Card>

@@ -1,6 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## 0.16.0 — 2026-12-24
+- XBPM Voice i Gotowe paczki przeniesione do zakładki Dodatki.
 - Karta XBPM Voice w zakładce System.
 
 ## Niewydane

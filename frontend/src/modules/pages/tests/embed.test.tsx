@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { withLayout, type RecordLayout } from "@/modules/objects/layout";
+import { pickLayout, withLayout, type RecordLayout } from "@/modules/objects/layout";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
 const BASE = { title: "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "" };
@@ -120,29 +120,37 @@ describe("Układy rekordu", () => {
     expect(withLayout(FIELDS, null, null).fields).toBe(FIELDS);
   });
 
-  it("obiekt: nowy układ z nazwą, domyślnością i polami sekcji trafia do zapisu", async () => {
+  it("pierwszy układ z pasującym warunkiem wygrywa z domyślnym", () => {
+    const layout = (name: string, value: string, isDefault = false): RecordLayout => ({ key: name, name, default: isDefault, sections: [], when: { op: "and", items: value ? [{ field: "obrot", op: "gt", value }] : [] } });
+    const layouts = [layout("Duży", "100"), layout("Średni", "5"), layout("Zwykły", "", true)];
+    const fields = [{ key: "obrot", type: "number" }];
+    const picked = (obrot: unknown) => pickLayout(layouts, { obrot }, fields)?.name;
+    expect([picked("500"), picked("6"), picked("5"), picked("")]).toEqual(["Duży", "Średni", "Zwykły", "Zwykły"]);
+    // warunek na polu, którego rekord nie ma, nie włącza układu
+    expect(pickLayout([layout("Duży", "1")], { obrot: 5 }, [])).toBeNull();
+  });
+
+  it("nowy układ: pola z palety i domyślność trafiają do zapisu układów", async () => {
     const user = userEvent.setup();
     const detail = { id: "o1", key: "klient", name: "Klient", description: "", version: 1, published_version: 1, has_unpublished_changes: false, fields: FIELDS.map((f) => ({ ...f, section: "" })), sections: null, layouts: [] };
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /objects/o1": () => ({ json: detail }),
-      "PUT /objects/o1": () => ({ json: detail }),
+      "PUT /objects/o1/layouts": () => ({ json: detail }),
     });
-    renderApp(<App />, { route: "/config/objects/o1" });
-    await user.click(await screen.findByRole("button", { name: "Dodaj układ" }));
-    const name = screen.getByLabelText(/^Nazwa układu/);
+    renderApp(<App />, { route: "/config/objects/o1/layouts/_new" });
+    const name = await screen.findByLabelText(/^Nazwa układu/);
+    await waitFor(() => expect(name).toHaveValue("Układ 1"));
     await user.clear(name);
     await user.type(name, "Krótki");
-    await user.click(screen.getByRole("switch", { name: "Domyślny: Krótki" }));
-    await user.type(screen.getByLabelText("Sekcja 1: nagłówek"), "Liczby");
-    await user.click(screen.getByRole("button", { name: "Wybierz pola: Sekcja 1: pola" }));
-    const fields = await screen.findByRole("dialog", { name: "Sekcja 1: pola" });
-    await user.click(within(fields).getByRole("switch", { name: "Obrót" }));
-    await user.click(within(fields).getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("switch", { name: "Domyślny" }));
+    await user.type(screen.getByLabelText("Nagłówek sekcji 1"), "Liczby");
+    await user.click(screen.getByRole("button", { name: "Dodaj: Obrót" }));
+    expect(screen.queryByRole("button", { name: "Dodaj: Obrót" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
-        layouts: [{ key: "", name: "Krótki", default: true, sections: [{ title: "Liczby", columns: 2, fields: ["obrot"] }] }],
+        layouts: [{ key: "", name: "Krótki", default: true, when: { op: "and", items: [] }, sections: [{ title: "Liczby", columns: 2, fields: ["obrot"] }] }],
       }),
     );
   });

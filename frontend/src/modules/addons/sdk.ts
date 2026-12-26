@@ -4,6 +4,7 @@
  * `react-router-dom` i `@xbpm/sdk` na `window.XBPM`. Zmiana niezgodna = wyższe `API_VERSION` (backend).
  */
 import * as React from "react";
+import * as dom from "react-dom";
 import * as jsx from "react/jsx-runtime";
 import * as router from "react-router-dom";
 import * as ui from "@/modules/design_system";
@@ -16,9 +17,11 @@ import { refreshAddons } from "./api";
 export interface AddonModule {
   Page?: React.ComponentType;
   Settings?: React.ComponentType;
+  /** nakładka na każdym ekranie (dodatek z `layer` w addon.json) */
+  Layer?: React.ComponentType;
 }
 
-const sdk = { React, jsx, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
+const sdk = { React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
 
 const loaded = new Map<string, Promise<AddonModule>>();
 

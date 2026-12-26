@@ -153,10 +153,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'opis pliku z wyniku usługi {"$file": {"id": …}} albo samo id pliku, w kroku zapisu wskaż pole body wyniku usługi). '
         'Usługa zwracająca obraz, PDF lub inny plik daje w wyniku body = {"$file": {id, name, content_type, size}}. Klucz pola powstaje z etykiety '
         "i jest stały. Opcje wyboru podajesz jako etykiety, a klucz opcji (zapisywana wartość) powstaje z etykiety. Przy aktualizacji zachowaj klucze istniejących pól.",
-        "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, sections: "
+        "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "
         '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
         '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '
-        "Domyślny układ zastępuje układ z pól w formularzu rekordu i na stronach. Komponenty stron record, form i timeline "
+        "when (opcjonalne) to warunek, kiedy układ się pojawia, np. {op: \"and\", items: [{field: \"priorytet\", op: \"gt\", "
+        "value: 5}]}. Układy sprawdzane są po kolei, pierwszy pasujący wygrywa. "
+        "Domyślny układ (gdy żaden warunek nie pasuje) zastępuje układ z pól w formularzu rekordu i na stronach. Komponenty stron record, form i timeline "
         "wskazują układ polem layout. Pominięte layouts = bez zmiany, [] usuwa układy.",
         "widoki_list": "Widoki listy rekordów zapisuje builder_save_view po publikacji obiektu, np. spec "
         '{name: "Duzi klienci", columns: ["nazwa_firmy", "obrot"], filters: {op: "and", items: [{field: "obrot", '

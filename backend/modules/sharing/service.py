@@ -237,9 +237,7 @@ async def _grant(
     for uid in user_ids:
         if uid not in have:
             s.add(
-                ResourceShare(
-                    resource_id=item_id, user_id=uid, kind=kind, granted_by=actor.user_id
-                )
+                ResourceShare(resource_id=item_id, user_id=uid, kind=kind, granted_by=actor.user_id)
             )
 
 
@@ -279,7 +277,9 @@ async def set_users(
     for dep in await _private_tree(s, actor, kind, item_id):
         drow = await s.get(_MODELS[dep["kind"]][0], dep["id"])
         if drow is not None and drow.owner_id == row.owner_id:
-            await _grant(s, actor, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id])
+            await _grant(
+                s, actor, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id]
+            )
     await s.flush()
     return await details(s, actor, kind, item_id)
 

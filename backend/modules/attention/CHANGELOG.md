@@ -1,5 +1,8 @@
 # CHANGELOG: A39 attention
 
+## 0.1.2 — 2026-12-26
+- Limit przeglądanych zadań liczy się po uprawnieniach: starsze cudze sprawy nie zasłaniają własnych grup.
+
 ## 0.1.1 (2026-12-26)
 - Sprawy przyjęte przez kogoś innego nie wchodzą do grupy, a przyjęte po podglądzie są pomijane z powodem.
 - Grupy zadań pomijają zadania z przebiegów próbnych (bliźniak, A43).

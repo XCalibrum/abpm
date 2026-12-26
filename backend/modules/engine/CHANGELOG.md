@@ -1,5 +1,11 @@
 # CHANGELOG — A15 engine
 
+## 0.54.1 — 2026-12-26
+- Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.
+- Zegar ustawia „w toku” porcjami i od razu z dzierżawą węzła.
+- Czekający na blokadę i na gałęzie szukani w SQL, bez wczytywania wszystkich czekających przebiegów.
+- Indeksy listy i cyklu silnika (migracja `0123`). Lista przebiegów zwykłego konta idzie po indeksach właściciela.
+
 ## 0.54.0 — 2026-12-26
 - Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.
 

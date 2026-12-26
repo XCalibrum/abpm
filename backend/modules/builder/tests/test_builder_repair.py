@@ -7,8 +7,9 @@ import asyncio
 import json
 
 import pytest
+from sqlalchemy import update
 
-from modules import builder, identity, mcp_gateway
+from modules import builder, identity, mcp_gateway, processes
 from modules.agents import ResolvedAgentSpec
 from modules.builder.repair import REPAIR_TOOLS
 from modules.builder.tests.test_builder_resources import _call
@@ -104,6 +105,9 @@ async def test_executor_cannot_decide_about_process_change(client, container, ag
     _oid, hook = await _setup(client)
     agent_reply(lambda p: "{}")
     await _failed_run(client, container, hook, {"o": {"id": "7"}})
+    async with container.db.sessionmaker() as s:  # sprawę widzi ten, kto widzi proces
+        await s.execute(update(processes.Process).values(visibility="public"))
+        await s.commit()
     h = await _repair_headers(container, client, role="executor")
     err, text = await _call(client, h, "builder_list_repair_cases")
     assert not err
@@ -118,3 +122,15 @@ async def test_executor_cannot_decide_about_process_change(client, container, ag
         mode="apply",
     )
     assert err and "uprawnienia" in text
+
+
+async def test_repair_case_of_foreign_private_process_is_not_listed(client, container, agent_reply):
+    _oid, hook = await _setup(client)
+    agent_reply(lambda p: "{}")
+    await _failed_run(client, container, hook, {"o": {"id": "7"}})
+    async with container.db.sessionmaker() as s:
+        await s.execute(update(processes.Process).values(visibility="private"))
+        await s.commit()
+    h = await _repair_headers(container, client, role="executor")
+    err, text = await _call(client, h, "builder_list_repair_cases")
+    assert not err and json.loads(text)["items"] == []

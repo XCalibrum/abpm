@@ -43,7 +43,7 @@ class Locking:
             self, run_id: str, rec_id: str | None, step: Step, message: str
         ) -> bool: ...
         async def _descendants(self, s: AsyncSession, ids: list[str]) -> list[ProcessRun]: ...
-        def spawn(self, run_id: str) -> None: ...
+        def spawn(self, run_id: str, *, woken: bool = False) -> None: ...
 
     # ---------------------------------------------------------------- kto zapisuje
 
@@ -200,14 +200,17 @@ class Locking:
             waiting = list(
                 await s.scalars(
                     select(ProcessRun).where(
-                        ProcessRun.status == "waiting_time", ProcessRun.wake_at.is_not(None)
+                        ProcessRun.status == "waiting_time",
+                        ProcessRun.wake_at.is_not(None),
+                        # w SQL: czekających na zegar mogą być tysiące, a ta lista idzie po każdym przebiegu
+                        ProcessRun.state["lock_wait"].as_string().is_not(None),
                     )
                 )
             )
-            ids = [r.id for r in waiting if (r.state or {}).get("lock_wait")]
+            ids = [r.id for r in waiting]
         for run_id in ids:
             if await self._lock_free(run_id):
-                self.spawn(run_id)
+                self.spawn(run_id, woken=True)
 
     # ---------------------------------------------------------------- koniec transakcji
 

@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, column, func, or_, select, table
+from sqlalchemy import ColumnElement, and_, column, func, or_, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -150,10 +150,16 @@ async def run_queue(
 ) -> dict[str, Any]:
     """Kolejka zadań agentów: trwające (od najstarszego) i czekające na wolne miejsce w puli (FIFO).
     Widać tylko zadania agentów dostępnych dla użytkownika (cudzy prywatny agent jest pomijany)."""
+    # w SQL, przed limitami: inaczej nowsze cudze zadania zajęłyby całą stronę i własne by zniknęły
+    mine: list[ColumnElement[bool]] = []
+    if (clause := access.visible_clause(agents.Agent, me)) is not None:
+        # ``coalesce``: baza ma iść po czasie zakończenia i odsiewać, nie zbierać i sortować przebiegów wszystkich agentów
+        visible_ids = select(agents.Agent.id).where(clause)
+        mine.append(func.coalesce(AgentRun.agent_id, "").in_(visible_ids))
     rows = list(
         await s.scalars(
             select(AgentRun)
-            .where(AgentRun.status.in_(ACTIVE))
+            .where(AgentRun.status.in_(ACTIVE), *mine)
             .order_by(AgentRun.created_at, AgentRun.id)
         )
     )
@@ -176,7 +182,7 @@ async def run_queue(
         await s.scalars(
             select(AgentRun)
             .where(AgentRun.finished_at >= now - timedelta(seconds=FINISHED_WINDOW_S))
-            .where(AgentRun.status.not_in(ACTIVE))
+            .where(AgentRun.status.not_in(ACTIVE), *mine)
             .order_by(AgentRun.finished_at.desc())
             .limit(QUEUE_LIMIT)
         )
@@ -184,7 +190,7 @@ async def run_queue(
     last = list(
         await s.scalars(
             select(AgentRun)
-            .where(AgentRun.finished_at.is_not(None), AgentRun.status.not_in(ACTIVE))
+            .where(AgentRun.finished_at.is_not(None), AgentRun.status.not_in(ACTIVE), *mine)
             .order_by(AgentRun.finished_at.desc())
             .limit(DONE_LIMIT)
         )

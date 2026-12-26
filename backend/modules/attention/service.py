@@ -13,7 +13,7 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, Issue
@@ -28,7 +28,7 @@ KINDS = ("approval", "review", "ack")
 MIN_GROUP = 2
 #: ile zadań przyjmuje jedna odpowiedź
 MAX_BATCH = 100
-#: ile najstarszych zadań mających parę w tym samym kroku przeglądamy
+#: ile najstarszych zadań tej osoby mających parę w tym samym kroku bierzemy do grup
 MAX_SCAN = 1000
 
 _GONE = "Tego zadania już nie ma albo nie masz do niego dostępu."
@@ -106,16 +106,31 @@ async def _groups(s: AsyncSession, viewer: Principal) -> dict[str, tuple[str, li
         .order_by(HumanTask.created_at, HumanTask.id)
         .limit(MAX_SCAN)
     )
-    tasks = list(await s.scalars(stmt))
-    seen = await human.visible_set(s, tasks, viewer)
-    # sprawy przyjęte przez kogoś innego nie wchodzą do wspólnej decyzji
-    tasks = [
-        t
-        for t in tasks
-        if t.id in seen
-        and human.can_decide(t, viewer)
-        and human.claims.holder(t) in (None, viewer.user_id)
-    ]
+    # limit liczy się po uprawnieniach: porcjami, aż uzbiera się komplet zadań tej osoby albo skończą się sprawy,
+    # inaczej starsze cudze zadania zasłaniałyby jej grupy
+    tasks: list[HumanTask] = []
+    after: ColumnElement[bool] | None = None
+    while len(tasks) < MAX_SCAN:
+        batch = list(await s.scalars(stmt if after is None else stmt.where(after)))
+        if not batch:
+            break
+        seen = await human.visible_set(s, batch, viewer)
+        # sprawy przyjęte przez kogoś innego nie wchodzą do wspólnej decyzji
+        tasks += [
+            t
+            for t in batch
+            if t.id in seen
+            and human.can_decide(t, viewer)
+            and human.claims.holder(t) in (None, viewer.user_id)
+        ]
+        if len(batch) < MAX_SCAN:
+            break
+        last = batch[-1]
+        after = or_(
+            HumanTask.created_at > last.created_at,
+            and_(HumanTask.created_at == last.created_at, HumanTask.id > last.id),
+        )
+    tasks = tasks[:MAX_SCAN]
     keys = await _keys(s, tasks)
     out: dict[str, tuple[str, list[HumanTask]]] = {}
     for t in tasks:

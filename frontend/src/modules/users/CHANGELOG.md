@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.5.0 — 2026-12-26
+- Lista kont stronicowana na serwerze (szukanie, litera, strony). Zapisane widoki działają jak dotąd.
+
 ## Niewydane
 - Zakładka „Role” w Użytkownikach i grupach, strona roli (nazwa, opis, uprawnienia, usuwanie, przywracanie domyślnych). Rola konta wybierana w oknie z szukaniem i stronami, także w logowaniu domenowym, udostępnianiu stron i odbiorcach wiedzy.
 - Szczegóły użytkownika: zwijana sekcja „Dostęp do elementów” (komponent `AccessSummary` z modułu `sharing`).

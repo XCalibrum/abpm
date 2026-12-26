@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.29.1 — 2026-12-26
+- `GET /runs/queue` zawęża do widocznych agentów przed limitami, więc nowsze cudze przebiegi nie wypierają własnych. Indeksy `agent_runs` (migracja `0123`).
+
 ## 0.29.0 — 2026-12-26
 - Usunięte numerowanie wyników i poprawka wyniku.
 

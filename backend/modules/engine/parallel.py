@@ -119,7 +119,7 @@ class Parallel:
             error: str | None = None,
             actor_id: str | None = None,
         ) -> None: ...
-        def spawn(self, run_id: str) -> None: ...
+        def spawn(self, run_id: str, *, woken: bool = False) -> None: ...
         async def _descendants(self, s: AsyncSession, ids: list[str]) -> list[ProcessRun]: ...
         async def _external_effects(self, s: AsyncSession, run_ids: list[str]) -> list[str]: ...
         async def _wake_lock_waiters(self) -> None: ...
@@ -440,19 +440,17 @@ class Parallel:
         async with self.sessionmaker() as s:
             waiting = list(
                 await s.scalars(
-                    select(ProcessRun).where(
-                        ProcessRun.status == "waiting_time", ProcessRun.wake_at.is_(None)
+                    select(ProcessRun.id).where(
+                        ProcessRun.status == "waiting_time",
+                        ProcessRun.wake_at.is_(None),
+                        ProcessRun.state[("pending", "phase")].as_string() == "fork",
                     )
                 )
             )
-            ids = [
-                r.id
-                for r in waiting
-                if ((r.state or {}).get("pending") or {}).get("phase") == "fork"
-            ]
+            ids = waiting
         woken = 0
         for run_id in ids:
             if await self._recheck(run_id):
-                self.spawn(run_id)
+                self.spawn(run_id, woken=True)
                 woken += 1
         return woken

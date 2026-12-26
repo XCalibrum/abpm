@@ -1,5 +1,8 @@
 # CHANGELOG — A17 artifacts
 
+## 0.3.1 — 2026-12-26
+- `for_runs`: artefakty wielu uruchomień jednym zapytaniem (widok przebiegu bez zapytania na krok).
+
 ## 0.3.0 (2026-12-13)
 - Lista, pobranie i podgląd plików wyniku sprawdzają dostęp do przebiegu agenta (cudzy = 404).
 

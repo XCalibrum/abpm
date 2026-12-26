@@ -19,7 +19,12 @@ OPEN_STATUSES = ("running", "waiting_human", "waiting_time", "paused")
 
 class ProcessRun(Owned, Base):
     __tablename__ = "process_runs"
-    __table_args__ = (Index("ix_process_runs_created", "created_at"),)
+    __table_args__ = (
+        Index("ix_process_runs_created", "created_at"),
+        # lista przebiegów (bez gałęzi i prób) od najnowszych oraz cykl silnika po stanie i czasie budzenia
+        Index("ix_process_runs_list", "parent_run_id", "world_id", "created_at"),
+        Index("ix_process_runs_wake", "status", "wake_at"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     #: bez klucza obcego — historia przebiegów przeżywa usunięcie procesu (jest migawka ``spec``)

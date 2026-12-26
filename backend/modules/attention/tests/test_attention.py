@@ -3,11 +3,15 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select
 
+from app.core.db import utcnow
 from modules import attention, human, identity
 from modules.audit import AuditLog
+from modules.engine import ProcessRun
 from modules.engine.tests.test_engine import _agent, _edge, _end, _process, _run, _start, _task
 from modules.identity import Principal
 
@@ -368,3 +372,36 @@ async def test_task_taken_by_someone_else_leaves_group_and_is_skipped(client, co
     assert r.status_code == 200, r.text
     assert len(r.json()["done"]) == 2
     assert [x["code"] for x in r.json()["skipped"]] == ["human.claimed"]
+
+
+async def test_group_limit_counts_after_permissions(client, container, monkeypatch):
+    """Starsze cudze sprawy nie zasłaniają grupy osobie, która ma tylko nowsze."""
+    monkeypatch.setattr(attention.service, "MAX_SCAN", 2)
+    other = (
+        await client.post("/api/users", json={"username": "ola", "roles": ["executor"]})
+    ).json()["id"]
+    async with container.db.sessionmaker() as s:
+        user = await s.get(identity.User, other)
+        viewer = await identity.principal_for(s, user)
+        owner = (await identity.resolve_principal(s)).user_id
+        for number in range(6):
+            run = ProcessRun(
+                process_id="p", process_version=1, name="Sprawy", spec={}, owner_id=owner
+            )
+            s.add(run)
+            await s.flush()
+            who = other if number >= 4 else owner
+            s.add(
+                human.HumanTask(
+                    run_id=run.id,
+                    step_id="krok",
+                    kind="approval",
+                    title="Akceptacja",
+                    owner_id=owner,
+                    assignees={"user_ids": [who], "only": True},
+                    created_at=utcnow() - timedelta(minutes=10 - number),
+                )
+            )
+        await s.commit()
+        [group] = await attention.service.list_groups(s, viewer)
+    assert group["count"] == 2

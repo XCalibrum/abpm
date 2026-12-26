@@ -1,0 +1,10 @@
+{
+  "id": "F42",
+  "name": "addons",
+  "version": "0.1.0",
+  "status": "REVIEW",
+  "source": "nowy",
+  "provides": ["`AddonsTab` (Ustawienia → Dodatki), `AddonPage` (/addons/:addonId/*), `useAddons` (menu), `window.XBPM` dla dodatków"],
+  "requires": ["design_system", "shell"],
+  "tests": "vitest run src/modules/addons"
+}

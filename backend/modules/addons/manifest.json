@@ -1,0 +1,15 @@
+{
+  "id": "A42",
+  "name": "addons",
+  "version": "0.1.0",
+  "status": "REVIEW",
+  "source": "nowy",
+  "provides": [
+    "`Addons`: instalacja z wydania na GitHubie albo z pliku ZIP do `<data_dir>/addons/<id>`, usuwanie, ładowanie bez restartu",
+    "`Host` (API_VERSION 1): wąski dostęp dodatku do AI, serwerów MCP i skilli",
+    "API: GET /api/addons, POST /api/addons/{id}/install, POST /api/addons/upload, DELETE /api/addons/{id} (`server.execute`), GET /api/addons/{id}/web/{plik}, trasy dodatku pod /api/x/{id}"
+  ],
+  "requires": ["A03", "A04", "A08", "A09", "A10", "core (errors)"],
+  "api_requires": ["A03 (deps: current_user, require)", "A04"],
+  "tests": "pytest modules/addons"
+}

@@ -221,6 +221,12 @@
       "date": "2026-12-25",
       "pl": "Jedna decyzja dla wielu podobnych zadań, dziennik skutków przebiegu w usługach zewnętrznych, czat w edytorze procesu, krok Skrypt i limity tokenów obejmujące krótkie zapytania AI",
       "en": "One decision for many similar tasks, a journal of what a run changed in external services, chat in the process editor, the Script step and token limits covering short AI queries"
+    },
+    {
+      "commits": 440,
+      "date": "2026-12-26",
+      "pl": "Próba procesu w zamkniętym świecie, ślady wywołań usług, pochodzenie danych z zewnątrz, praca kilku osób nad jednym zadaniem i trwałe filtry list.",
+      "en": "Process trials in a closed world, service call traces, origin labels for outside data, several people working on one task and lasting list filters."
     }
   ]
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AddonPage } from "@/modules/addons";
 import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
@@ -92,6 +93,7 @@ export function App() {
         <Route path="oauth/authorize" element={<ConsentPage />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
+          <Route path="addons/:addonId/*" element={<AddonPage />} />
           <Route path="processes" element={<ProcessesPage />} />
           <Route path="processes/new" element={<ProcessCreatePage />} />
           <Route path="processes/:processId" element={<ProcessEditorPage />} />

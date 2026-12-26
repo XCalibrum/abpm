@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Instalacja i ładowanie dodatków.
+
+Dodatek to katalog ``<data_dir>/addons/<id>`` z ``addon.json``, pakietem w ``python/``, interfejsem w ``web/``
+i bibliotekami w ``site/``. Ładuje się bez restartu, także na drugim węźle (przy pierwszym żądaniu).
+Instalacja uruchamia kod dodatku na serwerze, dlatego robi to tylko administrator (``server.execute``).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib
+import io
+import json
+import logging
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import APIRouter
+
+from app.core.errors import DomainError, NotFound
+from modules.addons.host import API_VERSION, Host
+
+log = logging.getLogger("abpm.addons")
+
+ID = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+MODULE = re.compile(r"^[a-z][a-z0-9_]{1,60}$")
+MAX_ZIP_BYTES = 30 * 1024 * 1024
+MAX_UNPACKED_BYTES = 100 * 1024 * 1024
+MAX_FILES = 2000
+
+#: dodatki wydawane przez Calibrum, instalowane jednym przyciskiem (plik z najnowszego wydania na GitHubie)
+CATALOG: dict[str, dict[str, Any]] = {
+    "udm": {
+        "name": "UDM",
+        "description": {
+            "pl": "Universal Device Manager: AI tworzy operacje dla urządzeń podłączonych do serwera XBPM "
+            "i udostępnia je jako serwery MCP.",
+            "en": "Universal Device Manager: AI creates operations for devices connected to the XBPM server "
+            "and exposes them as MCP servers.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-udm/releases/latest/download/xbpm-udm.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-udm",
+    }
+}
+
+
+def _bad(message: str) -> DomainError:
+    return DomainError("addons.invalid", message, status_code=422)
+
+
+def read_manifest(folder: Path) -> dict[str, Any]:
+    try:
+        data = json.loads((folder / "addon.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise _bad("Paczka nie ma poprawnego pliku addon.json.") from None
+    if not isinstance(data, dict):
+        raise _bad("Plik addon.json ma zły format.")
+    if not ID.match(str(data.get("id", ""))) or not MODULE.match(str(data.get("module", ""))):
+        raise _bad("W addon.json brakuje poprawnych pól id i module.")
+    if data.get("api_version") != API_VERSION:
+        raise _bad("Dodatek wymaga innej wersji XBPM. Zaktualizuj XBPM albo dodatek.")
+    return data
+
+
+def unpack(data: bytes, target: Path) -> None:
+    """Rozpakowanie ZIP z ochroną przed ścieżkami poza katalog i zbyt dużą zawartością."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise _bad("To nie jest plik ZIP.") from None
+    with archive:
+        infos = archive.infolist()
+        if len(infos) > MAX_FILES or sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
+            raise _bad("Paczka jest za duża.")
+        root = target.resolve()
+        for info in infos:
+            if not (root / info.filename).resolve().is_relative_to(root):
+                raise _bad("Paczka zawiera niedozwolone ścieżki.")
+        archive.extractall(root)
+
+
+def _pip_install(requirements: Path, target: Path) -> None:
+    done = subprocess.run(  # noqa: S603 - plik wymagań pochodzi z paczki zainstalowanej przez administratora
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--upgrade",
+            "--target",
+            str(target),
+            "-r",
+            str(requirements),
+        ],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=900,
+    )
+    if done.returncode:
+        log.error("Instalacja bibliotek dodatku nieudana: %s", done.stderr[-4000:])
+        raise DomainError(
+            "addons.pip", "Nie udało się zainstalować bibliotek (szczegóły w logu serwera)."
+        )
+
+
+async def _download(url: str) -> bytes:
+    data = bytearray()
+    try:
+        async with (
+            httpx.AsyncClient(follow_redirects=True, timeout=60) as client,
+            client.stream("GET", url) as response,
+        ):
+            response.raise_for_status()
+            async for chunk in response.aiter_bytes():
+                data += chunk
+                if len(data) > MAX_ZIP_BYTES:
+                    raise _bad("Paczka jest za duża.")
+    except httpx.HTTPError:
+        raise DomainError(
+            "addons.download",
+            "Nie udało się pobrać dodatku. Sprawdź dostęp do Internetu albo wgraj plik ZIP.",
+            status_code=502,
+        ) from None
+    return bytes(data)
+
+
+@dataclass
+class Loaded:
+    manifest: dict[str, Any]
+    router: APIRouter
+    host: Host
+    stamp: int
+
+
+class Addons:
+    def __init__(
+        self,
+        data_dir: Path,
+        container: Callable[[], Any],
+        *,
+        pip: Callable[[Path, Path], None] = _pip_install,
+        download: Callable[[str], Any] = _download,
+    ) -> None:
+        self.root = data_dir / "addons"
+        self.data_root = data_dir / "addons-data"
+        self._container = container
+        self._pip = pip
+        self._download = download
+        self._loaded: dict[str, Loaded] = {}
+        self._lock = asyncio.Lock()
+
+    def folder(self, addon_id: str) -> Path:
+        if not ID.match(addon_id):
+            raise NotFound("dodatek", addon_id)
+        return self.root / addon_id
+
+    def installed(self) -> list[dict[str, Any]]:
+        out = []
+        for folder in sorted(self.root.glob("*")) if self.root.is_dir() else []:
+            if not ID.match(folder.name):
+                continue
+            try:
+                out.append(read_manifest(folder))
+            except DomainError:
+                log.warning("Pomijam uszkodzony dodatek %s", folder.name)
+        return out
+
+    # -------------------------------------------------------- ładowanie
+
+    def _purge(self, module: str, folder: Path) -> None:
+        for name in [n for n in sys.modules if n == module or n.startswith(f"{module}.")]:
+            del sys.modules[name]
+        for sub in ("python", "site"):
+            path = str(folder / sub)
+            while path in sys.path:
+                sys.path.remove(path)
+
+    def load(self, addon_id: str) -> Loaded:
+        folder = self.folder(addon_id)
+        marker = folder / "addon.json"
+        if not marker.is_file():
+            self._loaded.pop(addon_id, None)
+            raise NotFound("dodatek", addon_id)
+        stamp = marker.stat().st_mtime_ns
+        current = self._loaded.get(addon_id)
+        if current and current.stamp == stamp:
+            return current
+        manifest = read_manifest(folder)
+        module = str(manifest["module"])
+        self._purge(module, folder)
+        # na końcu ścieżki: biblioteki XBPM mają pierwszeństwo
+        sys.path += [str(folder / "python"), str(folder / "site")]
+        importlib.invalidate_caches()
+        data = self.data_root / addon_id
+        data.mkdir(parents=True, exist_ok=True)
+        host = Host(addon_id, data, self._container)
+        try:
+            router = importlib.import_module(module).create(host)
+        except Exception:
+            log.exception("Nie udało się uruchomić dodatku %s", addon_id)
+            raise DomainError(
+                "addons.load", "Dodatek nie uruchomił się (szczegóły w logu serwera)."
+            ) from None
+        loaded = Loaded(manifest, router, host, stamp)
+        self._loaded[addon_id] = loaded
+        return loaded
+
+    # -------------------------------------------------------- instalacja
+
+    def _install_sync(self, data: bytes, expected: str | None) -> dict[str, Any]:
+        staging = self.root / ".staging"
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True)
+        try:
+            unpack(data, staging)
+            manifest = read_manifest(staging)
+            addon_id = str(manifest["id"])
+            if expected and addon_id != expected:
+                raise _bad("W paczce jest inny dodatek.")
+            requirements = staging / "requirements.txt"
+            if requirements.is_file():
+                self._pip(requirements, staging / "site")
+            target = self.folder(addon_id)
+            self._purge(str(manifest["module"]), target)
+            old = self.root / f".old-{addon_id}"
+            shutil.rmtree(old, ignore_errors=True)
+            if target.exists():
+                target.rename(old)
+            staging.rename(target)
+            shutil.rmtree(old, ignore_errors=True)
+            self._loaded.pop(addon_id, None)
+            return manifest
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+    async def install_zip(self, data: bytes, expected: str | None = None) -> dict[str, Any]:
+        if len(data) > MAX_ZIP_BYTES:
+            raise _bad("Paczka jest za duża.")
+        async with self._lock:
+            manifest = await asyncio.to_thread(self._install_sync, data, expected)
+            self.load(str(manifest["id"]))  # od razu widać, czy dodatek się uruchamia
+        return manifest
+
+    async def install_from_catalog(self, addon_id: str) -> dict[str, Any]:
+        entry = CATALOG.get(addon_id)
+        if entry is None:
+            raise NotFound("dodatek", addon_id)
+        return await self.install_zip(await self._download(str(entry["url"])), addon_id)
+
+    async def remove(self, addon_id: str) -> None:
+        folder = self.folder(addon_id)
+        if not folder.is_dir():
+            raise NotFound("dodatek", addon_id)
+        async with self._lock:
+            manifest = read_manifest(folder)
+            self._loaded.pop(addon_id, None)
+            self._purge(str(manifest["module"]), folder)
+            await asyncio.to_thread(shutil.rmtree, folder)

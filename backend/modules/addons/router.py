@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""API dodatków. Instaluje i usuwa administrator (``server.execute``), listę i interfejs widzi zalogowany.
+
+Trasy samego dodatku są pod ``/api/x/<id>`` i same sprawdzają uprawnienia zależnościami z ``Host``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.core.errors import DomainError, NotFound, install_error_handlers
+from app.deps import db_session, get_container
+from modules import audit
+from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
+from modules.identity import Permission, Principal
+from modules.identity.deps import current_user, require
+
+router = APIRouter(prefix="/addons", tags=["addons"])
+admin = require(Permission.SERVER_EXECUTE)
+
+
+def _addons(app: Any) -> Addons:
+    state = app.state
+    if getattr(state, "addons", None) is None:
+        state.addons = Addons(Path(state.container.settings.data_dir), lambda: state.container)
+    return state.addons  # type: ignore[no-any-return]
+
+
+def get_addons(request: Request) -> Addons:
+    get_container(request)
+    return _addons(request.app)
+
+
+def _public(manifest: dict[str, Any]) -> dict[str, Any]:
+    addon_id = manifest["id"]
+    return {
+        "id": addon_id,
+        "name": manifest.get("name", addon_id),
+        "version": manifest.get("version", ""),
+        "description": manifest.get("description", {}),
+        "menu": manifest.get("menu"),
+        "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}",
+    }
+
+
+@router.get("")
+async def listing(
+    addons: Addons = Depends(get_addons), _: Principal = Depends(current_user)
+) -> dict[str, Any]:
+    installed = [_public(m) for m in addons.installed()]
+    have = {m["id"] for m in installed}
+    available = [
+        {"id": k, **{f: v[f] for f in ("name", "description", "homepage")}}
+        for k, v in CATALOG.items()
+        if k not in have
+    ]
+    return {"installed": installed, "available": available}
+
+
+async def _audit(
+    s: AsyncSession, actor: Principal, action: str, addon_id: str, version: str
+) -> None:
+    audit.record(
+        s,
+        action=action,
+        actor_type=audit.ActorType.USER,
+        actor_id=actor.user_id,
+        target_type="addon",
+        target_id=addon_id,
+        data={"version": version},
+    )
+    await s.commit()
+
+
+@router.post("/upload")
+async def upload(
+    request: Request,
+    addons: Addons = Depends(get_addons),
+    p: Principal = Depends(admin),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Treść żądania to plik ZIP dodatku (instalacja bez Internetu)."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_ZIP_BYTES:
+            raise DomainError("addons.invalid", "Paczka jest za duża.", status_code=413)
+    manifest = await addons.install_zip(bytes(data))
+    await _audit(s, p, "addon.install", manifest["id"], str(manifest.get("version", "")))
+    return _public(manifest)
+
+
+@router.post("/{addon_id}/install")
+async def install(
+    addon_id: str,
+    addons: Addons = Depends(get_addons),
+    p: Principal = Depends(admin),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Instalacja albo aktualizacja z najnowszego wydania."""
+    manifest = await addons.install_from_catalog(addon_id)
+    await _audit(s, p, "addon.install", addon_id, str(manifest.get("version", "")))
+    return _public(manifest)
+
+
+@router.delete("/{addon_id}", status_code=204)
+async def remove(
+    addon_id: str,
+    addons: Addons = Depends(get_addons),
+    p: Principal = Depends(admin),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Usuwa dodatek razem z tym, co dodał do XBPM (serwery MCP). Jego dane zostają na dysku."""
+    loaded = addons.load(addon_id)
+    cleanup = getattr(loaded.router, "uninstall", None)
+    if cleanup is not None:
+        await cleanup(s, p)
+    await addons.remove(addon_id)
+    await _audit(s, p, "addon.remove", addon_id, str(loaded.manifest.get("version", "")))
+
+
+@router.get("/{addon_id}/web/{path:path}")
+async def web(
+    addon_id: str,
+    path: str,
+    addons: Addons = Depends(get_addons),
+    _: Principal = Depends(current_user),
+) -> FileResponse:
+    root = (addons.folder(addon_id) / "web").resolve()
+    file = (root / path).resolve()
+    if not file.is_relative_to(root) or not file.is_file():
+        raise NotFound("plik dodatku", path)
+    media = {
+        ".js": "text/javascript",
+        ".css": "text/css",
+        ".png": "image/png",
+        ".svg": "image/svg+xml",
+    }
+    return FileResponse(file, media_type=media.get(file.suffix, "application/octet-stream"))
+
+
+def dispatch(main: FastAPI) -> ASGIApp:
+    """Aplikacja pod ``/api/x``: kieruje żądanie do tras dodatku, ładując go przy pierwszym użyciu."""
+    apps: dict[str, tuple[int, FastAPI]] = {}
+
+    async def app(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return
+        path = str(scope["path"]).removeprefix(str(scope.get("root_path", "")))
+        addon_id = path.lstrip("/").split("/", 1)[0]
+        try:
+            loaded = _addons(main).load(addon_id)
+        except DomainError as exc:
+            body = {"error": {"code": exc.code, "message": exc.message, "issues": []}}
+            await JSONResponse(body, status_code=exc.status_code)(scope, receive, send)
+            return
+        cached = apps.get(addon_id)
+        if cached is None or cached[0] != loaded.stamp:
+            sub = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+            install_error_handlers(sub)
+            sub.include_router(loaded.router, prefix=f"/{addon_id}")
+            cached = apps[addon_id] = (loaded.stamp, sub)
+        cached[1].state.container = main.state.container
+        await cached[1](scope, receive, send)
+
+    return app

@@ -24,7 +24,8 @@ def about() -> dict[str, Any]:
         "commercial_price_eur_year": 120,
         "portal_url": PORTAL_URL,
         "addons": "XBPM Voice: dyktowanie do pól, rozpoznawanie mowy na serwerze XBPM. Instaluje administrator "
-        "w Ustawieniach, karta System.",
+        "w Ustawieniach, karta System. Dodatki w osobnych paczkach (np. UDM, urządzenia podłączone do serwera) instaluje "
+        "administrator w Ustawieniach, zakładka Dodatki.",
         # instalacja z kreatora może się aktualizować z pliku ZIP (też bez internetu)
         "installer": updates.installer_managed(),
         "offline_bundle": updates.offline_bundle(),

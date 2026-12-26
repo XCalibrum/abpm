@@ -9,7 +9,8 @@ import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useAccess } from "./access";
 import { Logo, LogoMark } from "./Logo";
-import { NAV_GROUPS } from "./nav";
+import { NAV_GROUPS, withAddons } from "./nav";
+import { useAddons } from "@/modules/addons/api";
 import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
 import { SaveOctopus } from "./SaveOctopus";
@@ -72,6 +73,7 @@ export function AppShell() {
   const [drawer, setDrawer] = useState(false);
   const burgerRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const groups = withAddons(NAV_GROUPS, useAddons().installed);
   const { pathname } = useLocation();
   const openTasks = useOpenTasks(pathname);
 
@@ -149,13 +151,13 @@ export function AppShell() {
           >
             {wide && <div className={cn("flex h-12 shrink-0 items-center", narrow ? "justify-center" : "px-3")}>{narrow ? <LogoMark size={24} /> : <Logo name={t("app.name")} />}</div>}
             <ul className="flex-1 space-y-1 p-1.5">
-              {NAV_GROUPS.filter((g) => g.items.some((item) => allows(item.permission))).map(({ labelKey, items }, index) => (
+              {groups.filter((g) => g.items.some((item) => allows(item.permission))).map(({ labelKey, items }, index) => (
                 <li key={labelKey || `group-${index}`} className={cn(index > 0 && "border-t border-border pt-1.5")}>
                   {labelKey && (
                     <h2 className={cn("px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted", narrow && "sr-only")}>{t(labelKey)}</h2>
                   )}
                   <ul className="space-y-0.5">
-                    {items.filter((item) => allows(item.permission)).map(({ to, labelKey: itemLabel, icon: Icon }) => (
+                    {items.filter((item) => allows(item.permission)).map(({ to, labelKey: itemLabel, icon: Icon, nested }) => (
                       <li key={to}>
                         <NavLink
                           to={to}
@@ -163,6 +165,7 @@ export function AppShell() {
                           className={({ isActive }) =>
                             cn(
                               "relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm",
+                              nested && !narrow && "ml-4",
                               isActive ? "bg-accent/10 font-medium text-accent" : "text-muted hover:bg-raised hover:text-text",
                             )
                           }

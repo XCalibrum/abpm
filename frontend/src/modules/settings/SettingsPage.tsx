@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Library, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Puzzle, Library, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
@@ -27,6 +27,7 @@ import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
 import { PacksCard } from "./PacksCard";
 import { VoiceCard } from "@/modules/voice";
+import { AddonsTab } from "@/modules/addons";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -73,8 +74,8 @@ interface Health {
   checks: Record<string, string>;
 }
 
-type Tab = "cli" | "processes" | "login" | "mail" | "languages" | "system";
-const TABS: Tab[] = ["cli", "processes", "login", "mail", "languages", "system"];
+type Tab = "cli" | "processes" | "login" | "mail" | "languages" | "addons" | "system";
+const TABS: Tab[] = ["cli", "processes", "login", "mail", "languages", "addons", "system"];
 type CliTab = "claude" | "copilot" | "cursor" | "openai";
 const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor", "openai"];
 
@@ -116,6 +117,7 @@ export function SettingsPage() {
         ]
       : []),
     ...(can("settings.manage") ? [{ value: "languages" as const, label: t("langs.tab"), icon: Languages }] : []),
+    { value: "addons", label: t("addons.tab"), icon: Puzzle },
     { value: "system", label: t("settings.system"), icon: Server },
   ];
 
@@ -175,6 +177,8 @@ export function SettingsPage() {
       {tab === "mail" && <MailCard />}
 
       {tab === "languages" && <LanguagesTab />}
+
+      {tab === "addons" && <AddonsTab />}
 
       {tab === "cli" && (
         <>

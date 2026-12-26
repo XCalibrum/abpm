@@ -251,6 +251,12 @@
       "date": "2026-12-26",
       "pl": "Poprawka zapisu procesów po usunięciu „Wyniku z dowodem”, przewodnik udostępniania i przyjmowanie zadań w Desktopie w przeglądarce",
       "en": "Fixed saving processes after the removal of verified results, sharing guide and taking tasks in the browser Desktop"
+    },
+    {
+      "commits": 500,
+      "date": "2026-12-26",
+      "pl": "Duże firmy: lista zadań pokazuje każdemu jego zadania, ma strony i szukanie. Agent doczytuje w całości długie wyniki poprzednich kroków. Szybsze listy i silnik przy tysiącach przebiegów. „Biorę to” w aplikacjach na komputer i telefon.",
+      "en": "Large companies: the task list shows everyone their own tasks, with pages and search. Agents can read long results of earlier steps in full. Faster lists and engine with thousands of runs. Taking tasks in the desktop and phone apps."
     }
   ]
 }

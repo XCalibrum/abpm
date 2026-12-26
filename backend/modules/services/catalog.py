@@ -30,7 +30,14 @@ from modules.identity import library as shared
 from modules.services import brokers, client, trace
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.control import ToolWatch
-from modules.services.effect import EffectCall, EffectJournal, maybe_sent
+from modules.services.effect import (
+    EffectCall,
+    EffectJournal,
+    EffectResult,
+    maybe_sent,
+    note_begin,
+    note_finish,
+)
 from modules.services.errors import ServiceCallError
 from modules.services.importer import MAX_IMPORT_BYTES, import_definition
 from modules.services.models import Service
@@ -847,49 +854,43 @@ class ServiceGateway:
         """Zamyka połączenia z brokerami (przy wyłączaniu serwera)."""
         await self.brokers.close()
 
-    async def _note_effect(
-        self,
+    @staticmethod
+    def _effect_call(
         svc_id: str,
         name: str,
         op_name: str,
         op: OperationDef,
         args: dict[str, Any],
-        *,
         run_id: str | None,
         step_run_id: str | None,
-        started_at: datetime,
-        ok: bool,
-        status: int | None,
-        raised: BaseException | None,
-    ) -> None:
-        """Zgłasza skutek wysłanego wywołania do dziennika. Odczyt i próba spoza przebiegu nie są skutkami przebiegu.
-        Błąd dziennika zostaje w logu, bo wywołanie już się odbyło."""
-        if self.effects is None or run_id is None or op.read_only:
-            return
+    ) -> EffectCall | None:
+        """Skutek wywołania. Odczyt i próba spoza przebiegu nie są skutkami przebiegu."""
+        if run_id is None or op.read_only:
+            return None
+        return EffectCall(
+            run_id=run_id,
+            step_run_id=step_run_id,
+            service_id=svc_id,
+            service_name=name,
+            operation=op_name,
+            title=op.title,
+            effect_class=op.effect_class,
+            args=args,
+            started_at=utcnow(),
+        )
+
+    @staticmethod
+    def _effect_result(
+        sent_at: datetime, ok: bool, status: int | None, raised: BaseException | None
+    ) -> EffectResult | None:
         if not ok and raised is not None and not maybe_sent(raised):
-            return
-        try:
-            await self.effects.record(
-                EffectCall(
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    service_id=svc_id,
-                    service_name=name,
-                    operation=op_name,
-                    title=op.title,
-                    effect_class=op.effect_class,
-                    args=args,
-                    outcome="done" if ok else "uncertain",
-                    status=status,
-                    error=raised.message if not ok and isinstance(raised, DomainError) else None,
-                    started_at=started_at,
-                    duration_ms=int((utcnow() - started_at).total_seconds() * 1000),
-                )
-            )
-        except Exception:
-            log.warning(
-                "Nie zapisano skutku operacji %s przebiegu %s", op_name, run_id, exc_info=True
-            )
+            return None
+        return EffectResult(
+            outcome="done" if ok else "uncertain",
+            status=status,
+            error=raised.message if not ok and isinstance(raised, DomainError) else None,
+            duration_ms=int((utcnow() - sent_at).total_seconds() * 1000),
+        )
 
     async def _broker_config(
         self,
@@ -984,6 +985,8 @@ class ServiceGateway:
         error: str | None = None
         sent_at: datetime | None = None
         raised: BaseException | None = None
+        effect = self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+        effect_id: str | None = None
         try:
             if problem:
                 raise DomainError("service.bad_args", f"Wiadomość: {problem}", status_code=422)
@@ -997,6 +1000,7 @@ class ServiceGateway:
                     "mock_example": None,
                 }
             cfg = await self._broker_config(fmt, address, broker, cred_id, run_id)
+            effect_id = await note_begin(self.effects, effect)
             started = time.monotonic()
             sent_at = utcnow()
             placed = await self.brokers.publish(fmt, cfg, destination, message, key, headers)
@@ -1015,18 +1019,11 @@ class ServiceGateway:
             raise
         finally:
             if sent_at is not None:
-                await self._note_effect(
-                    svc_id,
-                    name,
-                    op_name,
-                    op,
-                    args,
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    started_at=sent_at,
-                    ok=placed is not None,
-                    status=None,
-                    raised=raised,
+                await note_finish(
+                    self.effects,
+                    effect_id,
+                    effect,
+                    self._effect_result(sent_at, placed is not None, None, raised),
                 )
             async with self.sessionmaker() as s:
                 audit.record(
@@ -1182,6 +1179,8 @@ class ServiceGateway:
         accepted = False
         raised: BaseException | None = None
         write_id: str | None = None
+        effect = self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+        effect_id: str | None = None
         try:
             mock_name: str | None = None
             if mock:
@@ -1217,6 +1216,7 @@ class ServiceGateway:
             else:
                 cred = await self.credentials.resolve(cred_id, run_id=run_id) if cred_id else None
                 write_id = await trace.begin_write(self.traces, svc_id, op, operations, timeout)
+                effect_id = await note_begin(self.effects, effect)
                 sent_at = utcnow()
                 result = await client.call(
                     base_url=base_url,
@@ -1257,18 +1257,11 @@ class ServiceGateway:
                 await trace.end_write(
                     self.traces, svc_id, op, write_id, status=status, raised=raised
                 )
-                await self._note_effect(
-                    svc_id,
-                    name,
-                    op_name,
-                    op,
-                    args,
-                    run_id=run_id,
-                    step_run_id=step_run_id,
-                    started_at=sent_at,
-                    ok=accepted,
-                    status=status,
-                    raised=raised,
+                await note_finish(
+                    self.effects,
+                    effect_id,
+                    effect,
+                    self._effect_result(sent_at, accepted, status, raised),
                 )
             async with self.sessionmaker() as s:
                 audit.record(

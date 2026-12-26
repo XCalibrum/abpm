@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Port dziennika skutków: co wywołanie operacji zapisu zrobiło poza XBPM.
 
-``ServiceGateway`` zgłasza skutek, a zapisuje go moduł ``effects`` (A41) wpięty w ``app/wiring.py``. To sama
-obserwacja: dziennik nie wpływa na wynik wywołania.
+``ServiceGateway`` zgłasza zamiar tuż przed wysłaniem i wynik po odpowiedzi, a zapisuje je moduł ``effects`` (A41)
+wpięty w ``app/wiring.py``. Zamiar jest od razu „niepewny”, więc po awarii w trakcie wywołania wpis zostaje i mówi prawdę.
+To sama obserwacja: awaria dziennika nie wpływa na wynik wywołania.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from app.core.errors import DomainError
 from modules.services.spec import EffectClass
+
+log = logging.getLogger(__name__)
 
 #: ``done`` = usługa potwierdziła zapis, ``uncertain`` = próba nieudana albo bez odpowiedzi (skutek mógł zajść)
 EffectOutcome = Literal["done", "uncertain"]
@@ -31,7 +35,7 @@ _MAYBE_SENT = frozenset(
 
 @dataclass(frozen=True)
 class EffectCall:
-    """Jedno wywołanie operacji zapisu, które wyszło (albo mogło wyjść) do usługi."""
+    """Jedno wywołanie operacji zapisu, które za chwilę wyjdzie do usługi."""
 
     #: przebieg agenta albo (krok „Wywołaj usługę”) przebieg procesu
     run_id: str
@@ -43,15 +47,60 @@ class EffectCall:
     title: str
     effect_class: EffectClass
     args: dict[str, Any]
-    outcome: EffectOutcome
-    status: int | None
-    error: str | None
     started_at: datetime
-    duration_ms: int
+
+
+@dataclass(frozen=True)
+class EffectResult:
+    """Czym skończyło się wywołanie, które wyszło (albo mogło wyjść)."""
+
+    outcome: EffectOutcome
+    status: int | None = None
+    error: str | None = None
+    duration_ms: int = 0
 
 
 class EffectJournal(Protocol):
-    async def record(self, call: EffectCall) -> None: ...
+    async def begin(self, call: EffectCall) -> str | None:
+        """Zapis zamiaru jako „niepewny”. Zwraca numer wpisu albo ``None``, gdy wywołanie nie należy do przebiegu."""
+        ...
+
+    async def finish(
+        self, effect_id: str | None, call: EffectCall, result: EffectResult | None
+    ) -> None:
+        """Wynik wywołania. ``None``: nic nie wyszło, więc wpis znika. Bez ``effect_id`` (zamiar się nie zapisał)
+        zakłada cały wpis."""
+        ...
+
+
+async def note_begin(journal: EffectJournal | None, call: EffectCall | None) -> str | None:
+    """Zamiar przed wysłaniem. Błąd dziennika zostaje w logu, bo to obserwacja, a nie warunek wywołania."""
+    if journal is None or call is None:
+        return None
+    try:
+        return await journal.begin(call)
+    except Exception:
+        log.warning(
+            "Nie zapisano zamiaru %s przebiegu %s", call.operation, call.run_id, exc_info=True
+        )
+        return None
+
+
+async def note_finish(
+    journal: EffectJournal | None,
+    effect_id: str | None,
+    call: EffectCall | None,
+    result: EffectResult | None,
+) -> None:
+    """Wynik po wywołaniu. Po błędzie dziennika zostaje wpis „niepewny” z zapisu zamiaru."""
+    if journal is None or call is None or (effect_id is None and result is None):
+        return
+    try:
+        await journal.finish(effect_id, call, result)
+    except Exception:
+        log.warning(
+            "Nie zapisano skutku %s przebiegu %s", call.operation, call.run_id, exc_info=True
+        )
 
 
 def maybe_sent(exc: BaseException) -> bool:

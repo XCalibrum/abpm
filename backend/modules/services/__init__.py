@@ -35,7 +35,14 @@ from modules.services.control import (
     operation_shape,
     response_mark,
 )
-from modules.services.effect import EffectCall, EffectJournal
+from modules.services.effect import (
+    EffectCall,
+    EffectJournal,
+    EffectResult,
+    maybe_sent,
+    note_begin,
+    note_finish,
+)
 from modules.services.errors import ServiceCallError
 from modules.services.importer import import_definition
 from modules.services.models import Service
@@ -54,6 +61,7 @@ __all__ = [
     "EffectCall",
     "EffectClass",
     "EffectJournal",
+    "EffectResult",
     "Found",
     "OperationDef",
     "ParamDef",
@@ -83,6 +91,9 @@ __all__ = [
     "local_servers",
     "mark_of",
     "may_write",
+    "maybe_sent",
+    "note_begin",
+    "note_finish",
     "operation_shape",
     "operations_of",
     "response_mark",

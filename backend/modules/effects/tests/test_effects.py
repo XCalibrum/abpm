@@ -192,6 +192,47 @@ async def test_interrupted_call_is_uncertain(client, container, world):
     assert e.outcome == "uncertain"
 
 
+async def test_intent_is_saved_before_the_call_and_survives_a_crash(client, container, world):
+    """Awaria API w trakcie wywołania: nikt nie zapisze wyniku, a wpis zostaje jako niepewny."""
+    seen: list[tuple[str, str]] = []
+
+    async def spy(request: httpx.Request) -> httpx.Response:
+        seen.extend((e.outcome, e.operation) for e in await _effects(container))
+        return httpx.Response(201, json={"id": "Z-1"})
+
+    class Crashed:
+        """Dziennik procesu, który zginął po zapisie zamiaru."""
+
+        def __init__(self, journal) -> None:
+            self.begin = journal.begin
+
+        async def finish(self, effect_id, call, result) -> None:
+            return None
+
+    container.services.http = HttpFactory(transport=httpx.MockTransport(spy))
+    await _call(container, world, "create_order", {"body": {}})
+    assert seen == [("uncertain", "create_order")]
+    assert [e.outcome for e in await _effects(container)] == ["done"]
+
+    container.services.effects = Crashed(container.services.effects)
+    await _call(container, world, "create_order", {"body": {}})
+    done, lost = await _effects(container)
+    assert (done.outcome, lost.outcome, lost.status) == ("done", "uncertain", None)
+    listed = (await client.get(f"/api/process-runs/{world['run']}/effects")).json()
+    assert (listed["total"], listed["uncertain"]) == (2, 1)
+
+
+async def test_result_is_saved_when_only_the_intent_failed(client, container, world):
+    journal = container.services.effects
+
+    async def broken(call) -> str | None:
+        raise RuntimeError("baza zajęta")
+
+    journal.begin = broken
+    await _call(container, world, "create_order", {"body": {}})
+    assert [e.outcome for e in await _effects(container)] == ["done"]
+
+
 async def test_broker_publish_is_an_effect(client, container, world, monkeypatch):
     op = {
         "title": "Wyślij",
@@ -242,7 +283,10 @@ async def test_arguments_are_redacted_before_being_cut(client, container, world)
 
 async def test_journal_failure_does_not_break_the_call(client, container, world):
     class Broken:
-        async def record(self, call) -> None:
+        async def begin(self, call) -> str | None:
+            raise RuntimeError("brak miejsca na dysku")
+
+        async def finish(self, effect_id, call, result) -> None:
             raise RuntimeError("brak miejsca na dysku")
 
     container.services.effects = Broken()

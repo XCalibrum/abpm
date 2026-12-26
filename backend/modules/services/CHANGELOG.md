@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.15.0 — 2026-12-26
+- Port `EffectJournal` ma dwa kroki: `begin` przed wysłaniem i `finish` po odpowiedzi (wcześniej jedno `record` po wywołaniu).
+
 ## 0.14.0 — 2026-12-25
 - Pole `fresh_seconds` operacji odczytu (domyślnie 0, wyłączone), `ServiceGateway.read` i port `TraceStore`: wspólne odczyty agentów (A44). Zapis w usłudze zeruje jej ślady, zapis o niepewnym wyniku wstrzymuje je na 120 s.
 - Port `ToolWatch` (`gateway.watch`, A46) i `control.py`: argumenty sterujące operacji zgadywane z nazw i schematu. Sama obserwacja.

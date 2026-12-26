@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** nowy
+**wersja kontraktu:** 0.2.0 · **Źródło:** nowy
 
 ## (a) Cel
 Pokazać, co przebieg zrobił w usługach zewnętrznych: które operacje zapisu wywołał, z jakim wynikiem i czy taki
@@ -14,11 +14,12 @@ skutek da się kiedyś cofnąć.
 - **requires:** A03, A07 (port, `EffectCall`), A09 (`AgentRun`), A15 (`ProcessRun`, `StepRun`). **api_requires:** A03.
 
 ## (c) Jak działa
-1. `ServiceGateway.call` zgłasza skutek po każdym wywołaniu operacji, które ma `run_id`, nie jest `read_only` i nie jest
+1. `ServiceGateway.call` zgłasza zamiar tuż przed wysłaniem, a wynik po odpowiedzi, dla każdego wywołania operacji, które ma `run_id`, nie jest `read_only` i nie jest
    odpowiedzią MOCK. To jedno miejsce dla agentów (MCP) i kroków `service_call`, także dla publikacji do brokera.
 2. Wynik `done`: usługa odpowiedziała 2xx albo broker potwierdził. Wynik `uncertain`: każda inna próba, która wyszła albo
    mogła wyjść (limit czasu, zerwane połączenie, kod 4xx i 5xx, przerwanie). Błąd sprzed wysłania (złe argumenty,
-   poświadczenie, zablokowany adres) nie jest skutkiem.
+   poświadczenie, zablokowany adres) nie jest skutkiem. Wpis jest `uncertain` od zapisu zamiaru, więc awaria API w trakcie
+   wywołania zostawia go w tym stanie bez żadnego odzyskiwania.
 3. Przebieg agenta w procesie dostaje też przebieg procesu i krok. Sub-agent dziedziczy je po przebiegu głównym.
 4. Argumenty: najpierw `redact(text=True)`, potem skrócenie do 4000 znaków (`args_truncated`).
 5. Błąd dziennika trafia do logu i nie zmienia wyniku wywołania (pilnuje tego `ServiceGateway`).
@@ -29,12 +30,12 @@ skutek da się kiedyś cofnąć.
 - Niczego nie cofa, nie opóźnia i nie blokuje (kolejne etapy planu).
 - Nie widzi zewnętrznych serwerów MCP wołanych wprost przez CLI ani narzędzi wbudowanych (np. `send_email`).
 - Nie zapisuje prób operacji z ekranu usługi, bo nie należą do żadnego przebiegu.
-- Wpis powstaje po wywołaniu. Awaria procesu API w jego trakcie nie zostawia śladu w dzienniku.
 - Podproces to osobny przebieg z własną listą.
 
 ## (e) Kryteria akceptacji i testy
 - [x] zapis z agenta i z kroku `service_call`, bez odczytów, MOCK i błędów sprzed wysłania
 - [x] limit czasu i kod błędu jako `uncertain`, błąd dziennika nie przerywa wywołania
+- [x] zamiar zapisany przed wysłaniem, awaria w trakcie zostawia wpis `uncertain`
 - [x] redakcja i limit argumentów, usunięcie przebiegu, 404 na cudzy przebieg
 - Komenda: `cd backend && .venv/Scripts/python -m pytest modules/effects`
 

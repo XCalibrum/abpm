@@ -7,7 +7,7 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import world
@@ -15,13 +15,14 @@ from app.core.redaction import redact, redact_message
 from modules.effects.models import Effect
 from modules.engine import ProcessRun, StepRun
 from modules.runtime import AgentRun
-from modules.services import EffectCall
+from modules.services import EffectCall, EffectResult
 
 log = logging.getLogger(__name__)
 
 MAX_ARGS = 4000
 MAX_ERROR = 500
 MAX_PAGE = 100
+CLOSED = "Bliźniak nie zostawia skutków w dzienniku."
 
 
 def stored_args(args: dict[str, Any]) -> tuple[str, bool]:
@@ -36,35 +37,63 @@ class Journal:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self.sessionmaker = sessionmaker
 
-    async def record(self, call: EffectCall) -> None:
-        world.forbid("effects", "Bliźniak nie zostawia skutków w dzienniku.")
+    async def begin(self, call: EffectCall) -> str | None:
+        """Wpis przed wysłaniem. Jest „niepewny”, dopóki ``finish`` go nie poprawi, więc awaria w trakcie
+        wywołania nie wymaga żadnego odzyskiwania."""
+        return await self._add(call, EffectResult(outcome="uncertain"))
+
+    async def finish(
+        self, effect_id: str | None, call: EffectCall, result: EffectResult | None
+    ) -> None:
+        world.forbid("effects", CLOSED)
+        if effect_id is None:
+            if result is not None:
+                await self._add(call, result)
+            return
+        async with self.sessionmaker() as s:
+            if result is None:
+                await s.execute(delete(Effect).where(Effect.id == effect_id))
+            else:
+                await s.execute(
+                    update(Effect).where(Effect.id == effect_id).values(**result_values(result))
+                )
+            await s.commit()
+
+    async def _add(self, call: EffectCall, result: EffectResult) -> str | None:
+        world.forbid("effects", CLOSED)
         async with self.sessionmaker() as s:
             agent_run, process_run, step = await _origin(s, call.run_id, call.step_run_id)
             if agent_run is None and process_run is None:
                 log.warning("Skutek bez przebiegu %s nie został zapisany", call.run_id)
-                return
+                return None
             args, truncated = stored_args(call.args)
-            s.add(
-                Effect(
-                    agent_run_id=agent_run,
-                    process_run_id=process_run,
-                    step_id=step.step_id if step else None,
-                    step_title=step.title if step else None,
-                    service_id=call.service_id,
-                    service_name=call.service_name,
-                    operation=call.operation,
-                    title=call.title,
-                    effect_class=call.effect_class,
-                    outcome=call.outcome,
-                    status=call.status,
-                    error=redact_message(call.error, MAX_ERROR) if call.error else None,
-                    args=args,
-                    args_truncated=truncated,
-                    started_at=call.started_at,
-                    duration_ms=call.duration_ms,
-                )
+            row = Effect(
+                agent_run_id=agent_run,
+                process_run_id=process_run,
+                step_id=step.step_id if step else None,
+                step_title=step.title if step else None,
+                service_id=call.service_id,
+                service_name=call.service_name,
+                operation=call.operation,
+                title=call.title,
+                effect_class=call.effect_class,
+                args=args,
+                args_truncated=truncated,
+                started_at=call.started_at,
+                **result_values(result),
             )
+            s.add(row)
             await s.commit()
+            return row.id
+
+
+def result_values(result: EffectResult) -> dict[str, Any]:
+    return {
+        "outcome": result.outcome,
+        "status": result.status,
+        "error": redact_message(result.error, MAX_ERROR) if result.error else None,
+        "duration_ms": result.duration_ms,
+    }
 
 
 async def _origin(

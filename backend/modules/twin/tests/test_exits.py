@@ -75,7 +75,8 @@ GATES: dict[str, tuple[str, Callable[[Any], Callable[..., Any]]]] = {
     "relay MCP": ("mcp.relay", lambda c: relay.forward),
     "powiadomienie push": ("push.send", lambda c: push.expo_send),
     "LDAP": ("ldap", lambda c: ldap.LdapConnection.open),
-    "dziennik skutków": ("effects", lambda c: effects.Journal(c.db.sessionmaker).record),
+    "dziennik skutków": ("effects", lambda c: effects.Journal(c.db.sessionmaker).begin),
+    "dziennik skutków, wynik": ("effects", lambda c: effects.Journal(c.db.sessionmaker).finish),
     "wyzwalacze rekordów": ("objects.hooks", lambda c: records._notify),
 }
 

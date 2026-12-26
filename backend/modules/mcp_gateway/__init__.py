@@ -19,7 +19,14 @@ from modules.mcp_gateway.external import delete as delete_server
 from modules.mcp_gateway.external import get as get_server
 from modules.mcp_gateway.external import to_dict as server_view
 from modules.mcp_gateway.external import update as update_server
-from modules.mcp_gateway.grants import Grant, issue, revoke_run, verify
+from modules.mcp_gateway.grants import (
+    Grant,
+    issue,
+    last_number,
+    revoke_run,
+    split_number,
+    verify,
+)
 from modules.mcp_gateway.importer import apply as import_servers
 from modules.mcp_gateway.importer import export as export_servers
 from modules.mcp_gateway.importer import preview as preview_import
@@ -70,6 +77,7 @@ __all__ = [
     "import_spec",
     "install_package",
     "issue",
+    "last_number",
     "list_packages",
     "list_tools",
     "load_servers_file",
@@ -82,6 +90,7 @@ __all__ = [
     "search_servers",
     "server_view",
     "slug",
+    "split_number",
     "tools_for",
     "uninstall_package",
     "update_server",

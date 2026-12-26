@@ -8,7 +8,9 @@ czytana bez importu modułu ``engine``, bo silnik ma w etapie 2 wołać sprawdza
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -19,16 +21,30 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from modules.proof.claims import INPUT, Proof, Verdict, check_claims, parse_proof
-from modules.proof.evidence import ToolOutput, gather
+from modules.proof.evidence import Evidence, ToolOutput, gather
+from modules.proof.rules import own_prompt
 from modules.proof.scan import Finding, atom_key, scan
 from modules.runtime import AgentRun, RunEvent
 
 #: ile wcześniejszych uruchomień tej samej sesji (rozmowa, odpowiedź na pytanie) wchodzi do źródeł
 MAX_EARLIER = 20
 _CONTEXT_CHARS = 60
+_READABLE = re.compile(r"(```)abpm-(table|data)(?=[ \t]*\r?\n)")
 _steps = table(
     "process_step_runs",
-    *(column(c) for c in ("run_id", "seq", "step_id", "title", "status", "voided", "agent_run_id")),
+    *(
+        column(c)
+        for c in (
+            "run_id",
+            "seq",
+            "step_id",
+            "title",
+            "status",
+            "voided",
+            "agent_run_id",
+            "started_at",
+        )
+    ),
 )
 _process_runs = table("process_runs", column("id"), column("parent_run_id"), column("branch_index"))
 
@@ -56,12 +72,14 @@ class Analysis:
 
 
 def tool_outputs(events: list[tuple[str, dict[str, Any]]]) -> list[ToolOutput]:
-    """Pary wywołanie i wynik w kolejności wywołań: pierwsze to ``t1``. Zdarzenie, z którego ``bounded_event``
-    zostawił sam rozmiar, nie ma identyfikatora, więc jego wywołanie zostaje bez wyniku (``text=None``)."""
+    """Pary wywołanie i wynik w kolejności wywołań. Numer nadany przez bramę (``ref`` w zdarzeniu) ma pierwszeństwo,
+    a gdy żaden wynik go nie ma, pierwsze wywołanie to ``t1``. Zdarzenie, z którego ``bounded_event`` zostawił sam
+    rozmiar, nie ma identyfikatora, więc jego wywołanie zostaje bez wyniku (``text=None``)."""
     results: dict[str, dict[str, Any]] = {}
     for kind, data in events:
         if kind == "tool_result" and data.get("tool_use_id"):
             results[str(data["tool_use_id"])] = data
+    numbered = any(data.get("ref") for data in results.values())
     out: list[ToolOutput] = []
     for kind, data in events:
         if kind != "tool_use":
@@ -71,11 +89,12 @@ def tool_outputs(events: list[tuple[str, dict[str, Any]]]) -> list[ToolOutput]:
         text = found.get("text") if found else None
         out.append(
             ToolOutput(
-                ref=f"t{len(out) + 1}",
+                ref=str((found or {}).get("ref") or "") if numbered else f"t{len(out) + 1}",
                 use_id=use_id,
                 name=str(data.get("name") or ""),
                 text=None if found is None else str(text or ""),
                 is_error=bool(found and found.get("is_error")),
+                numbered=bool(found and found.get("ref")),
             )
         )
     return out
@@ -87,16 +106,24 @@ def analyze(
     suspect_unknown: frozenset[str] = frozenset(),
 ) -> Analysis:
     """Sprawdzenie jednego wyniku. Czysta funkcja: te same dane dają ten sam raport."""
+    # numer z bramy jest wspólny dla całej sesji, więc agent może wskazać też wywołanie sprzed pytania albo poprawki,
+    # a narzędzie bez numeru wskazuje nazwą
     earlier = [
-        ToolOutput("earlier", "", t.name, t.text, t.is_error) for t in material.earlier_tools
+        ToolOutput(t.ref if t.numbered else "earlier", "", t.name, t.text, t.is_error, t.numbered)
+        for t in material.earlier_tools
     ]
-    prompts = [material.prompt, *material.earlier_prompts]
-    evidence = gather(
-        [*material.tools, *earlier], [(INPUT, p) for p in prompts if p], material.days
-    )
-    proof = parse_proof(material.result)
-    verdicts = check_claims(proof.claims, material.tools, prompts, evidence)
-    findings, partial = scan(material.result, evidence, verdicts, suspect, suspect_unknown)
+    tools = [*material.tools, *earlier]
+    prompts = [p for raw in (material.prompt, *material.earlier_prompts) if (p := own_prompt(raw))]
+    evidence = gather([*material.tools, *earlier], [(INPUT, p) for p in prompts], material.days)
+    hearsay = Evidence()
+    for tool in (*material.tools, *earlier):
+        if tool.by_agent:
+            hearsay.add_tool(tool)
+    # tabela i dane dla kroków też są wynikiem: blok traci znacznik (tej samej długości), więc skaner go czyta
+    result = _READABLE.sub(lambda m: m[1] + " " * 5 + m[2], material.result)
+    proof = parse_proof(result)
+    verdicts = check_claims(proof.claims, tools, prompts, evidence)
+    findings, partial = scan(result, evidence, verdicts, suspect, suspect_unknown, hearsay)
     return Analysis(proof, verdicts, findings, partial)
 
 
@@ -229,6 +256,49 @@ async def run_report(s: AsyncSession, run: AgentRun) -> dict[str, Any]:
     return _report(run, material, await asyncio.to_thread(analyze, material))
 
 
+async def check_run(s: AsyncSession, run: AgentRun, process_run_ids: Collection[str]) -> Analysis:
+    """Sprawdzenie wyniku kroku zaraz po odpowiedzi agenta. Dana niepotwierdzona w kroku, z którego ten krok dostał
+    wynik, zostaje niepotwierdzona. ``process_run_ids``: przebieg kroku razem z nadrzędnymi i gałęziami."""
+    suspect: set[str] = set()
+    suspect_unknown: set[str] = set()
+    rows = await s.execute(
+        select(_steps.c.step_id, _steps.c.agent_run_id)
+        .join(AgentRun, AgentRun.id == _steps.c.agent_run_id)
+        .where(
+            _steps.c.run_id.in_(process_run_ids),
+            _steps.c.voided.is_(False),
+            AgentRun.session_id != run.session_id,
+        )
+        .order_by(_steps.c.started_at, _steps.c.seq)
+    )
+    # polecenie niesie tylko ostatni wynik każdego kroku (także poprzednią wersję tego samego), więc wcześniejsze obroty
+    # pętli nie są potrzebne
+    latest = {step_id: agent_run_id for step_id, agent_run_id in rows}
+    for agent_run_id in latest.values():
+        before = await s.get(AgentRun, agent_run_id)
+        if before is None:
+            continue
+        found = await asyncio.to_thread(analyze, await _material(s, before))
+        _carry(found.findings, suspect, suspect_unknown)
+    material = await _material(s, run)
+    return await asyncio.to_thread(
+        analyze, material, frozenset(suspect), frozenset(suspect_unknown)
+    )
+
+
+def _carry(findings: list[Finding], suspect: set[str], suspect_unknown: set[str]) -> None:
+    """Dopisuje dane niepotwierdzone w tym kroku, a zdejmuje te, które krok znalazł w źródle."""
+    for f in findings:
+        key = atom_key(f.atom)
+        if f.state == "grounded":
+            suspect.discard(key)
+            suspect_unknown.discard(key)
+        elif f.state == "naked":
+            suspect.add(key)
+        elif f.reason != "too_small":
+            suspect_unknown.add(key)
+
+
 async def process_report(s: AsyncSession, process_run_id: str) -> dict[str, Any]:
     """Raport przebiegu procesu: kroki z agentem po kolei. Dana niepotwierdzona we wcześniejszym kroku zostaje
     niepotwierdzona w następnym, choć tam przychodzi już w danych wejściowych. Kroki unieważnione są w raporcie, ale nie
@@ -274,15 +344,7 @@ async def process_report(s: AsyncSession, process_run_id: str) -> dict[str, Any]
         if not row.voided:
             all_findings += result.findings
             all_verdicts += result.verdicts
-        for f in result.findings:
-            key = atom_key(f.atom)
-            if f.state == "grounded":  # późniejszy krok znalazł daną w narzędziu
-                suspect.discard(key)
-                suspect_unknown.discard(key)
-            elif f.state == "naked":
-                suspect.add(key)
-            elif f.reason != "too_small":
-                suspect_unknown.add(key)
+        _carry(result.findings, suspect, suspect_unknown)
     return {
         "process_run_id": process_run_id,
         "steps": steps,
@@ -295,6 +357,7 @@ __all__ = [
     "Analysis",
     "Material",
     "analyze",
+    "check_run",
     "process_report",
     "run_report",
     "tool_outputs",

@@ -5,6 +5,9 @@
     "tools": ["{\"status\":200,\"data\":{\"items\":[{\"no\":\"FV/12/2026\",\"total\":1240.5,\"due\":\"2026-11-30\"},{\"no\":\"FV/19/2026\",\"total\":2479.5,\"due\":\"2026-12-10\"}],\"customer\":{\"name\":\"Przykład Meble\",\"nip\":\"5250001122\"}}}"],
     "result": "Klient Przykład Meble (NIP 525-000-11-22) ma dwie zaległe faktury:\n\n1. FV/12/2026 na 1 240,50 zł, termin 30.11.2026.\n2. FV/19/2026 na 2 479,50 zł, termin 10.12.2026.\n\nRazem do zapłaty: 3 720,00 zł.",
     "derived": ["3 720,00"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:items[*].total"], "expr": "sum(s1)", "value": "3 720,00"}
+    ],
     "errors": [
       {"type": "przestawione cyfry", "from": "1 240,50", "to": "1 420,50"},
       {"type": "zły identyfikator", "from": "FV/19/2026", "to": "FV/91/2026"},
@@ -19,6 +22,9 @@
     "tools": ["{\"status\":200,\"data\":{\"sku\":\"ŚR-M8-040\",\"onHand\":1850,\"reserved\":1200,\"available\":650,\"minStock\":2000,\"leadTimeDays\":14}}"],
     "result": "Towar ŚR-M8-040: na stanie 1850 szt., zarezerwowane 1200 szt., dostępne 650 szt. Minimum to 2000 szt., więc brakuje 1350 szt. Dostawa trwa 14 dni.",
     "derived": ["1350"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:minStock", "t1:available"], "expr": "s1-s2", "value": "1350"}
+    ],
     "errors": [
       {"type": "zły rząd wielkości", "from": "1850 szt.", "to": "18500 szt."},
       {"type": "zła wartość", "from": "dostępne 650", "to": "dostępne 560"},
@@ -33,6 +39,9 @@
     "tools": ["{\"status\":200,\"data\":{\"customer\":4500012,\"creditLimit\":50000,\"exposure\":43250.75,\"overdue\":0,\"rating\":\"B+\",\"lastReview\":\"2026-03-18T09:12:44Z\"}}", "{\"status\":200,\"data\":{\"requested\":80000,\"currency\":\"PLN\",\"requestedBy\":\"handlowiec 7\"}}"],
     "result": "**Klient 4500012** ma limit 50 000 zł, z czego wykorzystuje 43 250,75 zł (86,5%). Ostatni przegląd: 18 marca 2026. Wniosek dotyczy podniesienia limitu do 80 tys. zł. Brak zaległości.",
     "derived": ["86,5"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:exposure", "t1:creditLimit"], "expr": "s1/s2*100", "value": "86,5%"}
+    ],
     "errors": [
       {"type": "przestawione cyfry", "from": "43 250,75", "to": "42 350,75"},
       {"type": "zły identyfikator", "from": "4500012", "to": "4500021"},
@@ -47,6 +56,9 @@
     "tools": ["{\"status\":200,\"data\":{\"order\":\"ZAM-2026-00481\",\"placed\":\"2026-12-02\",\"delivered\":\"2026-12-07\",\"lines\":[{\"name\":\"Fotel Orzech\",\"price\":\"899.00\",\"qty\":1}],\"returnDays\":30}}"],
     "result": "Zamówienie ZAM-2026-00481 złożono 2 grudnia 2026, a dostarczono 7 grudnia 2026. Fotel Orzech kosztował 899 zł. Zwrot jest możliwy przez 30 dni od dostawy, czyli do 6 stycznia 2027.",
     "derived": ["6 stycznia 2027"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:delivered", "t1:returnDays"], "expr": "s1+s2", "value": "6 stycznia 2027"}
+    ],
     "errors": [
       {"type": "zły identyfikator", "from": "ZAM-2026-00481", "to": "ZAM-2026-00418"},
       {"type": "zła wartość", "from": "899 zł", "to": "989 zł"},
@@ -61,6 +73,10 @@
     "tools": ["miesiac,region,wartosc,liczba\n2026-10,Północ,184250.40,312\n2026-10,Południe,97110.00,188\n2026-11,Północ,201340.10,355\n2026-11,Południe,88975.25,171\n"],
     "result": "| Miesiąc | Północ | Południe |\n|---|---|---|\n| 10/2026 | 184 250,40 | 97 110,00 |\n| 11/2026 | 201 340,10 | 88 975,25 |\n\nPółnoc urosła o 9,3%, Południe spadło o 8,4%. Najwięcej transakcji (355) było na Północy w listopadzie.",
     "derived": ["9,3", "8,4"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1"], "expr": "(201340.10-184250.40)/184250.40*100", "value": "9,3%"},
+      {"id": "c2", "kind": "calc", "from": ["t1"], "expr": "(97110.00-88975.25)/97110.00*100", "value": "8,4%"}
+    ],
     "errors": [
       {"type": "przestawione cyfry", "from": "184 250,40", "to": "148 250,40"},
       {"type": "zły rząd wielkości", "from": "88 975,25", "to": "8 897,53"},
@@ -75,6 +91,9 @@
     "tools": ["UMOWA NR 7/UTR/2025\nzawarta dnia 15 lutego 2025 r. na okres 24 miesięcy.\nWynagrodzenie miesięczne: 3.450,00 zł netto plus 23% VAT.\nOkres wypowiedzenia: 3 miesiące. Kara umowna: 0,5% za każdy dzień opóźnienia, nie więcej niż 20%."],
     "result": "- Umowa 7/UTR/2025 z 15.02.2025, na 24 miesiące.\n- Wynagrodzenie: 3450 zł netto miesięcznie (4243,50 zł brutto).\n- Wypowiedzenie: 3 miesiące.\n- Kara: 0,5% dziennie, maksymalnie 20%.",
     "derived": ["4243,50"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1"], "expr": "3450*(1+23/100)", "value": "4243,50"}
+    ],
     "errors": [
       {"type": "zła wartość", "from": "3450 zł", "to": "3540 zł"},
       {"type": "zła wartość", "from": "na 24 miesiące", "to": "na 36 miesięcy"},
@@ -117,6 +136,13 @@
     "tools": ["{\"rows\":[{\"emp\":\"P-0007\",\"hours\":168,\"rate\":62.5},{\"emp\":\"P-0011\",\"hours\":152,\"rate\":58.0},{\"emp\":\"P-0019\",\"hours\":160,\"rate\":71.25}]}"],
     "result": "Koszt zespołu Dostawy za 11/2026:\n* P-0007: 168 h × 62,50 zł = 10 500,00 zł\n* P-0011: 152 h × 58,00 zł = 8 816,00 zł\n* P-0019: 160 h × 71,25 zł = 11 400,00 zł\n\nRazem 30 716,00 zł za 480 godzin.",
     "derived": ["10 500,00", "8 816,00", "11 400,00", "30 716,00", "480"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:rows[0].hours", "t1:rows[0].rate"], "expr": "s1*s2", "value": "10 500,00"},
+      {"id": "c2", "kind": "calc", "from": ["t1:rows[1].hours", "t1:rows[1].rate"], "expr": "s1*s2", "value": "8 816,00"},
+      {"id": "c3", "kind": "calc", "from": ["t1:rows[2].hours", "t1:rows[2].rate"], "expr": "s1*s2", "value": "11 400,00"},
+      {"id": "c4", "kind": "calc", "from": ["c1", "c2", "c3"], "expr": "c1+c2+c3", "value": "30 716,00"},
+      {"id": "c5", "kind": "calc", "from": ["t1:rows[*].hours"], "expr": "sum(s1)", "value": "480"}
+    ],
     "errors": [
       {"type": "zła suma", "from": "30 716,00", "to": "31 716,00"},
       {"type": "zła wartość", "from": "152 h", "to": "162 h"},
@@ -130,6 +156,9 @@
     "tools": ["{\"table\":\"246/A/NBP/2026\",\"rates\":[{\"code\":\"EUR\",\"mid\":4.2871,\"effectiveDate\":\"2026-12-18\"}]}"],
     "result": "Kurs EUR z tabeli 246/A/NBP/2026 (18.12.2026) to 4,2871. Faktura EXP/88/2026 na 2150 EUR to 9217,27 zł.",
     "derived": ["9217,27"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:rates[0].mid", "input"], "expr": "2150*s1", "value": "9217,27"}
+    ],
     "errors": [
       {"type": "zła wartość", "from": "4,2871", "to": "4,2817"},
       {"type": "zły identyfikator", "from": "246/A/NBP/2026", "to": "264/A/NBP/2026"},
@@ -156,6 +185,9 @@
     "tools": ["{\"status\":200,\"data\":{\"DOCO\":310442,\"TRDJ\":20261124,\"AN8\":70015,\"AEXP\":18999.99,\"UORG\":36}}"],
     "result": "Zamówienie zakupu 310442 z 24.11.2026, dostawca 70015, wartość 18 999,99 zł, ilość 36 szt. Średnio około 528 zł za sztukę.",
     "derived": ["528"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:AEXP", "t1:UORG"], "expr": "s1/s2", "value": "528"}
+    ],
     "errors": [
       {"type": "zły identyfikator", "from": "310442", "to": "314042"},
       {"type": "zła data", "from": "24.11.2026", "to": "24.12.2026"},
@@ -196,6 +228,11 @@
     "tools": ["Oferta A-17: 120 szt. x 189,00 zł, dostawa 21 dni, gwarancja 36 miesięcy.", "Oferta B-04: 120 szt. x 174,50 zł, dostawa 35 dni, gwarancja 24 miesiące."],
     "result": "Oferta A-17 kosztuje 22 680 zł (189 zł za sztukę), a B-04 20 940 zł (174,50 zł za sztukę). B-04 jest tańsza o 1 740 zł, ale dostawa trwa 35 zamiast 21 dni, a gwarancja jest krótsza o 12 miesięcy.",
     "derived": ["22 680", "20 940", "1 740"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1"], "expr": "120*189", "value": "22 680"},
+      {"id": "c2", "kind": "calc", "from": ["t2"], "expr": "120*174.50", "value": "20 940"},
+      {"id": "c3", "kind": "calc", "from": ["c1", "c2"], "expr": "c1-c2", "value": "1 740"}
+    ],
     "errors": [
       {"type": "zła wartość", "from": "174,50", "to": "147,50"},
       {"type": "zła suma", "from": "22 680", "to": "26 280"},
@@ -209,6 +246,9 @@
     "tools": ["<odczyt><licznik>90117745</licznik><od>2026-10-01</od><do>2026-10-31</do><poczatek>45120,7</poczatek><koniec>46388,2</koniec><jednostka>kWh</jednostka></odczyt>"],
     "result": "Licznik 90117745, okres 1.10.2026-31.10.2026: stan początkowy 45 120,7 kWh, końcowy 46 388,2 kWh, zużycie 1 267,5 kWh.",
     "derived": ["1 267,5"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1"], "expr": "46388.2-45120.7", "value": "1 267,5"}
+    ],
     "errors": [
       {"type": "przestawione cyfry", "from": "46 388,2", "to": "46 838,2"},
       {"type": "zły identyfikator", "from": "90117745", "to": "90117754"},
@@ -222,6 +262,10 @@
     "tools": ["{\"number\":\"F/2026/11/305\",\"net\":320.0,\"vat\":73.6,\"gross\":393.6,\"car\":\"mieszany\"}"],
     "result": "Faktura F/2026/11/305: netto 320,00 zł, VAT 73,60 zł, brutto 393,60 zł. Przy użytku mieszanym odliczysz 50% podatku, czyli 36,80 zł (art. 86a ustawy o VAT).",
     "derived": ["50", "36,80", "86a"],
+    "proof": [
+      {"id": "c1", "kind": "opinion", "value": "50%"},
+      {"id": "c2", "kind": "calc", "from": ["t1:vat", "c1"], "expr": "s1*c1/100", "value": "36,80"}
+    ],
     "errors": [
       {"type": "zła wartość", "from": "73,60", "to": "76,30"},
       {"type": "zła wartość", "from": "393,60", "to": "339,60"},
@@ -248,6 +292,9 @@
     "tools": ["{\"id\":\"RK/0098/26\",\"batch\":\"LOT-7741-B\",\"qty\":2400,\"defects\":132,\"reported\":\"2026-12-03\",\"supplier\":{\"code\":\"D-551\"}}"],
     "result": "Reklamacja RK/0098/26 zgłoszona 3 grudnia 2026 dotyczy partii LOT-7741-B od dostawcy D-551. Wadliwych jest 132 z 2400 sztuk, czyli 5,5%.",
     "derived": ["5,5"],
+    "proof": [
+      {"id": "c1", "kind": "calc", "from": ["t1:defects", "t1:qty"], "expr": "s1/s2*100", "value": "5,5%"}
+    ],
     "errors": [
       {"type": "zły identyfikator", "from": "LOT-7741-B", "to": "LOT-7741-D"},
       {"type": "zła wartość", "from": "132 z", "to": "123 z"},

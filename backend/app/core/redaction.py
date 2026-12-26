@@ -50,10 +50,15 @@ def is_truthy_flag(value: Any) -> bool:
     return False
 
 
+def _masked(m: re.Match[str]) -> str:
+    quote = m[3][0] if m[3][0] in "\"'" else ""  # cudzysłów zostaje, żeby JSON dalej był poprawny
+    return f"{m[1]}{m[2]}{quote}{MASK}{quote}"
+
+
 def redact_text(text: str) -> str:
     """Maskuje w tekście wzorce ``klucz=wartość``/``klucz: wartość`` kluczy sekretów i nagłówki
     ``Bearer``/``Basic`` (bez rozróżniania wielkości liter)."""
-    text = _TEXT_SECRET.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK}", text)
+    text = _TEXT_SECRET.sub(_masked, text)
     return _TEXT_SCHEME.sub(lambda m: f"{m.group(1)} {MASK}", text)
 
 

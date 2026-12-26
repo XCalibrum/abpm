@@ -186,6 +186,19 @@ export interface RunMetrics {
   runtime?: string | null;
 }
 
+/** Wyrok kroku „Wynik z dowodem” (`proof` przy kroku przebiegu). Brak = krok bez sprawdzania. */
+export interface StepProofResult {
+  confirmed?: number;
+  unchecked?: number;
+  unproven_count?: number;
+  unproven?: { text: string; reason: string }[];
+  /** `none` bez poprawki, `done` przyjęta, `rejected` nie lepsza, `failed` nieudana */
+  fix?: "none" | "done" | "rejected" | "failed";
+  fix_error?: string;
+  /** sprawdzenie zawiodło, wynik przeszedł bez wyroku */
+  failed?: boolean;
+}
+
 export interface RunStep {
   id: string;
   step_id: string;
@@ -196,6 +209,8 @@ export interface RunStep {
   note: string;
   agent_run_id: string | null;
   voided?: boolean;
+  /** wyrok kroku „Wynik z dowodem”, brak = krok bez sprawdzania */
+  proof?: StepProofResult | null;
   metrics?: RunMetrics;
   agent: { id: string; name: string; avatar: { color: AvatarColor; variant: number } } | null;
   artifacts: RunArtifact[];

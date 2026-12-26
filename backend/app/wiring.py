@@ -211,6 +211,22 @@ def build_container(settings: Settings) -> Container:
     files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     cooperation.wire(runs.live)  # A45: kto widzi i edytuje element oraz zdarzenia o zmianach
+    builtins = merge_builtins(
+        knowledge.builtins(db.sessionmaker),
+        builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources, engine),
+        delegation.builtins(runs),
+        engine_history.builtins(db.sessionmaker),
+        engine_links.builtins(db.sessionmaker),
+        objects.abpm_data.builtins(db.sessionmaker, vectors),
+        mail_tools.builtins(db.sessionmaker, http, mail_auth, journal, waiting),
+        library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
+        knowledge_tools.builtins(),
+        task_assistant.builtins(db.sessionmaker),
+    )
+    # narzędzia Budowniczego nie rozróżniają odczytu i zapisu, więc poprawka wyniku ich nie dostaje
+    runs.reading_builtins = frozenset(
+        n for n, t in builtins.items() if t.read_only and not n.startswith("builder_")
+    )
     return Container(
         settings=settings,
         db=db,
@@ -239,16 +255,5 @@ def build_container(settings: Settings) -> Container:
         ],
         task_listeners=listeners,
         mcp_dynamic=[command_tools.dynamic_tools(db.sessionmaker)],
-        mcp_builtins=merge_builtins(
-            knowledge.builtins(db.sessionmaker),
-            builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources, engine),
-            delegation.builtins(runs),
-            engine_history.builtins(db.sessionmaker),
-            engine_links.builtins(db.sessionmaker),
-            objects.abpm_data.builtins(db.sessionmaker, vectors),
-            mail_tools.builtins(db.sessionmaker, http, mail_auth, journal, waiting),
-            library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
-            knowledge_tools.builtins(),
-            task_assistant.builtins(db.sessionmaker),
-        ),
+        mcp_builtins=builtins,
     )

@@ -7,11 +7,12 @@ import ast
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Context, Decimal, DivisionByZero, InvalidOperation, Overflow
 from typing import Any, Literal
 
-from modules.proof.atoms import extract
-from modules.proof.evidence import ECHO_TOOLS, Evidence, ToolOutput, load_json, usable
+from modules.proof.atoms import Reading, extract
+from modules.proof.evidence import Evidence, ToolOutput, load_json, usable
 
 Outcome = Literal["confirmed", "refuted", "unknown", "unchecked", "opinion", "invalid"]
 KINDS = ("quote", "calc", "absence", "effect", "opinion")
@@ -22,11 +23,17 @@ MAX_CLAIMS = 200
 MAX_TEXT = 2000
 MAX_EXPR = 500
 MAX_SOURCES = 50
+#: najwięcej wartości z jednej ścieżki z ``[*]``
+MAX_VALUES = 10_000
 _OPEN = re.compile(r"```abpm-proof[ \t]*\r?\n")
+_BLOCK = re.compile(r"```abpm-proof[ \t]*\r?\n.*?(?:```|\Z)", re.DOTALL)
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")
+#: ``s1`` w wyrażeniu to pierwsze źródło z ``from``
+_SOURCE_NAME = re.compile(r"s([1-9]\d?)")
 _REF = re.compile(r"\s*([^\s:]+)\s*(?::\s*(.*?)\s*)?", re.DOTALL)
 #: stałe w wyrażeniu, które nie wnoszą nowej informacji. Każda inna (np. stawka) wymaga źródła
-_FREE_CONSTANTS = frozenset(Decimal(n) for n in (0, 1, 2, 100))
+#: (procent, połowa, przeliczenia jednostek i czasu)
+_FREE_CONSTANTS = frozenset(Decimal(n) for n in (0, 1, 2, 7, 12, 24, 60, 100, 1000))
 _CONTEXT = Context(prec=40, traps=[InvalidOperation, DivisionByZero, Overflow])
 
 
@@ -96,6 +103,11 @@ def _claim(raw: Any, number: int, seen: set[str]) -> Claim:
     if not isinstance(expr, str) or len(expr) > MAX_EXPR:
         return Claim(raw_id, text, kind, tuple(sources), value, problem="bad_expr")
     return Claim(raw_id, text, kind, tuple(sources), value, expr)
+
+
+def strip_proof(text: str) -> str:
+    """Tekst bez bloków ``abpm-proof``, także niedomkniętego na końcu."""
+    return _BLOCK.sub("", text or "").strip()
 
 
 def parse_proof(text: str) -> Proof:
@@ -169,13 +181,60 @@ def _same(claimed: Any, actual: Any) -> bool:
     return bool(_days(claimed) & _days(actual))
 
 
+def _targets(value: Any) -> list[Reading]:
+    """Odczyty wartości policzonej ze znakiem i dokładnością zapisu (``9,3%`` to 9,3 albo 0,093)."""
+    if isinstance(value, bool) or value is None:
+        return []
+    if isinstance(value, int | Decimal):
+        number = Decimal(value)
+        exponent = number.as_tuple().exponent
+        if not usable(number) or not isinstance(exponent, int):
+            return []
+        return [Reading(number, Decimal(1).scaleb(min(0, exponent)))]
+    if not _numbers(value):
+        return []
+    atom = extract(value)[0]
+    sign = -1 if value[: atom.start].rstrip().endswith(("-", "−")) else 1
+    return [Reading(sign * r.value, r.quantum) for r in atom.readings]
+
+
+def _day_matches(result: Decimal, days: set[str]) -> bool:
+    if result != result.to_integral_value() or not 1 <= result <= date.max.toordinal():
+        return False
+    found = date.fromordinal(int(result)).isoformat()
+    return found in days or found[5:] in days
+
+
 _MISSING = object()
 
 
+class _Unresolved(Exception):
+    """Wskazanego źródła nie da się użyć w działaniu."""
+
+    def __init__(self, verdict: Verdict) -> None:
+        super().__init__(verdict.reason)
+        self.verdict = verdict
+
+
 def _resolve(data: Any, path: str) -> Any:
-    """Wartość pod ścieżką ``items[0].total`` albo ``items.0.total``. Brak to ``_MISSING``, bo ``null`` też jest wartością."""
+    """Wartość pod ścieżką ``items[0].total`` albo ``items.0.total``. ``[*]`` zbiera wartość ze wszystkich pozycji listy
+    (pozycje bez niej są pomijane). Brak to ``_MISSING``, bo ``null`` też jest wartością."""
     cur = data
-    for part in re.sub(r"\[(\d+)\]", r".\1", path).strip(".").split("."):
+    parts = re.sub(r"\[(\d+|\*)\]", r".\1", path).strip(".").split(".")
+    for at, part in enumerate(parts):
+        if part == "*":
+            if not isinstance(cur, list):
+                return _MISSING
+            rest = ".".join(parts[at + 1 :])
+            if not rest:
+                return cur[:MAX_VALUES]
+            out: list[Any] = []
+            for item in cur[:MAX_VALUES]:
+                found = _resolve(item, rest)
+                if found is _MISSING or found is None:
+                    continue
+                out += found if isinstance(found, list) and "*" in parts[at + 1 :] else [found]
+            return out[:MAX_VALUES] if out else _MISSING
         if isinstance(cur, dict) and part in cur:
             cur = cur[part]
         elif isinstance(cur, list) and part.isascii() and part.isdigit() and len(part) < 9:
@@ -199,27 +258,47 @@ def _at_path(data: Any, path: str) -> Any:
     return found
 
 
-def _calc(expr: str, names: Callable[[str], Decimal]) -> tuple[Decimal, set[Decimal]]:
-    """Wynik wyrażenia i użyte stałe. Dozwolone tylko: + - * /, nawiasy, liczby, identyfikatory twierdzeń,
-    ``round``, ``sum``, ``min``, ``max``, ``abs``. Drzewo jest chodzone ręcznie, nic nie jest wykonywane."""
-    constants: set[Decimal] = set()
+class _Calc:
+    """Wynik wyrażenia i użyte stałe. Dozwolone tylko: ``+ - * /``, nawiasy, liczby, nazwy (źródła ``s1`` i twierdzenia),
+    ``round``, ``sum``, ``avg``, ``count``, ``min``, ``max``, ``abs``. Drzewo jest chodzone ręcznie, nic nie jest
+    wykonywane. ``names`` oddaje liczbę albo listę wartości spod ``[*]``, daty są numerami dni."""
 
-    def walk(node: ast.expr) -> Decimal:
+    def __init__(self, names: Callable[[str], Any], number: Callable[[Any], Decimal]) -> None:
+        self._names = names
+        self._number = number
+        self.constants: set[Decimal] = set()
+        #: daty wpisane w wyrażeniu w cudzysłowie
+        self.dates: set[str] = set()
+
+    def run(self, expr: str) -> Decimal:
+        return self._one(ast.parse(expr.strip(), mode="eval").body)
+
+    def _one(self, node: ast.expr) -> Decimal:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if not _days(node.value):
+                raise ValueError("napis, który nie jest datą")
+            self.dates.add(node.value)
+            return self._number(node.value)
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bool) or not isinstance(node.value, int | float):
                 raise ValueError("stała")
             number = Decimal(repr(node.value))
             if not usable(number):
                 raise ValueError("stała")
-            constants.add(number)
+            self.constants.add(number)
             return number
         if isinstance(node, ast.Name):
-            return names(node.id)
+            found = self._names(node.id)
+            if isinstance(found, list):
+                if len(found) != 1:
+                    raise ValueError("lista zamiast jednej wartości")
+                found = found[0]
+            return self._number(found)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
-            inner = walk(node.operand)
+            inner = self._one(node.operand)
             return -inner if isinstance(node.op, ast.USub) else inner
         if isinstance(node, ast.BinOp):
-            left, right = walk(node.left), walk(node.right)
+            left, right = self._one(node.left), self._one(node.right)
             if isinstance(node.op, ast.Add):
                 return _CONTEXT.add(left, right)
             if isinstance(node.op, ast.Sub):
@@ -229,10 +308,22 @@ def _calc(expr: str, names: Callable[[str], Decimal]) -> tuple[Decimal, set[Deci
             if isinstance(node.op, ast.Div):
                 return _CONTEXT.divide(left, right)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
-            return call(node.func.id, node.args)
+            return self._call(node.func.id, node.args)
         raise ValueError("niedozwolone wyrażenie")
 
-    def call(name: str, args: list[ast.expr]) -> Decimal:
+    def _many(self, args: list[ast.expr]) -> list[Any]:
+        """Argumenty funkcji zbiorczej, listy ze źródeł są rozwijane."""
+        if len(args) == 1 and isinstance(args[0], ast.List | ast.Tuple):
+            args = args[0].elts
+        out: list[Any] = []
+        for arg in args:
+            found = self._names(arg.id) if isinstance(arg, ast.Name) else self._one(arg)
+            out += found if isinstance(found, list) else [found]
+        if not out or len(out) > MAX_VALUES:
+            raise ValueError("pusta albo zbyt długa lista")
+        return out
+
+    def _call(self, name: str, args: list[ast.expr]) -> Decimal:
         if name == "round" and len(args) in (1, 2):
             digits = 0
             if len(args) == 2:
@@ -242,23 +333,21 @@ def _calc(expr: str, names: Callable[[str], Decimal]) -> tuple[Decimal, set[Deci
                 digits = raw.value
             if not 0 <= digits <= 10:
                 raise ValueError("round")
-            return _rounded(walk(args[0]), digits)
-        if len(args) == 1 and isinstance(args[0], ast.List | ast.Tuple):
-            args = args[0].elts
-        items = [walk(a) for a in args]
-        if name == "abs" and len(items) == 1:
-            return abs(items[0])
-        if name == "sum" and items:
-            total = Decimal(0)
-            for item in items:
-                total = _CONTEXT.add(total, item)
-            return total
-        if name in ("min", "max") and items:
+            return _rounded(self._one(args[0]), digits)
+        if name == "abs" and len(args) == 1:
+            return abs(self._one(args[0]))
+        if name not in ("sum", "avg", "count", "min", "max"):
+            raise ValueError("niedozwolona funkcja")
+        found = self._many(args)
+        if name == "count":
+            return Decimal(len(found))
+        items = [self._number(x) for x in found]
+        if name in ("min", "max"):
             return min(items) if name == "min" else max(items)
-        raise ValueError("niedozwolona funkcja")
-
-    tree = ast.parse(expr.strip(), mode="eval")
-    return walk(tree.body), constants
+        total = Decimal(0)
+        for item in items:
+            total = _CONTEXT.add(total, item)
+        return _CONTEXT.divide(total, Decimal(len(items))) if name == "avg" else total
 
 
 def _rounded(value: Decimal, digits: int) -> Decimal:
@@ -277,7 +366,10 @@ class Checker:
     ) -> None:
         self._claims = claims
         self._by_id = {c.id: c for c in claims}
-        self._tools = {t.ref: t for t in tools} | {t.use_id: t for t in tools if t.use_id}
+        self._tools = {t.ref: t for t in tools if t.ref}
+        self._tools |= {t.use_id: t for t in tools if t.use_id}
+        self._tool_list = list(tools)
+        self._input_texts = list(inputs)
         self._inputs = Evidence()
         for text in inputs:
             self._inputs.add_text(INPUT, text)
@@ -285,6 +377,13 @@ class Checker:
         self._all = evidence
         self._done: dict[str, Verdict] = {}
         self._open: set[str] = set()
+
+    def _named(self, name: str) -> list[ToolOutput]:
+        """Wywołanie o tym numerze albo wszystkie wywołania narzędzia o tej nazwie (narzędzia bez numeru)."""
+        tool = self._tools.get(name.strip("[]"))
+        if tool is not None:
+            return [tool]
+        return [t for t in self._tool_list if name in (t.name, t.short_name)]
 
     def run(self) -> list[Verdict]:
         return [self._check(c) for c in self._claims]
@@ -338,11 +437,22 @@ class Checker:
             if self._occurs(claim.value, self._inputs):
                 return Verdict(claim, "confirmed", rank="text")
             return Verdict(claim, "refuted", "not_in_source")
-        tool = self._tools.get(name)
-        if tool is None:
-            return Verdict(claim, "refuted", "no_such_call")
-        if tool.name in ECHO_TOOLS:
+        parts = [self._quote_tool(claim, tool, path) for tool in self._named(name)]
+        for outcome in (
+            "confirmed",
+            "unknown",
+            "refuted",
+        ):  # nazwa narzędzia: wystarczy jedno wywołanie
+            for part in parts:
+                if part.outcome == outcome:
+                    return part
+        return Verdict(claim, "refuted", "no_such_call")
+
+    def _quote_tool(self, claim: Claim, tool: ToolOutput, path: str) -> Verdict:
+        if tool.echo:
             return Verdict(claim, "refuted", "own_text")
+        if tool.by_agent:
+            return Verdict(claim, "unknown", "other_agent")
         if tool.text is None:
             return Verdict(claim, "unknown", "source_missing")
         if path and tool.data is not None:
@@ -377,49 +487,131 @@ class Checker:
         return False
 
     def _calculation(self, claim: Claim) -> Verdict:
-        claimed = _numbers(claim.value)
-        if not claimed or not claim.expr.strip():
-            return Verdict(claim, "invalid", "no_value" if not claimed else "no_expr")
+        targets, days = _targets(claim.value), _days(claim.value)
+        if not (targets or days) or not claim.expr.strip():
+            return Verdict(claim, "invalid", "no_expr" if targets or days else "no_value")
+        best: Verdict | None = None
+        # zapis dwuznaczny (``1.240``, chwila z przesunięciem) ma dwa odczyty: wystarczy zgodność z jednym
+        for variant in (0, -1):
+            verdict, ambiguous = self._evaluate(claim, targets, days, variant)
+            if best is None or verdict.outcome == "confirmed":
+                best = verdict
+            if best.outcome == "confirmed" or not ambiguous:
+                break
+        assert best is not None
+        return best
+
+    def _evaluate(
+        self, claim: Claim, targets: list[Reading], days: set[str], variant: int
+    ) -> tuple[Verdict, bool]:
         used: list[Verdict] = []
+        ambiguous = dated = False
 
-        def operand(name: str) -> Decimal:
+        def number(value: Any) -> Decimal:
+            nonlocal ambiguous, dated
+            if isinstance(value, Decimal):
+                return value
+            options = sorted(_numbers(value))
+            if not options:
+                full = sorted(d for d in _days(value) if len(d) == 10)
+                if not full:
+                    raise ValueError("wartość nie jest liczbą ani datą")
+                options = [Decimal(date.fromisoformat(d).toordinal()) for d in full]
+                dated = True
+            ambiguous = ambiguous or len(options) > 1
+            return options[variant]
+
+        def operand(name: str) -> Any:
             source = self._by_id.get(name)
-            if source is None or name in self._open:
-                raise ValueError("nieznane albo zapętlone twierdzenie")
-            used.append(self._check(source))
-            numbers = _numbers(source.value)
-            if len(numbers) != 1:
-                raise ValueError("twierdzenie bez jednej liczby")
-            return next(iter(numbers))
+            if source is not None and source.id != claim.id:
+                if name in self._open:
+                    raise ValueError("zapętlone twierdzenie")
+                used.append(self._check(source))
+                return source.value
+            at = _SOURCE_NAME.fullmatch(name)
+            if at is None or not 1 <= int(at[1]) <= len(claim.sources):
+                raise ValueError("nieznana nazwa")
+            ref = claim.sources[int(at[1]) - 1]
+            if ref in self._by_id and ref != claim.id:
+                return operand(ref)
+            verdict, value = self._pick(claim, ref)
+            used.append(verdict)
+            if verdict.outcome != "confirmed":
+                raise _Unresolved(verdict)
+            return value
 
+        calc = _Calc(operand, number)
         try:
-            result, constants = _calc(claim.expr, operand)
+            result = calc.run(claim.expr)
+        except _Unresolved as stop:
+            return stop.verdict, False
         except (ValueError, SyntaxError, RecursionError, MemoryError):
-            return Verdict(claim, "invalid", "bad_expr")
+            return Verdict(claim, "invalid", "bad_expr"), False
         except ArithmeticError:
-            return Verdict(claim, "invalid", "not_computable")
-        exact = result in claimed
-        if not exact and not any(self._rounds_to(result, c) for c in claimed):
-            return Verdict(claim, "refuted", "result_differs")
+            return Verdict(claim, "invalid", "not_computable"), False
+        if days:
+            exact = dated and _day_matches(result, days)
+            close = exact
+        else:
+            exact = any(result == t.value for t in targets)
+            close = exact or any(abs(result - t.value) <= t.quantum / 2 for t in targets)
+        if not close:
+            return Verdict(claim, "refuted", "result_differs"), ambiguous
         for outcome in ("refuted", "invalid", "unknown", "unchecked", "opinion"):
             if any(v.outcome == outcome for v in used):
                 bad: Outcome = "refuted" if outcome == "refuted" else "unknown"
-                return Verdict(claim, bad, "operand_not_confirmed")
-        for number in constants - _FREE_CONSTANTS:
-            if self._all is None or not self._all.has_number([number]):
-                return Verdict(claim, "unknown", "constant_without_source")
-        return Verdict(
-            claim, "confirmed", rank="calc", approx=not exact, mock=any(v.mock for v in used)
-        )
+                return Verdict(claim, bad, "operand_not_confirmed"), ambiguous
+        constants = calc.constants - _FREE_CONSTANTS
+        if not used and not constants and not calc.dates:
+            return Verdict(claim, "invalid", "no_operand"), ambiguous
+        if constants or calc.dates:
+            where = self._constant_sources(claim) or Evidence()
+            known = all(where.has_number([n]) for n in constants)
+            if not known or not all(where.find(extract(d)[0]) for d in calc.dates):
+                return Verdict(claim, "unknown", "constant_without_source"), ambiguous
+        mock = any(v.mock for v in used)
+        return Verdict(claim, "confirmed", rank="calc", approx=not exact, mock=mock), ambiguous
 
-    @staticmethod
-    def _rounds_to(result: Decimal, claimed: Decimal) -> bool:
-        exponent = claimed.as_tuple().exponent
-        digits = max(0, -exponent) if isinstance(exponent, int) else 0
-        try:
-            return _rounded(result, digits) == claimed
-        except ArithmeticError:
-            return False
+    def _pick(self, claim: Claim, ref: str) -> tuple[Verdict, Any]:
+        """Wartość wskazana w ``from`` do użycia w wyrażeniu jako ``s1``."""
+        m = _REF.fullmatch(ref)
+        if m is None:
+            return Verdict(claim, "invalid", "bad_from"), None
+        path = m[2] or ""
+        tools = self._named(m[1])
+        if not tools:
+            return Verdict(claim, "refuted", "no_such_call"), None
+        if not path:
+            return Verdict(claim, "invalid", "no_path"), None
+        worst = Verdict(claim, "refuted", "no_path")
+        for tool in tools:
+            if tool.echo:
+                worst = Verdict(claim, "refuted", "own_text")
+            elif tool.by_agent:
+                worst = Verdict(claim, "unknown", "other_agent")
+            elif tool.text is None:
+                worst = Verdict(claim, "unknown", "source_missing")
+            elif tool.data is None:
+                worst = Verdict(claim, "unknown", "source_cut" if tool.cut else "not_structured")
+            else:
+                found = _at_path(tool.data, path)
+                if found is not _MISSING and found is not None:
+                    return Verdict(claim, "confirmed", rank="field", mock=tool.mock), found
+        return worst, None
+
+    def _constant_sources(self, claim: Claim) -> Evidence | None:
+        """Gdzie musi być stała z wyrażenia: we wskazanych źródłach, a bez wskazania gdziekolwiek w przebiegu."""
+        names = [m[1] for ref in claim.sources if (m := _REF.fullmatch(ref))]
+        tools = [t for n in names if n != INPUT for t in self._named(n) if not t.by_agent]
+        if INPUT not in names and not tools:
+            return self._all
+        ev = Evidence()
+        for tool in tools:
+            ev.add_tool(tool)
+        if INPUT in names:
+            for text in self._input_texts:
+                ev.add_text(INPUT, text)
+        return ev
 
 
 def check_claims(

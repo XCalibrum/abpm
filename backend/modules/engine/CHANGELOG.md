@@ -4,6 +4,10 @@
 - Krok „Wywołaj usługę” czeka na skutek z poczekalni (`holds.py`, faza `effect`, port `Holds`), a wznawia go `wake_effect`. Wynik niepewny ustawia `waiting_human`, zatrzymanie jest zwykłym błędem kroku.
 - Przerwany albo nieudany przebieg zatrzymuje swoje czekające skutki w tej samej transakcji. `waiting_effect` w odpowiedzi, `Engine.check_usable` jest publiczne.
 - Wywołanie agenta odłożone do poczekalni nie liczy się bramkom jako udane.
+- Krok „Wynik z dowodem” (`Step.proof`, `proving.py`): zasada w poleceniu, sprawdzenie odpowiedzi ze źródłami i najwyżej jedna poprawka w tej samej sesji. Proces się nie zatrzymuje.
+- Wyrok w `StepRun.proof` (migracja `0118`), w szczegółach przebiegu i na osi czasu. Niepotwierdzone wartości są oznaczone w akceptacji i w poleceniach następnych agentów. Tekst wyniku zostaje bez zmian.
+- Krok bez pola działa jak dotąd, łącznie z treścią polecenia.
+- Poprawka dostaje tylko narzędzia odczytu, więc nie powtórzy zapisu z pierwszej tury.
 
 ## 0.52.0 — 2026-12-26
 - Pochodzenie danych w przebiegu (`provenance.py`, `state.taint`): etykieta wejścia, kroków i pól, przekazywana do agentów, gałęzi, podprocesów i zapisanych rekordów. `source.origin` podaje dokładniejsze pochodzenie startu.

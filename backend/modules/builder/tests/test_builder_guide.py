@@ -257,6 +257,11 @@ async def test_delete_operation_and_foreign_delete(client, container):
     out = await _ok(client, h, "builder_delete_operation", service_id=svc["id"], name="rates")
     assert out["type"] == "operation"
     assert [i["id"] for i in await _items(client, h)] == [svc["id"]]
+    # operacji z poczekalnią agent nie usuwa, bo mógłby ją potem dodać bez poczekalni
+    held = {"method": "POST", "path": "/pay", "effect_class": "irreversible", "hold_minutes": 5}
+    await _ok(client, h, "builder_add_operation", service_id=svc["id"], name="pay", operation=held)
+    err, text = await _call(client, h, "builder_delete_operation", service_id=svc["id"], name="pay")
+    assert err and "poczekalni" in text, text
     foreign = await _manual_service(container, "Cudza")
     err, text = await _call(client, h, "builder_delete_service", id=foreign)
     assert err

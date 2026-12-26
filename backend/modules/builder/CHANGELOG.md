@@ -4,6 +4,7 @@
 - Narzędzie `builder_get_autonomy_report` (tylko odczyt raportu z modułu `autonomy`). Znacznika kroku obowiązkowego i przyszłych mandatów agent nie zmienia, to decyzja człowieka.
 - `hold_minutes` operacji (pominięte zostaje bez zmian) i `skip_hold` kroku w narzędziach i schematach.
 - Agent może poczekalnię włączyć i wydłużyć. Skrócenie, wyłączenie, zmiana klasy skutku, usunięcie operacji z poczekalnią i nowe `skip_hold` są odrzucane w kodzie (`hold_guard.py`).
+- Schemat procesu opisuje pole kroku `proof` („Wynik z dowodem”).
 
 ## 0.61.0 — 2026-12-26
 - `external_data` w `builder_create_service` i opis pochodzenia danych w schematach Budowniczego.

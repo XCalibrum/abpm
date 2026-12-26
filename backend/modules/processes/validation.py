@@ -902,9 +902,7 @@ def _forks(v: _V) -> None:
                     )
     for i, s in enumerate(v.spec.steps):
         if s.kind == "join" and s.id not in used_joins:
-            v.err(
-                "join_orphan", f"Krok {_name(s)} nie ma swojej bramki.", f"steps.{i}", s
-            )
+            v.err("join_orphan", f"Krok {_name(s)} nie ma swojej bramki.", f"steps.{i}", s)
 
 
 def _bfs(roots: list[str], adj: dict[str, set[str]]) -> set[str]:

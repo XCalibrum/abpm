@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -28,6 +28,9 @@ class McpGrant(Base):
     tools: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
     #: nazwy wbudowanych narzędzi XBPM (np. ``memory_search`` — A12)
     builtins: Mapped[list[Any]] = mapped_column(JSON, default=list, nullable=False)
+    #: numer ostatniego wyniku narzędzia w sesji agenta (``t1``, ``t2``…), na który agent powołuje się w dowodzie.
+    #: Puste = wyniki bez numerów
+    result_no: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

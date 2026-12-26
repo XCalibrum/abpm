@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app.core.redaction import MASK, redact, redact_text
@@ -20,3 +22,8 @@ def test_polish_secret_names_are_masked(key: str):
 def test_ordinary_polish_words_stay(key: str):
     assert redact({key: "Anna"}) == {key: "Anna"}
     assert redact_text(f"{key}: Anna") == f"{key}: Anna"
+
+
+def test_masked_json_text_is_still_json():
+    text = json.dumps({"token": "zmyslone-1", "haslo": "zmyslone-2", "kwota": 5})
+    assert json.loads(redact_text(text)) == {"token": MASK, "haslo": MASK, "kwota": 5}

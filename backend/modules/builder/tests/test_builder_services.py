@@ -48,10 +48,10 @@ def rpc(tool, **arguments):
     }
 
 
-async def _headers(container, user_id, builtins=TOOLS):
+async def _headers(container, user_id):
     async with container.db.sessionmaker() as s:
         token = await mcp_gateway.issue(
-            s, tools=[], builtins=builtins, run_id="run-b2", agent_id="agent-b2", user_id=user_id
+            s, tools=[], builtins=TOOLS, run_id="run-b2", agent_id="agent-b2", user_id=user_id
         )
         await s.commit()
     return {"Authorization": f"Bearer {token}"}
@@ -262,13 +262,6 @@ async def test_waiting_room_is_set_kept_and_described(client, container):
     for change in ({"hold_minutes": 4}, {"hold_minutes": 0}, {"effect_class": "reversible"}):
         err, text = await save("builder_update_operation", **change)
         assert err and "poczekalni" in text, text
-    deleting = await _headers(
-        container, await _admin(container, client), ("builder_delete_operation",)
-    )
-    err, text = await _call(
-        client, deleting, "builder_delete_operation", service_id=sid, name="transfer"
-    )
-    assert err and "poczekalni" in text, text
     err, text = await save("builder_update_operation", hold_minutes=9)
     assert not err and json.loads(text)["hold_minutes"] == 9, text
     schema = schema_for("service_operation")

@@ -60,6 +60,9 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
 ## (f) Referencje
 - PLAN-REALIZACJI.md: Faza 1 p.7; ADR-001 D4, D6
 
+## Numery wyników
+Przepustka z `number_from` (tylko krok „Wynik z dowodem”) dokłada przed wynikiem blok `[t3]`. Licznik `result_no` leży w bazie, więc numery są stałe mimo równoległych wywołań i kolejnej tury. Numer jest przydzielany i zapisany przed wywołaniem narzędzia. A09 zdejmuje blok przed zapisem zdarzenia (`split_number`), więc dane narzędzia w procesie zostają bez zmian. Zewnętrzne serwery MCP i narzędzia wbudowane CLI nie przechodzą przez bramkę i numeru nie mają.
+
 ## Podpis SigV4
 
 Serwer HTTP z poświadczeniem rodzaju `sigv4` (A06) nie ma stałych nagłówków: każde żądanie jest podpisywane (`services/sigv4.py`). Włącza to wyłącznie rodzaj poświadczenia, pozostałe serwery działają jak dotąd.

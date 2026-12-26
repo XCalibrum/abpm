@@ -62,6 +62,8 @@ export interface Step {
   scope?: ToolScope | null;
   /** zadanie z zakresem: przy braku narzędzi użyj pełnego zakresu */
   scope_fallback?: boolean;
+  /** zadanie: „Wynik z dowodem”, wynik jest zestawiany ze źródłami, a niepotwierdzone wartości oznaczane */
+  proof?: boolean;
   /** oczekiwanie: ile minut proces stoi */
   wait_minutes?: number;
   /** podgląd i akceptacja: czy można odrzucić (domyślnie tak; nie = jeden przycisk „Dalej”) */

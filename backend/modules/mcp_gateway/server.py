@@ -24,7 +24,7 @@ from app.core.redaction import is_truthy_flag, redact
 from app.version import VERSION
 from modules.mcp_gateway import observe
 from modules.mcp_gateway.catalog import ToolInfo, tools_for
-from modules.mcp_gateway.grants import Grant
+from modules.mcp_gateway.grants import Grant, next_number
 from modules.services import ServiceGateway, held_message
 
 SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -205,7 +205,12 @@ async def handle(ctx: Context, message: Any) -> dict[str, Any] | None:
         elif method == "tools/call":
             if not isinstance(params, dict) or not isinstance(params.get("name"), str):
                 raise McpError(INVALID_PARAMS, "Brak nazwy narzędzia.")
+            # numer przed wywołaniem: jego zapis nie może zatwierdzić zmian, które narzędzie zostawiło w sesji
+            number = await next_number(ctx.session, ctx.grant.id) if ctx.grant.numbered else ""
             result = await call_tool(ctx, params["name"], params.get("arguments"))
+            if number:
+                # przed treścią, bo koniec długiego wyniku bywa ucięty po drodze do agenta i do zapisu
+                result["content"].insert(0, {"type": "text", "text": f"[{number}]\n"})
         else:
             raise McpError(METHOD_NOT_FOUND, f"Nieobsługiwana metoda: {method}.")
         return {"jsonrpc": "2.0", "id": msg_id, "result": result}

@@ -9,6 +9,7 @@ tego samego właściciela, żeby udostępniony agent działał u odbiorcy.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, func, or_, select
@@ -87,9 +88,8 @@ async def _direct(s: AsyncSession, kind: str, item_id: str) -> list[tuple[str, A
     """Elementy, na które wskazuje zasób (z widocznością): ``[(rodzaj, wiersz)]``."""
     if kind not in _WITH_REFS:
         return []
-    file = await transfer.export_item(s, kind, item_id)
     out: list[tuple[str, Any]] = []
-    for ref in file.get("refs") or []:
+    for ref in await transfer.references(s, kind, item_id):
         rk = str(ref["kind"])
         if rk not in _MODELS:
             continue  # obiekty i strony nie mają widoczności
@@ -131,24 +131,57 @@ async def _private_tree(
     return ordered
 
 
-async def _shared_users(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
-    rows = await s.execute(
-        select(User.id, User.username, User.display_name)
-        .join(ResourceShare, ResourceShare.user_id == User.id)
-        .where(ResourceShare.resource_id == item_id)
-        .order_by(func.lower(User.display_name))
-    )
-    return [{"id": i, "username": u, "display_name": d} for i, u, d in rows.all()]
+def _granted(at: datetime, by: str | None, names: dict[str, str]) -> dict[str, Any]:
+    """Kiedy i przez kogo nadano dostęp (``granted_by`` puste, gdy autor nie jest znany)."""
+    return {"granted_at": at.isoformat(), "granted_by": names.get(by) if by else None}
 
 
-async def _shared_groups(s: AsyncSession, item_id: str) -> list[dict[str, str]]:
-    rows = await s.execute(
-        select(UserGroup.id, UserGroup.name)
-        .join(ResourceGroupShare, ResourceGroupShare.group_id == UserGroup.id)
-        .where(ResourceGroupShare.resource_id == item_id)
-        .order_by(func.lower(UserGroup.name))
-    )
-    return [{"id": i, "name": n} for i, n in rows.all()]
+async def _names(s: AsyncSession, ids: set[str | None]) -> dict[str, str]:
+    rows = await s.execute(select(User.id, User.display_name).where(User.id.in_(ids - {None})))
+    return {i: n for i, n in rows.all()}
+
+
+async def _shared_users(s: AsyncSession, item_id: str) -> list[dict[str, Any]]:
+    rows = (
+        await s.execute(
+            select(
+                User.id,
+                User.username,
+                User.display_name,
+                ResourceShare.created_at,
+                ResourceShare.granted_by,
+            )
+            .join(ResourceShare, ResourceShare.user_id == User.id)
+            .where(ResourceShare.resource_id == item_id)
+            .order_by(func.lower(User.display_name))
+        )
+    ).all()
+    names = await _names(s, {r.granted_by for r in rows})
+    return [
+        {"id": r.id, "username": r.username, "display_name": r.display_name}
+        | _granted(r.created_at, r.granted_by, names)
+        for r in rows
+    ]
+
+
+async def _shared_groups(s: AsyncSession, item_id: str) -> list[dict[str, Any]]:
+    rows = (
+        await s.execute(
+            select(
+                UserGroup.id,
+                UserGroup.name,
+                ResourceGroupShare.created_at,
+                ResourceGroupShare.granted_by,
+            )
+            .join(ResourceGroupShare, ResourceGroupShare.group_id == UserGroup.id)
+            .where(ResourceGroupShare.resource_id == item_id)
+            .order_by(func.lower(UserGroup.name))
+        )
+    ).all()
+    names = await _names(s, {r.granted_by for r in rows})
+    return [
+        {"id": r.id, "name": r.name} | _granted(r.created_at, r.granted_by, names) for r in rows
+    ]
 
 
 async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> dict[str, Any]:
@@ -195,13 +228,19 @@ async def set_visibility(
     return await details(s, actor, kind, item_id)
 
 
-async def _grant(s: AsyncSession, kind: str, item_id: str, user_ids: list[str]) -> None:
+async def _grant(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, user_ids: list[str]
+) -> None:
     have = set(
         await s.scalars(select(ResourceShare.user_id).where(ResourceShare.resource_id == item_id))
     )
     for uid in user_ids:
         if uid not in have:
-            s.add(ResourceShare(resource_id=item_id, user_id=uid, kind=kind))
+            s.add(
+                ResourceShare(
+                    resource_id=item_id, user_id=uid, kind=kind, granted_by=actor.user_id
+                )
+            )
 
 
 async def set_users(
@@ -236,16 +275,18 @@ async def set_users(
             ResourceShare.user_id.not_in(wanted) if wanted else ResourceShare.user_id.is_not(None),
         )
     )
-    await _grant(s, kind, item_id, wanted)
+    await _grant(s, actor, kind, item_id, wanted)
     for dep in await _private_tree(s, actor, kind, item_id):
         drow = await s.get(_MODELS[dep["kind"]][0], dep["id"])
         if drow is not None and drow.owner_id == row.owner_id:
-            await _grant(s, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id])
+            await _grant(s, actor, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id])
     await s.flush()
     return await details(s, actor, kind, item_id)
 
 
-async def _grant_groups(s: AsyncSession, kind: str, item_id: str, group_ids: list[str]) -> None:
+async def _grant_groups(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, group_ids: list[str]
+) -> None:
     have = set(
         await s.scalars(
             select(ResourceGroupShare.group_id).where(ResourceGroupShare.resource_id == item_id)
@@ -253,7 +294,11 @@ async def _grant_groups(s: AsyncSession, kind: str, item_id: str, group_ids: lis
     )
     for gid in group_ids:
         if gid not in have:
-            s.add(ResourceGroupShare(resource_id=item_id, group_id=gid, kind=kind))
+            s.add(
+                ResourceGroupShare(
+                    resource_id=item_id, group_id=gid, kind=kind, granted_by=actor.user_id
+                )
+            )
 
 
 async def set_groups(
@@ -282,11 +327,11 @@ async def set_groups(
             else ResourceGroupShare.group_id.is_not(None),
         )
     )
-    await _grant_groups(s, kind, item_id, wanted)
+    await _grant_groups(s, actor, kind, item_id, wanted)
     for dep in await _private_tree(s, actor, kind, item_id):
         drow = await s.get(_MODELS[dep["kind"]][0], dep["id"])
         if drow is not None and drow.owner_id == row.owner_id:
-            await _grant_groups(s, dep["kind"], dep["id"], wanted)
+            await _grant_groups(s, actor, dep["kind"], dep["id"], wanted)
     await s.flush()
     return await details(s, actor, kind, item_id)
 

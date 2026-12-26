@@ -154,6 +154,8 @@ class ResourceShare(Base):
     #: rodzaj zasobu (agent, process, skill, knowledge, service, mcp, trigger, credential, form_template)
     kind: Mapped[str] = mapped_column(String(24), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    #: kto nadał dostęp (puste dla nadań sprzed zapisywania autora)
+    granted_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class UserGroup(Base):
@@ -195,6 +197,7 @@ class ResourceGroupShare(Base):
     )
     kind: Mapped[str] = mapped_column(String(24), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    granted_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class Audited:

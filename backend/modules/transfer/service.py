@@ -213,6 +213,31 @@ _GUARDED: dict[str, Any] = {
 COMMENTABLE = {"skill", "knowledge", "agent", "process", "service", "mcp", "credential"}
 
 
+async def _refs_in(
+    s: AsyncSession, actor: Principal | None, spec: dict[str, Any], item_id: str
+) -> list[dict[str, Any]]:
+    # odwołania bez nazw cudzych prywatnych elementów (sam identyfikator zostaje w treści)
+    known = await catalog(s, actor)
+    text = json.dumps(spec, ensure_ascii=False)
+    return [
+        {"id": ref, "kind": known[ref][0], "name": known[ref][1]}
+        for ref in sorted(set(UUID.findall(text)))
+        if ref in known and ref != item_id
+    ]
+
+
+async def references(s: AsyncSession, kind: str, item_id: str) -> list[dict[str, Any]]:
+    """Elementy, na które wskazuje zasób (dla udostępniania). Działa także dla tego, czego nie da się
+    wyeksportować: przewodnik nie ma zależności, a z wyzwalacza liczy się sama konfiguracja."""
+    if kind == "guide":
+        return []
+    if kind == "trigger":
+        spec = {"config": (await triggers.get(s, item_id)).config}
+    else:
+        spec = await _spec_of(s, kind, item_id)
+    return await _refs_in(s, None, spec, item_id)
+
+
 async def export_item(
     s: AsyncSession,
     kind: str,
@@ -238,14 +263,7 @@ async def export_item(
             "refs": [],
         }
     spec = await _spec_of(s, kind, item_id)
-    # odwołania bez nazw cudzych prywatnych elementów (sam identyfikator zostaje w treści)
-    known = await catalog(s, actor)
-    text = json.dumps(spec, ensure_ascii=False)
-    refs = [
-        {"id": ref, "kind": known[ref][0], "name": known[ref][1]}
-        for ref in sorted(set(UUID.findall(text)))
-        if ref in known and ref != item_id
-    ]
+    refs = await _refs_in(s, actor, spec, item_id)
     out = {**spec, "format": format_of(kind), "min_version": min_version([kind]), "refs": refs}
     if with_comments and kind in COMMENTABLE:
         found = await comments.export_comments(s, kind, item_id)

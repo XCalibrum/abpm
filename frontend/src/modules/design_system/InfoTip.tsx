@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Info } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "@/shared/i18n";
+import { LAYER_TOP } from "./modalLayer";
 
 const WIDTH = 256;
 const MARGIN = 8;
@@ -44,11 +46,14 @@ export function InfoTip({ text, label }: { text: string; label?: string }) {
       >
         <Info size={14} aria-hidden />
       </button>
-      {open && (
-        <span role="tooltip" id={id} style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, width: `min(${WIDTH}px, calc(100vw - ${2 * MARGIN}px))` }} className="fixed z-50 rounded-md border border-border bg-surface p-2 text-xs font-normal normal-case text-text shadow-lg">
+      {/* w body, bo okno modalne przesuwa się przez transform: „fixed” liczyłby się od okna i byłby przycięty */}
+      {open &&
+        createPortal(
+        <span role="tooltip" id={id} style={{ zIndex: LAYER_TOP, left: pos?.left ?? 0, top: pos?.top ?? 0, width: `min(${WIDTH}px, calc(100vw - ${2 * MARGIN}px))` }} className="fixed rounded-md border border-border bg-surface p-2 text-xs font-normal normal-case text-text shadow-lg">
           {text}
-        </span>
-      )}
+        </span>,
+          document.body,
+        )}
     </span>
   );
 }

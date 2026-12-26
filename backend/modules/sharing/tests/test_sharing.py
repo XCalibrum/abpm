@@ -63,6 +63,8 @@ async def test_shared_user_sees_private_resource_but_cannot_edit(client, users):
     )
     assert put.status_code == 200, put.text
     assert [u["id"] for u in put.json()["users"]] == [ids["jan"]]
+    granted = put.json()["users"][0]
+    assert granted["granted_by"] == "Ola" and granted["granted_at"]
     assert (await client.get(path, headers=jan)).status_code == 200
     listed = await client.get("/api/knowledge", headers=jan)
     assert know["id"] in {i["id"] for i in listed.json()["items"]}
@@ -234,3 +236,32 @@ async def test_access_summary_lists_reasons_with_pages(client, container, users)
     assert (
         await client.get("/api/sharing/access/nic", headers=boss, params={"user_id": ids["jan"]})
     ).status_code == 404
+
+
+async def test_share_dialog_opens_for_guides_and_unexportable_triggers(client, container, users):
+    async with container.db.sessionmaker() as s:
+        user = await identity.service.create_user(s, "szef", "Szef", ["administrator"])
+        await sessions.set_password(s, user, PASSWORD)
+        await s.commit()
+    login = await client.post(
+        "/api/auth/login", json={"username": "szef", "password": PASSWORD, "bearer": True}
+    )
+    ola = {"Authorization": f"Bearer {login.json()['token']}"}
+    client.cookies.clear()
+    guide = await client.post("/api/guides", headers=ola, json={"name": "Start"})
+    assert guide.status_code == 201, guide.text
+    trigger = await client.post(
+        "/api/trigger-services",
+        headers=ola,
+        json={"name": "Zapytania", "kind": "soap", "event_name": "zapytanie"},
+    )
+    assert trigger.status_code == 201, trigger.text
+
+    for path in (f"guide/{guide.json()['id']}", f"trigger/{trigger.json()['id']}"):
+        info = await client.get(f"/api/sharing/{path}", headers=ola)
+        assert info.status_code == 200, info.text
+        assert info.json()["dependencies"] == []
+        public = await client.put(
+            f"/api/sharing/{path}/visibility", headers=ola, json={"visibility": "public"}
+        )
+        assert public.status_code == 200, public.text

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
+import { InfoTip } from "./InfoTip";
 import { Modal } from "./Modal";
 import { Alert } from "./Page";
 import { Segmented } from "./Segmented";
@@ -29,13 +30,19 @@ export function shareKindOf(path: string): ShareKind | null {
   return table.find(([prefix]) => path.startsWith(prefix))?.[1] ?? null;
 }
 
-interface Person {
+/** Kiedy i przez kogo nadano dostęp. Dawne nadania nie mają autora. */
+interface Granted {
+  granted_at?: string;
+  granted_by?: string | null;
+}
+
+interface Person extends Granted {
   id: string;
   username: string;
   display_name: string;
 }
 
-interface GroupRef {
+interface GroupRef extends Granted {
   id: string;
   name: string;
 }
@@ -57,6 +64,14 @@ interface Details {
 }
 
 const PAGE = 8;
+
+/** Druga linia pod nazwą: „Nadano 26.12.2026, 14:05 przez Jan Kowalski”. */
+function GrantedLine({ granted }: { granted: Granted }) {
+  const t = useT();
+  if (!granted.granted_at) return null;
+  const when = new Date(granted.granted_at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" });
+  return <span className="block truncate text-xs text-muted">{granted.granted_by ? t("access.granted_by", { when, who: granted.granted_by }) : t("access.granted", { when })}</span>;
+}
 
 /** Wybór osoby: szukanie i strony, jedno kliknięcie dodaje. Osoby już z dostępem są pominięte. */
 function PersonPicker({ open, onOpenChange, taken, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; taken: Set<string>; onPick: (p: Person) => void }) {
@@ -232,7 +247,10 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
               ) : (
                 <section aria-label={t("access.people")} className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="min-w-0 flex-1 text-sm font-semibold">{t("access.people")}</h3>
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                      <h3 className="text-sm font-semibold">{t("access.people")}</h3>
+                      <InfoTip text={t("access.people_hint")} label={`${t("info.more")}: ${t("access.people")}`} />
+                    </div>
                     <Button variant="secondary" disabled={busy} onClick={() => setPicking(true)}>
                       <UserPlus size={14} aria-hidden />
                       {t("access.add_person")}
@@ -246,6 +264,7 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
                         <li key={u.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                           <span className="min-w-0 flex-1 truncate">
                             {u.display_name} <span className="text-muted">({u.username})</span>
+                            <GrantedLine granted={u} />
                           </span>
                           <Button variant="ghost" className="h-7 w-7 p-0" aria-label={t("access.remove_named", { name: u.display_name })} title={t("access.remove")} disabled={busy} onClick={() => void setUsers(info.users.filter((x) => x.id !== u.id))}>
                             <X size={14} aria-hidden />
@@ -254,13 +273,15 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
                       ))}
                     </ul>
                   )}
-                  <p className="text-xs text-muted">{t("access.people_hint")}</p>
                 </section>
               )}
               {info.visibility !== "public" && (
                 <section aria-label={t("access.groups")} className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="min-w-0 flex-1 text-sm font-semibold">{t("access.groups")}</h3>
+                    <div className="flex min-w-0 flex-1 items-center gap-1">
+                      <h3 className="text-sm font-semibold">{t("access.groups")}</h3>
+                      <InfoTip text={t("access.groups_hint")} label={`${t("info.more")}: ${t("access.groups")}`} />
+                    </div>
                     <Button variant="secondary" disabled={busy} onClick={() => setPickingGroup(true)}>
                       <UsersRound size={14} aria-hidden />
                       {t("access.add_group")}
@@ -272,7 +293,10 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
                     <ul className="divide-y divide-border rounded-md border border-border">
                       {(info.groups ?? []).map((g) => (
                         <li key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                          <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {g.name}
+                            <GrantedLine granted={g} />
+                          </span>
                           <Button variant="ghost" className="h-7 w-7 p-0" aria-label={t("access.remove_named", { name: g.name })} title={t("access.remove")} disabled={busy} onClick={() => void setGroups((info.groups ?? []).filter((x) => x.id !== g.id))}>
                             <X size={14} aria-hidden />
                           </Button>
@@ -280,7 +304,6 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
                       ))}
                     </ul>
                   )}
-                  <p className="text-xs text-muted">{t("access.groups_hint")}</p>
                 </section>
               )}
             </>

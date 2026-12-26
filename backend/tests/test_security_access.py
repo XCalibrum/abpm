@@ -1,19 +1,29 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Kontrola dostępu po audycie bezpieczeństwa: rozmowy, pamięć, uruchomienia, odwołania, eksport, pliki, ReDoS,
-limit rozmiaru żądania."""
+limit rozmiaru żądania, ślady odczytów usług."""
 
 from __future__ import annotations
 
+import json
+
+import httpx
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import select
 from starlette.exceptions import HTTPException
 
 from app.core import safe_regex
 from app.core.bodylimit import BodyLimitMiddleware
+from app.core.errors import DomainError
+from app.core.outbound import HttpFactory
 from modules.forms import FormField
 from modules.identity import principal_for, resolve_principal
 from modules.identity.models import User
 from modules.local_commands.spec import Param
+from modules.mcp_gateway import ToolRef, issue, revoke_run
+from modules.runtime import AgentRun
+from modules.services import Service
+from modules.traces import Trace
 
 
 async def _user(client, name: str, roles: list[str]) -> str:
@@ -194,3 +204,131 @@ async def test_body_limit_counts_received_bytes_without_header():
 
     assert await run([b"12345", b"12345"]) == 200
     assert await run([b"12345", b"123456"]) == 413
+
+
+# ---------------------------------------------------------------- ślady odczytów (A44)
+
+
+@pytest.fixture
+async def shared_reads(client, container, ann_and_bob):
+    """Publiczna usługa Ani z ważnym śladem odczytu z jej przebiegu. ``ask`` pyta przez bramę MCP jak agent."""
+    ann, bob = ann_and_bob
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"number": len(seen)})
+
+    container.services.http = HttpFactory(transport=httpx.MockTransport(handler))
+    agent = await _private_agent(client, container, ann)
+    creds = []
+    await _as(client, container, None)  # poświadczenia zakłada administrator
+    for name in ("pierwszy", "drugi"):
+        body = {"name": name, "kind": "bearer", "secret": {"token": "atrapa"}}
+        creds.append((await client.post("/api/credentials", json=body)).json()["id"])
+    async with container.db.sessionmaker() as s:
+        svc = Service(
+            name="Magazyn",
+            base_url="https://stock.example.com",
+            format="manual",
+            operations={"stock": {"path": "/stock", "read_only": True, "fresh_seconds": 600}},
+            credential_id=creds[0],
+            owner_id=ann,
+            visibility="public",
+        )
+        s.add(svc)
+        await s.commit()
+        ref = ToolRef(svc.id, "stock")
+
+    async def ask(owner: str, *, tools=(ref,), revoked=False) -> dict:
+        async with container.db.sessionmaker() as s:
+            run = AgentRun(
+                agent_id=agent,
+                agent_version=1,
+                prompt="x",
+                workdir="w",
+                session_id="s",
+                status="running",
+                owner_id=owner,
+            )
+            s.add(run)
+            await s.flush()
+            token = await issue(s, tools=list(tools), run_id=run.id, agent_id=agent, user_id=owner)
+            if revoked:
+                await revoke_run(s, run.id)
+            await s.commit()
+        params = {"name": "magazyn__stock", "arguments": {}}
+        r = await client.post(
+            "/api/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        return r.json()
+
+    def answer(reply: dict) -> dict:
+        return json.loads(reply["result"]["content"][0]["text"])
+
+    assert "trace" not in answer(await ask(ann))
+    assert answer(await ask(ann))["trace"] and len(seen) == 1
+    return {"ann": ann, "bob": bob, "ask": ask, "answer": answer, "seen": seen, "creds": creds} | {
+        "service": ref.service_id
+    }
+
+
+async def _change_service(container, svc_id: str, **values) -> None:
+    async with container.db.sessionmaker() as s:
+        svc = await s.get(Service, svc_id)
+        for key, value in values.items():
+            setattr(svc, key, value)
+        await s.commit()
+
+
+async def test_trace_is_not_given_to_another_owner(container, shared_reads):
+    w = shared_reads
+    own = w["answer"](await w["ask"](w["bob"]))
+    assert "trace" not in own and own["data"] == {"number": 2}
+    again = w["answer"](await w["ask"](w["ann"]))
+    assert again["trace"] and again["data"] == {"number": 1}  # ślad Bartka nie podmienił śladu Ani
+    async with container.db.sessionmaker() as s:
+        assert len(list(await s.scalars(select(Trace)))) == 2
+
+
+async def test_trace_is_not_given_with_another_credential(container, shared_reads):
+    w = shared_reads
+    await _change_service(container, w["service"], credential_id=w["creds"][1])
+    reply = w["answer"](await w["ask"](w["ann"]))
+    assert "trace" not in reply and reply["data"] == {"number": 2}
+    await _change_service(container, w["service"], credential_id=None)
+    assert "trace" not in w["answer"](await w["ask"](w["ann"]))
+
+
+async def test_trace_is_not_given_without_permission(container, shared_reads):
+    w = shared_reads
+    assert "Nieznane narzędzie" in (await w["ask"](w["ann"], tools=()))["error"]["message"]
+    assert "przepustki" in (await w["ask"](w["ann"], revoked=True))["error"]["message"]
+    async with container.db.sessionmaker() as s:
+        before = (await s.get(Service, w["service"])).operations["stock"]
+    await _change_service(
+        container, w["service"], operations={"stock": {**before, "enabled": False}}
+    )
+    assert "error" in await w["ask"](w["ann"])
+    async with container.db.sessionmaker() as s:
+        run_id = await s.scalar(select(Trace.run_id))
+    with pytest.raises(DomainError) as refused:  # także z pominięciem listy narzędzi
+        await container.services.read(
+            w["service"], "stock", {}, fresh=False, actor_type="agent", actor_id=None, run_id=run_id
+        )
+    assert refused.value.code == "service.operation_disabled" and len(w["seen"]) == 1
+
+
+async def test_trace_counter_needs_access_to_the_service(client, container, shared_reads):
+    w = shared_reads
+    path = f"/api/services/{w['service']}/traces"
+    await _as(client, container, None)
+    eve = await _user(client, "ela", ["configurator"])
+    await _as(client, container, w["bob"])  # bez uprawnienia do usług
+    assert (await client.get(path)).status_code == 403
+    await _as(client, container, eve)
+    assert (await client.get(path)).json()["items"][0]["hits"] == 1
+    await _change_service(container, w["service"], visibility="private")
+    assert (await client.get(path)).status_code == 404

@@ -1,0 +1,16 @@
+{
+  "id": "A44",
+  "name": "traces",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Traces(sessionmaker)`: implementacja portu `services.TraceStore`, wpinana w `app/wiring.py` jako `gateway.traces`",
+    "`purge_loop`, `purge_expired`: usuwanie treści po czasie ważności (węzeł prowadzący pracę w tle)",
+    "`counters`, encje `Trace`, `TraceWrite`, `TraceCounter`",
+    "API: GET /api/services/{id}/traces (`items`: `operation`, `hits`, `reads`)"
+  ],
+  "requires": ["A03", "A07", "A09", "core (db, crypto)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/traces"
+}

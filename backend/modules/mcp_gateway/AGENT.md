@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.8.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
+**wersja kontraktu:** 0.9.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
 `_error`, kody JSON-RPC, limity, maskowanie; `client.py`: `rpc`, `discover_tools`, `parse_tools`).
 Nowe: przepustki uruchomień, transport stdio, narzędzia generowane z usług.
 
@@ -20,7 +20,8 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
    do `--mcp-config` (`Authorization: Bearer`); w bazie tylko SHA-256 tokenu; wygasa (4 h) i jest
    unieważniana po uruchomieniu (`revoke_run`).
 2. `tools/list` = narzędzia z przepustki (usługi + wbudowane); `tools/call` → `ServiceGateway.call`
-   z aktorem `agent` i `run_id` (audyt), sekret dokłada XBPM — agent go nie zna.
+   z aktorem `agent` i `run_id` (audyt), sekret dokłada XBPM — agent go nie zna. Operacja z `fresh_seconds` ma dodatkowy argument `fresh`
+   i idzie przez `ServiceGateway.read`, a wynik ze śladu (A44) ma pole `trace` ze znacznikiem czasu.
 3. Błąd usługi wraca do agenta jako `isError: true` z komunikatem ludzkim (agent może poprawić argumenty).
 4. Nazwa narzędzia: `slug(usługa)__operacja` (ASCII, ≤ 64), unikalny przedrostek przy kolizji.
 5. Zewnętrzne serwery: stdio (polecenie na serwerze XBPM, env szyfrowane per klucz) albo HTTP

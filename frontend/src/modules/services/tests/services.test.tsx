@@ -425,4 +425,29 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     expect(await screen.findByRole("switch", { name: "Operacja tylko odczytu" })).toBeChecked();
     expect(screen.queryByRole("radiogroup", { name: "Czy skutek da się cofnąć" })).not.toBeInTheDocument();
   });
+
+  it("ważność odczytu: wczytana z licznikiem, zmieniona i wysłana", async () => {
+    const user = userEvent.setup();
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: true, fresh_seconds: 60 })) };
+    const calls = api({
+      "GET /services/s1": () => ({ json: service }),
+      "GET /services/s1/traces": () => ({ json: { items: [{ operation: "credit", hits: 3, reads: 9 }] } }),
+      "PUT /services/s1/operations/credit": () => ({ json: service }),
+    });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    const field = await screen.findByRole("spinbutton", { name: "Czas w sekundach" });
+    await waitFor(() => expect(field).toHaveValue(60));
+    expect(await screen.findByText("Obsłużone wcześniejszym wynikiem: 3 z 12 odczytów")).toBeInTheDocument();
+    await user.clear(field);
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ read_only: true, fresh_seconds: 0 }));
+  });
+
+  it("operacja zapisu nie ma ważności odczytu", async () => {
+    const service = { ...MOCK_SERVICE, operations: MOCK_SERVICE.operations.map((o) => ({ ...o, read_only: false })) };
+    api({ "GET /services/s1": () => ({ json: service }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
+    expect(await screen.findByRole("radiogroup", { name: "Czy skutek da się cofnąć" })).toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton", { name: "Czas w sekundach" })).not.toBeInTheDocument();
+  });
 });

@@ -76,6 +76,8 @@ export interface Operation extends OperationSummary {
   error_example: unknown;
   mock_examples?: MockExample[];
   effect_class?: EffectClass;
+  /** Ważność odczytu w sekundach (0 = wyłączone, tylko operacja odczytu). */
+  fresh_seconds?: number;
   broker?: BrokerTarget | null;
 }
 
@@ -93,6 +95,13 @@ export interface ServiceItem extends AuditInfo {
   operation_count: number;
   enabled_count: number;
   operations?: Operation[];
+}
+
+/** Odczyty operacji z czasem ważności: ile obsłużył wcześniejszy wynik (`hits`), a ile usługa (`reads`). */
+export interface TraceCounter {
+  operation: string;
+  hits: number;
+  reads: number;
 }
 
 export interface TestResult {

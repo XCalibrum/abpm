@@ -29,6 +29,7 @@ from modules import (
     mail,
     mcp_gateway,
     objects,
+    traces,
 )
 from modules import services as services_module
 from modules import sources as sources_module
@@ -114,6 +115,7 @@ def build_container(settings: Settings) -> Container:
     credentials = CredentialStore(db.sessionmaker, refresher=oauth_login.refresh)
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
     gateway.effects = effects.Journal(db.sessionmaker)  # A41: co przebiegi zrobiły na zewnątrz
+    gateway.traces = traces.Traces(db.sessionmaker)  # A44: wspólne odczyty usług
     runs = RunManager(db.sessionmaker, settings, gateway)
     runs.post_run.append(artifacts.collector(db.sessionmaker))  # A17: pliki i linki z wyniku
     # A37: własna kopia plików w bibliotece (po A17, korzysta z jego wpisów)

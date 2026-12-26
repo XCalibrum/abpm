@@ -234,3 +234,30 @@ async def test_effect_class_is_set_kept_and_described(client, container):
     schema = schema_for("service_operation")
     assert "irreversible" in schema["schema"]["properties"]["effect_class"]["enum"]
     assert "effect_class" in schema["example"]["uwaga"]
+
+
+async def test_fresh_seconds_is_set_kept_and_described(client, container):
+    h = await _headers(container, await _admin(container, client))
+    err, text = await _call(
+        client, h, "builder_create_service", name="Kursy", base_url="https://rates.example"
+    )
+    assert not err, text
+    sid = json.loads(text)["id"]
+
+    async def save(tool, **operation):
+        body = {"method": "GET", "path": "/rates", "read_only": True, **operation}
+        return await _call(client, h, tool, service_id=sid, name="rates", operation=body)
+
+    err, text = await save("builder_add_operation")
+    assert not err and json.loads(text)["fresh_seconds"] == 0, text
+    err, text = await save("builder_update_operation", fresh_seconds=60)
+    assert not err and json.loads(text)["fresh_seconds"] == 60, text
+    err, text = await save("builder_update_operation", title="Kursy")  # pominięte zostaje
+    assert not err and json.loads(text)["fresh_seconds"] == 60, text
+    err, text = await save("builder_update_operation", fresh_seconds=9999)
+    assert err and "fresh_seconds" in text
+    err, text = await save("builder_update_operation", fresh_seconds=0)
+    assert not err and json.loads(text)["fresh_seconds"] == 0, text
+    schema = schema_for("service_operation")
+    assert schema["schema"]["properties"]["fresh_seconds"]["maximum"] == 3600
+    assert "fresh_seconds" in schema["example"]["uwaga"]

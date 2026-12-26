@@ -17,7 +17,7 @@ from fastapi import APIRouter, Header, Request
 from app import run_retention
 from app.core.errors import DomainError
 from app.deps import get_container
-from modules import chat, external_api, library
+from modules import chat, external_api, library, traces
 
 router = APIRouter(prefix="/internal", tags=["internal"], include_in_schema=False)
 
@@ -58,6 +58,8 @@ async def start_background(app_state: Any) -> None:
     app_state.prune_ticker = asyncio.create_task(
         run_retention.prune_loop(c.db.sessionmaker, c.settings)
     )
+    # wyniki odczytów po czasie ważności
+    app_state.trace_ticker = asyncio.create_task(traces.purge_loop(c.db.sessionmaker))
 
 
 def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
@@ -74,6 +76,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "prune_ticker",
         "library_ticker",
         "push_ticker",
+        "trace_ticker",
     ):
         task = getattr(app_state, attr, None)
         if task is not None:

@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.15.0 — 2026-12-25
+- „Ważność odczytu” w formularzu operacji tylko odczytu, z licznikiem odczytów obsłużonych wcześniejszym wynikiem.
+
 ## 0.14.0 — 2026-12-25
 - Wybór „Czy skutek da się cofnąć” w formularzu operacji REST i publikacji do brokera.
 

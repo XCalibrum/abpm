@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
-from app.core.redaction import redact
+from app.core.redaction import is_truthy_flag, redact
 from app.version import VERSION
 from modules.mcp_gateway.catalog import ToolInfo, tools_for
 from modules.mcp_gateway.grants import Grant
@@ -135,19 +135,27 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     if tool is None:
         raise McpError(INVALID_PARAMS, f"Nieznane narzędzie: {name}.")
     args = _check_args(tool.input_schema, arguments or {})
+    who: dict[str, Any] = {
+        "actor_type": "agent",
+        "actor_id": ctx.grant.agent_id,
+        "run_id": ctx.grant.run_id,
+    }
+    ref = tool.ref
     try:
-        result = await ctx.services.call(
-            tool.ref.service_id,
-            tool.ref.operation,
-            args,
-            actor_type="agent",
-            actor_id=ctx.grant.agent_id,
-            run_id=ctx.grant.run_id,
-        )
+        if tool.fresh_arg is None:
+            result = await ctx.services.call(ref.service_id, ref.operation, args, **who)
+        else:  # operacja z czasem ważności (A44)
+            args = dict(args)
+            fresh = is_truthy_flag(args.pop(tool.fresh_arg, None))
+            result = await ctx.services.read(
+                ref.service_id, ref.operation, args, fresh=fresh, **who
+            )
     except DomainError as exc:
         # komunikat ludzki trafia do agenta, by mógł poprawić argumenty albo zgłosić problem
         return _text_result(exc.message, is_error=True)
     flag = {"mock": True, "mock_example": result.get("mock_example")} if result.get("mock") else {}
+    if "trace" in result:  # wynik ze śladu, a nie z wywołania usługi
+        flag["trace"] = result["trace"]
     if not result["ok"]:
         return _text_result(
             {"status": result["status"], **flag, "error": result["body"]}, is_error=True

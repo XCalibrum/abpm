@@ -109,9 +109,10 @@ def write_tools(
                 current = await services.get(s, svc_id)
                 identity.access.ensure_edit(actor, current, "usługa")
                 before = None if new else services.operations_of(current).get(name)
-                if before is not None and "effect_class" not in op.model_fields_set:
-                    # klasę mógł ustawić człowiek, więc pominięcie jej w nowej definicji nie kasuje ustalenia
-                    op = op.model_copy(update={"effect_class": before.effect_class})
+                if before is not None:
+                    # te pola mógł ustawić człowiek, więc pominięcie ich w nowej definicji nie kasuje ustalenia
+                    kept = {"effect_class", "fresh_seconds"} - op.model_fields_set
+                    op = op.model_copy(update={field: getattr(before, field) for field in kept})
                 fn = services.add_operation if new else services.update_operation
                 svc = await fn(s, svc_id, actor, name, op)
             except DomainError as exc:
@@ -126,6 +127,7 @@ def write_tools(
                 "service_id": svc.id,
                 "operation": name,
                 "effect_class": op.effect_class,
+                "fresh_seconds": op.fresh_seconds,
                 "operations": sorted(svc.operations),
             }
 
@@ -179,7 +181,13 @@ def write_tools(
                 "type": "string",
                 "enum": list(get_args(services.EffectClass)),
                 "description": "Czy skutek operacji zapisu da się cofnąć (domyślnie unknown).",
-            }
+            },
+            "fresh_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "Ważność odczytu w sekundach dla operacji read_only (domyślnie 0, czyli wyłączone).",
+            },
         },
     }
 
@@ -252,7 +260,7 @@ def write_tools(
             ),
             tool(
                 "builder_update_operation",
-                "Zastępuje definicję istniejącej operacji usługi. Pominięte effect_class zostaje bez zmian.",
+                "Zastępuje definicję istniejącej operacji usługi. Pominięte effect_class i fresh_seconds zostają bez zmian.",
                 {"service_id": text, "name": text, "operation": op_schema},
                 ["service_id", "name", "operation"],
                 update_operation,

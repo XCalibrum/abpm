@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.13.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
+**wersja kontraktu:** 0.14.0 · **Źródło:** adaptacja — xbpm `modules/integration_api`
 (`catalog.py`: import, CRUD, `credential_usage`, `test_connection`; `auth.py` 1:1; pomocnicy z
 `client.py`), `app/core/outbound.py` 1:1. Zmiany: brak szablonów `{{ }}` i KMD — operacja niesie
 JSON Schema wejścia, bo wywołuje ją agent przez MCP (A08) z argumentami JSON.
@@ -47,6 +47,11 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
 
 10. **Skutki.** `OperationDef.effect_class` mówi, czy zapis da się cofnąć (domyślnie `unknown`). Po wysłaniu operacji zapisu
    z przebiegu `ServiceGateway` zgłasza `EffectCall` do portu `effects` (A41). Błąd dziennika zostaje w logu.
+
+11. **Ślady odczytu** (`trace.py`, port `TraceStore`, implementacja A44). `OperationDef.fresh_seconds` (0 = wyłączone) włącza je dla
+   operacji `read_only`. Agent woła wtedy `ServiceGateway.read`, pozostali (`call`: silnik, ekran, Budowniczy) zawsze pytają usługę.
+   Każdy zapis przez `call` zgłasza początek i koniec, co zeruje ślady usługi. Zakres pytania zawiera definicję operacji, adres,
+   `updated_at` usługi i `CredentialStore.version`. Trafienie to audyt `service.trace_hit`, bez `service.call`.
 
 ## (d) Granice — czego moduł NIE robi
 - Nie publikuje narzędzi MCP (A08) i nie decyduje, który agent może wołać operację (A10).

@@ -47,6 +47,8 @@ class ToolInfo:
     read_only: bool
     ref: ToolRef
     service_name: str
+    #: argument wymuszający pytanie do źródła, gdy operacja zostawia ślady (A44)
+    fresh_arg: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -107,6 +109,19 @@ def _operation_description(op: services.OperationDef) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
+def _tool_schema(op: services.OperationDef) -> dict[str, Any]:
+    schema = op.input_schema()
+    if name := op.fresh_arg():
+        schema["properties"][name] = {
+            "type": "boolean",
+            "description": (
+                f"Bez tego argumentu możesz dostać odczyt sprzed najwyżej {op.fresh_seconds} s (wynik ma wtedy "
+                "pole trace). Wartość true pyta źródło, użyj jej przed decyzją zależną od bieżącego stanu."
+            ),
+        }
+    return schema
+
+
 async def list_tools(s: AsyncSession, *, include_disabled: bool = False) -> list[ToolInfo]:
     rows, _ = await services.search(s, limit=1000)
     prefixes = _names(rows)
@@ -121,10 +136,11 @@ async def list_tools(s: AsyncSession, *, include_disabled: bool = False) -> list
                     name=name,
                     title=op.title or op_name,
                     description=_operation_description(op),
-                    input_schema=op.input_schema(),
+                    input_schema=_tool_schema(op),
                     read_only=op.read_only,
                     ref=ToolRef(svc.id, op_name),
                     service_name=svc.name,
+                    fresh_arg=op.fresh_arg(),
                 )
             )
     return out

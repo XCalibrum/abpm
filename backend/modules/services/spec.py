@@ -19,6 +19,8 @@ READ_PREFIXES = ("get", "list", "find", "search", "read", "query", "fetch", "che
 BODY_ARG = "body"
 #: argument klucza wiadomości operacji brokera (klucz Kafki, ``message_id`` RabbitMQ)
 KEY_ARG = "key"
+#: argument narzędzia agenta z pominięciem śladu (przy kolizji z parametrem operacji z podkreśleniem na początku)
+FRESH_ARG = "fresh"
 BROKER_PROTOCOLS = ("kafka", "amqp")
 #: czy i jak da się cofnąć skutek operacji zapisu na zewnątrz (dziennik skutków A41)
 EffectClass = Literal["reversible", "restorable", "compensable", "irreversible", "unknown"]
@@ -141,7 +143,26 @@ class OperationDef(_Strict):
             "cofnąć), unknown (nieustalony). Bez znaczenia przy read_only."
         ),
     )
+    #: ślady odczytu (A44): 0 = wyłączone, każde pytanie idzie do usługi
+    fresh_seconds: int = Field(
+        default=0,
+        ge=0,
+        le=3600,
+        description=(
+            "Ważność odczytu w sekundach (tylko read_only, 0 = wyłączone). W tym czasie to samo pytanie innego "
+            "agenta tego samego właściciela dostaje wcześniejszy wynik ze znacznikiem czasu."
+        ),
+    )
     enabled: bool = True
+
+    def fresh_arg(self) -> str | None:
+        """Nazwa argumentu narzędzia, który wymusza pytanie do źródła. ``None``, gdy operacja nie zostawia śladów."""
+        if not self.read_only or not self.fresh_seconds or self.protocol in BROKER_PROTOCOLS:
+            return None
+        name = FRESH_ARG
+        while any(p.name == name for p in self.params):
+            name = f"_{name}"
+        return name
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:

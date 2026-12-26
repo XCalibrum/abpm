@@ -1,7 +1,7 @@
 {
   "id": "F03",
   "name": "services",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/integrations (CredentialsPage — uproszczony UX)",
   "provides": [
@@ -17,6 +17,7 @@
     "shell (AdvancedOnly)",
     "A06 (API /api/credentials)",
     "A07 (API /api/services)",
+    "A44 (API /api/services/{id}/traces)",
     "A08 (API /api/mcp/tools, /api/mcp/servers)",
     "A10 (API /api/agents/mcp-servers/{id}/usage)"
   ],

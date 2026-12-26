@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.14.0 — 2026-12-25
+- Pole `fresh_seconds` operacji odczytu (domyślnie 0, wyłączone), `ServiceGateway.read` i port `TraceStore`: wspólne odczyty agentów (A44). Zapis w usłudze zeruje jej ślady, zapis o niepewnym wyniku wstrzymuje je na 120 s.
+
 ## 0.13.0 — 2026-12-25
 - Pole `effect_class` operacji (odwracalny, odtwarzalny, wyrównywalny, nieodwracalny, nieustalony) i port `EffectJournal`: operacje zapisu z przebiegów trafiają do dziennika skutków (A41). `call` przyjmuje `step_run_id`.
 

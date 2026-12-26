@@ -37,6 +37,7 @@ import modules.services
 import modules.settings
 import modules.sharing
 import modules.sources
+import modules.traces
 import modules.transfer
 import modules.translations
 import modules.triggers
@@ -73,4 +74,5 @@ REGISTERED = (
     modules.comments,
     modules.translations,
     modules.effects,
+    modules.traces,
 )

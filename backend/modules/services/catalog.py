@@ -26,7 +26,7 @@ from modules import audit, files
 from modules.credentials import Credential, CredentialStore
 from modules.identity import Principal, access
 from modules.identity import library as shared
-from modules.services import brokers, client
+from modules.services import brokers, client, trace
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.effect import EffectCall, EffectJournal, maybe_sent
 from modules.services.errors import ServiceCallError
@@ -474,6 +474,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "broker": op.broker.model_dump() if op.broker else None,
                 "read_only": op.read_only,
                 "effect_class": op.effect_class,
+                "fresh_seconds": op.fresh_seconds,
                 "enabled": op.enabled,
                 "input_schema": op.input_schema(),
             }
@@ -813,6 +814,8 @@ class ServiceGateway:
         self.brokers = brokers.BrokerPublisher(policy=http.policy)
         #: dziennik skutków (A41), wpinany w ``app/wiring.py``
         self.effects: EffectJournal | None = None
+        #: ślady odczytów (A44), wpinane w ``app/wiring.py``
+        self.traces: trace.TraceStore | None = None
 
     async def credential_headers(self, cred_id: str) -> dict[str, str]:
         """Nagłówki z poświadczenia (np. dla serwera MCP przekazywanego do Claude CLI)."""
@@ -1085,6 +1088,29 @@ class ServiceGateway:
             "latency_ms": latency,
         }
 
+    async def read(
+        self,
+        svc_id: str,
+        op_name: str,
+        args: dict[str, Any],
+        *,
+        fresh: bool,
+        actor_type: str,
+        actor_id: str | None,
+        run_id: str | None,
+    ) -> dict[str, Any]:
+        """Odczyt operacji z czasem ważności dla agenta: ślad (wynik ma wtedy ``trace``) albo zwykłe ``call``."""
+        return await trace.read(
+            self,
+            svc_id,
+            op_name,
+            args,
+            fresh=fresh,
+            actor_type=actor_type,
+            actor_id=actor_id,
+            run_id=run_id,
+        )
+
     async def call(
         self,
         svc_id: str,
@@ -1113,7 +1139,7 @@ class ServiceGateway:
             base_url, cred_id, timeout = svc.base_url, svc.credential_id, svc.timeout_seconds
             cfg = settings_of(svc)
             name, mock, chosen = svc.name, cfg["mock"], cfg["mock_active"].get(op_name)
-            fmt = svc.format
+            fmt, operations = svc.format, svc.operations
         if op.protocol in BROKER_OP_PROTOCOLS:
             return await self._publish(
                 svc_id,
@@ -1136,6 +1162,7 @@ class ServiceGateway:
         sent_at: datetime | None = None
         accepted = False
         raised: BaseException | None = None
+        write_id: str | None = None
         try:
             mock_name: str | None = None
             if mock:
@@ -1170,6 +1197,7 @@ class ServiceGateway:
                     )
             else:
                 cred = await self.credentials.resolve(cred_id, run_id=run_id) if cred_id else None
+                write_id = await trace.begin_write(self.traces, svc_id, op, operations, timeout)
                 sent_at = utcnow()
                 result = await client.call(
                     base_url=base_url,
@@ -1207,6 +1235,9 @@ class ServiceGateway:
             raise
         finally:
             if sent_at is not None:
+                await trace.end_write(
+                    self.traces, svc_id, op, write_id, status=status, raised=raised
+                )
                 await self._note_effect(
                     svc_id,
                     name,

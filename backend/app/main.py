@@ -79,6 +79,7 @@ from modules.services.router import router as services_router
 from modules.settings.router import router as settings_router
 from modules.sharing.router import router as sharing_router
 from modules.sources.router import router as sources_router
+from modules.traces.router import router as traces_router
 from modules.transfer.router import router as transfer_router
 from modules.translations.router import router as translations_router
 from modules.triggers.router import bridge as bridge_router
@@ -267,6 +268,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         engine_router,
         proof_router,
         effects_router,
+        traces_router,
         forms_router,
         knowledge_router,
         sources_router,

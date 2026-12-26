@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.39.1 — 2026-12-26
+- Poprawka: w procesie zapisanym z polem `proof` każdy zapis kończył się błędem „Proces zmienił się”. Wczytanie definicji nie zmienia już zapisanych danych.
+
 ## 0.39.0 — 2026-12-26
 - Usunięte pole kroku `proof`. Definicje z 0.4.9, które je mają, wczytują się dalej (pole jest pomijane).
 

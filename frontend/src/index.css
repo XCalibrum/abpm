@@ -129,6 +129,20 @@
 .octo-shake { animation: octo-shake 200ms ease-in-out; }
 .octo-aim { transform-box: fill-box; transform-origin: center; transform: scale(1.03); }
 @keyframes octo-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+/* Ośmiornica w kształcie spinacza przy zadaniu i w edytorze procesu (ClipOctopus.tsx): dymek jak podpowiedź z Windows 95. */
+.clip-balloon { position: relative; max-width: 16rem; border: 1px solid #000; border-radius: 8px; background: #ffffe1; color: #000; padding: 0.4rem 0.7rem; text-align: left; font-family: "MS Sans Serif", Tahoma, Geneva, sans-serif; font-size: 0.8125rem; box-shadow: 3px 3px 0 rgb(0 0 0 / 0.35); }
+.clip-balloon::after { content: ""; position: absolute; right: -6px; bottom: 9px; width: 10px; height: 10px; background: #ffffe1; border-top: 1px solid #000; border-right: 1px solid #000; transform: rotate(45deg); }
+.clip-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.clip-eyes { transform-box: fill-box; transform-origin: center; }
+.clip .clip-body { animation: clip-idle 6s ease-in-out infinite; }
+.clip-busy .clip-arms { transform-box: fill-box; transform-origin: center; animation: clip-wave 0.9s ease-in-out infinite; }
+@keyframes clip-wave { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08, 0.93); } }
+.clip-busy.clip .clip-body { animation: clip-busy 1.3s ease-in-out infinite; }
+.clip-busy .clip-eyes { animation: clip-look 2.2s ease-in-out infinite; }
+@keyframes clip-idle { 0%, 78%, 100% { transform: none; } 82% { transform: rotate(-7deg); } 86% { transform: rotate(6deg); } 90% { transform: scale(1.04, 0.95); } }
+@keyframes clip-busy { 0%, 100% { transform: rotate(-6deg); } 25% { transform: scale(1.08, 0.9); } 50% { transform: rotate(6deg) translateY(-4px); } 75% { transform: scale(0.95, 1.05); } }
+@keyframes clip-look { 0%, 100% { transform: translateX(-2.5px); } 50% { transform: translateX(2.5px); } }
+@media (prefers-reduced-motion: reduce) { .clip .clip-body, .clip-busy.clip .clip-body, .clip-busy .clip-eyes, .clip-busy .clip-arms { animation: none; } }
 /* Zatoka: ośmiornica z logowania bez cienia i klikanych macek, a po przegranej obrywa i tonie (linia wody zostaje w miejscu). */
 .sea-octo .login-octo { filter: none; }
 .sea-octo .login-octo-clickable { pointer-events: none; }

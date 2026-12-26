@@ -72,6 +72,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A17 artifacts ─── wyniki kroków
  ├─ A41 effects ───── dziennik skutków w usługach zewnętrznych
  ├─ A44 traces ────── ślady odczytów: wspólny wynik operacji read_only dla agentów jednego właściciela
+ ├─ A46 immunity ──── pochodzenie danych: obce wartości, które sterują narzędziem
  ├─ A18 connectors ── Jira, Confluence, Git, pliki
  ├─ A19 templates ─── szablony startowe
  ├─ A27 sources ───── wiedza z linków: konektory, indeks sekcji, wyszukiwanie dla agentów

@@ -124,6 +124,37 @@ export interface RunEffectsPage {
   uncertain: number;
 }
 
+/** Obca wartość w argumencie sterującym narzędzia (`GET /process-runs/:id/taint`). */
+export interface ForeignFinding {
+  id: string;
+  agent_run_id: string | null;
+  process_run_id: string | null;
+  step_id: string | null;
+  step_title: string | null;
+  via: "step" | "gateway" | "cli" | "mcp";
+  service_id: string | null;
+  service_name: string;
+  tool: string;
+  title: string;
+  /** ścieżka argumentu, np. `body.to` */
+  argument: string;
+  kind: "recipient" | "account" | "url" | "command" | "path" | "target";
+  /** wartość po redakcji sekretów, długa jest ucięta */
+  value: string;
+  sources: { kind: string; name: string }[];
+  /** wartość widział i przyjął człowiek w kroku procesu */
+  confirmed: boolean;
+  created_at: string;
+}
+
+/** Grupa raportu (`GET /immunity/report`): ostatnia obserwacja i liczba podobnych. */
+export interface ForeignGroup extends ForeignFinding {
+  process_id: string | null;
+  process_name: string | null;
+  calls: number;
+  runs: number;
+}
+
 export type StepStatus = "running" | "waiting" | "done" | "rejected" | "failed";
 /** Metryki wykonania; `null` = dostawca nie podał (to nie zero). Widoczne tylko w widoku zaawansowanym. */
 export interface RunMetrics {

@@ -1,7 +1,7 @@
 {
   "id": "A34",
   "name": "quick_actions",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "DONE",
   "source": "nowy (todo/quickaction.md)",
   "provides": [
@@ -16,7 +16,7 @@
     "A15",
     "A20",
     "A22",
-    "core (db, errors, filter_expr)"
+    "core (db, errors, filter_expr, taint)"
   ],
   "api_requires": [
     "A03 (deps: require)",

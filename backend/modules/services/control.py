@@ -3,7 +3,7 @@
 
 Na razie zgadywane z nazw i ze schematu operacji (układ odpornościowy, etap 1). Wynik służy wyłącznie raportowi, niczego
 nie blokuje. Port ``ToolWatch`` dostaje wywołania narzędzi z etykietami pochodzenia, a implementuje go moduł
-``immunity`` (A42), wpięty w ``app/wiring.py``.
+``immunity`` (A46), wpięty w ``app/wiring.py``.
 """
 
 from __future__ import annotations

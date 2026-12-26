@@ -1,10 +1,11 @@
 {
   "id": "A09",
   "name": "runtime",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "status": "DONE",
   "source": "nowy (wzór limitów: xbpm ai/transport.py)",
   "provides": [
+    "`provenance` (`of_run`, `worsen`): etykieta pochodzenia danych przebiegu agenta",
     "port `AgentRuntime`, `ClaudeCliRuntime`, `RunSpec`, `RunOutcome`, `build_argv`, parser `parse`/`parse_line` → `RuntimeEvent`",
     "`RunManager` (`container.runs`): `start(agent_id, prompt, owner_id, conversation_id, workdir_key, session_id, resume)`, `cancel`, `wait`, `stream`, `events`, `recover`, haki `post_run` (`RunContext`)",
     "encje `AgentRun` (Owned), `RunEvent`, `AiUsage` (zużycie AI per wywołanie CLI), `usage_stats` (statystyki administratora)",
@@ -14,7 +15,7 @@
     "API: POST /api/runs (agent.run), GET /api/runs, GET /api/runs/{id}, GET /api/runs/{id}/stream (SSE), POST /api/runs/{id}/cancel",
     "API: GET /api/agents/{id}/dirs (tylko administrator: stały katalog agenta i katalog roboczy ostatniego przebiegu)"
   ],
-  "requires": ["A03", "A04", "A05", "A07", "A08", "A10", "core (config, redaction, errors)"],
+  "requires": ["A03", "A04", "A05", "A07", "A08", "A10", "core (config, redaction, errors, taint)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/runtime"
 }

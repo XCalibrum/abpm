@@ -1,5 +1,9 @@
 # CHANGELOG — A15 engine
 
+## 0.52.0 — 2026-12-26
+- Pochodzenie danych w przebiegu (`provenance.py`, `state.taint`): etykieta wejścia, kroków i pól, przekazywana do agentów, gałęzi, podprocesów i zapisanych rekordów. `source.origin` podaje dokładniejsze pochodzenie startu.
+- Krok „Wywołaj usługę” zgłasza argumenty z etykietami obserwatorowi A46.
+
 ## Niewydane
 - Krok „Wywołaj usługę” podaje rekord kroku do `ServiceGateway.call`, więc skutek w dzienniku (A41) ma swój krok.
 - Limit tokenów w AI ścieżki systemowej (pola formularza, parametry podprocesu): krok kończy się błędem z powodem, a nie idzie dalej na pustej wartości. Zużycie liczy się właścicielowi przebiegu. Podsumowanie i opis wyniku są wtedy pomijane.

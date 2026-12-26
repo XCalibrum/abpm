@@ -1,7 +1,7 @@
 {
   "id": "A35",
   "name": "external_api",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "status": "IN PROGRESS",
   "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
   "provides": [
@@ -27,7 +27,7 @@
     "A20",
     "A22",
     "A25",
-    "core (errors, ratelimit, db)"
+    "core (errors, ratelimit, db, taint)"
   ],
   "api_requires": [
     "A03 (deps: current_user)"

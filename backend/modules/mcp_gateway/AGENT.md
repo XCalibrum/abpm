@@ -39,6 +39,9 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
    teksty podobne do kluczy i tokenów oraz zła ikona (PNG, WebP, JPEG do 64 KB, sprawdzany nagłówek) dają 422.
    Paczki agentów (`AGENT_PACKAGES`, Agent Google) są na razie tylko do odczytu: instalacja agenta to osobna faza.
 
+8. `observe.py`: przed `tools/call` zgłasza argumenty, po nim pochodzenie wyniku (port `services.ToolWatch`, A46).
+   Błąd obserwatora zostaje w logu, wynik narzędzia się nie zmienia.
+
 ## (d) Granice — czego moduł NIE robi
 - Nie uruchamia agentów (A09) i nie decyduje o narzędziach agenta (A10).
 - Bez strumienia SSE od serwera (`GET /api/mcp` → 405); bez wywoływania narzędzi zewnętrznych

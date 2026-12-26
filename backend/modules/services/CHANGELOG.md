@@ -2,6 +2,8 @@
 
 ## 0.14.0 — 2026-12-25
 - Pole `fresh_seconds` operacji odczytu (domyślnie 0, wyłączone), `ServiceGateway.read` i port `TraceStore`: wspólne odczyty agentów (A44). Zapis w usłudze zeruje jej ślady, zapis o niepewnym wyniku wstrzymuje je na 120 s.
+- Port `ToolWatch` (`gateway.watch`, A46) i `control.py`: argumenty sterujące operacji zgadywane z nazw i schematu. Sama obserwacja.
+- Ustawienie usługi `external_data` („Dane z zewnątrz”): odpowiedzi usługi liczą się jako obce. Pominięte w zapisie zostaje bez zmian.
 
 ## 0.13.0 — 2026-12-25
 - Pole `effect_class` operacji (odwracalny, odtwarzalny, wyrównywalny, nieodwracalny, nieustalony) i port `EffectJournal`: operacje zapisu z przebiegów trafiają do dziennika skutków (A41). `call` przyjmuje `step_run_id`.

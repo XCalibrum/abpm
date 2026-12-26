@@ -48,6 +48,8 @@ export interface ServiceSettings {
   mock?: boolean;
   /** Wybrany przykład MOCK per operacja (pusty = wg reguły albo pierwszy). */
   mock_active?: Record<string, string>;
+  /** „Dane z zewnątrz”: odpowiedzi niosą treść spoza firmy (raport pochodzenia, A46). */
+  external_data?: boolean;
   environments: Record<"test" | "production", ServiceEnvironment>;
   /** tylko usługa brokera (format `kafka` albo `rabbitmq`) */
   broker?: BrokerSettings;

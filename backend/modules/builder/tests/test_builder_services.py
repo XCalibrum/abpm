@@ -261,3 +261,24 @@ async def test_fresh_seconds_is_set_kept_and_described(client, container):
     schema = schema_for("service_operation")
     assert schema["schema"]["properties"]["fresh_seconds"]["maximum"] == 3600
     assert "fresh_seconds" in schema["example"]["uwaga"]
+
+
+async def test_service_with_outside_data_is_marked_at_creation(client, container):
+    h = await _headers(container, await _admin(container, client))
+    for name, given, expected in (
+        ("Skrzynka", {"external_data": True}, True),
+        ("Sklep", {}, False),
+    ):
+        err, text = await _call(
+            client,
+            h,
+            "builder_create_service",
+            name=name,
+            base_url=f"https://{name.lower()}.example",
+            **given,
+        )
+        assert not err, text
+        made = json.loads(text)
+        assert made["external_data"] is expected
+        svc = (await client.get(f"/api/services/{made['id']}")).json()
+        assert svc["settings"]["external_data"] is expected

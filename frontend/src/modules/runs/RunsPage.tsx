@@ -2,7 +2,7 @@
 import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, Page, Pagination, SavedViewsBar, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, LinkButton, Page, Pagination, SavedViewsBar, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
@@ -184,7 +184,7 @@ export function RunsPage() {
   };
 
   return (
-    <Page title={t("nav.runs")}>
+    <Page title={t("nav.runs")} actions={<LinkButton to="/runs/foreign">{t("foreign.open")}</LinkButton>}>
       {error && <Alert>{error}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
         <Segmented

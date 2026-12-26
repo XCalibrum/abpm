@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.8.0 — 2026-12-26
+- Załączniki, dołączone rekordy i zadanie przekazują agentowi swoje pochodzenie (etykiety, A46).
+
 ## 0.7.0 — 2026-12-25
 - Rozmowa przy procesie: `Conversation.process_id` (migracja `0110`), `create_for_process`, `latest_for_process`, `process_id` w odpowiedzi API.
 

@@ -825,7 +825,7 @@ class ServiceGateway:
         self.effects: EffectJournal | None = None
         #: ślady odczytów (A44), wpinane w ``app/wiring.py``
         self.traces: trace.TraceStore | None = None
-        #: obserwator pochodzenia argumentów (A42), wpinany w ``app/wiring.py``
+        #: obserwator pochodzenia argumentów (A46), wpinany w ``app/wiring.py``
         self.watch: ToolWatch | None = None
 
     async def credential_headers(self, cred_id: str) -> dict[str, str]:

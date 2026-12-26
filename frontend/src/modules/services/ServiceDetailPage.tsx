@@ -190,6 +190,7 @@ export function ServiceDetailPage() {
               </Card>
             );
           })}
+          <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />
           <AdvancedOnly>
             <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} error={issueAt("timeout_seconds")} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
           </AdvancedOnly>

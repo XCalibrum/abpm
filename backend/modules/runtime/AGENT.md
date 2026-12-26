@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.26.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
+**wersja kontraktu:** 0.27.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
 Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
@@ -56,6 +56,11 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
    Narzędzia MCP spoza listy agenta nie trafiają do modelu (`filter_tools_regex`). Rozmowy: `<data_dir>/sessions/openhands`
    (`conversation_id` z `session_id`). Limit kroków `runtime.openhands_max_iterations`. Testy procesu roboczego:
    `cd backend && .venv-openhands/Scripts/python -m pytest openhands_worker`.
+
+10. **Pochodzenie danych** (`provenance.py`): `agent_runs.taint` to najgorsze z tego, co agent dotąd przeczytał, i tylko się
+   pogarsza. Startową etykietę podaje wołający (`start(taint=)`), dochodzi rodzic i wcześniejsza tura sesji.
+   `outside.py` ogląda w strumieniu narzędzia, które omijają bramę MCP (wbudowane CLI, zewnętrzne serwery). Widać je
+   dopiero po decyzji agenta, więc nie da się tu niczego zatrzymać.
 
 ## (d) Granice — czego moduł NIE robi
 - Rozmowy i załączniki (A11), artefakty (A17), procesy (A15).

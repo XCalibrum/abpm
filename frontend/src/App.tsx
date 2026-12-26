@@ -14,7 +14,7 @@ import { ProcessChannelsPage } from "@/modules/process_editor/ProcessChannelsPag
 import { ProcessCreatePage, ProcessesPage } from "@/modules/process_editor/ProcessesPage";
 import { ProcessInputsPage, ProcessPropertiesPage, ProcessStartPage } from "@/modules/process_editor/ProcessFormPages";
 import { LiveDetailPage } from "@/modules/live";
-import { ActivityPage, ResultPage, ResultsPage, RunPage, RunsPage, RunStartPage, TaskGroupPage, TasksPage, UsagePage } from "@/modules/runs";
+import { ActivityPage, ForeignControlPage, ResultPage, ResultsPage, RunPage, RunsPage, RunStartPage, TaskGroupPage, TasksPage, UsagePage } from "@/modules/runs";
 import { ProcessHistoryPage, ProcessPublishPage, ProcessVersionPreviewPage } from "@/modules/process_editor/VersionPages";
 import { DoctorPage } from "@/modules/process_editor/DoctorPage";
 import { StepFormPage } from "@/modules/process_editor/StepFormPage";
@@ -107,6 +107,7 @@ export function App() {
           <Route path="processes/:processId/steps/:stepId" element={<StepFormPage />} />
           <Route path="processes/:processId/steps/:stepId/form" element={<StepFormBuilderPage />} />
           <Route path="runs" element={<RunsPage />} />
+          <Route path="runs/foreign" element={<ForeignControlPage />} />
           <Route path="log" element={<ActivityPage />} />
           <Route path="usage" element={<UsagePage />} />
           <Route path="queue" element={<LogRedirect />} />

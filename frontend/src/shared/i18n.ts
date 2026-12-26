@@ -25,6 +25,7 @@ import { LIMITS_EN, LIMITS_PL } from "./i18n.limits";
 import { USAGE_EN, USAGE_PL } from "./i18n.usage";
 import { EFFECTS_EN, EFFECTS_PL } from "./i18n.effects";
 import { TRACES_EN, TRACES_PL } from "./i18n.traces";
+import { IMMUNITY_EN, IMMUNITY_PL } from "./i18n.immunity";
 import { LANGS_EN, LANGS_PL } from "./i18n.langs";
 
 const PL: Record<string, string> = {
@@ -3104,6 +3105,8 @@ Object.assign(PL, EFFECTS_PL);
 Object.assign(EN, EFFECTS_EN);
 Object.assign(PL, TRACES_PL);
 Object.assign(EN, TRACES_EN);
+Object.assign(PL, IMMUNITY_PL);
+Object.assign(EN, IMMUNITY_EN);
 Object.assign(PL, LANGS_PL);
 Object.assign(EN, LANGS_EN);
 Object.assign(PL, CHARTS_PL);

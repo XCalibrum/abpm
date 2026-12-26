@@ -1,5 +1,8 @@
 # CHANGELOG — A26 repair
 
+## 0.8.0 — 2026-12-26
+- Agent naprawy startuje z etykietą „obce”, bo polecenie cytuje błąd i dane przebiegu (A46).
+
 ## Niewydane
 - Limit tokenów agentów systemowych: Doktor odmawia od razu (429 z powodem), a zadanie naprawy podaje powód braku propozycji AI.
 

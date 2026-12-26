@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.2.3 — 2026-12-26
+- Start z wiadomością z poczty oznacza dane jako obce, start bez niej jako zaufane (etykiety pochodzenia, A46).
+
 ## 0.2.2 — 2026-12-24
 - Równoległe odświeżenie tokenu przez Salesforce nie odbiera już zgody (okno 30 s, bez wydawania tokenów).
 

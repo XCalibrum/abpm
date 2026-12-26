@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { RunBranches } from "./RunBranches";
 import { RunEffects } from "./RunEffects";
+import { RunForeign } from "./ForeignControl";
 import { resumable, RewindDialog } from "./RunRewind";
 import { RepairCaseList, useRepairCases } from "./RepairCases";
 import { RunInput } from "./RunInput";
@@ -295,6 +296,7 @@ export function RunPage() {
         </Card>
       )}
       <RunEffects key={run.id} runId={run.id} open={open} />
+      <RunForeign key={`foreign-${run.id}`} runId={run.id} open={open} />
       <RunBranches branches={run.branches ?? []} />
       {run.steps.length > 0 && <RunPlayer runId={run.id} processId={run.process_id} />}
       {repairs && repairs.length > 0 && (

@@ -157,3 +157,30 @@ async def test_public_form_shows_texts_in_the_requested_language(client, contain
         "/api/translations/fields/resolve", json={"refs": [f"{scope}:name"], "locale": "de"}
     )
     assert left.json() == {}
+
+
+async def test_public_form_data_is_foreign(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    token = _token(await _form(client, pid))
+    sent = await client.post(f"/api/public-forms/{token}", json={"values": {"osoba": "Ewa"}})
+    assert sent.status_code == 202, sent.text
+    await asyncio.sleep(0.3)
+    await container.triggers.retry_pending()
+    [run] = (await client.get("/api/process-runs")).json()["items"]
+    labels = (await client.get(f"/api/process-runs/{run['id']}/taint")).json()["labels"]
+    assert labels["_params"] == {
+        "label": "foreign",
+        "sources": [{"kind": "web_form", "name": "Zgłoszenia"}],
+    }
+
+
+async def test_form_behind_login_is_trusted(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    token = _token(await _form(client, pid, login_required=True))
+    sent = await client.post(f"/api/public-forms/{token}", json={"values": {"osoba": "Ewa"}})
+    assert sent.status_code == 202, sent.text
+    await asyncio.sleep(0.3)
+    await container.triggers.retry_pending()
+    [run] = (await client.get("/api/process-runs")).json()["items"]
+    labels = (await client.get(f"/api/process-runs/{run['id']}/taint")).json()["labels"]
+    assert labels["_params"]["label"] == "trusted"

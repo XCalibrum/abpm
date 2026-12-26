@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.25.0 — 2026-12-26
+- Pochodzenie rekordu: `object_records.taint` (migracja `0112`), `records.mark_origin` i `records.origin`. Etykieta dotyczy całego rekordu i nie znika.
+
 ## 0.24.0 — 2026-12-23
 - `locks`: blokady rekordów i dziennik cofania dla transakcji procesu. Zapis i usunięcie zablokowanego rekordu kończy się błędem `objects.record_locked`, odczyt nie czeka.
 

@@ -1904,7 +1904,7 @@ class Engine(Parallel, Rewind, Locking):
         shape: services.ToolShape,
         args: dict[str, Any],
     ) -> None:
-        """Zgłasza argumenty i ich pochodzenie obserwatorowi (A42). Jego błąd nie zmienia kroku."""
+        """Zgłasza argumenty i ich pochodzenie obserwatorowi (A46). Jego błąd nie zmienia kroku."""
         watch = self.gateway.watch if self.gateway is not None else None
         if watch is None:
             return

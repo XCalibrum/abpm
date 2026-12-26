@@ -52,6 +52,9 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
    operacji `read_only`. Agent woła wtedy `ServiceGateway.read`, pozostali (`call`: silnik, ekran, Budowniczy) zawsze pytają usługę.
    Każdy zapis przez `call` zgłasza początek i koniec, co zeruje ślady usługi. Zakres pytania zawiera definicję operacji, adres,
    `updated_at` usługi i `CredentialStore.version`. Trafienie to audyt `service.trace_hit`, bez `service.call`.
+12. **Pochodzenie danych** (`control.py`). `control_args` zgaduje, które argumenty sterują narzędziem. Port `ToolWatch`
+   (`gateway.watch`, A46) dostaje wywołania z etykietami. `settings.external_data` oznacza odpowiedzi usługi jako obce.
+   Nic tu nie blokuje wywołania.
 
 ## (d) Granice — czego moduł NIE robi
 - Nie publikuje narzędzi MCP (A08) i nie decyduje, który agent może wołać operację (A10).

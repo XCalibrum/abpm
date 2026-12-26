@@ -1,5 +1,9 @@
 # CHANGELOG — A09 runtime
 
+## 0.27.0 — 2026-12-26
+- Pochodzenie danych agenta: `agent_runs.taint` i `taint_sources` (migracja `0112`), `provenance`, `RunManager.start(taint=)`. Etykieta przechodzi na wznowioną sesję i sub-agenta.
+- `outside.py`: narzędzia wbudowane CLI i zewnętrzne serwery MCP zgłaszane obserwatorowi A46 ze strumienia zdarzeń.
+
 ## Niewydane
 - Serwer MCP wymagający podpisu (`sigv4`) trafia do konfiguracji agenta jako przekaźnik XBPM, po wydaniu przepustki.
 - Źródło zużycia AI `desktop`: rozmowa z agentem w aplikacji na pulpicie.

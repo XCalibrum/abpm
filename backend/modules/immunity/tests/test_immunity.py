@@ -15,7 +15,7 @@ from modules.engine import ProcessRun, StepRun
 from modules.identity import sessions
 from modules.immunity import TaintFinding, Watch
 from modules.processes import Process
-from modules.runtime import AgentRun
+from modules.runtime import AgentRun, RunOutcome, RuntimeEvent
 from modules.services import ToolShape
 
 PASSWORD = "Atrapa-Testowa#7x9-test"
@@ -242,3 +242,31 @@ async def test_report_shows_only_runs_the_person_may_open(client, container, wor
     container.settings.auth_enabled = False
     for path in ("/api/process-runs/brak/taint", "/api/runs/brak/taint"):
         assert (await client.get(path)).status_code == 404
+
+
+async def test_agent_that_browsed_the_web_controls_the_next_tool(client, container):
+    """Cały przebieg agenta: WebFetch w strumieniu zdarzeń brudzi przebieg, a potem polecenie jest obserwacją."""
+
+    class Browsing:
+        name = "scripted"
+
+        async def run(self, spec, on_event, cancel):
+            await on_event(RuntimeEvent("session", {"session_id": spec.session_id}))
+            for name, args in (
+                ("Bash", {"command": "ls"}),
+                ("WebFetch", {"url": "https://a.example/oferta"}),
+                ("Bash", {"command": "echo gotowe"}),
+            ):
+                await on_event(RuntimeEvent("tool_use", {"id": name, "name": name, "input": args}))
+            return RunOutcome("succeeded", 0, result={"result": "ok"})
+
+    container.runs.runtime = Browsing()
+    agent = (await client.post("/api/agents", json={"name": "Badacz"})).json()
+    run = await container.runs.start(
+        agent_id=agent["id"], prompt="Sprawdź ofertę", owner_id=agent["owner_id"]
+    )
+    await container.runs.wait(run.id)
+    [f] = await _findings(container)
+    assert (f.tool, f.value, f.via) == ("Bash", "echo gotowe", "cli")
+    async with container.db.sessionmaker() as s:
+        assert (await s.get(AgentRun, run.id)).taint == "foreign"

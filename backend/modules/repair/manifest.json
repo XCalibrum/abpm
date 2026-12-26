@@ -1,7 +1,7 @@
 {
   "id": "A26",
   "name": "repair",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "DONE",
   "source": "nowy moduł: asystent napraw, plan todo/asystent-napraw.md",
   "provides": [
@@ -10,7 +10,7 @@
     "zadania człowieka rodzaju `repair` (wznów proces z danymi) i `repair_process` (zmiana procesu)",
     "API: GET /api/repair/cases, GET /api/repair/cases/{id}"
   ],
-  "requires": ["A03", "A04", "A05", "A09", "A13", "A14", "A15", "A16", "A19", "A20", "core (db, errors)"],
+  "requires": ["A03", "A04", "A05", "A09", "A13", "A14", "A15", "A16", "A19", "A20", "core (db, errors, taint)"],
   "api_requires": ["A03 (deps: require)"],
   "tests": "pytest modules/repair"
 }

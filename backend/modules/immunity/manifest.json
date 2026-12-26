@@ -1,0 +1,15 @@
+{
+  "id": "A46",
+  "name": "immunity",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Watch(sessionmaker)`: implementacja portu `services.ToolWatch`, wpinana w `app/wiring.py` jako `gateway.watch`",
+    "`report`, `for_process_run`, `for_agent_run`, encja `TaintFinding`",
+    "API: GET /api/immunity/report (`days`, `limit`, `offset`), GET /api/process-runs/{id}/taint (z etykietami kroków `labels`), GET /api/runs/{id}/taint (z etykietą przebiegu `label`)"
+  ],
+  "requires": ["A03", "A07", "A09", "A15", "A22", "core (db, redaction, taint)"],
+  "api_requires": ["A03 (deps: current_user)"],
+  "tests": "pytest modules/immunity"
+}

@@ -45,6 +45,11 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
 11. **Wznawianie od kroku** (`rewind.py`): `from_step` unieważnia dalsze kroki, `stop_at` zatrzymuje przed krokiem
     (`paused`), `continue` idzie dalej. Utworzone wcześniej rekordy są aktualizowane, nie tworzone drugi raz.
 
+12. **Pochodzenie danych** (`provenance.py`, `state.taint`): etykieta zaufane, wewnętrzne albo obce dla wejścia, każdego
+    kroku i pól formularza. Każdy zapis wyniku idzie przez `_put_result`, który ją nadaje. Etykieta kroku tylko się
+    pogarsza. Wartość wpisana przez człowieka jest zaufana, przyjęta z podpowiedzi zachowuje pochodzenie
+    (`confirmed`). Sama obserwacja: błąd etykiety zostaje w logu.
+
 ## (d) Granice
 - Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi
   potomne (`parallel.py`), a ich agentów ogranicza `processes.max_parallel_branches`.

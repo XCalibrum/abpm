@@ -28,6 +28,9 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
   Usunięte pole znika z układów (`_pruned`). `layout_sections(obj, key)` daje sekcje `{title, columns, keys}`.
 - Sekcja układu może mieć `images` (do 5 grafik nad polami). To tylko wygląd, nie pola danych.
 
+- Pochodzenie rekordu (`object_records.taint`): `foreign`, gdy zapisano w nim wartość spoza firmy. Zapisuje je silnik
+  (`records.mark_origin`), odczytuje `records.origin`. Dotyczy całego rekordu i nie znika po poprawce.
+
 ## (d) Granice
 - Nie zna procesów ani stron. Zależy od `forms` tylko dla typów pól i `slugify`.
 

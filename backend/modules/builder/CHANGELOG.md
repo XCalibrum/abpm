@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.61.0 — 2026-12-26
+- `external_data` w `builder_create_service` i opis pochodzenia danych w schematach Budowniczego.
+
 ## 0.60.0 — 2026-12-25
 - Czat w edytorze procesu (`process_chat.py`): `GET /api/processes/{id}/assistant`, `GET /api/processes/{id}/assistant/agents`, `POST /api/processes/{id}/assistant`. Wybór tylko z agentów z pełnym zakresem Budowniczego.
 - W rozmowie przy procesie strażnik pozwala zmieniać szkic tego jednego procesu, mimo że nie powstał w rozmowie. Publikacja, usunięcie, folder i widoczność zostają człowiekowi. Osobny fragment promptu `PROCESS_PROMPT`.

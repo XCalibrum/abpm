@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.25.0 — 2026-12-26
+- Formularz za logowaniem startuje proces z danymi zaufanymi, publiczny z obcymi (etykiety pochodzenia, A46).
+
 ## Niewydane
 - Konsumenci Kafki i RabbitMQ: cykl co 15 s porównuje wersję poświadczenia bez otwierania sekretu, więc audyt `credential.use` powstaje tylko przy uruchomieniu konsumenta. Zmiana sekretu albo ustawień poświadczenia nadal go restartuje.
 - Rozmowa w formularzu: parametr `history_param` przy pierwszym pytaniu dostaje informację, że wcześniejszej rozmowy nie ma, więc może być wymagany (wcześniej pusty wymagany parametr kierował start do naprawy).

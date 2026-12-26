@@ -243,6 +243,19 @@ describe("Usługa — szczegóły", () => {
     expect(screen.getByLabelText("Adres (Testowe)")).not.toHaveAttribute("aria-invalid");
   });
 
+  it("„Dane z zewnątrz” zapisuje się razem z resztą ustawień", async () => {
+    const calls = api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "PATCH /services/s1": (body) => ({ json: { ...SERVICE, settings: (body as { settings: typeof SERVICE.settings }).settings } }),
+    });
+    renderApp(<App />, { route: "/config/services/s1" });
+    const toggle = await screen.findByRole("switch", { name: "Dane z zewnątrz" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    await userEvent.setup().click(toggle);
+    await waitFor(() => expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ settings: { ...SERVICE.settings, external_data: true } }));
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+  });
+
   it("poświadczenie środowiska wybiera się w oknie", async () => {
     const calls = api({
       "GET /services/s1": () => ({ json: SERVICE }),

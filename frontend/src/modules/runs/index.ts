@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 export { ActivityPage } from "./ActivityPage";
+export { ForeignControlPage } from "./ForeignControl";
 export { RunPage } from "./RunPage";
 export { RunsPage } from "./RunsPage";
 export { ResultPage, ResultsPage } from "./ResultsPages";

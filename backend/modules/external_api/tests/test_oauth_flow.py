@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from modules.audit.models import AuditLog
+from modules.engine import ProcessRun
 from modules.external_api import oauth
 from modules.external_api.models import ExtGrant
 from modules.external_api.tests.helpers import (
@@ -139,6 +140,9 @@ async def test_mail_parts_go_to_mapped_inputs(client, container, echo):
     await container.engine.wait(r.json()["id"])
     prompt = echo.prompts[0]
     assert "Proszę o korektę" in prompt and "Temat: Faktura" in prompt
+    async with container.db.sessionmaker() as s:
+        started = await s.get(ProcessRun, r.json()["id"])
+    assert started.state["taint"]["_params"]["sources"][0]["kind"] == "mail"
 
 
 async def test_refresh_rotates_and_reused_old_token_ends_grant(client):

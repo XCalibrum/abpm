@@ -1,7 +1,7 @@
 {
   "id": "A11",
   "name": "chat",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -23,7 +23,7 @@
     "A20",
     "A22",
     "A25",
-    "core (errors)"
+    "core (errors, taint)"
   ],
   "api_requires": [
     "A03 (deps: current_user, require)"

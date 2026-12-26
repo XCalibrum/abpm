@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.54.0 — 2026-12-26
+- Usunięty „Wynik z dowodem” (`Step.proof`, `proving.py`). Migracja `0119` usuwa kolumnę wyroku.
+
 ## 0.53.0 — 2026-12-26
 - Krok „Wywołaj usługę” czeka na skutek z poczekalni (`holds.py`, faza `effect`, port `Holds`), a wznawia go `wake_effect`. Wynik niepewny ustawia `waiting_human`, zatrzymanie jest zwykłym błędem kroku.
 - Przerwany albo nieudany przebieg zatrzymuje swoje czekające skutki w tej samej transakcji. `waiting_effect` w odpowiedzi, `Engine.check_usable` jest publiczne.

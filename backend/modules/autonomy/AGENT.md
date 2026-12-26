@@ -42,7 +42,6 @@ on odpowie, a raport liczy zgodność. Zero wpływu na procesy: niczego nie zatw
 ## (d) Granice
 - **Pojedynczego przewidywania nie wolno pokazać** w API zadań, w Budowniczym ani w raporcie. Raport liczy tylko zadania zamknięte.
 - Zgodność z człowiekiem nie jest dowodem, że decyzja była dobra. Błędów odkrytych później moduł nie zna.
-- Wyroku `proof` (A40) nie ma w cechach, bo nie jest zapisywany, a liczenie go od nowa dla setek przebiegów jest drogie.
 - Zmiana wersji agenta albo modelu nie odcina historii (odcina ją zmiana agenta w torze). To robota etapu 3.
 - Przewidywalne rodzaje są wybierane na tych samych danych, na których są mierzone, więc przy wielu rodzajach część przejdzie
   próg przypadkiem. Etap 2 musi zostawić kontrolę losową.

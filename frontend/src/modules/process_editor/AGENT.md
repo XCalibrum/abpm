@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.21.0 · **Źródło:** adaptacja — xbpm `frontend/src/modules/editor/canvas`: `layout.ts`
+**wersja kontraktu:** 0.53.0 · **Źródło:** adaptacja — xbpm `frontend/src/modules/editor/canvas`: `layout.ts`
 (rangi, tory, trasy, pętle), `PoolNode`/`BlockNode`/`WiresNode` (wygląd), `pointerDnd.ts` + `DragLayer`, `canvas.css`, `tests/flow-polyfills.ts`
 (lista zmian: poole z definicji zamiast z typu bloku; bez pod-bloków, zwijania, schowka, cofania i przeciągania
 regionów (bramka z gałęziami); cele przeciągania tylko punkty „+”; edycja kroku w podwidoku zamiast modalu).

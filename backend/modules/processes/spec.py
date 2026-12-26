@@ -246,9 +246,6 @@ class Step(_Strict):
     scope: ToolScope | None = None
     #: zadanie z zakresem: gdy agent zgłosi brak narzędzi, krok idzie dalej z pełnym zakresem agenta
     scope_fallback: bool = True
-    #: zadanie: „Wynik z dowodem”. Agent zgłasza wartości policzone, a silnik zestawia wynik ze źródłami, prosi o jedną
-    #: poprawkę i oznacza to, czego źródła nie potwierdzają. Nigdy nie zatrzymuje procesu
-    proof: bool = False
     #: oczekiwanie: ile minut proces stoi (najwyżej 30 dni)
     wait_minutes: int = Field(default=5, ge=1, le=43_200)
     #: zadanie manualne: formularz, który wypełnia człowiek (``instructions`` = polecenie dla niego)
@@ -345,6 +342,14 @@ class Step(_Strict):
     result_update: bool = False
     #: aktualizacja bez znalezionego wyniku: ``create`` tworzy nowy, ``error`` zatrzymuje krok z błędem
     result_missing: Literal["create", "error"] = "create"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_proof(cls, data: Any) -> Any:
+        """Definicje zapisane w wersji 0.4.9 mają pole usuniętej funkcji „Wynik z dowodem”."""
+        if isinstance(data, dict):
+            data.pop("proof", None)
+        return data
 
     @model_validator(mode="before")
     @classmethod

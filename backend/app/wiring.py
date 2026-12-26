@@ -223,10 +223,6 @@ def build_container(settings: Settings) -> Container:
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
     )
-    # narzędzia Budowniczego nie rozróżniają odczytu i zapisu, więc poprawka wyniku ich nie dostaje
-    runs.reading_builtins = frozenset(
-        n for n, t in builtins.items() if t.read_only and not n.startswith("builder_")
-    )
     return Container(
         settings=settings,
         db=db,

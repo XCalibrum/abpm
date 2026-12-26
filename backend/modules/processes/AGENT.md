@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.7.0 · **Źródło:** adaptacja — pliki xbpm: `backend/modules/flow_def/spec.py`,
+**wersja kontraktu:** 0.39.0 · **Źródło:** adaptacja — pliki xbpm: `backend/modules/flow_def/spec.py`,
 `flow_def/validation.py` (`_edges`, `_graph`, `_bfs`), `conditions/gateways.py` (lista zmian: bez zmiennych,
 formularzy, wyzwalaczy i pod-bloków; węzeł → krok w poolu; warunek bramki słowami zamiast języka wyrażeń —
 rozstrzyga go A15; bez szkicu/publikacji — każda zmiana to wersja, gotowość = brak uwag).

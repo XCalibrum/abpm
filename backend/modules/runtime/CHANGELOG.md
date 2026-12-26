@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.29.0 — 2026-12-26
+- Usunięte numerowanie wyników i poprawka wyniku.
+
 ## 0.28.0 — 2026-12-26
 - `RunManager.start(sourced=True)` dla kroku „Wynik z dowodem”: numerowane wyniki narzędzi (`ref` w zdarzeniu `tool_result`) i pełna treść wyniku w `run_events` do 512 KB zamiast skrótu. Maskowanie sekretów, uprawnienia i usuwanie bez zmian. Domyślnie wyłączone.
 

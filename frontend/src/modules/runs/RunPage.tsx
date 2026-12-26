@@ -15,7 +15,6 @@ import { RepairCaseList, useRepairCases } from "./RepairCases";
 import { RunInput } from "./RunInput";
 import { RunMetricsCard } from "./RunMetrics";
 import { RunPlayer } from "./RunPlayer";
-import { StepProof, resultProof } from "./StepProof";
 import { formatTime, StatusMark } from "./RunsPage";
 import { OPEN, POLL_MS, statusKey, type AgentEvent, type RunArtifact, type RunDetail } from "./runsApi";
 
@@ -293,7 +292,6 @@ export function RunPage() {
       {run.status === "succeeded" && run.result && (
         <Card title={t("run.result")} collapseKey="run.result">
           <Markdown text={run.result} />
-          <StepProof proof={resultProof(run)} />
           <Artifacts items={artifacts} />
         </Card>
       )}

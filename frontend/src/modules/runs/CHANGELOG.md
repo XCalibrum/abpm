@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.34.0 — 2026-12-26
+- Usunięte oznaczenia „Wynik z dowodem” w przebiegu.
+
 ## 0.33.0 — 2026-12-26
 - Ośmiornica w prawym dolnym rogu zadania manualnego otwiera czat z agentem, jak w edytorze procesu.
 - Praca agenta przy zadaniu jest widoczna: plakietka z ośmiornicą i klepsydrą.

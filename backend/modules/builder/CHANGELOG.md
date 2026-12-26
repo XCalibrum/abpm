@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.63.0 — 2026-12-26
+- Schemat procesu bez usuniętego pola `proof`.
+
 ## 0.62.0 — 2026-12-26
 - Narzędzie `builder_get_autonomy_report` (tylko odczyt raportu z modułu `autonomy`). Znacznika kroku obowiązkowego i przyszłych mandatów agent nie zmienia, to decyzja człowieka.
 - `hold_minutes` operacji (pominięte zostaje bez zmian) i `skip_hold` kroku w narzędziach i schematach.

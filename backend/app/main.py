@@ -70,7 +70,6 @@ from modules.objects.router import router as objects_router
 from modules.pages.router import router as pages_router
 from modules.presence.router import router as presence_router
 from modules.processes.router import router as processes_router
-from modules.proof.router import router as proof_router
 from modules.quick_actions.router import router as quick_actions_router
 from modules.repair.router import router as repair_router
 from modules.runtime.router import (
@@ -273,7 +272,6 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         attention_router,
         human_results_router,
         engine_router,
-        proof_router,
         effects_router,
         traces_router,
         immunity_router,

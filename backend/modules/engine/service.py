@@ -56,7 +56,6 @@ from modules import (
     identity,
     objects,
     processes,
-    proof,
     services,
     settings,
 )
@@ -67,8 +66,6 @@ from modules.engine.holds import Holding
 from modules.engine.locking import Locking
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.parallel import Parallel, branch_tree, lost_race, rolled_back
-from modules.engine.proving import STATE as PROOF_FIX
-from modules.engine.proving import Proving, note_of, run_ids, with_note
 from modules.engine.rewind import (
     Rewind,
     check_stop_at,
@@ -377,14 +374,10 @@ def _put_result(
     text: str,
     mark: Mark | None = None,
     fields: provenance.Fields | None = None,
-    unproven: str = "",
 ) -> None:
-    """Wynik kroku razem z pochodzeniem (bez ``mark`` i ``fields`` wynika ono z definicji kroku). ``unproven``:
-    oznaczenie wartości bez potwierdzenia w źródle, idzie obok tekstu, a nie w nim."""
+    """Wynik kroku razem z pochodzeniem (bez ``mark`` i ``fields`` wynika ono z definicji kroku)."""
     provenance.note(st, step, mark, fields)
     item = {"step": step.id, "title": step.title, "text": text}
-    if unproven:
-        item["unproven"] = unproven
     results: list[dict[str, Any]] = st["results"]
     for i, r in enumerate(results):
         if r["step"] == step.id:
@@ -566,7 +559,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
+class Engine(Parallel, Rewind, Locking, Holding, Twin):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -1748,8 +1741,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
         session_id: str | None = None,
         workdir: str | None = None,
         resume: bool = False,
-        sourced: bool = False,
-        correcting: bool = False,
     ) -> tuple[AgentRun | None, str]:
         """Uruchamia agenta i czeka na koniec; zwraca uruchomienie i komunikat błędu (pusty = sukces)."""
         async with self.sessionmaker() as s:
@@ -1770,8 +1761,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
                 session_id=session_id,
                 workdir=workdir,
                 resume=resume,
-                sourced=sourced,
-                correcting=correcting,
             )
 
     async def _agent_work(
@@ -1785,8 +1774,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
         session_id: str | None,
         workdir: str | None,
         resume: bool,
-        sourced: bool,
-        correcting: bool,
     ) -> tuple[AgentRun | None, str]:
         mark: Mark | None = None
         try:
@@ -1810,8 +1797,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
                 session_id=session_id,
                 resume=resume,
                 taint=mark,
-                sourced=sourced,
-                correcting=correcting,
             )
         except DomainError as exc:
             return None, exc.message
@@ -2732,10 +2717,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
         od razu jako asystenta, przy pozostałych człowiek wybiera agenta sam."""
         if run.world_id:  # w próbie bez agenta
             return None
-        done = [
-            "\n\n".join(x for x in (f"## {r['title']}\n{r['text']}", r.get("unproven")) if x)
-            for r in st["results"]
-        ]
+        done = [f"## {r['title']}\n{r['text']}" for r in st["results"]]
         context = "\n\n".join(x for x in [run.input or "", *done] if x)
         found: dict[str, Any] = {
             "context": context[:12_000],
@@ -3527,13 +3509,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
                     table_columns=_table_columns(spec, step.id),
                     direct=_direct_result(spec, st, step.id),
                     scoped=step.scope is not None and step.id not in st.get("full_scope", []),
-                    proof=step.proof,
                 )
             cont = st.pop("resume", None)
-            fixing = (st.get(PROOF_FIX) or {}).get(step.id) if step.proof else None
-            if fixing and cont is None:  # nowe wejście w krok ma prawo do własnej poprawki
-                st[PROOF_FIX].pop(step.id)
-                fixing = None
             if cont is not None:  # wznowienie po restarcie / ręczne „Wznów”
                 workdir = cont.get("workdir") or workdir
                 if cont.get("resume"):
@@ -3541,12 +3518,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
                     prompt = RESUME_PROMPT
                 else:
                     prompt = f"{prompt}\n\n{RESUME_PROMPT}"
-            first = await s.get(AgentRun, fixing["run"]) if fixing else None
-            if (
-                fixing and first is not None
-            ):  # restart w trakcie poprawki: wraca ta sama, a nie druga
-                session_id, workdir, resume = first.session_id, first.workdir, True
-                prompt = f"{RESUME_PROMPT}\n\n{fixing['prompt']}"
             if rec is None:
                 rec = await self._record(s, run, step)
             rec.status = "running"
@@ -3565,11 +3536,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
             session_id=session_id,
             workdir=workdir,
             resume=resume,
-            sourced=step.proof,
-            correcting=first is not None,  # poprawka przerwana restartem
         )
-        if first is not None and (error or done is None):
-            done, error = first, ""  # nieudana poprawka nie zabiera wyniku, który już był
         if error or done is None:
             return await self._fail_step(run_id, rec_id, step, error)
         if step.scope is not None:
@@ -3584,7 +3551,6 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
                     session_id=done.session_id,
                     workdir=done.workdir,
                     resume=True,
-                    sourced=step.proof,
                 )
                 if error or done is None:
                     return await self._fail_step(run_id, rec_id, step, error)
@@ -3592,19 +3558,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
             if missing is not None:
                 reason = f"Agentowi brakuje narzędzi do tego kroku: {missing or 'nie podał jakich'}"
                 return await self._fail_step(run_id, rec_id, step, reason[:2000])
-        checked: dict[str, Any] | None = None
-        if step.proof:
-            done, checked = await self._prove(
-                run_id,
-                rec_id,
-                step,
-                agent_id,
-                done,
-                owner_id=owner_id,
-                can_ask=step.ask_human and asked < protocol.MAX_QUESTIONS,
-                first_id=first.id if first is not None else None,
-            )
-        return await self._task_result(run_id, rec_id, step, done, asked, checked)
+        return await self._task_result(run_id, rec_id, step, done, asked)
 
     async def _widen(self, run_id: str, step_id: str) -> bool:
         """Zdejmuje zawężenie narzędzi kroku w tym przebiegu; False = już zdjęte albo przebieg nie pracuje."""
@@ -3628,11 +3582,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
         step: Step,
         done: AgentRun,
         asked: int,
-        checked: dict[str, Any] | None = None,
     ) -> bool:
         text = (done.result_text or "").strip()
-        if step.proof:
-            text = proof.strip_proof(text)
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             if run.status != "running":
@@ -3672,21 +3623,14 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
             if data is not None:
                 st.setdefault("data", {})[step.id] = data
             text = structured.strip_data(text)
-            tools = []
-            for agent_run_id in (checked or {}).get("runs") or [done.id]:
-                tools += await structured.collect_tools(s, agent_run_id)
+            tools = await structured.collect_tools(s, done.id)
             if tools:
-                st.setdefault("tools", {})[step.id] = tools[-structured.MAX_TOOL_CALLS :]
-            if step.proof:
-                rec.proof = checked
-                (st.get(PROOF_FIX) or {}).pop(step.id, None)
-            _put_result(st, step, text, agent_provenance.of_run(done), unproven=note_of(rec.proof))
+                st.setdefault("tools", {})[step.id] = tools
+            _put_result(st, step, text, agent_provenance.of_run(done))
             if reviewer and protocol.rejected(verdict):
                 return await self._reject(s, run, spec, step, st, rec, text, verdict or "")
             if step.approval:
-                return await self._ask_approval(
-                    s, run, step, st, rec, text, body=with_note(text, rec.proof)
-                )
+                return await self._ask_approval(s, run, step, st, rec, text)
             note = verdict or ""
             if step.scope is not None and step.id in st.get("full_scope", []):
                 note = f"{note}\nZakres narzędzi kroku nie wystarczył, agent pracował z pełnym zakresem.".strip()
@@ -3769,7 +3713,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin, Proving):
             rec2 = await self._record(s, run, step)
             body = (
                 f"Limit poprawek ({step.max_rounds}) został wyczerpany. Zaakceptuj ostatni wynik "
-                f"albo zatrzymaj proces.\n\nOstatnie uwagi:\n{notes or '—'}\n\nOstatni wynik:\n{with_note(output, rec.proof)}"
+                f"albo zatrzymaj proces.\n\nOstatnie uwagi:\n{notes or '—'}\n\nOstatni wynik:\n{output}"
             )
             return await self._ask_approval(s, run, step, st, rec2, output, final=True, body=body)
         rework = spec.outgoing(step.id, "rework")
@@ -3925,16 +3869,11 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
     records = list(
         await s.scalars(select(StepRun).where(StepRun.run_id == run.id).order_by(StepRun.seq))
     )
-    agent_metrics = await metrics.load(s, [i for r in records for i in run_ids(r)])
+    agent_metrics = await metrics.load(s, [r.agent_run_id for r in records if r.agent_run_id])
     for rec in records:
         step = spec.step(rec.step_id)
         agent = known.get(pool_agent.get(step.pool, "") or "") if step else None
-        ids = run_ids(rec)
-        found = [a for i in ids for a in await artifacts.for_run(s, i)]
-        measured = agent_metrics.get(rec.agent_run_id or "")
-        if measured and len(ids) > 1:  # wynik po poprawce: koszt obu uruchomień
-            parts = [m for i in ids if (m := agent_metrics.get(i))]
-            measured = {**measured, **metrics.total(parts)}
+        found = await artifacts.for_run(s, rec.agent_run_id) if rec.agent_run_id else []
         steps.append(
             {
                 "id": rec.id,
@@ -3945,9 +3884,8 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
                 "output": rec.output,
                 "note": rec.note,
                 "voided": rec.voided,
-                "proof": rec.proof,
                 "agent_run_id": rec.agent_run_id,
-                "metrics": measured
+                "metrics": agent_metrics.get(rec.agent_run_id or "")
                 or {
                     "duration_ms": int((rec.finished_at - rec.started_at).total_seconds() * 1000)
                     if rec.finished_at
@@ -4051,7 +3989,6 @@ async def _events(
                 "duration_ms": duration,
                 "output": _safe(rec.output),
                 "note": _safe(rec.note),
-                "proof": rec.proof,
                 "edge": edge,
                 "run_id": run.id,
                 #: nazwa gałęzi, ``None`` = sam przebieg

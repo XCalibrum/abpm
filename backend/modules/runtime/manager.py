@@ -67,10 +67,6 @@ GRANT_MARGIN_MINUTES = 10
 #: pliki przebiegu w ``run-secrets`` (konfiguracja MCP, prompt systemowy)
 SECRET_SUFFIXES = (".json", ".prompt.md")
 FINAL = "status"
-#: narzędzia CLI dostępne w poprawce wyniku
-READING_TOOLS = frozenset({"Read", "Glob", "Grep", "WebFetch", "WebSearch"})
-#: wynik narzędzia w przebiegu sprawdzanym ze źródłami: tyle, ile przepuszcza parser strumienia, razem z zapisem JSON
-SOURCE_EVENT_MAX = 512 * 1024
 #: zapisane zdarzenie przebiegu (wynik narzędzia, treść) najwyżej tyle bajtów JSON, dłuższe napisy są ucinane
 EVENT_MAX = 64 * 1024
 EVENT_TEXT_MAX = 8000
@@ -209,11 +205,11 @@ def _cut(value: Any, size: int) -> Any:
     return value
 
 
-def bounded_event(data: dict[str, Any], limit: int = EVENT_MAX) -> dict[str, Any]:
+def bounded_event(data: dict[str, Any]) -> dict[str, Any]:
     """Dane zdarzenia do zapisu w bazie bez wielomegabajtowych wyników narzędzi: najpierw ucina długie napisy,
     a gdy to nie wystarcza, zostawia tylko informację o rozmiarze."""
     size = len(json.dumps(data, default=str, ensure_ascii=False))
-    if size <= limit:
+    if size <= EVENT_MAX:
         return data
     cut: dict[str, Any] = _cut(data, EVENT_TEXT_MAX)
     if len(json.dumps(cut, default=str, ensure_ascii=False)) <= EVENT_MAX:
@@ -248,12 +244,6 @@ class RunManager:
         self._cancel: dict[str, asyncio.Event] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._extra: dict[str, list[str]] = {}
-        #: przebiegi z numerowanymi i nieprzycinanymi wynikami narzędzi (krok „Wynik z dowodem”)
-        self._sourced: set[str] = set()
-        #: poprawki wyniku: agent dostaje wyłącznie narzędzia odczytu, żeby nie powtórzyć zapisu z pierwszej tury
-        self._correcting: set[str] = set()
-        #: narzędzia wbudowane, które na pewno tylko czytają (wpinane w ``app/wiring.py``)
-        self.reading_builtins: frozenset[str] = frozenset()
         #: klucze zewnętrznych serwerów MCP przebiegu (etykiety pochodzenia: ich odpowiedzi są obce)
         self._external: dict[str, frozenset[str]] = {}
         self._seq: dict[str, int] = {}
@@ -297,12 +287,8 @@ class RunManager:
         context_ref: str | None = None,
         source: str | None = None,
         taint: Mark | None = None,
-        sourced: bool = False,
-        correcting: bool = False,
     ) -> AgentRun:
-        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy). ``sourced``: wyniki narzędzi
-        dostają numery i zostają w zdarzeniach w całości, żeby wynik dało się z nimi zestawić.
-        ``correcting``: poprawka gotowego wyniku, tylko z narzędziami odczytu."""
+        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy)."""
         world.forbid("runtime.agent", AGENT_IN_WORLD)
         if not prompt.strip():
             raise DomainError("runs.empty_prompt", "Napisz, co agent ma zrobić.", status_code=422)
@@ -373,10 +359,6 @@ class RunManager:
             self._children.setdefault(parent_run_id, set()).add(run.id)
         # np. Read dla załączników rozmowy — tylko w obrębie katalogu roboczego (--restricted)
         self._extra[run.id] = list(extra_builtin_tools or [])
-        if sourced:
-            self._sourced.add(run.id)
-        if correcting:
-            self._correcting.add(run.id)
         self._tasks[run.id] = asyncio.create_task(self._execute(run.id))
         return run
 
@@ -988,13 +970,6 @@ class RunManager:
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
         for run_tools in self.run_tool_providers:
             mcp_builtins += [n for n in await run_tools(s, run) if n not in mcp_builtins]
-        correcting = run.id in self._correcting
-        if (
-            correcting
-        ):  # o narzędziach zewnętrznych serwerów i komendach nie wiadomo, czy coś zapisują
-            tools = [t for t in tools if t.read_only]
-            mcp_builtins = [n for n in mcp_builtins if n in self.reading_builtins]
-            mcp_refs = []
         # serwery zewnętrzne przed przepustką: pobranie poświadczenia zapisuje audyt we własnej sesji, a przepustka
         # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
         external: list[tuple[str, dict[str, Any], list[str] | None]] = []
@@ -1020,15 +995,12 @@ class RunManager:
             user_id=run.owner_id,
             # przepustka żyje tyle, co przebieg (z zapasem), a nie stałe 4 godziny
             ttl=timedelta(minutes=minutes + GRANT_MARGIN_MINUTES),
-            number_from=await self._number_from(s, run) if run.id in self._sourced else None,
         )
         self._external[run.id] = frozenset(
             [key for key, _, _ in external] + [key for key, _, _ in relayed]
         )
         servers: dict[str, Any] = {}
         builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
-        if correcting:
-            builtin = [n for n in builtin if n in READING_TOOLS]
         allowed = list(builtin)
         if tools or mcp_builtins:
             servers[ABPM_SERVER] = {
@@ -1103,16 +1075,6 @@ class RunManager:
         return run_spec, model, [t.name for t in tools]
 
     @staticmethod
-    async def _number_from(s: AsyncSession, run: AgentRun) -> int:
-        """Od którego numeru liczyć wyniki narzędzi: wznowiona sesja pamięta numery z poprzednich tur."""
-        if not run.resumed:
-            return 0
-        earlier = select(AgentRun.id).where(
-            AgentRun.session_id == run.session_id, AgentRun.id != run.id
-        )
-        return await mcp_gateway.last_number(s, list(await s.scalars(earlier)))
-
-    @staticmethod
     def _live(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         """Błąd strumienia na żywo nigdy nie przerywa uruchomienia."""
         try:
@@ -1135,13 +1097,7 @@ class RunManager:
                 self._live(self.live.speak, run_id, len(str(data.get("text", ""))))
             return
         seq = self._seq[run_id] = self._seq.get(run_id, 0) + 1
-        limit = EVENT_MAX
-        if run_id in self._sourced and kind == "tool_result":
-            limit = SOURCE_EVENT_MAX
-            number, body = mcp_gateway.split_number(str(data.get("text", "")))
-            if number:  # silnik czyta treść jako JSON, więc numer idzie obok niej
-                data = {**data, "text": body, "ref": number}
-        clean = bounded_event(redact(data, text=True), limit)
+        clean = bounded_event(redact(data, text=True))
         async with self.sessionmaker() as es:
             es.add(RunEvent(run_id=run_id, seq=seq, kind=kind, data=clean))
             if kind == "tool_use" and agent_id:
@@ -1292,8 +1248,6 @@ class RunManager:
         self._cancel.pop(run_id, None)
         self._tasks.pop(run_id, None)
         self._extra.pop(run_id, None)
-        self._sourced.discard(run_id)
-        self._correcting.discard(run_id)
         self._external.pop(run_id, None)
         self._seq.pop(run_id, None)
         self._bypass.discard(run_id)

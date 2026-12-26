@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.11.0 — 2026-12-26
+- Usunięte numery wyników narzędzi.
+
 ## 0.10.0 — 2026-12-26
 - Operacja z poczekalnią zwraca agentowi `status: held` z numerem zamiast wyniku, a jej opis o tym uprzedza (A41).
 - Numery wyników narzędzi (`t1`, `t2`…) dla kroku „Wynik z dowodem” (A40): `issue(number_from=)`, `split_number`, `last_number`, kolumna `mcp_grants.result_no` (migracja `0118`). Numer jest osobnym blokiem treści. Bez `number_from` odpowiedzi są takie jak dotąd.

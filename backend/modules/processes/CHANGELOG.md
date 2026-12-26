@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.39.0 — 2026-12-26
+- Usunięte pole kroku `proof`. Definicje z 0.4.9, które je mają, wczytują się dalej (pole jest pomijane).
+
 ## 0.38.0 — 2026-12-26
 - Pole kroku `skip_hold`: wywołania z tego kroku, także agenta, pomijają poczekalnię (A41).
 - Krok `task`: pole `proof` („Wynik z dowodem”), domyślnie wyłączone.

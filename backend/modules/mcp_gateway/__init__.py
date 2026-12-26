@@ -22,9 +22,7 @@ from modules.mcp_gateway.external import update as update_server
 from modules.mcp_gateway.grants import (
     Grant,
     issue,
-    last_number,
     revoke_run,
-    split_number,
     verify,
 )
 from modules.mcp_gateway.importer import apply as import_servers
@@ -77,7 +75,6 @@ __all__ = [
     "import_spec",
     "install_package",
     "issue",
-    "last_number",
     "list_packages",
     "list_tools",
     "load_servers_file",
@@ -90,7 +87,6 @@ __all__ = [
     "search_servers",
     "server_view",
     "slug",
-    "split_number",
     "tools_for",
     "uninstall_package",
     "update_server",

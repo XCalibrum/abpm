@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
+**wersja kontraktu:** 0.54.0 · **Źródło:** adaptacja — xbpm `engine` (stan w bazie, wznowienie po zdarzeniu,
 ścieżka błędu, idempotentne zadania człowieka). Zmiany: jeden krok bieżący zamiast tokenów (rozgałęzienie równoległe
 tworzy przebiegi gałęzi), bez lease
 i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku jest agent (A09).
@@ -11,7 +11,7 @@ i kolejki arq (jeden proces API, zadanie asyncio na przebieg), wykonawcą kroku 
 Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka, zadania manualne, czekanie.
 
 ## (b) Kontrakt
-**provides:** zob. `manifest.json`. **requires:** A03, A04, A09, A10, A14, A16, A17, A20, A40, core.
+**provides:** zob. `manifest.json`. **requires:** A03, A04, A09, A10, A14, A16, A17, A20, core.
 
 ## (c) Jak działa
 1. `start` blokuje proces z uwagami (409 `engine.not_ready`), zapisuje przebieg z **migawką** definicji
@@ -61,14 +61,6 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
 
 ## Dane strukturalne kroków
 Dane strukturalne kroków (`structured.py`: blok `abpm-data`, odpowiedzi narzędzi z RunEvent), `_at_publish`, `step-samples`, `retry`. Testy: `tests/test_publish.py`, `tests/test_event_paths.py`.
-
-## Krok „Wynik z dowodem” (A40)
-`proving.py` działa tylko przy `Step.proof`. Po odpowiedzi agenta `_prove_and_fix` liczy wyrok (`proof.check_run`) i przy wartości bez
-pokrycia wysyła jedną poprawkę do tej samej sesji. `state.proof_fix[krok]` pamięta, że poprawka już była, więc restart nie daje drugiej.
-Poprawka to zwykłe uruchomienie agenta: podlega limitom tokenów, przerwaniu i liczy się do zużycia. Gorsza, ucięta albo nieudana
-zostawia pierwszy wynik. Błąd sprawdzacza też nie zatrzymuje procesu (`{"failed": true}`). Pytanie agenta nie jest sprawdzane.
-Oznaczenie idzie obok tekstu (`state.results[].unproven`, treść akceptacji, polecenia następnych agentów), nigdy w tekście wyniku.
-Testy: `tests/test_proof_step.py`.
 
 ## Przebiegi próbne (bliźniak, A43)
 `ProcessRun.world_id` oznacza przebieg próbny. `worlds.py` prowadzi go w zamkniętym świecie (`app/core/world.py`), a stanem świata

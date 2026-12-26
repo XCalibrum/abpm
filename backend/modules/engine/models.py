@@ -75,9 +75,6 @@ class StepRun(Base):
     output: Mapped[str] = mapped_column(Text, default="", nullable=False)
     #: uwagi (odrzucenia), wybrana gałąź bramki, komunikat błędu
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    #: wyrok „Wynik z dowodem”: ile wartości ma potwierdzenie w źródle, które nie mają i czy była poprawka.
-    #: Puste = krok bez sprawdzania
-    proof: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     #: unieważniony przy wznowieniu od wcześniejszego kroku (zostaje w historii)
     voided: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=world.now, nullable=False)

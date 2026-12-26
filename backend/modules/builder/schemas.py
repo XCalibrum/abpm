@@ -354,11 +354,6 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "servers: [{server_id, tools: [nazwy] albo null = cały serwer}]}. Zakres tylko odejmuje z narzędzi skilli agenta "
         "(MCP i usługi). scope_fallback (domyślnie true): gdy agent zgłosi brak narzędzia, krok idzie dalej z pełnym "
         "zakresem. O co chodzi w zadaniu i na czym się skupić wpisz w instructions.",
-        "wynik_z_dowodem": "Krok task z proof=true: XBPM zestawia liczby, daty i numery z wyniku agenta z odpowiedziami jego "
-        "narzędzi i danymi wejściowymi. Gdy czegoś w nich nie ma, prosi agenta o jedną poprawkę, a potem oznacza wartość "
-        "jako niepotwierdzoną w źródle. Procesu nie zatrzymuje i nie mówi, że dane są prawdziwe. Domyślnie false. Włącz, gdy "
-        "wynik niesie dane, na których ktoś polega (kwoty, terminy, numery), a agent bierze je z narzędzi. Nie włączaj przy "
-        "pisaniu tekstów i ocenach. Krok zużywa więcej tokenów.",
         "bramka": "Krok gate ma co najmniej 2 przejścia next. Warunki jednej bramki są jednego rodzaju. Z danych (bez AI, "
         "zawsze ten sam wynik): przejście ma when {source, op: eq|ne|gt|gte|lt|lte|contains, value}, np. "
         '{"source": "data:aml.decyzja", "op": "eq", "value": "odmowa"}. Słowny (drogę wybiera AI): przejście ma condition, '

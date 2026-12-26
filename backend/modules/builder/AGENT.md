@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · plan: todo/narzedziaabpm.md
 
-**wersja kontraktu:** 0.18.0 · **Źródło:** nowy (wzór: A12 knowledge).
+**wersja kontraktu:** 0.63.0 · **Źródło:** nowy (wzór: A12 knowledge).
 
 ## (a) Cel
 Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów i procesy — narzędziami MCP XBPM, z uprawnieniami człowieka, który uruchomił przebieg.

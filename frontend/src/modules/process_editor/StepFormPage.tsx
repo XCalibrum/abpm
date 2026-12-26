@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { AgentSummary } from "@/modules/agents/AgentSummary";
-import { Alert, Button, ConfirmDialog, FormPage, InfoTip, InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, FormPage, InputField, RichTextField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
@@ -205,7 +205,6 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
   const [instructions, setInstructions] = useState(existing.instructions);
   const [scope, setScope] = useState(existing.scope ?? null);
   const [scopeFallback, setScopeFallback] = useState(existing.scope_fallback ?? true);
-  const [proof, setProof] = useState(!!existing.proof);
   const [maxRounds, setMaxRounds] = useState(String(existing.max_rounds));
   const [minutes, setMinutes] = useState(String(existing.wait_minutes ?? 5));
   const [sub, setSub] = useState<SubprocessDraft>(() => ({ processId: existing.process_id ?? "", minutes: existing.timeout_minutes ? String(existing.timeout_minutes) : "", prompt: existing.param_prompt ?? "", map: existing.param_map ?? {} }));
@@ -235,7 +234,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "script" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
-      ...(kind === "task" ? { scope, scope_fallback: scopeFallback, skip_hold: skipHold, proof } : {}),
+      ...(kind === "task" ? { scope, scope_fallback: scopeFallback, skip_hold: skipHold } : {}),
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
       ...(kind === "fork" ? { branch_names: forkDraft.names.map((n) => n.trim()), transaction: forkDraft.transaction, lock_timeout_seconds: Math.min(86400, Math.max(1, Math.floor(Number(forkDraft.timeout) || 300))) } : {}),
       ...(kind === "join" ? { join_mode: joinMode } : {}),
@@ -292,12 +291,6 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       <StepKindHeader kind={kind} title={title} setTitle={setTitle} />
       {kind === "task" && <RichTextField label={t("process.instructions.task")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.task_placeholder")} minRows={3} />}
       {kind === "task" && agentId && <ToolScopeField agentId={agentId} scope={scope} setScope={setScope} fallback={scopeFallback} setFallback={setScopeFallback} />}
-      {kind === "task" && (
-        <div className="flex items-center gap-1">
-          <Switch checked={proof} onChange={setProof} label={t("proof.option")} />
-          <InfoTip text={t("proof.option.info")} label={t("proof.option")} />
-        </div>
-      )}
       {kind === "subprocess" && <TextArea label={t("process.instructions.sub")} value={instructions} onChange={setInstructions} rows={2} />}
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}
       {(kind === "object_save" || kind === "object_read") && <ObjectStepFields spec={spec} step={existing} draft={objectDraft} setDraft={setObjectDraft} />}

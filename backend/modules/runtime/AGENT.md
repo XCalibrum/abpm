@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.28.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
+**wersja kontraktu:** 0.29.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
 Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
@@ -75,7 +75,6 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
 - Lekka pętla `/chat/completions` (`openai_compat.py`) służy już tylko `complete()` (krótkie zapytania bez narzędzi).
 - Przerwane przez restart serwera uruchomienia nie są wznawiane (oznaczane jako `failed`).
 
-- Wynik narzędzia dłuższy niż 100 000 znaków jest ucięty już w strumieniu, także przy `start(sourced=True)`. Sprawdzacz A40 widzi ucięcie i odpowiada wtedy „nie wiadomo”.
 
 ## (e) Kryteria akceptacji i testy
 - [x] parser na nagranych strumieniach (narzędzie MCP, kontynuacja, niedozwolone narzędzie)

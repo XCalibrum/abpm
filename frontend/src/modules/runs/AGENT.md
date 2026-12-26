@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.2.0 · **Źródło:** nowy (wzór: xbpm `instances`, `tasks`).
+**wersja kontraktu:** 0.34.0 · **Źródło:** nowy (wzór: xbpm `instances`, `tasks`).
 
 ## (a) Cel
 Pokazać wynik procesu bez trybu zaawansowanego: co zrobił każdy agent, podsumowanie i linki; na co proces czeka

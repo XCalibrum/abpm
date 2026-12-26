@@ -19,7 +19,6 @@ from app.core.errors import Conflict
 from modules import audit, human
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.engine.parallel import failed_in
-from modules.engine.proving import STATE, note_of
 from modules.identity import Principal
 from modules.processes import ProcessSpec, analyze_forks
 
@@ -34,7 +33,6 @@ _STEP_STATE = (
     "error_rounds",
     "loops",
     "notes",
-    STATE,
 )
 #: najwięcej zapamiętanych rekordów jednego kroku
 MAX_SAVED = 2000
@@ -179,10 +177,7 @@ class Rewind:
         for rec in kept:
             if rec.step_id in dropped and rec.status == "done" and rec.output:
                 st["results"] = [r for r in st["results"] if r["step"] != rec.step_id]
-                item = {"step": rec.step_id, "title": rec.title, "text": rec.output}
-                if mark := note_of(rec.proof):
-                    item["unproven"] = mark
-                st["results"].append(item)
+                st["results"].append({"step": rec.step_id, "title": rec.title, "text": rec.output})
 
     async def _void_branches(
         self, s: AsyncSession, run: ProcessRun, st: dict[str, Any], fork_id: str

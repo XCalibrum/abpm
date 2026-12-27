@@ -495,20 +495,21 @@ async def test_deleted_run_never_sends(client, container, world, shop):
 
 async def test_arguments_are_sealed_shown_redacted_and_removed(client, container, world, shop):
     secret = "Tajne-Haslo-" + "x" * 20
-    args = {"body": {"password": secret, "sku": "A1"}}
+    sku = "SKU-A1"  # z myślnikiem: losowy szyfrogram (base64) nie może go zawierać przypadkiem
+    args = {"body": {"password": secret, "sku": sku}}
     for ending in ("stop", "send"):
         effect_id = await _hold(container, world, args)
         async with container.db.sessionmaker() as s:
             e = await s.get(Effect, effect_id)
             assert e.payload is not None and secret not in json.dumps(e.payload)
-            assert "A1" not in json.dumps(e.payload) and secret not in e.args
+            assert sku not in json.dumps(e.payload) and secret not in e.args
         listed = await client.get(f"/api/process-runs/{world['run']}/effects")
-        assert secret not in listed.text and "A1" in listed.text
+        assert secret not in listed.text and sku in listed.text
         if ending == "stop":
             await client.post(f"/api/effects/{effect_id}/stop")
         else:
             await _release(container)
-            assert shop.bodies == [{"password": secret, "sku": "A1"}]
+            assert shop.bodies == [{"password": secret, "sku": sku}]
         async with container.db.sessionmaker() as s:
             e = await s.get(Effect, effect_id)
             assert e.payload is None and e.result is None

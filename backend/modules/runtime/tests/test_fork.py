@@ -27,6 +27,8 @@ class Forking:
         self.container = container
         self.specs: list[tuple[str, RunSpec]] = []
         self.active = self.peak = 0
+        #: tyle kopii czeka na siebie, więc równoległość nie zależy od szybkości maszyny i bazy
+        self.together = 1
 
     async def _fork(self, run_id: str, tasks: list[str]) -> str:
         tool = delegation.builtins(self.container.runs)[delegation.FORK]
@@ -53,6 +55,8 @@ class Forking:
                 if part.startswith("CZEKAJ"):
                     await cancel.wait()
                     return RunOutcome(status="cancelled", exit_code=-1)
+                while self.peak < self.together:
+                    await asyncio.sleep(0.01)
                 await asyncio.sleep(0.05)
                 if part.startswith("PADA"):
                     return RunOutcome(status="failed", exit_code=1, result={"result": "Awaria"})
@@ -88,6 +92,7 @@ def test_argv_forks_parent_session(tmp_path: Path):
 
 async def test_copies_run_together_and_return_results_in_order(client, container):
     rt = await _setup(client, container)
+    rt.together = 3
     agent = await _agent(client, "Analityk")
     run = await asyncio.wait_for(_run(client, rt, agent, "FORK a;PLIK b;c"), timeout=30)
     assert run["status"] == "succeeded", run
@@ -115,6 +120,7 @@ async def test_copies_run_together_and_return_results_in_order(client, container
 
 async def test_more_parts_than_free_slots_start_in_waves(client, container):
     rt = await _setup(client, container, parallel=2)
+    rt.together = 2
     agent = await _agent(client, "Analityk")
     run = await asyncio.wait_for(_run(client, rt, agent, "FORK a;b;c;d;e"), timeout=30)
     assert rt.peak == 2

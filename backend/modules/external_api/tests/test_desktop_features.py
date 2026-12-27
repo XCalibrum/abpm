@@ -138,6 +138,7 @@ async def test_decide_approve_reject_and_answer(client, container):
     assert r.status_code == 409 and r.json()["error"]["code"] == "ext.task_not_inline"
     async with container.db.sessionmaker() as s:
         row = await s.get(human.HumanTask, no)
+        assert row.response.pop("by")  # kto rozstrzygnął
         assert row.response == {"decision": "reject", "text": "Zła kwota"}
         actions = set(await s.scalars(select(AuditLog.action)))
     assert "ext.task_decide" in actions

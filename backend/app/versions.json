@@ -269,6 +269,12 @@
       "date": "2026-12-27",
       "pl": "Nowa oś czasu przebiegu zamiast przycisków odtwarzania, także dla wielu gałęzi. Podczat z pracą zleconego agenta. Długie dane i wyniki nie są już po cichu ucinane. Szybsze szukanie, listy ze stronami i wybór z szukaniem.",
       "en": "A new run timeline replaces the playback buttons, also for parallel branches. A sub-chat shows the work of a delegated agent. Long data and results are no longer silently cut. Faster search, paged lists and searchable pickers."
+    },
+    {
+      "commits": 530,
+      "date": "2026-12-27",
+      "pl": "Punkty kontrolne: linia na procesie, w której agent sprawdza przebieg, a poprawki zatwierdza człowiek. Bariera na obce dane (domyślnie wyłączona): treści z maili i formularzy nie sterują narzędziami bez zgody.",
+      "en": "Checkpoints: a line on the process where an agent verifies the run and a person approves corrections. A barrier for outside data (off by default): content from emails and forms cannot steer tools without approval."
     }
   ]
 }

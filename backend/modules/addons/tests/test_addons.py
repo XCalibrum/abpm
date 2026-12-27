@@ -47,6 +47,12 @@ def data_dir(settings, tmp_path: Path):
     return tmp_path
 
 
+async def test_update_from_file_refuses_another_addon(data_dir, client):
+    response = await client.post("/api/addons/upload?expected=inny", content=package())
+    assert response.status_code == 422, response.text
+    assert (await client.get("/api/addons")).json()["installed"] == []
+
+
 async def test_install_load_update_and_remove(data_dir, client):
     installed = await client.post("/api/addons/upload", content=package("1"))
     assert installed.status_code == 200, installed.text

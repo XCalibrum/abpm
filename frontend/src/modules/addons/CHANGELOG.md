@@ -7,7 +7,7 @@
 - Loader, dopóki interfejs dodatku się wczytuje.
 
 ## 0.1.1
-- Przycisk „Zainstaluj z pliku ZIP” stoi w sekcji dodatku, a nie luzem pod listą.
+- „Aktualizuj z pliku” w każdym zainstalowanym dodatku, obok „Aktualizuj”. Osobny przycisk instalacji z pliku jest tylko, gdy jest co zainstalować.
 
 ## 0.1.0
 - Zakładka Dodatki w Ustawieniach, strony dodatków i ich pozycje w menu.

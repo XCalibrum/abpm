@@ -91,17 +91,18 @@ async def _audit(
 @router.post("/upload")
 async def upload(
     request: Request,
+    expected: str | None = None,
     addons: Addons = Depends(get_addons),
     p: Principal = Depends(admin),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Treść żądania to plik ZIP dodatku (instalacja bez Internetu)."""
+    """Treść żądania to plik ZIP dodatku (instalacja bez Internetu). ``expected``: aktualizacja tego dodatku."""
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
         if len(data) > MAX_ZIP_BYTES:
             raise DomainError("addons.invalid", "Paczka jest za duża.", status_code=413)
-    manifest = await addons.install_zip(bytes(data))
+    manifest = await addons.install_zip(bytes(data), expected)
     await _audit(s, p, "addon.install", manifest["id"], str(manifest.get("version", "")))
     return _public(manifest)
 

@@ -26,7 +26,7 @@ describe("dodatki", () => {
     expect(links[links.indexOf("/config/mcp") + 1]).toBe("/addons/udm");
   });
 
-  it("gdy nie ma czego proponować, instalacja z pliku stoi w sekcji dodatku", async () => {
+  it("gdy nie ma czego proponować, aktualizacja z pliku stoi w sekcji dodatku", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /addons": () => ({ json: { installed: [UDM], available: [] } }),
@@ -34,7 +34,8 @@ describe("dodatki", () => {
     });
     renderApp(<App />, { route: "/settings?tab=addons" });
     const card = await screen.findByRole("region", { name: "UDM" });
-    expect(within(card).getByRole("button", { name: "Zainstaluj z pliku ZIP" })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Aktualizuj z pliku" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zainstaluj z pliku ZIP" })).toBeNull();
   });
 
   it("w Ustawieniach proponuje instalację dostępnego dodatku", async () => {

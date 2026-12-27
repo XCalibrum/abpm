@@ -27,6 +27,8 @@ export function AddonsTab() {
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Addon | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  /** dodatek aktualizowany z pliku, "" = instalacja nowego */
+  const target = useRef("");
   const text = (v: Texts) => v[locale] ?? v.en ?? v.pl ?? "";
 
   useEffect(() => {
@@ -46,9 +48,14 @@ export function AddonsTab() {
     }
   };
 
-  // instalacja z pliku stoi obok „Zainstaluj…”, a gdy nie ma czego proponować, w ostatniej sekcji dodatku
+  const pick = (addonId: string) => {
+    target.current = addonId;
+    file.current?.click();
+  };
+
+  // instalacja nowego z pliku stoi obok „Zainstaluj…”, a gdy nic nie jest zainstalowane ani proponowane, sama
   const upload = admin && (
-    <Button busy={busy === "upload"} onClick={() => file.current?.click()}>
+    <Button busy={busy === "upload"} onClick={() => pick("")}>
       <Upload size={14} aria-hidden />
       {t("addons.upload")}
     </Button>
@@ -57,7 +64,7 @@ export function AddonsTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      {installed.map((a, index) => (
+      {installed.map((a) => (
         <div key={a.id}>
           <Card
             title={a.name}
@@ -70,6 +77,10 @@ export function AddonsTab() {
                     <RefreshCw size={14} aria-hidden />
                     {t("addons.update")}
                   </Button>
+                  <Button variant="ghost" busy={busy === `file-${a.id}`} onClick={() => pick(a.id)}>
+                    <Upload size={14} aria-hidden />
+                    {t("addons.update_file")}
+                  </Button>
                   <Button variant="ghost" aria-label={t("addons.remove_named", { name: a.name })} onClick={() => setRemoving(a)}>
                     <Trash2 size={14} aria-hidden />
                   </Button>
@@ -80,7 +91,6 @@ export function AddonsTab() {
             <p className="text-sm">{text(a.description)}</p>
             <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
             <AddonSlot addon={a} part="Settings" />
-            {!available.length && index === installed.length - 1 && upload && <div className="flex justify-end border-t border-border pt-3">{upload}</div>}
           </Card>
         </div>
       ))}
@@ -121,7 +131,8 @@ export function AddonsTab() {
           onChange={(e) => {
             const picked = e.target.files?.[0];
             e.target.value = "";
-            if (picked) void run("upload", () => send("/upload", "POST", picked));
+            const id = target.current;
+            if (picked) void run(id ? `file-${id}` : "upload", () => send(id ? `/upload?expected=${id}` : "/upload", "POST", picked));
           }}
         />
       )}

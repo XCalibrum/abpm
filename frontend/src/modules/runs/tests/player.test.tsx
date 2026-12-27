@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RunPlayer, formatDuration, summarize, type TimelineEvent } from "../RunPlayer";
-import { buildAxis, buildLanes, windowSize } from "../timelineAxis";
+import { buildAxis, buildLanes, SYSTEM_LANE, windowSize } from "../timelineAxis";
 import { mergeTimeline } from "../timelineMerge";
 import { mockApi } from "@/test/utils";
 
@@ -191,6 +191,13 @@ describe("pomocniki osi czasu", () => {
       { branch: "A", start: 7, end: 8 },
     ]);
     expect(lanes.map((l) => [l.name, l.rows, l.items.map((x) => x.row)])).toEqual([["", 1, [0]], ["A", 2, [0, 1, 0]]]);
+    const pooled = buildLanes([
+      { branch: "", start: 0, end: 1 },
+      { branch: "", start: 1, end: 9, system: true },
+      { branch: "A", start: 2, end: 3 },
+      { branch: "A", start: 9, end: 10, system: true },
+    ]);
+    expect(pooled.map((l) => [l.name, l.items.map((x) => x.index)])).toEqual([["", [0]], [SYSTEM_LANE, [1, 3]], ["A", [2]]]);
     const spans = Array.from({ length: 200 }, (_, i) => ({ start: i * 1000, end: i * 1000 + 900 }));
     const axis = buildAxis(spans, 0, 199_900);
     expect(windowSize(axis, spans, 800, 40)).toBeLessThan(axis.total);

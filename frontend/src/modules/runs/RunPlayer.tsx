@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
 import type { LineState } from "@/modules/process_editor/checkpoints";
-import type { PoolOut, ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
+import { SYSTEM_POOL, type PoolOut, type ProcessDetail, type ProcessSpec } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -198,6 +198,7 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     const latest = Math.max(...stamps, 0);
     // trwający krok sięga „teraz” (zegar przeglądarki może się spóźniać), przerwany do końca przebiegu
     const edge = open ? Math.max(now, latest) : Math.max(Date.parse(data?.finished_at ?? "") || 0, latest);
+    const system = new Set((data?.spec?.steps ?? []).filter((s) => s.pool === SYSTEM_POOL).map((s) => s.id));
     const list: Bar[] = events.map((e) => ({
       key: eventKey(e),
       title: e.title,
@@ -207,6 +208,7 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
       round: e.round,
       start: Date.parse(e.started_at),
       end: e.finished_at ? Date.parse(e.finished_at) : edge,
+      system: system.has(e.step_id),
       human: e.kind === "manual" || e.status === "waiting" && e.kind !== "fork" || approvals.has(e.step_id),
     }));
     return { bars: list, start: Math.min(...list.map((b) => b.start)), end: edge };

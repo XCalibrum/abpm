@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.39.2 — 2026-12-27
+- Kroki puli systemowej mają na osi czasu osobny tor „System”.
+
 ## 0.39.1 — 2026-12-27
 - Kroki na osi czasu mają kolory i ikony takie jak na schemacie.
 - Ramka wybranego kroku przy krawędzi toru nie jest ucięta.

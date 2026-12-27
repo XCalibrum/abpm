@@ -56,21 +56,25 @@ export function buildAxis(spans: Span[], start: number, end: number): Axis {
   return { total, breaks, toUnit: (t) => map(t, marks, units), toTime: (u) => map(u, units, marks) };
 }
 
+/** Tor puli systemowej (Rozdziel, Połącz, Koniec…), osobny od agentów i gałęzi. */
+export const SYSTEM_LANE = "@system";
+
 export interface Lane {
-  /** nazwa gałęzi, `""` = sam przebieg */
+  /** nazwa gałęzi, `""` = sam przebieg, `SYSTEM_LANE` = pula systemowa */
   name: string;
   /** ile wierszy potrzeba, gdy kroki jednego toru nachodzą na siebie */
   rows: number;
   items: { index: number; row: number }[];
 }
 
-/** Tor na przebieg i na każdą gałąź (po nazwie, więc pętla z bramką nie mnoży torów). Kroki w kolejności startu. */
-export function buildLanes(events: (Span & { branch: string })[]): Lane[] {
+/** Tor na przebieg, na pulę systemową i na każdą gałąź (po nazwie, więc pętla z bramką nie mnoży torów). Kroki w kolejności startu. */
+export function buildLanes(events: (Span & { branch: string; system?: boolean })[]): Lane[] {
   const lanes = new Map<string, Lane & { ends: number[] }>();
-  if (events.some((e) => !e.branch)) lanes.set("", { name: "", rows: 1, items: [], ends: [] });
+  if (events.some((e) => !e.branch && !e.system)) lanes.set("", { name: "", rows: 1, items: [], ends: [] });
   events.forEach((e, index) => {
-    let lane = lanes.get(e.branch);
-    if (!lane) lanes.set(e.branch, (lane = { name: e.branch, rows: 1, items: [], ends: [] }));
+    const name = e.system ? SYSTEM_LANE : e.branch;
+    let lane = lanes.get(name);
+    if (!lane) lanes.set(name, (lane = { name, rows: 1, items: [], ends: [] }));
     let row = lane.ends.findIndex((end) => end <= e.start);
     if (row < 0) row = lane.ends.length;
     lane.ends[row] = e.end;

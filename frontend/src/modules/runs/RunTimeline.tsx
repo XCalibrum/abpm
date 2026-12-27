@@ -8,7 +8,7 @@ import { useT } from "@/shared/i18n";
 import { useTheme } from "@/shared/theme";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { formatDuration } from "./duration";
-import { buildAxis, buildLanes, windowSize } from "./timelineAxis";
+import { buildAxis, buildLanes, SYSTEM_LANE, windowSize } from "./timelineAxis";
 
 export interface Bar {
   key: string;
@@ -21,6 +21,8 @@ export interface Bar {
   end: number;
   /** czas pracy na człowieka (zadanie, akceptacja, odpowiedź) */
   human: boolean;
+  /** krok z puli systemowej */
+  system: boolean;
 }
 
 /** Stany, które są ważniejsze niż kolor rodzaju kroku (żółty jak przewód „gdy odrzucone”). */
@@ -168,8 +170,8 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
     else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
   }, [selectedKey]);
 
-  const named = lanes.filter((l) => l.name);
-  const laneColor = (name: string) => (name ? palette[(branches[name] ?? named.findIndex((l) => l.name === name)) % palette.length]! : "rgb(var(--muted))");
+  const named = lanes.filter((l) => l.name && l.name !== SYSTEM_LANE);
+  const laneColor = (name: string) => (name && name !== SYSTEM_LANE ? palette[(branches[name] ?? named.findIndex((l) => l.name === name)) % palette.length]! : "rgb(var(--muted))");
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === " ") {
@@ -245,7 +247,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
             </div>
             <div role="group" aria-label={t("run.player.lanes")} className="relative">
               {shown.map((lane) => {
-                const name = lane.name || t("run.player.main_lane");
+                const name = lane.name === SYSTEM_LANE ? t("process.pool.system") : lane.name || t("run.player.main_lane");
                 return (
                   <div key={lane.name} data-lane={lane.name} className="flex flex-col border-t border-border/60 sm:flex-row">
                     <div title={name} className="flex min-w-0 items-center gap-1.5 pt-1 text-xs font-medium sm:w-32 sm:shrink-0 sm:self-center sm:pr-2 sm:pt-0 sm:text-sm">
@@ -272,10 +274,10 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                               data-bar={index}
                               data-selected={index === selected ? "" : undefined}
                               title={`${b.title} · ${took}`}
-                              style={{ left: `${left}%`, width: `${wide}%`, minWidth: 6, top: row * ROW + 4, height: ROW - 8, backgroundColor: fork ? undefined : fillOf(b) }}
+                              style={{ left: `${left}%`, width: `${wide}%`, minWidth: 6, top: row * ROW + 4, height: ROW - 8, backgroundColor: fork ? undefined : fillOf(b), borderColor: fork ? fillOf(b) : undefined }}
                               className={cn(
                                 "absolute overflow-hidden rounded-md transition-opacity motion-reduce:transition-none",
-                                fork ? "border-2 border-muted/30 text-muted" : b.status === "rejected" ? "text-[#2b1d00]" : "text-surface",
+                                fork ? "border-2 text-text" : b.status === "rejected" ? "text-[#2b1d00]" : "text-surface",
                                 // cienka przerwa między sąsiednimi krokami
                                 !fork && "border-r-2 border-surface",
                                 b.start > time && "opacity-40",

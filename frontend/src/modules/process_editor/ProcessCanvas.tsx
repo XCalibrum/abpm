@@ -421,6 +421,24 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   };
   // widok rusza się tylko, gdy zmienił się zestaw kroków, nie po każdym odświeżeniu definicji
   const changedKey = changed ? [...changed].sort().join() : "";
+  // podgląd przebiegu: gdy trwające albo wybrany krok uciekły poza ekran, widok do nich podjeżdża
+  const watched = trail ? [...new Set([trail.current, ...(trail.active ?? [])])].filter(Boolean).sort().join() : "";
+  useEffect(() => {
+    if (!follow || !watched) return;
+    const id = setTimeout(() => {
+      const nodes = watched.split(",").flatMap((step) => rf.getNode(`step:${step}`) ?? []);
+      const el = box.current;
+      if (!nodes.length || !el) return;
+      const { x, y, zoom } = rf.getViewport();
+      const seen = nodes.every((n) => {
+        const left = n.position.x * zoom + x;
+        const top = n.position.y * zoom + y;
+        return left >= 0 && top >= 0 && left + (n.width ?? 0) * zoom <= el.clientWidth && top + (n.height ?? 0) * zoom <= el.clientHeight;
+      });
+      if (!seen) void rf.fitView({ nodes, padding: 0.2, maxZoom: Math.min(1, zoom), minZoom: 0.3, duration: 300 });
+    }, 250);
+    return () => clearTimeout(id);
+  }, [follow, watched, rf]);
   useEffect(() => {
     if (!follow || !changedKey) return;
     // po ułożeniu nowych kroków na schemacie

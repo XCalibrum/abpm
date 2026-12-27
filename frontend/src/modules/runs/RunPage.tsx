@@ -298,7 +298,7 @@ export function RunPage() {
       <RunEffects key={run.id} runId={run.id} open={open} />
       <RunForeign key={`foreign-${run.id}`} runId={run.id} open={open} />
       <RunBranches branches={run.branches ?? []} />
-      {run.steps.length > 0 && <RunPlayer runId={run.id} processId={run.process_id} />}
+      {run.steps.length > 0 && <RunPlayer runId={run.id} processId={run.process_id} status={run.status} />}
       {repairs && repairs.length > 0 && (
         <Card title={t("nav.repairs")} collapseKey="run.repairs">
           <RepairCaseList items={repairs} />

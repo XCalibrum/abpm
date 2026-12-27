@@ -461,6 +461,8 @@ export function TriggerFormPage() {
         {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
         <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
+        {!isForm(kind) && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
+        {!isForm(kind) && !scheduled(kind) && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
         {!editing && <Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: Cable }))]} />}
         {kind === "addon" && audit?.config.addon && (
@@ -486,17 +488,7 @@ export function TriggerFormPage() {
           />
         )}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
-        {scheduled(kind) ? (
-          <>
-            <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />
-            <CronField value={cron} onChange={setCron} error={field("config.cron")} />
-          </>
-        ) : isForm(kind) ? null : (
-          <>
-            <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />
-            <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>
-          </>
-        )}
+        {scheduled(kind) && <CronField value={cron} onChange={setCron} error={field("config.cron")} />}
         {kind === "kafka" && (
           <>
             <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />

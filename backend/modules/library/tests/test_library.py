@@ -240,6 +240,9 @@ async def test_folders_move_and_public_visibility(client, container, people):
     assert listed.json()["total"] == 1
     root = await client.get("/api/library/files?folder_id=root", headers=ola)
     assert root.json()["total"] == 0
+    # kafelek folderu pokazuje liczbę plików w środku, cudzy folder ich nie widzi
+    assert root.json()["folder_counts"] == {folder.json()["id"]: 1}
+    assert (await client.get("/api/library/files", headers=jan)).json()["folder_counts"] == {}
     public = await client.patch(
         f"/api/library/files/{file_id}", json={"visibility": "public"}, headers=ola
     )

@@ -297,6 +297,13 @@ async def search(
     return list(rows), total
 
 
+async def folder_counts(s: AsyncSession, p: Principal, scope: str = "mine") -> dict[str, int]:
+    """Liczba widocznych plików w każdym folderze (kafelek folderu na liście)."""
+    stmt = _visible(select(LibraryFile.folder_id, func.count()), p, scope)
+    rows = await s.execute(stmt.where(LibraryFile.folder_id.is_not(None)).group_by(LibraryFile.folder_id))
+    return {str(folder): int(n) for folder, n in rows.all()}
+
+
 async def get(s: AsyncSession, p: Principal, file_id: str) -> LibraryFile:
     """Plik widzi właściciel i ten, komu go udostępniono. Administrator cudzego prywatnego pliku nie widzi (biblioteka
     jest osobista), cudzy wygląda jak nieistniejący (404)."""

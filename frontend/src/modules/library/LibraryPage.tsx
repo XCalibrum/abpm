@@ -64,7 +64,7 @@ export function LibraryPage() {
   const [to, setTo] = useState("");
   const [{ key: sort, dir }, setSorting] = useListSort<"name" | "created">("/library", ["name", "created"], { key: "created", dir: "desc" });
   const [size, setSize] = usePageSize();
-  const [data, setData] = useState<{ items: LibraryFile[]; total: number } | null>(null);
+  const [data, setData] = useState<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folderToDelete, setFolderToDelete] = useState<FolderItem | null>(null);
   const [fileToDelete, setFileToDelete] = useState<LibraryFile | null>(null);
@@ -86,7 +86,7 @@ export function LibraryPage() {
 
   const load = useCallback(
     (signal?: AbortSignal) =>
-      api<{ items: LibraryFile[]; total: number }>(url, { signal }).then(
+      api<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> }>(url, { signal }).then(
         (r) => {
           setData(r);
           setError(null);
@@ -174,7 +174,7 @@ export function LibraryPage() {
   );
   const crumbs = here ? [{ label: t("nav.library"), to: "/library" }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: folderUrl(f.id) }))] : undefined;
   const empty = data !== null && data.total === 0 && subfolders.length === 0 && !filtering && scope === "mine" && folders.length === 0;
-  const countIn = (id: string) => folders.filter((f) => f.parent_id === id).length;
+  const countIn = (id: string) => folders.filter((f) => f.parent_id === id).length + (data?.folder_counts?.[id] ?? 0);
   const activeFilters = [
     ...(scope !== "mine" ? [t("library.scope.shared")] : []),
     ...(source ? [t(`library.source.${source}`)] : []),

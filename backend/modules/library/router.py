@@ -58,7 +58,8 @@ async def list_files(
         limit=limit,
         offset=offset,
     )
-    return {"items": [service.to_dict(r, me) for r in rows], "total": total}
+    counts = await service.folder_counts(s, me, scope)
+    return {"items": [service.to_dict(r, me) for r in rows], "total": total, "folder_counts": counts}
 
 
 @router.get("/files/{file_id}")

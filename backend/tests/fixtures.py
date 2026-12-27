@@ -14,8 +14,10 @@ from httpx import ASGITransport, AsyncClient, Response
 import app.models  # noqa: F401  — rejestruje tabele modułów
 from app.core.config import Settings
 from app.core.db import Base, Database
+from app.core.ratelimit import RateLimiter
 from app.main import create_app
 from app.wiring import Container, build_container
+from modules.external_api import router as ext_router
 
 # Cały zestaw można uruchomić na PostgreSQL: ABPM_TEST_PG_URL=postgresql+asyncpg://…
 PG_URL = os.environ.get("ABPM_TEST_PG_URL")
@@ -26,6 +28,16 @@ async def _reset(database: Database) -> None:
         if PG_URL:
             await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Limit punktu tokenu żyje w procesie (jeden na węzeł API). Testy dzielą proces i adres klienta, więc bez
+    świeżych liczników logowania z wcześniejszych testów dawały kolejnym ``429 slow_down``."""
+    monkeypatch.setattr(ext_router, "_token_by_ip", RateLimiter(ext_router._token_by_ip.limit))
+    monkeypatch.setattr(
+        ext_router, "_token_by_client", RateLimiter(ext_router._token_by_client.limit)
+    )
 
 
 @pytest.fixture

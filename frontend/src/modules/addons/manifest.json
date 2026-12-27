@@ -1,7 +1,7 @@
 {
   "id": "F42",
   "name": "addons",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "status": "REVIEW",
   "source": "nowy",
   "provides": [

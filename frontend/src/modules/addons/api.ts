@@ -10,6 +10,10 @@ export interface AddonMenu {
   /** adres pozycji menu, pod którą dodatek się pojawia (np. `/config/mcp`) */
   after?: string;
   permission?: string;
+  /** `false`: pozycja na tym samym poziomie co sąsiednie (domyślnie wcięta pod `after`) */
+  nested?: boolean;
+  /** nazwa ikony z `ADDON_ICONS` w `shell/nav.ts` */
+  icon?: string;
 }
 
 export interface Addon {

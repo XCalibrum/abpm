@@ -1,5 +1,8 @@
 # addons
 
+## 0.3.1
+- `menu` w `addon.json`: `nested: false` stawia pozycję na tym samym poziomie co sąsiednie, `icon` wybiera ikonę.
+
 ## 0.3.0
 - `window.XBPM.panels.RunActivity`: przebieg procesu tylko do odczytu, na żywo.
 - `ui.ShareButton` przyjmuje rodzaj dodatku `x.<dodatek>.<nazwa>`.

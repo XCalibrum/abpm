@@ -6,7 +6,7 @@ import { UNREACHABLE_EVENT } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { liveClient } from "@/shared/live";
 import { LoginOctopus } from "./LoginOctopus";
-import { OceanBackdrop } from "./OceanBackdrop";
+import { StyledBackdrop } from "./StyledBackdrop";
 
 /** drugie sprawdzenie przed pokazaniem przerwy: pojedynczy zgubiony pakiet nie zasłania aplikacji */
 export const CONFIRM_MS = 1000;
@@ -99,7 +99,7 @@ export function ServerGuard({ children }: { children: ReactNode }) {
       </div>
       {down && (
         <main role="alertdialog" aria-modal="true" aria-labelledby="maintenance-title" aria-describedby="maintenance-text" className="fixed inset-0 z-[3000] grid place-items-center overflow-hidden bg-bg p-4">
-          <OceanBackdrop dusk ships={false} />
+          <StyledBackdrop dusk />
           <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center shadow-2xl">
             <LoginOctopus mood="look-down" className="w-48" />
             <h1 id="maintenance-title" className="text-xl font-semibold">

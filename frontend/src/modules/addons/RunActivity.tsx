@@ -84,3 +84,8 @@ export function RunActivity({ runId }: { runId: string }) {
     </div>
   );
 }
+
+/** Przebieg agenta tylko do odczytu (`window.XBPM.panels.AgentActivity`): teksty, narzędzia i wynik na żywo. */
+export function AgentActivity({ runId }: { runId: string }) {
+  return <SubRunTimeline key={runId} runId={runId} labels={NO_LABELS} />;
+}

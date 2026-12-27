@@ -1,5 +1,8 @@
 # addons
 
+## 0.5.0
+- `Host.agents`, `agent`, `run_agent`: wybór agenta i jego przebieg jako zalogowana osoba, z wpisem `agent.run` w audycie. `API_VERSION` bez zmian.
+
 ## 0.4.0
 - Narzędzia agentów z dodatku: `router.agent_tools`, czytane przez `Addons.agent_tools` (kontrakt w `builder/addon_tools.py`).
 - `CATALOG`: Pilot. Nazwy dodatków w interfejsie bez przedrostka „XBPM” („Voice”, „Pilot”).

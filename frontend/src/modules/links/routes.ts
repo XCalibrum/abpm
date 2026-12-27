@@ -84,6 +84,7 @@ export const ROUTES: readonly RouteEntry[] = [
   r("addons/pilot/new/pilot", "dodaje/pilota", "adding/remote"),
   r("addons/pilot/:pilotId", "uzywam/pilota/:pilotId", "using/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
   r("addons/pilot/:pilotId/edit", "edytuje/pilota/:pilotId", "editing/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
+  r("addons/pilot/:pilotId/edit/:elementId", "edytuje/przycisk/:elementId/pilota/:pilotId", "editing/button/:elementId/of-remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
   // procesy
   r("processes", "przegladam/procesy", "browsing/processes"),
   r("processes/new", "dodaje/proces", "adding/process"),

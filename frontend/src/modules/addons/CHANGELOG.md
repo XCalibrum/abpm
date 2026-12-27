@@ -1,5 +1,8 @@
 # addons
 
+## Niewydane
+- `window.XBPM.panels.AgentActivity`: przebieg agenta tylko do odczytu, na żywo.
+
 ## 0.4.0
 - `window.XBPM.panels.ProcessInputs`: formularz pól startu procesu, z którego dodatek bierze stałe wartości.
 

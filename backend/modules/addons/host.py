@@ -125,6 +125,52 @@ class Host:
         )
         return str(run.id)
 
+    # -------------------------------------------------------- agenci
+
+    async def agents(
+        self, s: AsyncSession, actor: Principal, q: str = "", limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
+        """Strona agentów, których ta osoba widzi i może uruchomić."""
+        actor.require(Permission.AGENT_RUN)
+        page = await agents.page_agents(s, actor, q=q, limit=limit, offset=offset)
+        items = [{"id": a.id, "name": a.name} for a in page.listed.items]
+        return {"items": items, "total": page.listed.total}
+
+    async def agent(
+        self, s: AsyncSession, actor: Principal, agent_id: str
+    ) -> dict[str, Any] | None:
+        """``None``, gdy osoba nie ma dostępu do agenta."""
+        try:
+            row = await agents.get_for(s, actor, agent_id)
+        except NotFound:
+            return None
+        return {"id": row.id, "name": row.name}
+
+    async def run_agent(self, s: AsyncSession, actor: Principal, agent_id: str, prompt: str) -> str:
+        """Przebieg agenta jako ta osoba, na jej żądanie: skille i narzędzia agenta, dziennik skutków i bariera
+        jak w każdym przebiegu. ``prompt`` musi pochodzić od człowieka, nie wolno tu podawać treści z zewnątrz.
+        Sam zatwierdza transakcję."""
+        actor.require(Permission.AGENT_RUN)
+        row = await agents.get_for(s, actor, agent_id)
+        await s.commit()  # przebieg zakłada własną sesję
+        run = await self._container().runs.start(
+            agent_id=row.id,
+            prompt=prompt,
+            owner_id=actor.user_id,
+        )
+        audit.record(
+            s,
+            action="agent.run",
+            actor_type=audit.ActorType.USER,
+            actor_id=actor.user_id,
+            target_type="agent",
+            target_id=row.id,
+            run_id=run.id,
+            data={"name": row.name, "addon": self.addon_id},
+        )
+        await s.commit()
+        return str(run.id)
+
     # -------------------------------------------------------- narzędzia serwerów MCP
 
     async def mcp_servers(

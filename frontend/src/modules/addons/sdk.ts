@@ -14,7 +14,7 @@ import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
 import { refreshAddons } from "./api";
 import { ProcessInputs } from "./ProcessInputs";
-import { RunActivity } from "./RunActivity";
+import { AgentActivity, RunActivity } from "./RunActivity";
 
 /** Co dodatek chce wysłać przy zapisie usługi wyzwalającej: platforma dokłada nazwę i nazwę zdarzenia. */
 export interface TriggerDraft {
@@ -42,7 +42,7 @@ export interface AddonModule {
 }
 
 /** Gotowe widoki platformy dla dodatków. */
-const panels = { RunActivity, ProcessInputs };
+const panels = { RunActivity, AgentActivity, ProcessInputs };
 
 const sdk = { panels, React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
 

@@ -3,9 +3,10 @@ import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import { useCallback, useEffect, useState, type FocusEvent, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Card, InputField, LinkButton } from "@/modules/design_system";
-import { LoginOctopus, type OctoMood, OceanBackdrop } from "@/modules/shell";
+import { LoginOctopus, type OctoMood, StyledBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { useLook } from "@/shared/look";
 
 type Link = { state: "checking" } | { state: "valid"; login: string } | { state: "invalid"; message: string };
 
@@ -19,13 +20,14 @@ const onFieldFocus = (onEvent: (event: MoodEvent) => void) => (e: FocusEvent) =>
 };
 
 /**
- * Publiczna strona hasła. Wyglądem jak ekran logowania — to samo morze (tylko bez statków na horyzoncie),
+ * Publiczna strona hasła. Wyglądem jak ekran logowania w wybranym stylu. W morskim to samo morze (tylko bez statków),
  * poświata i ośmiornica siedząca na krawędzi karty, która reaguje na fokus i błędy. Z tokenem po `#`
  * (link z e-maila) ustawia nowe hasło, bez niego pozwala poprosić o link. Token od razu znika z paska
  * adresu, żeby nie został w historii przeglądarki.
  */
 export function SetPasswordPage() {
   const t = useT();
+  const sea = useLook() === "sea";
   const location = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => location.hash.slice(1));
@@ -52,14 +54,14 @@ export function SetPasswordPage() {
   const mood: OctoMood = oops ? "oops" : focus === "pass" ? "shy" : focus === "field" ? "look-down" : "idle";
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-4">
-      {/* To samo morze co na logowaniu, tylko bez statków na horyzoncie: ta strona nie ma tonących statków. */}
-      <OceanBackdrop ships={false} />
-      <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-bg p-4">
+      {/* Tło jak na logowaniu, w morzu bez statków na horyzoncie: ta strona nie ma tonących statków. */}
+      <StyledBackdrop error={!!oops} />
+      {sea && <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />}
       <div className="login-rise relative z-10 w-full max-w-sm">
         {/* Ośmiornica siedzi na górnej krawędzi karty, jak na logowaniu trzyma krawędź karty. */}
-        <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />
-        <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound} className="login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]">
+        {sea && <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />}
+        <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound} className={sea ? "login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]" : "lc-card shadow-lg"}>
           {token ? <NewPassword token={token} onEvent={onEvent} /> : <RequestLink onEvent={onEvent} />}
           <LinkButton to="/" replace variant="secondary" className="w-full justify-center">
             <ArrowLeft size={14} aria-hidden />

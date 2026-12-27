@@ -8,8 +8,8 @@ import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
 import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
-import { useLogo } from "@/shared/look";
-import { LoginOctopus, OceanBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
+import { useLogo, useLook } from "@/shared/look";
+import { LoginOctopus, StyledBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -113,7 +113,10 @@ export function PublicFormPage() {
   if (load.state === "missing") {
     return (
       <Shell theme="ocean" mood="oops">
-        <Alert>{t("pubform.missing")}</Alert>
+        {/* karta pod komunikatem: na samym tle czerwony napis bywa nieczytelny */}
+        <Card>
+          <Alert>{t("pubform.missing")}</Alert>
+        </Card>
       </Shell>
     );
   }
@@ -258,10 +261,11 @@ function TurnView({ turn, form, token, label }: { turn: Turn; form: Form; token:
   );
 }
 
-/** Zwykła strona albo „Morze”: tło z ekranu logowania, nagłówek z logo XBPM, ośmiornica w rogu i stopka. */
+/** Zwykła strona albo z tłem: tło logowania w wybranym stylu, nagłówek z logo XBPM, maskotka w rogu i stopka. */
 function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "ocean" | "plain"; mood: OctoMood }) {
   const t = useT();
   const company = useLogo();
+  const look = useLook();
   if (theme === "plain") {
     return (
       <main className="grid min-h-screen place-items-start justify-items-center bg-bg p-4 sm:p-8">
@@ -274,9 +278,9 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
   }
   const name = t("app.name");
   return (
-    <div className="relative min-h-screen overflow-x-hidden" data-testid="pubform-ocean">
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-[#0b3a5b]">
-        <OceanBackdrop ships={false} />
+    <div className="relative min-h-screen overflow-x-hidden" data-testid="pubform-ocean" data-style={look}>
+      <div aria-hidden className={`pointer-events-none fixed inset-0 ${look === "sea" ? "bg-[#0b3a5b]" : "bg-bg"}`}>
+        <StyledBackdrop />
       </div>
       <header className="relative z-10 flex items-center justify-between gap-3 p-3 sm:p-4">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 shadow-md backdrop-blur">
@@ -286,9 +290,9 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
         <LocaleSwitcher inline />
       </header>
       <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-6 pt-[8vh] sm:px-8 [&>section]:shadow-2xl [&>section]:shadow-black/40">{children}</main>
-      <footer className="relative z-10 pb-6 text-center text-xs text-white/75">{t("pubform.powered", { name })}</footer>
+      <footer className={`relative z-10 pb-6 text-center text-xs ${look === "neuro" ? "text-muted" : "text-white/75"}`}>{t("pubform.powered", { name })}</footer>
       <div aria-hidden className="fixed bottom-2 right-4 z-0 hidden w-36 md:block lg:w-44">
-        <LoginOctopus realistic mood={mood} className="w-full" />
+        <LoginOctopus realistic={look === "sea"} mood={mood} className={look === "sea" ? "w-full" : "h-32 w-full"} />
       </div>
     </div>
   );

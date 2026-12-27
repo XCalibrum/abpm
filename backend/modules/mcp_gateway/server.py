@@ -68,6 +68,8 @@ class BuiltinTool:
     input_schema: dict[str, Any]
     handler: BuiltinHandler
     read_only: bool = True
+    #: przyznane przez dostawcę dla tej przepustki (narzędzia serwerów dodatków), a nie nazwą w przepustce
+    granted: bool = False
 
     def mcp(self) -> dict[str, Any]:
         return {
@@ -136,14 +138,18 @@ async def _service_tools(ctx: Context) -> list[ToolInfo]:
 
 async def tools_listing(ctx: Context) -> list[dict[str, Any]]:
     out = [t.mcp() for t in await _service_tools(ctx)]
-    out += [b.mcp() for name, b in sorted(ctx.builtins.items()) if name in ctx.grant.builtins]
+    out += [
+        b.mcp()
+        for name, b in sorted(ctx.builtins.items())
+        if b.granted or name in ctx.grant.builtins
+    ]
     return out
 
 
 async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     world.forbid("mcp.call_tool", "Bliźniak nie uruchamia narzędzi agentów.")
     builtin = ctx.builtins.get(name)
-    if builtin is not None and name in ctx.grant.builtins:
+    if builtin is not None and (builtin.granted or name in ctx.grant.builtins):
         args = _check_args(builtin.input_schema, arguments or {})
         if refusal := await observe.before(ctx, builtin, args):
             return _text_result(refusal, is_error=True)

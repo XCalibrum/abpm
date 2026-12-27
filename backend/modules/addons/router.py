@@ -16,6 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.core.errors import DomainError, NotFound, install_error_handlers
 from app.deps import db_session
 from modules import audit
+from modules.addons.agent_servers import AgentServers
 from modules.addons.deps import addons_of, get_addons
 from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
 from modules.identity import Permission, Principal
@@ -34,8 +35,13 @@ def connect_triggers(state: Any) -> None:
 
 
 def connect_servers(state: Any) -> None:
-    """Każdy węzeł: serwery MCP wyłączonego dodatku nie są uruchamiane."""
-    state.container.services.mcp_blocked = addons_of(state).blocked_server
+    """Każdy węzeł: serwery MCP wyłączonego dodatku nie są uruchamiane, a serwery obsługiwane przez dodatek
+    (``agent_servers.py``) działają w bramie MCP."""
+    addons = addons_of(state)
+    state.container.services.mcp_blocked = addons.blocked_server
+    servers = AgentServers(addons, state.container.db.sessionmaker)
+    state.container.services.addon_mcp = servers
+    state.container.mcp_dynamic.append(servers.load)
 
 
 def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
@@ -158,6 +164,7 @@ async def remove(
     cleanup = getattr(loaded.router, "uninstall", None)
     if cleanup is not None:
         await cleanup(s, p)
+    await loaded.host.remove_agent_servers(s, p)
     await addons.remove(addon_id)
     await _audit(s, p, "addon.remove", addon_id, str(loaded.manifest.get("version", "")))
 

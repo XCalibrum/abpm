@@ -185,6 +185,8 @@ def mcp_tools(
                 else:
                     current = await mcp_gateway.get_server(s, server_id)
                     identity.access.ensure_edit(actor, current, "serwer MCP")
+                    if current.transport == mcp_gateway.ADDON:
+                        raise DomainError("builder.needs_human", mcp_gateway.ADDON_MANAGED)
                     if current.transport != "http":
                         raise DomainError(
                             "builder.needs_human",

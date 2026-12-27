@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.60.4
+- Źródło startu przebiegu przenosi `depth` (ile działań agentów stoi nad przebiegiem), także do procesu obsługi błędu.
+
 ## 0.60.3 — 2026-12-27
 - `run_loop_steps`: kroki przebiegów stojące w pętli (dla listy zadań).
 

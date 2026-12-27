@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.19.0
+- `ServiceGateway.addon_mcp`: serwery MCP obsługiwane przez dodatki. Formularz serwera MCP z dodatku pokazuje narzędzia i użycie, a zmiany odsyła do dodatku.
+
 ## 0.18.0
 - `ServiceGateway.mcp_blocked`: powód blokady serwera MCP.
 

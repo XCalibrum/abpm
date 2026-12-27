@@ -41,6 +41,11 @@ from modules.mcp_gateway.models import McpServer
 from modules.services import SIGV4, ServiceGateway, SigV4Auth
 
 CLIENT_VERSION = "2025-03-26"
+#: serwer obsługiwany przez dodatek wewnątrz XBPM: ``command`` to dodatek, ``args`` to element. Zakłada go i zmienia
+#: tylko dodatek, a CLI nigdy go nie uruchamia
+ADDON = "addon"
+ADDON_MANAGED = "Ten serwer należy do dodatku. Zmienisz go w dodatku."
+ADDON_ONLY_RUNS = "Narzędzia tego serwera działają tylko w przebiegach agentów XBPM."
 MAX_TOOLS = 500
 MAX_SCHEMA_BYTES = 64 * 1024
 TOOL_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
@@ -266,6 +271,8 @@ async def call_tool(
     world.forbid("mcp.external", CLOSED_IN_WORLD)
     if reason := gateway.mcp_blocked(server):
         raise McpClientError(reason, "mcp.blocked")
+    if server.transport == ADDON:
+        raise McpClientError(ADDON_ONLY_RUNS, "mcp.addon_only")
     params = {"name": name, "arguments": arguments}
     if server.transport == "http":
         headers, auth = await _http_auth(server, gateway)
@@ -433,6 +440,8 @@ def validate(
             issues.append(
                 Issue("mcp.url", "Podaj adres serwera MCP (http:// lub https://).", "url")
             )
+    elif transport == ADDON:
+        issues.append(Issue("mcp.transport", ADDON_MANAGED, "transport"))
     else:
         issues.append(Issue("mcp.transport", "Wybierz: polecenie albo adres.", "transport"))
     if issues:
@@ -542,6 +551,8 @@ async def update(
 ) -> McpServer:
     """Zmiana serwera. ``env=None`` zostawia zapisane zmienne (wartości nie wracają do UI)."""
     server = await get(s, server_id)
+    if server.transport == ADDON:
+        raise Conflict("mcp.addon_managed", ADDON_MANAGED)
     args = args or []
     if url and server.url and url.strip() == mask_url(server.url) != server.url:
         url = server.url  # adres z UI ma zamaskowany klucz: bez zmiany zostaje zapisany
@@ -608,6 +619,49 @@ async def update(
     return server
 
 
+async def save_addon(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    server_id: str | None,
+    name: str,
+    addon_id: str,
+    item_id: str,
+) -> McpServer:
+    """Zakłada serwer dodatku albo zmienia jego nazwę. Zajęta nazwa dostaje numer."""
+    server = await s.get(McpServer, server_id) if server_id else None
+    if server is not None and (server.transport != ADDON or server.command != addon_id):
+        server = None
+    base = " ".join(name.split())[:110]
+    clean, number = base, 1
+    while await s.scalar(
+        select(McpServer.id).where(
+            func.lower(McpServer.name) == clean.lower(),
+            McpServer.id != (server.id if server else ""),
+        )
+    ):
+        number += 1
+        clean = f"{base} ({number})"
+    if server is None:
+        server = McpServer(
+            name=clean, transport=ADDON, command=addon_id, args=[item_id], owner_id=actor.user_id
+        )
+        s.add(server)
+        await s.flush()
+        server.env_sealed = {}
+        audit.record(
+            s,
+            action="mcp_server.create",
+            actor_type=audit.ActorType.USER,
+            actor_id=actor.user_id,
+            target_type="mcp_server",
+            target_id=server.id,
+            data={"name": clean, "transport": ADDON, "addon": addon_id},
+        )
+    server.name = clean
+    return server
+
+
 async def get(s: AsyncSession, server_id: str) -> McpServer:
     server = await s.get(McpServer, server_id)
     if server is None:
@@ -642,6 +696,7 @@ async def search_servers(
     ids: list[str] | None = None,
     actor: Principal | None = None,
     scope: str = "all",
+    external_only: bool = False,
 ) -> tuple[list[McpServer], int]:
     """Serwery MCP: nazwa zawiera ``q``, folder (``root`` = bez folderu), strona wyników."""
     stmt = select(McpServer)
@@ -649,6 +704,8 @@ async def search_servers(
         stmt = shared.apply_filters(stmt, McpServer, actor, scope=scope)
     if ids:
         stmt = stmt.where(McpServer.id.in_(ids))
+    if external_only:
+        stmt = stmt.where(McpServer.transport != ADDON)
     if q.strip():
         stmt = stmt.where(func.lower(McpServer.name).like(f"%{q.strip().lower()}%"))
     if folder_id == "root":
@@ -684,7 +741,11 @@ async def discover(s: AsyncSession, server: McpServer, *, gateway: ServiceGatewa
     try:
         if reason := gateway.mcp_blocked(server):
             raise McpClientError(reason, "mcp.blocked")
-        if server.transport == "http":
+        if server.transport == ADDON:
+            if gateway.addon_mcp is None:
+                raise McpClientError(ADDON_ONLY_RUNS, "mcp.addon_only")
+            tools = await gateway.addon_mcp.catalog(server)
+        elif server.transport == "http":
             headers, auth = await _http_auth(server, gateway)
             tools = await discover_http(gateway.http, server.url or "", headers, auth)
         else:
@@ -707,6 +768,8 @@ async def discover(s: AsyncSession, server: McpServer, *, gateway: ServiceGatewa
 
 async def client_config(server: McpServer, *, gateway: ServiceGateway) -> dict[str, Any]:
     """Wpis ``mcpServers`` dla ``claude --mcp-config`` (A09): sekrety odszyfrowane tylko tutaj."""
+    if server.transport == ADDON:
+        raise McpClientError(ADDON_ONLY_RUNS, "mcp.addon_only")
     if server.transport == "http":
         return {"type": "http", "url": server.url, "headers": await _http_headers(server, gateway)}
     return {

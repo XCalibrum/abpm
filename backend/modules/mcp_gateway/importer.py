@@ -256,7 +256,8 @@ async def export(s: AsyncSession, actor: Principal, ids: list[str] | None) -> di
     clause = access.visible_clause(McpServer, actor)
     if clause is not None:
         stmt = stmt.where(clause)
-    servers = list(await s.scalars(stmt))
+    # serwery dodatków nie mają konfiguracji, którą dałoby się przenieść
+    servers = [x for x in await s.scalars(stmt) if x.transport != external.ADDON]
     if ids and not servers:
         raise NotFound("serwer MCP", ",".join(ids[:5]))
     cred_ids = [x.credential_id for x in servers if x.credential_id]

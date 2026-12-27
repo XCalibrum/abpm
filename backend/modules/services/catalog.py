@@ -873,6 +873,8 @@ class ServiceGateway:
         self.tokens = TokenCache()
         #: powód, dla którego serwera MCP nie wolno uruchomić (np. wyłączony dodatek), wpinany w ``app/main.py``
         self.mcp_blocked: Callable[[Any], str | None] = lambda _server: None
+        #: serwery MCP obsługiwane przez dodatki (``modules/addons/agent_servers.py``), wpinane w ``app/main.py``
+        self.addon_mcp: Any = None
         #: połączenia z brokerami dla operacji publikacji (Kafka, RabbitMQ)
         self.brokers = brokers.BrokerPublisher(policy=http.policy)
         #: dziennik skutków (A41), wpinany w ``app/wiring.py``

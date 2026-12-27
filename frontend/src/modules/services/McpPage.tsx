@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { ChevronDown, ChevronRight, Download, Globe, KeyRound, Network, Plug, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Globe, KeyRound, Network, Plug, Puzzle, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField } from "@/modules/design_system";
+import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField, Page } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
-import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
+import { api, ApiError, humanMessage, type ApiIssue, type Page as Paged } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isBroker } from "./BrokerPages";
 import { CredentialPicker } from "./CredentialPicker";
@@ -34,7 +34,8 @@ export interface McpServerItem extends AuditInfo {
   id: string;
   visibility?: "private" | "public";
   name: string;
-  transport: "stdio" | "http";
+  /** `addon`: serwer obsługuje dodatek (`command` to dodatek, `args[0]` element), zmienia się go w dodatku */
+  transport: "stdio" | "http" | "addon";
   command: string | null;
   args: string[];
   env_names: string[];
@@ -63,6 +64,26 @@ export function parseEnv(text: string): Record<string, string> {
   return out;
 }
 
+
+function ToolTiles({ tools }: { tools: McpServerItem["tools"] }) {
+  const t = useT();
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("mcp.tools")}>
+      {tools.map((tool) => (
+        <li key={tool.name} title={tool.description} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-raised/40 p-3 transition-colors hover:border-accent/40">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+              <Wrench size={14} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">{tool.name}</span>
+            {tool.read_only ? <ReadOnly /> : <span className="shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] text-warning">{t("mcp.write")}</span>}
+          </div>
+          {tool.description && <p className="line-clamp-3 text-xs text-muted">{tool.description}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Serwer MCP (podwidok `/config/mcp/new` albo `/config/mcp/:serverId`): polecenie albo adres; adres może wymagać
@@ -96,7 +117,7 @@ export function McpServerFormPage() {
   const back = folder ? `/config/mcp?folder=${folder}` : "/config/mcp";
 
   useEffect(() => {
-    api<Page<Credential>>("/credentials?limit=100").then((r) => setCreds(r.items), () => setCreds([]));
+    api<Paged<Credential>>("/credentials?limit=100").then((r) => setCreds(r.items), () => setCreds([]));
   }, []);
   useEffect(() => {
     if (!editing) return;
@@ -107,7 +128,7 @@ export function McpServerFormPage() {
         setLoaded(srv);
         if (srv.last_error) setErrors([srv.last_error]);
         setName(srv.name);
-        setTransport(srv.transport);
+        if (srv.transport !== "addon") setTransport(srv.transport);
         setCommand(srv.command ?? "");
         setArgs(srv.args.join("\n"));
         setUrl(srv.url ?? "");
@@ -180,6 +201,52 @@ export function McpServerFormPage() {
   };
 
   if (editing && !loaded && !errors.length) return null;
+  const related = loaded && (
+    <>
+      {loaded.tools.length > 0 && (
+        <Card title={`${t("mcp.tools")} (${loaded.tools.length})`} icon={Wrench} collapseKey="mcp.server_tools">
+          <ToolTiles tools={loaded.tools} />
+        </Card>
+      )}
+    </>
+  );
+  const usedBy = (
+    <>
+      <RelatedList label={t("library.used_by_names")} items={[
+        ...usedBySkills.map((k) => ({ id: `skill-${k.id}`, kind: t("related.kind.skill"), name: k.name, to: `/config/skills/${k.id}`, onRemove: () => detachSkill(k), removeLabel: t("library.detach", { name: k.name }) })),
+        ...usedByAgents.map((a) => ({ id: a.id, kind: t("related.kind.agent"), name: a.name, to: `/agents/${a.id}`, onRemove: () => detachAgent(a), removeLabel: t("library.detach", { name: a.name }) })),
+      ]} />
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("mcp.delete_title")} message={t("mcp.delete_confirm", { name: loaded?.name ?? "" })} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </>
+  );
+  if (loaded?.transport === "addon")
+    return (
+      <Page
+        title={loaded.name}
+        comments={{ kind: "mcp", id: loaded.id }}
+        crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]}
+        actions={
+          <>
+            <Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>
+              <Trash2 size={14} aria-hidden />
+            </Button>
+            <LinkButton to={`/addons/${loaded.command}/${loaded.args[0] ?? ""}`} variant="primary">
+              <Puzzle size={14} aria-hidden />
+              {t("mcp.open_in_addon")}
+            </LinkButton>
+          </>
+        }
+      >
+        {errors.length > 0 && <Alert>{errors.join(" ")}</Alert>}
+        <Card title={t("mcp.addon_server")} info={t("mcp.addon_managed")} collapseKey="mcp.addon_server">
+          <p className="text-sm font-medium">{loaded.name}</p>
+          <IconField owner={{ kind: "mcp", id: loaded.id }} fallback={<TileIcon icon={Puzzle} />} />
+        </Card>
+        {related}
+        {usedBy}
+        <AuditCard audit={loaded} />
+      </Page>
+    );
   return (
     <FormPage
       title={editing ? (loaded?.name ?? "") : t("mcp.add")}
@@ -208,29 +275,8 @@ export function McpServerFormPage() {
       }
       below={
         <>
-          {loaded && loaded.tools.length > 0 && (
-            <Card title={`${t("mcp.tools")} (${loaded.tools.length})`} icon={Wrench} collapseKey="mcp.server_tools">
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("mcp.tools")}>
-                {loaded.tools.map((tool) => (
-                  <li key={tool.name} title={tool.description} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-raised/40 p-3 transition-colors hover:border-accent/40">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-                        <Wrench size={14} aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium">{tool.name}</span>
-                      {tool.read_only ? <ReadOnly /> : <span className="shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] text-warning">{t("mcp.write")}</span>}
-                    </div>
-                    {tool.description && <p className="line-clamp-3 text-xs text-muted">{tool.description}</p>}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          <RelatedList label={t("library.used_by_names")} items={[
-            ...usedBySkills.map((k) => ({ id: `skill-${k.id}`, kind: t("related.kind.skill"), name: k.name, to: `/config/skills/${k.id}`, onRemove: () => detachSkill(k), removeLabel: t("library.detach", { name: k.name }) })),
-            ...usedByAgents.map((a) => ({ id: a.id, kind: t("related.kind.agent"), name: a.name, to: `/agents/${a.id}`, onRemove: () => detachAgent(a), removeLabel: t("library.detach", { name: a.name }) })),
-          ]} />
-          <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("mcp.delete_title")} message={t("mcp.delete_confirm", { name: loaded?.name ?? "" })} confirmLabel={t("common.delete")} onConfirm={remove} />
+          {related}
+          {usedBy}
         </>
       }
     >
@@ -287,7 +333,7 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
   return (
     <Tile
       to={`/config/mcp/${server.id}`}
-      mark={<TileIcon icon={server.transport === "stdio" ? Terminal : Globe} of={{ kind: "mcp", id: server.id }} />}
+      mark={<TileIcon icon={server.transport === "stdio" ? Terminal : server.transport === "addon" ? Puzzle : Globe} of={{ kind: "mcp", id: server.id }} />}
       title={server.name}
       subtitle={server.last_error ?? t("mcp.tool_count", { count: server.tools.length })}
       dnd={dnd}
@@ -351,7 +397,7 @@ export function McpPage() {
       (c) => {
         setCatalog(c);
         // usługi bez włączonych operacji nie dają narzędzi — pokazujemy je z podpowiedzią (best effort)
-        api<Page<ServiceItem>>("/services?limit=100").then(
+        api<Paged<ServiceItem>>("/services?limit=100").then(
           (p) => setIdle(p.items.filter((x) => x.enabled_count === 0)),
           () => setIdle([]),
         );

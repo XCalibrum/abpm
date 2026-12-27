@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.11.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
+**wersja kontraktu:** 0.15.0 · **Źródło:** adaptacja — xbpm `modules/mcp` (`server.py`: `handle`,
 `_error`, kody JSON-RPC, limity, maskowanie; `client.py`: `rpc`, `discover_tools`, `parse_tools`).
 Nowe: przepustki uruchomień, transport stdio, narzędzia generowane z usług.
 
@@ -39,6 +39,7 @@ rejestr zewnętrznych serwerów MCP, które agent może dostać obok narzędzi X
    teksty podobne do kluczy i tokenów oraz zła ikona (PNG, WebP, JPEG do 64 KB, sprawdzany nagłówek) dają 422.
    Paczki agentów (`AGENT_PACKAGES`, Agent Google) są na razie tylko do odczytu: instalacja agenta to osobna faza.
 
+9. Transport `addon`: serwer obsługiwany przez dodatek (`modules/addons/agent_servers.py`). Brama daje jego narzędzia przez `container.mcp_dynamic`, nigdy przez proces ani adres.
 8. `observe.py`: przed `tools/call` zgłasza argumenty, po nim pochodzenie wyniku (port `services.ToolWatch`, A46).
    Błąd obserwatora zostaje w logu, wynik narzędzia się nie zmienia.
 

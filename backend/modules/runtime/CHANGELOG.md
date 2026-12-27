@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.33.0
+- Serwery MCP dodatków: przebieg dostaje ich narzędzia w bramie XBPM (przypięte na starcie). `RunManager.start(depth=...)` dla przebiegów zleconych przez narzędzie dodatku.
+
 ## 0.32.1
 - Przebieg agenta pomija serwery MCP zablokowane przez `mcp_blocked`.
 

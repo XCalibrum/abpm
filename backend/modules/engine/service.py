@@ -365,9 +365,12 @@ SOURCE_KINDS = frozenset(
 def _clean_source(source: dict[str, Any] | None) -> dict[str, Any]:
     """Źródło startu: rodzaj z listy + krótki opis (nazwa zdarzenia, harmonogram, adres formularza)."""
     kind = str((source or {}).get("kind") or "manual")
+    depth = int((source or {}).get("depth") or 0)
     return {
         "kind": kind if kind in SOURCE_KINDS else "manual",
         "label": str((source or {}).get("label") or "")[:200],
+        # ile działań agentów stoi nad tym przebiegiem (ochrona przed pętlą, ``modules/addons/agent_servers.py``)
+        **({"depth": depth} if depth else {}),
     }
 
 
@@ -1744,6 +1747,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                     "kind": "error",
                     "label": f"Błąd w {run.name}, krok {step_title}".strip(", "),
                     "origin": provenance.context(run.state or {}).to_dict(),
+                    "depth": ((run.state or {}).get("source") or {}).get("depth", 0),
                 },
             )
         except DomainError as exc:

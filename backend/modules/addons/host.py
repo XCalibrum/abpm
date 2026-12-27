@@ -17,9 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, NotFound
 from app.core.redaction import redact, redact_text
-from app.core.taint import CLEAN
+from app.core.taint import CLEAN, foreign
 from app.deps import db_session
 from modules import agents, audit, engine, mcp_gateway, processes, runtime, triggers
+from modules.addons.agent_servers import PRESS, noted
 from modules.addons.client import CLIENT, ClientCall
 from modules.identity import Permission, Principal, access, library
 from modules.identity.deps import current_user, require
@@ -153,6 +154,8 @@ class Host:
                 raise _not_in_app(call, f"Proces „{row.name}”")
             label = f"{call.client_name}, {label or self.addon_id}"
             source = {"kind": "app", "label": label, "origin": CLEAN.to_dict()}
+        if (press := PRESS.get()) is not None:
+            source = {**source, "label": f"{source['label']} (agent)", "depth": press.depth + 1}
         run = await self._container().engine.start(
             s,
             actor,
@@ -209,10 +212,12 @@ class Host:
         if call is not None and not await call.agent_allowed(s, row):
             raise _not_in_app(call, f"Agent „{row.name}”")
         await s.commit()  # przebieg zakłada własną sesję
+        press = PRESS.get()
         run = await self._container().runs.start(
             agent_id=row.id,
             prompt=prompt,
             owner_id=actor.user_id,
+            depth=press.depth + 1 if press else 0,
         )
         audit.record(
             s,
@@ -222,7 +227,12 @@ class Host:
             target_type="agent",
             target_id=row.id,
             run_id=run.id,
-            data={"name": row.name, "addon": self.addon_id, **self._client_data()},
+            data={
+                "name": row.name,
+                "addon": self.addon_id,
+                **self._client_data(),
+                **({"by_run": press.run_id} if press else {}),
+            },
         )
         await s.commit()
         return str(run.id)
@@ -246,6 +256,7 @@ class Host:
         ):
             return None
         full = await engine.detail(s, run)
+        noted(engine.provenance.context(run.state or {}))
         steps = [
             {
                 "id": step["id"],
@@ -278,6 +289,8 @@ class Host:
         run = await s.get(runtime.AgentRun, run_id)
         if run is None or run.owner_id != actor.user_id:
             return None
+        if (mark := runtime.provenance.of_run(run)) is not None:
+            noted(mark)
         tools = [
             str(e.data.get("name") or "")
             for e in await runs.events(s, run_id)
@@ -301,8 +314,9 @@ class Host:
         self, s: AsyncSession, actor: Principal, q: str = "", limit: int = 20, offset: int = 0
     ) -> dict[str, Any]:
         actor.require(Permission.MCP_VIEW)
+        #: bez serwerów dodatków: ich narzędzia działają tylko w przebiegach agentów
         rows, total = await mcp_gateway.search_servers(
-            s, q=q, limit=limit, offset=offset, actor=actor
+            s, q=q, limit=limit, offset=offset, actor=actor, external_only=True
         )
         return {
             "items": [{"id": r.id, "name": r.name, "tools": len(r.tools)} for r in rows],
@@ -317,6 +331,8 @@ class Host:
             server = await mcp_gateway.get_server(s, server_id)
             access.ensure_view(actor, server, "serwer MCP")
         except NotFound:
+            return None
+        if server.transport == mcp_gateway.ADDON:
             return None
         return {"id": server.id, "name": server.name, "tools": server.tools}
 
@@ -337,6 +353,7 @@ class Host:
         if tool not in {t.get("name") for t in server.tools}:
             raise NotFound("narzędzie serwera MCP", tool)
         await s.commit()  # bez otwartej transakcji na czas wywołania
+        noted(foreign("mcp", server.name))  # także komunikat błędu niesie treść z zewnątrz
         ok = False
         try:
             result = await mcp_gateway.call_tool(
@@ -422,6 +439,45 @@ class Host:
             skills.append({**item, "tools": picked})
         used = await agents.mcp_server_usage(s, server_id, actor)
         return {"skills": skills, "agents": [{"id": a["id"], "name": a["name"]} for a in used]}
+
+    # -------------------------------------------------------- serwery MCP obsługiwane przez dodatek
+    # Narzędzia daje ``router.mcp_servers`` (``agent_servers.py``), tu tylko wpis w zakładce MCP. Commit należy do
+    # wołającego.
+
+    async def save_agent_server(
+        self, s: AsyncSession, actor: Principal, *, server_id: str | None, name: str, item_id: str
+    ) -> str:
+        """Udostępnia element agentom. Wymaga prawa do serwerów MCP, jak dodanie każdego serwera."""
+        actor.require(Permission.MCP_MANAGE)
+        server = await mcp_gateway.save_addon_server(
+            s, actor, server_id=server_id, name=name, addon_id=self.addon_id, item_id=item_id
+        )
+        await mcp_gateway.discover(s, server, gateway=self._container().services)
+        return str(server.id)
+
+    async def refresh_agent_server(
+        self, s: AsyncSession, actor: Principal, server_id: str, *, name: str, item_id: str
+    ) -> bool:
+        """Po zmianie elementu: nazwa i lista narzędzi. ``False``, gdy serwera już nie ma. Bez prawa do serwerów,
+        bo niczego nowego nie udostępnia."""
+        found = await self.mcp_server(s, server_id)
+        if found is None:
+            return False
+        server = await mcp_gateway.save_addon_server(
+            s, actor, server_id=server_id, name=name, addon_id=self.addon_id, item_id=item_id
+        )
+        await mcp_gateway.discover(s, server, gateway=self._container().services)
+        return str(server.id) == server_id
+
+    async def remove_agent_servers(self, s: AsyncSession, actor: Principal) -> None:
+        """Usunięcie dodatku: jego serwery MCP znikają razem z odpięciem od skilli."""
+        rows, _ = await mcp_gateway.search_servers(s, limit=1000)
+        for server in rows:
+            if server.transport == mcp_gateway.ADDON and server.command == self.addon_id:
+                try:
+                    await self.delete_mcp_server(s, actor, server.id)
+                except DomainError:
+                    continue  # zostaje zablokowany, bo dodatku nie ma
 
     # -------------------------------------------------------- skille
 

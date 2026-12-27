@@ -310,8 +310,10 @@ class RunManager:
         source: str | None = None,
         taint: Mark | None = None,
         fork: bool = False,
+        depth: int = 0,
     ) -> AgentRun:
-        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy).
+        """``depth``: ile uruchomień stoi nad przebiegiem bez rodzica (działanie zlecone przez agenta z dodatku).
+        ``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy).
         ``fork``: kopia przebiegu ``parent_run_id`` z jego rozmową, wersją agenta i katalogiem roboczym."""
         world.forbid("runtime.agent", AGENT_IN_WORLD)
         if not prompt.strip():
@@ -322,7 +324,6 @@ class RunManager:
             ):  # wołający zgubił kontekst świata: rozstrzyga baza
                 await _refuse_world_run(s, context_ref)
             agent = await agents.get(s, agent_id)
-            depth = 0
             parent: AgentRun | None = None
             if parent_run_id:
                 parent = await self.get(s, parent_run_id)
@@ -1067,12 +1068,29 @@ class RunManager:
         # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
         external: list[tuple[str, dict[str, Any], list[str] | None]] = []
         relayed: list[tuple[str, str, list[str] | None]] = []
+        # serwery dodatków obsługuje brama XBPM: wpis w przepustce i nazwy narzędzi, bez procesu i bez adresu
+        addon_pins: list[str] = []
+        addon_names: list[str] = []
+        addon_keys: set[str] = set()
         if mcp_refs:
             rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
             for ref in mcp_refs:
                 server = rows.get(ref.server_id)
                 if server is None or self.services.mcp_blocked(server):
                     continue  # także serwer wyłączonego dodatku
+                if server.transport == mcp_gateway.ADDON:
+                    if self.services.addon_mcp is not None:
+                        key = server_key(server.name)[:24]
+                        if key in addon_keys:
+                            key = f"{key[:19]}_{server.id[:4]}"
+                        pinned = await self.services.addon_mcp.pin(
+                            s, server, run.owner_id, ref.tools, key
+                        )
+                        if pinned is not None:
+                            addon_keys.add(key)
+                            addon_pins.append(pinned[0])
+                            addon_names += pinned[1]
+                    continue
                 if await mcp_gateway.needs_relay(s, server):
                     # wpis powstaje po wydaniu przepustki, bo przekaźnik jest z nią związany
                     relayed.append((server_key(server.name), server.id, ref.tools))
@@ -1082,7 +1100,7 @@ class RunManager:
         token = await mcp_gateway.issue(
             s,
             tools=[t.ref for t in tools],
-            builtins=mcp_builtins,
+            builtins=[*mcp_builtins, *addon_pins],
             run_id=run.id,
             agent_id=run.agent_id,
             user_id=run.owner_id,
@@ -1094,14 +1112,14 @@ class RunManager:
         )
         servers: dict[str, Any] = {}
         allowed = list(builtin)
-        if tools or mcp_builtins:
+        if tools or mcp_builtins or addon_names:
             servers[ABPM_SERVER] = {
                 "type": "http",
                 "url": self.settings.internal_api_url.rstrip("/") + "/api/mcp",
                 "headers": {"Authorization": f"Bearer {token}"},
             }
             allowed += [f"mcp__{ABPM_SERVER}__{t.name}" for t in tools]
-            allowed += [f"mcp__{ABPM_SERVER}__{n}" for n in mcp_builtins]
+            allowed += [f"mcp__{ABPM_SERVER}__{n}" for n in [*mcp_builtins, *addon_names]]
         for key, server_id, only in relayed:
             entry = mcp_gateway.relay.config(self.settings.internal_api_url, token, server_id, only)
             external.append((key, entry, only))

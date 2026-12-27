@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.68.1
+- Serwer MCP obsługiwany przez dodatek widać na liście i da się go dodać do skilla, ale nie zmienia go Budowniczy (odsyła do dodatku). Udostępnienie elementu dodatku agentom zostaje decyzją człowieka.
+
 ## 0.68.0 — 2026-12-27
 - Narzędzia z dodatków (`router.agent_tools`) jako `builder_<dodatek>_<nazwa>` dla agentów z zakresem, który poda dodatek. Platforma daje użytkownika przebiegu, informację o obcych danych, strażnika rozmowy przewodnika, usuwanie tylko w tej rozmowie, limit zapisów i audyt.
 

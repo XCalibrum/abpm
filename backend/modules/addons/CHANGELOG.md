@@ -1,5 +1,8 @@
 # addons
 
+## 0.8.0
+- Serwery MCP obsługiwane przez dodatek wewnątrz XBPM (`router.mcp_servers`, `agent_servers.py`): `Host.save_agent_server`, `refresh_agent_server`, `remove_agent_servers`. Narzędzia działają w bramie MCP z prawami osoby, która uruchomiła agenta, z limitem głębokości i liczby uruchomień, barierą na dane spoza firmy i audytem `mcp_server.addon_call`. Uruchomienie przebiegu i procesu z takiego narzędzia zapisuje głębokość łańcucha. `Host.mcp_servers` i `mcp_tools` pomijają serwery dodatków. `API_VERSION` bez zmian (nowości dodane).
+
 ## 0.7.0
 - Trasy dla aplikacji (Desktop, PWA, telefon): `router.client_api`, `Host.client_actor`, `Addons.client_app`. Przy wywołaniu z aplikacji `Host` sam stosuje „Dostępny w” procesu i agenta oraz przełącznik integracji. `Host.process_activity` i `agent_activity` pokazują przebiegi uruchomione przez tę osobę. `API_VERSION` bez zmian (nowości dodane).
 

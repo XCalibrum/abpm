@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.15.0
+- Transport `addon`: serwer obsługiwany przez dodatek (`save_addon_server`). Nie da się go utworzyć ani zmienić przez API, CLI go nie uruchamia, eksport `mcpServers` go pomija. `BuiltinTool.granted`.
+
 ## 0.14.0
 - Wywołanie i wykrywanie narzędzi respektuje `gateway.mcp_blocked` (serwer wyłączonego dodatku).
 

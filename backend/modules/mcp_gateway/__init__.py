@@ -4,6 +4,8 @@
 from modules.mcp_gateway import portal, relay
 from modules.mcp_gateway.catalog import ToolInfo, ToolRef, list_tools, slug, tools_for
 from modules.mcp_gateway.external import (
+    ADDON,
+    ADDON_MANAGED,
     McpClientError,
     call_tool,
     client_config,
@@ -17,6 +19,7 @@ from modules.mcp_gateway.external import (
 from modules.mcp_gateway.external import create as create_server
 from modules.mcp_gateway.external import delete as delete_server
 from modules.mcp_gateway.external import get as get_server
+from modules.mcp_gateway.external import save_addon as save_addon_server
 from modules.mcp_gateway.external import to_dict as server_view
 from modules.mcp_gateway.external import update as update_server
 from modules.mcp_gateway.grants import (
@@ -46,6 +49,8 @@ from modules.mcp_gateway.packages import uninstall as uninstall_package
 from modules.mcp_gateway.server import RESULT_KEEPERS, BuiltinTool, RichResult
 
 __all__ = [
+    "ADDON",
+    "ADDON_MANAGED",
     "RESULT_KEEPERS",
     "BuiltinTool",
     "Grant",
@@ -85,6 +90,7 @@ __all__ = [
     "preview_packages",
     "relay",
     "revoke_run",
+    "save_addon_server",
     "search_servers",
     "server_view",
     "slug",

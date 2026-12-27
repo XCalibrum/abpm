@@ -234,6 +234,12 @@ class Addons:
     def blocked_server(self, server: Any) -> str | None:
         """Powód, dla którego serwera MCP nie wolno uruchomić: należy do wyłączonego dodatku, czyli
         któryś argument wskazuje plik w jego katalogu kodu albo danych."""
+        if server.transport == "addon":
+            addon_id = str(server.command or "")
+            installed = bool(ID.match(addon_id)) and (self.root / addon_id / "addon.json").is_file()
+            if installed and self.enabled(addon_id):
+                return None
+            return _disabled(self._name(addon_id) if installed else addon_id).message
         if server.transport != "stdio" or not self.root.is_dir():
             return None
         off = [m.name.removeprefix(".disabled-") for m in self.root.glob(".disabled-*")]
@@ -244,6 +250,10 @@ class Addons:
                 if path.is_absolute() and any(path.resolve().is_relative_to(h) for h in homes):
                     return _disabled(self._name(addon_id)).message
         return None
+
+    def watch(self) -> Any:
+        """Bariera na dane spoza firmy (A46) przebiegów tego węzła."""
+        return self._container().services.watch
 
     def installed(self) -> list[dict[str, Any]]:
         out = []

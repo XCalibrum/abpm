@@ -261,7 +261,8 @@ describe("Procesy", () => {
   });
 
   it("nowy pool z agentem — podwidok, zapis całej definicji", async () => {
-    const calls = api();
+    // serwer pomija agentów, którzy mają już tor w tym procesie
+    const calls = api({ "GET /agents": (_body, _init, url) => ({ json: { items: AGENTS.filter((a) => !(url.searchParams.get("exclude") ?? "").split(",").includes(a.id)) } }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1" });
     await user.click(await screen.findByRole("link", { name: "Nowy agent" }));
@@ -269,8 +270,8 @@ describe("Procesy", () => {
     expect(screen.queryByLabelText("Nazwa agenta")).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Zapisz" }));
     expect(await screen.findByText("Wybierz agenta.")).toBeInTheDocument();
+    const tester = await screen.findByRole("radio", { name: /Tester/ });
     expect(screen.queryByRole("radio", { name: /Developer/ })).not.toBeInTheDocument();
-    const tester = screen.getByRole("radio", { name: /Tester/ });
     expect(tester).toHaveAttribute("title", "Sprawdza jakość przed wdrożeniem.");
     await user.click(tester);
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -369,12 +370,16 @@ describe("Procesy", () => {
   });
 
   it("właściwości procesu: obsługa błędów domyślna z nazwą, inny proces albo brak", async () => {
-    const calls = api({ "GET /settings": () => ({ json: { items: [{ key: "processes.default_error_process_id", value: "w2" }] } }) });
+    const list = [PROCESS, { ...PROCESS, id: "w2", name: "Gotowy" }];
+    const calls = api({
+      "GET /settings": () => ({ json: { items: [{ key: "processes.default_error_process_id", value: "w2" }] } }),
+      "GET /processes": (_body, _init, url) => ({ json: { items: list.filter((p) => (url.searchParams.get("ids") ?? p.id) === p.id && url.searchParams.get("exclude") !== p.id) } }),
+    });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/properties" });
     expect(await screen.findByRole("radio", { name: "Domyślna systemowa (Gotowy)" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Inny proces" }));
-    await user.click(screen.getByRole("radio", { name: "Gotowy" }));
+    await user.click(await screen.findByRole("radio", { name: "Gotowy" }));
     expect(screen.queryByRole("radio", { name: "Wytwarzanie" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await screen.findByRole("group", { name: "Przebieg" });
@@ -657,7 +662,8 @@ describe("Uruchom proces", () => {
     };
     const helper = { ...PROCESS, id: "h1", name: "Pomocniczy", trigger_kind: "process" as const, spec: { ...SPEC, name: "Pomocniczy", trigger: { kind: "process" as const, event: "", schedule: "" }, inputs: { sections: [{ title: "", columns: 1, fields: [{ key: "klient", label: "Klient", type: "text", required: true, help: "Nazwa firmy", options: [] }, { key: "kwota", label: "Kwota", type: "number", required: false, help: "", options: [] }] }] } } } as unknown as ProcessDetail;
     const calls = api({
-      "GET /processes": () => ({ json: { items: [PROCESS, { ...PROCESS, id: "z1", name: "Zwykły" }, helper] } }),
+      // serwer: bez edytowanego procesu, pomocnicze na początku
+      "GET /processes": (_body, _init, url) => ({ json: { items: url.searchParams.get("first_trigger") === "process" ? [helper, { ...PROCESS, id: "z1", name: "Zwykły" }] : [] } }),
       "GET /processes/w1": () => ({ json: { ...PROCESS, spec } }),
       "GET /processes/h1": () => ({ json: helper }),
     });

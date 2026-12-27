@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.27.0 — 2026-12-27
+- `GET /api/trigger-services`: strony, szukanie, foldery, litery i sortowanie jak na liście agentów, filtry `kind`, `event`, `has_event`, `ids`. Uprawnienia w SQL. Bez `limit` wszystkie.
+
 ## 0.26.1 — 2026-12-26
 - Indeks dziennika zdarzeń po usłudze i czasie (migracja `0122`).
 

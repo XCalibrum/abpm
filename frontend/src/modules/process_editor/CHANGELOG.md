@@ -2,6 +2,7 @@
 
 ## 0.55.0 — 2026-12-27
 - Podgląd przebiegu na schemacie: gdy wybrane albo trwające kroki są poza ekranem, widok do nich podjeżdża. Wygaszanie strzałek jest płynne.
+- Wybór agenta w torze i w kroku manualnym, procesu obsługi błędów, podprocesu i zdarzenia startowego to okna z szukaniem i stronami zamiast całej listy.
 
 ## 0.54.0 — 2026-12-26
 - Bramka „wszystkimi naraz”: w każdej gałęzi „Zawsze”, „Rozstrzyga AI” albo „Warunki z danych”, warunek widoczny na strzałce.

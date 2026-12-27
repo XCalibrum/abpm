@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.18.0 — 2026-12-27
+- Domyślny proces obsługi błędów i agent napraw wybierane w oknie z szukaniem i stronami.
+
 ## 0.17.0 — 2026-12-26
 - Poczta: czas czekania wiadomości agentów w poczekalni.
 

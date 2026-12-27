@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import listing
 from app.core.errors import Conflict
 from app.deps import db_session
-from modules.identity import Permission, Principal, Visibility, folders
+from modules.identity import Permission, Principal, Visibility
 from modules.identity import library as shared
 from modules.identity.deps import current_user, require
 from modules.processes import service
@@ -38,6 +38,9 @@ async def list_processes(
     folder_id: str | None = None,
     tag: str | None = None,
     q: str = "",
+    ids: str = "",
+    exclude: str = "",
+    first_trigger: Literal["", "process"] = "",
     limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),
     offset: int = Query(default=0, ge=0),
     in_folder: str | None = None,
@@ -53,19 +56,24 @@ async def list_processes(
 ) -> dict[str, Any]:
     """Procesy widoczne dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
     Filtry: ``trigger`` (element startowy), ``human_tasks``, ``published``, ``agent`` (id agenta w torze).
-    ``in_folder``, ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` działają jak na liście agentów."""
-    rows = await service.list_processes(s, actor, scope=scope, folder_id=folder_id, tag=tag)
-    filters = service.ProcessFilters(
-        trigger=trigger, human_tasks=human_tasks, published=published, agent_id=agent
-    )
-    found = listing.arrange(
-        rows,
-        known_folders=(
-            [f.id for f in await folders.list_for(s, actor, "processes")] if in_folder else ()
+    ``first_trigger=process`` daje procesy pomocnicze na początek. ``ids`` i ``exclude`` (po przecinku), ``in_folder``, ``letter``, ``sort``, ``dir``, ``limit`` i ``offset``
+    działają jak na liście agentów. Z ``limit`` ``folder_id=root`` obejmuje też procesy z niewidocznych folderów."""
+    if folder_id == "root" and limit is not None and in_folder is None:
+        in_folder, folder_id = "root", None
+    found = await service.page_processes(
+        s,
+        actor,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        ids=listing.id_set(ids) if ids else None,
+        exclude=listing.id_set(exclude),
+        filters=service.ProcessFilters(
+            trigger=trigger, human_tasks=human_tasks, published=published, agent_id=agent
         ),
+        first_trigger=first_trigger,
         in_folder=in_folder,
         q=q,
-        match=filters.matches,
         letter=letter,
         sort=sort,
         direction=direction,
@@ -73,7 +81,7 @@ async def list_processes(
         offset=offset,
     )
     return {
-        "items": [await service.summary(s, p) for p in found.items],
+        "items": await service.summaries(s, found.items),
         "total": found.total,
         "letters": found.letters,
         "folder_counts": found.folder_counts,

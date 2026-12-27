@@ -141,7 +141,8 @@ describe("Ustawienia", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=processes" });
-    await user.click(await screen.findByRole("radio", { name: /Obsługa błędów/ }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Domyślny proces obsługi błędów" }));
+    await user.click(await within(await screen.findByRole("dialog")).findByRole("radio", { name: /Obsługa błędów/ }));
     await waitFor(() => expect(saved).toEqual([{ value: "p9" }]));
   });
 

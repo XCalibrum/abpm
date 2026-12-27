@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, ChoiceField, InputField, Segmented, TextArea } from "@/modules/design_system";
+import { Alert, Button, InputField, Segmented, TextArea, PickerChoiceField } from "@/modules/design_system";
 import { allFields, useObjectFields, type FormField } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { SourceButton } from "./SourcePicker";
-import type { ProcessDetail, ProcessSpec, ProcessSummary } from "./processApi";
+import { processSource, type ProcessDetail, type ProcessSpec } from "./processApi";
 import { firstAgent } from "./subprocessStart";
 
 const ASK = "ask:";
@@ -89,14 +89,8 @@ function RecordParam({ field, map, onChange }: { field: FormField; map: Record<s
  */
 export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpec; selfId: string; stepId: string; draft: SubprocessDraft; setDraft: (d: SubprocessDraft) => void }) {
   const t = useT();
-  const [items, setItems] = useState<ProcessSummary[] | null>(null);
   const [child, setChild] = useState<ProcessDetail | null>(null);
-  useEffect(() => {
-    api<{ items: ProcessSummary[] }>("/processes").then(
-      (r) => setItems(r.items.filter((p) => p.id !== selfId)),
-      () => setItems([]),
-    );
-  }, [selfId]);
+  const source = useMemo(() => processSource([selfId], (p) => (p.trigger_kind === "process" ? t("process.trigger.process") : undefined), true), [selfId, t]);
   useEffect(() => {
     setChild(null);
     if (!draft.processId) return;
@@ -107,11 +101,6 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
     if (startId !== undefined && startId !== draft.startAgentId) setDraft({ ...draft, startAgentId: startId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startId]);
-  const choices = useMemo(() => {
-    const helpers = (items ?? []).filter((p) => p.trigger_kind === "process");
-    const rest = (items ?? []).filter((p) => p.trigger_kind !== "process");
-    return [...helpers.map((p) => ({ value: p.id, label: p.name, detail: t("process.trigger.process") })), ...rest.map((p) => ({ value: p.id, label: p.name }))];
-  }, [items, t]);
   const params = child?.spec.inputs ? allFields(child.spec.inputs).filter((f) => f.type !== "info" && f.type !== "image") : [];
   const keys = new Set(params.map((f) => f.key));
   const records = params.filter((f) => f.type === "record");
@@ -121,8 +110,14 @@ export function SubprocessFields({ selfId, draft, setDraft }: { spec: ProcessSpe
   const set = (patch: Partial<SubprocessDraft>) => setDraft({ ...draft, ...patch });
   return (
     <>
-      <ChoiceField label={t("process.sub.process")} value={draft.processId || null} onChange={(processId) => set({ processId, map: {} })} choices={choices} />
-      {items && items.length === 0 && <p className="text-sm text-muted">{t("process.sub.none")}</p>}
+      <PickerChoiceField
+        label={t("process.sub.process")}
+        source={source}
+        value={draft.processId || null}
+        currentLabel={child?.spec.name}
+        onChange={(processId) => set({ processId, map: {} })}
+        empty={<p className="text-sm text-muted">{t("process.sub.none")}</p>}
+      />
       {params.length > 0 && (
         <fieldset className="space-y-3">
           <legend className="mb-1 text-sm text-muted">{t("process.sub.params")}</legend>

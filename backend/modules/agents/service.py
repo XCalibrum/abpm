@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.revision import revision
 from modules import audit, mcp_gateway
@@ -24,7 +26,7 @@ from modules.agents.spec import (
     capability_permission,
     privileged,
 )
-from modules.identity import Principal, access
+from modules.identity import Principal, access, folders
 from modules.identity import library as shared
 
 COPY_SUFFIX = " (kopia)"
@@ -391,16 +393,17 @@ async def sub_agent_usage(
 ) -> dict[str, list[dict[str, str]]]:
     """Agent → lista agentów, którzy mają go jako sub-agenta (``{"id", "name"}``). Z ``viewer`` bez cudzych
     prywatnych agentów (ich nazwy nie wychodzą poza właściciela)."""
+    # z definicji tylko lista sub-agentów: przy tysiącach agentów całe ``spec`` to megabajty na każdej stronie
     rows = await s.execute(
-        select(Agent.id, Agent.name, Agent.spec, Agent.owner_id, Agent.visibility).order_by(
-            func.lower(Agent.name)
-        )
+        select(
+            Agent.id, Agent.name, Agent.spec["sub_agents"], Agent.owner_id, Agent.visibility
+        ).order_by(func.lower(Agent.name))
     )
     out: dict[str, list[dict[str, str]]] = {}
-    for agent_id, name, spec, owner_id, visibility in rows:
+    for agent_id, name, refs, owner_id, visibility in rows:
         if viewer is not None and not access.can_view(viewer, owner_id, visibility, agent_id):
             continue
-        for ref in spec.get("sub_agents") or []:
+        for ref in refs or []:
             out.setdefault(ref["agent_id"], []).append({"id": agent_id, "name": name})
     return out
 
@@ -418,7 +421,12 @@ class AgentFilters:
     skill: str = ""
     sub_agents: bool | None = None
 
-    def matches(self, agent: Agent) -> bool:
+    @property
+    def active(self) -> bool:
+        return bool(self.model or self.effort or self.skill) or self.sub_agents is not None
+
+    def matches(self, agent: Any) -> bool:
+        """``agent``: encja albo wiersz z ``spec``."""
         spec = agent.spec
         if self.model and (spec.get("model") or DEFAULT_CHOICE) != self.model:
             return False
@@ -429,9 +437,9 @@ class AgentFilters:
         return self.sub_agents is None or bool(spec.get("sub_agents")) == self.sub_agents
 
 
-def models_in_use(found: list[Agent]) -> list[str]:
-    """Modele wybrane w podanych agentach (bez powtórzeń), do listy filtra. Domyślny: ``DEFAULT_CHOICE``."""
-    used = {str(a.spec.get("model") or DEFAULT_CHOICE) for a in found}
+def models_in_use(models: Iterable[str | None]) -> list[str]:
+    """Wybrane modele bez powtórzeń, do listy filtra. Brak własnego: ``DEFAULT_CHOICE``."""
+    used = {str(m or DEFAULT_CHOICE) for m in models}
     return sorted(used, key=lambda m: (m != DEFAULT_CHOICE, m.lower()))
 
 
@@ -443,6 +451,94 @@ async def list_agents(
     if actor is not None:
         stmt = shared.apply_filters(stmt, Agent, actor, **filters)
     return list(await s.scalars(stmt))
+
+
+@dataclass
+class AgentPage:
+    listed: listing.Listed[Agent]
+    #: modele w użyciu wśród wszystkich agentów zakresu (przed szukaniem i filtrami)
+    models: list[str]
+
+
+async def page_agents(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    scope: str = "all",
+    folder_id: str | None = None,
+    tag: str | None = None,
+    ids: list[str] | None = None,
+    exclude: list[str] | None = None,
+    text: str = "",
+    filters: AgentFilters | None = None,
+    in_folder: str | None = None,
+    q: str = "",
+    letter: str = "",
+    sort: listing.SortKey = "name",
+    direction: listing.SortDir | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> AgentPage:
+    """Strona listy agentów. Uprawnienia, zakres, folder i tag zawęża SQL (przed stroną), a konfiguracje
+    czytane są tylko dla pozycji ze strony (i dla wierszy objętych filtrem po konfiguracji).
+
+    ``text``: słowa szukane naraz w nazwie, roli i modelu (wybór sub-agentów); ``q`` to tylko nazwa."""
+    filters = filters or AgentFilters()
+    words = text.casefold().split()
+    columns: list[Any] = [
+        Agent.id,
+        Agent.name,
+        Agent.folder_id,
+        Agent.created_at,
+        Agent.updated_at,
+        Agent.spec["model"].as_string().label("model"),
+    ]
+    if words:
+        columns.append(Agent.spec["role"].as_string().label("role"))
+    if filters.active:
+        columns.append(Agent.spec)
+    stmt = shared.apply_filters(
+        select(*columns).order_by(func.lower(Agent.name)),
+        Agent,
+        actor,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        ids=ids,
+    )
+    if exclude:
+        stmt = stmt.where(Agent.id.not_in(exclude))
+    rows: list[Any] = list((await s.execute(stmt)).all())
+
+    def match(row: Any) -> bool:
+        if words:
+            blob = f"{row.name} {row.role or ''} {row.model or ''}".casefold()
+            if not all(w in blob for w in words):
+                return False
+        return not filters.active or filters.matches(row)
+
+    found = listing.arrange(
+        rows,
+        known_folders=(
+            [f.id for f in await folders.list_for(s, actor, "agents")] if in_folder else ()
+        ),
+        in_folder=in_folder,
+        q=q,
+        match=match,
+        letter=letter,
+        sort=sort,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
+    page = listing.Listed(
+        await listing.load_in_order(s, Agent, [r.id for r in found.items]),
+        found.total,
+        found.letters,
+        found.folder_counts,
+        found.all_total,
+    )
+    return AgentPage(page, models_in_use(r.model for r in rows))
 
 
 async def get_for(s: AsyncSession, actor: Principal, agent_id: str, *, edit: bool = False) -> Agent:
@@ -766,7 +862,8 @@ async def effective_knowledge(s: AsyncSession, spec: AgentSpec) -> list[Any]:
 
 async def capability_counts(s: AsyncSession, agents: list[Agent]) -> dict[str, tuple[int, int]]:
     """Na agenta: (źródła wiedzy, narzędzia usług i serwery MCP) z jego skilli, bez powtórzeń i bez brakujących."""
-    skills = {k.id: k for k in await s.scalars(select(LibrarySkill))}
+    wanted = list(dict.fromkeys(i for a in agents for i in a.spec.get("skills") or []))
+    skills = await library.skills_by_id(s, wanted)
     out: dict[str, tuple[int, int]] = {}
     for a in agents:
         knowledge: set[str] = set()

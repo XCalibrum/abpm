@@ -11,13 +11,18 @@ import unicodedata
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 SortKey = Literal["name", "created", "updated"]
 SortDir = Literal["asc", "desc"]
 
 #: największa strona listy
 MAX_PAGE = 200
+#: ile identyfikatorów w jednym zapytaniu (limit parametrów SQLite)
+_CHUNK = 900
 OTHER_LETTER = "#"
 _ALPHABET = {c: i for i, c in enumerate("aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż")}
 
@@ -79,13 +84,14 @@ def arrange[T: Row](
     in_folder: str | None = None,
     q: str = "",
     match: Callable[[T], bool] | None = None,
+    first: Callable[[T], bool] | None = None,
     letter: str = "",
     sort: SortKey = "name",
     direction: SortDir | None = None,
     limit: int | None = None,
     offset: int = 0,
 ) -> Listed[T]:
-    """``in_folder``: id folderu albo ``root``. Element z folderu, którego oglądający nie widzi (cudzy), liczy się
+    """``first``: pozycje, które idą na początek (kolejność w obu grupach zostaje). ``in_folder``: id folderu albo ``root``. Element z folderu, którego oglądający nie widzi (cudzy), liczy się
     do katalogu głównego. ``limit=None`` = bez stron."""
     folder_counts: dict[str, int] = {}
     for r in rows:
@@ -120,6 +126,24 @@ def arrange[T: Row](
         found.sort(
             key=lambda r: r.created_at if sort == "created" else r.updated_at, reverse=reverse
         )
+    if first is not None:
+        found.sort(key=lambda r: not first(r))
     total = len(found)
     page = found if limit is None else found[offset : offset + limit]
     return Listed(page, total, letters, folder_counts, len(rows))
+
+
+def id_set(value: str) -> list[str]:
+    """Identyfikatory z parametru zapytania (po przecinku), najwyżej ``MAX_PAGE``."""
+    return [x for x in value.split(",") if x][:MAX_PAGE]
+
+
+async def load_in_order[M](s: AsyncSession, model: type[M], ids: Sequence[str]) -> list[M]:
+    """Pełne encje w kolejności ``ids``. Lista czyta lekkie wiersze (nazwa, folder, daty), a całość tylko dla
+    pozycji, które naprawdę wychodzą w odpowiedzi."""
+    found: dict[str, M] = {}
+    key: Any = model.id  # type: ignore[attr-defined]
+    for start in range(0, len(ids), _CHUNK):
+        for row in await s.scalars(select(model).where(key.in_(ids[start : start + _CHUNK]))):
+            found[row.id] = row  # type: ignore[attr-defined]
+    return [found[i] for i in ids if i in found]

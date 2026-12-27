@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileText, Sparkles, Trash2 } from "lucide-react";
-import { Alert, Button, Card, ChoiceField, ConfirmDialog, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EntityFilter, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
 import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
-import type { AgentSummary } from "@/modules/agents/agentsApi";
+import { agentSource } from "@/modules/agents/agentsApi";
 import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -53,11 +53,8 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
   const [deleting, setDeleting] = useState(false);
   const pool = process.spec.pools.find((p) => p.id === step.pool);
   const [assistant, setAssistantId] = useState(pool && !pool.system ? (pool.agent_id ?? "") : "");
-  const [agents, setAgents] = useState<AgentSummary[]>([]);
+  const agents = useMemo(() => agentSource(), []);
   const manual = step.kind === "manual";
-  useEffect(() => {
-    if (manual) api<{ items: AgentSummary[] }>("/agents").then((r) => setAgents(r.items), () => undefined);
-  }, [manual]);
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
@@ -181,7 +178,7 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
         {manual && !ack && (
           <div className="space-y-1">
             <p className="text-sm text-muted">{t("process.assistant")}</p>
-            <ChoiceField modal label={t("process.assistant")} value={assistant} onChange={setAssistantId} choices={[{ value: "", label: t("process.assistant.none") }, ...agents.map((a) => ({ value: a.id, label: a.name, detail: a.role }))]} />
+            <EntityFilter label={t("process.assistant")} source={agents} value={assistant} onChange={setAssistantId} noneLabel={t("process.assistant.none")} />
             <p className="text-xs text-muted">{t("process.assistant.hint")}</p>
           </div>
         )}

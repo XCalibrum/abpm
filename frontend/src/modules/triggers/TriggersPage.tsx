@@ -3,7 +3,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
 import { useAddons } from "@/modules/addons";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
@@ -161,6 +161,18 @@ export function TriggersPage() {
     const timer = setInterval(reconnect, RECONNECT_MS);
     return () => clearInterval(timer);
   }, []);
+  // w filtrze tylko rodzaje, które występują wśród usług (przychodzą z serwera razem ze stroną)
+  const kindLabel = t("filters.kind");
+  const kindFilter: ListFilter<never> = {
+    id: "kind",
+    label: kindLabel,
+    summary: (v) => t(`trigger.kind.${v}`),
+    control: (value, onChange, meta) => {
+      const present = (meta as { kinds?: TriggerKind[] } | null)?.kinds ?? [];
+      const shown = (Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => k === value || present.includes(k));
+      return <Segmented label={kindLabel} value={value} onChange={onChange} options={[{ value: "", label: t("filters.kind.all") }, ...shown.map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))]} />;
+    },
+  };
   return (
     <FolderView<TriggerService>
       base={BASE}
@@ -170,9 +182,9 @@ export function TriggersPage() {
       emptyIcon={Zap}
       emptyText={t("empty.triggers")}
       searchLabel={t("trigger.search")}
-      kinds={{ of: (s) => s.kind, options: (Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k, label: t(`trigger.kind.${k}`) })) }}
+      filters={[kindFilter]}
       newItem={{ to: `${BASE}/new`, label: t("trigger.new") }}
-      fetchItems={(scope) => api<{ items: TriggerService[] }>(`/trigger-services${scope === "all" ? "" : `?scope=${scope}`}`).then((r) => r.items)}
+      fetchPage={(query) => api<PagedItems<TriggerService> & { kinds?: TriggerKind[] }>(`/trigger-services?${query}`)}
       idOf={(s) => s.id}
       nameOf={(s) => s.name}
       folderOf={(s) => s.folder_id}

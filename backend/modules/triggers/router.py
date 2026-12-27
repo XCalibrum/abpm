@@ -10,12 +10,13 @@ import logging
 from typing import Any, Literal
 from urllib.parse import unquote_plus
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
@@ -24,7 +25,6 @@ from modules.identity import (
     Permission,
     Principal,
     ResourceMeta,
-    access,
     audited_route,
     move_to_folder,
 )
@@ -120,23 +120,56 @@ def _closed_for_bridge(request: Request, svc: TriggerService | None) -> bool:
 async def list_services(
     request: Request,
     scope: str = "all",
+    folder_id: str | None = None,
+    q: str = "",
+    ids: str = "",
+    kind: str = Query(default="", max_length=12),
+    event: str = Query(default="", max_length=120),
+    has_event: bool = False,
+    limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),
+    offset: int = Query(default=0, ge=0),
+    in_folder: str | None = None,
+    letter: str = "",
+    sort: listing.SortKey = "name",
+    direction: listing.SortDir | None = Query(default=None, alias="dir"),
     p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    rows = [
-        r
-        for r in await service.list_services(s)
-        if access.can_view(p, r.owner_id, r.visibility, r.id)
-        and (scope != "mine" or r.owner_id == p.user_id)
-        and (scope != "public" or r.visibility == "public")
-    ]
-    stats = await service.event_stats(s, [r.id for r in rows])
-    plans = await service.schedule_info(s, rows, get_container(request).triggers.timezone)
+    """Usługi widoczne dla użytkownika (``scope`` = all | mine | public). ``kind``, ``event`` (dokładna nazwa
+    zdarzenia), ``has_event``, ``q``, ``ids``, foldery, litera, sortowanie, ``limit`` i ``offset`` jak na liście
+    agentów. Bez ``limit`` wszystkie. ``kinds`` to rodzaje do filtra."""
+    if folder_id == "root" and limit is not None and in_folder is None:
+        in_folder, folder_id = "root", None
+    result = await service.page_services(
+        s,
+        p,
+        scope=scope,
+        folder_id=folder_id,
+        ids=listing.id_set(ids) if ids else None,
+        kind=kind,
+        event=event,
+        has_event=has_event,
+        in_folder=in_folder,
+        q=q,
+        letter=letter,
+        sort=sort,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
+    found = result.listed
+    stats = await service.event_stats(s, [r.id for r in found.items])
+    plans = await service.schedule_info(s, found.items, get_container(request).triggers.timezone)
     return {
         "items": [
             {**service.to_dict(r), "events": stats.get(r.id), "schedule": plans.get(r.id)}
-            for r in rows
-        ]
+            for r in found.items
+        ],
+        "total": found.total,
+        "letters": found.letters,
+        "folder_counts": found.folder_counts,
+        "all_total": found.all_total,
+        "kinds": result.kinds,
     }
 
 

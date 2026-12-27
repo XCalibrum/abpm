@@ -21,6 +21,8 @@ TRIGGER_TOOLS = (
     "builder_replay_trigger_events",
 )
 PERMISSION = identity.Permission.TRIGGER_MANAGE
+#: najwyżej tyle usług w jednej odpowiedzi listy (reszta przez ``offset``)
+LIST_LIMIT = 50
 
 _SAMPLE = {
     "type": ["object", "null"],
@@ -65,15 +67,17 @@ async def _need_bridge(s: AsyncSession) -> None:
 def trigger_tools(
     sessionmaker: async_sessionmaker[AsyncSession],
 ) -> dict[str, mcp_gateway.BuiltinTool]:
-    async def list_triggers(grant: mcp_gateway.Grant, _args: dict[str, Any]) -> Any:
+    async def list_triggers(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        q = str(args.get("q") or "").strip()
+        limit = max(1, min(int(args.get("limit") or LIST_LIMIT), LIST_LIMIT))
+        offset = max(0, int(args.get("offset") or 0))
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
+            found = (await triggers.page_services(s, actor, q=q, limit=limit, offset=offset)).listed
             return {
-                "items": [
-                    _summary(svc)
-                    for svc in await triggers.list_services(s)
-                    if identity.access.can_view(actor, svc.owner_id, svc.visibility, svc.id)
-                ]
+                "items": [_summary(svc) for svc in found.items],
+                "total": found.total,
+                "offset": offset,
             }
 
     async def create_trigger(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
@@ -250,9 +254,16 @@ def trigger_tools(
                 "(schedule, z cron w config). Procesy czekają na zdarzenie w bloczku startowym. "
                 "Rodzaj addon to zdarzenia z dodatku, np. z urządzenia w UDM (źródło zakłada i zmienia administrator w "
                 "dodatku). Kafka, rabbitmq i addon mają listener.state: connected, connecting, "
-                "stopped albo error (z listener.error)."
+                "stopped albo error (z listener.error). Odpowiedź ma total: dalsze pozycje przez offset, szukanie po nazwie przez q."
             ),
-            input_schema={"type": "object", "properties": {}},
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "q": {"type": "string", "description": "Fragment nazwy"},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": LIST_LIMIT},
+                    "offset": {"type": "integer", "minimum": 0},
+                },
+            },
             handler=list_triggers,
             read_only=True,
         ),

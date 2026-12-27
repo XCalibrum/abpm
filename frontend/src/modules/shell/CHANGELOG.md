@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.25.0 — 2026-12-27
+- Ekran logowania w stylu „drony” ma duży omiatający radar, taki jak na podglądzie walki (`shared/radar.ts`).
+
 ## 0.24.0 — 2026-12-26
 - Licznik przy „Zadania” pyta tylko o liczbę (`/tasks?count=true`), więc nie urywa się na 200.
 

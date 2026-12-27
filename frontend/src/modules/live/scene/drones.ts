@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wygląd „drony” sceny Zatoki: nocne pole obrony z radarem, drony w miejsce statków, pociski z wież i eksplozje. */
 
+import { drawRadar } from "@/shared/radar";
 import { seeded } from "@/shared/ocean";
 import { HORIZON_Y } from "./model";
 
@@ -56,30 +57,7 @@ export function drawDroneField(ctx: CanvasRenderingContext2D, w: number, h: numb
   ctx.stroke();
 
   if (compact) return;
-  // radar: okręgi w perspektywie i obracający się snop
-  const cx = w / 2;
-  const cy = hy + (h - hy) * 0.6;
-  const rx = w * 0.46;
-  const ry = (h - hy) * 0.46;
-  ctx.strokeStyle = "rgba(94,234,212,0.14)";
-  for (const k of [0.33, 0.66, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * k, ry * k, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const sweep = time * 0.9;
-  for (let i = 0; i < 10; i += 1) {
-    ctx.fillStyle = `rgba(94,234,212,${0.09 * (1 - i / 10)})`;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.ellipse(cx, cy, rx, ry, 0, sweep - (i + 1) * 0.07, sweep - i * 0.07);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.font = "10px ui-monospace, monospace";
-  ctx.fillStyle = "rgba(94,234,212,0.45)";
-  ctx.textAlign = "left";
-  for (const k of [0.33, 0.66, 1]) ctx.fillText(`${Math.round(k * 1500)} m`, cx + rx * k * 0.71 + 3, cy + ry * k * 0.71);
+  drawRadar(ctx, w / 2, hy + (h - hy) * 0.6, w * 0.46, (h - hy) * 0.46, time);
 }
 
 /**

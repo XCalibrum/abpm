@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from "react";
 import { cn } from "./cn";
+import { drawRadar } from "./radar";
 
 export type TowerState = "idle" | "aiming" | "hit";
 
@@ -100,9 +101,9 @@ interface Target {
 
 /**
  * Obrona powietrzna w tle (logowanie, zgoda aplikacji): drony nadlatują, wieże śledzą je i zestrzeliwują.
- * Przy ograniczonym ruchu rysuje jedną nieruchomą klatkę.
+ * Przy ograniczonym ruchu rysuje jedną nieruchomą klatkę. `radar` dodaje duży omiatający radar wokół wież.
  */
-export function DroneBattle({ className }: { className?: string }) {
+export function DroneBattle({ className, radar = false }: { className?: string; radar?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -195,6 +196,7 @@ export function DroneBattle({ className }: { className?: string }) {
         ctx.lineTo(w, y);
       }
       ctx.stroke();
+      if (radar) drawRadar(ctx, w / 2, h * 0.7, w * 0.47, h * 0.25, time);
       for (const d of targets) {
         const x = d.x * w;
         const y = (d.y + Math.sin(time * 2 + d.phase) * 0.008) * h;
@@ -298,7 +300,7 @@ export function DroneBattle({ className }: { className?: string }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+  }, [radar]);
 
   return <canvas ref={ref} aria-hidden data-testid="drone-battle" className={className} style={{ width: "100%", height: "100%" }} />;
 }

@@ -8,6 +8,7 @@ import { SeasonLayer } from "@/modules/shell/SeasonLayer";
 import { KnowledgeFilePage, SourceDocumentPage } from "@/modules/sources";
 import { ChatPage } from "@/modules/chat/ChatPage";
 import { ConversationsRoute } from "@/modules/chat/ChatHistory";
+import { SubRunPage } from "@/modules/chat/SubRunPage";
 import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
 import { PoolFormPage } from "@/modules/process_editor/PoolFormPage";
 import { ProcessEditorPage } from "@/modules/process_editor/ProcessEditorPage";
@@ -143,6 +144,7 @@ export function App() {
           <Route path="agents/:agentId/child/new" element={<AgentChildCreatePage />} />
           <Route path="agents/:agentId/chat" element={<ChatPage />} />
           <Route path="agents/:agentId/chat/:conversationId" element={<ChatPage />} />
+          <Route path="agents/:agentId/chat/:conversationId/sub/:runId" element={<SubRunPage />} />
           <Route path="agents/:agentId/chats" element={<ConversationsRoute />} />
           <Route path="config/skills" element={<SkillsPage />} />
           <Route path="config/skills/:skillId" element={<SkillFormPage />} />

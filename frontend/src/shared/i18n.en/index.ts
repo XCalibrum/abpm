@@ -1623,7 +1623,6 @@ export const EN: Record<string, string> = {
   "agent.fleet.more": "+{count}",
   "agent.delete_blocked": "The agent is a sub-agent of other agents. Detach it first.",
   "run.live.delegation": "Delegation to a sub-agent",
-  "chat.delegation": "Delegation to {name}",
   "agent.block.tools": "Tools",
   "agent.block.knowledge": "Knowledge",
   "agent.block.rules": "Rules",

@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.errors import DomainError
 from modules import agents, mcp_gateway
+from modules.identity import Principal, deps
 from modules.runtime import AgentRun, RunOutcome, RunSpec, delegation
 from modules.settings import MAX_DELEGATION_DEPTH, MAX_DELEGATIONS, MAX_PARALLEL_RUNS
 
@@ -190,3 +191,59 @@ async def test_sub_agents_of_one_owner_are_limited_by_the_pool(client, container
     boss = await _agent(client, "Szef", [middle])
     run = await asyncio.wait_for(_run(client, rt, boss, "DELEGATE Środek|DELEGATE Liść|x"), 20)
     assert "Pracuje już 1 sub-agentów (limit 1)" in run["result_text"]
+
+
+async def test_delegations_list_and_trail_for_nested_delegations(client, container):
+    rt = _setup(container)
+    leaf = await _agent(client, "Liść")
+    middle = await _agent(client, "Środek", [leaf])
+    other = await _agent(client, "Inny")
+    boss = await _agent(client, "Szef", [middle, other])
+    run = await _run(client, rt, boss, "DELEGATE Środek|DELEGATE Liść|policz\nDELEGATE Inny|b")
+
+    items = (await client.get(f"/api/runs/{run['id']}/delegations")).json()["items"]
+    assert [(i["agent_name"], i["status"]) for i in items] == [
+        ("Środek", "succeeded"),
+        ("Inny", "succeeded"),
+    ]
+    assert items[0]["task"] == "DELEGATE Liść|policz"
+    deeper = (await client.get(f"/api/runs/{items[0]['id']}/delegations")).json()["items"]
+    assert [i["agent_name"] for i in deeper] == ["Liść"]
+
+    detail = (await client.get(f"/api/runs/{deeper[0]['id']}/delegation")).json()
+    assert [r["id"] for r in detail["trail"]] == [run["id"], items[0]["id"]]
+    assert detail["run"]["task"] == "policz" and detail["run"]["result"] == "wynik: policz"
+
+
+async def test_delegation_view_masks_secrets(client, container):
+    rt = _setup(container)
+    worker = await _agent(client, "Pracownik")
+    boss = await _agent(client, "Szef", [worker])
+    run = await _run(client, rt, boss, "DELEGATE Pracownik|zaloguj password=Tajne123456")
+    item = (await client.get(f"/api/runs/{run['id']}/delegations")).json()["items"][0]
+    child = (await client.get(f"/api/runs/{item['id']}/delegation")).json()["run"]
+    for text in (item["task"], item["result"], child["task"], child["result"]):
+        assert "Tajne123456" not in text and "zaloguj" in text
+
+
+async def test_delegation_view_hides_foreign_runs(client, container):
+    rt = _setup(container)
+    worker = await _agent(client, "Pracownik")
+    boss = await _agent(client, "Szef", [worker])
+    run = await _run(client, rt, boss, "DELEGATE Pracownik|a")
+    child = (await client.get(f"/api/runs/{run['id']}/delegations")).json()["items"][0]["id"]
+
+    async def stranger() -> Principal:
+        return Principal("obcy", "obcy", "Obcy", permissions=frozenset({"agent.run"}))
+
+    app = client._transport.app
+    app.dependency_overrides[deps.current_user] = stranger
+    try:
+        for path in (
+            f"/api/runs/{run['id']}/delegations",
+            f"/api/runs/{child}/delegation",
+            f"/api/runs/{child}/stream",
+        ):
+            assert (await client.get(path)).status_code == 404, path
+    finally:
+        app.dependency_overrides.clear()

@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** nowy.
+**wersja kontraktu:** 0.8.0 · **Źródło:** nowy.
 
 ## (a) Cel
 Rozmowa z własnym agentem: wiadomości, załączniki, odpowiedź na żywo, wyniki (pliki, linki).
@@ -23,6 +23,7 @@ Rozmowa z własnym agentem: wiadomości, załączniki, odpowiedź na żywo, wyni
 7. Mała scena (`ChatSea` z modułu `live`): jedna ośmiornica agenta i statki tylko tej rozmowy (`conversation_id`), między listą
    wiadomości a polem wpisywania, zwija się do zera bez aktywnego uruchomienia. Przycisk w nagłówku rozmowy i przełącznik w Ustawieniach, osobno dla konta
    (`abpm.chat.sea.<konto>`, domyślnie włączony). Lista rozmów odświeża się na `run.started` i `run.finished` agenta (`useLiveReload`).
+8. Zlecenia dla sub-agentów (`Delegations.tsx`): pod odpowiedzią wpis na każde zlecenie (stan z `GET /api/runs/{id}/delegations`, zdarzenia `delegation` są sygnałem do odświeżenia). Na ekranie rozmowy (`SubRunBase`) otwiera podczat `…/sub/:przebieg` z breadcrumbem przez wszystkie poziomy, w `AssistantPanel` i `EmbeddedChat` rozwija się w miejscu. Podczat nie ma pola wiadomości ani przerywania.
 
 ## (d) Granice — czego moduł NIE robi
 - „Uruchom proces” — Faza 3; historia „na czym agent pracował” — Faza 4.

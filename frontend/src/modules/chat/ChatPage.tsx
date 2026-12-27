@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2, Database, Download, ExternalLink, FileText, Info, Loader2, PanelRightClose, PanelRightOpen, Paperclip, Play, Send, Square, Star, TriangleAlert, Waves, Wrench, X } from "lucide-react";
+import { Database, Info, Loader2, PanelRightClose, PanelRightOpen, Paperclip, Play, Send, Square, Star, TriangleAlert, Waves, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, LinkButton, PageHeader, RelatedList, type RelatedItem } from "@/modules/design_system";
@@ -13,88 +13,14 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useLiveReload } from "@/shared/live";
 import { Markdown, type ResultFile } from "@/shared/markdown";
-import { ACTIVE, isImage, streamRun, toolLabel, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationContext, type ConversationDetail, type ConversationPage, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+import { ACTIVE, streamRun, type ArtifactItem, type BuilderItem, type AttachmentItem, type ConversationContext, type ConversationDetail, type ConversationPage, type ConversationSummary, type RunEventItem, type RunItem } from "./chatApi";
+import { DelegationList, SubRunBase } from "./Delegations";
+import { Artifacts, ToolList, toolsFrom } from "./runParts";
 import { FavoritesDialog, HISTORY_LIMIT, HistoryPanel } from "./ChatHistory";
 import { RecordAttachDialog, RecordChips, type RecordRef } from "@/modules/forms";
 import type { ProcessDetail } from "@/modules/process_editor/processApi";
 import { needsValues, runPath, startValues } from "@/modules/runs/startForm";
 import { conversationFiles, transcript } from "./processStart";
-
-interface ToolUse {
-  id: string;
-  name: string;
-  ok: boolean | null;
-}
-
-function toolsFrom(events: RunEventItem[]): ToolUse[] {
-  const uses: ToolUse[] = [];
-  for (const e of events) {
-    if (e.kind === "delegation") {
-      const id = `delegation:${String(e.data.child_run_id ?? "")}`;
-      const status = String(e.data.status ?? "");
-      const known = uses.find((u) => u.id === id);
-      if (known) known.ok = status === "succeeded";
-      else uses.push({ id, name: `delegate:${String(e.data.agent_name ?? "")}`, ok: status === "running" ? null : status === "succeeded" });
-    }
-    if (e.kind === "tool_use") uses.push({ id: String(e.data.id ?? ""), name: String(e.data.name ?? ""), ok: null });
-    if (e.kind === "tool_result") {
-      const use = uses.find((u) => u.id === e.data.tool_use_id);
-      if (use) use.ok = !e.data.is_error;
-    }
-  }
-  return uses;
-}
-
-function ToolList({ tools, labels }: { tools: ToolUse[]; labels: Record<string, string> }) {
-  const t = useT();
-  if (!tools.length) return null;
-  return (
-    <ul aria-label={t("chat.tools_used")} className="space-y-0.5 text-xs text-muted">
-      {tools.map((u) => (
-        <li key={u.id} className="flex items-center gap-1.5">
-          {u.ok === null ? <Loader2 size={12} className="animate-spin" aria-hidden /> : u.ok ? <CheckCircle2 size={12} className="text-success" aria-hidden /> : <TriangleAlert size={12} className="text-warning" aria-hidden />}
-          <Wrench size={12} aria-hidden />
-          <span>{u.name.startsWith("delegate:") ? t("chat.delegation", { name: u.name.slice(9) }) : toolLabel(u.name, labels, t)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Artifacts({ items }: { items: ArtifactItem[] }) {
-  const t = useT();
-  if (!items.length) return null;
-  return (
-    <ul aria-label={t("chat.results")} className="flex flex-wrap gap-2">
-      {items.map((a) =>
-        a.kind === "file" && isImage(a.name) ? (
-          <li key={a.id} className="w-full max-w-2xl space-y-1">
-            <img src={`/api/artifacts/${a.id}/preview`} alt={a.name} className="max-h-96 rounded-md border border-border bg-white object-contain" />
-            <a href={`/api/artifacts/${a.id}/download`} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-text">
-              <Download size={12} aria-hidden />
-              {a.name}
-            </a>
-          </li>
-        ) : a.kind === "file" ? (
-          <li key={a.id}>
-            <a href={`/api/artifacts/${a.id}/download`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs hover:border-accent/60">
-              <FileText size={12} aria-hidden />
-              {a.name}
-              <Download size={12} aria-hidden />
-            </a>
-          </li>
-        ) : (
-          <li key={a.id}>
-            <a href={a.location} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-xs items-center gap-1.5 truncate rounded-md border border-border bg-surface px-2 py-1 text-xs hover:border-accent/60">
-              <ExternalLink size={12} aria-hidden />
-              <span className="truncate">{a.name}</span>
-            </a>
-          </li>
-        ),
-      )}
-    </ul>
-  );
-}
 
 function AttachmentChips({ items, onRemove }: { items: AttachmentItem[]; onRemove?: (a: AttachmentItem) => void }) {
   const t = useT();
@@ -144,6 +70,7 @@ export function AgentAnswer({ run, labels }: { run: RunItem; labels: Record<stri
   return (
     <div className="space-y-2">
       <ToolList tools={toolsFrom(events)} labels={labels} />
+      <DelegationList runId={run.id} events={events} labels={labels} />
       {run.result_text && <Markdown text={run.result_text} files={files} />}
       {run.status !== "succeeded" && run.error && (
         <p role="alert" className="flex items-start gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
@@ -173,7 +100,7 @@ export function LiveAnswer({ run, labels, onDone, onTool }: { run: RunItem; labe
       run.id,
       (item) => {
         if (item.kind === "text_delta") setText((x) => x + String(item.data.text ?? ""));
-        else if (item.kind === "tool_use" || item.kind === "tool_result") {
+        else if (item.kind === "tool_use" || item.kind === "tool_result" || item.kind === "delegation") {
           setEvents((list) => [...list, item]);
           if (item.kind === "tool_result") onTool?.();
           if (item.kind === "tool_use") setText((x) => (x && !x.endsWith("\n\n") ? `${x}\n\n` : x));
@@ -194,6 +121,7 @@ export function LiveAnswer({ run, labels, onDone, onTool }: { run: RunItem; labe
   return (
     <div className="space-y-2" aria-live="polite">
       <ToolList tools={toolsFrom(events)} labels={labels} />
+      <DelegationList runId={run.id} events={events} labels={labels} />
       {text ? <Markdown text={text} /> : <p className="flex items-center gap-2 text-sm text-muted"><Loader2 size={14} className="animate-spin" aria-hidden />{run.status === "queued" ? t("chat.queued") : t("chat.thinking")}</p>}
     </div>
   );
@@ -465,6 +393,7 @@ export function ChatPage() {
   );
 
   return (
+    <SubRunBase.Provider value={conversationId ? `/agents/${agentId}/chat/${conversationId}/sub` : null}>
     <section className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={conv?.title ?? t("chat.title")}
@@ -582,5 +511,6 @@ export function ChatPage() {
       </div>
       <FavoritesDialog agentId={agentId} open={favorites} onOpenChange={setFavorites} />
     </section>
+    </SubRunBase.Provider>
   );
 }

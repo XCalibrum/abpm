@@ -22,7 +22,7 @@ from app.deps import db_session, get_container, page_params
 from modules import agents, settings
 from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
-from modules.runtime import agent_home, metrics, visibility
+from modules.runtime import agent_home, delegation_view, metrics, visibility
 from modules.runtime.catalog import page as catalog_page
 from modules.runtime.limits_router import router as limits_router
 from modules.runtime.manager import to_dict
@@ -421,6 +421,30 @@ async def get_run(
         "sub_agents": await _sub_agent_totals(s, run.id),
         "events": [{"seq": e.seq, "kind": e.kind, "data": e.data} for e in events],
     }
+
+
+@router.get("/{run_id}/delegations")
+async def list_delegations(
+    run_id: str,
+    request: Request,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zlecenia dla sub-agentów z danego przebiegu (stan na teraz, sekrety zamaskowane)."""
+    run = await visibility.ensure(s, me, await get_container(request).runs.get(s, run_id))
+    return {"items": await delegation_view.children(s, me, run)}
+
+
+@router.get("/{run_id}/delegation")
+async def get_delegation(
+    run_id: str,
+    request: Request,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Jedno zlecenie ze ścieżką od przebiegu głównego (podczat tylko do odczytu)."""
+    run = await visibility.ensure(s, me, await get_container(request).runs.get(s, run_id))
+    return await delegation_view.detail(s, me, run)
 
 
 @router.get("/{run_id}/stream")

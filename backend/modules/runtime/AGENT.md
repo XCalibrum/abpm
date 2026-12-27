@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.29.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
+**wersja kontraktu:** 0.31.0 · **Źródło:** nowy (wzór limitów: xbpm `ai/transport.py`).
 
 ## (a) Cel
 Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cursor CLI albo OpenHands
@@ -41,6 +41,7 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
 6. Delegacja ([ADR-004](../../../docs/adr/ADR-004-delegacja-do-sub-agentow.md)): agent z `sub_agents` ma narzędzia
    `delegate_to_agent` i `list_sub_agents`. Sub-agent to osobny przebieg z `parent_run_id` i `depth`, omija kolejkę,
    jest przerywany razem z rodzicem. Limity głębokości i liczby delegacji są w Ustawieniach.
+   Czat czyta zlecenia przez `delegation_view.py` (stan z `agent_runs`, nie ze zdarzeń).
 7. Strumień na żywo (`live.py`, `GET /api/live/stream`): SSE z migawką i zdarzeniami `run.queued|started|speak|thinking|tool_use|tool_result|delegated|finished`.
    Tylko metadane (nigdy prompt, wynik, delty ani `input` narzędzi). Administrator widzi wszystko, reszta swoje (`owner_id`).
    Pętla uzgadniania co 2 s z bazą (drugi węzeł klastra, zgubione zdarzenia), przy pustej sali co 30 s

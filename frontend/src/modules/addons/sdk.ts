@@ -19,6 +19,8 @@ export interface TriggerDraft {
   /** trasa dodatku: `POST url` tworzy (odpowiedź `{id}`), `PUT url/{id}` zmienia */
   url: string;
   body: Record<string, unknown>;
+  /** np. z propozycji AI: platforma wpisuje je w puste pola formularza */
+  suggested?: { name: string; event_name: string } | null;
 }
 
 export interface TriggerFormProps {

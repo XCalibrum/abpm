@@ -39,7 +39,7 @@ describe("Usługi wyzwalające", () => {
 
   it("nowa usługa z dodatku: rodzaj obok pozostałych, formularz dodatku i zapis jego trasą", async () => {
     function TriggerForm({ onChange }: TriggerFormProps) {
-      return <button type="button" onClick={() => onChange({ url: "/x/udm/trigger-services", body: { device_id: "abc" } })}>Wybierz mysz</button>;
+      return <button type="button" onClick={() => onChange({ url: "/x/udm/trigger-services", body: { device_id: "abc" }, suggested: { name: "Inna", event_name: "klik" } })}>Wybierz mysz</button>;
     }
     setAddonImporter(() => Promise.resolve({ TriggerForm }));
     resetAddons();
@@ -55,7 +55,6 @@ describe("Usługi wyzwalające", () => {
     await user.click(await screen.findByRole("radio", { name: "Urządzenie (UDM)" }));
     expect(screen.queryByText("Autoryzacja")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/Nazwa/), "Klik");
-    await user.type(screen.getByLabelText(/Zdarzenie/), "klik");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(await screen.findByText("Wybierz urządzenie i to, na co nasłuchiwać.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: /Uruchom|po zapisie/ }));

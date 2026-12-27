@@ -276,6 +276,12 @@ export function TriggerFormPage() {
   const addonId = editing ? audit?.config.addon : picked;
   const addon = kind === "addon" ? sources.find((a) => a.id === addonId) : undefined;
   const [draft, setDraft] = useState<TriggerDraft | null>(null);
+  const suggestedName = draft?.suggested?.name;
+  const suggestedEvent = draft?.suggested?.event_name;
+  useEffect(() => {
+    if (suggestedName) setName((now) => now || suggestedName);
+    if (suggestedEvent) setEventName((now) => now || suggestedEvent);
+  }, [suggestedName, suggestedEvent]);
   const sourceName = (a: (typeof sources)[number]) => `${a.triggers?.[locale] ?? a.triggers?.en ?? ""} (${a.name})`;
   const pickKind = (value: string) => {
     const [first, id = ""] = value.split(":");

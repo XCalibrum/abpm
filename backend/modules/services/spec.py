@@ -166,6 +166,16 @@ class OperationDef(_Strict):
             "od razu odpowiedź, że operacja czeka. Krok ze skip_hold wysyła od razu."
         ),
     )
+    #: poprawki zgadywanych argumentów sterujących (bariera na obce dane)
+    control: dict[str, bool] = Field(
+        default_factory=dict,
+        max_length=200,
+        description=(
+            "Poprawki argumentów sterujących (ścieżka np. to albo body.account: true = steruje, false = zwykła treść). "
+            "Argument sterujący decyduje, dokąd idą dane i na czym operacja działa. Bez wpisu XBPM zgaduje z nazwy. "
+            "Wartość spoza firmy w takim argumencie wymaga w trybie blokady zgody człowieka. Zmienia to tylko człowiek."
+        ),
+    )
     enabled: bool = True
 
     def holds(self) -> bool:

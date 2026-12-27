@@ -65,6 +65,12 @@ export interface ImportPreview {
   truncated: boolean;
 }
 
+export interface ControlArg {
+  path: string;
+  guessed: string | null;
+  control: boolean;
+}
+
 export interface Operation extends OperationSummary {
   description: string;
   enabled: boolean;
@@ -78,6 +84,10 @@ export interface Operation extends OperationSummary {
   error_example: unknown;
   mock_examples?: MockExample[];
   effect_class?: EffectClass;
+  /** poprawki argumentów sterujących (ścieżka → czy steruje) */
+  control?: Record<string, boolean>;
+  /** argumenty ze schematu: co zgaduje serwer i co obowiązuje po poprawkach */
+  control_args?: ControlArg[];
   /** poczekalnia w minutach, 0 = wyłączona */
   hold_minutes?: number;
   /** Ważność odczytu w sekundach (0 = wyłączone, tylko operacja odczytu). */

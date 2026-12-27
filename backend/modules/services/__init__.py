@@ -27,13 +27,16 @@ from modules.services.catalog import delete as delete_service
 from modules.services.client import CallResult
 from modules.services.control import (
     ControlArg,
+    Gate,
     ToolShape,
     ToolWatch,
     Via,
     control_args,
     mark_of,
     operation_shape,
+    oversized,
     response_mark,
+    schema_controls,
 )
 from modules.services.effect import (
     EffectCall,
@@ -69,6 +72,7 @@ __all__ = [
     "EffectJournal",
     "EffectResult",
     "Found",
+    "Gate",
     "Held",
     "OperationDef",
     "ParamDef",
@@ -106,7 +110,9 @@ __all__ = [
     "note_finish",
     "operation_shape",
     "operations_of",
+    "oversized",
     "response_mark",
+    "schema_controls",
     "search",
     "to_dict",
     "update_operation",

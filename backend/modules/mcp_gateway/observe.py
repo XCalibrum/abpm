@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Brama MCP a pochodzenie danych: przed wywołaniem zgłasza argumenty, po nim pochodzenie wyniku.
+"""Brama MCP a pochodzenie danych: przed wywołaniem bariera, po nim pochodzenie wyniku (A46).
 
-Sama obserwacja. Błąd obserwatora zostaje w logu, a narzędzie działa tak samo z nim i bez niego.
+Poza trybem blokady nic tu nie zatrzymuje wywołania, a błąd obserwatora zostaje w logu. W trybie blokady bariera
+wstrzymuje wywołanie z obcą wartością w argumencie sterującym, a błąd sprawdzenia też je wstrzymuje.
 """
 
 from __future__ import annotations
@@ -18,12 +19,24 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 #: narzędzia komend lokalnych (A33): każdy argument trafia do wiersza poleceń
 COMMAND_PREFIX = "cmd_"
+#: narzędzia zmieniające definicje i dane XBPM (A21): przy obcych danych steruje każdy argument, bo proces zapisany
+#: przez agenta staje się potem zaufanym źródłem
+BUILDER_PREFIX = "builder_"
+UNCHECKED = "Bariera nie mogła sprawdzić wywołania, więc zostało wstrzymane."
 
 
-async def before(ctx: Context, tool: ToolInfo | BuiltinTool, args: dict[str, Any]) -> None:
+async def _blocking(watch: services.ToolWatch) -> bool:
+    try:
+        return await watch.blocking()
+    except Exception:
+        return False
+
+
+async def before(ctx: Context, tool: ToolInfo | BuiltinTool, args: dict[str, Any]) -> str:
+    """Niepusty tekst: wywołania nie wolno wykonać, a to jest odpowiedź dla agenta."""
     watch, run_id = ctx.services.watch, ctx.grant.run_id
     if watch is None or run_id is None:
-        return
+        return ""
     try:
         if isinstance(tool, ToolInfo):
             svc = await services.get(ctx.session, tool.ref.service_id)
@@ -36,22 +49,28 @@ async def before(ctx: Context, tool: ToolInfo | BuiltinTool, args: dict[str, Any
                 schema=tool.input_schema,
                 read_only=tool.read_only,
                 runs_command=tool.name.startswith(COMMAND_PREFIX),
+                all_control=tool.name.startswith(BUILDER_PREFIX) and not tool.read_only,
             )
-        await watch.agent_call(run_id, shape, args, "gateway")
+        gate = await watch.gate_agent(run_id, shape, args)
     except Exception:
-        log.warning("Pochodzenie argumentów %s pominięte", tool.name, exc_info=True)
+        log.warning("Bariera: pominięte %s", tool.name, exc_info=True)
+        return UNCHECKED if await _blocking(watch) else ""
+    return "" if gate.ok else gate.message
 
 
-async def after(ctx: Context, tool: ToolInfo | BuiltinTool, value: Any) -> None:
-    """``value``: wynik narzędzia wbudowanego. Dla usługi liczy się tylko jej ustawienie „Dane z zewnątrz”."""
+async def after(
+    ctx: Context, tool: ToolInfo | BuiltinTool, value: Any, args: dict[str, Any] | None = None
+) -> str:
+    """``value``: wynik narzędzia wbudowanego. Dla usługi liczy się tylko jej ustawienie „Dane z zewnątrz”.
+    Niepusty tekst: wyniku nie wolno przekazać agentowi, a to jest odpowiedź zamiast niego."""
     watch, run_id = ctx.services.watch, ctx.grant.run_id
     if watch is None or run_id is None:
-        return
+        return ""
     try:
         if isinstance(tool, ToolInfo):
             svc = await services.get(ctx.session, tool.ref.service_id)
-            await watch.agent_read(run_id, services.response_mark(svc))
-        else:
-            await watch.builtin_read(run_id, tool.name, value)
+            return await watch.agent_read(run_id, services.response_mark(svc))
+        return await watch.builtin_read(run_id, tool.name, value, args)
     except Exception:
         log.warning("Pochodzenie wyniku %s pominięte", tool.name, exc_info=True)
+        return ""

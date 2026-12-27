@@ -108,6 +108,14 @@ RESUME_PROMPT = (
 )
 #: ile razy asystent napraw może wznowić ten sam przebieg
 MAX_REPAIR_RESUMES = 5
+#: krok czeka na zgodę człowieka na obce dane w argumencie sterującym (bariera, A46)
+TAINT_PHASE = "taint"
+TAINT_REFUSED = "Człowiek nie zgodził się na wywołanie z danymi spoza firmy."
+TAINT_UNCHECKED = "Bariera nie mogła sprawdzić wywołania, więc zostało wstrzymane."
+TAINT_APPROVED = (
+    "Człowiek zgodził się na wstrzymane wywołanie. Wykonaj je teraz z dokładnie tymi samymi argumentami "
+    "sterującymi i dokończ krok."
+)
 MESSAGES = {
     "discarded": "Odrzucony po błędzie.",
     "cancelled": "Przerwano na prośbę użytkownika.",
@@ -1979,6 +1987,10 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         failure = ""
         origin = OWN_DATA
         hold_id: str | None = None
+        warning = ""
+        answer = await self._taint_answer(run_id)
+        if answer is not None and not answer["approved"]:
+            return await self._fail_step(run_id, answer["record"], step, answer["message"])
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
             waits = (st.get("pending") or {}).get("phase") == HOLD_PHASE
@@ -1986,7 +1998,10 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             return await self._at_effect(run_id, step)
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
-            rec = await self._record(s, run, step)
+            rec = await s.get(StepRun, answer["record"]) if answer else None
+            if rec is None:
+                rec = await self._record(s, run, step)
+            rec.status = "running"
             await s.commit()
             rec_id = rec.id
             try:
@@ -2003,18 +2018,30 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 args = self._call_args(step, st, op)
                 origin = services.response_mark(svc)
                 shape = services.operation_shape(svc, step.service_operation, op)
-                if op.holds() and not step.skip_hold and run.world_id is None:
-                    # numer skutku przed odłożeniem: po awarii krok wróci do niego, zamiast odłożyć drugi
-                    hold_id = new_id()
-                    st["pending"] = {"phase": HOLD_PHASE, "effect": hold_id, "record": rec_id}
-                    run.state = st
-                    await s.commit()
+                holds_effect = op.holds() and not step.skip_hold and run.world_id is None
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
         if not failure:
+            gate = await self._watch_call(run_id, rec_id, step, st, shape, args)
+            if gate is None:
+                failure = TAINT_UNCHECKED
+            elif not gate.ok:
+                if gate.holds:
+                    return await self._ask_taint(run_id, rec_id, step, list(gate.holds), {})
+                failure = gate.message
+            else:
+                warning = gate.warning
+        if not failure and holds_effect:
+            async with self.sessionmaker() as s:
+                run, _spec, st = await self._load(s, run_id)
+                # numer skutku przed odłożeniem: po awarii krok wróci do niego, zamiast odłożyć drugi
+                hold_id = new_id()
+                st["pending"] = {"phase": HOLD_PHASE, "effect": hold_id, "record": rec_id}
+                run.state = st
+                await s.commit()
+        if not failure:
             try:
                 assert self.gateway is not None and step.service_id is not None
-                await self._watch_call(run_id, rec_id, step, st, shape, args)
                 async with released():
                     result = await self.gateway.call(
                         step.service_id,
@@ -2031,7 +2058,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             else:
                 if result.get("held"):
                     return await self._at_effect(run_id, step)
-                return await self._service_done(run_id, rec_id, step, args, result, origin)
+                return await self._service_done(run_id, rec_id, step, args, result, origin, warning)
         return await self._fail_step(run_id, rec_id, step, failure.strip())
 
     async def _watch_call(
@@ -2042,15 +2069,92 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         st: dict[str, Any],
         shape: services.ToolShape,
         args: dict[str, Any],
-    ) -> None:
-        """Zgłasza argumenty i ich pochodzenie obserwatorowi (A46). Jego błąd nie zmienia kroku."""
+    ) -> services.Gate | None:
+        """Zgłasza argumenty i ich pochodzenie obserwatorowi i pyta barierę (A46). ``None``: w trybie blokady nie dało
+        się sprawdzić, poza nim błąd obserwatora nie zmienia kroku."""
         watch = self.gateway.watch if self.gateway is not None else None
         if watch is None:
-            return
+            return services.Gate()
         try:
-            await watch.step_call(run_id, rec_id, shape, args, provenance.call_args(step, st))
+            return await watch.step_call(
+                run_id, rec_id, shape, args, provenance.call_args(step, st)
+            )
         except Exception:
-            log.warning("Pochodzenie argumentów kroku %s pominięte", step.id, exc_info=True)
+            log.warning("Bariera kroku %s zawiodła", step.id, exc_info=True)
+            return None if await self._blocking() else services.Gate()
+
+    async def _blocking(self) -> bool:
+        watch = self.gateway.watch if self.gateway is not None else None
+        try:
+            return watch is not None and await watch.blocking()
+        except Exception:
+            return False
+
+    async def _step_holds(self, run_id: str, step_id: str) -> list[str] | None:
+        """Wstrzymane wywołania agentów kroku. ``None``: w trybie blokady nie dało się ich sprawdzić."""
+        watch = self.gateway.watch if self.gateway is not None else None
+        if watch is None:
+            return []
+        try:
+            return await watch.step_holds(run_id, step_id)
+        except Exception:
+            log.warning("Bariera kroku %s zawiodła", step_id, exc_info=True)
+            return None if await self._blocking() else []
+
+    async def _ask_taint(
+        self, run_id: str, rec_id: str, step: Step, holds: list[str], extra: dict[str, Any]
+    ) -> bool:
+        """Pyta człowieka o wstrzymane wywołania. Krok czeka na odpowiedź."""
+        watch = self.gateway.watch if self.gateway is not None else None
+        assert watch is not None
+        body = await watch.question(holds)
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            rec = await s.get(StepRun, rec_id)
+            assert rec is not None
+            task = await human.create(
+                s,
+                owner_id=run.owner_id,
+                run_id=run.id,
+                step_id=step.id,
+                kind="approval",
+                title=f"Dane spoza firmy: {step.title}"[:200],
+                body=body,
+                final=True,
+            )
+            rec.status = "waiting"
+            st["pending"] = {
+                "phase": TAINT_PHASE,
+                "task": task.id,
+                "record": rec_id,
+                "holds": holds,
+                **extra,
+            }
+            run.state, run.status = st, "waiting_human"
+            await s.commit()
+        await watch.asked(holds, task.id)
+        return False
+
+    async def _taint_answer(self, run_id: str) -> dict[str, Any] | None:
+        """Odpowiedź człowieka na pytanie bariery (zgoda albo odmowa już zapisana) albo ``None``."""
+        async with self.sessionmaker() as s:
+            run = await self.get(s, run_id)
+            pending = dict((run.state or {}).get("pending") or {})
+        if pending.get("phase") != TAINT_PHASE or "response" not in pending:
+            return None
+        watch = self.gateway.watch if self.gateway is not None else None
+        assert watch is not None
+        response = pending["response"]
+        approved = response.get("decision") == "approve"
+        await watch.decide(pending["holds"], approved, response.get("by"))
+        note = str(response.get("text") or "").strip()
+        return {
+            **pending,
+            "approved": approved,
+            "message": f"{TAINT_REFUSED} {note}".strip(),
+        }
 
     async def _service_done(
         self,
@@ -2060,6 +2164,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         args: dict[str, Any],
         result: dict[str, Any],
         origin: Mark,
+        warning: str = "",
     ) -> bool:
         body = result.get("body")
         status = result.get("status")
@@ -2102,7 +2207,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             else:
                 st.get("data", {}).pop(step.id, None)
             output = text or f"Status {status}"
-            self._end_rec(rec, "done", output=output)
+            self._end_rec(rec, "done", output=output, note=warning or None)
             _put_result(st, step, output, origin)
             if not (full := _state_error(st)):
                 self._go(run, st, _next_target(spec, step))
@@ -3629,6 +3734,9 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         return True
 
     async def _at_task(self, run_id: str, step: Step) -> bool:
+        answer = await self._taint_answer(run_id)
+        if answer is not None and not answer["approved"]:
+            return await self._fail_step(run_id, answer["record"], step, answer["message"])
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             pending = st.get("pending") or {}
@@ -3642,7 +3750,12 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             workdir: str | None = None
             resume = False
             reader: protocol.Excerpts | None = None
-            if pending.get("phase") == "question" and "response" in pending:
+            if answer is not None:
+                rec = await s.get(StepRun, answer["record"])
+                prompt = TAINT_APPROVED
+                asked = int(answer.get("asked", 0))
+                session_id, workdir, resume = answer.get("session"), answer.get("workdir"), True
+            elif pending.get("phase") == "question" and "response" in pending:
                 rec = await s.get(StepRun, pending["record"])
                 answer = pending["response"].get("text", "")
                 prompt = f"Odpowiedź człowieka na Twoje pytanie:\n{answer}\n\nDokończ krok."
@@ -3719,6 +3832,12 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             if missing is not None:
                 reason = f"Agentowi brakuje narzędzi do tego kroku: {missing or 'nie podał jakich'}"
                 return await self._fail_step(run_id, rec_id, step, reason[:2000])
+        holds = await self._step_holds(run_id, step.id)
+        if holds is None:
+            return await self._fail_step(run_id, rec_id, step, TAINT_UNCHECKED)
+        if holds:
+            kept = {"asked": asked, "session": done.session_id, "workdir": done.workdir}
+            return await self._ask_taint(run_id, rec_id, step, holds, kept)
         return await self._task_result(run_id, rec_id, step, done, asked)
 
     async def _widen(self, run_id: str, step_id: str) -> bool:

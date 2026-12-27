@@ -4,6 +4,7 @@ Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą z
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
+- Bariera na dane spoza firmy (domyślnie wyłączona, Ustawienia, zakładka procesów): tryb ostrzeżenia albo blokady z pytaniem do człowieka, gdy wartość z maila, formularza publicznego albo z sieci ma sterować adresatem, numerem konta, adresem URL, poleceniem czy zmienianym zasobem.
 - Adresy stron są zdaniami po polsku i po angielsku (`/edytuje/proces/urlopy-3f2a91c4`, `/editing/process/urlopy-3f2a91c4`). Stare adresy dalej działają.
 - Bliźniak procesu, etap 1 (domyślnie wyłączony, na razie tylko przez API): próba opublikowanego procesu w zamkniętym świecie, bez ruchu na zewnątrz, bez zmian w prawdziwych danych i z zegarem, który przeskakuje czekanie. Kroki agentów i wywołania usług są w próbie odrzucane z jasnym powodem.
 - Limity tokenów obejmują też krótkie zapytania do AI (pomoc przy tekście, AI ścieżki systemowej, Doktor procesów). Po przekroczeniu widać powód, a krok procesu nie idzie dalej na pustej odpowiedzi. Usunięcie uruchomienia z historii nie odnawia limitu.

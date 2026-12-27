@@ -13,7 +13,7 @@ from app.core.errors import DomainError
 from app.core.redaction import redact
 from modules import credentials, identity, mcp_gateway, services
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
-from modules.builder.hold_guard import ensure_operation
+from modules.builder.hold_guard import ensure_control, ensure_operation
 
 WRITE_TOOLS = (
     "builder_create_service",
@@ -84,6 +84,7 @@ def write_tools(
                     raise DomainError("builder.bad_args", "operations to obiekt {nazwa: operacja}.")
                 for name, body in raw_ops.items():
                     op = parse(services.OperationDef, body, f"operacja {name}")
+                    ensure_control(None, op)
                     await services.add_operation(s, svc.id, actor, name, op)
             except DomainError as exc:
                 await s.rollback()
@@ -114,11 +115,13 @@ def write_tools(
                 before = None if new else services.operations_of(current).get(name)
                 if before is not None:
                     # te pola mógł ustawić człowiek, więc pominięcie ich w nowej definicji nie kasuje ustalenia
-                    kept = {"effect_class", "fresh_seconds", "hold_minutes"} - op.model_fields_set
+                    kept = {"effect_class", "fresh_seconds", "hold_minutes", "control"}
+                    kept -= op.model_fields_set
                     op = op.model_copy(update={field: getattr(before, field) for field in kept})
                     ensure_operation(before, op)
                     if "hold_minutes" in kept and not op.holds():
                         op = op.model_copy(update={"hold_minutes": 0})
+                ensure_control(before, op)
                 fn = services.add_operation if new else services.update_operation
                 svc = await fn(s, svc_id, actor, name, op)
             except DomainError as exc:

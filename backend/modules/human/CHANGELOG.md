@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.20.0 — 2026-12-27
+- Odpowiedź akceptacji zawiera `by` (identyfikator decydującego).
+
 ## 0.19.2 — 2026-12-27
 - Pole tylko do odczytu w podglądzie nie blokuje akceptacji swoją długością ani wzorcem i zostaje w całości.
 

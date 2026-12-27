@@ -501,7 +501,7 @@ async def complete(
             raise _invalid("Zaakceptuj wynik albo odrzuć go z uwagami.", "decision")
         if decision == "reject" and not text and not task.final:
             raise _invalid("Napisz, co poprawić — agent dostanie Twoje uwagi.", "text")
-        response = {"decision": decision, "text": text}
+        response = {"decision": decision, "text": text, "by": actor.user_id}
     elif task.kind in REPAIR_KINDS:
         response = _repair_response(task, decision, text, values or {})
         response["by"] = actor.user_id

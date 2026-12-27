@@ -12,6 +12,7 @@ import { BrokerOperationForm, isBroker } from "./BrokerPages";
 import { EffectClassField } from "./EffectClassField";
 import { FreshField } from "./FreshField";
 import { HoldField, holdMinutes } from "./HoldField";
+import { ControlArgsField } from "./ControlArgsField";
 import type { EffectClass, MockExample, ServiceItem } from "./servicesApi";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -103,6 +104,7 @@ export function ServiceOperationFormPage() {
   const [activeMock, setActiveMock] = useState("");
   const mockNames = mockExamples.map((m) => m.name.trim()).filter(Boolean);
   const updateMock = (index: number, changes: Partial<MockDraft>) => setMockExamples((all) => all.map((m, i) => (i === index ? { ...m, ...changes } : m)));
+  const [control, setControl] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -137,6 +139,7 @@ export function ServiceOperationFormPage() {
     setHold(existing.hold_minutes ? String(existing.hold_minutes) : "");
     setFreshSeconds(existing.fresh_seconds ? String(existing.fresh_seconds) : "");
     setEnabled(existing.enabled);
+    setControl(existing.control ?? {});
     setParams(existing.params.map(paramDraft));
     setBodySchema(jsonText(existing.body_schema));
     setBodyRequired(existing.body_required);
@@ -176,6 +179,7 @@ export function ServiceOperationFormPage() {
         hold_minutes: holdMinutes(hold, effectClass, readOnly),
         fresh_seconds: Number(freshSeconds) || 0,
         enabled,
+        control,
       };
       const opName = editing ? operation : identifier.trim() || slugifyOperation(title);
       if (editing) {
@@ -299,6 +303,7 @@ export function ServiceOperationFormPage() {
       {readOnly ? <FreshField value={freshSeconds} onChange={setFreshSeconds} serviceId={serviceId} operation={editing ? operation : null} /> : <EffectClassField value={effectClass} onChange={setEffectClass} />}
       {!readOnly && effectClass === "irreversible" && <HoldField value={hold} onChange={setHold} />}
       <Switch checked={enabled} onChange={setEnabled} label={t("svc.operation.enabled")} />
+      {editing && <ControlArgsField args={existing?.control_args ?? []} value={control} onChange={setControl} />}
 
       <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.params")}>
         <div className="flex items-center justify-between gap-2">

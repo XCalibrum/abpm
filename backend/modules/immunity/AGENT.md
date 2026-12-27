@@ -1,15 +1,16 @@
-# A46 — immunity (układ odpornościowy, etap 1)
+# A46 — immunity (układ odpornościowy, etapy 1 i 2)
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.1.0 · **Źródło:** nowy
+**wersja kontraktu:** 0.3.0 · **Źródło:** nowy
 
 ## (a) Cel
 Pokazać, w których procesach wartość spoza firmy steruje narzędziem: które wywołanie, który argument, skąd wartość.
-Etap 1 tylko obserwuje. Niczego nie blokuje, nie opóźnia i nie zmienia w przebiegu.
+Etap 1 obserwuje. Etap 2 to bariera na argumentach sterujących: `immunity.barrier` = `off` (domyślnie), `warn`, `block`.
 
 ## (b) Kontrakt
-- **provides:** `Watch` (port `services.ToolWatch`), `report`, `for_process_run`, `for_agent_run`, encja `TaintFinding`,
+- **provides:** `Watch` (port `services.ToolWatch`), `report`, `for_process_run`, `for_agent_run`, encje `TaintFinding` i `TaintHold`,
+  `decide_hold`, `waiting`, GET `/api/immunity/holds`, POST `/api/immunity/holds/{id}`,
   GET `/api/immunity/report`, `/api/process-runs/{id}/taint`, `/api/runs/{id}/taint`.
 - **requires:** A03, A07 (port, `control_args`), A09 (`AgentRun`, `provenance`), A15 (`ProcessRun`, `StepRun`, `provenance`),
   A22 (`records.origin`), core (`taint`). **api_requires:** A03.
@@ -30,25 +31,42 @@ Etap 1 tylko obserwuje. Niczego nie blokuje, nie opóźnia i nie zmienia w przeb
    `cli` narzędzia wbudowane CLI i `mcp` zewnętrzne serwery MCP (oba ze strumienia zdarzeń).
 7. Wpis powstaje tylko dla obcego argumentu sterującego. Wartość: `redact(text=True)`, potem skrócenie do 200 znaków.
 8. Raport grupuje po procesie, kroku, narzędziu i argumencie. Widać tylko przebiegi, które osoba może otworzyć.
-9. Błąd obserwatora trafia do logu. Pilnują tego `Watch`, `mcp_gateway/observe.py`, `runtime/outside.py` i silnik.
+9. Błąd obserwatora trafia do logu. Poza trybem `block` nie zmienia wywołania, w trybie `block` zatrzymuje je.
 
-## (d) Granice — czego moduł NIE robi
-- **Narzędzia wbudowane CLI i zewnętrzne MCP omijają bramę.** XBPM widzi je w strumieniu dopiero po decyzji agenta, więc
-  blokada w bramie ich nie obejmie. Etap 2 musi uruchamiać agenta z obcymi danymi bez nich (lista narzędzi przy
-  starcie) albo w kwarantannie. Etap 1 niczego w nich nie zmienia.
+### Bariera (etap 2, `barrier.py`)
+- Argumenty sterujące: zgadywane, człowiek poprawia w operacji (`control`). Za długie albo za głębokie argumenty liczą się
+  jako sterujące w całości.
+- `warn`: wywołanie idzie dalej, obserwacja dostaje werdykt, krok usługi dostaje notatkę.
+- `block`: obca i niepotwierdzona wartość sterująca tworzy `TaintHold`. Krok usługi i krok agenta dostają zadanie
+  akceptacji, rozmowy rozstrzyga właściciel albo administrator na `/runs/foreign`. Zgoda dotyczy dokładnie tych wartości
+  w tym przebiegu (skrót), odmowa obowiązuje dla agenta do końca przebiegu.
+- Narzędzia omijające bramę: przebieg obcy, z zewnętrznym MCP, z WebFetch albo WebSearch, albo z usługą „Dane z
+  zewnątrz” rusza tylko z Read, Grep, Glob, bez zewnętrznych MCP (`agent_runs.barrier = sealed`). Przebieg z Bash, Write
+  albo Edit (`open`) nie dostaje obcej treści z bramy. Copilot i Cursor nie ruszają jako `sealed`.
+
+## (d) Granice — czego moduł i bariera NIE obejmują
+- Agent z czystym startem i Bash z siecią może sam pobrać treść z WWW. XBPM nie wie, co przyszło, więc kolejne polecenia
+  nie są strzeżone.
+- Przepływ sterowania bez etykiety: gałąź albo decyzja wybrana na podstawie obcej wartości przechodzi.
+- Zgadywanie argumentów może coś pominąć. Ratunkiem jest ręczne oznaczenie w operacji.
+- Bariera pilnuje, kto steruje wywołaniem, nie czy treść jest prawdziwa. Zgoda obejmuje wartości sterujące, nie całą treść,
+  a zamaskowanych sekretów zatwierdzający nie widzi.
+- Tekst wklejony przez człowieka jest zaufany. Komentarze i notatki zapisane przez agenta z obcym kontekstem wracają jako
+  wewnętrzne. Wyniki szukania w bibliotece (sam tekst) nie mają etykiety. Etykieta z pamięci i biblioteki ginie, gdy usunie
+  się przebieg źródłowy.
 - Etykieta rekordu dotyczy całego rekordu, nie pola, i nie znika po poprawce człowieka.
-- Pamięć agentów, wyniki dawnych przebiegów i biblioteka liczą się jako wewnętrzne, choć mogły powstać z obcej treści.
 - Usługa bez „Danych z zewnątrz” daje wynik wewnętrzny, nawet gdy odsyła obcy argument.
-- Przepływ sterowania bez etykiety: gałąź wybrana na podstawie obcej wartości nie jest obserwacją.
-- Tekst wklejony przez człowieka jest zaufany.
-- Nazwy narzędzi innych wykonawców niż Claude CLI są rozpoznawane częściowo (`runtime/outside.py`).
+- Wywołania usług z pól formularza (podpowiedzi, formularz publiczny) nie przechodzą przez barierę.
+- Wstrzymania z kroku decyzji (bramka AI) widać tylko w raporcie.
+- Usunięcie narzędzi z Claude CLI testy sprawdzają na `RunSpec`, bez prawdziwego CLI.
 
 ## (e) Kryteria akceptacji i testy
 - [x] obca wartość w argumencie sterującym z kroku, agenta, narzędzia CLI, i brak wpisu dla zaufanych i dla samej treści
 - [x] redakcja wartości, usunięcie przebiegu, błąd obserwatora bez wpływu na wywołanie
 - [x] raport: grupy, strony, okres, 401 bez logowania, pusto i 404 dla obcej osoby, komplet dla audytora
+- [x] bariera: ataki bezpośrednie i pośrednie (`tests/test_barrier.py`) i zwykłe sprawy bez zatrzymań
 - Komenda: `cd backend && .venv/Scripts/python -m pytest modules/immunity`
 - Propagacja: `modules/engine/tests/test_provenance.py`, `tests/test_taint.py`, `modules/services/tests/test_control.py`
 
 ## (f) Referencje
-- `todo/przyszlosc/18-odpornosc-PLAN.md`, etap 1
+- `todo/przyszlosc/18-odpornosc-PLAN.md`, etapy 1 i 2

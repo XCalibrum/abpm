@@ -29,6 +29,21 @@ def ensure_operation(before: services.OperationDef, after: services.OperationDef
         )
 
 
+CONTROL = (
+    "Nie zmniejszasz listy argumentów sterujących (control). To bariera na dane spoza firmy, więc argument jako zwykłą "
+    "treść oznacza człowiek na ekranie usługi."
+)
+
+
+def ensure_control(before: services.OperationDef | None, after: services.OperationDef) -> None:
+    """Agent może dopisać argument sterujący, ale nie może go wyłączyć ani skasować wpisu człowieka."""
+    known = before.control if before is not None else {}
+    disarmed = any(v is False and known.get(k) is not False for k, v in after.control.items())
+    dropped = any(v and after.control.get(k) is not True for k, v in known.items())
+    if disarmed or dropped:
+        raise DomainError("builder.escalation", CONTROL, status_code=403)
+
+
 def _exceptions(spec: processes.ProcessSpec) -> dict[str, tuple[object, ...]]:
     """Kroki z wyjątkiem i to, czego wyjątek dotyczy: usługa z operacją albo agent."""
     agent_of = {p.id: p.agent_id for p in spec.pools}

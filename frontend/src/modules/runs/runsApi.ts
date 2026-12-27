@@ -156,12 +156,26 @@ export interface ForeignFinding {
   /** wartość po redakcji sekretów, długa jest ucięta */
   value: string;
   sources: { kind: string; name: string }[];
+  /** bariera: warned, held, released; brak = sama obserwacja */
+  verdict?: "warned" | "held" | "released" | null;
   /** wartość widział i przyjął człowiek w kroku procesu */
   confirmed: boolean;
   created_at: string;
 }
 
 /** Grupa raportu (`GET /immunity/report`): ostatnia obserwacja i liczba podobnych. */
+/** Wywołanie wstrzymane przez barierę, czeka na człowieka. */
+export interface TaintHold {
+  id: string;
+  process_run_id: string | null;
+  task_id: string | null;
+  service_name: string;
+  tool: string;
+  title: string;
+  arguments: { argument: string; value: string; sources: { kind: string; name: string }[] }[];
+  created_at: string;
+}
+
 export interface ForeignGroup extends ForeignFinding {
   process_id: string | null;
   process_name: string | null;

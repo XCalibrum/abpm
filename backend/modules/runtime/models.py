@@ -76,6 +76,8 @@ class AgentRun(Owned, Base):
     taint: Mapped[str | None] = mapped_column(String(10))
     #: obce źródła ``[{kind, name}]``
     taint_sources: Mapped[list[dict[str, str]] | None] = mapped_column(JSON)
+    #: bariera na starcie: sealed (bez narzędzi poza bramą), open (ma takie narzędzia), puste: bez blokady
+    barrier: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

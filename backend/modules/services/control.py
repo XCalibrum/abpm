@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Argumenty sterujące narzędzi: które argumenty decydują, dokąd idą dane i na czym narzędzie działa.
 
-Na razie zgadywane z nazw i ze schematu operacji (układ odpornościowy, etap 1). Wynik służy wyłącznie raportowi, niczego
-nie blokuje. Port ``ToolWatch`` dostaje wywołania narzędzi z etykietami pochodzenia, a implementuje go moduł
-``immunity`` (A46), wpięty w ``app/wiring.py``.
+Zgadywane z nazw i ze schematu operacji, a człowiek poprawia je w operacji usługi (``OperationDef.control``). Służą
+raportowi i barierze (układ odpornościowy, etapy 1 i 2). Port ``ToolWatch`` dostaje wywołania narzędzi z etykietami
+pochodzenia, a implementuje go moduł ``immunity`` (A46), wpięty w ``app/wiring.py``.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ import unicodedata
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.taint import OWN_DATA, Mark, foreign
 from modules.services.models import Service
@@ -93,6 +95,10 @@ class ToolShape:
     service_name: str = ""
     #: każdy argument jest częścią polecenia (komenda lokalna)
     runs_command: bool = False
+    #: poprawki człowieka: ścieżka argumentu → czy steruje (bez wpisu decyduje zgadywanie)
+    control: Mapping[str, bool] = field(default_factory=dict)
+    #: każdy argument steruje (narzędzia zmieniające definicje XBPM)
+    all_control: bool = False
 
 
 @dataclass(frozen=True)
@@ -124,6 +130,7 @@ def operation_shape(service: Service, name: str, op: OperationDef) -> ToolShape:
         destructive=op.method == "DELETE",
         service_id=service.id,
         service_name=service.name,
+        control=op.control,
     )
 
 
@@ -205,15 +212,93 @@ def _kind(
     return None
 
 
-def control_args(shape: ToolShape, args: Mapping[str, Any]) -> list[ControlArg]:
-    """Argumenty sterujące obecne w tym wywołaniu, każda ścieżka raz (z pierwszą wartością)."""
-    found: dict[str, ControlArg] = {}
+def _override(control: Mapping[str, bool], path: str) -> bool | None:
+    """Poprawka człowieka dla ścieżki albo najbliższego jej przodka."""
+    key = path.replace("[]", "")
+    while key:
+        if key in control:
+            return control[key]
+        key = key.rpartition(".")[0]
+    return None
+
+
+def _decide(
+    shape: ToolShape, path: str, names: tuple[str, ...], schema: Mapping[str, Any], value: Any
+) -> ArgKind | None:
+    wanted = _override(shape.control, path)
+    if wanted is False:
+        return None
+    kind = _kind(shape, names, schema, value)
+    if kind is None and (wanted or shape.all_control):
+        return "target"
+    return kind
+
+
+def control_args(
+    shape: ToolShape, args: Mapping[str, Any], *, every: bool = False
+) -> list[ControlArg]:
+    """Argumenty sterujące obecne w tym wywołaniu, każda ścieżka raz (z pierwszą wartością). ``every``: każda wartość
+    listy osobno, bo bariera musi znać wszystkich adresatów, a nie tylko pierwszego."""
+    found: dict[tuple[str, str], ControlArg] = {}
     for n, (path, names, schema, value) in enumerate(_leaves(dict(args), shape.schema)):
         if n >= MAX_LEAVES:
             break
-        if path not in found and (kind := _kind(shape, names, schema, value)) is not None:
-            found[path] = ControlArg(path, kind, value)
+        key = (path, repr(value) if every else "")
+        if key not in found and (kind := _decide(shape, path, names, schema, value)) is not None:
+            found[key] = ControlArg(path, kind, value)
     return list(found.values())
+
+
+def oversized(args: Mapping[str, Any]) -> bool:
+    """Argumenty za duże albo za głębokie, żeby obejrzeć wszystkie. Bariera traktuje je wtedy jako sterujące."""
+    stack: list[tuple[Any, int]] = [(dict(args), 0)]
+    leaves = 0
+    while stack:
+        value, depth = stack.pop()
+        if depth > MAX_DEPTH:
+            return True
+        if isinstance(value, dict):
+            stack.extend((x, depth + 1) for x in value.values())
+        elif isinstance(value, list):
+            stack.extend((x, depth + 1) for x in value)
+        else:
+            leaves += 1
+            if leaves > MAX_LEAVES:
+                return True
+    return False
+
+
+def schema_controls(shape: ToolShape) -> list[dict[str, Any]]:
+    """Argumenty operacji ze schematu, z tym, co zgadujemy i co poprawił człowiek (ekran operacji)."""
+    out: list[dict[str, Any]] = []
+
+    def walk(schema: Mapping[str, Any], path: str, names: tuple[str, ...], depth: int) -> None:
+        props = schema.get("properties")
+        items = schema.get("items")
+        if depth > MAX_DEPTH or len(out) >= MAX_LEAVES:
+            return
+        if isinstance(props, Mapping) and props:
+            for key, sub in props.items():
+                walk(
+                    sub if isinstance(sub, Mapping) else {},
+                    f"{path}.{key}" if path else str(key),
+                    (*names, str(key)),
+                    depth + 1,
+                )
+        elif isinstance(items, Mapping):
+            walk(items, f"{path}[]", names, depth + 1)
+        elif path:
+            guess = _kind(shape, names, schema, "x@x")
+            out.append(
+                {
+                    "path": path.replace("[]", ""),
+                    "guessed": guess,
+                    "control": _decide(shape, path, names, schema, "x@x") is not None,
+                }
+            )
+
+    walk(shape.schema, "", (), 0)
+    return out
 
 
 def mark_of(path: str, marks: Mapping[str, Mark]) -> Mark | None:
@@ -226,8 +311,21 @@ def mark_of(path: str, marks: Mapping[str, Mark]) -> Mark | None:
     return None
 
 
+@dataclass(frozen=True)
+class Gate:
+    """Decyzja bariery o jednym wywołaniu."""
+
+    ok: bool = True
+    #: dlaczego wstrzymane (dla agenta)
+    message: str = ""
+    #: ostrzeżenie do notatki kroku (tryb „ostrzeżenie”)
+    warning: str = ""
+    #: wstrzymane wywołania czekające na człowieka
+    holds: tuple[str, ...] = ()
+
+
 class ToolWatch(Protocol):
-    """Obserwator wywołań. Implementacja łapie własne błędy: obserwacja nie zmienia wyniku narzędzia."""
+    """Obserwator i bariera wywołań. W trybie blokady błąd bariery zatrzymuje wywołanie, poza nim zostaje w logu."""
 
     async def step_call(
         self,
@@ -236,16 +334,46 @@ class ToolWatch(Protocol):
         shape: ToolShape,
         args: Mapping[str, Any],
         marks: Mapping[str, Mark],
-    ) -> None:
+    ) -> Gate:
         """Krok „Wywołaj usługę”: każdy argument ma własną etykietę."""
+
+    async def gate_agent(self, run_id: str, shape: ToolShape, args: Mapping[str, Any]) -> Gate:
+        """Narzędzie przez bramę MCP XBPM, przed wywołaniem: zapis obserwacji i decyzja bariery."""
 
     async def agent_call(
         self, run_id: str, shape: ToolShape, args: Mapping[str, Any], via: Via
     ) -> None:
-        """Agent zaraz wywoła narzędzie: argumenty mają etykietę wszystkiego, co dotąd przeczytał."""
+        """Agent wywołał narzędzie poza bramą (tylko obserwacja): argumenty mają etykietę wszystkiego, co przeczytał."""
 
-    async def agent_read(self, run_id: str, mark: Mark) -> None:
-        """Agent dostał wynik narzędzia o tym pochodzeniu."""
+    async def agent_read(self, run_id: str, mark: Mark) -> str:
+        """Agent dostaje wynik narzędzia o tym pochodzeniu. Niepusty tekst: wyniku nie wolno mu przekazać."""
 
-    async def builtin_read(self, run_id: str, name: str, value: Any) -> None:
-        """Agent dostał wynik narzędzia wbudowanego XBPM."""
+    async def builtin_read(
+        self, run_id: str, name: str, value: Any, args: Mapping[str, Any] | None = None
+    ) -> str:
+        """Jak ``agent_read`` dla narzędzia wbudowanego XBPM."""
+
+    async def seal(
+        self,
+        s: AsyncSession,
+        run_id: str,
+        builtins: list[str],
+        external: bool,
+        service_ids: list[str],
+    ) -> str:
+        """Start przebiegu: ``sealed`` (bez narzędzi poza bramą), ``open`` (ma takie narzędzia) albo pusto."""
+
+    async def blocking(self) -> bool:
+        """Czy trwa tryb blokady (pyta o to wołający, gdy bariera zawiodła)."""
+
+    async def step_holds(self, run_id: str, step_id: str) -> list[str]:
+        """Wstrzymane wywołania agentów kroku, o które jeszcze nikt nie zapytał człowieka."""
+
+    async def question(self, holds: list[str]) -> str:
+        """Treść pytania do człowieka (Markdown)."""
+
+    async def asked(self, holds: list[str], task_id: str) -> None:
+        """Pytanie o te wywołania poszło zadaniem."""
+
+    async def decide(self, holds: list[str], approve: bool, user_id: str | None) -> None:
+        """Odpowiedź człowieka (odkażenie z audytem albo odmowa)."""

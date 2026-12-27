@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
@@ -18,6 +19,10 @@ from modules.immunity import service
 router = APIRouter(tags=["immunity"])
 
 
+class DecisionIn(BaseModel):
+    approve: bool
+
+
 @router.get("/immunity/report")
 async def foreign_control_report(
     days: int = 30,
@@ -28,6 +33,29 @@ async def foreign_control_report(
 ) -> dict[str, Any]:
     """Obca wartość steruje narzędziem w tych procesach. Tylko przebiegi, które osoba może otworzyć."""
     return await service.report(s, me, days=days, limit=limit, offset=offset)
+
+
+@router.get("/immunity/holds")
+async def waiting_calls(
+    limit: int = 25,
+    offset: int = 0,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Wywołania wstrzymane przez barierę, które czekają na człowieka."""
+    return await service.waiting(s, me, limit=limit, offset=offset)
+
+
+@router.post("/immunity/holds/{hold_id}")
+async def decide_waiting_call(
+    hold_id: str,
+    body: DecisionIn,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    out = await service.decide_hold(s, me, hold_id, body.approve)
+    await s.commit()
+    return out
 
 
 @router.get("/process-runs/{run_id}/taint")

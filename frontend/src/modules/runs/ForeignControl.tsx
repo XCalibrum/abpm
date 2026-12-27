@@ -2,24 +2,91 @@
 import { ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, EmptyState, InfoTip, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, InfoTip, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { POLL_MS, type ForeignFinding, type ForeignGroup } from "./runsApi";
+import { POLL_MS, type ForeignFinding, type ForeignGroup, type TaintHold } from "./runsApi";
 import { formatTime } from "./runsFormat";
 
 const SOURCES = ["event", "web_form", "app", "mail", "file", "record", "service", "web", "mcp", "knowledge", "error"];
 
 /** Jedna obserwacja: narzędzie, argument sterujący z wartością i skąd ona przyszła. */
+function sourceText(t: ReturnType<typeof useT>, sources: { kind: string; name: string }[]) {
+  return sources.map((s) => [t(`foreign.source.${SOURCES.includes(s.kind) ? s.kind : "other"}`), s.name].filter(Boolean).join(" ")).join(", ");
+}
+
+/** Wywołania, które bariera wstrzymała. Te z zadaniem rozstrzyga się w przebiegu, resztę tutaj. */
+function Holds() {
+  const t = useT();
+  const [page, setPage] = useState(1);
+  const [size, setSize] = usePageSize("rows");
+  const [data, setData] = useState<{ items: TaintHold[]; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    api<{ items: TaintHold[]; total: number }>(`/immunity/holds?limit=${size}&offset=${(page - 1) * size}`).then(
+      (r) => alive && setData(r),
+      (e: unknown) => alive && setError(humanMessage(e)),
+    );
+    return () => void (alive = false);
+  }, [page, size, round]);
+  const decide = async (id: string, approve: boolean) => {
+    try {
+      await api(`/immunity/holds/${id}`, { method: "POST", body: { approve } });
+      setError(null);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+    setRound((x) => x + 1);
+  };
+  if (!data?.total) return error ? <Alert>{t("foreign.error", { message: error })}</Alert> : null;
+  return (
+    <Card title={t("foreign.holds")} collapseKey="foreign.holds">
+      {error && <Alert>{t("foreign.error", { message: error })}</Alert>}
+      <ul aria-label={t("foreign.holds")} className="space-y-1">
+        {data.items.map((h) => (
+          <li key={h.id} className={ROW}>
+            <p className="break-words font-medium">{h.service_name ? `${h.title} (${h.service_name})` : h.title}</p>
+            {h.arguments.map((a, index) => (
+              <p key={index} className="break-all">
+                {t("foreign.value", { argument: a.argument, value: a.value })}
+                {a.sources.length > 0 && <span className="block text-xs">{t("foreign.from", { sources: sourceText(t, a.sources) })}</span>}
+              </p>
+            ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 text-xs text-muted">{formatTime(h.created_at)}</span>
+              {h.task_id && h.process_run_id ? (
+                <Link to={`/runs/${h.process_run_id}`} className="link text-xs">
+                  {t("foreign.holds.task")}
+                </Link>
+              ) : (
+                <>
+                  <Button variant="primary" onClick={() => void decide(h.id, true)}>
+                    {t("foreign.holds.approve")}
+                  </Button>
+                  <Button onClick={() => void decide(h.id, false)}>{t("foreign.holds.reject")}</Button>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pagination kind="rows" label={t("foreign.holds.pages")} page={page} size={size} total={data.total} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
+    </Card>
+  );
+}
+
 function Finding({ item, facts }: { item: ForeignFinding; facts: (string | null)[] }) {
   const t = useT();
-  const sources = item.sources.map((s) => [t(`foreign.source.${SOURCES.includes(s.kind) ? s.kind : "other"}`), s.name].filter(Boolean).join(" ")).join(", ");
+  const sources = sourceText(t, item.sources);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="min-w-0 flex-1 break-words">
           <span className="font-medium">{item.title}</span> {item.service_name && <span className="text-muted">({item.service_name})</span>}
         </span>
+        {item.verdict && <span className="rounded bg-raised px-1.5 py-0.5 text-[10px]">{t(`foreign.verdict.${item.verdict}`)}</span>}
         {item.confirmed && <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">{t("foreign.confirmed")}</span>}
         <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] text-warning">{t(`foreign.kind.${item.kind}`)}</span>
       </div>
@@ -93,6 +160,7 @@ export function ForeignControlPage() {
   return (
     <Page title={t("foreign.title")} crumbs={[{ label: t("nav.runs"), to: "/runs" }]}>
       {error && <Alert>{t("foreign.error", { message: error })}</Alert>}
+      <Holds />
       <div className="flex items-center gap-2">
         <Segmented label={t("foreign.period")} value={days} onChange={(d) => (setDays(d), setPage(1))} options={PERIODS.map((d) => ({ value: d, label: t("foreign.period.days", { days: d }) }))} />
         <InfoTip text={t("foreign.info")} />

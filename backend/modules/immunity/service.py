@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Obserwator narzędzi i raport. Nic tu nie blokuje, nie opóźnia ani nie zmienia wywołań."""
+"""Obserwator narzędzi, bariera (``barrier``) i raport. Poza trybem blokady nic tu nie zatrzymuje wywołań."""
 
 from __future__ import annotations
 
@@ -10,18 +10,21 @@ from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
+from app.core.errors import DomainError, NotFound
 from app.core.redaction import redact
 from app.core.taint import CLEAN, OWN_DATA, Mark, foreign, join, sources_to_json
-from modules import engine, objects, runtime
+from modules import engine, knowledge, objects, runtime, services
 from modules.engine import ProcessRun, StepRun
-from modules.identity import Principal
-from modules.immunity.models import TaintFinding
+from modules.identity import Principal, access
+from modules.immunity import barrier
+from modules.immunity.models import TaintFinding, TaintHold
+from modules.library import LibraryFile
 from modules.runtime import AgentRun, delegation, provenance
-from modules.services import ToolShape, Via, control_args, mark_of
+from modules.services import Gate, ToolShape, Via, control_args, mark_of
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +37,12 @@ MAX_DAYS = 365
 MAX_TITLES = 5
 _KNOWLEDGE = frozenset({"knowledge_search", "knowledge_read"})
 _RECORDS = frozenset({"objects_search", "objects_get"})
+#: wynik obcy dla przebiegu z narzędziami poza bramą nie jest mu przekazywany
+WITHHELD = (
+    "Wynik zawiera dane spoza firmy, a ten agent ma narzędzia, których XBPM nie pilnuje (np. powłokę albo zapis "
+    "plików), więc w trybie blokady go nie dostaje. Napisz w wyniku, czego zabrakło."
+)
+UNCHECKED = "Bariera nie mogła sprawdzić wywołania, więc zostało wstrzymane."
 
 
 def shown(value: Any) -> str:
@@ -50,6 +59,23 @@ class Watch:
         self.sessionmaker = sessionmaker
         #: narzędzia jednego agenta kończą się równolegle, a lista źródeł to odczyt i zapis
         self._reading = asyncio.Lock()
+        #: ostatnio odczytany tryb bariery: gdy nie da się go odczytać, decyduje on
+        self._last = "off"
+
+    async def _mode(self, s: AsyncSession) -> str:
+        try:
+            self._last = await barrier.mode(s)
+        except Exception:
+            log.warning("Nie odczytano trybu bariery", exc_info=True)
+        return self._last
+
+    async def blocking(self) -> bool:
+        """Czy trwa tryb blokady. Wołający pyta, gdy bariera zawiodła: wtedy zatrzymuje zamiast przepuścić."""
+        try:
+            async with self.sessionmaker() as s:
+                return await self._mode(s) == "block"
+        except Exception:
+            return self._last == "block"
 
     async def step_call(
         self,
@@ -58,15 +84,107 @@ class Watch:
         shape: ToolShape,
         args: Mapping[str, Any],
         marks: Mapping[str, Mark],
-    ) -> None:
+    ) -> Gate:
+        mode = "block" if await self.blocking() else self._last
         try:
             async with self.sessionmaker() as s:
                 run = await s.get(ProcessRun, run_id)
                 step = await s.get(StepRun, step_run_id)
-                if run is not None and _add(s, shape, args, marks, "step", None, run, step):
-                    await s.commit()
+                if run is None:
+                    return Gate()
+                gate, verdict = await self._step_gate(s, mode, shape, args, marks, run, step)
+                _add(s, shape, args, marks, "step", None, run, step, verdict)
+                await s.commit()
+                return gate
         except Exception:
+            if mode == "block":
+                raise
             log.warning("Raport pochodzenia: pominięty krok przebiegu %s", run_id, exc_info=True)
+            return Gate()
+
+    async def _step_gate(
+        self,
+        s: AsyncSession,
+        mode: str,
+        shape: ToolShape,
+        args: Mapping[str, Any],
+        marks: Mapping[str, Mark],
+        run: ProcessRun,
+        step: StepRun | None,
+    ) -> tuple[Gate, str | None]:
+        if mode == "off":
+            return Gate(), None
+        found = barrier.guarded(shape, args)
+        worst = join(*marks.values())
+        pairs = [
+            (a, worst if a.path == barrier.EVERYTHING else mark_of(a.path, marks)) for a in found
+        ]
+        bad = [(a, m) for a, m in pairs if m is not None and m.foreign and not m.confirmed]
+        if not bad:
+            return Gate(), None
+        if mode == "warn":
+            names = ", ".join(dict.fromkeys(a.path for a, _ in bad))[:300]
+            return Gate(
+                warning=f"Ostrzeżenie: dane spoza firmy sterują argumentami: {names}."
+            ), "warned"
+        guarded = [a for a, _ in bad]
+        verdict = await barrier.check(
+            s,
+            shape,
+            args,
+            guarded,
+            [m for _, m in bad],
+            agent=None,
+            run=run,
+            step=step,
+            ask_again=True,
+        )
+        if verdict.state == "released":
+            return Gate(), "released"
+        message = barrier.refusal(shape, guarded, verdict)
+        return Gate(ok=False, message=message, holds=(verdict.hold_id,)), "held"
+
+    async def gate_agent(self, run_id: str, shape: ToolShape, args: Mapping[str, Any]) -> Gate:
+        mode = self._last
+        try:
+            async with self.sessionmaker() as s:
+                mode = await self._mode(s)
+                agent = await s.get(AgentRun, run_id)
+                mark = provenance.of_run(agent) if agent is not None else None
+                if agent is None or mark is None or not mark.foreign:
+                    return Gate()
+                run, step = await _process_of(s, agent)
+                gate, verdict = Gate(), None
+                found = barrier.guarded(shape, args) if mode != "off" else []
+                if found and mode == "warn":
+                    verdict = "warned"
+                elif found:
+                    decision = await barrier.check(
+                        s,
+                        shape,
+                        args,
+                        found,
+                        [mark] * len(found),
+                        agent=agent,
+                        run=run,
+                        step=step,
+                        ask_again=False,
+                    )
+                    if decision.state == "released":
+                        verdict = "released"
+                    else:
+                        verdict = "held"
+                        gate = Gate(
+                            ok=False,
+                            message=barrier.refusal(shape, found, decision),
+                            holds=(decision.hold_id,),
+                        )
+                _add(s, shape, args, mark, "gateway", agent, run, step, verdict)
+                await s.commit()
+                return gate
+        except Exception:
+            log.warning("Bariera: nie sprawdzono %s w %s", shape.name, run_id, exc_info=True)
+            return Gate(ok=False, message=UNCHECKED) if mode == "block" else Gate()
 
     async def agent_call(
         self, run_id: str, shape: ToolShape, args: Mapping[str, Any], via: Via
@@ -78,29 +196,106 @@ class Watch:
                 if agent is None or mark is None or not mark.foreign:
                     return
                 run, step = await _process_of(s, agent)
-                if _add(s, shape, args, mark, via, agent, run, step):
+                if _add(s, shape, args, mark, via, agent, run, step, None):
                     await s.commit()
         except Exception:
             log.warning("Raport pochodzenia: pominięte %s w %s", shape.name, run_id, exc_info=True)
 
-    async def agent_read(self, run_id: str, mark: Mark) -> None:
+    async def agent_read(self, run_id: str, mark: Mark) -> str:
         if mark == CLEAN:
-            return
+            return ""
         try:
             async with self._reading, self.sessionmaker() as s:
                 await provenance.worsen(s, run_id, mark)
                 await s.commit()
+                return await _withheld(s, run_id, mark)
         except Exception:
             log.warning("Pochodzenie danych przebiegu %s pominięte", run_id, exc_info=True)
+            return await self._unchecked()
 
-    async def builtin_read(self, run_id: str, name: str, value: Any) -> None:
+    async def builtin_read(
+        self, run_id: str, name: str, value: Any, args: Mapping[str, Any] | None = None
+    ) -> str:
         try:
             async with self.sessionmaker() as s:
-                mark = await _builtin_mark(s, run_id, name, value)
+                mark = await _builtin_mark(s, run_id, name, value, args or {})
         except Exception:
             log.warning("Pochodzenie wyniku %s w %s pominięte", name, run_id, exc_info=True)
-            return
-        await self.agent_read(run_id, mark)
+            return await self._unchecked()
+        return await self.agent_read(run_id, mark)
+
+    async def _unchecked(self) -> str:
+        """Nieznane pochodzenie wyniku zatrzymuje go tylko w trybie blokady."""
+        return UNCHECKED if await self.blocking() else ""
+
+    async def seal(
+        self,
+        s: AsyncSession,
+        run_id: str,
+        builtins: list[str],
+        external: bool,
+        service_ids: list[str],
+    ) -> str:
+        """Sam odczyt: woła to menedżer przebiegów w swojej sesji i sam zapisuje ślad."""
+        run = await s.get(AgentRun, run_id)
+        if run is None or await barrier.mode(s) != "block":
+            return ""
+        mark = provenance.of_run(run)
+        exposed = (
+            bool(mark and mark.foreign) or external or bool(barrier.SOURCE_BUILTINS & set(builtins))
+        )
+        for service_id in dict.fromkeys(service_ids):
+            if exposed:
+                break
+            try:
+                svc = await services.get(s, service_id)
+            except DomainError:
+                continue
+            exposed = services.response_mark(svc).foreign
+        if exposed:
+            return "sealed"
+        return "open" if barrier.SINK_BUILTINS & set(builtins) else ""
+
+    async def step_holds(self, run_id: str, step_id: str) -> list[str]:
+        async with self.sessionmaker() as s:
+            rows = await s.scalars(
+                select(TaintHold.id)
+                .where(
+                    TaintHold.process_run_id == run_id,
+                    TaintHold.step_id == step_id,
+                    TaintHold.status == "pending",
+                    TaintHold.task_id.is_(None),
+                )
+                .order_by(TaintHold.created_at)
+                .limit(MAX_ARGS)
+            )
+            return list(rows)
+
+    async def question(self, holds: list[str]) -> str:
+        async with self.sessionmaker() as s:
+            return await barrier.question(s, holds)
+
+    async def asked(self, holds: list[str], task_id: str) -> None:
+        async with self.sessionmaker() as s:
+            await s.execute(
+                update(TaintHold).where(TaintHold.id.in_(holds)).values(task_id=task_id)
+            )
+            await s.commit()
+
+    async def decide(self, holds: list[str], approve: bool, user_id: str | None) -> None:
+        async with self.sessionmaker() as s:
+            await barrier.decide(s, holds, approve, user_id)
+            await s.commit()
+
+
+async def _withheld(s: AsyncSession, run_id: str, mark: Mark) -> str:
+    """Przebieg z narzędziami poza bramą (``open``) nie dostaje w trybie blokady obcych wyników z bramy."""
+    if not mark.foreign:
+        return ""
+    run = await s.get(AgentRun, run_id, populate_existing=True)
+    if run is None or run.barrier != "open" or await barrier.mode(s) != "block":
+        return ""
+    return WITHHELD
 
 
 def _add(
@@ -112,6 +307,7 @@ def _add(
     agent: AgentRun | None,
     run: ProcessRun | None,
     step: StepRun | None,
+    verdict: str | None,
 ) -> int:
     """Wpisy dla obcych argumentów sterujących. ``marks``: jedna etykieta (agent) albo osobna dla argumentu (krok)."""
     added = 0
@@ -137,6 +333,7 @@ def _add(
                 value=shown(arg.value),
                 sources=sources_to_json(mark.sources),
                 confirmed=mark.confirmed,
+                verdict=verdict,
             )
         )
         added += 1
@@ -161,11 +358,59 @@ async def _process_of(s: AsyncSession, agent: AgentRun) -> tuple[ProcessRun | No
     return run, step if step is not None and step.run_id == run.id else None
 
 
-async def _builtin_mark(s: AsyncSession, run_id: str, name: str, value: Any) -> Mark:
+async def _runs_mark(s: AsyncSession, where: ColumnElement[bool]) -> Mark:
+    """Pochodzenie tego, co zostało po przebiegach (pamięć, biblioteka, dawne wyniki): obce, gdy któryś był obcy."""
+    rows = await s.scalars(
+        select(AgentRun).where(where, AgentRun.taint == "foreign").limit(MAX_TITLES)
+    )
+    return join(OWN_DATA, *(provenance.of_run(r) for r in rows))
+
+
+async def _kept_mark(
+    s: AsyncSession, run: AgentRun, name: str, args: Mapping[str, Any]
+) -> Mark | None:
+    """Dane zapisane przez wcześniejsze przebiegi i czytane ponownie. ``None``: inne narzędzie."""
+    if name == "memory_search":
+        limit = int(args.get("limit") or 5)
+        hits = await knowledge.search(s, run.agent_id, str(args.get("query", "")), limit)
+        return await _runs_mark(s, AgentRun.id.in_([h.run_id for h in hits if h.run_id]))
+    if name == "library_read":
+        file = await s.get(LibraryFile, str(args.get("id") or ""))
+        return await _runs_mark(s, AgentRun.id == (file.run_id if file else None))
+    if name == "agent_runs_search":
+        found = await engine.history.search(
+            s,
+            agent_id=run.agent_id,
+            user_id=run.owner_id,
+            query=str(args.get("query", "")),
+            days=int(args.get("days") or 30),
+            limit=max(1, min(int(args.get("limit") or 10), 20)),
+        )
+        ids = [h["run_id"] for h in found]
+        return await _runs_mark(
+            s, and_(AgentRun.context_ref.in_(ids), AgentRun.agent_id == run.agent_id)
+        )
+    return None
+
+
+async def _builtin_mark(
+    s: AsyncSession, run_id: str, name: str, value: Any, args: Mapping[str, Any]
+) -> Mark:
     """Pochodzenie wyniku narzędzia wbudowanego. Czego nie umiemy rozstrzygnąć, to własne dane firmy."""
     if name == engine.excerpts.TOOL:
         return CLEAN  # treść z polecenia, jej pochodzenie przebieg agenta ma od startu
     data = getattr(value, "value", value)  # ``RichResult`` niesie wartość obok obrazów
+    run = await s.get(AgentRun, run_id)
+    if run is not None and (kept := await _kept_mark(s, run, name, args)) is not None:
+        return kept
+    if name == "builder_save_record" and run is not None and isinstance(data, dict):
+        # rekord zapisany przez agenta z obcymi danymi zostaje obcy także przy późniejszym odczycie
+        mark = provenance.of_run(run)
+        record = await s.get(objects.ObjectRecord, str(data.get("id") or ""))
+        if record is not None and mark is not None and mark.foreign:
+            await objects.records.mark_origin(s, record, mark.label)
+            await s.commit()
+        return OWN_DATA
     if name == delegation.DELEGATE:
         # wynik ma pochodzenie tego sub-agenta. Równoległych nie rozróżniamy, więc liczą się wszyscy
         children = await s.scalars(select(AgentRun).where(AgentRun.parent_run_id == run_id))
@@ -205,8 +450,93 @@ def to_dict(f: TaintFinding) -> dict[str, Any]:
         "value": f.value,
         "sources": f.sources,
         "confirmed": f.confirmed,
+        "verdict": f.verdict,
         "created_at": f.created_at.isoformat(),
     }
+
+
+def hold_dict(h: TaintHold) -> dict[str, Any]:
+    return {
+        "id": h.id,
+        "agent_run_id": h.agent_run_id,
+        "process_run_id": h.process_run_id,
+        "task_id": h.task_id,
+        "service_name": h.service_name,
+        "tool": h.tool,
+        "title": h.title or h.tool,
+        "arguments": h.arguments,
+        "status": h.status,
+        "created_at": h.created_at.isoformat(),
+    }
+
+
+def _visible_holds(p: Principal) -> ColumnElement[bool] | None:
+    process_runs, agent_runs = (
+        engine.visibility.visible_clause(p),
+        runtime.visibility.visible_clause(p),
+    )
+    if process_runs is None or agent_runs is None:
+        return None
+    return or_(
+        TaintHold.process_run_id.in_(select(ProcessRun.id).where(process_runs)),
+        and_(
+            TaintHold.process_run_id.is_(None),
+            TaintHold.agent_run_id.in_(select(AgentRun.id).where(agent_runs)),
+        ),
+    )
+
+
+async def waiting(
+    s: AsyncSession, p: Principal, *, limit: int = 25, offset: int = 0
+) -> dict[str, Any]:
+    """Wywołania wstrzymane przez barierę, które czekają na człowieka, najstarsze pierwsze."""
+    # przebieg zakończony albo przerwany niczego już nie wyśle
+    closed = select(ProcessRun.id).where(ProcessRun.status.not_in(engine.OPEN_STATUSES))
+    where: ColumnElement[bool] = and_(
+        TaintHold.status == "pending",
+        or_(TaintHold.process_run_id.is_(None), TaintHold.process_run_id.not_in(closed)),
+    )
+    if (visible := _visible_holds(p)) is not None:
+        where = and_(where, visible)
+    total = await s.scalar(select(func.count()).select_from(TaintHold).where(where)) or 0
+    rows = await s.scalars(
+        select(TaintHold)
+        .where(where)
+        .order_by(TaintHold.created_at, TaintHold.id)
+        .limit(max(1, min(limit, MAX_PAGE)))
+        .offset(max(0, offset))
+    )
+    return {"items": [hold_dict(h) for h in rows], "total": total}
+
+
+async def decide_hold(s: AsyncSession, p: Principal, hold_id: str, approve: bool) -> dict[str, Any]:
+    """Decyzja z listy wstrzymanych (bez commitu): właściciel przebiegu albo administrator. Wywołanie z otwartym
+    zadaniem rozstrzyga się w zadaniu."""
+    hold = await s.get(TaintHold, hold_id)
+    where = _visible_holds(p)
+    if hold is not None and where is not None:
+        hold = await s.scalar(select(TaintHold).where(TaintHold.id == hold_id, where))
+    if hold is None:
+        raise NotFound("wstrzymane wywołanie", hold_id)
+    run = await s.get(ProcessRun, hold.process_run_id) if hold.process_run_id else None
+    agent = await s.get(AgentRun, hold.agent_run_id) if hold.agent_run_id else None
+    owner = run.owner_id if run else (agent.owner_id if agent else None)
+    if owner != p.user_id and not access.is_admin(p):
+        raise DomainError(
+            "immunity.forbidden",
+            "Decyzję podejmuje właściciel przebiegu albo administrator.",
+            status_code=403,
+        )
+    if hold.task_id:
+        raise DomainError(
+            "immunity.in_task", "To wywołanie rozstrzyga się w zadaniu przebiegu.", status_code=409
+        )
+    if not await barrier.decide(s, [hold.id], approve, p.user_id):
+        raise DomainError(
+            "immunity.decided", "Ktoś już zdecydował o tym wywołaniu.", status_code=409
+        )
+    await s.refresh(hold)
+    return hold_dict(hold)
 
 
 async def _page(
@@ -276,6 +606,7 @@ async def report(
         TaintFinding.argument,
         TaintFinding.kind,
         TaintFinding.confirmed,
+        TaintFinding.verdict,
     )
     calls = func.count()
     groups = select(

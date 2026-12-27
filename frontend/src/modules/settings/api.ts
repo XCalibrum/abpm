@@ -26,6 +26,7 @@ export interface CliStatus {
 
 export const KEYS = {
   logo: "ui.logo",
+  barrier: "immunity.barrier",
   defaultModel: "agents.default_model",
   maxParallel: "runtime.max_parallel_runs",
   limitsEnabled: "runtime.limits_enabled",

@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.13.0 — 2026-12-27
+- Bariera A46 w bramce: odmowa przed wywołaniem i wstrzymanie wyniku, którego agent z narzędziami omijającymi bramkę nie może dostać.
+
 ## 0.12.0 — 2026-12-27
 - `RESULT_KEEPERS`: pełna odpowiedź usługi (ponad 20 tys. znaków) trafia do odbiorców przed obcięciem dla agenta.
 

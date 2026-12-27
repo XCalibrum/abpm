@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.17.0 — 2026-12-27
+- Formularz operacji: wybór argumentów sterujących.
+
 ## 0.16.0 — 2026-12-26
 - „Poczekalnia” (`HoldField`) w formularzu operacji nieodwracalnej, REST i publikacji do brokera.
 

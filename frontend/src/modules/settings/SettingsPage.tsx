@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Puzzle, Library, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Puzzle, Library, ShieldQuestion, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
@@ -152,6 +152,15 @@ export function SettingsPage() {
                 <TextField type="number" label={t("settings.timeout")} value={num(KEYS.timeout)} onCommit={saveInt(KEYS.timeout)} error={errors[KEYS.timeout]} />
               </div>
             </AdvancedOnly>
+          </Card>
+          <Card title={t("immunity.barrier")} icon={ShieldQuestion} info={t("immunity.barrier.info")}>
+            <Segmented
+              label={t("immunity.barrier")}
+              value={String(items[KEYS.barrier]?.value ?? "off")}
+              onChange={(v) => void save(KEYS.barrier, v)}
+              options={["off", "warn", "block"].map((value) => ({ value, label: t(`immunity.barrier.${value}`) }))}
+            />
+            {errors[KEYS.barrier] && <p className="text-xs text-danger">{errors[KEYS.barrier]}</p>}
           </Card>
           <Card title={t("settings.library")} icon={Library}>
             <div className="grid gap-3 sm:grid-cols-2">

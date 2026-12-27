@@ -166,6 +166,9 @@ LIBRARY_MAX_FILE_MB = "library.max_file_mb"
 LIBRARY_RETENTION_DAYS = "library.retention_days"
 #: Asystent napraw: AI analizuje błąd procesu i proponuje dane do wznowienia oraz poprawkę procesu
 REPAIR_ENABLED = "repair.enabled"
+#: bariera na obcych danych w argumentach sterujących (moduł ``immunity``): off, warn albo block
+IMMUNITY_BARRIER = "immunity.barrier"
+BARRIER_MODES = ("off", "warn", "block")
 #: Doktor procesów: po ilu udanych przebiegach wersji proponuje analizę (0 = wyłączony)
 DOCTOR_AFTER_RUNS = "processes.doctor_after_runs"
 #: Bliźniak: próba procesu w zamkniętym świecie (moduł ``twin``), bez ruchu na zewnątrz i bez zmian w danych
@@ -282,6 +285,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIBRARY_MAX_FILE_MB, "int", 25, minimum=1, maximum=1024),
         SettingDef(LIBRARY_RETENTION_DAYS, "int", 365, minimum=0, maximum=3650),
         SettingDef(REPAIR_ENABLED, "bool", True),
+        SettingDef(IMMUNITY_BARRIER, "choice", "off", choices=BARRIER_MODES),
         SettingDef(DOCTOR_AFTER_RUNS, "int", 10, minimum=0, maximum=1000),
         SettingDef(TWIN_ENABLED, "bool", False, advanced=True),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),

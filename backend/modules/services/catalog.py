@@ -31,7 +31,7 @@ from modules.identity import Principal, access
 from modules.identity import library as shared
 from modules.services import brokers, client, trace
 from modules.services.auth import TokenCache, credential_headers
-from modules.services.control import ToolWatch
+from modules.services.control import ToolWatch, operation_shape, schema_controls
 from modules.services.effect import (
     EffectCall,
     EffectHold,
@@ -513,6 +513,8 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "effect_class": op.effect_class,
                 "fresh_seconds": op.fresh_seconds,
                 "hold_minutes": op.hold_minutes,
+                "control": op.control,
+                "control_args": schema_controls(operation_shape(svc, name, op)),
                 "enabled": op.enabled,
                 "input_schema": op.input_schema(),
             }

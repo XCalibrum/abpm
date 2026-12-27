@@ -19,6 +19,12 @@ from modules.services import ToolShape, ToolWatch, Via
 log = logging.getLogger(__name__)
 
 ABPM_PREFIX = "mcp__abpm__"
+#: narzędzia CLI, które zostają w przebiegu zamkniętym przez barierę (czytają tylko pliki przebiegu i wiedzy)
+SEALED_BUILTINS = frozenset({"Read", "Grep", "Glob"})
+SEALED_HINT = (
+    "\n\n# Dane spoza firmy\nTen przebieg pracuje na danych spoza firmy, więc nie masz powłoki, zapisu plików, "
+    "dostępu do stron WWW ani zewnętrznych serwerów MCP. Jeśli bez nich nie da się czegoś zrobić, napisz to w wyniku."
+)
 #: nazwy innych wykonawców sprowadzone do nazw Claude CLI (małe litery, bez ``_``)
 _CLI = {
     "webfetch": "WebFetch",

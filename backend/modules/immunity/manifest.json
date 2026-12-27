@@ -1,7 +1,7 @@
 {
   "id": "A46",
   "name": "immunity",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -9,7 +9,7 @@
     "`report`, `for_process_run`, `for_agent_run`, encja `TaintFinding`",
     "API: GET /api/immunity/report (`days`, `limit`, `offset`), GET /api/process-runs/{id}/taint (z etykietami kroków `labels`), GET /api/runs/{id}/taint (z etykietą przebiegu `label`)"
   ],
-  "requires": ["A03", "A07", "A09", "A15", "A22", "core (db, redaction, taint)"],
+  "requires": ["A03", "A04", "A05", "A07", "A09", "A12", "A15", "A22", "A37", "core (db, errors, redaction, taint)"],
   "api_requires": ["A03 (deps: current_user)"],
   "tests": "pytest modules/immunity"
 }

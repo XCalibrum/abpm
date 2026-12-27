@@ -145,10 +145,12 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
     builtin = ctx.builtins.get(name)
     if builtin is not None and name in ctx.grant.builtins:
         args = _check_args(builtin.input_schema, arguments or {})
-        await observe.before(ctx, builtin, args)
+        if refusal := await observe.before(ctx, builtin, args):
+            return _text_result(refusal, is_error=True)
         try:
             value = await builtin.handler(ctx.grant, args)
-            await observe.after(ctx, builtin, value)
+            if withheld := await observe.after(ctx, builtin, value, args):
+                return _text_result(withheld, is_error=True)
             if isinstance(value, RichResult):
                 result = _text_result(value.value, is_error=False)
                 result["content"] += [
@@ -168,7 +170,8 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
         "run_id": ctx.grant.run_id,
     }
     ref = tool.ref
-    await observe.before(ctx, tool, args)
+    if refusal := await observe.before(ctx, tool, args):
+        return _text_result(refusal, is_error=True)
     try:
         if tool.fresh_arg is None:
             result = await ctx.services.call(ref.service_id, ref.operation, args, **who)
@@ -185,7 +188,8 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
         return _text_result(
             {"status": "held", "held": held, "message": held_message(held)}, is_error=False
         )
-    await observe.after(ctx, tool, result)
+    if withheld := await observe.after(ctx, tool, result):
+        return _text_result(withheld, is_error=True)
     flag = {"mock": True, "mock_example": result.get("mock_example")} if result.get("mock") else {}
     if "trace" in result:  # wynik ze śladu, a nie z wywołania usługi
         flag["trace"] = result["trace"]

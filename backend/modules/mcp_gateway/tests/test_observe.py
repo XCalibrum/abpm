@@ -11,20 +11,24 @@ import pytest
 from app.core.outbound import HttpFactory
 from modules.mcp_gateway import BuiltinTool, ToolRef
 from modules.mcp_gateway.tests.test_mcp_gateway import _grant, _service, rpc
+from modules.services import Gate
 
 
 class Spy:
     def __init__(self) -> None:
         self.seen: list[tuple[Any, ...]] = []
 
-    async def agent_call(self, run_id: str, shape: Any, args: dict[str, Any], via: str) -> None:
-        self.seen.append(("call", run_id, shape.name, shape.read_only, args, via))
+    async def gate_agent(self, run_id: str, shape: Any, args: dict[str, Any]) -> Gate:
+        self.seen.append(("call", run_id, shape.name, shape.read_only, args, "gateway"))
+        return Gate()
 
-    async def agent_read(self, run_id: str, mark: Any) -> None:
+    async def agent_read(self, run_id: str, mark: Any) -> str:
         self.seen.append(("read", run_id, mark.label))
+        return ""
 
-    async def builtin_read(self, run_id: str, name: str, value: Any) -> None:
+    async def builtin_read(self, run_id: str, name: str, value: Any, args: Any = None) -> str:
         self.seen.append(("builtin", run_id, name, value))
+        return ""
 
 
 class Broken:

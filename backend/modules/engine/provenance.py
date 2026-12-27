@@ -104,8 +104,11 @@ def of_expr(expr: str, st: dict[str, Any], row: Mark | None = None) -> Mark:
         return _get(st, ERROR) if rest == "error_message" and _all(st).get(ERROR) else CLEAN
     if kind == "row":
         return row or CLEAN
-    if kind in ("data", "tool", "step"):
+    if kind == "step":
         return _get(st, rest.partition(".")[0])
+    if kind in ("data", "tool"):
+        # akceptacja wyniku pokazuje tekst, a nie blok danych ani odpowiedzi narzędzi, więc ich nie zatwierdza
+        return _get(st, rest.partition(".")[0]).unconfirmed()
     if kind == "field":
         step_id, _, key = rest.partition(".")
         return _field(st, step_id, key)

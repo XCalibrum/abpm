@@ -1,5 +1,10 @@
 # CHANGELOG — A46 immunity
 
+## 0.3.0 — 2026-12-27
+- Etap 2: bariera na argumentach sterujących (ustawienie `immunity.barrier`: `off` domyślnie, `warn`, `block`), tabela `taint_holds` i kolumny `taint_findings.verdict`, `agent_runs.barrier` (migracja `0125`).
+- `block`: obca, niepotwierdzona wartość sterująca wstrzymuje wywołanie do decyzji człowieka, z wpisami audytu `immunity.held`, `immunity.released`, `immunity.rejected`. `GET /api/immunity/holds` i `POST /api/immunity/holds/{id}`.
+- Pamięć agentów, biblioteka i wyniki dawnych przebiegów niosą etykietę przebiegu, który je zapisał.
+
 ## 0.2.0 — 2026-12-26
 - Doczytanie skróconej treści (`step_read`) nie zmienia etykiety przebiegu: ta treść ma ją od startu.
 

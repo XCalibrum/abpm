@@ -71,6 +71,10 @@ FINAL = "status"
 EVENT_MAX = 64 * 1024
 EVENT_TEXT_MAX = 8000
 
+BARRIER_RUNTIME = (
+    "Przebieg pracuje na danych spoza firmy, a w trybie blokady XBPM umie odebrać narzędzia tylko Claude CLI i API "
+    "zgodnemu z OpenAI. Zmień wykonawcę agenta."
+)
 STATUS_MESSAGES = {
     "cancelled": "Przerwano na prośbę użytkownika.",
     "timeout": "Przekroczono limit czasu uruchomienia ({minutes} min). Zwiększ limit w Ustawieniach albo podziel zadanie.",
@@ -988,6 +992,24 @@ class RunManager:
         for scope_of in self.scope_providers:
             if (scope := await scope_of(s, run)) is not None:
                 service_refs, mcp_refs = scope.narrow(service_refs, mcp_refs)
+        builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
+        # bariera (A46): przebieg z obcymi danymi nie dostaje narzędzi, których brama XBPM nie widzi
+        closed, removed, servers_off = "", [], 0
+        if (watch := self.services.watch) is not None:
+            try:
+                closed = await watch.seal(
+                    s, run.id, builtin, bool(mcp_refs), [t.service_id for t in service_refs]
+                )
+            except Exception:
+                if await watch.blocking():  # w blokadzie przebieg bez sprawdzenia nie startuje
+                    raise
+                log.warning("Bariera przebiegu %s pominięta", run.id, exc_info=True)
+        if closed == "sealed":
+            if spec.runtime in (COPILOT_RUNTIME, CURSOR_RUNTIME):
+                raise DomainError("runs.barrier_runtime", BARRIER_RUNTIME)
+            removed = [x for x in builtin if x not in outside.SEALED_BUILTINS]
+            builtin = [x for x in builtin if x in outside.SEALED_BUILTINS]
+            servers_off, mcp_refs = len(mcp_refs), []
         refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in service_refs]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
@@ -1023,7 +1045,6 @@ class RunManager:
             [key for key, _, _ in external] + [key for key, _, _ in relayed]
         )
         servers: dict[str, Any] = {}
-        builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
         allowed = list(builtin)
         if tools or mcp_builtins:
             servers[ABPM_SERVER] = {
@@ -1066,12 +1087,25 @@ class RunManager:
             home_hint = agent_home.prompt_hint(home, builtin)
         system_prompt = await agents.system_prompt(s, spec)
         system_prompt += home_hint
+        if closed == "sealed":
+            system_prompt += outside.SEALED_HINT
         if "memory_search" in mcp_builtins:
             system_prompt += MEMORY_HINT
         if delegation.DELEGATE in mcp_builtins:
             system_prompt += await delegation.prompt_hint(s, spec)
         for provider in self.prompt_providers:
             system_prompt += await provider(s, spec, run.id)
+        run.barrier = closed or None
+        if closed == "sealed":
+            audit.record(
+                s,
+                action="immunity.sealed",
+                actor_type=audit.ActorType.SYSTEM,
+                target_type="agent",
+                target_id=run.agent_id,
+                run_id=run.id,
+                data={"removed": sorted(removed), "external_servers": servers_off},
+            )
         prompt_file = None
         if system_prompt and spec.runtime not in (COPILOT_RUNTIME, CURSOR_RUNTIME, OPENAI_RUNTIME):
             prompt_file = write_private(self.secrets_dir / f"{run.id}.prompt.md", system_prompt)

@@ -129,7 +129,7 @@ export function BrokerDestinationField({ svc, onSaved, onError }: { svc: Service
         const title = !op.title || op.title === publishTitle(current) ? publishTitle(destination) : op.title;
         await api(`/services/${svc.id}/operations/${op.name}`, {
           method: "PUT",
-          body: { title, description: op.description, protocol: op.protocol, broker: { ...op.broker, ...where }, body_schema: op.body_schema, effect_class: op.effect_class ?? "unknown", hold_minutes: op.hold_minutes ?? 0, enabled: op.enabled },
+          body: { title, description: op.description, protocol: op.protocol, broker: { ...op.broker, ...where }, body_schema: op.body_schema, effect_class: op.effect_class ?? "unknown", hold_minutes: op.hold_minutes ?? 0, enabled: op.enabled, control: op.control ?? {} },
         });
       } else {
         const broker = { topic: "", exchange: "", routing_key: "", key_field: "", headers: {}, ...where };
@@ -219,6 +219,7 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
       effect_class: effectClass,
       hold_minutes: holdMinutes(hold, effectClass),
       enabled: existing?.enabled ?? true,
+      control: existing?.control ?? {},
     };
     setBusy(true);
     try {

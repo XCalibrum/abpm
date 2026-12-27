@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.67.0 — 2026-12-27
+- Schemat operacji usługi opisuje `control`. Agent nie może rozbroić argumentów sterujących (nowa usługa i zmiana operacji), a zmiana przez Budowniczego zachowuje ustawienia człowieka.
+
 ## 0.66.0 — 2026-12-27
 - `builder_list_processes`: filtr `startable` (tylko te, które można teraz uruchomić ręcznie).
 

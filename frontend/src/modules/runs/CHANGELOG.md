@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.38.0 — 2026-12-27
+- Raport „Obce wartości”: wywołania czekające na decyzję (Zezwól, Odmów) i oznaczenie werdyktu bariery.
+
 ## 0.37.0 — 2026-12-27
 - Uruchamianie procesu: wybór w oknie z szukaniem i stronami, serwer oddaje tylko procesy gotowe do startu (liczy się opublikowana wersja, więc szkic z uwagami nie chowa procesu).
 - Filtr procesu na liście przebiegów to okno z szukaniem i stronami.

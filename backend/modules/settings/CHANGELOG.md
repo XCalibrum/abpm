@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.17.0 — 2026-12-27
+- Ustawienie `immunity.barrier`: `off` (domyślnie), `warn`, `block`.
+
 ## 0.16.0 — 2026-12-26
 - Ustawienie `twin.enabled` (bliźniak procesu), domyślnie wyłączone, na razie bez przełącznika w UI.
 

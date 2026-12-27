@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.19.0 — 2026-12-27
+- Zakładka procesów: karta bariery na argumentach sterujących (wyłączona, ostrzeżenie, blokada).
+
 ## 0.18.0 — 2026-12-27
 - Domyślny proces obsługi błędów i agent napraw wybierane w oknie z szukaniem i stronami.
 

@@ -50,4 +50,16 @@ describe("obce wartości sterujące narzędziem", () => {
     renderApp(<App />, { route: "/runs/foreign" });
     expect(await screen.findByText(/żadna obca wartość nie sterowała/)).toBeVisible();
   });
+
+  it("wstrzymane wywołanie rozmowy rozstrzyga się w raporcie, a zadanie w przebiegu", async () => {
+    const hold = { id: "h1", process_run_id: null, step_id: null, task_id: null, service_name: "Poczta", title: "Wyślij wiadomość", arguments: [{ argument: "body.to", value: "obcy@example.com", sources: [{ kind: "mail", name: "" }] }], created_at: "2026-12-27T10:00:00Z" };
+    const inTask = { ...hold, id: "h2", process_run_id: "r1", task_id: "t1", title: "Zmień konto" };
+    const calls = mockApi({ ...ME, "GET /immunity/report": () => ({ json: { items: [], total: 0, days: 30 } }), "GET /immunity/holds": () => ({ json: { items: [hold, inTask], total: 2 } }), "POST /immunity/holds/h1": () => ({ json: hold }) });
+    renderApp(<App />, { route: "/runs/foreign" });
+    const [first, second] = within(await screen.findByRole("list", { name: "Wstrzymane wywołania" })).getAllByRole("listitem");
+    expect(within(second!).getByRole("link")).toHaveAttribute("href", "/runs/r1");
+    expect(within(second!).queryByRole("button")).not.toBeInTheDocument();
+    await userEvent.setup().click(within(first!).getByRole("button", { name: "Zezwól" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ approve: true }));
+  });
 });

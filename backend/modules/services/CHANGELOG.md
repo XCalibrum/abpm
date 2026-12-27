@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.17.0 — 2026-12-27
+- Pole `control` operacji: człowiek poprawia zgadnięte argumenty sterujące. Port `ToolWatch` rozszerzony o barierę (`Gate`, `gate_agent`, `seal`).
+
 ## 0.16.0 — 2026-12-26
 - Pole `hold_minutes` operacji nieodwracalnej (domyślnie 0, wyłączone) i port `EffectHold`: wywołanie z przebiegu trafia do poczekalni A41, a `ServiceGateway.call(release=...)` wysyła je później.
 - Nienawiązane połączenie nie jest już skutkiem „niepewnym”, bo żądanie nie wyszło.

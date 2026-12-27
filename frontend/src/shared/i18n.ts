@@ -32,6 +32,7 @@ import { IMMUNITY_EN, IMMUNITY_PL } from "./i18n.immunity";
 import { LANGS_EN, LANGS_PL } from "./i18n.langs";
 import { COOPERATION_EN, COOPERATION_PL } from "./i18n.cooperation";
 import { ADDONS_EN, ADDONS_PL } from "./i18n.addons";
+import { DELEGATION_EN, DELEGATION_PL } from "./i18n.delegation";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -1651,7 +1652,6 @@ const PL: Record<string, string> = {
   "agent.fleet.more": "+{count}",
   "agent.delete_blocked": "Agent jest sub-agentem innych agentów. Odepnij go najpierw.",
   "run.live.delegation": "Zlecenie dla sub-agenta",
-  "chat.delegation": "Zlecenie dla {name}",
   "agent.block.tools": "Narzędzia",
   "agent.block.knowledge": "Wiedza",
   "agent.block.rules": "Zasady",
@@ -3127,6 +3127,8 @@ Object.assign(EN, LANGS_EN);
 
 Object.assign(PL, ADDONS_PL);
 Object.assign(EN, ADDONS_EN);
+Object.assign(PL, DELEGATION_PL);
+Object.assign(EN, DELEGATION_EN);
 Object.assign(PL, CHARTS_PL);
 Object.assign(EN, CHARTS_EN);
 Object.assign(PL, EMBED_PL);

@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.31.0 — 2026-12-27
+- `GET /api/runs/{id}/delegations` (zlecenia przebiegu) i `GET /api/runs/{id}/delegation` (jedno zlecenie z pełnym poleceniem, wynikiem i ścieżką od przebiegu głównego) dla czatu. Dostęp jak do przebiegu, polecenie, wynik i błąd zamaskowane (`delegation_view.py`).
+
 ## 0.30.1 — 2026-12-26
 - `GET /runs/queue` zawęża do widocznych agentów przed limitami, więc nowsze cudze przebiegi nie wypierają własnych. Indeksy `agent_runs` (migracja `0122`).
 

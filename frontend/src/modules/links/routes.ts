@@ -118,6 +118,9 @@ export const ROUTES: readonly RouteEntry[] = [
   r("agents/:agentId/chat/:conversationId", "rozmawiam/z-agentem/:agentId/rozmowa/:conversationId", "chatting/with-agent/:agentId/conversation/:conversationId", {
     kinds: { ...AGENT, conversationId: "conversation" },
   }),
+  r("agents/:agentId/chat/:conversationId/sub/:runId", "podgladam/zlecenie/:runId/w-rozmowie/:conversationId/z-agentem/:agentId", "viewing/delegation/:runId/in-conversation/:conversationId/with-agent/:agentId", {
+    kinds: { ...AGENT, conversationId: "conversation", runId: "agent_run" },
+  }),
   r("agents/:agentId/chats", "przegladam/rozmowy-z-agentem/:agentId", "browsing/chats-with-agent/:agentId", { kinds: AGENT }),
   ...folderRoutes("agents", "agentow", "agent"),
 

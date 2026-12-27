@@ -1,7 +1,7 @@
 {
   "id": "A09",
   "name": "runtime",
-  "version": "0.30.1",
+  "version": "0.31.0",
   "status": "DONE",
   "source": "nowy (wzór limitów: xbpm ai/transport.py)",
   "provides": [
@@ -12,6 +12,7 @@
     "API: GET /api/usage/summary, /api/usage/groups, /api/usage/calls, /api/usage/models (settings.manage)",
     "`LiveHub` (`container.runs.live`), `LiveEvent`: strumień metadanych uruchomień dla Zatoki (bez treści)",
     "API: GET /api/live/stream (SSE: snapshot, run.*, ping, bye), GET /api/live/snapshot",
+    "API: GET /api/runs/{id}/delegations, GET /api/runs/{id}/delegation (podgląd zleceń dla sub-agentów)",
     "API: POST /api/runs (agent.run), GET /api/runs, GET /api/runs/{id}, GET /api/runs/{id}/stream (SSE), POST /api/runs/{id}/cancel",
     "API: GET /api/agents/{id}/dirs (tylko administrator: stały katalog agenta i katalog roboczy ostatniego przebiegu)"
   ],

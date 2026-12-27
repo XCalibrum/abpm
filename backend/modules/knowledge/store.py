@@ -34,7 +34,15 @@ def include_object(
     obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
 ) -> bool:
     """Autogenerate/porównanie migracji pomija wirtualną tabelę FTS i jej tabele pomocnicze."""
-    if type_ == "table" and reflected and (name or "").startswith(("memory_fts", "source_fts")):
+    virtual = ("memory_fts", "source_fts", "process_step_search", "process_run_search")
+    if type_ == "table" and reflected and (name or "").startswith(virtual):
+        return False
+    # indeksy trójek znaków na wyrażeniu (moduł engine, tylko PostgreSQL) nie mają odpowiednika w modelach
+    if (
+        type_ == "index"
+        and reflected
+        and (name or "").startswith(("ix_step_search_", "ix_run_search_"))
+    ):
         return False
     # SQLite: kolumna dodana przez ADD COLUMN niesie FK bez nazwy/opcji w odbiciu bazy (migracja 0022)
     return not (

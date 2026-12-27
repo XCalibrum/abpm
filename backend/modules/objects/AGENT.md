@@ -14,6 +14,8 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 1. `ObjectSpec`: nazwa, opis, pola (`text`, `textarea`, `number`, `date`, `boolean`, `choice`, `multi`, `reference`,
    `file`) z flagami „wymagane”, „unikalne”, „filtrowalne”. Klucz pola nadawany z etykiety, stały po zapisie.
    Pole `file` trzyma opis pliku z A25 `files` (bajty pod `GET /api/files/{id}`).
+   Filtr po polu filtrowalnym albo unikalnym idzie po indeksie (`indexing.py`), po pozostałych SQL na kolumnie JSON
+   (`scan.py`, te same reguły co `records.matches`, pilnuje ich `tests/test_scan.py`).
 2. Każda zmiana pól = nowa wersja (`ObjectDefVersion`). Zmiana typu tylko na zgodny (`COMPATIBLE`).
 3. Usunięte pole zostaje w definicji jako `hidden`, a jego klucz nie wraca do użycia.
 4. ApiName obiektu (`key`) można zmienić przy zapisie (`objects.key_taken`, gdy zajęty). Dawny klucz trafia do

@@ -18,9 +18,10 @@ from app.core import crypto, filter_expr, taint, world
 from app.core.db import utcnow
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
+from app.core.text import ulower
 from modules import audit, files, forms
 from modules.identity import new_id
-from modules.objects import indexing, locks, overlay
+from modules.objects import indexing, locks, overlay, scan
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
 
@@ -735,7 +736,7 @@ def _sql_order(obj: ObjectDef, sort: str | None, desc: bool) -> list[Any] | None
     if spec is None or spec["type"] not in ("text", "textarea", "number", "date", "choice"):
         return None
     node = ObjectRecord.data[sort]
-    expr: Any = node.as_float() if spec["type"] == "number" else func.lower(node.as_string())
+    expr: Any = node.as_float() if spec["type"] == "number" else ulower(node.as_string())
     return [expr.is_(None), expr.desc() if desc else expr.asc(), ObjectRecord.id]
 
 
@@ -760,21 +761,18 @@ async def query_records(
                 for k in [*bad, *([sort] if sort and sort not in keys else [])]
             ],
         )
-    # warunki na polach z indeksem robi SQL, resztę dopasowuje Python na zawężonym zbiorze:
-    # składnik głównej grupy I idzie do SQL tylko w całości (każdy jego warunek z indeksem)
+    # warunki na polach z indeksem robi SQL na indeksie, na pozostałych SQL na kolumnie JSON (``scan``). Python
+    # dopasowuje tylko to, czego baza nie policzy tak samo (np. pole poufne). Składnik głównej grupy I idzie do
+    # SQL tylko w całości
     clauses: list[ColumnElement[bool]] = []
     rest: list[Condition | FilterGroup] = []
-    if tree.op == "and":
-        for item in tree.items:
-            clause = _sql(obj, item)
-            if clause is None:
-                rest.append(item)
-            else:
-                clauses.append(clause)
-    elif tree.items:
-        clause = _sql(obj, tree)
+    dialect = s.get_bind().dialect.name
+    for item in list(tree.items) if tree.op == "and" else [tree] if tree.items else []:
+        clause = _sql(obj, item)
         if clause is None:
-            rest.append(tree)
+            clause = scan.clause(obj, item, dialect)
+        if clause is None:
+            rest.append(item)
         else:
             clauses.append(clause)
     where = (ObjectRecord.object_id == obj.id, ObjectRecord.deleted_at.is_(None), *clauses)

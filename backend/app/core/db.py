@@ -54,6 +54,11 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def _lower(value: Any) -> Any:
+    """Funkcja SQL ``abpm_lower`` dla SQLite (``app.core.text.ulower``)."""
+    return value.lower() if isinstance(value, str) else value
+
+
 async def _connect_asyncpg(*args: Any, **kwargs: Any) -> Any:
     """Połączenie z własną bazą jest jedynym gniazdem dozwolonym w bliźniaku (``app.core.world``)."""
     import asyncpg  # type: ignore[import-untyped]
@@ -84,6 +89,7 @@ def create_engine(
 
         @event.listens_for(engine.sync_engine, "connect")
         def _sqlite_pragmas(dbapi_conn: Any, _: Any) -> None:
+            dbapi_conn.create_function("abpm_lower", 1, _lower, deterministic=True)
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA journal_mode=WAL")

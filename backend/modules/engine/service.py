@@ -21,7 +21,6 @@ import random
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from types import SimpleNamespace
 from typing import Any
 
@@ -62,6 +61,7 @@ from modules import (
 )
 from modules.agents import ToolScope
 from modules.engine import excerpts, links, protocol, provenance, structured, visibility
+from modules.engine import search as step_search
 from modules.engine.holds import PHASE as HOLD_PHASE
 from modules.engine.holds import Holding
 from modules.engine.locking import Locking
@@ -3920,10 +3920,6 @@ def _current_title(run: ProcessRun) -> str | None:
     return step.title if step else None
 
 
-def _contains(col: Any, *, term: str) -> Any:
-    return func.lower(col).contains(term, autoescape=True)
-
-
 async def list_runs(
     s: AsyncSession,
     process_id: str | None = None,
@@ -3939,18 +3935,30 @@ async def list_runs(
     """Strona przebiegów (najnowsze pierwsze) i liczba wszystkich pasujących — przebiegów mogą być tysiące.
     ``viewer`` zawęża listę do przebiegów, które ta osoba może oglądać (``visibility``)."""
     scope = visibility.visible_clause(viewer) if viewer is not None else None
+    found: list[ColumnElement[bool]] = []
+    by_ids = False
+    terms = query.lower().split()[:8]
+    use_index = bool(terms) and await step_search.indexed(s)
+    for n, term in enumerate(terms):
+        clause, listed = await step_search.term_clause(s, term, n, use_index=use_index)
+        found.append(clause)
+        by_ids = by_ids or listed
     where: list[ColumnElement[bool]] = [
         ProcessRun.parent_run_id.is_(None),
         ProcessRun.world_id.is_(None),
     ]
-    if scope is not None:
-        # przy zawężeniu do osoby baza ma iść po indeksach właściciela i procesu, nie po całej liście od
-        # najnowszych (kilka własnych przebiegów wśród dziesiątek tysięcy), więc te dwa warunki bez indeksu
+    # PostgreSQL przy szukaniu dostaje zwykłe warunki: ``coalesce`` psuje mu szacunki i wybiera pętle w pętli
+    narrowed = scope is not None and not (terms and s.get_bind().dialect.name == "postgresql")
+    if narrowed or by_ids:
+        # przy zawężeniu do osoby albo do trafień szukania baza ma iść po indeksach właściciela, procesu albo
+        # identyfikatora, nie po całej liście od najnowszych (kilka przebiegów wśród dziesiątek tysięcy), więc
+        # te dwa warunki bez indeksu
         where = [
             func.coalesce(ProcessRun.parent_run_id, "") == "",
             func.coalesce(ProcessRun.world_id, "") == "",
-            scope,
         ]
+    if scope is not None:
+        where.append(scope)
     if since:
         where.append(ProcessRun.created_at >= since)
     if process_id:
@@ -3964,28 +3972,16 @@ async def list_runs(
             .where(column("status").in_(("analysing", "awaiting")), column("kind") == "step")
         )
         where.append(ProcessRun.id.in_(waiting))
-    for term in query.lower().split()[:8]:
-        like = partial(_contains, term=term)
-        in_steps = (
-            select(StepRun.id)
-            .where(StepRun.run_id == ProcessRun.id, or_(like(StepRun.title), like(StepRun.output)))
-            .exists()
-        )
-        where.append(
-            or_(
-                like(ProcessRun.name),
-                like(ProcessRun.input),
-                like(ProcessRun.summary),
-                like(func.coalesce(ProcessRun.error, "")),
-                ProcessRun.id.startswith(term, autoescape=True),
-                in_steps,
-            )
-        )
+    where.extend(found)
     total = await s.scalar(select(func.count()).select_from(ProcessRun).where(*where))
+    newest: Any = ProcessRun.created_at
+    if by_ids and (total or 0) <= step_search.COMMON:
+        # mało trafień: sortowanie ich po wyszukaniu, bo indeks po dacie przejrzałby całą listę
+        newest = func.coalesce(ProcessRun.created_at, ProcessRun.created_at)
     stmt = (
         select(*_LIST_COLUMNS)
         .where(*where)
-        .order_by(ProcessRun.created_at.desc())
+        .order_by(newest.desc())
         .limit(max(1, min(limit, 200)))
         .offset(max(0, offset))
     )

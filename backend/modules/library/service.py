@@ -13,7 +13,7 @@ import logging
 import mimetypes
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -299,8 +299,12 @@ async def search(
 
 async def folder_counts(s: AsyncSession, p: Principal, scope: str = "mine") -> dict[str, int]:
     """Liczba widocznych plików w każdym folderze (kafelek folderu na liście)."""
-    stmt = _visible(select(LibraryFile.folder_id, func.count()), p, scope)
-    rows = await s.execute(stmt.where(LibraryFile.folder_id.is_not(None)).group_by(LibraryFile.folder_id))
+    # dwie kolumny: ``_visible`` tylko zawęża wiersze
+    counted = cast("Select[Any]", select(LibraryFile.folder_id, func.count()))
+    stmt = _visible(counted, p, scope)
+    rows = await s.execute(
+        stmt.where(LibraryFile.folder_id.is_not(None)).group_by(LibraryFile.folder_id)
+    )
     return {str(folder): int(n) for folder, n in rows.all()}
 
 

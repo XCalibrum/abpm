@@ -8,7 +8,7 @@ function Fallback({ onReload, detail }: { onReload: () => void; detail: string }
     <div role="alert" className="m-6 space-y-3 rounded-lg border border-danger/60 bg-danger/10 p-4">
       <p className="font-medium">{t("common.crash_title")}</p>
       <p className="text-sm text-muted">{t("common.crash_message")}</p>
-      {detail && <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-raised p-2 text-xs">{detail}</pre>}
+      {detail && <pre className="max-h-60 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md bg-raised p-2 text-xs">{detail}</pre>}
       <button type="button" className="rounded-md bg-raised px-3 py-1.5 text-sm hover:bg-border" onClick={onReload}>
         {t("common.crash_reload")}
       </button>

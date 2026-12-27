@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.14.1 — 2026-12-27
+- Zatoka pobiera agentów stronami, więc cechy ośmiornic mają też agenci spoza pierwszych 200.
+
 ## Niewydane
 - Styl „drony” (Ustawienia, System): agent to wieża obronna, zadanie to dron, mowa i narzędzia to ogień z wieży, sukces to zestrzelenie (`scene/drones.ts`, `shared/drones.tsx`).
 - Styl „neuro” (Ustawienia, System): Zatoka i scena w czacie rysują ciemną siatkę, ośmiornice i statki z połączonych węzłów, świetliste pociski (`scene/neuro.ts`, `shared/NeuralOctopus.tsx`).

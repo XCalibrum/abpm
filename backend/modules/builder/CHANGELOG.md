@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.66.0 — 2026-12-27
+- `builder_list_processes`: filtr `startable` (tylko te, które można teraz uruchomić ręcznie).
+
 ## 0.65.0 — 2026-12-27
 - `builder_list_triggers`: szukanie `q` i strony (`limit`, `offset`, `total`), najwyżej 50 usług w odpowiedzi.
 

@@ -199,8 +199,8 @@ describe("Przebiegi", () => {
   it("start procesu z czatu: dane wejściowe z rozmowy, tylko gotowe procesy", async () => {
     const user = userEvent.setup();
     let started: unknown;
-    api({
-      "GET /processes": () => ({ json: { items: [{ id: "p1", name: "Gotowy", description: "", pools: [], step_count: 1, ready: true, issue_count: 0, version: 1, updated_at: "" }, { id: "p2", name: "Niegotowy", description: "", pools: [], step_count: 1, ready: false, issue_count: 2, version: 1, updated_at: "" }] } }),
+    const calls = api({
+      "GET /processes": () => ({ json: { items: [{ id: "p1", name: "Gotowy", description: "", pools: [], step_count: 1, ready: true, issue_count: 0, version: 1, updated_at: "" }], total: 1 } }),
       "GET /conversations/c1": () => ({ json: { id: "c1", agent_id: "a1", title: "X", created_at: "", updated_at: "", pending_attachments: [], messages: [{ prompt: "Zrób raport", result_text: "Gotowe" }] } }),
       "POST /process-runs": (body) => ((started = body), { status: 201, json: { ...BASE, id: "r9" } }),
       "GET /process-runs/r9": () => ({ json: { ...BASE, id: "r9" } }),
@@ -208,7 +208,8 @@ describe("Przebiegi", () => {
     renderApp(<App />, { route: "/runs/new?conversation=c1" });
     await user.click(await screen.findByRole("button", { name: "Wybierz: Proces" }));
     await user.click(await screen.findByRole("radio", { name: /Gotowy/ }));
-    expect(screen.queryByRole("radio", { name: /Niegotowy/ })).toBeNull();
+    // tylko gotowe: filtruje serwer, przed stroną
+    expect(calls.filter((c) => c.path.startsWith("/processes?")).every((c) => c.path.startsWith("/processes?startable=true&"))).toBe(true);
     expect(screen.queryByRole("textbox", { name: "Dane wejściowe" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Uruchom" }));
     await waitFor(() => expect(started).toEqual({ process_id: "p1", source: "chat", values: {}, input: "**Ja:** Zrób raport\n\n**Agent:** Gotowe" }));

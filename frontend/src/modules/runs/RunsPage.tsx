@@ -2,7 +2,8 @@
 import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, EmptyState, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, EntityFilter, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { processSource } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
@@ -71,6 +72,7 @@ const FILTER_STATUS: Record<Filter, string> = {
   failed: "failed,cancelled",
   done: "succeeded",
 };
+const PROCESS_SOURCE = processSource();
 /** źródła startu z krótkim opisem na liście (ręczny start i rozmowa bez dopisku) */
 const SOURCE_SHORT = ["event", "schedule", "subprocess", "error", "web_form", "app", "record_trigger"];
 
@@ -94,7 +96,6 @@ export function RunsPage() {
   const processId = params.get("process") ?? "";
   const [period, setPeriod] = useState<Period>("all");
   const [more, setMore] = useState(false);
-  const [processes, setProcesses] = useState<{ id: string; name: string }[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
 
@@ -116,12 +117,6 @@ export function RunsPage() {
     return api<{ items: RunSummary[]; total: number }>(`/process-runs?${query}`);
   }, [filter, search, processId, offset, period, size]);
   const anyOpen = items?.some((r) => OPEN.includes(r.status)) ?? true;
-  useEffect(() => {
-    api<{ items: { id: string; name: string }[] }>("/processes").then(
-      (r) => setProcesses(r.items),
-      () => undefined,
-    );
-  }, []);
   const { items: startErrors, total: startErrorsTotal, pager: startErrorsPager } = useRepairCases({ noRun: true });
   const state: RunsState = { filter, query, period, process: processId };
   const active = saved.views.find((v) => v.id === viewId);
@@ -226,13 +221,7 @@ export function RunsPage() {
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-3 py-2">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted">{t("run.filter_process")}</span>
-            <ChoiceField
-              label={t("run.filter_process")}
-              value={processId}
-              onChange={setProcess}
-              modal
-              choices={[{ value: "", label: t("run.filter_process_all") }, ...processes.map((p) => ({ value: p.id, label: p.name }))]}
-            />
+            <EntityFilter label={t("run.filter_process")} source={PROCESS_SOURCE} value={processId} onChange={setProcess} noneLabel={t("run.filter_process_all")} />
           </div>
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted">{t("run.period")}</span>

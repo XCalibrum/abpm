@@ -1,5 +1,9 @@
 # CHANGELOG — A14 processes
 
+## 0.42.0 — 2026-12-27
+- `GET /api/processes?startable=true`: tylko procesy do ręcznego uruchomienia (opublikowane, opublikowana wersja bez uwag, start inny niż proces i zdarzenie), liczone przed stroną (`startable_ids`).
+- Bez `limit` lista oddaje najwyżej 200 procesów, `total` i `offset` dają resztę.
+
 ## 0.41.0 — 2026-12-27
 - `GET /api/processes`: strona liczona bez wczytywania całej tabeli (uprawnienia w SQL, definicje tylko dla pozycji ze strony), nowe `ids`, `exclude`, `first_trigger=process`, a z `limit` `folder_id=root` obejmuje procesy z niewidocznych folderów.
 - Kafelki listy czytają agentów i opublikowane wersje raz na odpowiedź, nie osobno dla każdego procesu.

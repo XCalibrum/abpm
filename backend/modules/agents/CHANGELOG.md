@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.23.0 — 2026-12-27
+- `GET /api/agents` bez `limit` oddaje najwyżej 200 agentów, `total` i `offset` dają resztę.
+
 ## 0.22.0 — 2026-12-27
 - `GET /api/agents`: strona liczona bez wczytywania całej tabeli, nowe `exclude` i `text` (słowa w nazwie, roli i modelu), a z `limit` `folder_id=root` obejmuje agentów z niewidocznych folderów.
 - Liczniki na kafelkach czytają tylko skille ze strony, a użycie jako sub-agent tylko listy sub-agentów.

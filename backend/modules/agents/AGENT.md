@@ -63,4 +63,4 @@ konfiguracja gotowa do uruchomienia przez A09.
 
 **Lista z filtrami (0.20.0):** `GET /api/agents` filtruje po `model`, `effort`, `skill`, `sub_agents` i stronicuje (`app/core/listing.py`), po zawężeniu uprawnieniami. Eksport `AgentFilters`.
 
-**Strony przy dużej skali:** uprawnienia, zakres i folder zawęża SQL przed stroną, pełne encje czytane są tylko dla pozycji ze strony. Wybory w UI używają `limit`/`offset`/`q`, `ids`, `exclude` i `text`. Bez `limit` lista oddaje wszystko (ekrany przebiegów jeszcze z tego korzystają).
+**Strony przy dużej skali:** uprawnienia, zakres i folder zawęża SQL przed stroną, pełne encje czytane są tylko dla pozycji ze strony. Wybory w UI używają `limit`/`offset`/`q`, `ids`, `exclude` i `text`. Bez `limit` lista oddaje najwyżej 200 pozycji (`total` i `offset` dają resztę), więc nowy odbiorca potrzebujący wszystkich musi brać stronami.

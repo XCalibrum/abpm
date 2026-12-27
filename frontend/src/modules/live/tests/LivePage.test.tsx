@@ -49,6 +49,16 @@ describe("Zatoka", () => {
     }
   });
 
+  it("agentów pobiera stronami do końca", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /agents": (_body, _init, url) => ({ json: { items: [{ id: String(url).includes("offset=0") ? "a1" : "a2", runtime: "claude-cli", avatar: { color: "teal", variant: 0 } }], total: 2 } }),
+      "GET /live/stream": () => ({ text: sse([SNAPSHOT]) }),
+    });
+    renderApp(<LiveBoard />, { route: "/live" });
+    await waitFor(() => expect(calls.filter((c) => c.path.startsWith("/agents?")).map((c) => c.path)).toEqual(["/agents?limit=200&offset=0", "/agents?limit=200&offset=1"]));
+  });
+
   it("sztuczna bitwa włącza się przyciskiem i wraca do prawdziwych danych", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

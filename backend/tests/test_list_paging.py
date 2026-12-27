@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from app.core import listing
 from modules.identity import principal_for, resolve_principal
 from modules.identity.models import User
 
@@ -119,3 +120,58 @@ async def test_trigger_services_page_filters_and_hides_private(client, container
     assert _names(await _get(client, "trigger-services", event="umowa", limit=5)) == ["Beta"]
     await _as(client, container, bob)
     assert (await _get(client, "trigger-services", limit=5))["total"] == 0
+
+
+async def _start_process(
+    client, name: str, *, trigger: str = "manual", publish: bool = True
+) -> str:
+    agent = await _create(client, "agents", f"Agent {name}")
+    process_id = await _create(client, "processes", name)
+    spec = {
+        "name": name,
+        "trigger": {"kind": trigger},
+        "pools": [{"id": "p", "agent_id": agent}],
+        "steps": [
+            {"id": "a", "pool": "p", "kind": "task", "title": "Praca", "instructions": "Zrób"},
+            {"id": "z", "pool": "p", "kind": "end", "title": "Koniec"},
+        ],
+        "edges": [{"id": "e", "source": "a", "target": "z"}],
+        "start": "a",
+    }
+    r = await client.put(f"/api/processes/{process_id}", json=spec)
+    assert r.status_code == 200, r.text
+    if publish:
+        r = await client.post(f"/api/processes/{process_id}/publish", json={})
+        assert r.status_code == 200, r.text
+    return process_id
+
+
+async def test_startable_processes(client) -> None:
+    """``startable=true``: tylko opublikowane, bez uwag i ze startem dla człowieka, liczone przed stroną."""
+    ready = [await _start_process(client, f"Gotowy {i}") for i in range(3)]
+    await _start_process(client, "Szkic", publish=False)
+    await _start_process(client, "Pomocniczy", trigger="process")
+    broken = await _start_process(client, "Zepsuty szkic po publikacji")
+    spec = (await client.get(f"/api/processes/{broken}")).json()["spec"]
+    spec["steps"] = []
+    assert (await client.put(f"/api/processes/{broken}", json=spec)).status_code == 200
+
+    page = (await client.get("/api/processes", params={"startable": "true", "limit": 2})).json()
+    # szkic z uwagami nie chowa procesu: startuje opublikowana wersja
+    assert page["total"] == 4
+    assert [p["name"] for p in page["items"]] == ["Gotowy 0", "Gotowy 1"]
+    found = (
+        await client.get("/api/processes", params={"startable": "true", "q": "gotowy", "limit": 20})
+    ).json()
+    assert {p["id"] for p in found["items"]} == set(ready)
+
+
+async def test_list_without_limit_returns_first_page(client, monkeypatch):
+    """Bez ``limit`` wychodzi jedna strona, a ``total`` i ``offset`` pozwalają dojść do reszty."""
+    monkeypatch.setattr(listing, "MAX_PAGE", 2)
+    for kind in ("processes", "agents"):
+        for i in range(3):
+            await _create(client, kind, f"Pozycja {i}")
+        page = await _get(client, kind)
+        assert _names(page) == ["Pozycja 0", "Pozycja 1"] and page["total"] == 3
+        assert _names(await _get(client, kind, offset=2)) == ["Pozycja 2"]

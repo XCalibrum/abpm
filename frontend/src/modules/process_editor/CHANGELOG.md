@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.56.0 — 2026-12-27
+- `startableProcessSource`: wybór procesu do ręcznego uruchomienia.
+
 ## 0.55.0 — 2026-12-27
 - Podgląd przebiegu na schemacie: gdy wybrane albo trwające kroki są poza ekranem, widok do nich podjeżdża. Wygaszanie strzałek jest płynne.
 - Wybór agenta w torze i w kroku manualnym, procesu obsługi błędów, podprocesu i zdarzenia startowego to okna z szukaniem i stronami zamiast całej listy.

@@ -1,5 +1,9 @@
 # CHANGELOG — F07 runs
 
+## 0.37.0 — 2026-12-27
+- Uruchamianie procesu: wybór w oknie z szukaniem i stronami, serwer oddaje tylko procesy gotowe do startu (liczy się opublikowana wersja, więc szkic z uwagami nie chowa procesu).
+- Filtr procesu na liście przebiegów to okno z szukaniem i stronami.
+
 ## 0.36.0 — 2026-12-27
 - Widok przebiegu: zamiast odtwarzacza (odtwórz, stop, prędkość, suwak) oś czasu jako sterownik. Każda równoległa gałąź ma swój tor, paski pokazują, co i jak długo trwało, a długie czekanie jest skrócone i podpisane prawdziwym czasem.
 - Kliknięcie, przeciągnięcie (także palcem) i strzałki ustawiają chwilę. Schemat pokazuje stan w tej chwili, również kilka kroków naraz, i sam podjeżdża do tych spoza widoku.

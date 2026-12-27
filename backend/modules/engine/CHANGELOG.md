@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.59.0 — 2026-12-27
+- Oś czasu przebiegu (`/timeline`) przyjmuje `since` (znacznik `cursor` z poprzedniej odpowiedzi) i oddaje same zmiany. Bez `since` odpowiedź jest jak dotąd, z polami `cursor` i `final`.
+
 ## 0.58.0 — 2026-12-26
 - Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.
 - Zegar ustawia „w toku” porcjami i od razu z dzierżawą węzła.

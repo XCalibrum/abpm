@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RunPlayer, formatDuration, summarize, type TimelineEvent } from "../RunPlayer";
 import { buildAxis, buildLanes, windowSize } from "../timelineAxis";
+import { mergeTimeline } from "../timelineMerge";
 import { mockApi } from "@/test/utils";
 
 const at = (seconds: number) => new Date(Date.parse("2026-11-24T10:00:00Z") + seconds * 1000).toISOString();
@@ -101,6 +102,24 @@ describe("Przebieg w czasie", () => {
     expect(axis).toHaveAttribute("aria-valuetext", "Krok 4 z 4: Czwarty");
   });
 
+  it("przy trwającym przebiegu dociąga same zmiany i skleja je z tym, co ma", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const first = [ev(1, "a", "Pierwszy", 0, 2, { final: true }), ev(2, "b", "Drugi", 2, null)];
+    const calls = mockApi({
+      "GET /process-runs/r1/timeline": () => ({ json: { ...TIMELINE, status: "running", finished_at: null, cursor: "1.aa", events: first } }),
+      "GET /process-runs/r1/timeline?since=1.aa": () => ({ json: { run_id: "r1", status: "running", delta: true, cursor: "2.bb", events: [ev(2, "b", "Drugi", 2, 4), ev(3, "c", "Trzeci", 4, null)] } }),
+      "GET /process-runs/r1/timeline?since=2.bb": () => ({ json: { run_id: "r1", status: "running", delta: true, cursor: "2.bb", events: [ev(3, "c", "Trzeci", 4, null)] } }),
+    });
+    render(<RunPlayer runId="r1" status="running" />);
+    const axis = await slider();
+    await act(() => vi.advanceTimersByTimeAsync(2600));
+    expect(axis).toHaveAttribute("aria-valuetext", "Krok 3 z 3: Trzeci");
+    await act(() => vi.advanceTimersByTimeAsync(2600));
+    expect(calls.map((c) => c.path)).toContain("/process-runs/r1/timeline?since=2.bb");
+    // unieważniony krok (nieustalony i nieprzysłany) znika, ustalony zostaje
+    expect(axis).toHaveAttribute("aria-valuemax", "2");
+  });
+
   it("600 kroków: miniatura całości i tylko część pasków w oknie", async () => {
     const events = Array.from({ length: 600 }, (_, i) => ev(i + 1, `s${i}`, `Krok nr ${i}`, i * 10, i * 10 + 9));
     mockApi({ "GET /process-runs/r1/timeline": () => ({ json: { ...TIMELINE, finished_at: at(6000), events } }) });
@@ -114,6 +133,14 @@ describe("Przebieg w czasie", () => {
 });
 
 describe("pomocniki osi czasu", () => {
+  it("doklejanie zmian zostawia ustalone, usuwa zniknięte, a pełna odpowiedź zastępuje wszystko", () => {
+    const held = { events: [ev(1, "a", "A", 0, 1, { final: true }), ev(2, "b", "B", 1, null)] };
+    const merged = mergeTimeline<{ delta?: boolean; events: TimelineEvent[] }>(held, { delta: true, events: [ev(3, "c", "C", 3, null)] });
+    expect(merged.events.map((e) => e.title)).toEqual(["A", "C"]);
+    const full = { events: [ev(9, "z", "Z", 0, null)] };
+    expect(mergeTimeline<{ events: TimelineEvent[] }>(held, full)).toBe(full);
+  });
+
   it("formatuje czas i liczy podsumowanie z błędem", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(450)).toBe("450 ms");

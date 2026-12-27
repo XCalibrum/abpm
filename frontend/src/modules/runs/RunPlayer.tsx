@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
 import type { PoolOut, ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
@@ -11,6 +11,7 @@ import { formatDuration } from "./duration";
 import { formatTime } from "./runsFormat";
 import { OPEN, POLL_MS, type RunStatus } from "./runsApi";
 import { RunTimeline, type Bar } from "./RunTimeline";
+import { mergeTimeline } from "./timelineMerge";
 
 export { formatDuration };
 
@@ -30,6 +31,8 @@ export interface TimelineEvent {
   run_id?: string;
   /** nazwa gałęzi, `null` = sam przebieg */
   branch?: string | null;
+  /** ustalone: następna odpowiedź z samymi zmianami go nie powtórzy */
+  final?: boolean;
 }
 interface Timeline {
   run_id: string;
@@ -39,6 +42,9 @@ interface Timeline {
   /** definicja procesu, jaką uruchomiono (do widoku procesu z podświetloną drogą) */
   spec?: ProcessSpec;
   events: TimelineEvent[];
+  /** znacznik do pobrania samych zmian (`?since=`), `delta` = odpowiedź ma tylko je */
+  cursor?: string;
+  delta?: boolean;
 }
 
 /** Podsumowanie przebiegu: czas, najdłuższy krok, poprawki, odrzucenia i błędy. */
@@ -126,13 +132,24 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const poll = open || isOpen(status);
 
   useEffect(() => setMoment(null), [runId]);
+  /** ostatnio złożona oś: do niej doklejają się zmiany */
+  const held = useRef<Timeline | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      api<Timeline>(`/process-runs/${runId}/timeline`).then(
-        (d) => alive && (setData(d), setError(null), setNow(Date.now())),
+    const load = () => {
+      const before = held.current?.run_id === runId ? held.current : null;
+      const since = before?.cursor ? `?since=${before.cursor}` : "";
+      return api<Timeline>(`/process-runs/${runId}/timeline${since}`).then(
+        (d) => {
+          if (!alive) return;
+          held.current = mergeTimeline(before, d);
+          setData(held.current);
+          setError(null);
+          setNow(Date.now());
+        },
         (e: unknown) => alive && setError(humanMessage(e)),
       );
+    };
     void load();
     const timer = poll ? setInterval(() => void load(), POLL_MS) : undefined;
     return () => {

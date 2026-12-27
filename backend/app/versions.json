@@ -293,6 +293,12 @@
       "date": "2026-12-27",
       "pl": "Dodatki mogą uruchamiać wybranego agenta i pokazywać jego pracę, np. przycisk pilota z poleceniem dla AI. Poprawki stabilności.",
       "en": "Add-ons can run a chosen agent and show its work, for example a remote button with an instruction for AI. Stability fixes."
+    },
+    {
+      "commits": 570,
+      "date": "2026-12-27",
+      "pl": "Przebieg: oś czasu z wysokimi torami w kolorach kroków, odtwarzaniem i osobnym torem systemu",
+      "en": "Run view: timeline with taller lanes in step colors, playback and a separate system lane"
     }
   ]
 }

@@ -17,7 +17,7 @@ function Fallback({ onReload, detail }: { onReload: () => void; detail: string }
 }
 
 /** Błąd renderu (albo ładowania części aplikacji) nie zostawia białego ekranu. */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean; detail: string }> {
   state = { failed: false, detail: "" };
 
   static getDerivedStateFromError() {

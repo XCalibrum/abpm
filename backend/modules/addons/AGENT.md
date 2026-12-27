@@ -10,6 +10,9 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
   {"pl": "Urządzenie"}` w `addon.json` pokazuje źródło na ekranie nowej usługi. Aktualizacja dodatku uruchamia słuchaczy od nowa.
 - Własne elementy dodatku do udostępniania: `router.share_kinds = {"<nazwa>": {"label", "get", "set_visibility"}}`,
   `get(id)` oddaje `{owner_id, name, visibility}` albo `None`. W UI `ShareButton kind="x.<id>.<nazwa>"`.
+- Narzędzia dla agentów: `router.agent_tools = {"scopes": [...], "tools": [...]}`, pola opisuje
+  `modules/builder/addon_tools.py`. Dodatek nie sprawdza sam tożsamości ani rozmowy przewodnika, ale reguły swoich
+  danych i `call.foreign` (obce dane w przebiegu) sprawdza sam.
 - `start_process` i `call_mcp_tool` działają jako zalogowana osoba i przyjmują tylko dane od człowieka. Bariera na obce
   dane (A46) i dziennik skutków (A41) należą do przebiegów: proces je ma, samo wywołanie narzędzia z dodatku nie, zostaje
   w audycie.

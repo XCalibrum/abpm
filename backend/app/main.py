@@ -33,6 +33,7 @@ from app.leader import leader_loop
 from app.version import VERSION
 from app.web import mount_web
 from app.wiring import Container, build_container
+from modules import builder
 from modules.addons.router import addons_of
 from modules.addons.router import dispatch as addon_dispatch
 from modules.addons.router import router as addons_router
@@ -159,6 +160,14 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         c = container or build_container(settings)
         app.state.container = c
+        # narzędzia agentów z dodatków (A21): przebiegi i brama MCP
+        builder.connect_addon_tools(
+            c.runs,
+            c.mcp_dynamic,
+            c.mcp_builtins,
+            c.db.sessionmaker,
+            lambda: addons_of(app.state).agent_tools(),
+        )
         app.state.ticker = None
 
         async def elected() -> None:

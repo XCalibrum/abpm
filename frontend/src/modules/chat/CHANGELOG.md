@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.9.1
+- „Utworzone w tej rozmowie” nazywa elementy z dodatków (np. pilota) „Element dodatku”.
+
 ## 0.9.0 — 2026-12-27
 - Kopie z `fork_self` w podczacie z podpisem „Rozdzielił pracę: kopia agenta”.
 

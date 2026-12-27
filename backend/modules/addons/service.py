@@ -52,13 +52,22 @@ CATALOG: dict[str, dict[str, Any]] = {
         "homepage": "https://github.com/XCalibrum/xbpm-udm",
     },
     "voice": {
-        "name": "XBPM Voice",
+        "name": "Voice",
         "description": {
             "pl": "Dyktowanie treści do pól. Mowa jest rozpoznawana na serwerze XBPM.",
             "en": "Dictate into fields. Speech is recognised on the XBPM server.",
         },
         "url": "https://github.com/XCalibrum/xbpm-voice/releases/latest/download/xbpm-voice.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-voice",
+    },
+    "pilot": {
+        "name": "Pilot",
+        "description": {
+            "pl": "Własne piloty z przycisków, które uruchamiają procesy i narzędzia MCP.",
+            "en": "Your own remotes made of buttons that run processes and MCP tools.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-pilot/releases/latest/download/xbpm-pilot.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-pilot",
     },
 }
 
@@ -241,6 +250,20 @@ class Addons:
         if stream is None:
             raise _bad("Dodatek nie obsługuje już zdarzeń.")
         return stream(source)  # type: ignore[no-any-return]
+
+    # -------------------------------------------------------- narzędzia dla agentów
+
+    def agent_tools(self) -> list[tuple[str, dict[str, Any]]]:
+        """``router.agent_tools`` zainstalowanych dodatków (opis: ``modules/builder/addon_tools.py``)."""
+        out = []
+        for manifest in self.installed():
+            try:
+                router = self.load(str(manifest["id"])).router
+            except DomainError:
+                continue  # uszkodzony dodatek nie zatrzymuje przebiegów agentów
+            if declared := getattr(router, "agent_tools", None):
+                out.append((str(manifest["id"]), declared))
+        return out
 
     # -------------------------------------------------------- udostępnianie
 

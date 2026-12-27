@@ -302,7 +302,7 @@ export function ChatPage() {
     loadList();
     loadBuilderItems();
   }, [loadConv, loadList, loadBuilderItems]);
-  const relatedItems: RelatedItem[] = builderItems.map((i) => ({ id: i.id, name: i.title || i.id, to: i.link, kind: t(`chat.created.kind.${i.type}`) }));
+  const relatedItems: RelatedItem[] = builderItems.map((i) => ({ id: i.id, name: i.title || i.id, to: i.link, kind: t(`chat.created.kind.${i.type.split(":")[0]}`) }));
 
   /** Rozmowa istnieje albo zostaje założona (pierwsza wiadomość lub pierwszy załącznik). */
   const ensureConversation = async (): Promise<string> => {

@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.68.0 — 2026-12-27
+- Narzędzia z dodatków (`router.agent_tools`) jako `builder_<dodatek>_<nazwa>` dla agentów z zakresem, który poda dodatek. Platforma daje użytkownika przebiegu, informację o obcych danych, strażnika rozmowy przewodnika, usuwanie tylko w tej rozmowie, limit zapisów i audyt.
+
 ## 0.67.0 — 2026-12-27
 - Schemat operacji usługi opisuje `control`. Agent nie może rozbroić argumentów sterujących (nowa usługa i zmiana operacji), a zmiana przez Budowniczego zachowuje ustawienia człowieka.
 - `builder_edit_process`: `checkpoints` i `remove_checkpoints`, usunięcie kroku przesuwa linię na poprzedników. Schemat procesu opisuje punkty kontrolne.

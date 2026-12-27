@@ -2971,6 +2971,7 @@ export const EN: Record<string, string> = {
   "chat.created.kind.object": "Object",
   "chat.created.kind.record": "Record",
   "chat.created.kind.page": "Page",
+  "chat.created.kind.addon": "Add-on item",
   "chat.meta.turns": "{n} turns",
   "chat.tool.read": "File read",
   "chat.tool.write": "File write",

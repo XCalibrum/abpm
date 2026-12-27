@@ -1,5 +1,9 @@
 # addons
 
+## 0.4.0
+- Narzędzia agentów z dodatku: `router.agent_tools`, czytane przez `Addons.agent_tools` (kontrakt w `builder/addon_tools.py`).
+- `CATALOG`: Pilot. Nazwy dodatków w interfejsie bez przedrostka „XBPM” („Voice”, „Pilot”).
+
 ## 0.3.0
 - Dodatek z własnymi elementami: `router.share_kinds` daje im okno udostępniania platformy (rodzaj `x.<dodatek>.<nazwa>`), a `Host.can_view` i `can_edit` stosują te same reguły dostępu.
 - `Host.processes`, `process`, `start_process`: lista i start procesów jako zalogowana osoba.

@@ -2013,6 +2013,7 @@ const PL: Record<string, string> = {
   "chat.created.kind.object": "Obiekt",
   "chat.created.kind.record": "Rekord",
   "chat.created.kind.page": "Strona",
+  "chat.created.kind.addon": "Element dodatku",
   "chat.meta.turns": "{n} tur",
   "chat.tool.read": "Odczyt plików",
   "chat.tool.write": "Zapis plików",

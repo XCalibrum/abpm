@@ -14,7 +14,7 @@ from modules import audit, identity, mcp_gateway
 
 
 async def actor_for(
-    s: AsyncSession, grant: mcp_gateway.Grant, permission: identity.Permission
+    s: AsyncSession, grant: mcp_gateway.Grant, permission: identity.Permission | None = None
 ) -> identity.Principal:
     """Człowiek z przepustki z wymaganym uprawnieniem; agent nigdy nie ma więcej niż on."""
     user = await s.get(identity.User, grant.user_id) if grant.user_id else None
@@ -25,7 +25,7 @@ async def actor_for(
         )
     principal = await identity.principal_for(s, user)
     identity.library.set_actor(s, principal.user_id)
-    if not principal.can(permission):
+    if permission is not None and not principal.can(permission):
         raise DomainError(
             "builder.forbidden",
             f"Użytkownik uruchamiający agenta nie ma uprawnienia {permission}. Zapis odrzucony.",

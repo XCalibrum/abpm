@@ -42,7 +42,7 @@ function Hero() {
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
       {drones ? (
-        <DroneBattle radar className="absolute inset-0" />
+        <DroneBattle town className="absolute inset-0" />
       ) : (
         <>
           <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />

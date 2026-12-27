@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { cn } from "./cn";
 import { drawRadar } from "./radar";
+import { drawTown } from "./town";
 
 export type TowerState = "idle" | "aiming" | "hit";
 
@@ -101,9 +102,9 @@ interface Target {
 
 /**
  * Obrona powietrzna w tle (logowanie, zgoda aplikacji): drony nadlatują, wieże śledzą je i zestrzeliwują.
- * Przy ograniczonym ruchu rysuje jedną nieruchomą klatkę. `radar` dodaje duży omiatający radar wokół wież.
+ * Przy ograniczonym ruchu rysuje jedną nieruchomą klatkę. `town` dodaje scenerię logowania: miasteczko na horyzoncie i duży radar wokół wież.
  */
-export function DroneBattle({ className, radar = false }: { className?: string; radar?: boolean }) {
+export function DroneBattle({ className, town = false }: { className?: string; town?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -184,19 +185,23 @@ export function DroneBattle({ className, radar = false }: { className?: string; 
       bg.addColorStop(1, "#122032");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = "rgba(94,234,212,0.08)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = 0; x < w; x += 40) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
+      if (town) {
+        drawTown(ctx, w, h, h * 0.6, time);
+        drawRadar(ctx, w / 2, h * 0.77, w * 0.47, h * 0.165, time);
+      } else {
+        ctx.strokeStyle = "rgba(94,234,212,0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 0; x < w; x += 40) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = 0; y < h; y += 40) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
       }
-      for (let y = 0; y < h; y += 40) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-      }
-      ctx.stroke();
-      if (radar) drawRadar(ctx, w / 2, h * 0.7, w * 0.47, h * 0.25, time);
       for (const d of targets) {
         const x = d.x * w;
         const y = (d.y + Math.sin(time * 2 + d.phase) * 0.008) * h;
@@ -300,7 +305,7 @@ export function DroneBattle({ className, radar = false }: { className?: string; 
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
     };
-  }, [radar]);
+  }, [town]);
 
   return <canvas ref={ref} aria-hidden data-testid="drone-battle" className={className} style={{ width: "100%", height: "100%" }} />;
 }

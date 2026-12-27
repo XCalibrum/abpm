@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## Niewydane
+- Uprawnienia `remote.view` i `remote.manage` dla dodatku Pilot: podgląd mają role uruchamiające, tworzenie autorzy procesów i agentów oraz konfigurator.
+
 ## 0.16.0 — 2026-12-26
 - `GET /api/users` oddaje stronę (`q`, `letter`, `limit` do 200, `offset`) z `total` i `letters`. Wcześniej wszystkie konta naraz.
 

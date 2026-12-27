@@ -3,6 +3,8 @@
 
 export const ADDONS_PL: Record<string, string> = {
   "addons.tab": "Dodatki",
+  "perm.remote.view": "Piloty: podgląd i naciskanie",
+  "perm.remote.manage": "Piloty: tworzenie i zmiany",
   "addons.install": "Zainstaluj {name}",
   "addons.update": "Aktualizuj",
   "addons.updating": "Aktualizuję dodatek {name}. To może potrwać kilka minut.",
@@ -21,6 +23,8 @@ export const ADDONS_PL: Record<string, string> = {
 
 export const ADDONS_EN: Record<string, string> = {
   "addons.tab": "Add-ons",
+  "perm.remote.view": "Remotes: view and press",
+  "perm.remote.manage": "Remotes: create and change",
   "addons.install": "Install {name}",
   "addons.update": "Update",
   "addons.updating": "Updating the add-on {name}. This can take a few minutes.",

@@ -85,6 +85,9 @@ class Permission(StrEnum):
     #: biblioteka plików wytworzonych przez agentów: podgląd i pobieranie, zmiany (foldery, usuwanie, udostępnianie)
     LIBRARY_VIEW = "library.view"
     LIBRARY_MANAGE = "library.manage"
+    #: piloty (dodatek Pilot): podgląd i naciskanie, tworzenie i zmiany
+    REMOTE_VIEW = "remote.view"
+    REMOTE_MANAGE = "remote.manage"
 
 
 class Role(StrEnum):
@@ -108,6 +111,7 @@ _RUN = {
     Permission.PAGE_USE,
     Permission.LIBRARY_VIEW,
     Permission.LIBRARY_MANAGE,
+    Permission.REMOTE_VIEW,
 }
 ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
     # uruchamia procesy i wykonuje zadania, niczego nie tworzy
@@ -124,10 +128,12 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.RECORD_MANAGE,
             Permission.GUIDE_MANAGE,
             Permission.SHARING_MANAGE,
+            Permission.REMOTE_MANAGE,
         }
     ),
     Role.AGENT_AUTHOR: frozenset(
-        str(p) for p in _RUN | {Permission.AGENT_MANAGE, Permission.SKILL_MANAGE}
+        str(p)
+        for p in _RUN | {Permission.AGENT_MANAGE, Permission.SKILL_MANAGE, Permission.REMOTE_MANAGE}
     ),
     Role.CONFIGURATOR: frozenset(
         str(p)
@@ -140,6 +146,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.TRIGGER_MANAGE,
             Permission.SHARING_MANAGE,
             Permission.USAGE_VIEW,
+            Permission.REMOTE_MANAGE,
         }
     ),
     Role.AUDITOR: frozenset(
@@ -164,6 +171,8 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.AGENT_RUN,
         Permission.AGENT_MANAGE,
         Permission.TASK_WORK,
+        Permission.REMOTE_VIEW,
+        Permission.REMOTE_MANAGE,
     ),
     "work": (
         Permission.FORM_USE,

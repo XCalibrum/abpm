@@ -299,13 +299,13 @@ async def search(
 
 async def folder_counts(s: AsyncSession, p: Principal, scope: str = "mine") -> dict[str, int]:
     """Liczba widocznych plików w każdym folderze (kafelek folderu na liście)."""
-    # dwie kolumny: ``_visible`` tylko zawęża wiersze
-    counted = cast("Select[Any]", select(LibraryFile.folder_id, func.count()))
+    # dwie kolumny: ``_visible`` tylko zawęża wiersze, a odczyt po nazwach nie zależy od typów SQLAlchemy
+    counted = cast("Select[Any]", select(LibraryFile.folder_id, func.count().label("n")))
     stmt = _visible(counted, p, scope)
     rows = await s.execute(
         stmt.where(LibraryFile.folder_id.is_not(None)).group_by(LibraryFile.folder_id)
     )
-    return {str(folder): int(n) for folder, n in rows.all()}
+    return {str(row["folder_id"]): int(row["n"]) for row in rows.mappings()}
 
 
 async def get(s: AsyncSession, p: Principal, file_id: str) -> LibraryFile:

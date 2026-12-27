@@ -4,8 +4,8 @@ import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, ListOrdered, Pl
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
-import { useAddons } from "@/modules/addons";
-import { AdvancedOnly } from "@/modules/shell";
+import { AddonSlot, useAddons, type TriggerDraft } from "@/modules/addons";
+import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
@@ -35,7 +35,7 @@ function CredentialChoice({ creds, value, onChange }: { creds: { id: string; nam
 
 const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq" || kind === "addon";
 
-/** `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Taką usługę zakłada się na stronie dodatku. */
+/** `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Pola źródła w formularzu daje dodatek. */
 export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon";
 const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, addon: Cable };
 /** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
@@ -226,25 +226,6 @@ export function TriggersPage() {
   );
 }
 
-/** Źródła zdarzeń z dodatków na ekranie nowej usługi: wybór prowadzi na stronę dodatku, gdzie zakłada się usługę. */
-function AddonSources() {
-  const t = useT();
-  const locale = useLocale();
-  const addons = useAddons().installed.filter((a) => a.triggers);
-  if (!addons.length) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-      {t("trigger.addon.from")}
-      {addons.map((a) => (
-        <LinkButton key={a.id} to={`/addons/${a.id}`} variant="ghost">
-          <Cable size={14} aria-hidden />
-          {`${a.triggers?.[locale] ?? a.triggers?.en ?? ""} (${a.name})`}
-        </LinkButton>
-      ))}
-    </div>
-  );
-}
-
 /** Nowa usługa albo jej zmiana (`/config/triggers/new`, `/config/triggers/:id`): nazwa, rodzaj, zdarzenie, połączenie. */
 export function TriggerFormPage() {
   const t = useT();
@@ -287,6 +268,22 @@ export function TriggerFormPage() {
   const [oauth, setOauth] = useState({ issuer: "", audience: "", jwks_url: "", scopes: "" });
   const [checked, setChecked] = useState<string | null>(null);
   const [audit, setAudit] = useState<TriggerService | null>(null);
+  // usługi z dodatku: rodzaj do wyboru obok pozostałych; trasy dodatku wymagają uprawnienia z jego menu
+  const locale = useLocale();
+  const { can } = useCurrentUser();
+  const sources = useAddons().installed.filter((a) => a.triggers && (!a.menu?.permission || can(a.menu.permission)));
+  const [picked, setPicked] = useState("");
+  const addonId = editing ? audit?.config.addon : picked;
+  const addon = kind === "addon" ? sources.find((a) => a.id === addonId) : undefined;
+  const [draft, setDraft] = useState<TriggerDraft | null>(null);
+  const sourceName = (a: (typeof sources)[number]) => `${a.triggers?.[locale] ?? a.triggers?.en ?? ""} (${a.name})`;
+  const pickKind = (value: string) => {
+    const [first, id = ""] = value.split(":");
+    setKind(first as TriggerKind);
+    setPicked(id);
+    setDraft(null);
+    setErrors([]);
+  };
   const [lastError, setLastError] = useState<string | null>(null);
   const [processes, setProcesses] = useState<ServiceProcess[]>([]);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
@@ -335,9 +332,29 @@ export function TriggerFormPage() {
   const rabbitConfig = () => ({ url: rabbit.url.trim(), queue: rabbit.queue.trim(), exchange: rabbit.exchange.trim(), routing_key: rabbit.routing_key.trim(), prefetch: Number(rabbit.prefetch) || 10, ...(rabbit.credential_id ? { credential_id: rabbit.credential_id } : {}) });
   const folder = params.get("folder") ?? audit?.folder_id ?? null;
   const back = folder ? `${BASE}?folder=${folder}` : BASE;
+  /** Usługę z dodatku zapisuje dodatek: tylko on zna i sprawdza jej źródło. */
+  const submitAddon = async (source: TriggerDraft) => {
+    const body = { ...source.body, name, event_name: eventName };
+    if (editing) {
+      await api(`${source.url}/${serviceId}`, { method: "PUT", body });
+    } else {
+      const created = await api<{ id: string }>(source.url, { method: "POST", body });
+      if (!enabled) await api(`/trigger-services/${created.id}/stop`, { method: "POST" });
+      if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+    }
+    navigate(back, { replace: true });
+  };
   const submit = async () => {
+    if (kind === "addon" && !editing && !draft) {
+      setErrors([t("trigger.addon.incomplete")]);
+      return;
+    }
     setBusy(true);
     try {
+      if (kind === "addon" && draft) {
+        await submitAddon(draft);
+        return;
+      }
       const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
@@ -439,8 +456,7 @@ export function TriggerFormPage() {
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
         <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
-        {!editing && <Segmented<TriggerKind> label={t("trigger.kind")} value={kind} onChange={setKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }]} />}
-        {!editing && <AddonSources />}
+        {!editing && <Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: Cable }))]} />}
         {kind === "addon" && audit?.config.addon && (
           <p className="text-sm">
             {t("trigger.addon.source")}:{" "}
@@ -448,6 +464,20 @@ export function TriggerFormPage() {
               {audit.config.label || audit.config.addon}
             </Link>
           </p>
+        )}
+        {addon && (
+          <AddonSlot
+            key={addon.id}
+            addon={addon}
+            part="TriggerForm"
+            props={{ serviceId: editing ? serviceId : undefined, onChange: setDraft }}
+            fallback={
+              <LinkButton to={`/addons/${addon.id}`} variant="ghost">
+                <Cable size={14} aria-hidden />
+                {sourceName(addon)}
+              </LinkButton>
+            }
+          />
         )}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
         {scheduled(kind) ? (

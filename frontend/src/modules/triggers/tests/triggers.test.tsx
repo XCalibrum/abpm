@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { resetAddons } from "@/modules/addons";
+import { setAddonImporter, type TriggerFormProps } from "@/modules/addons/sdk";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
 const HOOK = { id: "t1", name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {}, last_error: null };
@@ -33,8 +34,35 @@ describe("Usługi wyzwalające", () => {
     const second = renderApp(<App />, { route: "/config/triggers/t9/test" });
     await waitFor(() => expect((screen.getByRole("textbox", { name: /Treść|JSON/ }) as HTMLTextAreaElement).value).toContain("left"));
     second.unmount();
+    resetAddons();
+  });
+
+  it("nowa usługa z dodatku: rodzaj obok pozostałych, formularz dodatku i zapis jego trasą", async () => {
+    function TriggerForm({ onChange }: TriggerFormProps) {
+      return <button type="button" onClick={() => onChange({ url: "/x/udm/trigger-services", body: { device_id: "abc" } })}>Wybierz mysz</button>;
+    }
+    setAddonImporter(() => Promise.resolve({ TriggerForm }));
+    resetAddons();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [{ id: "udm", name: "UDM", version: "1", description: {}, web: "/x.js", triggers: { pl: "Urządzenie", en: "Device" } }], available: [] } }),
+      "POST /x/udm/trigger-services": () => ({ json: { id: "t9" } }),
+      "POST /trigger-services/t9/stop": () => ({ json: {} }),
+      "GET /trigger-services": () => ({ json: { items: [] } }),
+    });
+    const user = userEvent.setup();
     renderApp(<App />, { route: "/config/triggers/new" });
-    expect(await screen.findByRole("link", { name: "Urządzenie (UDM)" })).toHaveAttribute("href", expect.stringContaining("/udm"));
+    await user.click(await screen.findByRole("radio", { name: "Urządzenie (UDM)" }));
+    expect(screen.queryByText("Autoryzacja")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Nazwa/), "Klik");
+    await user.type(screen.getByLabelText(/Zdarzenie/), "klik");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Wybierz urządzenie i to, na co nasłuchiwać.")).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: /Uruchom|po zapisie/ }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz mysz" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/trigger-services/t9/stop"))).toBe(true));
+    expect(calls.find((c) => c.path.endsWith("/x/udm/trigger-services"))?.body).toEqual({ device_id: "abc", name: "Klik", event_name: "klik" });
     resetAddons();
   });
 

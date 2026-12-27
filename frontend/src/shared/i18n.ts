@@ -1029,7 +1029,7 @@ const PL: Record<string, string> = {
   "trigger.kind.rabbitmq": "Kolejka",
   "trigger.kind.soap": "SOAP",
   "trigger.kind.addon": "Dodatek",
-  "trigger.addon.from": "Zdarzenia z dodatku:",
+  "trigger.addon.incomplete": "Wybierz urządzenie i to, na co nasłuchiwać.",
   "trigger.addon.source": "Źródło zdarzeń",
   "trigger.kind.schedule": "Harmonogram",
   "trigger.schedule.tile": "{event} · {cron}",

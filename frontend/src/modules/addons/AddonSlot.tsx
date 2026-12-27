@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Alert, ErrorBoundary, ProgressIndicator } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import type { Addon } from "./api";
 import { loadAddon, type AddonModule } from "./sdk";
 
-/** Ładuje interfejs dodatku i pokazuje jego część (`Page` albo `Settings`). */
-export function AddonSlot({ addon, part }: { addon: Addon; part: keyof AddonModule }) {
+/** Ładuje interfejs dodatku i pokazuje jego część. `fallback`: gdy dodatek tej części nie ma. */
+export function AddonSlot<K extends keyof AddonModule>({ addon, part, props, fallback = null }: { addon: Addon; part: K; props?: AddonModule[K] extends ComponentType<infer P> | undefined ? P : never; fallback?: ReactNode }) {
   const t = useT();
   const [module, setModule] = useState<AddonModule | null>(null);
   const [failed, setFailed] = useState(false);
@@ -21,12 +21,13 @@ export function AddonSlot({ addon, part }: { addon: Addon; part: keyof AddonModu
     return () => void (current = false);
   }, [addon.web]);
   if (failed) return <Alert>{t("addons.load_failed", { name: addon.name })}</Alert>;
-  const Part = module?.[part];
+  const Part = module?.[part] as ComponentType<object> | undefined;
+  if (!module) return <ProgressIndicator active />;
   return Part ? (
     <ErrorBoundary>
-      <Part />
+      <Part {...((props ?? {}) as object)} />
     </ErrorBoundary>
   ) : (
-    <ProgressIndicator active={!module} />
+    fallback
   );
 }

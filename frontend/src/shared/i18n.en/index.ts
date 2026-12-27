@@ -995,7 +995,7 @@ export const EN: Record<string, string> = {
   "trigger.kind.rabbitmq": "Queue",
   "trigger.kind.soap": "SOAP",
   "trigger.kind.addon": "Add-on",
-  "trigger.addon.from": "Events from an add-on:",
+  "trigger.addon.incomplete": "Choose the device and what to listen to.",
   "trigger.addon.source": "Event source",
   "trigger.kind.schedule": "Schedule",
   "trigger.schedule.tile": "{event} · {cron}",

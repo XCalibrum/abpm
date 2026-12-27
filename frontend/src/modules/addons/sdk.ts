@@ -14,11 +14,27 @@ import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
 import { refreshAddons } from "./api";
 
+/** Co dodatek chce wysłać przy zapisie usługi wyzwalającej: platforma dokłada nazwę i nazwę zdarzenia. */
+export interface TriggerDraft {
+  /** trasa dodatku: `POST url` tworzy (odpowiedź `{id}`), `PUT url/{id}` zmienia */
+  url: string;
+  body: Record<string, unknown>;
+}
+
+export interface TriggerFormProps {
+  /** zmieniana usługa; brak przy nowej */
+  serviceId?: string;
+  /** `null`, dopóki wybór jest niepełny */
+  onChange: (draft: TriggerDraft | null) => void;
+}
+
 export interface AddonModule {
   Page?: React.ComponentType;
   Settings?: React.ComponentType;
   /** nakładka na każdym ekranie (dodatek z `layer` w addon.json) */
   Layer?: React.ComponentType;
+  /** część formularza usługi wyzwalającej (dodatek z `triggers` w addon.json) */
+  TriggerForm?: React.ComponentType<TriggerFormProps>;
 }
 
 const sdk = { React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };

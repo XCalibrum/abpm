@@ -60,6 +60,10 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
    12000 znaków. Dostęp: przebieg agenta tej samej sesji kroku, bez delegacji i cudzych kroków. Agent przez API bez
    narzędzi dostaje samo „skrócone”.
 
+13. **Duże dane** (`structured.py`): zapisujemy całość do twardych limitów (`MAX_VALUE_CHARS`, `MAX_STATE_CHARS`), ponad nie jest
+    czytelny błąd. Skracane jest tylko polecenie dla AI (z oznaczeniem, z narzędziami doczytywane przez `step_read`).
+    Zapytania list nie mogą wczytywać `ProcessRun.state`.
+
 ## (d) Granice
 - Brak wyzwalaczy zdarzenia/cron (tylko start ręczny — `spec.trigger` jest ignorowany), gałęzie równoległe to przebiegi
   potomne (`parallel.py`), a ich agentów ogranicza `processes.max_parallel_branches`.

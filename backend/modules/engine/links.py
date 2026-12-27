@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import defer
 
 from app.core import world
 from app.core.errors import NotFound
@@ -81,6 +82,7 @@ def _scope(
     """Powiązania rekordu z przebiegami. Z ``viewer`` tylko przebiegi własne i procesów, które ta osoba widzi."""
     stmt = (
         select(RunRecord, ProcessRun)
+        .options(defer(ProcessRun.state), defer(ProcessRun.input))  # duże, lista ich nie pokazuje
         .join(ProcessRun, ProcessRun.id == RunRecord.run_id)
         .where(RunRecord.object_id == object_id, RunRecord.record_id == record_id)
     )

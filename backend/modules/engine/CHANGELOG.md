@@ -1,5 +1,13 @@
 # CHANGELOG — A15 engine
 
+## 0.59.0 — 2026-12-27
+- Duże dane nie giną po cichu. Twarde limity z czytelnym błędem (`structured.py`): jedna wartość (wynik usługi i skryptu, pole formularza, odpowiedź narzędzia) 1 mln znaków, cały stan przebiegu 10 mln, dane wejściowe budowane przez silnik 1 mln. Koniec ucinania wyników do 30 tys., pól i komórek do 2 tys., pola obiektu do 20 tys., danych wejściowych do 50 tys. i danych zdarzenia podprocesu do 30 tys.
+- Pełna odpowiedź usługi wywołanej przez agenta zostaje dla mapowania `tool:`, także gdy agent dostał jej kawałek (port `mcp_gateway.RESULT_KEEPERS`, tabela `process_excerpt_texts`). Starsze powtórzenia tej samej operacji tracą miejsce jako pierwsze, ostatnie wywołanie każdej operacji zostaje zawsze.
+- AI wypełniająca pola widzi do 200 tys. znaków wyników (było 12 tys.). Ponad to: pole z kroku dostaje jego wynik w całości, inaczej publikacja kończy się błędem, a w formularzu człowieka pole zostaje puste. Parametry podprocesu budowane przez AI: ponad limit czytelny błąd.
+- Lista przebiegów, powiązania rekordu i pamięć przebiegów agenta nie wczytują stanu. Lista pokazuje pierwsze 2000 znaków danych wejściowych.
+- `POST /api/process-runs` przyjmuje dane wejściowe do 1 mln znaków (było 50 tys.), więc start z wiedzą z dawnego przebiegu o dużych wynikach działa.
+- Blok `abpm-data` ponad limit zostaje w tekście wyniku zamiast znikać. Błąd danych w bramce idzie ścieżką błędu z komunikatem.
+
 ## 0.58.0 — 2026-12-26
 - Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.
 - Zegar ustawia „w toku” porcjami i od razu z dzierżawą węzła.

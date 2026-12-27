@@ -428,16 +428,22 @@ def _review_values(
 ) -> tuple[dict[str, Any], list[Issue]]:
     """Wartości zaakceptowanego podglądu: pola tylko do odczytu (i już wypełnione) nie przyjmują zmian od klienta."""
     given = dict(values)
+    fixed: dict[str, Any] = {}
     for f in form.input_fields():
         if f.type == "table":
             continue
         locked = (form.read_only or not f.editable) and f.key not in task.undecided
         if locked:
             given[f.key] = task.prefill.get(f.key)
+            if given[f.key] not in (None, "", []):
+                fixed[f.key] = given[f.key]
         elif f.key not in given and f.key in task.prefill:  # nietknięta, wypełniona wartość
             given[f.key] = task.prefill[f.key]
     _resolve_tables(form, given, task.prefill)
-    return validate_values(form, given)
+    clean, issues = validate_values(form, given)
+    # człowiek nie może ich zmienić, więc długość ani wzorzec nie blokują akceptacji i nic ich nie skraca
+    issues = [i for i in issues if i.path.removeprefix("values.") not in fixed]
+    return {**clean, **fixed}, issues
 
 
 def needs_input(task: HumanTask) -> bool:

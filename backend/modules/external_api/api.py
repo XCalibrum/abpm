@@ -15,6 +15,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.core.errors import Conflict, DomainError
 from app.core.taint import CLEAN, foreign
@@ -283,6 +284,7 @@ async def stop_effect(
 async def recent_runs(s: AsyncSession, p: Principal, web: str, limit: int) -> list[dict[str, Any]]:
     rows = await s.scalars(
         select(ProcessRun)
+        .options(defer(ProcessRun.state), defer(ProcessRun.input), defer(ProcessRun.spec))
         .where(
             ProcessRun.owner_id == p.user_id,
             ProcessRun.parent_run_id.is_(None),

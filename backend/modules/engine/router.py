@@ -33,7 +33,7 @@ class RecordRef(BaseModel):
 
 class StartIn(BaseModel):
     process_id: str = Field(min_length=1, max_length=36)
-    input: str = Field(default="", max_length=service.MAX_INPUT)
+    input: str = Field(default="", max_length=service.MAX_STORED_INPUT)
     summary: str = Field(default="", max_length=service.MAX_SUMMARY)
     #: wartości parametrów wejściowych procesu (``spec.inputs``)
     values: dict[str, Any] = Field(default_factory=dict)

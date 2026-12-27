@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.12.0 — 2026-12-27
+- `RESULT_KEEPERS`: pełna odpowiedź usługi (ponad 20 tys. znaków) trafia do odbiorców przed obcięciem dla agenta.
+
 ## 0.11.0 — 2026-12-26
 - Usunięte numery wyników narzędzi.
 

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from modules import agents, services
+from modules.engine import structured
 from modules.engine.models import ProcessRun
 from modules.processes import ProcessSpec
 
@@ -68,7 +69,7 @@ async def step_samples(
     for run in runs:
         state = run.state or {}
         event = event or state.get("event")
-        data = (state.get("data") or {}).get(step_id)
+        data = structured.step_data(state, step_id)
         tools = (state.get("tools") or {}).get(step_id) or []
         if data is not None or tools:
             return {

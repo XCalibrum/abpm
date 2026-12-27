@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.5.1 — 2026-12-27
+- Ostatnie przebiegi nie wczytują stanu, danych wejściowych ani definicji procesu.
+
 ## 0.5.0 — 2026-12-26
 - `POST /v1/tasks/{id}/claim/renew` (`tasks.decide`): przedłuża przyjęcie tylko temu, kto je nadal ma, więc po „Oddaj” nie bierze zadania ponownie. Trasa jest też w moście.
 - `GET /v1/tasks/{id}`: pole `shared` (zadanie może rozstrzygnąć więcej niż jedna osoba), jak w UI.

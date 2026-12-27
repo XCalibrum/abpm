@@ -1,10 +1,11 @@
 {
   "id": "A08",
   "name": "mcp_gateway",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/mcp (server.py: handle/_error/kody/limity; client.py: rpc/discover_tools/parse_tools); nowe: przepustki, stdio, katalog z usług",
   "provides": [
+    "`RESULT_KEEPERS`: odbiorcy pełnej odpowiedzi usługi przed obcięciem dla agenta (A15)",
     "`issue(session, tools=[ToolRef], builtins=[…], run_id, agent_id, ttl) -> token`, `verify`, `revoke_run`, `Grant` (z `user_id` inicjatora)",
     "`list_tools`, `tools_for(refs)`, `ToolInfo` (`mcp()`), `ToolRef(service_id, operation)`",
     "`BuiltinTool` (rejestr `container.mcp_builtins` dla A12), `RichResult` (wynik narzędzia wbudowanego z obrazami), `client_config(server, gateway)` (wpis --mcp-config dla A09), `credential_usage` (port A06)",

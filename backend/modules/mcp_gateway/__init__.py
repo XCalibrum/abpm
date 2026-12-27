@@ -43,9 +43,10 @@ from modules.mcp_gateway.packages import import_apply as import_packages
 from modules.mcp_gateway.packages import import_preview as preview_packages
 from modules.mcp_gateway.packages import install as install_package
 from modules.mcp_gateway.packages import uninstall as uninstall_package
-from modules.mcp_gateway.server import BuiltinTool, RichResult
+from modules.mcp_gateway.server import RESULT_KEEPERS, BuiltinTool, RichResult
 
 __all__ = [
+    "RESULT_KEEPERS",
     "BuiltinTool",
     "Grant",
     "McpClientError",

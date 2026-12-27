@@ -172,9 +172,11 @@ async def _material(
             )
         )
     ).one_or_none()
-    if row is None or row[0] is None:
+    if row is None:
         return None
     process_id, number, params = row
+    if process_id is None:
+        return None
     known = await history.versions(s, process_id)
     if number not in known or task.step_id not in known[number].prints:
         return None

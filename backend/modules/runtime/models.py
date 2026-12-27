@@ -42,6 +42,8 @@ class AgentRun(Owned, Base):
     depth: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     #: zadanie zlecone sub-agentowi
     delegation_task: Mapped[str | None] = mapped_column(Text)
+    #: sesja rodzica, z której rozwidliła się ta kopia (``fork_self``); puste = zwykły przebieg
+    forked_from: Mapped[str | None] = mapped_column(String(36))
     #: queued | running | succeeded | failed | cancelled | timeout
     status: Mapped[str] = mapped_column(String(16), default="queued", nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)

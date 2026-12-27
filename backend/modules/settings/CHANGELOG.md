@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.18.0 — 2026-12-27
+- Ustawienie `runtime.fork_enabled` (domyślnie wyłączone).
+
 ## 0.17.0 — 2026-12-27
 - Ustawienie `immunity.barrier`: `off` (domyślnie), `warn`, `block`.
 

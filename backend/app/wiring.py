@@ -157,7 +157,8 @@ def build_container(settings: Settings) -> Container:
 
     async def remember_open(ctx: RunContext) -> None:
         # pamięć agenta jest wspólna: treść o zawężonych odbiorcach do niej nie trafia
-        if ctx.run_id not in knowledge_tools.restricted_runs:
+        # kopia z ``fork_self`` zna rozmowę rodzica (także zawężone źródła), więc pamięć zapisuje tylko on
+        if ctx.run_id not in knowledge_tools.restricted_runs and not ctx.fork:
             await remember(ctx)
 
     runs.post_run.append(remember_open)  # A12: pamięć po zadaniu
@@ -174,6 +175,8 @@ def build_container(settings: Settings) -> Container:
     runs.run_tool_providers.append(engine_excerpts.tools_for_run)  # A15: step_read
     runs.prompt_providers.append(task_assistant.prompt_for)
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
+    runs.run_tool_providers.append(delegation.fork_tools_for_run)  # A09: fork_self
+    runs.prompt_providers.append(delegation.fork_hint)
     runs.prompt_providers.append(graphics.prompt_for)  # grupa graphics: wspólny styl grafik
     runs.builtin_providers.append(mail_tools.tools_for)  # A28: send_email (grupa mail)
     runs.builtin_providers.append(library.tools_for)  # A37: Biblioteka (grupa library)

@@ -1,5 +1,8 @@
 # CHANGELOG — A17 artifacts
 
+## 0.3.2 — 2026-12-27
+- Kopie z `fork_self` nie zbierają plików ze wspólnego katalogu, robi to rodzic.
+
 ## 0.3.1 — 2026-12-26
 - `for_runs`: artefakty wielu uruchomień jednym zapytaniem (widok przebiegu bez zapytania na krok).
 

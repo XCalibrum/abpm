@@ -52,6 +52,8 @@ class RunSpec:
     workdir: Path
     session_id: str
     resume: bool = False
+    #: sesja rodzica do rozwidlenia: kopia zna całą jego rozmowę i pisze dalej pod ``session_id`` (tylko Claude CLI)
+    fork_from: str | None = None
     system_prompt: str = ""
     model: str | None = None
     #: ``--effort`` (Claude CLI) albo ``--reasoning-effort`` (Copilot CLI); ``None`` = domyślny CLI
@@ -130,7 +132,12 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
     # ``--settings`` działa też pod ``--restricted``, reguła Edit obejmuje wszystkie narzędzia zapisu
     deny = [*PLANTED_DENY, *(f"Edit(/{posix_path(d)}/**)" for d in spec.readonly_dirs)]
     argv += ["--settings", json.dumps({"permissions": {"deny": deny}})]
-    argv += ["--resume", spec.session_id] if spec.resume else ["--session-id", spec.session_id]
+    if spec.fork_from:
+        argv += ["--resume", spec.fork_from, "--fork-session", "--session-id", spec.session_id]
+    elif spec.resume:
+        argv += ["--resume", spec.session_id]
+    else:
+        argv += ["--session-id", spec.session_id]
     return argv
 
 
@@ -185,7 +192,7 @@ def remove_planted(workdir: Path) -> list[str]:
     for name in PLANTED:
         path = workdir / name
         if path.is_symlink() or path.is_file():
-            path.unlink()
+            path.unlink(missing_ok=True)  # kopie agenta dzielą katalog i startują naraz
         elif path.is_dir():
             shutil.rmtree(path, ignore_errors=True)
         else:

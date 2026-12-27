@@ -1,6 +1,9 @@
 # CHANGELOG — A09 runtime
 
 ## 0.32.0 — 2026-12-27
+- Narzędzie `fork_self` (tylko Claude CLI, ustawienie `runtime.fork_enabled`, domyślnie wyłączone): równoległe kopie agenta z jego rozmową, falami w ramach puli, przerywane razem z rodzicem. `RunSpec.fork_from`, `agent_runs.forked_from` (migracja 0125), `RunContext.fork`.
+
+## 0.32.0 — 2026-12-27
 - Przy barierze w trybie `block` przebieg ze skażeniem albo ze źródłem z zewnątrz rusza bez Bash, Write, Edit, WebFetch, WebSearch i zewnętrznych serwerów MCP (`agent_runs.barrier`). Copilot i Cursor są wtedy odrzucane (`runs.barrier_runtime`).
 - `Restriction` i `restriction_providers`: przebieg może dostać tylko narzędzia odczytu i inny model (punkty kontrolne).
 

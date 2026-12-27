@@ -20,6 +20,8 @@ export interface Delegation {
   agent_name: string;
   agent_color: AvatarColor;
   status: RunStatus;
+  /** kopia tego samego agenta z jego rozmową (`fork_self`) */
+  fork?: boolean;
   task: string | null;
   result: string | null;
   error: string | null;
@@ -63,6 +65,7 @@ interface Card {
   status: RunStatus;
   task: string;
   error: string | null;
+  fork: boolean;
   /** przebieg istnieje (można otworzyć) */
   stored: boolean;
 }
@@ -98,6 +101,7 @@ function useDelegations(runId: string, events: RunEventItem[]): Card[] {
         status: String(e.data.status ?? "running") as RunStatus,
         task: String(e.data.task ?? ""),
         error: typeof e.data.error === "string" ? e.data.error : null,
+        fork: e.data.fork === true,
         stored: false,
       });
     }
@@ -105,7 +109,7 @@ function useDelegations(runId: string, events: RunEventItem[]): Card[] {
       for (const r of rows) {
         // sub-agent omija kolejkę: „queued” w odpowiedzi to tylko chwila między zapisem a startem, już po zdarzeniu
         const status = r.status === "queued" && cards.get(r.id)?.status === "running" ? "running" : r.status;
-        cards.set(r.id, { id: r.id, agent_id: r.agent_id, name: r.agent_name, color: r.agent_color, status, task: r.task ?? "", error: r.error, stored: true });
+        cards.set(r.id, { id: r.id, agent_id: r.agent_id, name: r.agent_name, color: r.agent_color, status, task: r.task ?? "", error: r.error, fork: !!r.fork, stored: true });
       }
     return [...cards.values()];
   }, [events, rows, signature]);
@@ -121,7 +125,7 @@ function DelegationCard({ card, labels }: { card: Card; labels: Record<string, s
         <AgentAvatar id={card.agent_id} name={card.name} color={card.color} size={24} />
         <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           <Network size={13} className="shrink-0 text-muted" aria-hidden />
-          <span className="min-w-0 break-words">{t("delegation.sent", { name: card.name })}</span>
+          <span className="min-w-0 break-words">{t(card.fork ? "delegation.forked" : "delegation.sent", { name: card.name })}</span>
         </p>
         <DelegationStatus status={card.status} />
       </div>

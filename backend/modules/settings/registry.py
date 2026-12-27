@@ -120,6 +120,8 @@ LIMITS_ENABLED = "runtime.limits_enabled"
 RUN_TIMEOUT_MINUTES = "runtime.run_timeout_minutes"
 MAX_DELEGATION_DEPTH = "runtime.max_delegation_depth"
 MAX_DELEGATIONS = "runtime.max_delegations_per_run"
+#: narzędzie ``fork_self``: agent Claude CLI dzieli pracę na równoległe kopie siebie (ADR-004)
+FORK_ENABLED = "runtime.fork_enabled"
 CLAUDE_CLI_PATH = "runtime.claude_cli_path"
 LIVE_AGENT_LOG = "ui.live_agent_log"
 #: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski, neuronowy albo drony; widoczny też przed zalogowaniem
@@ -259,6 +261,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(RUN_TIMEOUT_MINUTES, "int", 30, minimum=1, maximum=240, advanced=True),
         SettingDef(MAX_DELEGATION_DEPTH, "int", 3, minimum=1, maximum=5, advanced=True),
         SettingDef(MAX_DELEGATIONS, "int", 20, minimum=1, maximum=100, advanced=True),
+        SettingDef(FORK_ENABLED, "bool", False),
         SettingDef(CLAUDE_CLI_PATH, "path", "", advanced=True),
         SettingDef(LIVE_AGENT_LOG, "bool", True),
         SettingDef(LOOK, "choice", "sea", choices=LOOKS),

@@ -54,7 +54,10 @@ def extract_links(text: str) -> list[str]:
 
 def collector(sessionmaker: async_sessionmaker[AsyncSession]) -> PostRunHook:
     async def collect(ctx: RunContext) -> None:
-        files = await asyncio.to_thread(_changed_files, ctx.workdir, ctx.started_at)
+        # kopie z ``fork_self`` piszą w katalogu rodzica: pliki zbiera tylko on, raz
+        files = (
+            [] if ctx.fork else await asyncio.to_thread(_changed_files, ctx.workdir, ctx.started_at)
+        )
         links = extract_links(ctx.result_text)
         if not files and not links:
             return

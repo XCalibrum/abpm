@@ -2,6 +2,7 @@
 /** Zlecenia dla sub-agentów w rozmowie i ich podczat. */
 export const DELEGATION_PL: Record<string, string> = {
   "delegation.sent": "Zlecił robotę agentowi {name}",
+  "delegation.forked": "Rozdzielił pracę: kopia agenta {name}",
   "delegation.tool": "Zlecenie dla sub-agenta",
   "delegation.list": "Zlecenia dla sub-agentów",
   "delegation.open": "Pokaż przebieg",
@@ -21,6 +22,7 @@ export const DELEGATION_PL: Record<string, string> = {
 
 export const DELEGATION_EN: Record<string, string> = {
   "delegation.sent": "Delegated the work to {name}",
+  "delegation.forked": "Split the work: copy of {name}",
   "delegation.tool": "Delegation to a sub-agent",
   "delegation.list": "Delegations to sub-agents",
   "delegation.open": "Show the run",

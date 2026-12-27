@@ -37,6 +37,7 @@ async def _item(s: AsyncSession, run: AgentRun, *, full: bool = False) -> dict[s
     return {
         "id": run.id,
         "parent_run_id": run.parent_run_id,
+        "fork": run.forked_from is not None,
         "conversation_id": run.conversation_id,
         "agent_id": run.agent_id,
         "agent_name": agent.name if agent else "",

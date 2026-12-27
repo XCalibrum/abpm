@@ -33,6 +33,7 @@ export const KEYS = {
   timeout: "runtime.run_timeout_minutes",
   cliPath: "runtime.claude_cli_path",
   liveAgentLog: "ui.live_agent_log",
+  forkEnabled: "runtime.fork_enabled",
   openaiUrl: "runtime.openai_base_url",
   openaiCredential: "runtime.openai_credential_id",
   openaiModel: "runtime.openai_default_model",

@@ -103,8 +103,16 @@ async def read(
     )
 
 
+async def _origin(s: AsyncSession, run: AgentRun) -> AgentRun:
+    """Kopia z ``fork_self`` zna polecenie rodzica, więc doczytuje to samo co on."""
+    if run.forked_from and run.parent_run_id:
+        return await s.get(AgentRun, run.parent_run_id) or run
+    return run
+
+
 async def _steps_of(s: AsyncSession, run: AgentRun) -> list[str]:
     """Rekordy kroków, których polecenia zna sesja tego przebiegu agenta. Delegacja i rozmowa: brak."""
+    run = await _origin(s, run)
     if run.kind != "process" or not run.context_ref:
         return []
     rows = await s.scalars(
@@ -119,6 +127,7 @@ async def _steps_of(s: AsyncSession, run: AgentRun) -> list[str]:
 
 async def tools_for_run(s: AsyncSession, run: AgentRun) -> list[str]:
     """``step_read`` tylko dla przebiegu, którego polecenie coś skróciło."""
+    run = await _origin(s, run)
     steps = await _steps_of(s, run)
     if not steps:
         return []
@@ -152,6 +161,7 @@ def builtins(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str, mcp_ga
     async def read_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> str:
         async with sessionmaker() as s:
             run = await s.get(AgentRun, grant.run_id) if grant.run_id else None
+            run = await _origin(s, run) if run is not None else None
             if run is None or not run.context_ref:
                 return "Nie ma tu skróconych treści do doczytania."
             return await read(s, run.context_ref, await _steps_of(s, run), args)

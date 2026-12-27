@@ -123,6 +123,8 @@ class RunContext:
     status: str
     result_text: str
     owner_id: str
+    #: kopia z ``fork_self``: pliki w katalogu są też rodzica, a rozmowa jest jego, więc haki ich nie dublują
+    fork: bool = False
 
 
 PostRunHook = Callable[[RunContext], Awaitable[None]]
@@ -307,8 +309,10 @@ class RunManager:
         context_ref: str | None = None,
         source: str | None = None,
         taint: Mark | None = None,
+        fork: bool = False,
     ) -> AgentRun:
-        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy)."""
+        """``taint``: pochodzenie danych w poleceniu (brak = napisał je człowiek z firmy).
+        ``fork``: kopia przebiegu ``parent_run_id`` z jego rozmową, wersją agenta i katalogiem roboczym."""
         world.forbid("runtime.agent", AGENT_IN_WORLD)
         if not prompt.strip():
             raise DomainError("runs.empty_prompt", "Napisz, co agent ma zrobić.", status_code=422)
@@ -330,6 +334,13 @@ class RunManager:
                     kind=kind,
                     runtime=str(agent.spec.get("runtime") or "claude-cli"),
                 )
+            version, forked_from = agent.version, None
+            if fork:
+                assert parent is not None
+                # CLI szuka sesji rodzica w katalogu, w którym powstała, a ta sama wersja daje ten sam początek
+                version, forked_from = parent.agent_version, parent.session_id
+                workdir_key, session_id, resume = parent.workdir, None, False
+                extra_builtin_tools = list(self._extra.get(parent.id, []))
             mark = await provenance.at_start(
                 s,
                 taint,
@@ -339,7 +350,8 @@ class RunManager:
             )
             run = AgentRun(
                 agent_id=agent.id,
-                agent_version=agent.version,
+                agent_version=version,
+                forked_from=forked_from,
                 conversation_id=conversation_id,
                 prompt=prompt,
                 session_id=session_id or str(uuid.uuid4()),
@@ -636,6 +648,15 @@ class RunManager:
         for child in list(self._children.get(run_id, ())):
             with contextlib.suppress(Conflict):
                 await self.cancel(child)
+
+    async def stopping(self, run_id: str) -> bool:
+        """Czy przebieg się kończy (przerwany albo zakończony): nie wolno już startować mu kopii."""
+        event = self._cancel.get(run_id)
+        if event is not None and event.is_set():
+            return True
+        async with self.sessionmaker() as s:
+            run = await self.get(s, run_id)
+            return run.status not in ACTIVE or bool(run.cancel_requested)
 
     async def wait(self, run_id: str) -> None:
         """Testy i wołający synchroniczni: poczekaj na koniec uruchomienia."""
@@ -1143,6 +1164,7 @@ class RunManager:
             workdir=workdir,
             session_id=run.session_id,
             resume=run.resumed,
+            fork_from=run.forked_from,
             system_prompt=system_prompt,
             model=model,
             effort=spec.effort or str(await settings.get_value(s, settings.DEFAULT_EFFORT)) or None,
@@ -1312,6 +1334,7 @@ class RunManager:
                 status=run.status,
                 result_text=run.result_text or "",
                 owner_id=run.owner_id,
+                fork=run.forked_from is not None,
             )
             final = {"kind": FINAL, "data": {"status": run.status, "error": run.error}}
             took = (

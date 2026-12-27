@@ -1,7 +1,7 @@
 {
   "id": "A17",
   "name": "artifacts",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "status": "DONE",
   "source": "nowy",
   "provides": [

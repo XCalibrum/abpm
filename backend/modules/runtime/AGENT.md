@@ -42,6 +42,11 @@ Uruchomienie agenta z jego konfiguracji (A10) przez Claude CLI, Copilot CLI, Cur
    `delegate_to_agent` i `list_sub_agents`. Sub-agent to osobny przebieg z `parent_run_id` i `depth`, omija kolejkę,
    jest przerywany razem z rodzicem. Limity głębokości i liczby delegacji są w Ustawieniach.
    Czat czyta zlecenia przez `delegation_view.py` (stan z `agent_runs`, nie ze zdarzeń).
+   **Rozwidlenie** (`fork_self`, ustawienie `runtime.fork_enabled`, tylko Claude CLI): kopia to przebieg z `forked_from`,
+   CLI dostaje `--resume <sesja rodzica> --fork-session`, więc zna całą rozmowę i korzysta z jego pamięci podręcznej.
+   Ta sama wersja agenta, katalog roboczy i narzędzia. Kopie startują falami w ramach puli, liczą się do limitu
+   delegacji, nie rozwidlają się dalej, nie zapisują pamięci agenta i nie zbierają plików (robi to rodzic).
+   Sesje leżą na dysku węzła, więc kopia musi powstać na tym samym komputerze co rodzic.
 7. Strumień na żywo (`live.py`, `GET /api/live/stream`): SSE z migawką i zdarzeniami `run.queued|started|speak|thinking|tool_use|tool_result|delegated|finished`.
    Tylko metadane (nigdy prompt, wynik, delty ani `input` narzędzi). Administrator widzi wszystko, reszta swoje (`owner_id`).
    Pętla uzgadniania co 2 s z bazą (drugi węzeł klastra, zgubione zdarzenia), przy pustej sali co 30 s

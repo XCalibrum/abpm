@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.20.0 — 2026-12-27
+- Zakładka Claude CLI: przełącznik „Praca równoległa” (`runtime.fork_enabled`, domyślnie wyłączony).
+
 ## 0.19.0 — 2026-12-27
 - Zakładka procesów: karta bariery na argumentach sterujących (wyłączona, ostrzeżenie, blokada).
 

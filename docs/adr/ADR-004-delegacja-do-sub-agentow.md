@@ -26,4 +26,5 @@ Status: zaakceptowany (2026-11-25, `todo/agentowo.md`, rekomendacje z planu).
 ## Konsekwencje
 
 - Migracja `0042` (`parent_run_id`, `depth`, `delegation_task`).
-- Równoległe delegacje są poza zakresem. Narzędzie blokuje rodzica do końca pracy dziecka.
+- Delegacja do sub-agenta blokuje rodzica do końca pracy dziecka. Równolegle działa tylko rozwidlenie (`fork_self`,
+  2026-12-27): kopie tego samego agenta z jego rozmową, bez nowych uprawnień, w tych samych limitach.

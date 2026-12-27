@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.9.0 — 2026-12-27
+- Kopie z `fork_self` w podczacie z podpisem „Rozdzielił pracę: kopia agenta”.
+
 ## 0.8.0 — 2026-12-27
 - Zlecenie dla sub-agenta widać w rozmowie jako wpis „Zlecił robotę agentowi X” z poleceniem i stanem, także na żywo i po ponownym otwarciu rozmowy.
 - Podczat tylko do odczytu `/agents/:id/chat/:rozmowa/sub/:przebieg` (`SubRunPage`): polecenie, przebieg na żywo (tekst, narzędzia), wynik, błąd, pliki i zlecenia zagnieżdżone. W asystencie i czacie na stronie przebieg rozwija się w miejscu.

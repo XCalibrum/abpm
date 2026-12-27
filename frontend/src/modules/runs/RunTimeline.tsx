@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronsRightLeft, Hourglass, Undo2, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { BRANCH_COLORS, KIND_ICONS, KIND_STRIP } from "@/modules/process_editor/nodes";
+import type { StepKind } from "@/modules/process_editor/processApi";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { useTheme } from "@/shared/theme";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { formatDuration } from "./duration";
 import { buildAxis, buildLanes, windowSize } from "./timelineAxis";
@@ -20,12 +23,11 @@ export interface Bar {
   human: boolean;
 }
 
-/** Żywe kolory torów w barwach przewodów gałęzi na schemacie (`BRANCH_COLORS`), z białym podpisem w kontraście AA. */
-const MAIN_COLOR = "#2563eb";
-const BRANCH_FILLS = ["#0784a8", "#9333ea", "#12853d", "#d6246e", "#4f46e5", "#4d7c0f"];
-/** Stany, które są ważniejsze niż barwa toru. */
-const STATUS_FILLS: Record<string, string> = { rejected: "#c2410c", failed: "#dc2626", waiting: "#fbbf24" };
+/** Stany, które są ważniejsze niż kolor rodzaju kroku (żółty jak przewód „gdy odrzucone”). */
+const STATUS_FILLS: Record<string, string> = { rejected: "rgb(var(--reject))", failed: "rgb(var(--danger))" };
 const STATUS_ICONS: Record<string, typeof UserRound> = { rejected: Undo2, failed: X, waiting: Hourglass };
+/** Ten sam kolor co pasek i ikona kroku na schemacie. */
+const fillOf = (b: Bar) => STATUS_FILLS[b.status] ?? `rgb(var(--${KIND_STRIP[b.kind as StepKind]?.slice(3) ?? "muted"}))`;
 const ROW = 44;
 
 /** Przeciąganie po pasie: myszą od razu, palcem dopiero po ruchu w bok (ruch w pionie przewija stronę). */
@@ -112,6 +114,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
   valueText: string;
 }) {
   const t = useT();
+  const palette = BRANCH_COLORS[useTheme().resolved];
   const narrow = useMediaQuery("(max-width: 639px)", false);
   const [track, width] = useWidth(800);
   const axis = useMemo(() => buildAxis(bars, start, end), [bars, start, end]);
@@ -166,8 +169,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
   }, [selectedKey]);
 
   const named = lanes.filter((l) => l.name);
-  const laneColor = (name: string) => (name ? BRANCH_FILLS[(branches[name] ?? named.findIndex((l) => l.name === name)) % BRANCH_FILLS.length]! : MAIN_COLOR);
-  const fillOf = (b: Bar) => STATUS_FILLS[b.status] ?? laneColor(b.branch);
+  const laneColor = (name: string) => (name ? palette[(branches[name] ?? named.findIndex((l) => l.name === name)) % palette.length]! : "rgb(var(--muted))");
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === " ") {
@@ -263,7 +265,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                           const took = formatDuration(b.end - b.start);
                           const open = b.status === "running" || b.status === "waiting";
                           const fork = b.kind === "fork";
-                          const Icon = STATUS_ICONS[b.status] ?? (b.human ? UserRound : null);
+                          const Icon = STATUS_ICONS[b.status] ?? (b.human ? UserRound : KIND_ICONS[b.kind as StepKind]);
                           return (
                             <div
                               key={b.key}
@@ -273,11 +275,11 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                               style={{ left: `${left}%`, width: `${wide}%`, minWidth: 6, top: row * ROW + 4, height: ROW - 8, backgroundColor: fork ? undefined : fillOf(b) }}
                               className={cn(
                                 "absolute overflow-hidden rounded-md transition-opacity motion-reduce:transition-none",
-                                fork ? "border-2 border-muted/30 text-muted" : b.status === "waiting" ? "text-[#3b2300]" : "text-white",
+                                fork ? "border-2 border-muted/30 text-muted" : b.status === "rejected" ? "text-[#2b1d00]" : "text-surface",
                                 // cienka przerwa między sąsiednimi krokami
                                 !fork && "border-r-2 border-surface",
                                 b.start > time && "opacity-40",
-                                index === selected && "z-10 outline outline-[3px] outline-offset-1 outline-text",
+                                index === selected && "z-10 outline outline-[3px] -outline-offset-[3px] outline-text",
                               )}
                             >
                               {px >= 36 && (

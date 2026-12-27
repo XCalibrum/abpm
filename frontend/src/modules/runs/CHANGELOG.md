@@ -1,5 +1,9 @@
 # CHANGELOG — F07 runs
 
+## 0.39.1 — 2026-12-27
+- Kroki na osi czasu mają kolory i ikony takie jak na schemacie.
+- Ramka wybranego kroku przy krawędzi toru nie jest ucięta.
+
 ## 0.39.0 — 2026-12-27
 - Oś czasu przebiegu: wyższe tory w żywych barwach gałęzi (te same co przewody na schemacie), bez kreskowania. Odrzucone, błąd i czekanie mają własny kolor i ikonę.
 - Wrócił przycisk odtwarzania (także spacja na osi): przesuwa chwilę od początku albo od wybranego miejsca, a schemat idzie za nią.

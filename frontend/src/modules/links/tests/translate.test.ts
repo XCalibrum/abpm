@@ -50,7 +50,8 @@ describe("tabela adresów", () => {
       appRoutes.some((r) => {
         const a = r.split("/");
         // trasa pod gwiazdką (ekrany dodatków) obejmuje wszystko pod swoim początkiem
-        if (a.at(-1) === "*") return route === a.slice(0, -1).join("/") || route.startsWith(`${a.slice(0, -1).join("/")}/`);
+        // parametr przed gwiazdką może być w tabeli dosłowny (konkretny dodatek, np. „addons/pilot”)
+        if (a.at(-1) === "*") return a.slice(0, -1).every((part, i) => part === route.split("/")[i] || (part.startsWith(":") && route.split("/")[i] !== undefined));
         const b = route.split("/");
         return a.length === b.length && a.every((part, i) => part === b[i] || (part.startsWith(":") && (b[i] === "new" || b[i] === "_new")));
       });

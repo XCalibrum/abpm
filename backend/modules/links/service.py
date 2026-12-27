@@ -34,6 +34,7 @@ from modules import (
     quick_actions,
     runtime,
     services,
+    sharing,
     transfer,
     triggers,
 )
@@ -347,19 +348,54 @@ def _short(item_id: str, others: list[str]) -> str:
     return mine
 
 
-async def resolve(s: AsyncSession, p: Principal, kind_name: str, ref: str) -> Found | None:
+async def _external(p: Principal, source: sharing.External, ref: str) -> list[Found] | None:
+    """Jak ``_visible`` dla elementów dodatku: ta sama reguła dostępu co w jego ekranach."""
+    if source.find is None:
+        return []
+    ids = await source.find(ref)
+    if len(ids) > MAX_CANDIDATES:
+        return None
+    out = []
+    for item_id in ids:
+        item = await source.get(item_id)
+        if item and access.can_view(p, item.owner_id, item.visibility, item.id):
+            out.append(_found(item, item.name, access.can_edit(p, item.owner_id)))
+    return out
+
+
+async def resolve(
+    s: AsyncSession,
+    p: Principal,
+    kind_name: str,
+    ref: str,
+    *,
+    external: sharing.Lookup | None = None,
+) -> Found | None:
     """Element o pełnym identyfikatorze albo skrócie ``ref``, jeśli jest dokładnie jeden dostępny."""
     kind = KINDS.get(kind_name)
+    source = None
+    if external is not None and kind_name.startswith(sharing.EXTERNAL_PREFIX):
+        try:
+            source = external(kind_name)
+        except DomainError:
+            return None
+
+    async def visible(prefix: str) -> list[Found] | None:
+        if source is not None:
+            return await _external(p, source, prefix)
+        assert kind is not None
+        return await _visible(s, p, kind, prefix)
+
     ref = ref.lower()
     full = _FULL.fullmatch(ref) is not None
-    if kind is None or not (full or _SHORT.fullmatch(ref)):
+    if (kind is None and source is None) or not (full or _SHORT.fullmatch(ref)):
         return None
     start = ref[:MIN_SHORT]
-    near = await _visible(s, p, kind, start)
+    near = await visible(start)
     wanted = ref if full else _prefix(ref)
     if near is None:
         # bardzo dużo elementów o tym samym początku: pełny identyfikator nadal działa
-        near = await _visible(s, p, kind, wanted) if full or len(ref) > MIN_SHORT else None
+        near = await visible(wanted) if full or len(ref) > MIN_SHORT else None
         if near is None:
             return None
     matches = [f for f in near if f.id.startswith(wanted)]

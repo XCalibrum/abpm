@@ -80,6 +80,8 @@ class External:
     #: ``None``, gdy elementu nie ma
     get: Callable[[str], Awaitable[ExternalItem | None]]
     set_visibility: Callable[[str, str], Awaitable[None]]
+    #: identyfikatory o podanym początku (do adresów stron, A47); bez tego adres zostaje z identyfikatorem
+    find: Callable[[str], Awaitable[list[str]]] | None = None
 
 
 Lookup = Callable[[str], External]

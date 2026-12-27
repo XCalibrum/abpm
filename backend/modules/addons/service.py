@@ -286,7 +286,9 @@ class Addons:
                 item_id, found["owner_id"], found["name"], found["visibility"]
             )
 
-        return sharing.External(str(entry["label"]), get, entry["set_visibility"])
+        return sharing.External(
+            str(entry["label"]), get, entry["set_visibility"], entry.get("find")
+        )
 
     # -------------------------------------------------------- instalacja
 

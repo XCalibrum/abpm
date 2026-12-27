@@ -32,7 +32,13 @@ def create(host):
     async def set_visibility(item_id, value):
         ITEMS[item_id]["visibility"] = value
 
-    router.share_kinds = {"item": {"label": "element", "get": get, "set_visibility": set_visibility}}
+    async def find(prefix):
+        return [i for i in ITEMS if i.startswith(prefix)]
+
+    ITEMS["0a1b2c3d-0000-4000-8000-000000000001"] = {"owner_id": "owner-1", "name": "Kuchnia", "visibility": "private"}
+    router.share_kinds = {
+        "item": {"label": "element", "get": get, "set_visibility": set_visibility, "find": find}
+    }
 
     @router.get("/item")
     async def item():
@@ -92,6 +98,10 @@ async def test_addon_item_is_shared_with_the_platform_dialog(data_dir, client, c
     assert public.json()["visibility"] == "public"
     assert (await client.get("/api/x/shelf/item")).json()["visibility"] == "public"
 
+    named = (await client.get("/api/links/x.shelf.item/0a1b2c3d")).json()
+    assert (named["name"], named["short"]) == ("Kuchnia", "0a1b2c3d")
+    assert (await client.get("/api/links/x.shelf.item/ffffffff")).status_code == 404
+    assert (await client.get("/api/links/x.none.item/0a1b2c3d")).status_code == 404
     assert (await client.get("/api/sharing/x.shelf.item/missing")).status_code == 404
     assert (await client.get("/api/sharing/x.shelf.other/r1")).status_code == 404
     assert (await client.get("/api/sharing/x.none.item/r1")).status_code == 404

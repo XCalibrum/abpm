@@ -9,7 +9,9 @@
 export type Kind =
   | "agent" | "agent_run" | "conversation" | "credential" | "folder" | "form" | "group" | "guide" | "knowledge"
   | "library_file" | "mcp" | "object" | "package" | "page" | "process" | "process_run" | "quick_action" | "record"
-  | "record_trigger" | "related" | "result" | "service" | "skill" | "trigger" | "user" | "view";
+  | "record_trigger" | "related" | "result" | "service" | "skill" | "trigger" | "user" | "view"
+  /** element dodatku: `x.<dodatek>.<nazwa>` */
+  | `x.${string}`;
 
 export interface Sentences {
   pl: string;
@@ -77,6 +79,11 @@ export const ROUTES: readonly RouteEntry[] = [
   r("addons/:addonId/new/:what", "dodaje/w-dodatku/:addonId/:what", "adding/in-addon/:addonId/:what"),
   r("addons/:addonId/:item", "edytuje/dodatek/:addonId/:item", "editing/addon/:addonId/:item"),
   r("addons/:addonId/:item/:view/:ref", "edytuje/dodatek/:addonId/:item/:view/:ref", "editing/addon/:addonId/:item/:view/:ref"),
+  // piloty (dodatek Pilot): własne zdania, dosłowniejsze od ogólnych dla dodatków
+  r("addons/pilot", "przegladam/piloty", "browsing/remotes"),
+  r("addons/pilot/new/pilot", "dodaje/pilota", "adding/remote"),
+  r("addons/pilot/:pilotId", "uzywam/pilota/:pilotId", "using/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
+  r("addons/pilot/:pilotId/edit", "edytuje/pilota/:pilotId", "editing/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
   // procesy
   r("processes", "przegladam/procesy", "browsing/processes"),
   r("processes/new", "dodaje/proces", "adding/process"),

@@ -1,6 +1,7 @@
 # CHANGELOG — links
 
 ## 0.1.3 — 2026-12-27
+- Zdania dla pilotów: przegladam/piloty, dodaje/pilota, uzywam/pilota, edytuje/pilota.
 - Zdania dla ekranów dodatków (lista, nowy, element, widok elementu) zamiast surowego `/addons/...`.
 
 ## 0.1.2 — 2026-12-27

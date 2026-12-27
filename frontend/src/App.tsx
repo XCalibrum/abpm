@@ -11,6 +11,7 @@ import { ConversationsRoute } from "@/modules/chat/ChatHistory";
 import { SubRunPage } from "@/modules/chat/SubRunPage";
 import { ErrorBoundary, FolderFormPage } from "@/modules/design_system";
 import { PoolFormPage } from "@/modules/process_editor/PoolFormPage";
+import { CheckpointFormPage } from "@/modules/process_editor/CheckpointFormPage";
 import { ProcessEditorPage } from "@/modules/process_editor/ProcessEditorPage";
 import { ProcessChannelsPage } from "@/modules/process_editor/ProcessChannelsPage";
 import { ProcessCreatePage, ProcessesPage } from "@/modules/process_editor/ProcessesPage";
@@ -111,6 +112,7 @@ export function App() {
           <Route path="processes/:processId/inputs" element={<ProcessInputsPage />} />
           <Route path="processes/:processId/channels" element={<ProcessChannelsPage />} />
           <Route path="processes/:processId/pools/:poolId" element={<PoolFormPage />} />
+          <Route path="processes/:processId/checkpoints/:checkpointId" element={<CheckpointFormPage />} />
           <Route path="processes/:processId/steps/:stepId" element={<StepFormPage />} />
           <Route path="processes/:processId/steps/:stepId/form" element={<StepFormBuilderPage />} />
           <Route path="runs" element={<RunsPage />} />

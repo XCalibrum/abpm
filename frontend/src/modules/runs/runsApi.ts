@@ -53,6 +53,8 @@ export interface RunSummary {
   name: string;
   status: RunStatus;
   current_step: string | null;
+  /** gałąź stoi przed punktem kontrolnym i czeka na pozostałe */
+  waiting_checkpoint?: boolean;
   current_title: string | null;
   input: string;
   summary: string;
@@ -74,7 +76,7 @@ export interface RunSummary {
 }
 
 /** Nazwa stanu: co naprawdę wstrzymuje przebieg. */
-export const statusKey = (r: Pick<RunSummary, "status" | "waiting_lock" | "waiting_effect">): string => `run.status.${r.waiting_lock ? "waiting_lock" : r.waiting_effect && r.status === "waiting_time" ? "waiting_effect" : r.waiting_effect && r.status === "waiting_human" ? "waiting_result" : r.status}`;
+export const statusKey = (r: Pick<RunSummary, "status" | "waiting_lock" | "waiting_effect" | "waiting_checkpoint">): string => `run.status.${r.waiting_lock ? "waiting_lock" : r.waiting_checkpoint && r.status === "waiting_time" ? "waiting_checkpoint" : r.waiting_effect && r.status === "waiting_time" ? "waiting_effect" : r.waiting_effect && r.status === "waiting_human" ? "waiting_result" : r.status}`;
 
 export interface RunBranch extends RunSummary {
   fork_step: string;
@@ -203,7 +205,7 @@ export interface RunStep {
   finished_at: string | null;
 }
 
-export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process" | "ack";
+export type TaskKind = "question" | "approval" | "manual" | "review" | "repair" | "repair_process" | "ack" | "checkpoint";
 /** Zmiana zaproponowana przez asystenta zadania; wchodzi dopiero po zgodzie człowieka. */
 export interface TaskProposal {
   id: string;

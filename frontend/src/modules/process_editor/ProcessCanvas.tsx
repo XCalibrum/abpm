@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSubprocessStarts } from "./subprocessStart";
 import { collapsedOf, collapseGroups, GROUP_ZOOM, useGroups } from "./grouping";
@@ -20,12 +20,16 @@ import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
 import { branches, connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
 import { syncJoins } from "./joins";
+import { LinesNode, pillSpot, type LineHandlers, type LinesCanvasNode } from "./CheckpointLines";
+import type { LineState } from "./checkpoints";
+import { viewMapping } from "./checkpointView";
+import { useLineEditing } from "./useLineEditing";
 
-const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode };
+const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode, lines: LinesNode };
 const KINDS = STEP_KINDS;
 const LINK_COLORS: Record<LinkMode, string> = { next: "rgb(var(--accent))", rework: "rgb(var(--reject))", error: "rgb(var(--danger))" };
 
-type CanvasNode = PoolCanvasNode | LoopCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode;
+type CanvasNode = PoolCanvasNode | LoopCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode | LinesCanvasNode;
 /** Uwagi dotyczące startu procesu — pokazywane na bloczku startowym. */
 const isStartIssue = (i: Issue) => i.path === "start" || i.path.startsWith("trigger");
 
@@ -39,6 +43,10 @@ interface Props {
   onOpenStep: (id: string) => void;
   onOpenPool: (id: string) => void;
   onOpenStart: () => void;
+  /** ustawienia punktu kontrolnego (klik w linię) */
+  onOpenCheckpoint?: (id: string) => void;
+  /** stany linii punktów kontrolnych w podglądzie przebiegu */
+  marks?: Readonly<Record<string, LineState>>;
   /** podgląd wersji: bez palety, „+”, przeciągania i usuwania */
   readOnly?: boolean;
   /** chwilowa blokada (agent pracuje): paleta zostaje na miejscu, żeby schemat nie zmieniał szerokości */
@@ -67,7 +75,7 @@ const readCollapsed = () => {
 };
 
 /** Paleta rodzajów kroków: przeciągnij na „+” albo kliknij (dopisuje na końcu procesu). Zwijana do samych ikon. */
-function Palette({ spec, onAdd, focusKinds, onFocus }: { spec: ProcessSpec; onAdd: (k: StepKind) => void; focusKinds: StepKind[]; onFocus: (k: StepKind) => void }) {
+function Palette({ spec, onAdd, focusKinds, onFocus, onAddLine, onPressLine }: { spec: ProcessSpec; onAdd: (k: StepKind) => void; focusKinds: StepKind[]; onFocus: (k: StepKind) => void; onAddLine: () => void; onPressLine: (e: React.PointerEvent) => void }) {
   const t = useT();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggle = () => {
@@ -142,6 +150,26 @@ function Palette({ spec, onAdd, focusKinds, onFocus }: { spec: ProcessSpec; onAd
           </div>
         );
       })}
+      <div className="mt-1 border-t border-border pt-2">
+        <button
+          type="button"
+          disabled={spec.steps.length < 2}
+          aria-label={t("checkpoint.add")}
+          title={collapsed ? t("checkpoint.name") : t("checkpoint.add_hint")}
+          onClick={onAddLine}
+          onPointerDown={spec.steps.length < 2 ? undefined : onPressLine}
+          style={{ touchAction: "none" }}
+          className={cn("relative flex w-full select-none items-center gap-2 overflow-hidden rounded-lg border border-dashed border-[rgb(var(--lvl2)/0.7)] bg-[rgb(var(--lvl2)/0.05)] py-2 text-left text-sm transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-[rgb(var(--lvl2))] hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-grab enabled:active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0", collapsed ? "justify-center px-0" : "pl-3.5 pr-2")}
+        >
+          <ShieldCheck size={16} aria-hidden className="shrink-0 text-[rgb(var(--lvl2))]" />
+          {!collapsed && (
+            <span className="min-w-0">
+              <span className="block font-medium">{t("checkpoint.name")}</span>
+              <span className="block text-[10px] leading-tight text-muted">{t("checkpoint.who")}</span>
+            </span>
+          )}
+        </button>
+      </div>
     </aside>
   );
 }
@@ -303,14 +331,14 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks }: Props) {
   const t = useT();
   const { resolved: theme } = useTheme();
   const wide = useMediaQuery("(min-width: 1024px)");
   const [picked, setPicked] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   // ostatnie usunięcie z kanwy — „Cofnij” przywraca definicję sprzed usunięcia
-  const [undo, setUndo] = useState<{ spec: ProcessSpec; name: string } | null>(null);
+  const [undo, setUndo] = useState<{ spec: ProcessSpec; name: string; message?: string } | null>(null);
   useEffect(() => {
     if (!undo) return;
     const timer = window.setTimeout(() => setUndo(null), 8000);
@@ -324,7 +352,16 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const fold = useFoldedPools(processId, spec.pools.map((p) => p.id));
   // zwinięte pętle: stan widoku jak zwinięte pule (środek pętli znika ze schematu)
   const loopFold = useFoldedPools(processId, spec.steps.filter((s) => s.kind === "loop").map((s) => s.id), "loops");
-  const view = useMemo(() => foldLoops(collapseGroups(spec, collapsed), loopFold.folded), [spec, collapsed, loopFold.folded]);
+  const mapping = useMemo(() => viewMapping(spec, collapsed, loopFold.folded), [spec, collapsed, loopFold.folded]);
+  const view = useMemo(() => {
+    const shown = foldLoops(collapseGroups(spec, collapsed), loopFold.folded);
+    if (!spec.checkpoints?.length) return shown;
+    const checkpoints = spec.checkpoints.flatMap((c) => {
+      const after = mapping.toView(c.after);
+      return after ? [{ ...c, after }] : [];
+    });
+    return { ...shown, checkpoints };
+  }, [spec, collapsed, loopFold.folded, mapping]);
   const layout = useMemo(() => computeLayout(view, fold.folded, loopFold.folded), [view, fold.folded, loopFold.folded]);
   const starts = useSubprocessStarts(spec);
   // łączenie strzałką: źródło, rodzaj kotwicy, początek i koniec linii (współrzędne kanwy na ekranie)
@@ -414,6 +451,30 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   );
 
   const rf = useReactFlow();
+  const lineEdit = useLineEditing({
+    spec,
+    view,
+    layout,
+    toReal: mapping.toReal,
+    box,
+    onChange,
+    onOpen: onOpenCheckpoint,
+    onNotice: setNotice,
+    onRemoved: (before, message) => setUndo({ spec: before, name: "", message }),
+  });
+  const lineRef = useRef(lineEdit);
+  lineRef.current = lineEdit;
+  const lineHandlers = useMemo<LineHandlers>(
+    () => ({
+      open: onOpenCheckpoint ? (id) => latestOpen.current?.(id) : undefined,
+      remove: (id) => lineRef.current.remove(id),
+      press: (id, e) => lineRef.current.press(id, e),
+      nudge: (id, step) => lineRef.current.nudge(id, step),
+    }),
+    [!!onOpenCheckpoint], // eslint-disable-line react-hooks/exhaustive-deps -- reszta czytana z referencji
+  );
+  const latestOpen = useRef(onOpenCheckpoint);
+  latestOpen.current = onOpenCheckpoint;
   const show = useRef<(duration?: number) => void>(() => undefined);
   show.current = (duration) => {
     const nodes = changed && [...changed].map((id) => ({ id: `step:${id}` })).filter((n) => rf.getNode(n.id));
@@ -428,8 +489,17 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const id = setTimeout(() => {
       const nodes = watched.split(",").flatMap((step) => rf.getNode(`step:${step}`) ?? []);
       const el = box.current;
-      if (!nodes.length || !el) return;
+      if (!el) return;
       const { x, y, zoom } = rf.getViewport();
+      // sprawdza punkt kontrolny: widok idzie do etykiety jego linii
+      const line = latest.current.layout.lines.find((l) => watched.split(",").includes(l.id));
+      if (line) {
+        const left = pillSpot(line);
+        const inside = left * zoom + x >= 0 && (left + 160) * zoom + x <= el.clientWidth && line.y * zoom + y >= 0 && line.y * zoom + y <= el.clientHeight;
+        if (!inside) void rf.setCenter(left + 140, line.y, { zoom: Math.min(1, zoom), duration: 300 });
+        return;
+      }
+      if (!nodes.length) return;
       const seen = nodes.every((n) => {
         const left = n.position.x * zoom + x;
         const top = n.position.y * zoom + y;
@@ -499,7 +569,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const restore = () => {
     if (!undo) return;
     onChange(undo.spec);
-    setNotice(t("process.undone", { name: undo.name }));
+    setNotice(t("process.undone", { name: undo.name || t("checkpoint.name") }));
     setUndo(null);
   };
 
@@ -716,9 +786,35 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       : [];
     const sizes = loopSizes(spec);
     const loopNodes: LoopCanvasNode[] = layout.loops.map((l) => ({ id: `loop:${l.id}`, type: "loop", position: { x: l.rect.x, y: l.rect.y }, width: l.rect.w, height: l.rect.h, data: { loopId: l.id, title: title(l.id), folded: l.folded, size: sizes.get(l.id) ?? 0, depth: l.depth, dim: hidden("loop") }, draggable: false, selectable: false, focusable: false, zIndex: 1 + l.depth }));
-    return [...poolNodes, ...loopNodes, wireNode, ...stepNodes, ...startNodes];
+    const ghost = lineEdit.drag?.y != null ? { y: lineEdit.drag.y, x1: (layout.pools[0]?.rect.x ?? 0) - 20, x2: layout.width } : null;
+    const lineNodes: LinesCanvasNode[] =
+      layout.lines.length || ghost
+        ? [
+            {
+              id: "lines",
+              type: "lines",
+              position: { x: 0, y: 0 },
+              width: layout.width,
+              height: layout.height,
+              data: {
+                width: layout.width,
+                height: layout.height,
+                lines: layout.lines.map((l) => ({ ...l, title: spec.checkpoints?.find((c) => c.id === l.id)?.title ?? "", state: marks ? (marks[l.id] ?? "ahead") : undefined })),
+                ghost,
+                moving: lineEdit.drag?.id ?? null,
+                editable: !readOnly,
+                handlers: lineHandlers,
+              },
+              draggable: false,
+              selectable: false,
+              focusable: false,
+              zIndex: 6,
+            },
+          ]
+        : [];
+    return [...poolNodes, ...loopNodes, wireNode, ...lineNodes, ...stepNodes, ...startNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` i nazwy są stabilne dla tej samej definicji
-  }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed]);
+  }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed, marks, readOnly, lineEdit.drag, lineHandlers]);
 
   return (
     <CanvasContext.Provider value={api}>
@@ -727,6 +823,8 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
           <div className={cn("flex transition-opacity motion-reduce:transition-none", busy && "opacity-50")} {...(busy ? { inert: "" } : {})}>
             <Palette
               spec={spec}
+              onAddLine={lineEdit.add}
+              onPressLine={(e) => lineEdit.press(null, e)}
               focusKinds={focusKinds}
               onFocus={(kind) => {
                 const kinds = focusKinds.includes(kind) ? focusKinds.filter((k) => k !== kind) : [...focusKinds, kind];
@@ -789,7 +887,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             {undo && (
               <Panel position="top-center" className="!mt-3">
                 <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-glow animate-fade-in">
-                  <span>{t("process.step.removed", { name: undo.name })}</span>
+                  <span>{undo.message ?? t("process.step.removed", { name: undo.name })}</span>
                   <button type="button" onClick={restore} className="nopan font-semibold link">
                     {t("process.undo")}
                   </button>

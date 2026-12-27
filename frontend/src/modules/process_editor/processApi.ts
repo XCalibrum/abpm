@@ -3,6 +3,7 @@ import type { PickerSource } from "@/modules/design_system";
 import type { AuditInfo, FilterGroup } from "@/modules/design_system";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import { emptyForm, type Form } from "@/modules/forms";
+import { liftLines } from "./checkpoints";
 import { joinOf } from "./forks";
 
 /** Reguła zaawansowanego odszukania rekordu: warunek wyszukania i co zrobić z wynikiem. */
@@ -189,7 +190,35 @@ export interface ProcessSpec {
   error_process_id?: string | null;
   /** „Dostępny w”: aplikacje zewnętrzne, z których można uruchomić proces */
   channels?: Channel[];
+  /** punkty kontrolne: linie poziome na procesie */
+  checkpoints?: Checkpoint[];
 }
+
+/** Punkt kontrolny: w tym miejscu agent sprawdza przebieg, a poprawki zatwierdza człowiek. */
+export interface Checkpoint {
+  id: string;
+  title: string;
+  /** kroki tuż nad linią (zob. `checkpoints.ts`) */
+  after: string[];
+  instructions: string;
+  /** agent sprawdzający, pusty = agent pierwszego toru */
+  agent_id: string | null;
+  /** model tylko dla tego punktu, pusty = model agenta */
+  model: string;
+  assignees: Assignees;
+  notify: boolean;
+}
+
+export const newCheckpoint = (spec: ProcessSpec, title: string, after: string[]): Checkpoint => ({
+  id: newId("punkt", [...(spec.checkpoints ?? []).map((c) => c.id), ...spec.steps.map((s) => s.id)]),
+  title,
+  after,
+  instructions: "",
+  agent_id: null,
+  model: "",
+  assignees: NO_ASSIGNEES,
+  notify: false,
+});
 
 export type ErrorHandling = "default" | "process" | "none";
 
@@ -434,7 +463,7 @@ export function detachStep(spec: ProcessSpec, stepId: string): ProcessSpec {
     seen.add(`${moved.source}>${moved.target}:${moved.kind}`);
     edges.push(moved);
   }
-  return tidySystemPool({ ...spec, steps: spec.steps.filter((s) => s.id !== stepId), edges, start: spec.start === stepId ? cont : spec.start });
+  return liftLines(spec, tidySystemPool({ ...spec, steps: spec.steps.filter((s) => s.id !== stepId), edges, start: spec.start === stepId ? cont : spec.start }));
 }
 
 /** Dla „Rozdziel” lub „Połącz” pary z najwyżej jedną gałęzią: id partnera. */
@@ -514,12 +543,15 @@ export function removeStep(spec: ProcessSpec, stepId: string): ProcessSpec {
   if (own && (isLoopKind(own.kind) || thinPair(spec, stepId))) return detachStep(spec, stepId);
   const out = nextOf(spec, stepId);
   const steps = spec.steps.filter((s) => s.id !== stepId);
-  return tidySystemPool({
-    ...spec,
-    steps,
-    edges: spec.edges.filter((e) => e.source !== stepId && e.target !== stepId),
-    start: spec.start === stepId ? (steps.find((s) => out.length === 1 && s.id === out[0]?.target && s.kind !== "end")?.id ?? null) : spec.start,
-  });
+  return liftLines(
+    spec,
+    tidySystemPool({
+      ...spec,
+      steps,
+      edges: spec.edges.filter((e) => e.source !== stepId && e.target !== stepId),
+      start: spec.start === stepId ? (steps.find((s) => out.length === 1 && s.id === out[0]?.target && s.kind !== "end")?.id ?? null) : spec.start,
+    }),
+  );
 }
 
 /** Usunięcie poola razem z jego krokami. */

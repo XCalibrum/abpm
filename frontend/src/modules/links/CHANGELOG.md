@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.1.2 — 2026-12-27
+- Zdanie dla ustawień punktu kontrolnego (`processes/:processId/checkpoints/:checkpointId`).
+
 ## 0.1.1 — 2026-12-27
 - Zdanie dla podczatu zlecenia (`agents/:agentId/chat/:conversationId/sub/:runId`).
 

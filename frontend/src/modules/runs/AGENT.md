@@ -33,3 +33,6 @@ i odpowiedzieć człowiekowi (pytanie agenta, akceptacja, zadanie manualne).
 
 ## (e) Testy
 - Komenda: `cd frontend && npx vitest run src/modules/runs`; sprawdzone w Chromium: proces z zadaniem manualnym od startu do wyniku.
+
+## Punkty kontrolne
+Stan linii liczy `RunPlayer` z kroków `checkpoint` na osi czasu i z `waiting_at`. Zadanie `checkpoint` obsługuje `CheckpointTask.tsx` (`task.prefill.$checkpoint`).

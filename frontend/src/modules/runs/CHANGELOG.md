@@ -1,5 +1,9 @@
 # CHANGELOG — F07 runs
 
+## 0.38.0 — 2026-12-27
+- Przebieg: linie punktów kontrolnych pokazują stan (czeka na gałęzie, sprawdza, czeka na decyzję, sprawdzone, poprawione, odrzucone, błąd).
+- Zadanie z punktu kontrolnego: poprawki „było, będzie” do przyjęcia wszystkich albo wybranych, dalej bez zmian, odrzucenie procesu z potwierdzeniem.
+
 ## 0.37.0 — 2026-12-27
 - Uruchamianie procesu: wybór w oknie z szukaniem i stronami, serwer oddaje tylko procesy gotowe do startu (liczy się opublikowana wersja, więc szkic z uwagami nie chowa procesu).
 - Filtr procesu na liście przebiegów to okno z szukaniem i stronami.

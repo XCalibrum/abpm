@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
+import type { LineState } from "@/modules/process_editor/checkpoints";
 import type { PoolOut, ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -29,6 +30,8 @@ export interface TimelineEvent {
   note: string;
   edge: { id: string; kind: "next" | "rework" | "error"; source: string; target: string } | null;
   run_id?: string;
+  /** punkt kontrolny, po którym zmieniły się dane */
+  corrected?: boolean;
   /** nazwa gałęzi, `null` = sam przebieg */
   branch?: string | null;
   /** ustalone: następna odpowiedź z samymi zmianami go nie powtórzy */
@@ -42,6 +45,8 @@ interface Timeline {
   /** definicja procesu, jaką uruchomiono (do widoku procesu z podświetloną drogą) */
   spec?: ProcessSpec;
   events: TimelineEvent[];
+  /** punkty kontrolne, przed którymi gałęzie czekają na pozostałe */
+  waiting_at?: string[];
   /** znacznik do pobrania samych zmian (`?since=`), `delta` = odpowiedź ma tylko je */
   cursor?: string;
   delta?: boolean;
@@ -65,6 +70,16 @@ const edgeLabelKey = (e: TimelineEvent) => (e.edge?.kind === "rework" ? "run.pla
 const eventKey = (e: TimelineEvent) => `${e.run_id}:${e.seq}`;
 const isOpen = (status: string | undefined) => OPEN.includes(status as RunStatus);
 const isWorking = (e: TimelineEvent) => e.status === "running" || e.status === "waiting";
+
+/** Stan linii punktu kontrolnego z jego zdarzenia; `ongoing`: w wybranej chwili jeszcze trwa. */
+export function lineState(e: Pick<TimelineEvent, "status" | "corrected">, ongoing: boolean): LineState {
+  if (ongoing) return e.status === "waiting" ? "human" : "checking";
+  if (e.status === "rejected") return "rejected";
+  if (e.status === "failed") return "failed";
+  if (e.status === "waiting") return "human";
+  if (e.status === "running") return "checking";
+  return e.corrected ? "corrected" : "passed";
+}
 
 const DOT: Record<string, string> = { done: "bg-success", rejected: "bg-warning", failed: "bg-danger", waiting: "bg-accent", running: "bg-accent" };
 const PAGE = 50;
@@ -221,6 +236,13 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     return { steps: done, edges: new Set(["start", ...split, ...edges]), current: at, active: new Set(active) };
   }, [trailKey, data]);
 
+  // linie punktów kontrolnych w wybranej chwili: ostatnie sprawdzenie, a na żywo także czekanie na gałęzie
+  const marksKey = JSON.stringify([
+    ...(live ? (data?.waiting_at ?? []).map((id) => [id, "waiting"]) : []),
+    ...reached.filter((i) => events[i]!.kind === "checkpoint").map((i) => [events[i]!.step_id, lineState(events[i]!, running.includes(i))]),
+  ]);
+  const marks = useMemo(() => Object.fromEntries(JSON.parse(marksKey) as [string, LineState][]), [marksKey]);
+
   const goTo = useCallback((i: number) => setMoment({ key: bars[i]!.key, time: bars[i]!.start }), [bars]);
   const onStep = (delta: number) => {
     if (delta > 0 && (index === last || delta === Infinity)) return setMoment(null);
@@ -290,7 +312,7 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
 
         {data.spec && (
           <div className="h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
-            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} marks={marks} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
           </div>
         )}
 

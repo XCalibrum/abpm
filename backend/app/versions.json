@@ -263,6 +263,12 @@
       "date": "2026-12-27",
       "pl": "Nowy styl graficzny „drony” (wieże obronne i drony) oraz ekrany hasła, formularzy publicznych i przerwy technicznej zgodne z wybranym stylem.",
       "en": "New “drones” visual style (defense towers and drones). Password, public form and maintenance screens now follow the selected style."
+    },
+    {
+      "commits": 520,
+      "date": "2026-12-27",
+      "pl": "Nowa oś czasu przebiegu zamiast przycisków odtwarzania, także dla wielu gałęzi. Podczat z pracą zleconego agenta. Długie dane i wyniki nie są już po cichu ucinane. Szybsze szukanie, listy ze stronami i wybór z szukaniem.",
+      "en": "A new run timeline replaces the playback buttons, also for parallel branches. A sub-chat shows the work of a delegated agent. Long data and results are no longer silently cut. Faster search, paged lists and searchable pickers."
     }
   ]
 }

@@ -89,7 +89,8 @@ export function SettingsPage() {
   const { items, loadError, errors, save } = useSettings();
   const season: Season = isSeason(items[SEASON_KEY]?.value) ? (items[SEASON_KEY]?.value as Season) : "none";
   const theme: ThemePreference = ["light", "dark", "system"].includes(String(items[THEME_KEY]?.value)) ? (items[THEME_KEY]?.value as ThemePreference) : "light";
-  const look: Look = items[LOOK_KEY]?.value === "neuro" ? "neuro" : "sea";
+  const lookValue = items[LOOK_KEY]?.value;
+  const look: Look = lookValue === "neuro" || lookValue === "drones" ? lookValue : "sea";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -230,6 +231,7 @@ export function SettingsPage() {
                 options={[
                   { value: "sea", label: t("settings.look.style.sea") },
                   { value: "neuro", label: t("settings.look.style.neuro") },
+                  { value: "drones", label: t("settings.look.style.drones") },
                 ]}
               />
             </Row>

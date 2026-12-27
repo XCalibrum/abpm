@@ -299,7 +299,7 @@ function ClassicLoginPage() {
 
 /** Ekran logowania: wrak na dnie morza albo klasyczna karta (Ustawienia, Logowanie). */
 export function LoginPage() {
-  return useLook() === "neuro" ? <ClassicLoginPage /> : <SeaLoginPage />;
+  return useLook() === "sea" ? <SeaLoginPage /> : <ClassicLoginPage />;
 }
 
 /** Wrak na dnie morza. Gdy administrator włączył logowanie domenowe, cały widok przewija się na drugą stronę. */

@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
+import { TowerIcon } from "@/shared/drones";
 import { useT } from "@/shared/i18n";
 import { useLook, type Look } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
@@ -98,7 +99,12 @@ const OctoCell = memo(
           onPick(o.agentId);
         }}
       >
-        {look === "neuro" ? (
+        {look === "drones" ? (
+          // lufa celuje w ostatni cel; przegrana wieża gaśnie i się przechyla
+          <div style={{ width: octoW * (w < 640 ? 0.6 : 0.8), height: octoW * (w < 640 ? 0.78 : 1.04), marginInline: octoW * (w < 640 ? 0.2 : 0.1) }}>
+            <TowerIcon className="h-full w-full" color={agentColor(o.avatar)} state={o.state} dead={dying} shot={o.strike?.key ?? 0} angle={o.aim ? (Math.atan2(o.aim.y * h + octoW * 0.1, o.aim.x * w) * 180) / Math.PI : undefined} />
+          </div>
+        ) : look === "neuro" ? (
           <div className={dying ? "opacity-60 transition-opacity duration-700" : undefined} style={{ width: octoW * 1.7, height: octoW * 1.7, marginLeft: -octoW * 0.35, marginTop: -octoW * 0.25, marginBottom: -octoW * 0.45 }}>
             <NeuralOctopus className="h-full w-full" fit={1} oy={0.42} rgb={glowRgb(agentColor(o.avatar))} energy={o.state === "aiming" ? 0.7 : o.state === "hit" ? 0.9 : 0.14} tone={dying ? "dead" : o.state === "hit" ? "hit" : "normal"} burst={o.strike?.key ?? 0} accessory={tr.accessory} eyes={tr.eyes} />
           </div>
@@ -111,7 +117,7 @@ const OctoCell = memo(
       </div>
     );
   },
-  (a, b) => a.gone === b.gone && a.dying === b.dying && a.slap === b.slap && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.look === b.look && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0),
+  (a, b) => a.gone === b.gone && a.dying === b.dying && a.slap === b.slap && a.octoW === b.octoW && a.w === b.w && a.h === b.h && a.traits === b.traits && a.look === b.look && a.o.agentId === b.o.agentId && a.o.state === b.o.state && a.o.x === b.o.x && a.o.y === b.o.y && a.o.name === b.o.name && a.o.avatar === b.o.avatar && (a.o.strike?.key ?? 0) === (b.o.strike?.key ?? 0) && a.o.aim === b.o.aim,
 );
 
 /** Scena Zatoki: warstwa canvas (statki, łucznicy, pociski, fale) i ośmiornice jako elementy DOM w tym samym układzie. */
@@ -185,7 +191,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       if (!force && nowMs - lastView < 250) return;
       lastView = nowMs;
       const list: OctoView[] = [...m.octopi.values()].map((o) => ({ o: { ...o }, gone: false })).concat(m.fading.map((o) => ({ o: { ...o }, gone: true })));
-      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.dying === null ? 0 : 1}:${v.o.slap > 0 ? 1 : 0}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.name}`).join("|");
+      const sig = list.map((v) => `${v.o.agentId}:${v.gone ? 1 : 0}:${v.o.dying === null ? 0 : 1}:${v.o.slap > 0 ? 1 : 0}:${v.o.state}:${v.o.strike?.key ?? 0}:${v.o.x.toFixed(3)}:${v.o.y.toFixed(3)}:${v.o.aim?.x.toFixed(2)}:${v.o.aim?.y.toFixed(2)}:${v.o.name}`).join("|");
       if (sig !== signature) {
         signature = sig;
         setOctos(list);
@@ -311,7 +317,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}
@@ -333,7 +339,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
             ] as const
           ).map(([key, value]) => (
             <div key={key} className="flex justify-between gap-4">
-              <span>{t(`live.hud.${key}`)}</span>
+              <span>{t(look === "drones" && key !== "queued" ? `live.hud.drones.${key}` : `live.hud.${key}`)}</span>
               <span className="text-[#7CFC9A]">{value}</span>
             </div>
           ))}

@@ -4,12 +4,13 @@ import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Segmented } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";
+import { DroneBattle } from "@/shared/drones";
 import { useT } from "@/shared/i18n";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
-import { useLogo } from "@/shared/look";
+import { useLogo, useLook } from "@/shared/look";
 
 
 /** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
@@ -31,23 +32,32 @@ function Field({ label, icon: Icon, value, onChange, type = "text", autoComplete
   );
 }
 
-/** Lewy panel: płynące kolory, neuronowa ośmiornica z biegnącymi impulsami i jedno hasło. */
+/** Lewy panel: płynące kolory, neuronowa ośmiornica z biegnącymi impulsami (styl `drones`: obrona powietrzna) i jedno hasło. */
 function Hero() {
   const t = useT();
   const company = useLogo();
+  const drones = useLook() === "drones";
+  // pole dronów jest zawsze ciemne, więc napisy na nim są jasne także w jasnym motywie
+  const ink = drones ? "text-slate-100" : "text-text";
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
-      <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
-      <span aria-hidden className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
-      <NeuralOctopus className="absolute inset-0 h-full w-full" />
-      <div aria-hidden className="absolute left-12 top-10 flex items-center gap-3 text-text">
+      {drones ? (
+        <DroneBattle className="absolute inset-0" />
+      ) : (
+        <>
+          <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
+          <span aria-hidden className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
+          <NeuralOctopus className="absolute inset-0 h-full w-full" />
+        </>
+      )}
+      <div aria-hidden className={`absolute left-12 top-10 flex items-center gap-3 ${ink}`}>
         <LogoMark size={36} />
         {!company && <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>}
       </div>
-      <p className="lc-rise absolute inset-x-12 bottom-14 text-5xl font-bold leading-[1.1] tracking-tight text-text">
+      <p className={`lc-rise absolute inset-x-12 bottom-14 text-5xl font-bold leading-[1.1] tracking-tight ${ink}`}>
         {t("auth.classic.tagline.work")}
         <br />
-        <span className="text-accent">{t("auth.classic.tagline.decide")}</span>
+        <span className={drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
       </p>
     </section>
   );

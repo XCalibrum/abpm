@@ -2,6 +2,7 @@
 import { useId } from "react";
 import { hueRgb, octopusPalette } from "@/modules/shell/LoginOctopus";
 import { cn } from "@/shared/cn";
+import { DroneIcon } from "@/shared/drones";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
@@ -18,8 +19,16 @@ const HEAD = "M 40 3 C 59 3, 66 19, 63 32 C 61 42, 52 47, 40 47 C 28 47, 19 42, 
  */
 export function ClipOctopus({ busy = false, className }: { busy?: boolean; className?: string }) {
   const id = useId().replace(/:/g, "");
-  const neuro = useLook() === "neuro";
+  const look = useLook();
+  const neuro = look === "neuro";
   const dark = useTheme().resolved === "dark";
+  if (look === "drones") {
+    return (
+      <span className={cn("clip flex items-center", className)}>
+        <DroneIcon color="#14b8a6" busy={busy} className="w-full" />
+      </span>
+    );
+  }
   if (neuro) {
     return (
       <span className={cn("clip block", busy && "clip-busy", className)}>

@@ -22,8 +22,8 @@ export interface SeaConfig {
   effects: boolean;
   /** tryb kompaktowy czatu: tylko ta rozmowa, jedna ośmiornica, bez horyzontu */
   conversationId?: string;
-  /** styl graficzny: `neuro` rysuje siatkę zamiast morza (ustawiany w Ustawieniach, System) */
-  look?: "sea" | "neuro";
+  /** styl graficzny (Ustawienia, System): `neuro` to siatka zamiast morza, `drones` to wieże i drony */
+  look?: "sea" | "neuro" | "drones";
 }
 
 export const DEFAULT_CONFIG: SeaConfig = {
@@ -82,6 +82,8 @@ export interface Octo {
   /** sekundy do końca trwającego walenia mackami w wodę (0 = macki spokojne) */
   slap: number;
   slapIn: number;
+  /** styl `drones`: wektor od wieży do drona, w który celuje lufa (ułamki sceny) */
+  aim?: { x: number; y: number };
 }
 
 /** Krąg na wodzie: `t` ujemne to opóźnienie (macka dopiero leci), `power` skaluje zasięg i siłę. */
@@ -108,6 +110,8 @@ export interface Projectile {
   fate: "ok" | "err" | null;
   agentId: string;
   runId: string;
+  /** styl `drones`: pocisk z wieży, cel (`ex`, `ey`) podąża za dronem */
+  homing?: boolean;
 }
 
 export interface Particle {
@@ -245,6 +249,10 @@ export class SeaModel {
   private rebalanceIn = 0;
   private lastSpeak = new Map<string, number>();
   private lastBeat = 0;
+  /** styl `drones`: to wieża strzela do drona, nie statek do ośmiornicy */
+  private get drones(): boolean {
+    return this.cfg.look === "drones";
+  }
   /** liczniki zbiorcze z płynnym przejściem */
   shown = { agents: 0, ships: 0, queued: 0 };
   bump = { agents: -10, ships: -10, queued: -10 };
@@ -535,7 +543,9 @@ export class SeaModel {
       mates.forEach((s, k) => {
         const [dx, dy] = RING[k % RING.length]!;
         const lap = Math.floor(k / RING.length);
-        this.stations.set(s.runId, { x: clamp(o.x + dx * spread + lap * 0.015, 0.04, 0.96), y: clamp(o.y + dy - lap * 0.015, HORIZON_Y + 0.07, 0.95) });
+        // drony wiszą nad swoją wieżą, także ponad linią horyzontu
+        const y = this.drones ? clamp(o.y + dy * 0.6 - 0.21 - lap * 0.015, 0.09, 0.9) : clamp(o.y + dy - lap * 0.015, HORIZON_Y + 0.07, 0.95);
+        this.stations.set(s.runId, { x: clamp(o.x + dx * spread * (this.drones ? 1.3 : 1) + lap * 0.015, 0.04, 0.96), y });
       });
     }
   }
@@ -562,6 +572,7 @@ export class SeaModel {
       ship.phase = "strike";
       const o = this.octopi.get(ship.agentId)!;
       o.strike = { x: ship.x - o.x, y: ship.y - o.y, key: (this.strikeKey += 1) };
+      o.aim = { x: ship.x - o.x, y: ship.y - o.y };
     } else if (status === "cancelled") ship.phase = "leave";
     else ship.phase = "burn";
     // ośmiornica nie czeka na zakończenie animacji, żeby uwolnić aktywność agenta
@@ -614,7 +625,9 @@ export class SeaModel {
     if (!o) return;
     const n = clamp(1 + Math.floor(chars / 80), 1, 5);
     for (let i = 0; i < n; i += 1) {
-      this.shoot({ kind: "arrow", sx: ship.x + (i - (n - 1) / 2) * 0.008, sy: ship.y - 0.03, ex: o.x + (Math.random() - 0.5) * 0.03, ey: o.y - 0.05 + (Math.random() - 0.5) * 0.02, dur: 0.5 + i * 0.05, arc: 0.05, runId: ship.runId, agentId: ship.agentId });
+      const spread = (i - (n - 1) / 2) * 0.008;
+      if (this.drones) this.fire(o, ship, "arrow", 0.3 + i * 0.07, 0);
+      else this.shoot({ kind: "arrow", sx: ship.x + spread, sy: ship.y - 0.03, ex: o.x + (Math.random() - 0.5) * 0.03, ey: o.y - 0.05 + (Math.random() - 0.5) * 0.02, dur: 0.5 + i * 0.05, arc: 0.05, runId: ship.runId, agentId: ship.agentId });
     }
   }
 
@@ -622,10 +635,24 @@ export class SeaModel {
     a.tools.push(this.now);
     const o = this.octopi.get(ship.agentId);
     if (!ship.near || this.cfg.reduced || !o) return;
+    if (this.drones) {
+      this.spawn("flash", o.x, o.y - 0.08, 0, 0, 0.18, 0.02, "#ffd166");
+      const missile = this.fire(o, ship, "ball", 0.7, 0.05);
+      if (missile) ship.balls.push(missile.id);
+      return;
+    }
     this.spawn("flash", ship.x, ship.y - 0.01, 0, 0, 0.18, 0.022, "#ffd166");
     this.spawn("smoke", ship.x, ship.y - 0.015, 0.01, -0.03, 0.9, 0.02, "#aab0b8");
     const p = this.shoot({ kind: "ball", sx: ship.x, sy: ship.y - 0.01, ex: o.x, ey: o.y - 0.04, dur: 0.8, arc: 0.12, runId: ship.runId, agentId: ship.agentId });
     if (p) ship.balls.push(p.id);
+  }
+
+  /** Strzał z wieży w drona (styl `drones`). */
+  private fire(o: Octo, ship: Ship, kind: Projectile["kind"], dur: number, arc: number): Projectile | null {
+    o.aim = { x: ship.x - o.x, y: ship.y - o.y };
+    const p = this.shoot({ kind, sx: o.x, sy: o.y - 0.08, ex: ship.x, ey: ship.y, dur, arc, runId: ship.runId, agentId: ship.agentId });
+    if (p) p.homing = true;
+    return p;
   }
 
   private resolveBall(ship: Ship, ok: boolean): void {
@@ -648,7 +675,8 @@ export class SeaModel {
     const o = this.octopi.get(p.agentId);
     if (p.fate === "ok") {
       this.spawn("splash", p.ex, p.ey, 0, -0.05, 0.6, 0.014, "agent:" + p.agentId);
-      if (o) {
+      // w stylu `drones` trafiony jest dron, wieża nie obrywa (poza przegraną salwą drona)
+      if (o && !p.homing) {
         o.state = "hit";
         o.stateUntil = this.now + 0.4;
       }
@@ -787,6 +815,16 @@ export class SeaModel {
   private sinkShip(s: Ship): void {
     s.phase = "sink";
     s.t = 0;
+    if (this.drones) {
+      // zestrzelony: błysk, odłamki w barwie agenta i dym
+      this.spawn("flash", s.x, s.y, 0, 0, 0.35, 0.035, "#ffd166");
+      for (let i = 0; i < 14; i += 1) {
+        const a = (i / 14) * Math.PI * 2;
+        this.spawn("splash", s.x, s.y, Math.cos(a) * 0.09, Math.sin(a) * 0.12, 0.7, 0.006, i % 2 ? "#ff9f43" : "agent:" + s.agentId);
+      }
+      this.spawn("smoke", s.x, s.y, 0.005, -0.02, 1.2, 0.025, "#64748b");
+      return;
+    }
     this.spawn("splash", s.x, s.y + 0.03, 0, -0.06, 0.7, 0.02, "agent:" + s.agentId);
     this.ripple(s.x, s.y + 0.02, 1.2);
   }
@@ -824,7 +862,7 @@ export class SeaModel {
 
   /** Co kilka sekund (w ogniu walki częściej) ośmiornica wali mackami: dwa uderzenia po bokach, fale i bryzgi. */
   private tickSlap(o: Octo, h: number): void {
-    if (this.cfg.reduced || !this.cfg.effects) return;
+    if (this.cfg.reduced || !this.cfg.effects || this.drones) return;
     o.slap = Math.max(0, o.slap - h);
     o.slapIn -= o.state === "idle" ? h : h * 2.5;
     if (o.slapIn > 0) return;
@@ -859,12 +897,20 @@ export class SeaModel {
   private tickProjectiles(h: number): void {
     for (const p of this.projectiles) {
       p.t += h; // czekająca kula też: z t - dur liczy się jej orbita
+      if (p.homing) {
+        const target = this.ships.get(p.runId);
+        if (target) {
+          p.ex = target.x;
+          p.ey = target.y;
+        } else p.state = "done"; // cel zniknął, pocisk razem z nim
+      }
+      if (p.state === "done" && p.kind === "ball") continue;
       if (p.state === "pending") continue;
       if (p.t < p.dur) continue;
       if (p.kind === "arrow") {
         p.state = "done";
         const o = this.octopi.get(p.agentId);
-        if (o && o.state === "idle") {
+        if (o && !p.homing && o.state === "idle") {
           o.state = "hit";
           o.stateUntil = this.now + 0.15;
         }

@@ -5,6 +5,7 @@ import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
 import { DAY, drawFishShadow, drawOpenSea, drawShip as drawOceanShip, drawSky, seeded } from "@/shared/ocean";
+import { drawBeam, drawDrone, drawDroneFar, drawDroneField, drawMissile } from "./drones";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
 import { drawNeuroBall, drawNeuroFar, drawNeuroShip, drawNeuroSea, glowRgb } from "./neuro";
 import { drawRipples, drawSwells, drawWash, ride } from "./water";
@@ -76,6 +77,7 @@ const shipSize = (s: Ship, w: number, h: number, compact: boolean) => Math.min(M
 
 /** Czy statek płynie przed ośmiornicami, które zasłania (wtedy rysuje go warstwa nad nimi). */
 export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: number): boolean {
+  if (model.cfg.look === "drones") return true; // drony latają nad wieżami
   if (model.cfg.conversationId || s.phase === "strike") return false;
   const reach = octoW * 0.45 + shipSize(s, w, h, false) * 0.5;
   let front = false;
@@ -87,15 +89,16 @@ export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: n
   return front;
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }, neuro: boolean): void {
+function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }, look: SeaModel["cfg"]["look"]): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
   const size = shipSize(s, w, h, compact);
-  const L = size * 0.95;
+  const L = size * (look === "drones" && s.phase === "queued" ? 0.62 : 0.95);
   ctx.save();
   ctx.globalAlpha = s.alpha;
   ctx.translate(s.x * w, s.y * h + size * 0.06 + wave.lift);
   ctx.rotate(s.tilt + wave.roll);
-  if (neuro) drawNeuroShip(ctx, L, dir, glowRgb(color), time, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
+  if (look === "drones") drawDrone(ctx, L, color, time + s.bornAt, s.phase !== "queued", time < s.aimUntil, s.runId.slice(-4).toUpperCase(), s.small || s.phase === "sink" || s.phase === "burn");
+  else if (look === "neuro") drawNeuroShip(ctx, L, dir, glowRgb(color), time, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   else {
     wake(ctx, L, dir, s.phase === "sail" || s.phase === "leave", time);
     drawOceanShip(ctx, "schooner", 0, 0, L, { dir, accent: color, lamp: time < s.aimUntil, roll: Math.sin(time * 1.1 + s.bornAt) * 0.025, time });
@@ -151,7 +154,9 @@ function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.fill();
 }
 
-function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number, neuro: boolean): void {
+function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number, look: SeaModel["cfg"]["look"]): void {
+  const neuro = look === "neuro";
+  const drones = look === "drones";
   const k = p.state === "flying" ? Math.min(1, p.t / p.dur) : 1;
   const x = (p.sx + (p.ex - p.sx) * k) * w;
   const y = (p.sy + (p.ey - p.sy) * k - Math.sin(k * Math.PI) * p.arc) * h;
@@ -159,8 +164,8 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
     const k2 = Math.max(0, k - 0.06);
     const tx = (p.sx + (p.ex - p.sx) * k2) * w;
     const ty = (p.sy + (p.ey - p.sy) * k2 - Math.sin(k2 * Math.PI) * p.arc) * h;
-    ctx.strokeStyle = neuro ? "rgba(140,220,255,0.9)" : "#f4ead0";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = drones ? "#5eead4" : neuro ? "rgba(140,220,255,0.9)" : "#f4ead0";
+    ctx.lineWidth = drones ? 2.2 : 1.6;
     ctx.beginPath();
     ctx.moveTo(tx, ty);
     ctx.lineTo(x, y);
@@ -169,11 +174,19 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   }
   const r = Math.max(3, w * 0.0055);
   if (p.state !== "pending") {
-    drawBall(ctx, x, y, r, neuro);
+    if (drones) drawMissile(ctx, x, y, p.sx * w, p.sy * h, r);
+    else drawBall(ctx, x, y, r, neuro);
     return;
   }
   const waited = p.t - p.dur;
-  const at = orbit(p, waited, w, h, octoW);
+  // w stylu `drones` pocisk krąży ciaśniej, wokół drona
+  const ring = drones ? octoW * 0.5 : octoW;
+  const at = orbit(p, waited, w, h, ring);
+  if (drones) {
+    const past = orbit(p, waited - 0.12, w, h, ring);
+    drawMissile(ctx, at.x, at.y, past.x, past.y, r * (0.8 + 0.15 * at.depth));
+    return;
+  }
   const size = r * (0.85 + 0.2 * at.depth); // z tyłu mniejsza i bledsza
   const alpha = 0.8 + 0.2 * at.depth;
   ctx.fillStyle = "#eef6ff";
@@ -213,6 +226,11 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
     const y = a.y * h;
     const r = Math.max(5, w * 0.011) * k;
     const fog = 0.55 + 0.45 * k;
+    if (model.cfg.look === "drones") {
+      drawDroneFar(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
+      drawFarLabel(ctx, a, x, y - r * 1.7, k, time);
+      continue;
+    }
     if (model.cfg.look === "neuro") {
       drawNeuroFar(ctx, x, y, r, glowRgb(agentColor(a.avatar)), Math.round(a.shown), time);
       drawFarLabel(ctx, a, x, y - r * 1.5, k, time);
@@ -271,35 +289,58 @@ function fleet(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: num
   for (const s of ships) {
     const o = model.octopi.get(s.agentId);
     const dir = s.phase === "leave" ? 1 : o && o.x < s.x ? -1 : 1;
-    const neuro = model.cfg.look === "neuro";
-    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, neuro ? { lift: Math.sin(model.now * 1.4 + s.bornAt) * 1.5, roll: 0 } : ride(model, s.x, s.y, w, h), neuro);
+    const look = model.cfg.look ?? "sea";
+    const hover = { lift: Math.sin(model.now * 1.4 + s.bornAt) * (look === "drones" ? 3 : 1.5), roll: 0 };
+    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, look === "sea" ? ride(model, s.x, s.y, w, h) : hover, look);
+  }
+}
+
+/** Wiązka z wieży do drona w chwili zestrzelenia. */
+function beams(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, octoW: number): void {
+  for (const s of model.ships.values()) {
+    const o = model.octopi.get(s.agentId);
+    if (!o || !s.near) continue;
+    const k = s.phase === "strike" ? s.t * 0.6 : s.phase === "sink" ? 0.22 + s.t * 2 : 1;
+    if (k >= 1) continue;
+    drawBeam(ctx, o.x * w, o.y * h - octoW * 0.1, s.x * w, s.y * h, agentColor(o.avatar), k);
   }
 }
 
 /** Warstwa pod ośmiornicami (morze, odległe bitwy, statki za nimi). */
 export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
-  const neuro = model.cfg.look === "neuro";
-  if (neuro) drawNeuroSea(ctx, w, h, time, !!model.cfg.conversationId);
+  const look = model.cfg.look ?? "sea";
+  if (look === "neuro") drawNeuroSea(ctx, w, h, time, !!model.cfg.conversationId);
+  else if (look === "drones") drawDroneField(ctx, w, h, time, !!model.cfg.conversationId);
   else sea(ctx, w, h, time, !!model.cfg.conversationId, model.cfg.effects && !model.cfg.reduced);
   if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
-  if (!neuro) drawRipples(ctx, model, w, h, false);
+  if (look === "sea") drawRipples(ctx, model, w, h, false);
   fleet(ctx, model, w, h, octoW, false);
 }
 
 /** Warstwa nad ośmiornicami: statki przed nimi, szalupy, pociski i cząstki. */
 export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: number, time: number, octoW: number): void {
   ctx.clearRect(0, 0, w, h);
-  const neuro = model.cfg.look === "neuro";
-  if (!neuro && model.cfg.effects && !model.cfg.reduced) drawWash(ctx, model, w, h, octoW);
-  if (!neuro) drawRipples(ctx, model, w, h, true);
+  const look = model.cfg.look ?? "sea";
+  const neuro = look === "neuro";
+  if (look === "sea" && model.cfg.effects && !model.cfg.reduced) drawWash(ctx, model, w, h, octoW);
+  if (look === "sea") drawRipples(ctx, model, w, h, true);
   fleet(ctx, model, w, h, octoW, true);
+  if (look === "drones") beams(ctx, model, w, h, octoW);
   for (const b of model.boats) {
     const k = Math.min(1, b.t / b.dur);
     const x = (b.sx + (b.ex - b.sx) * k) * w;
     const y = (b.sy + (b.ey - b.sy) * k) * h + Math.sin(time * 6) * 1.5;
     if (neuro) {
       drawNeuroBall(ctx, x, y, w * 0.004);
+      continue;
+    }
+    if (look === "drones") {
+      // zlecenie dla innego agenta: mały dron
+      ctx.save();
+      ctx.translate(x, y);
+      drawDrone(ctx, w * 0.022, "#5eead4", time + b.id, true, false, "", true);
+      ctx.restore();
       continue;
     }
     ctx.fillStyle = "#8b5a2b";
@@ -311,7 +352,7 @@ export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
     ctx.arc(x, y - w * 0.006, w * 0.003, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (const p of model.projectiles) drawProjectile(ctx, p, w, h, octoW, neuro);
+  for (const p of model.projectiles) drawProjectile(ctx, p, w, h, octoW, look);
   for (const p of model.particles) {
     const k = p.life / p.max;
     ctx.globalAlpha = Math.max(0, p.kind === "smoke" ? k * 0.4 : p.kind === "splash" || p.kind === "fountain" ? k * 0.75 : k);

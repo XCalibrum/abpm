@@ -7,16 +7,17 @@ import { setThemeDefault } from "./theme";
 
 /**
  * Styl graficzny ekranu logowania, Zatoki i sceny w czacie: `sea` (morze, statki, ośmiornica z rysunku) albo
- * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów).
+ * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów) albo `drones`
+ * (techniczny: agent to wieża obronna, zadanie to dron, który wieża zestrzeliwuje).
  * To ustawienie systemowe (`ui.look`, Ustawienia, System), wspólne dla wszystkich. Serwer podaje je też przed
  * zalogowaniem (`GET /settings/public`), a ostatnią znaną wartość pamiętamy w przeglądarce, żeby ekran nie mrugał.
  */
-export type Look = "sea" | "neuro";
+export type Look = "sea" | "neuro" | "drones";
 
 export const LOOK_KEY = "ui.look";
 const CACHE = "abpm.look.cache";
 
-const valid = (v: unknown): v is Look => v === "sea" || v === "neuro";
+const valid = (v: unknown): v is Look => v === "sea" || v === "neuro" || v === "drones";
 
 function cached(): Look {
   try {

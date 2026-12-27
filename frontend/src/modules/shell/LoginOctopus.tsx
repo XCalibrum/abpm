@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
+import { DroneIcon } from "@/shared/drones";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
@@ -300,8 +301,9 @@ export function LoginOctopus(props: LoginOctopusProps) {
   const look = useLook();
   const { resolved } = useTheme();
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
-  if (look !== "neuro" || props.realistic) return <SeaLoginOctopus {...props} />;
+  if (look === "sea" || props.realistic) return <SeaLoginOctopus {...props} />;
   const { mood, hue = randomHue, className } = props;
+  if (look === "drones") return <DroneIcon className={cn("pointer-events-none", className)} color={mood === "happy" ? "#22c55e" : `rgb(${hueRgb(hue, resolved === "dark")})`} busy={mood === "busy"} alert={mood === "oops"} />;
   const energy = mood === "busy" ? 0.75 : mood === "happy" ? 0.45 : 0.16;
   return <NeuralOctopus className={cn("pointer-events-none", className)} rgb={hueRgb(hue, resolved === "dark")} energy={energy} tone={mood === "oops" ? "hit" : "normal"} burst={mood === "happy" ? 1 : 0} />;
 }

@@ -122,9 +122,9 @@ MAX_DELEGATION_DEPTH = "runtime.max_delegation_depth"
 MAX_DELEGATIONS = "runtime.max_delegations_per_run"
 CLAUDE_CLI_PATH = "runtime.claude_cli_path"
 LIVE_AGENT_LOG = "ui.live_agent_log"
-#: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski albo neuronowy; widoczny też przed zalogowaniem
+#: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski, neuronowy albo drony; widoczny też przed zalogowaniem
 LOOK = "ui.look"
-LOOKS = ("sea", "neuro")
+LOOKS = ("sea", "neuro", "drones")
 #: motyw sezonowy (dodatki do ośmiornicy i delikatna warstwa na ekranie), widoczny też przed zalogowaniem
 SEASON = "ui.season"
 SEASONS = ("none", "easter", "christmas", "spring", "summer", "autumn", "winter")

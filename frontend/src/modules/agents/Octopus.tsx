@@ -2,6 +2,7 @@
 import { BookOpen, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/shared/cn";
+import { TowerIcon } from "@/shared/drones";
 import { useLook } from "@/shared/look";
 import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type Season, useSeason } from "@/shared/season";
@@ -362,9 +363,10 @@ function SvgOctopus({
 export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
   const look = useLook();
   const { resolved } = useTheme();
-  if (look !== "neuro") return <SvgOctopus {...props} />;
+  if (look === "sea") return <SvgOctopus {...props} />;
   const { color, load, state = "idle", strike, accessory = "none", eyes = "normal", className } = props;
   const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
+  if (look === "drones") return <TowerIcon className={cn("aspect-[17/22]", className)} color={AVATAR_HEX[color]} state={state === "hit" ? "hit" : state === "aiming" ? "aiming" : "idle"} energy={energy} shot={strike?.key ?? 0} />;
   return (
     <NeuralOctopus
       className={cn("pointer-events-none aspect-[17/22] select-none", className)}

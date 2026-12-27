@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../../docs/AGENT-COMMON.md) · status: PROGRESS.md · plan: todo/osmiornica.md
 
-**wersja kontraktu:** 0.12.0 · **Źródło:** nowy.
+**wersja kontraktu:** 0.14.0 · **Źródło:** nowy.
 
 ## (a) Cel
 Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
@@ -42,6 +42,8 @@ Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad
 5. `?demo=1` (opcje `agents`, `ships`, `slots`): generator zdarzeń zamiast serwera, ten sam kod sceny i liczników. Włącza go też przycisk „Sztuczna bitwa” na pasku liczników (efekty zawsze włączone, klik w statek i ośmiornicę nie otwiera podwidoku).
 6. Układ pionowo: scena, pasek liczników (połączenie, sloty, kolejka, ostatnia godzina), zwijany dziennik i lista „W oddali”.
    Klik w statek lub ośmiornicę otwiera podwidok z linkiem do `/runs/:id` albo `/agents/:id`.
+
+7. Styl graficzny (`ui.look`): `sea`, `neuro` albo `drones`. W `drones` silnik jest ten sam, ale pociski lecą z wieży do drona i go śledzą (`Projectile.homing`), drony wiszą nad wieżą, a lufa celuje w `Octo.aim`. Rysunek: `scene/drones.ts` (canvas) i `shared/drones.tsx` (wieża, mały dron, tło logowania).
 
 ## (d) Granice
 - Strumień niesie tylko metadane. Moduł nigdy nie pokazuje treści promptów ani wyników.

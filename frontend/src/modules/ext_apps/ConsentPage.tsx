@@ -7,6 +7,7 @@ import { LoginOctopus, OceanBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { DroneBattle } from "@/shared/drones";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { appName } from "./appName";
@@ -33,7 +34,9 @@ export const leave = { to: (url: string) => window.location.assign(url) };
  */
 export function ConsentPage() {
   const t = useT();
-  const neuro = useLook() === "neuro";
+  const look = useLook();
+  // poza stylem morskim ekran zgody ma ciemne, „techniczne” tło zamiast oceanu
+  const neuro = look !== "sea";
   const { search } = useLocation();
   const body = useMemo(() => {
     const q = new URLSearchParams(search);
@@ -73,7 +76,7 @@ export function ConsentPage() {
         <>
           <span aria-hidden className="lc-blob -left-24 -top-24 h-96 w-96 bg-accent" />
           <span aria-hidden className="lc-blob -bottom-32 right-0 h-[28rem] w-[28rem] bg-accent" style={{ animationDelay: "-6s", opacity: 0.3 }} />
-          <NeuralOctopus className="pointer-events-none absolute inset-0 h-full w-full opacity-70" energy={error ? 0.16 : 0.22} tone={error ? "hit" : "normal"} />
+          {look === "drones" ? <DroneBattle className="pointer-events-none absolute inset-0" /> : <NeuralOctopus className="pointer-events-none absolute inset-0 h-full w-full opacity-70" energy={error ? 0.16 : 0.22} tone={error ? "hit" : "normal"} />}
         </>
       ) : (
         <>

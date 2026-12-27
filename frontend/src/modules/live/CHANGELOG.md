@@ -1,6 +1,7 @@
 # CHANGELOG — live
 
 ## Niewydane
+- Styl „drony” (Ustawienia, System): agent to wieża obronna, zadanie to dron, mowa i narzędzia to ogień z wieży, sukces to zestrzelenie (`scene/drones.ts`, `shared/drones.tsx`).
 - Styl „neuro” (Ustawienia, System): Zatoka i scena w czacie rysują ciemną siatkę, ośmiornice i statki z połączonych węzłów, świetliste pociski (`scene/neuro.ts`, `shared/NeuralOctopus.tsx`).
 
 ## 0.13.0 — 2026-12-14

@@ -1,5 +1,8 @@
 # addons
 
+## 0.6.0
+- Dodatek można wyłączyć i włączyć bez usuwania (`/disable`, `/enable`, przycisk w Ustawieniach).
+
 ## 0.5.0
 - `Host.agents`, `agent`, `run_agent`: wybór agenta i jego przebieg jako zalogowana osoba, z wpisem `agent.run` w audycie. `API_VERSION` bez zmian.
 

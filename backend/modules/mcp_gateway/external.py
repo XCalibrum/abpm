@@ -264,6 +264,8 @@ async def call_tool(
 ) -> str:
     """Wywołanie narzędzia zewnętrznego serwera przez XBPM (bez udziału CLI). Zwraca tekst wyniku."""
     world.forbid("mcp.external", CLOSED_IN_WORLD)
+    if reason := gateway.mcp_blocked(server):
+        raise McpClientError(reason, "mcp.blocked")
     params = {"name": name, "arguments": arguments}
     if server.transport == "http":
         headers, auth = await _http_auth(server, gateway)
@@ -680,6 +682,8 @@ async def needs_relay(s: AsyncSession, server: McpServer) -> bool:
 async def discover(s: AsyncSession, server: McpServer, *, gateway: ServiceGateway) -> McpServer:
     """Wykrywa narzędzia i zapisuje wynik (także błąd — do pokazania w UI)."""
     try:
+        if reason := gateway.mcp_blocked(server):
+            raise McpClientError(reason, "mcp.blocked")
         if server.transport == "http":
             headers, auth = await _http_auth(server, gateway)
             tools = await discover_http(gateway.http, server.url or "", headers, auth)

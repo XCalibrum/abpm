@@ -36,6 +36,12 @@ def connect_triggers(state: Any) -> None:
     addons = addons_of(state)
     state.container.triggers.addon_stream = addons.trigger_stream
     state.container.triggers.addon_version = addons.version
+    state.container.triggers.addon_enabled = addons.enabled
+
+
+def connect_servers(state: Any) -> None:
+    """Każdy węzeł: serwery MCP wyłączonego dodatku nie są uruchamiane."""
+    state.container.services.mcp_blocked = addons_of(state).blocked_server
 
 
 def get_addons(request: Request) -> Addons:
@@ -43,10 +49,11 @@ def get_addons(request: Request) -> Addons:
     return addons_of(request.app.state)
 
 
-def _public(manifest: dict[str, Any]) -> dict[str, Any]:
+def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
     addon_id = manifest["id"]
     return {
         "id": addon_id,
+        "enabled": enabled,
         "name": manifest.get("name", addon_id),
         "version": manifest.get("version", ""),
         "description": manifest.get("description", {}),
@@ -63,7 +70,7 @@ def _public(manifest: dict[str, Any]) -> dict[str, Any]:
 async def listing(
     addons: Addons = Depends(get_addons), _: Principal = Depends(current_user)
 ) -> dict[str, Any]:
-    installed = [_public(m) for m in addons.installed()]
+    installed = [_public(m, addons.enabled(m["id"])) for m in addons.installed()]
     have = {m["id"] for m in installed}
     available = [
         {"id": k, **{f: v[f] for f in ("name", "description", "homepage")}}
@@ -104,7 +111,7 @@ async def upload(
             raise DomainError("addons.invalid", "Paczka jest za duża.", status_code=413)
     manifest = await addons.install_zip(bytes(data), expected)
     await _audit(s, p, "addon.install", manifest["id"], str(manifest.get("version", "")))
-    return _public(manifest)
+    return _public(manifest, addons.enabled(manifest["id"]))
 
 
 @router.post("/{addon_id}/install")
@@ -117,7 +124,37 @@ async def install(
     """Instalacja albo aktualizacja z najnowszego wydania."""
     manifest = await addons.install_from_catalog(addon_id)
     await _audit(s, p, "addon.install", addon_id, str(manifest.get("version", "")))
-    return _public(manifest)
+    return _public(manifest, addons.enabled(addon_id))
+
+
+async def _switch(
+    addon_id: str, enabled: bool, addons: Addons, p: Principal, s: AsyncSession
+) -> dict[str, Any]:
+    manifest = await addons.set_enabled(addon_id, enabled)
+    action = "addon.enable" if enabled else "addon.disable"
+    await _audit(s, p, action, addon_id, str(manifest.get("version", "")))
+    return _public(manifest, enabled)
+
+
+@router.post("/{addon_id}/enable")
+async def enable(
+    addon_id: str,
+    addons: Addons = Depends(get_addons),
+    p: Principal = Depends(admin),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    return await _switch(addon_id, True, addons, p, s)
+
+
+@router.post("/{addon_id}/disable")
+async def disable(
+    addon_id: str,
+    addons: Addons = Depends(get_addons),
+    p: Principal = Depends(admin),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zatrzymuje dodatek. Kod, dane, serwery MCP i usługi wyzwalające zostają."""
+    return await _switch(addon_id, False, addons, p, s)
 
 
 @router.delete("/{addon_id}", status_code=204)
@@ -128,7 +165,7 @@ async def remove(
     s: AsyncSession = Depends(db_session),
 ) -> None:
     """Usuwa dodatek razem z tym, co dodał do XBPM (serwery MCP). Jego dane zostają na dysku."""
-    loaded = addons.load(addon_id)
+    loaded = addons.load(addon_id, even_disabled=True)
     cleanup = getattr(loaded.router, "uninstall", None)
     if cleanup is not None:
         await cleanup(s, p)
@@ -158,7 +195,7 @@ async def web(
 
 def dispatch(main: FastAPI) -> ASGIApp:
     """Aplikacja pod ``/api/x``: kieruje żądanie do tras dodatku, ładując go przy pierwszym użyciu."""
-    apps: dict[str, tuple[int, FastAPI]] = {}
+    apps: dict[str, tuple[APIRouter, FastAPI]] = {}
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -168,15 +205,16 @@ def dispatch(main: FastAPI) -> ASGIApp:
         try:
             loaded = addons_of(main.state).load(addon_id)
         except DomainError as exc:
+            apps.pop(addon_id, None)  # wyłączony albo usunięty: zwolnij jego trasy
             body = {"error": {"code": exc.code, "message": exc.message, "issues": []}}
             await JSONResponse(body, status_code=exc.status_code)(scope, receive, send)
             return
         cached = apps.get(addon_id)
-        if cached is None or cached[0] != loaded.stamp:
+        if cached is None or cached[0] is not loaded.router:
             sub = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
             install_error_handlers(sub)
             sub.include_router(loaded.router, prefix=f"/{addon_id}")
-            cached = apps[addon_id] = (loaded.stamp, sub)
+            cached = apps[addon_id] = (loaded.router, sub)
         cached[1].state.container = main.state.container
         await cached[1](scope, receive, send)
 

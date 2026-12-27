@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.core.errors import DomainError
-from modules.addons.service import unpack
+from modules.addons.service import Addons, unpack
 
 CODE = """
 from fastapi import APIRouter, Depends
@@ -44,7 +46,11 @@ def package(version: str = "1", **manifest: object) -> bytes:
 @pytest.fixture
 def data_dir(settings, tmp_path: Path):
     settings.data_dir = str(tmp_path)
-    return tmp_path
+    yield tmp_path
+    # każdy test ma własny katalog, a moduł dodatku nazywa się tak samo
+    sys.path[:] = [x for x in sys.path if not x.startswith(str(tmp_path))]
+    for name in [n for n in sys.modules if n.startswith("demo_addon")]:
+        del sys.modules[name]
 
 
 async def test_update_from_file_refuses_another_addon(data_dir, client):
@@ -88,3 +94,43 @@ def test_zip_cannot_write_outside_target(tmp_path: Path):
     with pytest.raises(DomainError):
         unpack(out.getvalue(), tmp_path / "target")
     assert not (tmp_path / "evil.py").exists()
+
+
+async def test_disable_keeps_everything_and_enable_brings_it_back(data_dir, client):
+    await client.post("/api/addons/upload", content=package("1"))
+    assert (await client.get("/api/x/demo/hello")).status_code == 200
+
+    off = await client.post("/api/addons/demo/disable")
+    assert off.status_code == 200, off.text
+    listing = (await client.get("/api/addons")).json()
+    assert [(a["id"], a["enabled"]) for a in listing["installed"]] == [("demo", False)]
+    refused = await client.get("/api/x/demo/hello")
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "addons.disabled"
+
+    # aktualizacja nie włącza z powrotem
+    assert (await client.post("/api/addons/upload", content=package("2"))).status_code == 200
+    assert (await client.get("/api/x/demo/hello")).status_code == 409
+
+    assert (await client.post("/api/addons/demo/enable")).status_code == 200
+    assert (await client.get("/api/x/demo/hello")).json()["text"] == "2"
+
+
+async def test_disabled_addon_can_be_removed_and_comes_back_enabled(data_dir, client):
+    await client.post("/api/addons/upload", content=package())
+    await client.post("/api/addons/demo/disable")
+    assert (await client.delete("/api/addons/demo")).status_code == 204
+    await client.post("/api/addons/upload", content=package())
+    assert (await client.get("/api/x/demo/hello")).status_code == 200
+
+
+def test_mcp_server_of_a_disabled_addon_is_blocked(tmp_path: Path):
+    addons = Addons(tmp_path, lambda: None)
+    folder = addons.root / "demo"
+    folder.mkdir(parents=True)
+    own = SimpleNamespace(transport="stdio", command="python", args=[str(folder / "server.py")])
+    other = SimpleNamespace(transport="stdio", command="python", args=[str(tmp_path / "x.py")])
+    assert addons.blocked_server(own) is None
+    (addons.root / ".disabled-demo").touch()
+    assert "wyłączony" in (addons.blocked_server(own) or "")
+    assert addons.blocked_server(other) is None

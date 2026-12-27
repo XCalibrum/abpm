@@ -1191,6 +1191,7 @@ class Triggers:
         self.addon_stream: AddonStream | None = None
         #: wersja zainstalowanego dodatku: jego aktualizacja uruchamia słuchaczy od nowa
         self.addon_version: Callable[[str], str] = lambda _addon_id: ""
+        self.addon_enabled: Callable[[str], bool] = lambda _addon_id: True
         self._background: set[asyncio.Task[None]] = set()
         #: blokada na zdarzenie: przetwarzanie w tle i ``retry_pending`` nie uruchamiają procesu dwa razy
         self._locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
@@ -1616,6 +1617,9 @@ class Triggers:
         wanted: dict[str, tuple[str, dict[str, Any]]] = {}
         for v in services:
             cfg = {**v.config, "kind": v.kind}
+            if v.kind == ADDON and not self.addon_enabled(str(cfg["addon"])):
+                await self._set_state(v.id, "error", "Dodatek jest wyłączony.")
+                continue  # bez nasłuchu do czasu włączenia
             if v.kind == ADDON:  # zmiana opisu albo przykładu nie zrywa nasłuchu
                 cfg = {k: cfg[k] for k in ("kind", "addon", "source")}
             try:

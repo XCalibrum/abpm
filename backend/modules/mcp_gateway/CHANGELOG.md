@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.14.0
+- Wywołanie i wykrywanie narzędzi respektuje `gateway.mcp_blocked` (serwer wyłączonego dodatku).
+
 ## 0.13.0 — 2026-12-27
 - Bariera A46 w bramce: odmowa przed wywołaniem i wstrzymanie wyniku, którego agent z narzędziami omijającymi bramkę nie może dostać.
 

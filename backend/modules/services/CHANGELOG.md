@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.18.0
+- `ServiceGateway.mcp_blocked`: powód blokady serwera MCP.
+
 ## 0.17.1 — 2026-12-27
 - Ucięta odpowiedź tekstowa ponad 100 tys. znaków ma dopisek z liczbą pokazanych i wszystkich znaków.
 

@@ -1071,8 +1071,8 @@ class RunManager:
             rows = {m.id: m for m in await s.scalars(select(mcp_gateway.McpServer))}
             for ref in mcp_refs:
                 server = rows.get(ref.server_id)
-                if server is None:
-                    continue
+                if server is None or self.services.mcp_blocked(server):
+                    continue  # także serwer wyłączonego dodatku
                 if await mcp_gateway.needs_relay(s, server):
                     # wpis powstaje po wydaniu przepustki, bo przekaźnik jest z nią związany
                     relayed.append((server_key(server.name), server.id, ref.tools))

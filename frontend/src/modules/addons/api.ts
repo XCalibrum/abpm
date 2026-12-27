@@ -20,6 +20,8 @@ export interface Addon {
   id: string;
   name: string;
   version: string;
+  /** wyłączony dodatek jest zainstalowany, ale nie działa i nie ma go w `installed` */
+  enabled?: boolean;
   description: Texts;
   menu?: AddonMenu | null;
   web: string;
@@ -36,11 +38,13 @@ export interface AvailableAddon {
 }
 
 export interface AddonList {
+  /** zainstalowane i włączone: tylko te widzi reszta aplikacji */
   installed: Addon[];
+  disabled: Addon[];
   available: AvailableAddon[];
 }
 
-const EMPTY: AddonList = { installed: [], available: [] };
+const EMPTY: AddonList = { installed: [], disabled: [], available: [] };
 let state = EMPTY;
 let requested = false;
 const listeners = new Set<() => void>();
@@ -48,7 +52,8 @@ const listeners = new Set<() => void>();
 export async function refreshAddons(): Promise<void> {
   requested = true;
   const data = await api<Partial<AddonList>>("/addons");
-  state = { installed: data.installed ?? [], available: data.available ?? [] };
+  const all = data.installed ?? [];
+  state = { installed: all.filter((a) => a.enabled !== false), disabled: all.filter((a) => a.enabled === false), available: data.available ?? [] };
   listeners.forEach((f) => f());
 }
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.32.1
+- Przebieg agenta pomija serwery MCP zablokowane przez `mcp_blocked`.
+
 ## 0.32.0 — 2026-12-27
 - Narzędzie `fork_self` (tylko Claude CLI, ustawienie `runtime.fork_enabled`, domyślnie wyłączone): równoległe kopie agenta z jego rozmową, falami w ramach puli, przerywane razem z rodzicem. `RunSpec.fork_from`, `agent_runs.forked_from` (migracja 0125), `RunContext.fork`.
 

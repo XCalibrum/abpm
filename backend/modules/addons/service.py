@@ -76,6 +76,14 @@ def _bad(message: str) -> DomainError:
     return DomainError("addons.invalid", message, status_code=422)
 
 
+def _disabled(name: str) -> DomainError:
+    return DomainError(
+        "addons.disabled",
+        f"Dodatek {name} jest wyłączony. Włączysz go w Ustawieniach, zakładka Dodatki.",
+        status_code=409,
+    )
+
+
 def read_manifest(folder: Path) -> dict[str, Any]:
     try:
         data = json.loads((folder / "addon.json").read_text(encoding="utf-8"))
@@ -183,6 +191,59 @@ class Addons:
             raise NotFound("dodatek", addon_id)
         return self.root / addon_id
 
+    # -------------------------------------------------------- wyłączanie
+    # Znacznik leży obok katalogu dodatku: przetrwa aktualizację i widzą go oba węzły.
+
+    def _off_marker(self, addon_id: str) -> Path:
+        return self.root / f".disabled-{self.folder(addon_id).name}"
+
+    def enabled(self, addon_id: str) -> bool:
+        return not self._off_marker(addon_id).exists()
+
+    def _name(self, addon_id: str) -> str:
+        try:
+            return str(read_manifest(self.folder(addon_id)).get("name") or addon_id)
+        except DomainError:
+            return addon_id
+
+    async def set_enabled(self, addon_id: str, enabled: bool) -> dict[str, Any]:
+        """Wyłączenie zatrzymuje dodatek bez usuwania czegokolwiek. Włączenie, po którym dodatek
+        się nie uruchamia, jest cofane."""
+        folder = self.folder(addon_id)
+        if not folder.is_dir():
+            raise NotFound("dodatek", addon_id)
+        async with self._lock:
+            manifest = read_manifest(folder)
+            marker = self._off_marker(addon_id)
+            if not enabled:
+                marker.touch()
+                self._loaded.pop(addon_id, None)
+                self._purge(str(manifest["module"]), folder)
+                return manifest
+            was_off = marker.exists()
+            marker.unlink(missing_ok=True)
+            try:
+                self.load(addon_id)
+            except DomainError:
+                if was_off:
+                    marker.touch()
+                raise
+        return manifest
+
+    def blocked_server(self, server: Any) -> str | None:
+        """Powód, dla którego serwera MCP nie wolno uruchomić: należy do wyłączonego dodatku, czyli
+        któryś argument wskazuje plik w jego katalogu kodu albo danych."""
+        if server.transport != "stdio" or not self.root.is_dir():
+            return None
+        off = [m.name.removeprefix(".disabled-") for m in self.root.glob(".disabled-*")]
+        for addon_id in off:
+            homes = [(base / addon_id).resolve() for base in (self.root, self.data_root)]
+            for arg in [server.command, *server.args]:
+                path = Path(str(arg or ""))
+                if path.is_absolute() and any(path.resolve().is_relative_to(h) for h in homes):
+                    return _disabled(self._name(addon_id)).message
+        return None
+
     def installed(self) -> list[dict[str, Any]]:
         out = []
         for folder in sorted(self.root.glob("*")) if self.root.is_dir() else []:
@@ -204,12 +265,18 @@ class Addons:
             while path in sys.path:
                 sys.path.remove(path)
 
-    def load(self, addon_id: str) -> Loaded:
+    def load(self, addon_id: str, *, even_disabled: bool = False) -> Loaded:
+        """``even_disabled``: tylko do sprzątania przy usuwaniu dodatku."""
         folder = self.folder(addon_id)
         marker = folder / "addon.json"
         if not marker.is_file():
             self._loaded.pop(addon_id, None)
             raise NotFound("dodatek", addon_id)
+        if not even_disabled and not self.enabled(addon_id):
+            # drugi węzeł dowiaduje się o wyłączeniu tutaj
+            if self._loaded.pop(addon_id, None):
+                self._purge(str(read_manifest(folder)["module"]), folder)
+            raise _disabled(self._name(addon_id))
         stamp = marker.stat().st_mtime_ns
         current = self._loaded.get(addon_id)
         if current and current.stamp == stamp:
@@ -274,7 +341,11 @@ class Addons:
         parts = kind.split(".")
         if len(parts) != 3 or f"{parts[0]}." != sharing.EXTERNAL_PREFIX:
             raise NotFound("rodzaj elementu", kind)
-        entry = getattr(self.load(parts[1]).router, "share_kinds", {}).get(parts[2])
+        try:
+            router = self.load(parts[1]).router
+        except DomainError:
+            raise NotFound("rodzaj elementu", kind) from None
+        entry = getattr(router, "share_kinds", {}).get(parts[2])
         if entry is None:
             raise NotFound("rodzaj elementu", kind)
 
@@ -323,7 +394,8 @@ class Addons:
             raise _bad("Paczka jest za duża.")
         async with self._lock:
             manifest = await asyncio.to_thread(self._install_sync, data, expected)
-            self.load(str(manifest["id"]))  # od razu widać, czy dodatek się uruchamia
+            if self.enabled(str(manifest["id"])):  # aktualizacja wyłączonego zostawia go wyłączonym
+                self.load(str(manifest["id"]))  # od razu widać, czy dodatek się uruchamia
         return manifest
 
     async def install_from_catalog(self, addon_id: str) -> dict[str, Any]:
@@ -341,3 +413,4 @@ class Addons:
             self._loaded.pop(addon_id, None)
             self._purge(str(manifest["module"]), folder)
             await asyncio.to_thread(shutil.rmtree, folder)
+            self._off_marker(addon_id).unlink(missing_ok=True)

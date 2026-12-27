@@ -16,6 +16,8 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - `start_process` i `call_mcp_tool` działają jako zalogowana osoba i przyjmują tylko dane od człowieka. Bariera na obce
   dane (A46) i dziennik skutków (A41) należą do przebiegów: proces je ma, samo wywołanie narzędzia z dodatku nie, zostaje
   w audycie.
+- Wyłączenie (`POST /api/addons/{id}/disable`) niczego nie usuwa: znacznik `addons/.disabled-<id>` zatrzymuje trasy,
+  interfejs, narzędzia agentów, słuchaczy wyzwalaczy i serwery MCP, których argumenty wskazują katalog dodatku.
 - Dane dodatku: `<data_dir>/addons-data/<id>` (przetrwają aktualizację i usunięcie).
 - Dodatek korzysta tylko z `Host` (`host.py`). Zmiana niezgodna = wyższe `API_VERSION`.
 - Instalacja to uruchomienie obcego kodu na serwerze, więc wymaga `server.execute` i jest audytowana.

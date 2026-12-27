@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Github, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Download, Github, Power, PowerOff, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, ConfirmDialog, ProgressIndicator } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
@@ -22,7 +22,9 @@ export function AddonsTab() {
   const locale = useLocale();
   const { can } = useCurrentUser();
   const admin = can("server.execute");
-  const { installed, available } = useAddons();
+  const { installed, disabled, available } = useAddons();
+  /** włączone i wyłączone, w stałej kolejności (przełączenie nie przestawia kart) */
+  const all = [...installed, ...disabled].sort((a, b) => a.id.localeCompare(b.id));
   /** trwająca operacja: który przycisk i co pokazuje loader */
   const [work, setWork] = useState<{ key: string; step: string } | null>(null);
   const busy = work?.key ?? "";
@@ -66,7 +68,7 @@ export function AddonsTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      {installed.map((a) => (
+      {all.map((a) => (
         <div key={a.id} className="space-y-2">
           <Card
             title={a.name}
@@ -74,7 +76,19 @@ export function AddonsTab() {
             collapseKey={`settings-addon-${a.id}`}
             actions={
               admin && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    busy={busy === `switch-${a.id}`}
+                    disabled={!!work}
+                    onClick={() => {
+                      const on = a.enabled === false;
+                      void run(`switch-${a.id}`, t(on ? "addons.enabling" : "addons.disabling", { name: a.name }), () => send(`/${a.id}/${on ? "enable" : "disable"}`, "POST"));
+                    }}
+                  >
+                    {a.enabled === false ? <Power size={14} aria-hidden /> : <PowerOff size={14} aria-hidden />}
+                    {t(a.enabled === false ? "addons.enable" : "addons.disable")}
+                  </Button>
                   <Button variant="ghost" busy={busy === a.id} disabled={!!work} onClick={() => void run(a.id, t("addons.updating", { name: a.name }), () => send(`/${a.id}/install`, "POST"))}>
                     <RefreshCw size={14} aria-hidden />
                     {t("addons.update")}
@@ -92,9 +106,9 @@ export function AddonsTab() {
           >
             <p className="text-sm">{text(a.description)}</p>
             <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
-            <AddonSlot addon={a} part="Settings" />
+            {a.enabled === false ? <p className="text-sm text-muted">{t("addons.disabled_text")}</p> : <AddonSlot addon={a} part="Settings" />}
           </Card>
-          <ProgressIndicator active={busy === a.id || busy === `file-${a.id}`} step={work?.step} />
+          <ProgressIndicator active={[a.id, `file-${a.id}`, `switch-${a.id}`].includes(busy)} step={work?.step} />
         </div>
       ))}
       {available.map((a, index) => (
@@ -122,7 +136,7 @@ export function AddonsTab() {
           <ProgressIndicator active={busy === a.id} step={work?.step} />
         </Card>
       ))}
-      {!available.length && !installed.length && upload && <div>{upload}</div>}
+      {!available.length && !all.length && upload && <div>{upload}</div>}
       <ProgressIndicator active={busy === "upload"} step={work?.step} />
       {admin && (
         <input
@@ -137,7 +151,7 @@ export function AddonsTab() {
             const picked = e.target.files?.[0];
             e.target.value = "";
             const id = target.current;
-            const name = installed.find((x) => x.id === id)?.name;
+            const name = all.find((x) => x.id === id)?.name;
             const step = name ? t("addons.updating", { name }) : t("addons.installing_file");
             if (picked) void run(id ? `file-${id}` : "upload", step, () => send(id ? `/upload?expected=${id}` : "/upload", "POST", picked));
           }}

@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.28.0
+- `addon_enabled`: usługa z wyłączonego dodatku nie nasłuchuje i pokazuje to w stanie.
+
 ## 0.27.0 — 2026-12-27
 - `GET /api/trigger-services`: strony, szukanie, foldery, litery i sortowanie jak na liście agentów, filtry `kind`, `event`, `has_event`, `ids`. Uprawnienia w SQL. Bez `limit` wszystkie.
 

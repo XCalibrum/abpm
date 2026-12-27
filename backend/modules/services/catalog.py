@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -870,6 +871,8 @@ class ServiceGateway:
         self.http = http
         self.credentials = credentials
         self.tokens = TokenCache()
+        #: powód, dla którego serwera MCP nie wolno uruchomić (np. wyłączony dodatek), wpinany w ``app/main.py``
+        self.mcp_blocked: Callable[[Any], str | None] = lambda _server: None
         #: połączenia z brokerami dla operacji publikacji (Kafka, RabbitMQ)
         self.brokers = brokers.BrokerPublisher(policy=http.policy)
         #: dziennik skutków (A41), wpinany w ``app/wiring.py``

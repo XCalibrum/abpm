@@ -4164,17 +4164,10 @@ def _edge_between(
     return {"id": edge.id, "kind": edge.kind, "source": edge.source, "target": edge.target}
 
 
-async def _events(
-    s: AsyncSession, spec: ProcessSpec, run: ProcessRun, branch: str | None
+def _events(
+    spec: ProcessSpec, run: ProcessRun, records: list[StepRun], branch: str | None
 ) -> list[dict[str, Any]]:
-    """Zdarzenia jednego przebiegu (bez kroków unieważnionych przy wznowieniu)."""
-    records = list(
-        await s.scalars(
-            select(StepRun)
-            .where(StepRun.run_id == run.id, StepRun.voided.is_(False))
-            .order_by(StepRun.seq)
-        )
-    )
+    """Zdarzenia jednego przebiegu (``records``: jego kroki po kolei, bez unieważnionych przy wznowieniu)."""
     seen: dict[str, int] = {}
     events: list[dict[str, Any]] = []
     for i, rec in enumerate(records):
@@ -4213,9 +4206,19 @@ async def _events(
 async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
     """Uporządkowane zdarzenia przebiegu do odtworzenia: krok, runda, czasy, wynik (bez sekretów) i przejście."""
     spec = ProcessSpec.model_validate(run.spec)
+    rows = [run, *await branch_tree(s, run.id)]
+    # kroki wszystkich gałęzi jednym zapytaniem: pętla z bramką potrafi mieć setki gałęzi
+    records: dict[str, list[StepRun]] = {row.id: [] for row in rows}
+    for rec in await s.scalars(
+        select(StepRun)
+        .where(StepRun.run_id.in_(list(records)), StepRun.voided.is_(False))
+        .order_by(StepRun.seq)
+    ):
+        records[rec.run_id].append(rec)
     events: list[dict[str, Any]] = []
-    for row in [run, *await branch_tree(s, run.id)]:
-        events += await _events(s, spec, row, row.branch_name if row.id != run.id else None)
+    for row in rows:
+        branch = row.branch_name if row.id != run.id else None
+        events += _events(spec, row, records[row.id], branch)
     events.sort(key=lambda e: e["started_at"])
     return {
         "run_id": run.id,

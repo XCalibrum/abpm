@@ -1,6 +1,7 @@
 # CHANGELOG — A15 engine
 
 ## 0.59.0 — 2026-12-27
+- Oś czasu czyta kroki wszystkich gałęzi jednym zapytaniem.
 - Duże dane nie giną po cichu. Twarde limity z czytelnym błędem (`structured.py`): jedna wartość (wynik usługi i skryptu, pole formularza, odpowiedź narzędzia) 1 mln znaków, cały stan przebiegu 10 mln, dane wejściowe budowane przez silnik 1 mln. Koniec ucinania wyników do 30 tys., pól i komórek do 2 tys., pola obiektu do 20 tys., danych wejściowych do 50 tys. i danych zdarzenia podprocesu do 30 tys.
 - Pełna odpowiedź usługi wywołanej przez agenta zostaje dla mapowania `tool:`, także gdy agent dostał jej kawałek (port `mcp_gateway.RESULT_KEEPERS`, tabela `process_excerpt_texts`). Starsze powtórzenia tej samej operacji tracą miejsce jako pierwsze, ostatnie wywołanie każdej operacji zostaje zawsze.
 - AI wypełniająca pola widzi do 200 tys. znaków wyników (było 12 tys.). Ponad to: pole z kroku dostaje jego wynik w całości, inaczej publikacja kończy się błędem, a w formularzu człowieka pole zostaje puste. Parametry podprocesu budowane przez AI: ponad limit czytelny błąd.

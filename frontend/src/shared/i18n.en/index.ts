@@ -324,6 +324,8 @@ export const EN: Record<string, string> = {
   "run.player.timeline": "Run timeline",
   "run.player.since_start": "+{time} since start",
   "run.player.live": "live",
+  "run.player.play": "Play the run",
+  "run.player.pause": "Pause",
   "run.player.go_live": "Back to live",
   "run.player.together": "At the same time",
   "run.player.branch": "Branch",

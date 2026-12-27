@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronsRightLeft, UserRound } from "lucide-react";
+import { ChevronsRightLeft, Hourglass, Undo2, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -20,16 +20,13 @@ export interface Bar {
   human: boolean;
 }
 
-const TONE: Record<string, string> = {
-  done: "border-success/70 bg-success/15",
-  rejected: "border-warning bg-warning/20",
-  failed: "border-danger bg-danger/20",
-  waiting: "border-accent bg-accent/15",
-  running: "border-accent bg-accent/15",
-};
-const FILL: Record<string, string> = { done: "fill-success", rejected: "fill-warning", failed: "fill-danger", waiting: "fill-accent", running: "fill-accent" };
-const STRIPES = "repeating-linear-gradient(135deg, transparent 0 5px, rgb(var(--muted) / 0.22) 5px 7px)";
-const ROW = 28;
+/** Żywe kolory torów w barwach przewodów gałęzi na schemacie (`BRANCH_COLORS`), z białym podpisem w kontraście AA. */
+const MAIN_COLOR = "#2563eb";
+const BRANCH_FILLS = ["#0784a8", "#9333ea", "#12853d", "#d6246e", "#4f46e5", "#4d7c0f"];
+/** Stany, które są ważniejsze niż barwa toru. */
+const STATUS_FILLS: Record<string, string> = { rejected: "#c2410c", failed: "#dc2626", waiting: "#fbbf24" };
+const STATUS_ICONS: Record<string, typeof UserRound> = { rejected: Undo2, failed: X, waiting: Hourglass };
+const ROW = 44;
 
 /** Przeciąganie po pasie: myszą od razu, palcem dopiero po ruchu w bok (ruch w pionie przewija stronę). */
 function useScrub(onPick: (x: number, target: Element) => void) {
@@ -97,8 +94,12 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * przeciągnięcie i strzałki ustawiają chwilę. Przy długich przebiegach tory pokazują okno wokół chwili, a nad nimi
  * jest miniatura całości.
  */
-export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep, valueText }: {
+export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep, onToggle, valueText, branches }: {
   bars: Bar[];
+  /** kolejność gałęzi na schemacie (nazwa → numer wyjścia bramki), stąd barwa toru */
+  branches: Record<string, number>;
+  /** spacja: odtwórz albo zatrzymaj */
+  onToggle: () => void;
   start: number;
   end: number;
   /** wybrana chwila */
@@ -164,7 +165,15 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
     else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
   }, [selectedKey]);
 
+  const named = lanes.filter((l) => l.name);
+  const laneColor = (name: string) => (name ? BRANCH_FILLS[(branches[name] ?? named.findIndex((l) => l.name === name)) % BRANCH_FILLS.length]! : MAIN_COLOR);
+  const fillOf = (b: Bar) => STATUS_FILLS[b.status] ?? laneColor(b.branch);
+
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === " ") {
+      e.preventDefault();
+      return onToggle();
+    }
     const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, End: Infinity, Home: -Infinity }[e.key];
     if (delta === undefined) return;
     e.preventDefault();
@@ -179,7 +188,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
   // godziny na końcach osi, z datą dopiero wtedy, gdy przebieg trwa dłużej niż dobę
   const long = end - start >= 86_400_000;
   const clock = (ms: number) => new Date(ms).toLocaleString(undefined, { ...(long ? { day: "2-digit", month: "2-digit" } : { second: "2-digit" }), hour: "2-digit", minute: "2-digit" });
-  const overviewRow = Math.max(1.5, Math.min(8, 40 / lanes.length));
+  const overviewRow = Math.max(1.5, Math.min(10, 48 / lanes.length));
   const headX = clamp(pct(unit), 0, 100);
 
   return (
@@ -203,7 +212,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                 const x = axis.toUnit(b.start);
                 // błędy i odrzucenia mają być widać także w gęstej miniaturze
                 const least = axis.total / (b.status === "failed" || b.status === "rejected" ? 250 : 700);
-                return <rect key={b.key} x={x} y={row * overviewRow + overviewRow * 0.15} width={Math.max(axis.toUnit(b.end) - x, least)} height={overviewRow * 0.7} className={cn(FILL[b.status] ?? "fill-muted", b.kind === "fork" && "opacity-30")} />;
+                return <rect key={b.key} x={x} y={row * overviewRow + overviewRow * 0.15} width={Math.max(axis.toUnit(b.end) - x, least)} height={overviewRow * 0.7} fill={fillOf(b)} className={cn(b.kind === "fork" && "opacity-30")} />;
               }),
             )}
             <rect x={from} y={0} width={span} height={lanes.length * overviewRow} className="fill-accent/10 stroke-accent" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
@@ -222,14 +231,14 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                 {formatDuration(b.ms)}
               </span>
             ))}
-            <span aria-hidden style={{ left: `${headX}%` }} className={cn("absolute bottom-0 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-surface bg-accent", main.dragging && "scale-125")} />
+            <span aria-hidden style={{ left: `${headX}%` }} className={cn("absolute bottom-0 h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 border-surface bg-text shadow", main.dragging && "scale-125")} />
           </div>
         </div>
-        <div ref={scroller} className="max-h-72 overflow-y-auto overflow-x-hidden">
+        <div ref={scroller} className="max-h-[27rem] overflow-y-auto overflow-x-hidden">
           <div className="relative">
             <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 right-0 overflow-hidden sm:left-32">
               {breaks.map((b) => (
-                <span key={b.from} data-testid="run-break" style={{ left: `${pct(b.from)}%`, width: `${pct(b.to) - pct(b.from)}%`, backgroundImage: STRIPES }} className="absolute inset-y-0 opacity-60" />
+                <span key={b.from} data-testid="run-break" style={{ left: `${pct((b.from + b.to) / 2)}%` }} className="absolute inset-y-0 border-l border-dashed border-muted/40" />
               ))}
             </div>
             <div role="group" aria-label={t("run.player.lanes")} className="relative">
@@ -237,8 +246,9 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                 const name = lane.name || t("run.player.main_lane");
                 return (
                   <div key={lane.name} data-lane={lane.name} className="flex flex-col border-t border-border/60 sm:flex-row">
-                    <div title={name} className="truncate pt-0.5 text-[11px] text-muted sm:w-32 sm:shrink-0 sm:self-center sm:pr-2 sm:pt-0 sm:text-xs">
-                      {name}
+                    <div title={name} className="flex min-w-0 items-center gap-1.5 pt-1 text-xs font-medium sm:w-32 sm:shrink-0 sm:self-center sm:pr-2 sm:pt-0 sm:text-sm">
+                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: laneColor(lane.name) }} />
+                      <span className="truncate">{name}</span>
                     </div>
                     <div className="relative min-w-0 overflow-hidden sm:flex-1" style={{ height: lane.rows * ROW }}>
                       {lane.items
@@ -252,29 +262,35 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
                           const px = (Math.min(wide - cutLeft, 100) / 100) * width;
                           const took = formatDuration(b.end - b.start);
                           const open = b.status === "running" || b.status === "waiting";
+                          const fork = b.kind === "fork";
+                          const Icon = STATUS_ICONS[b.status] ?? (b.human ? UserRound : null);
                           return (
                             <div
                               key={b.key}
                               data-bar={index}
                               data-selected={index === selected ? "" : undefined}
                               title={`${b.title} · ${took}`}
-                              style={{ left: `${left}%`, width: `${wide}%`, minWidth: 4, top: row * ROW + 3, height: ROW - 6, backgroundImage: b.human ? STRIPES : undefined }}
+                              style={{ left: `${left}%`, width: `${wide}%`, minWidth: 6, top: row * ROW + 4, height: ROW - 8, backgroundColor: fork ? undefined : fillOf(b) }}
                               className={cn(
-                                "absolute overflow-hidden rounded border text-[11px] leading-5 transition-opacity motion-reduce:transition-none",
-                                b.kind === "fork" ? "border-dashed border-muted/60 bg-transparent text-muted" : (TONE[b.status] ?? "border-border bg-raised"),
-                                b.start > time && "opacity-35",
-                                open && "border-dashed motion-safe:animate-pulse",
-                                index === selected && "z-10 ring-2 ring-accent",
+                                "absolute overflow-hidden rounded-md transition-opacity motion-reduce:transition-none",
+                                fork ? "border-2 border-muted/30 text-muted" : b.status === "waiting" ? "text-[#3b2300]" : "text-white",
+                                // cienka przerwa między sąsiednimi krokami
+                                !fork && "border-r-2 border-surface",
+                                b.start > time && "opacity-40",
+                                index === selected && "z-10 outline outline-[3px] outline-offset-1 outline-text",
                               )}
                             >
                               {px >= 36 && (
-                                <span className="flex items-center gap-1 whitespace-nowrap px-1" style={{ marginLeft: `${(cutLeft / wide) * 100}%`, width: px }}>
-                                  {b.human && px >= 56 && <UserRound size={11} aria-hidden className="shrink-0" />}
-                                  <span className="min-w-0 truncate">{b.title}</span>
-                                  {b.round > 1 && <span className="shrink-0 text-warning">×{b.round}</span>}
-                                  {px >= 110 && <span className="ml-auto shrink-0 tabular-nums text-muted">{took}</span>}
+                                <span className="flex h-full items-center gap-1.5 whitespace-nowrap px-2" style={{ marginLeft: `${(cutLeft / wide) * 100}%`, width: px }}>
+                                  {Icon && px >= 56 && <Icon size={14} aria-hidden className="shrink-0" />}
+                                  <span className="flex min-w-0 flex-col leading-tight">
+                                    <span className="truncate text-[13px] font-semibold">{b.title}</span>
+                                    {px >= 64 && <span className="truncate text-[11px] tabular-nums opacity-90">{took}</span>}
+                                  </span>
+                                  {b.round > 1 && <span className="ml-auto shrink-0 text-xs font-semibold">×{b.round}</span>}
                                 </span>
                               )}
+                              {open && !fork && <span aria-hidden className={cn("absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-current motion-safe:animate-ping", px < 36 && "hidden")} />}
                             </div>
                           );
                         })}
@@ -284,7 +300,7 @@ export function RunTimeline({ bars, start, end, time, selected, onMoment, onStep
               })}
             </div>
             <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 right-0 z-20 overflow-hidden sm:left-32">
-              <span data-testid="run-playhead" style={{ left: `min(${headX}%, calc(100% - 2px))` }} className="absolute inset-y-0 w-0.5 bg-accent" />
+              <span data-testid="run-playhead" style={{ left: `min(${headX}%, calc(100% - 3px))` }} className="absolute inset-y-0 w-[3px] rounded-full bg-text ring-1 ring-surface" />
             </div>
           </div>
         </div>

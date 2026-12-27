@@ -41,7 +41,6 @@ describe("Przebieg w czasie", () => {
     expect(summary).toHaveTextContent("Najdłuższy krok: Recenzja (5,0 s)");
     expect(summary).toHaveTextContent("Powroty do poprawki: 1");
     expect(summary).toHaveTextContent("Odrzucenia: 1");
-    expect(screen.queryByRole("button", { name: /Odtwórz|Krok dalej/ })).not.toBeInTheDocument();
     axis.focus();
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(axis).toHaveAttribute("aria-valuetext", "Krok 2 z 4: Recenzja");
@@ -118,6 +117,25 @@ describe("Przebieg w czasie", () => {
     expect(calls.map((c) => c.path)).toContain("/process-runs/r1/timeline?since=2.bb");
     // unieważniony krok (nieustalony i nieprzysłany) znika, ustalony zostaje
     expect(axis).toHaveAttribute("aria-valuemax", "2");
+  });
+
+  it("odtwarza przebieg od początku, daje się zatrzymać i kończy na ostatnim kroku", async () => {
+    mockApi({ "GET /process-runs/r1/timeline": () => ({ json: TIMELINE }) });
+    render(<RunPlayer runId="r1" />);
+    const axis = await slider();
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: "Odtwórz przebieg" }));
+    expect(axis).toHaveAttribute("aria-valuenow", "1");
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(axis).not.toHaveAttribute("aria-valuenow", "1");
+    fireEvent.click(screen.getByRole("button", { name: "Zatrzymaj odtwarzanie" }));
+    const stopped = axis.getAttribute("aria-valuetext")!;
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(axis).toHaveAttribute("aria-valuetext", stopped);
+    fireEvent.keyDown(axis, { key: " " });
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(axis).toHaveAttribute("aria-valuenow", "4");
+    expect(screen.getByRole("button", { name: "Odtwórz przebieg" })).toBeInTheDocument();
   });
 
   it("600 kroków: miniatura całości i tylko część pasków w oknie", async () => {

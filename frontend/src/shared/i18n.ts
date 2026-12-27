@@ -358,6 +358,8 @@ const PL: Record<string, string> = {
   "run.player.timeline": "Oś czasu przebiegu",
   "run.player.since_start": "+{time} od startu",
   "run.player.live": "na żywo",
+  "run.player.play": "Odtwórz przebieg",
+  "run.player.pause": "Zatrzymaj odtwarzanie",
   "run.player.go_live": "Wróć na żywo",
   "run.player.together": "Jednocześnie",
   "run.player.branch": "Gałąź",

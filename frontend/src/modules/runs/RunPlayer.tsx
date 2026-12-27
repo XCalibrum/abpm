@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
@@ -12,6 +13,7 @@ import { formatDuration } from "./duration";
 import { formatTime } from "./runsFormat";
 import { OPEN, POLL_MS, type RunStatus } from "./runsApi";
 import { RunTimeline, type Bar } from "./RunTimeline";
+import { buildAxis } from "./timelineAxis";
 import { mergeTimeline } from "./timelineMerge";
 
 export { formatDuration };
@@ -83,6 +85,9 @@ export function lineState(e: Pick<TimelineEvent, "status" | "corrected">, ongoin
 
 const DOT: Record<string, string> = { done: "bg-success", rejected: "bg-warning", failed: "bg-danger", waiting: "bg-accent", running: "bg-accent" };
 const PAGE = 50;
+/** Odtwarzanie: całość trwa zależnie od liczby kroków, a klatka co tyle milisekund. */
+const TICK_MS = 50;
+const playMs = (steps: number) => Math.max(6000, Math.min(40_000, steps * 1200));
 
 /** Droga przebiegu jako lista (stronami), do czytania bez osi. */
 function PathList({ events, selected, onPick }: { events: TimelineEvent[]; selected: number; onPick: (i: number) => void }) {
@@ -146,7 +151,11 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const open = isOpen(data?.status);
   const poll = open || isOpen(status);
 
-  useEffect(() => setMoment(null), [runId]);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    setMoment(null);
+    setPlaying(false);
+  }, [runId]);
   /** ostatnio złożona oś: do niej doklejają się zmiany */
   const held = useRef<Timeline | null>(null);
   useEffect(() => {
@@ -243,26 +252,57 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   ]);
   const marks = useMemo(() => Object.fromEntries(JSON.parse(marksKey) as [string, LineState][]), [marksKey]);
 
-  const goTo = useCallback((i: number) => setMoment({ key: bars[i]!.key, time: bars[i]!.start }), [bars]);
+  const goTo = useCallback((i: number) => {
+    setPlaying(false);
+    setMoment({ key: bars[i]!.key, time: bars[i]!.start });
+  }, [bars]);
   const onStep = (delta: number) => {
+    setPlaying(false);
     if (delta > 0 && (index === last || delta === Infinity)) return setMoment(null);
     goTo(Math.max(0, Math.min(last, index + delta)));
   };
+  /** krok pokazywany dla chwili: ostatni zaczęty z trwających, a w przerwie ostatni zaczęty */
+  const barAt = (at: number) => {
+    let going = -1;
+    let begun = 0;
+    bars.forEach((b, k) => {
+      if (b.start > at) return;
+      begun = k;
+      if (b.end > at && b.kind !== "fork") going = k;
+    });
+    return going >= 0 ? going : begun;
+  };
   const onMoment = (at: number, bar: number | null) => {
+    setPlaying(false);
     if (bar === null && at >= end) return setMoment(null);
-    let i = bar;
-    if (i === null) {
-      // ostatni zaczęty z trwających w tej chwili, a w przerwie ostatni zaczęty
-      let going = -1;
-      let begun = 0;
-      bars.forEach((b, k) => {
-        if (b.start > at) return;
-        begun = k;
-        if (b.end > at && b.kind !== "fork") going = k;
-      });
-      i = going >= 0 ? going : begun;
+    setMoment({ key: bars[bar ?? barAt(at)]!.key, time: at });
+  };
+
+  // odtwarzanie przesuwa chwilę po osi, więc skrócone czekanie mija szybko
+  const playhead = useRef(0);
+  const frame = useRef<() => void>(() => undefined);
+  frame.current = () => {
+    const axis = buildAxis(bars, start, end);
+    playhead.current += (axis.total * TICK_MS) / playMs(bars.length);
+    if (playhead.current >= axis.total) {
+      setPlaying(false);
+      return setMoment(null);
     }
-    setMoment({ key: bars[i]!.key, time: at });
+    const at = axis.toTime(playhead.current);
+    setMoment({ key: bars[barAt(at)]!.key, time: at });
+  };
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => frame.current(), TICK_MS);
+    return () => clearInterval(timer);
+  }, [playing]);
+  const toggle = () => {
+    if (playing) return setPlaying(false);
+    // z końca odtwarza od początku, z wybranej chwili dalej
+    const from = picked >= 0 && time < end ? time : start;
+    playhead.current = buildAxis(bars, start, end).toUnit(from);
+    setMoment({ key: bars[barAt(from)]!.key, time: from });
+    setPlaying(true);
   };
 
   if (error && !data) return <Alert>{error}</Alert>;
@@ -272,11 +312,15 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const position = t("run.player.position", { n: index + 1, total: events.length });
   const together = running.filter((i) => events[i]!.kind !== "fork");
   const took = current.duration_ms ?? bars[index]!.end - bars[index]!.start;
+  const branches = Object.fromEntries((data.spec?.steps ?? []).flatMap((s) => (s.kind === "fork" ? (s.branch_names ?? []).map((name, i) => [name, i] as const) : [])));
 
   return (
     <Card title={t("run.player.title")} collapseKey="run.player">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <button type="button" aria-label={t(playing ? "run.player.pause" : "run.player.play")} title={t(playing ? "run.player.pause" : "run.player.play")} onClick={toggle} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-surface shadow hover:opacity-90">
+            {playing ? <Pause size={18} aria-hidden fill="currentColor" /> : <Play size={18} aria-hidden fill="currentColor" className="ml-0.5" />}
+          </button>
           <span className="text-sm font-medium tabular-nums">{formatTime(new Date(time).toISOString())}</span>
           <span className="tabular-nums text-muted">{t("run.player.since_start", { time: formatDuration(Math.max(0, time - start)) })}</span>
           <span className="text-muted">{position}</span>
@@ -288,7 +332,7 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
                   {t("run.player.live")}
                 </span>
               ) : (
-                <button type="button" className="link" onClick={() => setMoment(null)}>
+                <button type="button" className="link" onClick={() => { setPlaying(false); setMoment(null); }}>
                   {t("run.player.go_live")}
                 </button>
               )}
@@ -296,13 +340,13 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
           )}
         </div>
 
-        <RunTimeline bars={bars} start={start} end={end} time={time} selected={index} onMoment={onMoment} onStep={onStep} valueText={`${position}: ${current.title}`} />
+        <RunTimeline bars={bars} start={start} end={end} time={time} selected={index} branches={branches} onToggle={toggle} onMoment={onMoment} onStep={onStep} valueText={`${position}: ${current.title}`} />
 
         {together.length > 1 && (
           <div role="group" aria-label={t("run.player.together")} className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-muted">{t("run.player.together")}:</span>
             {together.slice(0, 12).map((i) => (
-              <button key={bars[i]!.key} type="button" aria-pressed={i === index} onClick={() => setMoment({ key: bars[i]!.key, time })} className={cn("max-w-full truncate rounded-full border px-2 py-0.5", i === index ? "border-accent bg-accent/15" : "border-border hover:border-accent/60")}>
+              <button key={bars[i]!.key} type="button" aria-pressed={i === index} onClick={() => { setPlaying(false); setMoment({ key: bars[i]!.key, time }); }} className={cn("max-w-full truncate rounded-full border px-2 py-0.5", i === index ? "border-accent bg-accent/15" : "border-border hover:border-accent/60")}>
                 {events[i]!.branch ? `${events[i]!.branch}: ${events[i]!.title}` : events[i]!.title}
               </button>
             ))}

@@ -21,7 +21,7 @@ i odpowiedzieć człowiekowi (pytanie agenta, akceptacja, zadanie manualne).
    Nad kolejką `TaskGroupsCard` pokazuje grupy zadań z jedną decyzją, a `TaskGroupPage` ich podgląd. Zaznaczenie obejmuje tylko sprawy pokazane na stronach, lista nie odświeża się sama.
 4. `RunStartPage`: wybór gotowego procesu + dane wejściowe; z czatu (`?conversation=`) wpisuje transkrypt rozmowy.
 5. `TaskForm`: błędy serwera (`params.field`) pokazuje przy polach formularza.
-   `RunPlayer` to przebieg w czasie: `RunTimeline` (tory gałęzi, miniatura, wybór chwili) i `timelineAxis` (skracanie czekania, tory, okno) bez przycisków odtwarzania. Chwila `null` = koniec, a dla trwającego przebiegu „na żywo” (odpytywanie co 2,5 s).
+   `RunPlayer` to przebieg w czasie: `RunTimeline` (tory gałęzi, miniatura, wybór chwili) i `timelineAxis` (skracanie czekania, tory, okno) i przyciskiem odtwarzania (chwila jedzie po osi, więc skrócone czekanie mija szybko). Chwila `null` = koniec, a dla trwającego przebiegu „na żywo” (odpytywanie co 2,5 s).
 
 5. Lista przebiegów i Dziennik na żywo odświeżają się zdarzeniami strumienia `shared/live` (start i koniec pracy agenta), a odpytywanie
    (4 s i 3 s) wraca, gdy strumień jest offline. Przy działającym strumieniu odpytywanie jest tylko siatką bezpieczeństwa (15 s).

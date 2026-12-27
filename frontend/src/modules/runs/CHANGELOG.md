@@ -1,5 +1,9 @@
 # CHANGELOG — F07 runs
 
+## 0.39.0 — 2026-12-27
+- Oś czasu przebiegu: wyższe tory w żywych barwach gałęzi (te same co przewody na schemacie), bez kreskowania. Odrzucone, błąd i czekanie mają własny kolor i ikonę.
+- Wrócił przycisk odtwarzania (także spacja na osi): przesuwa chwilę od początku albo od wybranego miejsca, a schemat idzie za nią.
+
 ## 0.38.2 — 2026-12-27
 - „Prowadź mnie przez ten proces” tylko przy zadaniu manualnym w pętli.
 

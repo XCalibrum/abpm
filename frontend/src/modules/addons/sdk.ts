@@ -13,6 +13,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
 import { refreshAddons } from "./api";
+import { RunActivity } from "./RunActivity";
 
 /** Co dodatek chce wysłać przy zapisie usługi wyzwalającej: platforma dokłada nazwę i nazwę zdarzenia. */
 export interface TriggerDraft {
@@ -39,7 +40,10 @@ export interface AddonModule {
   TriggerForm?: React.ComponentType<TriggerFormProps>;
 }
 
-const sdk = { React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
+/** Gotowe widoki platformy dla dodatków. */
+const panels = { RunActivity };
+
+const sdk = { panels, React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
 
 const loaded = new Map<string, Promise<AddonModule>>();
 

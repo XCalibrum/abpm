@@ -9,6 +9,8 @@ tego samego właściciela, żeby udostępniony agent działał u odbiorcy.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -58,9 +60,47 @@ KINDS = tuple(_MODELS)
 #: rodzaje, których eksport zna odwołania (``refs``)
 _WITH_REFS = set(transfer.KINDS)
 MAX_USERS = 200
+#: rodzaje spoza platformy (dodatki): ``x.<dodatek>.<nazwa>``, dane trzyma właściciel rodzaju
+EXTERNAL_PREFIX = "x."
 
 
-async def _row(s: AsyncSession, actor: Principal, kind: str, item_id: str, *, edit: bool) -> Any:
+@dataclass
+class ExternalItem:
+    id: str
+    owner_id: str
+    name: str
+    visibility: str
+
+
+@dataclass(frozen=True)
+class External:
+    """Rodzaj zasobu, którego wiersze nie leżą w bazie platformy. Dostępy (osoby i grupy) trzyma platforma."""
+
+    label: str
+    #: ``None``, gdy elementu nie ma
+    get: Callable[[str], Awaitable[ExternalItem | None]]
+    set_visibility: Callable[[str, str], Awaitable[None]]
+
+
+Lookup = Callable[[str], External]
+
+
+async def _row(
+    s: AsyncSession,
+    actor: Principal,
+    kind: str,
+    item_id: str,
+    *,
+    edit: bool,
+    external: Lookup | None = None,
+) -> Any:
+    if external is not None and kind.startswith(EXTERNAL_PREFIX):
+        source = external(kind)
+        item = await source.get(item_id)
+        if item is None:
+            raise NotFound(source.label, item_id)
+        (access.ensure_edit if edit else access.ensure_view)(actor, item, source.label)
+        return item
     if kind not in _MODELS:
         raise NotFound("rodzaj elementu", kind)
     row = await s.get(_MODELS[kind][0], item_id)
@@ -81,7 +121,7 @@ async def ensure_edit(s: AsyncSession, actor: Principal, kind: str, item_id: str
 
 
 def _name(kind: str, row: Any) -> str:
-    return str(getattr(row, _MODELS[kind][1]))
+    return str(getattr(row, _MODELS[kind][1] if kind in _MODELS else "name"))
 
 
 async def _direct(s: AsyncSession, kind: str, item_id: str) -> list[tuple[str, Any]]:
@@ -184,8 +224,10 @@ async def _shared_groups(s: AsyncSession, item_id: str) -> list[dict[str, Any]]:
     ]
 
 
-async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) -> dict[str, Any]:
-    row = await _row(s, actor, kind, item_id, edit=True)
+async def details(
+    s: AsyncSession, actor: Principal, kind: str, item_id: str, *, external: Lookup | None = None
+) -> dict[str, Any]:
+    row = await _row(s, actor, kind, item_id, edit=True, external=external)
     owner = await s.get(User, row.owner_id)
     return {
         "kind": kind,
@@ -200,9 +242,15 @@ async def details(s: AsyncSession, actor: Principal, kind: str, item_id: str) ->
 
 
 async def set_visibility(
-    s: AsyncSession, actor: Principal, kind: str, item_id: str, visibility: str
+    s: AsyncSession,
+    actor: Principal,
+    kind: str,
+    item_id: str,
+    visibility: str,
+    *,
+    external: Lookup | None = None,
 ) -> dict[str, Any]:
-    row = await _row(s, actor, kind, item_id, edit=True)
+    row = await _row(s, actor, kind, item_id, edit=True, external=external)
     if visibility not in ("private", "public"):
         raise ValidationFailed(
             "Wybierz prywatny albo publiczny.",
@@ -223,9 +271,12 @@ async def set_visibility(
                     )
                 ],
             )
-    row.visibility = visibility
-    await s.flush()
-    return await details(s, actor, kind, item_id)
+    if external is not None and kind.startswith(EXTERNAL_PREFIX):
+        await external(kind).set_visibility(item_id, visibility)
+    else:
+        row.visibility = visibility
+        await s.flush()
+    return await details(s, actor, kind, item_id, external=external)
 
 
 async def _grant(
@@ -242,11 +293,17 @@ async def _grant(
 
 
 async def set_users(
-    s: AsyncSession, actor: Principal, kind: str, item_id: str, user_ids: list[str]
+    s: AsyncSession,
+    actor: Principal,
+    kind: str,
+    item_id: str,
+    user_ids: list[str],
+    *,
+    external: Lookup | None = None,
 ) -> dict[str, Any]:
     """Ustawia, kto poza właścicielem ma dostęp do prywatnego zasobu. Nowym osobom nadaje też dostęp do prywatnych
     zależności tego samego właściciela (zależności publiczne są dostępne i tak)."""
-    row = await _row(s, actor, kind, item_id, edit=True)
+    row = await _row(s, actor, kind, item_id, edit=True, external=external)
     wanted = list(dict.fromkeys(u for u in user_ids if u and u != row.owner_id))
     if len(wanted) > MAX_USERS:
         raise ValidationFailed(
@@ -281,7 +338,7 @@ async def set_users(
                 s, actor, dep["kind"], dep["id"], [u for u in wanted if u != drow.owner_id]
             )
     await s.flush()
-    return await details(s, actor, kind, item_id)
+    return await details(s, actor, kind, item_id, external=external)
 
 
 async def _grant_groups(
@@ -302,11 +359,17 @@ async def _grant_groups(
 
 
 async def set_groups(
-    s: AsyncSession, actor: Principal, kind: str, item_id: str, group_ids: list[str]
+    s: AsyncSession,
+    actor: Principal,
+    kind: str,
+    item_id: str,
+    group_ids: list[str],
+    *,
+    external: Lookup | None = None,
 ) -> dict[str, Any]:
     """Ustawia, które grupy mają dostęp do prywatnego zasobu (wszyscy ich obecni członkowie). Nowym grupom nadaje
     też dostęp do prywatnych zależności tego samego właściciela."""
-    row = await _row(s, actor, kind, item_id, edit=True)
+    row = await _row(s, actor, kind, item_id, edit=True, external=external)
     wanted = list(dict.fromkeys(g for g in group_ids if g))
     if len(wanted) > MAX_USERS:
         raise ValidationFailed(
@@ -333,7 +396,7 @@ async def set_groups(
         if drow is not None and drow.owner_id == row.owner_id:
             await _grant_groups(s, actor, dep["kind"], dep["id"], wanted)
     await s.flush()
-    return await details(s, actor, kind, item_id)
+    return await details(s, actor, kind, item_id, external=external)
 
 
 async def find_users(
@@ -461,8 +524,11 @@ async def access_of(
 
 
 __all__ = [
+    "EXTERNAL_PREFIX",
     "KINDS",
     "MAX_USERS",
+    "External",
+    "ExternalItem",
     "access_of",
     "details",
     "find_users",

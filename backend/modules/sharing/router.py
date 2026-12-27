@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,11 @@ class GroupsIn(BaseModel):
 
 class UsersIn(BaseModel):
     user_ids: list[str] = Field(default_factory=list, max_length=service.MAX_USERS)
+
+
+def _external(request: Request) -> service.Lookup | None:
+    """Rodzaje z dodatków rozpoznaje ``app.state.external_kinds`` (podpina ``app.main``)."""
+    return getattr(request.app.state, "external_kinds", None)
 
 
 @router.get("/users")
@@ -94,8 +99,9 @@ async def get(
     item_id: str,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
+    external: service.Lookup | None = Depends(_external),
 ) -> dict[str, Any]:
-    return await service.details(s, p, kind, item_id)
+    return await service.details(s, p, kind, item_id, external=external)
 
 
 @router.put("/{kind}/{item_id}/visibility")
@@ -105,8 +111,9 @@ async def visibility(
     body: VisibilityIn,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
+    external: service.Lookup | None = Depends(_external),
 ) -> dict[str, Any]:
-    out = await service.set_visibility(s, p, kind, item_id, body.visibility)
+    out = await service.set_visibility(s, p, kind, item_id, body.visibility, external=external)
     await s.commit()
     return out
 
@@ -118,8 +125,9 @@ async def set_users(
     body: UsersIn,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
+    external: service.Lookup | None = Depends(_external),
 ) -> dict[str, Any]:
-    out = await service.set_users(s, p, kind, item_id, body.user_ids)
+    out = await service.set_users(s, p, kind, item_id, body.user_ids, external=external)
     await s.commit()
     return out
 
@@ -131,7 +139,8 @@ async def set_groups(
     body: GroupsIn,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
+    external: service.Lookup | None = Depends(_external),
 ) -> dict[str, Any]:
-    out = await service.set_groups(s, p, kind, item_id, body.group_ids)
+    out = await service.set_groups(s, p, kind, item_id, body.group_ids, external=external)
     await s.commit()
     return out

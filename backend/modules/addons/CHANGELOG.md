@@ -1,5 +1,11 @@
 # addons
 
+## 0.3.0
+- Dodatek z własnymi elementami: `router.share_kinds` daje im okno udostępniania platformy (rodzaj `x.<dodatek>.<nazwa>`), a `Host.can_view` i `can_edit` stosują te same reguły dostępu.
+- `Host.processes`, `process`, `start_process`: lista i start procesów jako zalogowana osoba.
+- `Host.mcp_servers`, `mcp_tools`, `call_mcp_tool`: wywołanie jednego narzędzia na żądanie człowieka, z prawem uruchamiania, dostępem do serwera i wpisem `mcp_server.call` w audycie.
+- `API_VERSION` bez zmian, starsze dodatki działają.
+
 ## 0.2.1
 - `POST /addons/upload?expected=<id>`: aktualizacja z pliku odrzuca paczkę innego dodatku.
 

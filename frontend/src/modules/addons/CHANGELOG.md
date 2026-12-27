@@ -1,5 +1,9 @@
 # addons
 
+## 0.3.0
+- `window.XBPM.panels.RunActivity`: przebieg procesu tylko do odczytu, na żywo.
+- `ui.ShareButton` przyjmuje rodzaj dodatku `x.<dodatek>.<nazwa>`.
+
 ## 0.2.1 — 2026-12-27
 - Loader z opisem przy instalacji, aktualizacji i usuwaniu dodatku, widoczny także przy zwiniętej sekcji. W tym czasie pozostałe przyciski czekają.
 

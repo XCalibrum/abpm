@@ -2,7 +2,10 @@
 """A30: udostępnianie prywatnych zasobów wskazanym użytkownikom i publikowanie z zależnościami. Publiczne API modułu."""
 
 from modules.sharing.service import (
+    EXTERNAL_PREFIX,
     KINDS,
+    External,
+    ExternalItem,
     access_of,
     details,
     ensure_edit,
@@ -13,7 +16,10 @@ from modules.sharing.service import (
 )
 
 __all__ = [
+    "EXTERNAL_PREFIX",
     "KINDS",
+    "External",
+    "ExternalItem",
     "access_of",
     "details",
     "ensure_edit",

@@ -1,13 +1,14 @@
 {
   "id": "A30",
   "name": "sharing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "IN PROGRESS",
   "source": "nowy (todo/sharing.md)",
   "provides": [
     "`details(session, actor, kind, id)`, `set_visibility(...)` i `set_users(...)` dla rodzajów `agent`, `skill`, `knowledge`, `process`, `service`, `mcp`, `trigger`, `credential`, `form_template`; `KINDS`",
     "zależności prywatne zasobu (poddrzewo w kolejności od liści), publikacja zasobu tylko po upublicznieniu jego zależności",
-    "API: GET /api/sharing/{rodzaj}/{id}, PUT /api/sharing/{rodzaj}/{id}/visibility, PUT /api/sharing/{rodzaj}/{id}/users, GET /api/sharing/users (wybór użytkownika z szukaniem i stronami)"
+    "API: GET /api/sharing/{rodzaj}/{id}, PUT /api/sharing/{rodzaj}/{id}/visibility, PUT /api/sharing/{rodzaj}/{id}/users, GET /api/sharing/users (wybór użytkownika z szukaniem i stronami)",
+    "rodzaje zewnętrzne `x.<dodatek>.<nazwa>` (`External`, `ExternalItem`): dane trzyma dodatek, dostępy osób i grup platforma"
   ],
   "requires": [
     "A03",

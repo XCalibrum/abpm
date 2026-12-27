@@ -27,6 +27,7 @@ import httpx
 from fastapi import APIRouter
 
 from app.core.errors import DomainError, NotFound
+from modules import sharing
 from modules.addons.host import API_VERSION, Host
 
 log = logging.getLogger("abpm.addons")
@@ -240,6 +241,29 @@ class Addons:
         if stream is None:
             raise _bad("Dodatek nie obsługuje już zdarzeń.")
         return stream(source)  # type: ignore[no-any-return]
+
+    # -------------------------------------------------------- udostępnianie
+
+    def share_kind(self, kind: str) -> sharing.External:
+        """``x.<dodatek>.<nazwa>``: rodzaj z ``router.share_kinds`` dodatku, np.
+        ``{"item": {"label": "element", "get": fn, "set_visibility": fn}}``. ``get(id)`` oddaje
+        ``{"owner_id", "name", "visibility"}`` albo ``None``."""
+        parts = kind.split(".")
+        if len(parts) != 3 or f"{parts[0]}." != sharing.EXTERNAL_PREFIX:
+            raise NotFound("rodzaj elementu", kind)
+        entry = getattr(self.load(parts[1]).router, "share_kinds", {}).get(parts[2])
+        if entry is None:
+            raise NotFound("rodzaj elementu", kind)
+
+        async def get(item_id: str) -> sharing.ExternalItem | None:
+            found = await entry["get"](item_id)
+            if found is None:
+                return None
+            return sharing.ExternalItem(
+                item_id, found["owner_id"], found["name"], found["visibility"]
+            )
+
+        return sharing.External(str(entry["label"]), get, entry["set_visibility"])
 
     # -------------------------------------------------------- instalacja
 

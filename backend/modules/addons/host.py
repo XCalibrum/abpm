@@ -6,6 +6,7 @@ Metody zmieniające dane działają na sesji żądania, commit należy do wołaj
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -14,12 +15,15 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
+from app.core.redaction import redact
 from app.deps import db_session
-from modules import agents, mcp_gateway, triggers
-from modules.identity import Permission, Principal
+from modules import agents, audit, mcp_gateway, processes, triggers
+from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
 
 API_VERSION = 1
+#: ile znaków argumentów narzędzia trafia do audytu
+MAX_AUDIT_ARGS = 2000
 
 
 class Host:
@@ -61,6 +65,133 @@ class Host:
             choice=(runtime, model or None) if runtime else None,
         )
         return result
+
+    # -------------------------------------------------------- dostęp do danych dodatku
+    # Dodatek trzyma swoje elementy (właściciel i widoczność), a dostępy osób i grup platforma: patrz
+    # ``router.share_kinds`` w ``AGENT.md``.
+
+    def can_view(self, actor: Principal, item_id: str, owner_id: str, visibility: str) -> bool:
+        return access.can_view(actor, owner_id, visibility, item_id)
+
+    def can_edit(self, actor: Principal, owner_id: str) -> bool:
+        return access.can_edit(actor, owner_id)
+
+    # -------------------------------------------------------- procesy
+
+    async def processes(
+        self, s: AsyncSession, actor: Principal, q: str = "", limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
+        """Strona procesów, które ta osoba widzi i może uruchomić z listy."""
+        rows = await processes.list_processes(s, actor, q=q)
+        ready = await processes.startable_ids(s, [p.id for p in rows])
+        found = [{"id": p.id, "name": p.name} for p in rows if p.id in ready]
+        return {"items": found[offset : offset + limit], "total": len(found)}
+
+    async def process(
+        self, s: AsyncSession, actor: Principal, process_id: str
+    ) -> dict[str, Any] | None:
+        """Nazwa, pola startu i czy da się uruchomić. ``None``, gdy osoba nie ma dostępu do procesu."""
+        try:
+            row = await processes.get_for(s, actor, process_id)
+        except NotFound:
+            return None
+        startable = row.id in await processes.startable_ids(s, [row.id])
+        inputs: list[dict[str, Any]] = []
+        if startable:
+            spec = await processes.published_spec(s, row)
+            inputs = [f.model_dump(mode="json") for f in spec.inputs.input_fields()]
+        return {"id": row.id, "name": row.name, "startable": startable, "inputs": inputs}
+
+    async def start_process(
+        self,
+        s: AsyncSession,
+        actor: Principal,
+        process_id: str,
+        *,
+        values: dict[str, Any] | None = None,
+        input_text: str = "",
+        label: str = "",
+    ) -> str:
+        """Start jako ta osoba (jej uprawnienia, opublikowana wersja). Sam zatwierdza transakcję, jak silnik.
+        ``values`` pochodzą od człowieka (dane zaufane), nie wolno tu podawać treści z zewnątrz."""
+        actor.require(Permission.PROCESS_RUN)
+        run = await self._container().engine.start(
+            s,
+            actor,
+            process_id,
+            input_text,
+            values=values,
+            source={"kind": "manual", "label": label or self.addon_id},
+        )
+        return str(run.id)
+
+    # -------------------------------------------------------- narzędzia serwerów MCP
+
+    async def mcp_servers(
+        self, s: AsyncSession, actor: Principal, q: str = "", limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
+        actor.require(Permission.MCP_VIEW)
+        rows, total = await mcp_gateway.search_servers(
+            s, q=q, limit=limit, offset=offset, actor=actor
+        )
+        return {
+            "items": [{"id": r.id, "name": r.name, "tools": len(r.tools)} for r in rows],
+            "total": total,
+        }
+
+    async def mcp_tools(
+        self, s: AsyncSession, actor: Principal, server_id: str
+    ) -> dict[str, Any] | None:
+        """Serwer z narzędziami (nazwa, opis, schemat). ``None``, gdy osoba nie ma do niego dostępu."""
+        try:
+            server = await mcp_gateway.get_server(s, server_id)
+            access.ensure_view(actor, server, "serwer MCP")
+        except NotFound:
+            return None
+        return {"id": server.id, "name": server.name, "tools": server.tools}
+
+    async def call_mcp_tool(
+        self,
+        s: AsyncSession,
+        actor: Principal,
+        server_id: str,
+        tool: str,
+        arguments: dict[str, Any],
+    ) -> str:
+        """Jedno wywołanie narzędzia na żądanie człowieka: wymaga prawa uruchamiania i dostępu do serwera,
+        zawsze zostaje w audycie (sam zatwierdza transakcję). To nie jest przebieg agenta, więc argumenty
+        muszą pochodzić od człowieka: nie wolno tu podawać treści z zewnątrz."""
+        actor.require(Permission.PROCESS_RUN)
+        server = await mcp_gateway.get_server(s, server_id)
+        access.ensure_view(actor, server, "serwer MCP")
+        if tool not in {t.get("name") for t in server.tools}:
+            raise NotFound("narzędzie serwera MCP", tool)
+        await s.commit()  # bez otwartej transakcji na czas wywołania
+        ok = False
+        try:
+            result = await mcp_gateway.call_tool(
+                server, tool, arguments, gateway=self._container().services
+            )
+            ok = True
+            return result
+        finally:
+            shown = json.dumps(redact(arguments), ensure_ascii=False, default=str)
+            audit.record(
+                s,
+                action="mcp_server.call",
+                actor_type=audit.ActorType.USER,
+                actor_id=actor.user_id,
+                outcome="success" if ok else "failure",
+                target_type="mcp_server",
+                target_id=server.id,
+                data={
+                    "name": server.name,
+                    "tool": tool,
+                    "addon": self.addon_id,
+                    "args": shown[:MAX_AUDIT_ARGS],
+                },
+            )
+            await s.commit()
 
     # -------------------------------------------------------- serwery MCP
 

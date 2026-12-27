@@ -8,6 +8,11 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - Zdarzenia z dodatku: `router.trigger_stream(source)` to asynchroniczny generator, który oddaje `None`, gdy źródło jest
   gotowe, potem ładunki (dict). Usługę wyzwalającą (`kind = addon`, A19) zakłada `Host.save_trigger`, a `"triggers":
   {"pl": "Urządzenie"}` w `addon.json` pokazuje źródło na ekranie nowej usługi. Aktualizacja dodatku uruchamia słuchaczy od nowa.
+- Własne elementy dodatku do udostępniania: `router.share_kinds = {"<nazwa>": {"label", "get", "set_visibility"}}`,
+  `get(id)` oddaje `{owner_id, name, visibility}` albo `None`. W UI `ShareButton kind="x.<id>.<nazwa>"`.
+- `start_process` i `call_mcp_tool` działają jako zalogowana osoba i przyjmują tylko dane od człowieka. Bariera na obce
+  dane (A46) i dziennik skutków (A41) należą do przebiegów: proces je ma, samo wywołanie narzędzia z dodatku nie, zostaje
+  w audycie.
 - Dane dodatku: `<data_dir>/addons-data/<id>` (przetrwają aktualizację i usunięcie).
 - Dodatek korzysta tylko z `Host` (`host.py`). Zmiana niezgodna = wyższe `API_VERSION`.
 - Instalacja to uruchomienie obcego kodu na serwerze, więc wymaga `server.execute` i jest audytowana.

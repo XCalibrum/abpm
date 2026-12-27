@@ -1,5 +1,8 @@
 # CHANGELOG — F18 form_library
 
+## 0.3.1 — 2026-12-27
+- Przyciski „Szablon” i zapisu szablonu przy zadaniu manualnym stoją w pierwszym wierszu formularza (obok „Edytor / Tekst”), bez osobnej linijki.
+
 ## 0.3.0 — 2026-12-26
 - Szablon formularza: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie.
 

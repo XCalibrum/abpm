@@ -76,7 +76,7 @@ function RecordInput({ field, value, onChange, error }: { field: FormField; valu
 }
 
 /** Jedno pole do wypełnienia: wartości trzymane jako teksty (liczby i daty waliduje serwer). */
-function FieldInput({ field, value, onChange, error }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string }) {
+function FieldInput({ field, value, onChange, error, tools }: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string; tools?: ReactNode }) {
   const label = field.label;
   const help = field.help ? <p className="text-xs text-muted">{field.help}</p> : null;
   switch (field.type) {
@@ -97,7 +97,7 @@ function FieldInput({ field, value, onChange, error }: { field: FormField; value
     case "textarea":
       return (
         <div>
-          <TextArea label={field.required ? `${label} *` : label} value={String(value ?? "")} onChange={onChange} rows={4} error={error} />
+          <TextArea label={field.required ? `${label} *` : label} value={String(value ?? "")} onChange={onChange} rows={4} error={error} tools={tools} />
           {help}
         </div>
       );
@@ -202,11 +202,16 @@ function ReadOnlyField({ field, value, needsDecision, decisionLabel }: { field: 
   );
 }
 
-function Wrap({ title, scope, children }: { title: string; scope?: string; children: ReactNode }) {
+function Wrap({ title, scope, tools, children }: { title: string; scope?: string; tools?: ReactNode; children: ReactNode }) {
   if (scope && title) return <Card title={title} collapseKey={`${scope}.${title}`}>{children}</Card>;
   return (
     <section className="space-y-3">
-      {title && <h3 className="text-sm font-semibold">{title}</h3>}
+      {title && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {tools}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -216,14 +221,20 @@ function Wrap({ title, scope, children }: { title: string; scope?: string; child
  * Formularz do wypełnienia przez człowieka (zadanie manualne, podgląd w kreatorze). `readOnly` — wszystkie pola jako
  * tekst; `lockedKeys` — tylko te pola; `undecided` — pola bez pewnej wartości („wymaga decyzji”).
  */
-export function FormFill({ form: original, translateScope, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope }: { form: Form; /** właściciel formularza: etykiety w języku użytkownika, gdy są przetłumaczone */ translateScope?: string; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string }) {
+export function FormFill({ form: original, translateScope, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope, tools }: { form: Form; /** właściciel formularza: etykiety w języku użytkownika, gdy są przetłumaczone */ translateScope?: string; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string; /** przyciski formularza: w pierwszym wierszu (tytuł sekcji albo pole tekstowe), bez osobnej linijki */ tools?: ReactNode }) {
   const form = useLocalizedForm(original, translateScope);
   if (allFields(form).length === 0) return null;
+  const top = form.sections.findIndex((s) => s.fields.length > 0);
+  const head = form.sections[top];
+  const first = head?.fields[0];
+  const inTitle = !!head?.title && !collapseScope;
+  const inField = !inTitle && !head?.title && first?.type === "textarea" && !readOnly && !lockedKeys?.has(first.key);
   return (
     <div role="group" aria-label={label} className="space-y-5">
+      {tools && !inTitle && !inField && <div className="flex justify-end">{tools}</div>}
       {form.sections.map((sec, i) =>
         sec.fields.length === 0 ? null : (
-          <Wrap key={i} title={sec.title} scope={collapseScope}>
+          <Wrap key={i} title={sec.title} scope={collapseScope} tools={inTitle && i === top ? tools : undefined}>
             <div className={cn("grid gap-3", GRID_CLASS[sec.columns ?? 2], alignClass(sec))}>
               {sec.fields.map((f) => {
                 if (f.type === "object") return <div key={f.key} className="col-span-full">{renderObject?.(f)}</div>;
@@ -254,7 +265,7 @@ export function FormFill({ form: original, translateScope, values, onChange, err
                       <ReadOnlyField field={f} value={values[f.key]} needsDecision={false} decisionLabel={decisionLabel} />
                     ) : (
                       <>
-                        <FieldInput field={f} value={values[f.key]} onChange={(v) => onChange({ ...values, [f.key]: v })} error={errors[f.key]} />
+                        <FieldInput field={f} value={values[f.key]} onChange={(v) => onChange({ ...values, [f.key]: v })} error={errors[f.key]} tools={inField && f === first ? tools : undefined} />
                         {needs && <p className="text-xs text-warning">{decisionLabel}</p>}
                       </>
                     )}

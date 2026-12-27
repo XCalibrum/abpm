@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AiAssist } from "./AiAssist";
 import { RichTextField } from "./RichTextField";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
 
 /** Pole wielowierszowe z etykietą (zawija tekst — bez poziomego przewijania). */
@@ -61,7 +61,7 @@ function TextAreaBase({
  * Asystent AI: domyślnie włączony w polach tekstowych, wyłączony w `mono` (nie wysyłamy ich do AI);
  * `assist` nadpisuje domyślne.
  */
-export function TextArea({ assist, className, translateRef, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean; /** odnośnik pola dla wartości w innych językach (tylko pola tekstowe, nie `mono`) */ translateRef?: string }) {
+export function TextArea({ assist, className, translateRef, tools, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean; /** odnośnik pola dla wartości w innych językach (tylko pola tekstowe, nie `mono`) */ translateRef?: string; /** przyciski w wierszu etykiety (tylko pola tekstowe) */ tools?: ReactNode }) {
   if (props.mono) {
     if (!(assist ?? false)) return <TextAreaBase {...props} className={className} />;
     return (
@@ -74,6 +74,7 @@ export function TextArea({ assist, className, translateRef, ...props }: Paramete
     <RichTextField
       assist={assist}
       translateRef={translateRef}
+      tools={tools}
       className={className}
       label={props.label}
       value={props.value}

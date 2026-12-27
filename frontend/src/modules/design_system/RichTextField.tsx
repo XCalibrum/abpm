@@ -146,12 +146,15 @@ function RichTextFieldBase({
   className,
   labelHidden,
   extra,
+  tools,
   translateRef,
 }: {
   /** odnośnik pola dla wartości w innych językach, pokazuje ikonę języków w wierszu etykiety */
   translateRef?: string;
   /** dodatkowy przycisk w wierszu etykiety, obok przełącznika (np. asystent AI) */
   extra?: ReactNode;
+  /** przyciski otoczenia w wierszu etykiety przed przełącznikiem (np. szablony zadania) */
+  tools?: ReactNode;
   label: string;
   value: string;
   onChange?: (next: string) => void;
@@ -220,11 +223,12 @@ function RichTextFieldBase({
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <div className={cn("flex items-center gap-2", labelHidden ? "justify-end" : "justify-between")}>
+      <div className={cn("flex flex-wrap items-center gap-2", labelHidden ? "justify-end" : "justify-between")}>
         <span id={labelId} className={labelHidden ? "sr-only" : "text-sm text-muted"}>
           {label}
         </span>
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
+          {tools}
           <div role="group" aria-label={`${t("rich.mode")}: ${label}`} className="flex gap-0.5 rounded-md border border-border p-0.5 text-xs">
           {([false, true] as const).map((m) => (
             <button

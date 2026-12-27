@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Check, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, FormErrorSummary, TextArea } from "@/modules/design_system";
 import { TemplateBar } from "@/modules/form_library";
 import { useTaskScope } from "./taskScope";
@@ -130,6 +130,27 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
 
   if (task.kind === "manual" && task.form) {
     const manualForm = task.form;
+    const fill = (tools: ReactNode) => (
+      <FormFill
+        form={manualForm}
+        tools={tools}
+        translateScope={scope}
+        values={values}
+        onChange={(v) => {
+          draft.saveValues(values, v);
+          setValues(v);
+        }}
+        errors={errors}
+        label={t("task.form")}
+        renderObject={(f) => {
+          const payload = payloadOf(f.key);
+          return payload ? <ObjectFormTask payload={payload} title={f.label} edits={edits[f.key] ?? {}} onChange={(v) => {
+            draft.saveRecords(f.key, edits[f.key] ?? {}, v);
+            setEdits({ ...edits, [f.key]: v });
+          }} /> : null;
+        }}
+      />
+    );
     return (
       <form
         noValidate
@@ -141,34 +162,20 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
       >
         {task.body && <Markdown text={task.body} />}
         <TaskAssistant key={task.id} draft={draft} slot={slot} />
-        {allows("form.use") && (
+        {allows("form.use") ? (
           <TemplateBar
-            form={task.form}
+            form={manualForm}
             values={values}
             onApply={(next) => {
               draft.saveValues(values, next);
               setValues(next);
             }}
-          />
+          >
+            {fill}
+          </TemplateBar>
+        ) : (
+          fill(null)
         )}
-        <FormFill
-          form={task.form}
-          translateScope={scope}
-          values={values}
-          onChange={(v) => {
-            draft.saveValues(values, v);
-            setValues(v);
-          }}
-          errors={errors}
-          label={t("task.form")}
-          renderObject={(f) => {
-            const payload = payloadOf(f.key);
-            return payload ? <ObjectFormTask payload={payload} title={f.label} edits={edits[f.key] ?? {}} onChange={(v) => {
-              draft.saveRecords(f.key, edits[f.key] ?? {}, v);
-              setEdits({ ...edits, [f.key]: v });
-            }} /> : null;
-          }}
-        />
         <FormErrorSummary messages={messages} />
         <Button type="submit" variant="primary" busy={busy}>
           <Check size={14} aria-hidden />

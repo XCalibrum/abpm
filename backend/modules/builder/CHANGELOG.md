@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.67.0 — 2026-12-27
+- `builder_edit_process`: `checkpoints` i `remove_checkpoints`, usunięcie kroku przesuwa linię na poprzedników. Schemat procesu opisuje punkty kontrolne.
+
 ## 0.66.0 — 2026-12-27
 - `builder_list_processes`: filtr `startable` (tylko te, które można teraz uruchomić ręcznie).
 

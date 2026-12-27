@@ -14,6 +14,7 @@ from collections.abc import Callable
 from app.core import filter_expr, script
 from app.core.errors import Issue
 from modules.forms import FormField
+from modules.processes import checkpoints as checkpoint_graph
 from modules.processes.forks import MAX_BRANCHES, analyze
 from modules.processes.spec import (
     OBJECT_KINDS,
@@ -66,7 +67,49 @@ def validate(spec: ProcessSpec) -> list[Issue]:
     _loops(v)
     _forks(v)
     _sources_reachable(v)
+    _checkpoints(v)
     return v.issues
+
+
+def _checkpoints(v: _V) -> None:
+    """Linie poziome: wskazują istniejące kroki, przecinają jakieś przejście i się nie krzyżują."""
+    steps = {s.id: s for s in v.spec.steps}
+    lines: list[tuple[str, set[str], set[tuple[str, str]]]] = []
+    for i, c in enumerate(v.spec.checkpoints):
+        path = f"checkpoints[{i}]"
+        name = f"„{c.title}”"
+        if c.id in steps:
+            v.err("checkpoint_id", f"Punkt {name} ma identyfikator kroku. Nadaj mu inny.", path)
+        missing = [x for x in c.after if x not in steps]
+        if missing:
+            v.err(
+                "checkpoint_step",
+                f"Punkt {name} wskazuje krok, którego nie ma: {', '.join(missing)}.",
+                f"{path}.after",
+            )
+        crossed = checkpoint_graph.cut(v.spec, c)
+        if not crossed:
+            v.err(
+                "checkpoint_empty",
+                f"Punkt {name} nie przecina żadnego przejścia. Przeciągnij linię między kroki.",
+                f"{path}.after",
+            )
+            continue
+        over = checkpoint_graph.above(v.spec, c)
+        for other, their, their_cut in lines:
+            if crossed == their_cut:
+                v.err(
+                    "checkpoint_same",
+                    f"Punkty „{other}” i {name} leżą w tym samym miejscu. Zostaw jeden albo przesuń linię.",
+                    f"{path}.after",
+                )
+            elif not (over <= their or their <= over):
+                v.err(
+                    "checkpoint_crossed",
+                    f"Linie punktów „{other}” i {name} się krzyżują. Przesuń jedną z nich.",
+                    f"{path}.after",
+                )
+        lines.append((c.title, over, crossed))
 
 
 def _name(s: Step) -> str:

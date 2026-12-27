@@ -1,10 +1,11 @@
 {
   "id": "A21",
   "name": "builder",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór wiązania z MCP: A12 knowledge `builtins`/`tools_for`; plan: todo/narzedziaabpm.md)",
   "provides": [
+    "Punkty kontrolne w `builder_edit_process` i schemacie procesu",
     "`builtins(sessionmaker, gateway) -> dict[str, BuiltinTool]` — narzędzia MCP „Budowniczy XBPM” (`builder_*`), rejestrowane w `app/wiring.py`",
     "`tools_for(spec) -> list[str]` — nazwy narzędzi dla agenta wg `ResolvedAgentSpec.builder`, czyli zakresów ze skilli agenta (pusto = brak narzędzi)",
     "`SCHEMA_KINDS`",

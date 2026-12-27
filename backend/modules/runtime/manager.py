@@ -128,6 +128,20 @@ BuiltinProvider = Callable[[agents.ResolvedAgentSpec], list[str]]
 PromptProvider = Callable[[AsyncSession, agents.ResolvedAgentSpec, str], Awaitable[str]]
 RunToolProvider = Callable[[AsyncSession, AgentRun], Awaitable[list[str]]]
 ScopeProvider = Callable[[AsyncSession, AgentRun], Awaitable[agents.ToolScope | None]]
+
+
+@dataclass(frozen=True)
+class Restriction:
+    """Uruchomienie tylko do odczytu (np. agent punktu kontrolnego): bez zapisu plików, powłoki, serwerów MCP i
+    narzędzi usług, które coś zmieniają. ``model``: inny model niż u agenta (pusty = model agenta)."""
+
+    model: str = ""
+
+
+RestrictionProvider = Callable[[AsyncSession, AgentRun], Awaitable["Restriction | None"]]
+#: narzędzia XBPM i wbudowane, które zostają uruchomieniu tylko do odczytu
+READ_ONLY_BUILTINS = frozenset({"Read", "Glob", "Grep"})
+READ_ONLY_XBPM = frozenset({"step_read", "memory_search"})
 MEMORY_HINT = (
     "\n\n# Pamięć\nMasz pamięć z poprzednich zadań. Zanim zaczniesz, wywołaj `memory_search` z najważniejszymi "
     "słowami zadania; ważne wnioski i rozwiązania problemów zapisuj przez `memory_save`."
@@ -241,6 +255,8 @@ class RunManager:
         self.scope_providers: list[ScopeProvider] = []
         #: narzędzia zależne od uruchomienia, nie od agenta (np. asystent zadania manualnego)
         self.run_tool_providers: list[RunToolProvider] = []
+        #: uruchomienia tylko do odczytu (punkt kontrolny procesu)
+        self.restriction_providers: list[RestrictionProvider] = []
         self._cancel: dict[str, asyncio.Event] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._extra: dict[str, list[str]] = {}
@@ -982,6 +998,11 @@ class RunManager:
                 )
         else:
             model = spec.model or str(await settings.get_value(s, settings.DEFAULT_MODEL))
+        limit: Restriction | None = None
+        for limit_of in self.restriction_providers:
+            limit = await limit_of(s, run) or limit
+        if limit is not None and limit.model:
+            model = limit.model
         minutes = int(await settings.get_value(s, settings.RUN_TIMEOUT_MINUTES))
         service_refs = await agents.effective_tools(s, spec)
         mcp_refs = await agents.effective_mcp_servers(s, spec)
@@ -991,8 +1012,12 @@ class RunManager:
         refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in service_refs]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
+        if limit is not None:
+            mcp_refs, tools = [], [t for t in tools if t.read_only]
         for run_tools in self.run_tool_providers:
             mcp_builtins += [n for n in await run_tools(s, run) if n not in mcp_builtins]
+        if limit is not None:
+            mcp_builtins = [n for n in mcp_builtins if n in READ_ONLY_XBPM]
         # serwery zewnętrzne przed przepustką: pobranie poświadczenia zapisuje audyt we własnej sesji, a przepustka
         # blokuje zapis do bazy (SQLite), więc w odwrotnej kolejności uruchomienie czekałoby samo na siebie
         external: list[tuple[str, dict[str, Any], list[str] | None]] = []
@@ -1024,6 +1049,8 @@ class RunManager:
         )
         servers: dict[str, Any] = {}
         builtin = list(dict.fromkeys([*spec.allowed_builtin_tools(), *self._extra.get(run.id, [])]))
+        if limit is not None:
+            builtin = [n for n in builtin if n in READ_ONLY_BUILTINS]
         allowed = list(builtin)
         if tools or mcp_builtins:
             servers[ABPM_SERVER] = {
@@ -1055,6 +1082,8 @@ class RunManager:
         ]
         # wspólne katalogi wiedzy firmy tylko do odczytu, zapis wolno w domu agenta i w katalogach oznaczonych do zmian
         writable = [d for d in await agents.writable_knowledge_dirs(s, spec) if d in add_dirs]
+        if limit is not None:
+            writable = []
         readonly_dirs = [d for d in add_dirs if d not in writable]
         home_hint = ""
         write_dirs: list[str] = list(writable)

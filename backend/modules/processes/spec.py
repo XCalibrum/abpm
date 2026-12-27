@@ -463,6 +463,30 @@ class Channel(_Strict):
     show_result: bool = False
 
 
+#: najwięcej punktów kontrolnych jednego procesu
+MAX_CHECKPOINTS = 20
+
+
+class Checkpoint(_Strict):
+    """Punkt kontrolny: linia pozioma na procesie. W tym miejscu agent sprawdza dotychczasowe przejście, a
+    poprawki danych zatwierdza człowiek. Które przejścia przecina linia, liczy ``checkpoints.cut``."""
+
+    id: str = Field(pattern=IDENT)
+    title: str = Field(default="Punkt kontrolny", min_length=1, max_length=160)
+    #: kroki tuż nad linią (razem z poprzednikami tworzą to, co sprawdza punkt)
+    after: list[str] = Field(default_factory=list, max_length=200)
+    #: co sprawdzić (liczby, dane, przebytą drogę)
+    instructions: str = Field(default="", max_length=20_000)
+    #: agent sprawdzający, pusty = agent pierwszego toru procesu
+    agent_id: str | None = Field(default=None, min_length=1, max_length=36)
+    #: model tylko dla tego punktu (np. mocniejszy niż w krokach), pusty = model agenta
+    model: str = Field(default="", max_length=120)
+    #: kto rozstrzyga poprawki (jak w zadaniu manualnym), puste = osoby z dostępem do procesu
+    assignees: Assignees = Field(default_factory=Assignees)
+    #: aplikacje pokazują nowe zadanie jako powiadomienie systemowe
+    notify: bool = False
+
+
 class ProcessSpec(_Strict):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -481,6 +505,8 @@ class ProcessSpec(_Strict):
     error_process_id: str | None = Field(default=None, max_length=36)
     #: „Dostępny w”: aplikacje zewnętrzne, z których można uruchomić proces (każdy rodzaj najwyżej raz)
     channels: list[Channel] = Field(default_factory=list, max_length=len(CHANNEL_KINDS))
+    #: punkty kontrolne (linie poziome między krokami)
+    checkpoints: list[Checkpoint] = Field(default_factory=list, max_length=MAX_CHECKPOINTS)
 
     def channel(self, kind: str) -> Channel | None:
         return next((c for c in self.channels if c.kind == kind), None)
@@ -515,6 +541,7 @@ class ProcessSpec(_Strict):
             ("poola", [p.id for p in self.pools]),
             ("kroku", [s.id for s in self.steps]),
             ("przejścia", [e.id for e in self.edges]),
+            ("punktu kontrolnego", [c.id for c in self.checkpoints]),
         ):
             if len(ids) != len(set(ids)):
                 raise ValueError(f"Identyfikator {what} występuje dwa razy")
@@ -532,5 +559,11 @@ class ProcessSpec(_Strict):
     def incoming(self, step_id: str) -> list[Edge]:
         return [e for e in self.edges if e.target == step_id]
 
+    def checkpoint(self, checkpoint_id: str) -> Checkpoint | None:
+        return next((c for c in self.checkpoints if c.id == checkpoint_id), None)
+
     def agent_ids(self) -> list[str]:
-        return [p.agent_id for p in self.pools if p.agent_id]
+        """Agenci torów i punktów kontrolnych (tory pierwsze)."""
+        found = [p.agent_id for p in self.pools if p.agent_id]
+        found += [c.agent_id for c in self.checkpoints if c.agent_id and c.agent_id not in found]
+        return found

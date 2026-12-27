@@ -22,7 +22,7 @@ from app.core.errors import DomainError
 from modules import objects, settings
 from modules.agents import ToolScope
 from modules.audit import AuditLog
-from modules.engine import excerpts, protocol
+from modules.engine import checkpoints, excerpts, protocol
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
 from modules.identity import new_id
 from modules.processes import ProcessSpec, Rule, Step, analyze_forks
@@ -33,7 +33,17 @@ if TYPE_CHECKING:
 #: klucze stanu przebiegu indeksowane krokiem, które po „Połącz” przechodzą z gałęzi do przebiegu nadrzędnego
 STEP_KEYS = ("data", "tools", "values", "records", "matches", "saved", "forks", "taint")
 #: klucze, których gałąź nie dziedziczy po rozgałęzieniu
-_OWN_KEYS = ("pending", "resume", "restarts", "repair", "repair_resumes", "history", "error_rounds")
+_OWN_KEYS = (
+    "pending",
+    "resume",
+    "restarts",
+    "repair",
+    "repair_resumes",
+    "history",
+    "error_rounds",
+    "checkpoint_due",
+    "corrections",
+)
 
 WON = "Wygrała inna gałąź."
 NONE_TAKEN = "Żaden warunek nie jest spełniony, gałęzie nie ruszyły."
@@ -110,6 +120,7 @@ class Parallel:
         sessionmaker: async_sessionmaker[AsyncSession]
         runs: RunManager
         _slots: dict[str, asyncio.Semaphore]
+        _checkpoint_locks: dict[str, asyncio.Lock]
 
         async def _load(
             self, s: AsyncSession, run_id: str
@@ -146,7 +157,9 @@ class Parallel:
         async def _external_effects(self, s: AsyncSession, run_ids: list[str]) -> list[str]: ...
         async def _wake_lock_waiters(self) -> None: ...
         @staticmethod
-        def _go(run: ProcessRun, st: dict[str, Any], target: str | None) -> None: ...
+        def _go(
+            run: ProcessRun, st: dict[str, Any], target: str | None, via: str | None = None
+        ) -> None: ...
         @staticmethod
         def _end_rec(
             rec: StepRun, status: str, output: str | None = None, note: str | None = None
@@ -290,6 +303,8 @@ class Parallel:
                     "fork": step.id,
                     "timeout": step.lock_timeout_seconds,
                 }
+            # linia punktu tuż pod „Rozdziel”: gałąź przekracza ją od razu
+            checkpoints.crossed(run.spec, state, step.id, branch.start)
             child = ProcessRun(
                 id=child_id,
                 owner_id=run.owner_id,
@@ -408,7 +423,12 @@ class Parallel:
             rec = await self._record(s, run, join)
             self._end_rec(rec, "done", note="\n".join(notes))
             edges = spec.outgoing(join_id, "next")
-            self._go(run, st, edges[0].target if edges else None)
+            target = edges[0].target if edges else None
+            if (
+                not children and target
+            ):  # żadna gałąź nie ruszyła: linię w gałęziach mija sam przebieg
+                checkpoints.crossed(run.spec, st, step.id, target)
+            self._go(run, st, target, via=join_id)
             if owns_tx:  # zatwierdzenie: zapisy zostają, blokady znikają
                 await objects.locks.release(s, run.id, step.id)
             await s.commit()
@@ -516,6 +536,7 @@ class Parallel:
             if run is None or run.status in OPEN_STATUSES:
                 return
             self._slots.pop(run_id, None)
+            self._checkpoint_locks.pop(run_id, None)
         await self._cancel_below(run_id, "Przebieg nadrzędny się zakończył.")
 
     async def _wake_forks(self) -> int:

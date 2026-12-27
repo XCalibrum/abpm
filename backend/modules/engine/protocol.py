@@ -53,13 +53,13 @@ class Excerpts:
     def __init__(self) -> None:
         self.parts: dict[str, tuple[str, str]] = {}
 
-    def clip(self, part: str, title: str, text: str) -> str:
-        if len(text) <= RESULT_LIMIT:
+    def clip(self, part: str, title: str, text: str, limit: int = RESULT_LIMIT) -> str:
+        if len(text) <= limit:
             return text
         self.parts[part] = (title, text)
         return (
-            f"{text[:RESULT_LIMIT]}\n…(skrócone: pokazano pierwsze {RESULT_LIMIT} z {len(text)} znaków. Dalszy ciąg "
-            f'czytaj narzędziem `{READ_TOOL}`: part="{part}", offset={RESULT_LIMIT})'
+            f"{text[:limit]}\n…(skrócone: pokazano pierwsze {limit} z {len(text)} znaków. Dalszy ciąg "
+            f'czytaj narzędziem `{READ_TOOL}`: part="{part}", offset={limit})'
         )
 
 

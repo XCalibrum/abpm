@@ -496,6 +496,9 @@ async def complete(
         if decision == "reject":
             raise _invalid("Zadanie do odhaczenia można tylko potwierdzić.", "decision")
         response = {"decision": "approve", "done": True, "text": text, "by": actor.user_id}
+    elif task.kind == "checkpoint":
+        response = _checkpoint_response(task, decision, text, values or {})
+        response["by"] = actor.user_id
     elif task.kind == "approval":
         if decision not in ("approve", "reject"):
             raise _invalid("Zaakceptuj wynik albo odrzuć go z uwagami.", "decision")
@@ -607,6 +610,32 @@ def _repair_response(
     return {"decision": "approve", "values": clean, "text": text}
 
 
+def checkpoint_corrections(task: HumanTask) -> list[dict[str, Any]]:
+    """Poprawki zaproponowane w punkcie kontrolnym (``[]`` dla innych zadań)."""
+    if task.kind != "checkpoint":
+        return []
+    found = ((task.prefill or {}).get("$checkpoint") or {}).get("corrections")
+    return [c for c in found or [] if isinstance(c, dict)]
+
+
+def _checkpoint_response(
+    task: HumanTask, decision: Decision | None, text: str, values: dict[str, Any]
+) -> dict[str, Any]:
+    """``approve``: dalej, z poprawkami z ``values.accept`` (brak klucza = wszystkie, pusta lista = bez zmian).
+    ``reject``: odrzucenie całego procesu, z powodem."""
+    if decision not in ("approve", "reject"):
+        raise _invalid("Zatwierdź poprawki, idź dalej bez zmian albo odrzuć proces.", "decision")
+    if decision == "reject":
+        if not text:
+            raise _invalid("Napisz, dlaczego odrzucasz proces.", "text")
+        return {"decision": "reject", "text": text}
+    known = [str(c.get("id")) for c in checkpoint_corrections(task)]
+    accept = values.get("accept", known)
+    if not isinstance(accept, list) or any(str(x) not in known for x in accept):
+        raise _invalid("Wskazano poprawkę, której nie ma w zadaniu.", "values")
+    return {"decision": "approve", "accept": [str(x) for x in accept], "text": text}
+
+
 async def cancel_for_run(s: AsyncSession, run_id: str) -> None:
     """Przebieg zakończony przed odpowiedzią — zadania przestają czekać."""
     for task in await list_tasks(s, run_id=run_id):
@@ -623,7 +652,9 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "title": task.title,
         "body": task.body,
         "form": task.form if task.kind in ("manual", "review", "repair") else None,
-        "prefill": task.prefill if task.kind in ("manual", "review", *REPAIR_KINDS) else None,
+        "prefill": task.prefill
+        if task.kind in ("manual", "review", "checkpoint", *REPAIR_KINDS)
+        else None,
         "undecided": task.undecided if task.kind in ("manual", "review", "repair") else None,
         "final": task.final,
         "assignees": task.assignees or None,

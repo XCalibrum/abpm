@@ -129,6 +129,16 @@ async def issues(
         for i, p in enumerate(spec.pools)
         if p.agent_id and p.agent_id not in known
     ]
+    missing += [
+        Issue(
+            "processes.agent_missing",
+            f"Agent punktu kontrolnego „{c.title}” nie istnieje. Wybierz innego.",
+            f"checkpoints.{i}.agent_id",
+            {"checkpoint": c.id},
+        )
+        for i, c in enumerate(spec.checkpoints)
+        if c.agent_id and c.agent_id not in known
+    ]
     return (
         missing
         + validate(spec)
@@ -481,8 +491,9 @@ def trigger_kind_of(spec: dict[str, Any]) -> str:
 
 
 def has_human_tasks(spec: dict[str, Any]) -> bool:
-    """Czy w procesie ktoś dostaje zadanie: krok manualny, podgląd albo akceptacja wyniku agenta."""
-    return any(
+    """Czy w procesie ktoś dostaje zadanie: krok manualny, podgląd, akceptacja wyniku agenta albo poprawki z
+    punktu kontrolnego."""
+    return bool(spec.get("checkpoints")) or any(
         st.get("kind") in HUMAN_STEP_KINDS or (st.get("kind") == "task" and st.get("approval"))
         for st in spec.get("steps") or []
     )
@@ -515,7 +526,8 @@ class ProcessFilters:
         if self.published is not None and (process.published_version is not None) != self.published:
             return False
         return not self.agent_id or any(
-            p.get("agent_id") == self.agent_id for p in spec.get("pools") or []
+            p.get("agent_id") == self.agent_id
+            for p in [*(spec.get("pools") or []), *(spec.get("checkpoints") or [])]
         )
 
 

@@ -1,5 +1,9 @@
 # CHANGELOG — A15 engine
 
+## 0.60.0 — 2026-12-27
+- Punkty kontrolne (`checkpoints.py`, `checkpoint_report.py`): przed przejściem przez linię agent z narzędziami tylko do odczytu sprawdza przebieg. Gałęzie równoległe czekają na siebie, w pętli każde przejście. Bez uwag proces idzie dalej sam, inaczej zadanie człowieka z poprawkami: przyjęcie wszystkich albo wybranych, dalej bez zmian albo odrzucenie całego procesu (jak przerwanie).
+- Oś czasu: `waiting_at` i `corrected` przy zdarzeniach punktów, `waiting_checkpoint` przy przebiegu.
+
 ## 0.59.0 — 2026-12-27
 - Oś czasu czyta kroki wszystkich gałęzi jednym zapytaniem.
 - Duże dane nie giną po cichu. Twarde limity z czytelnym błędem (`structured.py`): jedna wartość (wynik usługi i skryptu, pole formularza, odpowiedź narzędzia) 1 mln znaków, cały stan przebiegu 10 mln, dane wejściowe budowane przez silnik 1 mln. Koniec ucinania wyników do 30 tys., pól i komórek do 2 tys., pola obiektu do 20 tys., danych wejściowych do 50 tys. i danych zdarzenia podprocesu do 30 tys.

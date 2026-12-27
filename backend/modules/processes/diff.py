@@ -23,9 +23,9 @@ def _edge_label(edge: dict[str, Any]) -> str:
 
 def diff_specs(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """Zmiany z ``old`` do ``new``: ``steps``/``pools``/``edges`` (dodane, usunięte, zmienione) i ``fields``."""
-    out: dict[str, Any] = {"fields": [], "steps": [], "pools": [], "edges": []}
+    out: dict[str, Any] = {"fields": [], "steps": [], "pools": [], "edges": [], "checkpoints": []}
     out["fields"] = [f for f in PROCESS_FIELDS if old.get(f) != new.get(f)]
-    for key, label in (("steps", "title"), ("pools", "name")):
+    for key, label in (("steps", "title"), ("pools", "name"), ("checkpoints", "title")):
         a, b = _by_id(old.get(key, [])), _by_id(new.get(key, []))
         rows: list[dict[str, Any]] = []
         for ident in sorted(set(a) | set(b)):
@@ -60,5 +60,5 @@ def diff_specs(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
                     "fields": _changed_fields(ea[ident], eb[ident]),
                 }
             )
-    out["changed"] = bool(out["fields"] or out["steps"] or out["pools"] or out["edges"])
+    out["changed"] = any(out[k] for k in ("fields", "steps", "pools", "edges", "checkpoints"))
     return out

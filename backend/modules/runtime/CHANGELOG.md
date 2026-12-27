@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.32.0 — 2026-12-27
+- `Restriction` i `restriction_providers`: przebieg może dostać tylko narzędzia odczytu i inny model (punkty kontrolne).
+
 ## 0.31.0 — 2026-12-27
 - `GET /api/runs/{id}/delegations` (zlecenia przebiegu) i `GET /api/runs/{id}/delegation` (jedno zlecenie z pełnym poleceniem, wynikiem i ścieżką od przebiegu głównego) dla czatu. Dostęp jak do przebiegu, polecenie, wynik i błąd zamaskowane (`delegation_view.py`).
 

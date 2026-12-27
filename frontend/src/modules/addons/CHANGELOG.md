@@ -1,5 +1,8 @@
 # addons
 
+## 0.2.1 — 2026-12-27
+- Loader z opisem przy instalacji, aktualizacji i usuwaniu dodatku, widoczny także przy zwiniętej sekcji. W tym czasie pozostałe przyciski czekają.
+
 ## 0.2.0 — 2026-12-27
 - Dodatek może dać formularz usługi wyzwalającej (`TriggerForm`): jest wtedy rodzajem do wyboru obok webhooka i SOAP, a zapis idzie jego trasą.
 

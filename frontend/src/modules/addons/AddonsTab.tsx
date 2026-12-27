@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Download, Github, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, ConfirmDialog } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, ProgressIndicator } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -23,7 +23,9 @@ export function AddonsTab() {
   const { can } = useCurrentUser();
   const admin = can("server.execute");
   const { installed, available } = useAddons();
-  const [busy, setBusy] = useState("");
+  /** trwająca operacja: który przycisk i co pokazuje loader */
+  const [work, setWork] = useState<{ key: string; step: string } | null>(null);
+  const busy = work?.key ?? "";
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Addon | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -35,8 +37,8 @@ export function AddonsTab() {
     refreshAddons().catch((e: unknown) => setError(humanMessage(e)));
   }, []);
 
-  const run = async (key: string, action: () => Promise<void>) => {
-    setBusy(key);
+  const run = async (key: string, step: string, action: () => Promise<void>) => {
+    setWork({ key, step });
     setError(null);
     try {
       await action();
@@ -44,7 +46,7 @@ export function AddonsTab() {
     } catch (e) {
       setError(humanMessage(e));
     } finally {
-      setBusy("");
+      setWork(null);
     }
   };
 
@@ -55,7 +57,7 @@ export function AddonsTab() {
 
   // instalacja nowego z pliku stoi obok „Zainstaluj…”, a gdy nic nie jest zainstalowane ani proponowane, sama
   const upload = admin && (
-    <Button busy={busy === "upload"} onClick={() => pick("")}>
+    <Button busy={busy === "upload"} disabled={!!work} onClick={() => pick("")}>
       <Upload size={14} aria-hidden />
       {t("addons.upload")}
     </Button>
@@ -65,7 +67,7 @@ export function AddonsTab() {
     <>
       {error && <Alert>{error}</Alert>}
       {installed.map((a) => (
-        <div key={a.id}>
+        <div key={a.id} className="space-y-2">
           <Card
             title={a.name}
             icon={Puzzle}
@@ -73,15 +75,15 @@ export function AddonsTab() {
             actions={
               admin && (
                 <div className="flex gap-2">
-                  <Button variant="ghost" busy={busy === a.id} onClick={() => void run(a.id, () => send(`/${a.id}/install`, "POST"))}>
+                  <Button variant="ghost" busy={busy === a.id} disabled={!!work} onClick={() => void run(a.id, t("addons.updating", { name: a.name }), () => send(`/${a.id}/install`, "POST"))}>
                     <RefreshCw size={14} aria-hidden />
                     {t("addons.update")}
                   </Button>
-                  <Button variant="ghost" busy={busy === `file-${a.id}`} onClick={() => pick(a.id)}>
+                  <Button variant="ghost" busy={busy === `file-${a.id}`} disabled={!!work} onClick={() => pick(a.id)}>
                     <Upload size={14} aria-hidden />
                     {t("addons.update_file")}
                   </Button>
-                  <Button variant="ghost" aria-label={t("addons.remove_named", { name: a.name })} onClick={() => setRemoving(a)}>
+                  <Button variant="ghost" aria-label={t("addons.remove_named", { name: a.name })} disabled={!!work} onClick={() => setRemoving(a)}>
                     <Trash2 size={14} aria-hidden />
                   </Button>
                 </div>
@@ -92,6 +94,7 @@ export function AddonsTab() {
             <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
             <AddonSlot addon={a} part="Settings" />
           </Card>
+          <ProgressIndicator active={busy === a.id || busy === `file-${a.id}`} step={work?.step} />
         </div>
       ))}
       {available.map((a, index) => (
@@ -99,7 +102,7 @@ export function AddonsTab() {
           <p className="text-sm">{text(a.description)}</p>
           <div className="flex flex-wrap items-center gap-3">
             {admin && (
-              <Button variant="primary" busy={busy === a.id} onClick={() => void run(a.id, () => send(`/${a.id}/install`, "POST"))}>
+              <Button variant="primary" busy={busy === a.id} disabled={!!work} onClick={() => void run(a.id, t("addons.installing", { name: a.name }), () => send(`/${a.id}/install`, "POST"))}>
                 <Download size={14} aria-hidden />
                 {t("addons.install", { name: a.name })}
               </Button>
@@ -116,9 +119,11 @@ export function AddonsTab() {
               <Github size={18} aria-hidden />
             </a>
           </div>
+          <ProgressIndicator active={busy === a.id} step={work?.step} />
         </Card>
       ))}
       {!available.length && !installed.length && upload && <div>{upload}</div>}
+      <ProgressIndicator active={busy === "upload"} step={work?.step} />
       {admin && (
         <input
           ref={file}
@@ -132,7 +137,9 @@ export function AddonsTab() {
             const picked = e.target.files?.[0];
             e.target.value = "";
             const id = target.current;
-            if (picked) void run(id ? `file-${id}` : "upload", () => send(id ? `/upload?expected=${id}` : "/upload", "POST", picked));
+            const name = installed.find((x) => x.id === id)?.name;
+            const step = name ? t("addons.updating", { name }) : t("addons.installing_file");
+            if (picked) void run(id ? `file-${id}` : "upload", step, () => send(id ? `/upload?expected=${id}` : "/upload", "POST", picked));
           }}
         />
       )}
@@ -145,7 +152,7 @@ export function AddonsTab() {
         onConfirm={async () => {
           const target = removing;
           setRemoving(null);
-          if (target) await run(target.id, () => send(`/${target.id}`, "DELETE"));
+          if (target) await run(target.id, t("addons.removing", { name: target.name }), () => send(`/${target.id}`, "DELETE"));
         }}
       />
     </>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
@@ -36,6 +36,23 @@ describe("dodatki", () => {
     const card = await screen.findByRole("region", { name: "UDM" });
     expect(within(card).getByRole("button", { name: "Aktualizuj z pliku" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Zainstaluj z pliku ZIP" })).toBeNull();
+  });
+
+  it("podczas aktualizacji pokazuje loader z opisem", async () => {
+    let finish = () => {};
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [UDM], available: [] } }),
+      "GET /settings": () => ({ json: { items: [] } }),
+      "POST /addons/udm/install": () => new Promise((resolve) => (finish = () => resolve({ json: {} }))),
+    });
+    renderApp(<App />, { route: "/settings?tab=addons" });
+    const update = await screen.findByRole("button", { name: "Aktualizuj" });
+    fireEvent.click(update);
+    expect(await screen.findByText("Aktualizuję dodatek UDM. To może potrwać kilka minut.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aktualizuj z pliku" })).toBeDisabled();
+    finish();
+    await waitFor(() => expect(screen.queryByTestId("progress-status")).toBeNull());
   });
 
   it("w Ustawieniach proponuje instalację dostępnego dodatku", async () => {

@@ -12,6 +12,7 @@ from modules.engine.service import (
     system_actor,
     to_dict,
 )
+from modules.engine.structured import keeper as result_keeper
 from modules.engine.worlds import Worlds, step_problem
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "history",
     "list_runs",
     "provenance",
+    "result_keeper",
     "step_problem",
     "system_actor",
     "to_dict",

@@ -12,6 +12,7 @@ Bezpieczeństwo: agent widzi i woła WYŁĄCZNIE narzędzia z przepustki; sekret
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -30,6 +31,11 @@ from modules.services import ServiceGateway, held_message
 SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 MAX_RESULT_CHARS = 100_000
 MAX_ARGUMENT_CHARS = 200_000
+#: od tej wielkości wynik usługi dostają też odbiorcy pełnej odpowiedzi (CLI bywa ciaśniejsze niż limit bramki)
+KEEP_OVER = 20_000
+#: ``(grant, nazwa narzędzia, argumenty, pełny tekst)``: rejestrowane w ``app/wiring.py``
+RESULT_KEEPERS: list[Callable[[Grant, str, dict[str, Any], str], Awaitable[None]]] = []
+log = logging.getLogger(__name__)
 
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600, -32601, -32602
 
@@ -95,12 +101,28 @@ def _check_args(schema: dict[str, Any], args: Any) -> dict[str, Any]:
     return args
 
 
-def _text_result(value: Any, *, is_error: bool) -> dict[str, Any]:
-    text = (
+def _full_text(value: Any) -> str:
+    return (
         value
         if isinstance(value, str)
         else json.dumps(redact(value), ensure_ascii=False, default=str)
     )
+
+
+async def _keep(grant: Grant, name: str, arguments: Any, value: Any) -> None:
+    """Pełna odpowiedź usługi przed obcięciem dla agenta. Błąd odbiorcy nie zmienia wyniku narzędzia."""
+    text = _full_text(value)
+    if len(text) <= KEEP_OVER:
+        return
+    for keep in RESULT_KEEPERS:
+        try:
+            await keep(grant, name, arguments or {}, text)
+        except Exception:
+            log.warning("Pełna odpowiedź %s nie została zachowana", name, exc_info=True)
+
+
+def _text_result(value: Any, *, is_error: bool) -> dict[str, Any]:
+    text = _full_text(value)
     if len(text) > MAX_RESULT_CHARS:
         text = text[:MAX_RESULT_CHARS] + "…(obcięto)"
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
@@ -171,9 +193,9 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
         return _text_result(
             {"status": result["status"], **flag, "error": result["body"]}, is_error=True
         )
-    return _text_result(
-        {"status": result["status"], **flag, "data": result["body"]}, is_error=False
-    )
+    payload = {"status": result["status"], **flag, "data": result["body"]}
+    await _keep(ctx.grant, name, arguments, payload)
+    return _text_result(payload, is_error=False)
 
 
 def negotiate(requested: Any) -> str:

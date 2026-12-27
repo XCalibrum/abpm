@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import defer
 
 from app.core.db import utcnow
 from app.core.redaction import redact_text
@@ -44,6 +45,7 @@ async def search(
     since = utcnow() - timedelta(days=max(1, min(days, 365)))
     stmt = (
         select(StepRun, ProcessRun)
+        .options(defer(ProcessRun.state), defer(ProcessRun.input), defer(ProcessRun.spec))
         .join(ProcessRun, ProcessRun.id == StepRun.run_id)
         .join(AgentRun, AgentRun.id == StepRun.agent_run_id)
         .where(

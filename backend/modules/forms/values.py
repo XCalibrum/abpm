@@ -13,6 +13,7 @@ from modules.forms.spec import MAX_TABLE_ROWS, Form, FormField, parse_date_value
 
 MAX_TEXT = 2000
 MAX_TEXTAREA = 20_000
+MAX_CELL = 100_000
 _DATE_HINT = {"date": "RRRR-MM-DD", "datetime": "RRRR-MM-DDTGG:MM", "time": "GG:MM"}
 
 
@@ -71,7 +72,10 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
         for item in raw:
             if not isinstance(item, dict):
                 return bad("wybierz wiersze z tabeli")
-            rows.append({str(k): _cell(v) for k, v in item.items() if not keys or k in keys})
+            row = {str(k): _cell(v) for k, v in item.items() if not keys or k in keys}
+            if any(len(v) > MAX_CELL for v in row.values()):
+                return bad(f"najwyżej {MAX_CELL} znaków w komórce")
+            rows.append(row)
         if f.select == "one" and len(rows) > 1:
             return bad("wybierz jeden wiersz")
         return rows, None
@@ -142,7 +146,7 @@ def _cell(value: Any) -> str:
         return ""
     if isinstance(value, bool):
         return "tak" if value else "nie"
-    return str(value)[:2000]
+    return str(value)
 
 
 def table_text(rows: list[dict[str, str]]) -> str:
@@ -169,7 +173,7 @@ def _show(f: FormField, value: Any) -> str:
     if f.type == "amount":
         return f"{value} {f.unit}".strip()
     if f.type in ("data", "json") or isinstance(value, dict):
-        return json.dumps(value, ensure_ascii=False)[:2000]
+        return json.dumps(value, ensure_ascii=False)
     if isinstance(value, list):
         return ", ".join(f.option_label(v) if f.type == "multi" else str(v) for v in value)
     return str(value)

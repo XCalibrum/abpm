@@ -38,7 +38,7 @@ from modules import sources as sources_module
 from modules import triggers as triggers_module
 from modules.chat import task_assistant
 from modules.credentials import CredentialStore, OAuthLogin, UsageCheck
-from modules.engine import Engine
+from modules.engine import Engine, result_keeper
 from modules.engine import excerpts as engine_excerpts
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
@@ -209,6 +209,7 @@ def build_container(settings: Settings) -> Container:
     human.RUN_NAME_COLUMN[:] = [engine.run_name_column]
     observer = autonomy.Observer(db.sessionmaker)
     human.CREATED[:] = [observer.note]  # A48: przewidywanie zapisane przed decyzją
+    mcp_gateway.RESULT_KEEPERS[:] = [result_keeper(db.sessionmaker)]  # A15: pełne odpowiedzi usług
     # plik z formularza zadania pobiera ten, kto widzi zadanie
     files.READERS[:] = [human.file_reader]
     files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element

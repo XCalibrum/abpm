@@ -22,6 +22,7 @@ import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from types import SimpleNamespace
 from typing import Any
 
 from sqlalchemy import (
@@ -61,7 +62,6 @@ from modules import (
 )
 from modules.agents import ToolScope
 from modules.engine import excerpts, links, protocol, provenance, structured, visibility
-from modules.engine import structured as structured_limits
 from modules.engine.holds import PHASE as HOLD_PHASE
 from modules.engine.holds import Holding
 from modules.engine.locking import Locking
@@ -84,7 +84,10 @@ from modules.runtime import provenance as agent_provenance
 
 log = logging.getLogger("abpm.engine")
 
-MAX_INPUT = 50_000
+#: dane wejściowe budowane przez silnik (parametry, wyniki rodzica, dane zdarzenia): limit z czytelnym błędem, bez ucinania
+MAX_STORED_INPUT = structured.MAX_VALUE_CHARS
+#: od tej wielkości odpowiedź usługi zapisujemy w stanie raz (w wywołaniu), nie drugi raz w ``data``
+SINGLE_COPY_FROM = 100_000
 MAX_SUMMARY = 300
 TICK_SECONDS = 15
 #: ile przebiegów naraz pracuje na bazie w jednym węźle, reszta czeka w kolejce (inaczej tysiące naraz wyczerpują
@@ -242,12 +245,20 @@ def _cell_text(value: Any) -> str:
     if isinstance(value, bool):
         return "tak" if value else "nie"
     if isinstance(value, dict | list):
-        return json.dumps(value, ensure_ascii=False)[:2000]
-    return str(value)[:2000]
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
 
 
 def _typed(field: FormField, value: Any) -> Any:
-    """Wartość strukturalna (JSON z danych albo zdarzenia) w kształcie typu pola. Niepasująca = ``None``."""
+    """Wartość strukturalna (JSON z danych albo zdarzenia) w kształcie typu pola. Niepasująca = ``None``.
+    Ponad limit = błąd, nigdy obcięta."""
+    out = _shaped(field, value)
+    if out is not None and (size := structured.size_of(out)) > structured.MAX_VALUE_CHARS:
+        raise structured.too_big(f"Pole „{field.label}”", size)
+    return out
+
+
+def _shaped(field: FormField, value: Any) -> Any:
     if value is None:
         return None
     if field.type == "table":
@@ -412,6 +423,30 @@ def _match_summary(matches: list[dict[str, Any]]) -> str:
         label = "dodano" if result == "created" else "pominięto"
         parts.append(f"bez trafień: {counts[None]} ({label})")
     return ", ".join(parts) or "brak wierszy"
+
+
+#: dopisek pod tekstem, który AI napisała, widząc skrócone wyniki
+PARTIAL_NOTE = "_Napisane na podstawie skróconych wyników kroków: całość jest w przebiegu._"
+
+
+def _state_error(st: dict[str, Any]) -> str:
+    """Komunikat, gdy stan przebiegu przekracza limit (inaczej pusty tekst)."""
+    size = structured.size_of(st)
+    if size <= structured.MAX_STATE_CHARS:
+        return ""
+    return structured.too_big("Dane zebrane w przebiegu", size, structured.MAX_STATE_CHARS).message
+
+
+def _whole_context(lines: list[str]) -> str:
+    """Dane dla AI budującej parametry: w całości albo czytelny błąd (kawałek dałby błędne parametry)."""
+    text = "\n\n".join(lines)
+    if len(text) > structured.AI_CONTEXT_CHARS:
+        raise structured.too_big(
+            "Dane z przebiegu są za duże dla AI, podaj źródła parametrów zamiast pytać AI",
+            len(text),
+            structured.AI_CONTEXT_CHARS,
+        )
+    return text
 
 
 def _previous(st: dict[str, Any], step: Step) -> str:
@@ -660,6 +695,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         waive: frozenset[str] = frozenset(),
     ) -> ProcessRun:
         """Zapisuje przebieg (bez commitu i bez startu pracy). ``parent`` — przebieg nadrzędny podprocesu."""
+        if (size := len(input_text)) > MAX_STORED_INPUT:
+            raise structured.too_big("Dane wejściowe procesu", size, MAX_STORED_INPUT)
         process = await processes.get_for(s, actor, process_id)  # cudzy prywatny proces = 404
         spec = await processes.published_spec(
             s, process
@@ -716,7 +753,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             name=spec.name,
             spec=spec.model_dump(),
             current_step=spec.start,
-            input=input_text.strip()[:MAX_INPUT],
+            input=input_text.strip(),
             summary=summary.strip()[:MAX_SUMMARY],
             state={
                 **_fresh_state(),
@@ -1428,12 +1465,13 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     self._again.discard(run_id)
                     continue
                 break
-        except Exception:
+        except Exception as exc:
             log.exception("Przebieg %s zakończył się błędem", run_id)
             async with self.sessionmaker() as s:
                 run = await s.get(ProcessRun, run_id)
                 if run is not None and run.status in OPEN_STATUSES:
-                    await self._finish(s, run, "failed", MESSAGES["internal"])
+                    message = exc.message if isinstance(exc, DomainError) else MESSAGES["internal"]
+                    await self._finish(s, run, "failed", message)
                     await s.commit()
         finally:
             self._tasks.pop(run_id, None)
@@ -2027,7 +2065,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         status = result.get("status")
         ok = bool(result.get("ok", True))
         text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, default=str)
-        text = redact_text(text or "")[: structured.MAX_RESPONSE_CHARS // 5]
+        text = redact_text(text or "")
         if not ok:
             return await self._fail_step(
                 run_id,
@@ -2035,16 +2073,17 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 step,
                 f"Usługa odpowiedziała statusem {status}. {text[:500]}".strip(),
             )
+        if len(text) > structured.MAX_VALUE_CHARS:
+            error = structured.too_big(
+                "Wywołanie się udało, ale odpowiedź usługi jest za duża", len(text)
+            )
+            return await self._fail_step(run_id, rec_id, step, error.message)
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             rec = await s.get(StepRun, rec_id)
             if rec is None or run.status != "running":
                 return False
-            too_big = (
-                len(json.dumps(body, ensure_ascii=False, default=str))
-                > structured.MAX_RESPONSE_CHARS
-            )
-            stored = {"skrócone": True} if too_big else body
+            single = isinstance(body, dict) and len(text) > SINGLE_COPY_FROM
             st.setdefault("tools", {})[step.id] = [
                 {
                     "operation": step.service_operation,
@@ -2054,17 +2093,22 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     "ok": True,
                     "mock": bool(result.get("mock")),
                     "mock_example": result.get("mock_example"),
-                    "response": stored,
+                    "response": body,
+                    "as_data": single,
                 }
             ]
-            if isinstance(stored, dict):
-                st.setdefault("data", {})[step.id] = stored
+            if isinstance(body, dict) and not single:
+                st.setdefault("data", {})[step.id] = body
+            else:
+                st.get("data", {}).pop(step.id, None)
             output = text or f"Status {status}"
             self._end_rec(rec, "done", output=output)
             _put_result(st, step, output, origin)
-            self._go(run, st, _next_target(spec, step))
-            await s.commit()
-        return True
+            if not (full := _state_error(st)):
+                self._go(run, st, _next_target(spec, step))
+                await s.commit()
+                return True
+        return await self._fail_step(run_id, rec_id, step, full)
 
     async def _at_script(self, run_id: str, step: Step) -> bool:
         """Skrypt Starlark bez agenta: wartości ze źródeł kroku do ``main(data)``, słownik z wyniku do danych
@@ -2081,6 +2125,10 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         except DomainError as exc:
             return await self._fail_step(run_id, rec_id, step, exc.message)
         text = self.script_text(result)
+        size = max(len(text), structured.size_of(result))
+        if size > structured.MAX_VALUE_CHARS:
+            error = structured.too_big("Wynik skryptu jest za duży", size)
+            return await self._fail_step(run_id, rec_id, step, error.message)
         async with self.sessionmaker() as s:
             run, spec, st = await self._load(s, run_id)
             done = await s.get(StepRun, rec_id)
@@ -2090,9 +2138,11 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 st.setdefault("data", {})[step.id] = result
             self._end_rec(done, "done", output=text)
             _put_result(st, step, text)
-            self._go(run, st, _next_target(spec, step))
-            await s.commit()
-        return True
+            if not (full := _state_error(st)):
+                self._go(run, st, _next_target(spec, step))
+                await s.commit()
+                return True
+        return await self._fail_step(run_id, rec_id, step, full)
 
     @staticmethod
     def script_data(inputs: dict[str, str], st: dict[str, Any]) -> dict[str, Any]:
@@ -2104,7 +2154,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         if isinstance(result, dict) and isinstance(result.get("text"), str):
             result = result["text"]
         text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
-        return redact_text(text)[: structured.MAX_RESPONSE_CHARS // 5]
+        return redact_text(text)
 
     def _call_args(
         self, step: Step, st: dict[str, Any], op: services.OperationDef
@@ -2216,7 +2266,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         if raw in (None, ""):
             return None
         if isinstance(raw, dict | list) and field["type"] in ("text", "textarea"):
-            return redact_text(json.dumps(raw, ensure_ascii=False))[:20_000]
+            # bez ucinania: pole ponad limit obiektu daje czytelny błąd zapisu
+            return redact_text(json.dumps(raw, ensure_ascii=False))
         if (
             field["type"] in ("text", "textarea", "choice")
             and isinstance(raw, int | float)
@@ -2925,7 +2976,12 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             )
         }
         results = {r["step"]: r["text"] for r in st["results"]}
-        context = "\n\n".join(f"## {r['title']}\n{r['text']}" for r in st["results"])[:12_000]
+        sections = [(r["title"], r["text"]) for r in st["results"]]
+        whole = "\n\n".join(f"## {title}\n{text}" for title, text in sections)
+        context, partial = whole, len(whole) > structured.AI_CONTEXT_CHARS
+        if partial:  # krótka informacja może powstać ze skrótów, wartość pola już nie
+            context = structured.fair_clip(sections, structured.AI_CONTEXT_CHARS)
+        titles = {r["step"]: r["title"] for r in st["results"]}
         run = await s.get(ProcessRun, run_id)
         err = st.get("error") or {}
         system_values = {
@@ -2953,6 +3009,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                         owner_id=run.owner_id if run else None,
                     )
                 values[f.key] = "" if answer.strip().upper().startswith("BRAK") else answer.strip()
+                if partial and values[f.key]:
+                    values[f.key] += "\n\n" + PARTIAL_NOTE
                 continue
             if f.source == "const" and f.type == "table":
                 values[f.key] = [dict(row) for row in f.rows]  # tabela stała: wiersze z definicji
@@ -2995,6 +3053,19 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     )
                     raw = found[0].location if found else ""
             if f.ai and f.source not in ("const", "system"):
+                given = context
+                if partial:  # AI dostaje wynik wskazanego kroku w całości albo nic, nigdy kawałek
+                    own = f"## {titles.get(f.step, '')}\n{results.get(f.step, '')}"
+                    if f.step in results and len(own) <= structured.AI_CONTEXT_CHARS:
+                        given = own
+                    elif step.kind == "publish":  # nikt nie uzupełni pola
+                        raise structured.too_big(
+                            f"Pole „{f.label}”: wyniki kroków są za duże dla AI",
+                            len(whole),
+                            structured.AI_CONTEXT_CHARS,
+                        )
+                    else:  # zostaje puste, człowiek zdecyduje
+                        continue
                 hint = f"\nWskazówka: {f.prompt}" if f.prompt else ""
                 options = (
                     f"\nDozwolone wartości: {', '.join(o.label for o in f.options)}"
@@ -3006,7 +3077,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     answer = await self.runs.complete(
                         "Na podstawie wyników poprzednich kroków podaj wartość pola formularza. Odpowiedz samą "
                         f"wartością; gdy nie masz pewności, odpowiedz dokładnie: BRAK.\nPole: {f.label}{hint}{options}"
-                        f"\n\nWyniki kroków:\n{context}",
+                        f"\n\nWyniki kroków:\n{given}",
                         timeout=60.0,
                         purpose="process",
                         context_ref=run_id,
@@ -3321,7 +3392,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             "a gdy wartości nie ma, pomiń klucz.\n\n"
             f"Parametry:\n{schema}\n\n"
             f"Polecenie: {step.param_prompt.strip() or 'uzupełnij parametry według wskazówek'}\n\n"
-            "Dane z przebiegu:\n" + "\n\n".join(context)[:12000]
+            f"Dane z przebiegu:\n{_whole_context(context)}"
         )
         await s.commit()  # przed AI: bez otwartego zapisu (blokada bazy)
         async with released():
@@ -3420,7 +3491,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 st.get("event") is not None
             ):  # agenci podprocesu widzą te same dane zdarzenia co rodzic
                 body = json.dumps(st["event"], ensure_ascii=False, indent=2)
-                lines.append("Dane zdarzenia:\n\n" + body[: structured_limits.EVENT_TEXT])
+                lines.append("Dane zdarzenia:\n\n" + body)
             try:
                 values = await self._subprocess_values(s, run, spec, st, step, lines)
                 if not await self._still_open(s, run, rec):
@@ -3486,12 +3557,17 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             edges = spec.outgoing(step.id, "next")
             seen: dict[str, str] = {}
             chosen = None
-            for edge in edges:
-                if edge.when is None:
-                    continue
-                if self._rule_holds(spec, edge.when, st, seen):
-                    chosen = edge
-                    break
+            try:
+                for edge in edges:
+                    if edge.when is None:
+                        continue
+                    if self._rule_holds(spec, edge.when, st, seen):
+                        chosen = edge
+                        break
+            except DomainError as exc:
+                rec_id = rec.id
+                await s.commit()
+                return await self._fail_step(run_id, rec_id, step, exc.message)
             chosen = chosen or next((e for e in edges if not e.when and not e.condition), None)
             output = "\n".join(f"{name}: {value}" for name, value in seen.items())
             if chosen is None:
@@ -3712,6 +3788,9 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             if tools:
                 st.setdefault("tools", {})[step.id] = tools
             _put_result(st, step, text, agent_provenance.of_run(done))
+            if full := _state_error(st):
+                await s.rollback()
+                return await self._fail_step(run_id, rec_id, step, full)
             if reviewer and protocol.rejected(verdict):
                 return await self._reject(s, run, spec, step, st, rec, text, verdict or "")
             if step.approval:
@@ -3904,13 +3983,53 @@ async def list_runs(
         )
     total = await s.scalar(select(func.count()).select_from(ProcessRun).where(*where))
     stmt = (
-        select(ProcessRun)
+        select(*_LIST_COLUMNS)
         .where(*where)
         .order_by(ProcessRun.created_at.desc())
         .limit(max(1, min(limit, 200)))
         .offset(max(0, offset))
     )
-    return [to_dict(r, _current_title(r)) for r in await s.scalars(stmt)], total or 0
+    rows = [_list_row(r) for r in (await s.execute(stmt)).mappings()]
+    return [to_dict(r, _current_title(r)) for r in rows], total or 0
+
+
+#: ile znaków danych wejściowych pokazuje lista (całość w szczegółach przebiegu)
+LIST_INPUT = 2000
+#: stan przebiegu bywa duży (wyniki kroków), więc lista czyta z niego tylko to, co pokazuje
+_LIST_COLUMNS = (
+    ProcessRun.id,
+    ProcessRun.process_id,
+    ProcessRun.process_version,
+    ProcessRun.parent_run_id,
+    ProcessRun.branch_name,
+    ProcessRun.name,
+    ProcessRun.status,
+    ProcessRun.current_step,
+    func.substr(ProcessRun.input, 1, LIST_INPUT + 1).label("input"),
+    ProcessRun.summary,
+    ProcessRun.error,
+    ProcessRun.spec,
+    ProcessRun.wake_at,
+    ProcessRun.created_at,
+    ProcessRun.finished_at,
+    ProcessRun.state["lock_wait"]["holder"].label("holder"),
+    ProcessRun.state["pending"]["phase"].label("phase"),
+    ProcessRun.state["source"].label("source"),
+    ProcessRun.state["repair"].label("repair"),
+)
+
+
+def _list_row(row: Any) -> Any:
+    data = dict(row)
+    if len(data["input"]) > LIST_INPUT:
+        data["input"] = data["input"][:LIST_INPUT] + "…"
+    data["state"] = {
+        "lock_wait": {"holder": data.pop("holder")},
+        "pending": {"phase": data.pop("phase")},
+        "source": data.pop("source"),
+        "repair": data.pop("repair"),
+    }
+    return SimpleNamespace(**data)
 
 
 async def _branch_path(s: AsyncSession, spec: ProcessSpec, branch: ProcessRun) -> dict[str, Any]:

@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.19.2 — 2026-12-27
+- Pole tylko do odczytu w podglądzie nie blokuje akceptacji swoją długością ani wzorcem i zostaje w całości.
+
 ## 0.19.1 — 2026-12-26
 - `human.claimed` to wyjątek `claims.Taken` z `holder_name`, żeby API aplikacji mogło dać komunikat w swoim języku. Komunikat w UI bez zmian.
 

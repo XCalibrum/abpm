@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.55.0 — 2026-12-27
+- Podgląd przebiegu na schemacie: gdy wybrane albo trwające kroki są poza ekranem, widok do nich podjeżdża. Wygaszanie strzałek jest płynne.
+
 ## 0.54.0 — 2026-12-26
 - Bramka „wszystkimi naraz”: w każdej gałęzi „Zawsze”, „Rozstrzyga AI” albo „Warunki z danych”, warunek widoczny na strzałce.
 - Gałęzie bramki to osobne sekcje w kolorze swojej strzałki.

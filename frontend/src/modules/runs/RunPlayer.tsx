@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ArrowDown, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Alert, Button, Card, Segmented } from "@/modules/design_system";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
 import type { PoolOut, ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
-import { useMediaQuery } from "@/shared/useMediaQuery";
+import { formatDuration } from "./duration";
+import { formatTime } from "./runsFormat";
+import { OPEN, POLL_MS, type RunStatus } from "./runsApi";
+import { RunTimeline, type Bar } from "./RunTimeline";
+import { mergeTimeline } from "./timelineMerge";
+
+export { formatDuration };
 
 export interface TimelineEvent {
   seq: number;
@@ -26,6 +31,8 @@ export interface TimelineEvent {
   run_id?: string;
   /** nazwa gałęzi, `null` = sam przebieg */
   branch?: string | null;
+  /** ustalone: następna odpowiedź z samymi zmianami go nie powtórzy */
+  final?: boolean;
 }
 interface Timeline {
   run_id: string;
@@ -35,27 +42,16 @@ interface Timeline {
   /** definicja procesu, jaką uruchomiono (do widoku procesu z podświetloną drogą) */
   spec?: ProcessSpec;
   events: TimelineEvent[];
+  /** znacznik do pobrania samych zmian (`?since=`), `delta` = odpowiedź ma tylko je */
+  cursor?: string;
+  delta?: boolean;
 }
 
-const SPEEDS = ["0.5", "1", "2"] as const;
-type Speed = (typeof SPEEDS)[number];
-/** Czas pokazania jednego kroku przy prędkości 1x. */
-const STEP_MS = 1400;
-
-export const formatDuration = (ms: number | null): string => {
-  if (ms === null) return "—";
-  if (ms < 1000) return `${ms} ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1).replace(".", ",")} s`;
-  const m = Math.floor(s / 60);
-  return `${m} min ${Math.round(s - m * 60)} s`;
-};
-
-/** Podsumowanie odtwarzanego przebiegu: czas, najdłuższy krok, poprawki, odrzucenia i błędy. */
+/** Podsumowanie przebiegu: czas, najdłuższy krok, poprawki, odrzucenia i błędy. */
 export function summarize(events: TimelineEvent[]) {
   // czas gałęzi mieści się w czasie kroku „Rozdziel”, więc się go nie dodaje
   const total = events.reduce((n, e) => n + (e.branch ? 0 : (e.duration_ms ?? 0)), 0);
-  const longest = events.reduce<TimelineEvent | null>((best, e) => ((e.duration_ms ?? -1) > (best?.duration_ms ?? -1) ? e : best), null);
+  const longest = events.reduce<TimelineEvent | null>((best, e) => (e.kind !== "fork" && (e.duration_ms ?? -1) > (best?.duration_ms ?? -1) ? e : best), null);
   return {
     total,
     longest,
@@ -66,205 +62,253 @@ export function summarize(events: TimelineEvent[]) {
 }
 
 const edgeLabelKey = (e: TimelineEvent) => (e.edge?.kind === "rework" ? "run.player.edge_rework" : e.edge?.kind === "error" ? "run.player.edge_error" : null);
+const eventKey = (e: TimelineEvent) => `${e.run_id}:${e.seq}`;
+const isOpen = (status: string | undefined) => OPEN.includes(status as RunStatus);
+const isWorking = (e: TimelineEvent) => e.status === "running" || e.status === "waiting";
 
-const TONE: Record<string, string> = {
-  done: "border-success/60",
-  rejected: "border-warning/70",
-  failed: "border-danger/70",
-  waiting: "border-accent/50",
-  running: "border-accent/50",
-};
+const DOT: Record<string, string> = { done: "bg-success", rejected: "bg-warning", failed: "bg-danger", waiting: "bg-accent", running: "bg-accent" };
+const PAGE = 50;
 
-/** Równoległe pasy: jeden na przebieg i gałąź, kroki ułożone wg czasu. */
-function Lanes({ events, index, onPick }: { events: TimelineEvent[]; index: number; onPick: (i: number) => void }) {
+/** Droga przebiegu jako lista (stronami), do czytania bez osi. */
+function PathList({ events, selected, onPick }: { events: TimelineEvent[]; selected: number; onPick: (i: number) => void }) {
   const t = useT();
-  if (!events.some((e) => e.branch)) return null;
-  const start = Math.min(...events.map((e) => Date.parse(e.started_at)));
-  const end = Math.max(...events.map((e) => Date.parse(e.finished_at ?? e.started_at)));
-  const span = Math.max(1, end - start);
-  const lanes = [null, ...new Set(events.flatMap((e) => (e.branch ? [e.branch] : [])))];
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<number | null>(null);
+  const shown = page ?? Math.floor(selected / PAGE);
+  const pages = Math.ceil(events.length / PAGE);
   return (
-    <div role="group" aria-label={t("run.player.lanes")} className="space-y-1">
-      {lanes.map((lane) => (
-        <div key={lane ?? ""} className="flex items-center gap-2 text-xs">
-          <span className="w-28 shrink-0 truncate text-muted">{lane ?? t("run.player.main_lane")}</span>
-          <div className="relative h-5 min-w-0 flex-1 rounded bg-raised">
-            {events.map((e, i) => {
-              if ((e.branch ?? null) !== lane) return null;
-              const left = ((Date.parse(e.started_at) - start) / span) * 100;
-              // trwający krok sięga do końca osi
-              const width = (((e.finished_at ? Date.parse(e.finished_at) : end) - Date.parse(e.started_at)) / span) * 100;
-              return <button key={`${e.run_id}:${e.seq}`} type="button" title={e.title} aria-label={`${lane ?? t("run.player.main_lane")}: ${e.title}`} onClick={() => onPick(i)} style={{ left: `${Math.min(left, 99)}%`, width: `${Math.max(width, 1)}%` }} className={cn("absolute inset-y-0.5 rounded border bg-surface", TONE[e.status] ?? "border-border", i > index && "opacity-40", i === index && "bg-accent/30")} />;
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-xs text-muted hover:text-text">{t("run.player.path")}</summary>
+      {open && (
+        <div className="mt-2 space-y-1">
+          <ol aria-label={t("run.player.path")} className="space-y-1">
+            {events.slice(shown * PAGE, (shown + 1) * PAGE).map((e, k) => {
+              const i = shown * PAGE + k;
+              const label = edgeLabelKey(e);
+              return (
+                <li key={eventKey(e)} aria-current={i === selected ? "step" : undefined}>
+                  <button type="button" onClick={() => onPick(i)} className={cn("flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-1.5 text-left text-sm hover:border-accent/60", i === selected && "shadow-glow")}>
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT[e.status] ?? "bg-muted")} />
+                    <span className="min-w-0 flex-1 truncate">{e.title}</span>
+                    {e.branch && <span className="max-w-[40%] shrink-0 truncate rounded-full bg-accent/10 px-2 text-xs text-accent">{e.branch}</span>}
+                    {e.round > 1 && <span className="shrink-0 rounded-full bg-warning/15 px-2 text-xs text-warning">{t("run.player.round", { n: e.round })}</span>}
+                    {label && <span className={cn("shrink-0 text-xs", e.edge?.kind === "error" ? "text-danger" : "text-warning")}>{t(label)}</span>}
+                    <span className="shrink-0 text-xs text-muted">{t(`run.player.status.${e.status}`)}</span>
+                  </button>
+                </li>
+              );
             })}
-          </div>
+          </ol>
+          {pages > 1 && (
+            <div className="flex items-center justify-between text-xs text-muted">
+              <button type="button" className="link disabled:opacity-40" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
+                {t("run.player.page_prev")}
+              </button>
+              <span>{t("run.player.page", { n: shown + 1, total: pages })}</span>
+              <button type="button" className="link disabled:opacity-40" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
+                {t("run.player.page_next")}
+              </button>
+            </div>
+          )}
         </div>
-      ))}
-    </div>
+      )}
+    </details>
   );
 }
 
-/** Odtwarzacz zapisanego przebiegu: kolejne kroki po drodze, którą przeszedł proces, z osią czasu i podsumowaniem. */
-export function RunPlayer({ runId, processId }: { runId: string; processId?: string | null }) {
+/**
+ * Przebieg w czasie: oś z torem na każdą równoległą gałąź ustawia chwilę, a schemat procesu pokazuje stan w tej chwili
+ * (wszystkie trwające kroki naraz). Trwający przebieg dopisuje się sam, dopóki nie cofnie się chwili.
+ */
+export function RunPlayer({ runId, processId, status }: { runId: string; processId?: string | null; status?: string }) {
   const t = useT();
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const [data, setData] = useState<Timeline | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<Speed>("1");
-  const host = useRef<HTMLDivElement>(null);
+  /** wybrana chwila, `null` = koniec (dla trwającego: na żywo) */
+  const [moment, setMoment] = useState<{ key: string; time: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [pools, setPools] = useState<PoolOut[]>([]);
+  const open = isOpen(data?.status);
+  const poll = open || isOpen(status);
 
+  useEffect(() => setMoment(null), [runId]);
+  /** ostatnio złożona oś: do niej doklejają się zmiany */
+  const held = useRef<Timeline | null>(null);
   useEffect(() => {
-    api<Timeline>(`/process-runs/${runId}/timeline`).then(
-      (d) => {
-        setData(d);
-        setIndex(0);
-      },
-      (e: unknown) => setError(humanMessage(e)),
-    );
-  }, [runId]);
+    let alive = true;
+    const load = () => {
+      const before = held.current?.run_id === runId ? held.current : null;
+      const since = before?.cursor ? `?since=${before.cursor}` : "";
+      return api<Timeline>(`/process-runs/${runId}/timeline${since}`).then(
+        (d) => {
+          if (!alive) return;
+          held.current = mergeTimeline(before, d);
+          setData(held.current);
+          setError(null);
+          setNow(Date.now());
+        },
+        (e: unknown) => alive && setError(humanMessage(e)),
+      );
+    };
+    void load();
+    const timer = poll ? setInterval(() => void load(), POLL_MS) : undefined;
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [runId, status, poll]);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [open]);
   useEffect(() => {
     if (!processId) return;
     api<ProcessDetail>(`/processes/${processId}`).then((p) => setPools(p.pools), () => undefined);
   }, [processId]);
 
   const events = useMemo(() => data?.events ?? [], [data]);
+  const { bars, start, end } = useMemo(() => {
+    const approvals = new Set((data?.spec?.steps ?? []).filter((s) => s.approval).map((s) => s.id));
+    const stamps = events.flatMap((e) => [Date.parse(e.started_at), Date.parse(e.finished_at ?? e.started_at)]);
+    const latest = Math.max(...stamps, 0);
+    // trwający krok sięga „teraz” (zegar przeglądarki może się spóźniać), przerwany do końca przebiegu
+    const edge = open ? Math.max(now, latest) : Math.max(Date.parse(data?.finished_at ?? "") || 0, latest);
+    const list: Bar[] = events.map((e) => ({
+      key: eventKey(e),
+      title: e.title,
+      branch: e.branch ?? "",
+      status: e.status,
+      kind: e.kind,
+      round: e.round,
+      start: Date.parse(e.started_at),
+      end: e.finished_at ? Date.parse(e.finished_at) : edge,
+      human: e.kind === "manual" || e.status === "waiting" && e.kind !== "fork" || approvals.has(e.step_id),
+    }));
+    return { bars: list, start: Math.min(...list.map((b) => b.start)), end: edge };
+  }, [events, data, open, now]);
+
   const last = events.length - 1;
-  // droga do bieżącego kroku: kroki i przewody, które przebieg już przeszedł
+  const automatic = useMemo(() => {
+    const find = (test: (e: TimelineEvent) => boolean) => {
+      for (let i = events.length - 1; i >= 0; i--) if (test(events[i]!)) return i;
+      return -1;
+    };
+    const wanted = open ? find((e) => isWorking(e) && e.kind !== "fork") : data?.status === "failed" ? find((e) => e.status === "failed") : -1;
+    return wanted >= 0 ? wanted : last;
+  }, [events, open, data, last]);
+  const picked = moment ? events.findIndex((e) => eventKey(e) === moment.key) : -1;
+  const index = picked >= 0 ? picked : automatic;
+  const time = picked >= 0 ? moment!.time : end;
+  const live = open && picked < 0;
+
+  // co trwa i co już przebieg przeszedł w wybranej chwili
+  const unfinishedAt = (i: number) => bars[i]!.start <= time && (bars[i]!.end > time || !events[i]!.finished_at);
+  const running = events.map((_, i) => i).filter(unfinishedAt);
+  const reached = events.map((_, i) => i).filter((i) => bars[i]!.start <= time || i === index);
+  const walked = reached.filter((i) => events[i]!.finished_at && bars[i]!.end <= time).flatMap((i) => (events[i]!.edge ? [events[i]!.edge!] : []));
+  const stepIds = [...new Set(reached.map((i) => events[i]!.step_id))];
+  const activeIds = [...new Set(running.map((i) => events[i]!.step_id))];
+  const current = events[index];
+  // schemat przelicza się tylko, gdy zmienił się obraz, a nie co sekundę zegara
+  const trailKey = JSON.stringify([stepIds, walked.map((e) => e.id), current?.step_id ?? null, activeIds]);
   const trail = useMemo(() => {
-    const upto = events.slice(0, index + 1);
-    const steps = new Set(upto.map((e) => e.step_id));
+    const [steps, edges, at, active] = JSON.parse(trailKey) as [string[], string[], string | null, string[]];
+    const done = new Set(steps);
     const kindOf = new Map((data?.spec?.steps ?? []).map((s) => [s.id, s.kind]));
     // wejścia do gałęzi i do „Połącz” łączą różne przebiegi, więc nie ma ich w zdarzeniach
-    const split = (data?.spec?.edges ?? []).filter((e) => (kindOf.get(e.source) === "fork" || kindOf.get(e.target) === "join") && steps.has(e.source) && steps.has(e.target)).map((e) => e.id);
-    return {
-      steps,
-      edges: new Set(["start", ...split, ...upto.slice(0, -1).flatMap((e) => (e.edge ? [e.edge.id] : []))]),
-      current: events[index]?.step_id ?? null,
-      // gałęzie pracują jednocześnie: wszystkie trwające kroki są wyróżnione
-      active: new Set(upto.filter((e) => e.status === "running" || e.status === "waiting").map((e) => e.step_id)),
-    };
-  }, [events, index, data]);
-  useEffect(() => {
-    if (!playing) return;
-    if (index >= last) {
-      setPlaying(false);
-      return;
-    }
-    const timer = setTimeout(() => setIndex((i) => Math.min(last, i + 1)), STEP_MS / Number(speed));
-    return () => clearTimeout(timer);
-  }, [playing, index, last, speed]);
+    const split = (data?.spec?.edges ?? []).filter((e) => (kindOf.get(e.source) === "fork" || kindOf.get(e.target) === "join") && done.has(e.source) && done.has(e.target)).map((e) => e.id);
+    return { steps: done, edges: new Set(["start", ...split, ...edges]), current: at, active: new Set(active) };
+  }, [trailKey, data]);
 
-  const go = useCallback((i: number) => setIndex(Math.max(0, Math.min(last, i))), [last]);
-  const toggle = () => {
-    if (!playing && index >= last) setIndex(0);
-    setPlaying((p) => !p);
+  const goTo = useCallback((i: number) => setMoment({ key: bars[i]!.key, time: bars[i]!.start }), [bars]);
+  const onStep = (delta: number) => {
+    if (delta > 0 && (index === last || delta === Infinity)) return setMoment(null);
+    goTo(Math.max(0, Math.min(last, index + delta)));
   };
-  const onKey = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === "INPUT") return;
-    if (e.key === " ") {
-      e.preventDefault();
-      toggle();
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      setPlaying(false);
-      go(index + 1);
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      setPlaying(false);
-      go(index - 1);
+  const onMoment = (at: number, bar: number | null) => {
+    if (bar === null && at >= end) return setMoment(null);
+    let i = bar;
+    if (i === null) {
+      // ostatni zaczęty z trwających w tej chwili, a w przerwie ostatni zaczęty
+      let going = -1;
+      let begun = 0;
+      bars.forEach((b, k) => {
+        if (b.start > at) return;
+        begun = k;
+        if (b.end > at && b.kind !== "fork") going = k;
+      });
+      i = going >= 0 ? going : begun;
     }
+    setMoment({ key: bars[i]!.key, time: at });
   };
 
-  if (error) return <Alert>{error}</Alert>;
-  if (!data || events.length === 0) return null;
-  const current = events[index] as TimelineEvent;
-  const done = index >= last && (data.status === "succeeded" || data.status === "failed" || data.status === "cancelled");
+  if (error && !data) return <Alert>{error}</Alert>;
+  if (!data || !current) return null;
+  const finished = data.status === "succeeded" || data.status === "failed" || data.status === "cancelled";
   const sum = summarize(events);
+  const position = t("run.player.position", { n: index + 1, total: events.length });
+  const together = running.filter((i) => events[i]!.kind !== "fork");
+  const took = current.duration_ms ?? bars[index]!.end - bars[index]!.start;
 
   return (
     <Card title={t("run.player.title")} collapseKey="run.player">
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions -- region obsługiwany klawiaturą (spacja, strzałki) */}
-      <div ref={host} role="group" aria-label={t("run.player.title")} tabIndex={0} onKeyDown={onKey} className="space-y-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button aria-label={t("run.player.prev")} onClick={() => { setPlaying(false); go(index - 1); }} disabled={index === 0}>
-            <SkipBack size={14} aria-hidden />
-          </Button>
-          <Button variant="primary" aria-label={t(playing ? "run.player.pause" : "run.player.play")} onClick={toggle}>
-            {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
-          </Button>
-          <Button aria-label={t("run.player.next")} onClick={() => { setPlaying(false); go(index + 1); }} disabled={index >= last}>
-            <SkipForward size={14} aria-hidden />
-          </Button>
-          <Segmented<Speed> label={t("run.player.speed")} value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s.replace(".", ",")}x` }))} />
-          <span className="ml-auto text-xs text-muted" aria-live="polite">
-            {t("run.player.position", { n: index + 1, total: events.length })}
-          </span>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+          <span className="text-sm font-medium tabular-nums">{formatTime(new Date(time).toISOString())}</span>
+          <span className="tabular-nums text-muted">{t("run.player.since_start", { time: formatDuration(Math.max(0, time - start)) })}</span>
+          <span className="text-muted">{position}</span>
+          {open && (
+            <span className="ml-auto">
+              {live ? (
+                <span className="flex items-center gap-1.5 font-medium text-accent">
+                  <span aria-hidden className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
+                  {t("run.player.live")}
+                </span>
+              ) : (
+                <button type="button" className="link" onClick={() => setMoment(null)}>
+                  {t("run.player.go_live")}
+                </button>
+              )}
+            </span>
+          )}
         </div>
-        <input type="range" min={0} max={last} value={index} aria-label={t("run.player.timeline")} onChange={(e) => { setPlaying(false); go(Number(e.target.value)); }} className="w-full accent-[rgb(var(--accent))]" />
 
-        <Lanes events={events} index={index} onPick={(i) => { setPlaying(false); go(i); }} />
+        <RunTimeline bars={bars} start={start} end={end} time={time} selected={index} onMoment={onMoment} onStep={onStep} valueText={`${position}: ${current.title}`} />
 
-        {data.spec && (
-          <div className="h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
-            <ProcessCanvas readOnly heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+        {together.length > 1 && (
+          <div role="group" aria-label={t("run.player.together")} className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted">{t("run.player.together")}:</span>
+            {together.slice(0, 12).map((i) => (
+              <button key={bars[i]!.key} type="button" aria-pressed={i === index} onClick={() => setMoment({ key: bars[i]!.key, time })} className={cn("max-w-full truncate rounded-full border px-2 py-0.5", i === index ? "border-accent bg-accent/15" : "border-border hover:border-accent/60")}>
+                {events[i]!.branch ? `${events[i]!.branch}: ${events[i]!.title}` : events[i]!.title}
+              </button>
+            ))}
+            {together.length > 12 && <span className="text-muted">+{together.length - 12}</span>}
           </div>
         )}
 
-        <details open={!data.spec}>
-          <summary className="cursor-pointer text-xs text-muted hover:text-text">{t("run.player.path")}</summary>
-        <ol aria-label={t("run.player.path")} className="mt-2 space-y-0">
-          {events.map((e, i) => {
-            const reached = i <= index;
-            const isCurrent = i === index;
-            const label = edgeLabelKey(e);
-            return (
-              <li key={`${e.run_id}:${e.seq}`} aria-current={isCurrent ? "step" : undefined}>
-                <button
-                  type="button"
-                  onClick={() => { setPlaying(false); go(i); }}
-                  style={e.branch ? { marginLeft: "1.5rem", width: "calc(100% - 1.5rem)" } : undefined}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-lg border bg-surface px-3 py-2 text-left text-sm transition-[opacity,box-shadow] motion-reduce:transition-none",
-                    reached ? (TONE[e.status] ?? "border-border") : "border-border opacity-40",
-                    isCurrent && "shadow-glow",
-                  )}
-                >
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-raised text-xs tabular-nums">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
-                  {e.branch && <span className="shrink-0 rounded-full bg-accent/10 px-2 text-xs text-accent">{e.branch}</span>}
-                  {e.round > 1 && <span className="rounded-full bg-warning/15 px-2 text-xs text-warning">{t("run.player.round", { n: e.round })}</span>}
-                  <span className="shrink-0 text-xs text-muted">{t(`run.player.status.${e.status}`)}</span>
-                </button>
-                {i < last && (
-                  <div aria-hidden className="flex items-center gap-2 py-1 pl-6 text-xs text-muted">
-                    <span className="relative flex h-6 w-px overflow-hidden bg-border">
-                      {i < index && !reduced && <span className={cn("absolute inset-x-0 top-0 h-3 bg-accent", isCurrent || i === index - 1 ? "motion-safe:animate-pulse" : "")} />}
-                      {i < index && reduced && <span className="absolute inset-0 bg-accent" />}
-                    </span>
-                    <ArrowDown size={12} className={cn(i < index && "text-accent")} />
-                    {label && <span className={cn(e.edge?.kind === "error" ? "text-danger" : "text-warning")}>{t(label)}</span>}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        </details>
+        {data.spec && (
+          <div className="h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
+            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+          </div>
+        )}
 
         <section aria-label={t("run.player.step_panel")} className="space-y-2 rounded-lg border border-border bg-raised p-3 text-sm">
           <h3 className="font-semibold">{current.title}</h3>
-          <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-3">
-            {current.duration_ms !== null && <div><dt className="text-muted">{t("run.player.duration")}</dt><dd>{formatDuration(current.duration_ms)}</dd></div>}
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
+            <div><dt className="text-muted">{t("run.player.duration")}</dt><dd>{formatDuration(took)}</dd></div>
             <div><dt className="text-muted">{t("run.player.status")}</dt><dd>{t(`run.player.status.${current.status}`)}</dd></div>
             <div><dt className="text-muted">{t("run.player.round_label")}</dt><dd>{current.round}</dd></div>
+            {current.branch && <div className="min-w-0"><dt className="text-muted">{t("run.player.branch")}</dt><dd className="truncate">{current.branch}</dd></div>}
           </dl>
           {current.note && <p className="text-warning">{current.note}</p>}
           {current.output ? <Markdown text={current.output} /> : <p className="text-xs text-muted">{t("run.player.no_output")}</p>}
         </section>
 
-        {done && (
+        <PathList events={events} selected={index} onPick={goTo} />
+
+        {finished && (
           <section aria-label={t("run.player.summary")} className="space-y-1 rounded-lg border border-border p-3 text-sm">
             <h3 className="font-semibold">{t("run.player.summary")}</h3>
             <ul className="space-y-0.5 text-xs">

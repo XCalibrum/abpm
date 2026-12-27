@@ -14,7 +14,7 @@ from app.core.errors import DomainError, NotFound
 from app.deps import db_session, get_container
 from app.wiring import Container
 from modules import files, objects, processes
-from modules.engine import links, protocol, samples, service, visibility
+from modules.engine import links, protocol, samples, service, timeline_delta, visibility
 from modules.engine.models import ProcessRun
 from modules.forms import FieldType, Form, FormField
 from modules.identity import Permission, Principal
@@ -376,12 +376,15 @@ async def get_run(
 @router.get("/{run_id}/timeline")
 async def get_timeline(
     run_id: str,
+    since: str = "",
     me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
-    """Zdarzenia przebiegu w kolejności wykonania (do odtwarzacza): czasy, runda, wynik i przejście."""
-    return await service.timeline(s, await _run(s, c, me, run_id))
+    """Zdarzenia przebiegu w kolejności wykonania (oś czasu): czasy, runda, wynik i przejście. ``since`` =
+    ``cursor`` z poprzedniej odpowiedzi: wracają wtedy same zmiany (``delta``)."""
+    line = await service.timeline(s, await _run(s, c, me, run_id))
+    return timeline_delta.apply(line, since)
 
 
 class ResumeIn(BaseModel):

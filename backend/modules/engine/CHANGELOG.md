@@ -7,6 +7,7 @@
 - Lista przebiegów, powiązania rekordu i pamięć przebiegów agenta nie wczytują stanu. Lista pokazuje pierwsze 2000 znaków danych wejściowych.
 - `POST /api/process-runs` przyjmuje dane wejściowe do 1 mln znaków (było 50 tys.), więc start z wiedzą z dawnego przebiegu o dużych wynikach działa.
 - Blok `abpm-data` ponad limit zostaje w tekście wyniku zamiast znikać. Błąd danych w bramce idzie ścieżką błędu z komunikatem.
+- Oś czasu przebiegu (`/timeline`) przyjmuje `since` (znacznik `cursor` z poprzedniej odpowiedzi) i oddaje same zmiany. Bez `since` odpowiedź jest jak dotąd, z polami `cursor` i `final`.
 
 ## 0.58.0 — 2026-12-26
 - Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.

@@ -49,6 +49,8 @@ describe("tabela adresów", () => {
     const matches = (route: string) =>
       appRoutes.some((r) => {
         const a = r.split("/");
+        // trasa pod gwiazdką (ekrany dodatków) obejmuje wszystko pod swoim początkiem
+        if (a.at(-1) === "*") return route === a.slice(0, -1).join("/") || route.startsWith(`${a.slice(0, -1).join("/")}/`);
         const b = route.split("/");
         return a.length === b.length && a.every((part, i) => part === b[i] || (part.startsWith(":") && (b[i] === "new" || b[i] === "_new")));
       });

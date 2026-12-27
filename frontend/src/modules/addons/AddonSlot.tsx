@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
-import { Alert, ErrorBoundary } from "@/modules/design_system";
+import { Alert, ErrorBoundary, ProgressIndicator } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import type { Addon } from "./api";
 import { loadAddon, type AddonModule } from "./sdk";
@@ -26,5 +26,7 @@ export function AddonSlot({ addon, part }: { addon: Addon; part: keyof AddonModu
     <ErrorBoundary>
       <Part />
     </ErrorBoundary>
-  ) : null;
+  ) : (
+    <ProgressIndicator active={!module} />
+  );
 }

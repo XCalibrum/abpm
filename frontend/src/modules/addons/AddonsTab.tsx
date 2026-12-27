@@ -46,7 +46,7 @@ export function AddonsTab() {
     }
   };
 
-  // instalacja z pliku stoi obok „Zainstaluj…”, a gdy nie ma czego proponować, pod listą
+  // instalacja z pliku stoi obok „Zainstaluj…”, a gdy nie ma czego proponować, w ostatniej sekcji dodatku
   const upload = admin && (
     <Button busy={busy === "upload"} onClick={() => file.current?.click()}>
       <Upload size={14} aria-hidden />
@@ -57,7 +57,7 @@ export function AddonsTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      {installed.map((a) => (
+      {installed.map((a, index) => (
         <div key={a.id}>
           <Card
             title={a.name}
@@ -80,6 +80,7 @@ export function AddonsTab() {
             <p className="text-sm">{text(a.description)}</p>
             <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
             <AddonSlot addon={a} part="Settings" />
+            {!available.length && index === installed.length - 1 && upload && <div className="flex justify-end border-t border-border pt-3">{upload}</div>}
           </Card>
         </div>
       ))}
@@ -107,7 +108,7 @@ export function AddonsTab() {
           </div>
         </Card>
       ))}
-      {!available.length && upload && <div>{upload}</div>}
+      {!available.length && !installed.length && upload && <div>{upload}</div>}
       {admin && (
         <input
           ref={file}

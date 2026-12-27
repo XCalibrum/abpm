@@ -72,6 +72,11 @@ const OBJECT = { objectId: "object" as const };
 const PAGE = { pageId: "page" as const };
 
 export const ROUTES: readonly RouteEntry[] = [
+  // dodatki: dalsze ekrany układa dodatek w tych kształtach (lista, nowy, element, widok elementu)
+  r("addons/:addonId", "przegladam/dodatek/:addonId", "browsing/addon/:addonId"),
+  r("addons/:addonId/new/:what", "dodaje/w-dodatku/:addonId/:what", "adding/in-addon/:addonId/:what"),
+  r("addons/:addonId/:item", "edytuje/dodatek/:addonId/:item", "editing/addon/:addonId/:item"),
+  r("addons/:addonId/:item/:view/:ref", "edytuje/dodatek/:addonId/:item/:view/:ref", "editing/addon/:addonId/:item/:view/:ref"),
   // procesy
   r("processes", "przegladam/procesy", "browsing/processes"),
   r("processes/new", "dodaje/proces", "adding/process"),

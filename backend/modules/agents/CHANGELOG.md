@@ -1,5 +1,9 @@
 # CHANGELOG — A10 agents
 
+## 0.22.0 — 2026-12-27
+- `GET /api/agents`: strona liczona bez wczytywania całej tabeli, nowe `exclude` i `text` (słowa w nazwie, roli i modelu), a z `limit` `folder_id=root` obejmuje agentów z niewidocznych folderów.
+- Liczniki na kafelkach czytają tylko skille ze strony, a użycie jako sub-agent tylko listy sub-agentów.
+
 ## 0.21.0 — 2026-12-26
 - Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 agents|skills|knowledge.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`). Dotyczy agentów, skilli i wiedzy (przepis pobierania układany przez serwer nie zmienia wersji).
 

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PenLine, Workflow, Zap } from "lucide-react";
 import {
   Alert,
-  ChoiceField,
   ChoiceList,
   FormPage,
   InputField,
@@ -12,6 +11,8 @@ import {
   TextArea,
   IconField,
   TileIcon,
+  PickerChoiceField,
+  type PickerSource,
 } from "@/modules/design_system";
 import {
   allFields,
@@ -38,6 +39,8 @@ import {
   type ProcessDetail,
   type ProcessSpec,
   type TriggerKind,
+  processSource,
+  type ProcessSummary,
 } from "./processApi";
 import { TRIGGER_ICONS } from "./triggerIcons";
 import { useProcess } from "./useProcess";
@@ -121,15 +124,10 @@ function ErrorHandlingField({
   onChange: (patch: Partial<Properties>) => void;
 }) {
   const t = useT();
-  const [processes, setProcesses] = useState<{ id: string; name: string }[]>(
-    [],
-  );
   const [fallback, setFallback] = useState<string | null>(null);
+  const [defaultName, setDefaultName] = useState<string | null>(null);
+  const others = useMemo(() => processSource([process.id]), [process.id]);
   useEffect(() => {
-    api<{ items: { id: string; name: string }[] }>("/processes").then(
-      (r) => setProcesses(r.items),
-      () => setProcesses([]),
-    );
     api<{ items: { key: string; value: unknown }[] }>("/settings").then(
       (r) =>
         setFallback(
@@ -141,10 +139,26 @@ function ErrorHandlingField({
       () => setFallback(null),
     );
   }, []);
-  const defaultName = fallback
-    ? processes.find((p) => p.id === fallback)?.name
-    : null;
-  const others = processes.filter((p) => p.id !== process.id);
+  useEffect(() => {
+    if (!fallback) return;
+    api<{ items: ProcessSummary[] }>(
+      `/processes?ids=${encodeURIComponent(fallback)}&limit=1`,
+    ).then(
+      (r) => setDefaultName(r.items[0]?.name ?? null),
+      () => setDefaultName(null),
+    );
+  }, [fallback]);
+  // nazwa wybranego wcześniej procesu do napisu na przycisku
+  const [pickedName, setPickedName] = useState<string | undefined>();
+  useEffect(() => {
+    if (!value.error_process_id) return;
+    api<{ items: ProcessSummary[] }>(
+      `/processes?ids=${encodeURIComponent(value.error_process_id)}&limit=1`,
+    ).then(
+      (r) => setPickedName(r.items[0]?.name),
+      () => undefined,
+    );
+  }, [value.error_process_id]);
   return (
     <fieldset className="space-y-2">
       <legend className="mb-1 text-sm text-muted">
@@ -168,11 +182,12 @@ function ErrorHandlingField({
         ]}
       />
       {value.error_handling === "process" && (
-        <ChoiceField
+        <PickerChoiceField
           label={t("process.error_handling.pick")}
+          source={others}
           value={value.error_process_id}
+          currentLabel={pickedName}
           onChange={(id) => onChange({ error_process_id: id })}
-          choices={others.map((p) => ({ value: p.id, label: p.name }))}
         />
       )}
     </fieldset>
@@ -254,6 +269,7 @@ type KnownService = {
   id: string;
   name: string;
   event_name: string;
+  folder_id?: string | null;
   config?: { cron?: string };
 };
 
@@ -266,26 +282,44 @@ function KnownEvents({
   onPick: (name: string) => void;
 }) {
   const t = useT();
-  const [services, setServices] = useState<KnownService[]>([]);
+  // okno oddaje samo id, więc zdarzenia widzianych usług trzymamy obok
+  const events = useRef(new Map<string, string>());
+  const source = useMemo<PickerSource<KnownService>>(
+    () => ({
+      path: "/trigger-services?has_event=true",
+      folderScope: "triggers",
+      toItem: (s) => {
+        events.current.set(s.id, s.event_name);
+        return {
+          id: s.id,
+          label: s.name,
+          detail: s.config?.cron ? `${s.event_name} · ${s.config.cron}` : s.event_name,
+          folder_id: s.folder_id,
+        };
+      },
+    }),
+    [],
+  );
+  const [chosen, setChosen] = useState<KnownService | null>(null);
   useEffect(() => {
-    api<{ items: KnownService[] }>("/trigger-services").then(
-      (r) => setServices(r.items.filter((s) => s.event_name)),
-      () => setServices([]),
+    if (!current) return setChosen(null);
+    api<{ items: KnownService[] }>(
+      `/trigger-services?event=${encodeURIComponent(current)}&limit=1`,
+    ).then(
+      (r) => setChosen(r.items[0] ?? null),
+      () => setChosen(null),
     );
-  }, []);
-  if (services.length === 0) return null;
+  }, [current]);
   return (
-    <ChoiceField
-      modal
+    <PickerChoiceField
+      modalOnly
+      labelHidden
       label={t("process.trigger.pick_event")}
-      buttonLabel={t("process.trigger.pick_event")}
-      value={services.find((s) => s.event_name === current)?.id ?? null}
-      choices={services.map((s) => ({
-        value: s.id,
-        label: s.name,
-        detail: s.config?.cron ? `${s.event_name} · ${s.config.cron}` : s.event_name,
-      }))}
-      onChange={(id) => onPick(services.find((s) => s.id === id)!.event_name)}
+      noneLabel={t("process.trigger.pick_event")}
+      source={source}
+      value={chosen?.event_name === current ? chosen.id : null}
+      currentLabel={chosen?.name}
+      onChange={(id) => onPick(events.current.get(id) ?? "")}
     />
   );
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import type { PickerSource } from "@/modules/design_system";
 import type { AuditInfo, FilterGroup } from "@/modules/design_system";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import { emptyForm, type Form } from "@/modules/forms";
@@ -588,3 +589,13 @@ export function suggestAfter(spec: ProcessSpec): string | null {
   const open = spec.steps.filter((s) => s.kind !== "end" && !branches(s.kind) && nextOf(spec, s.id).length === 0);
   return open.at(-1)?.id ?? null;
 }
+
+const query = (params: string[]) => (params.some(Boolean) ? `?${params.filter(Boolean).join("&")}` : "");
+
+/** Źródło okna wyboru procesu (szukanie i strony na serwerze). `exclude`: id, których nie ma na liście,
+ * `detail`: dopisek przy nazwie, `helpersFirst`: procesy pomocnicze na początku. */
+export const processSource = (exclude: string[] = [], detail?: (p: ProcessSummary) => string | undefined, helpersFirst = false): PickerSource<ProcessSummary> => ({
+  path: `/processes${query([exclude.length ? `exclude=${exclude.map(encodeURIComponent).join(",")}` : "", helpersFirst ? "first_trigger=process" : ""])}`,
+  folderScope: "processes",
+  toItem: (p) => ({ id: p.id, label: p.name, detail: detail?.(p), folder_id: p.folder_id }),
+});

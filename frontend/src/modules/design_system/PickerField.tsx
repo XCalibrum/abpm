@@ -15,7 +15,7 @@ export interface PickerSource<T> {
   path: string;
   /** rodzaj folderów (drzewo w oknie); bez niego okno ma tylko listę i szukanie */
   folderScope?: string;
-  toItem: (raw: T) => { id: string; label: string; detail?: string; folder_id?: string | null; /** route szczegółu — gdy podany, nazwa w wyborze jest odnośnikiem */ to?: string };
+  toItem: (raw: T) => { id: string; label: string; detail?: string; /** dymek przy pozycji */ title?: string; folder_id?: string | null; /** route szczegółu — gdy podany, nazwa w wyborze jest odnośnikiem */ to?: string };
 }
 
 export interface PickerLocked {
@@ -315,7 +315,7 @@ export function PickerChoiceField<T>({ label, source, value, onChange, currentLa
       value={value}
       choices={rows.map((r) => {
         const i = source.toItem(r);
-        return { value: i.id, label: i.label, detail: showPath && i.folder_id ? [folderPath(folders, i.folder_id), i.detail].filter(Boolean).join(" · ") : i.detail };
+        return { value: i.id, label: i.label, title: i.title, detail: showPath && i.folder_id ? [folderPath(folders, i.folder_id), i.detail].filter(Boolean).join(" · ") : i.detail };
       })}
       onChange={(id) => {
         onChange(id);

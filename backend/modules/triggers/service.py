@@ -18,6 +18,7 @@ import secrets
 import ssl
 import weakref
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, cast
 
@@ -25,7 +26,7 @@ from sqlalchemy import delete, func, select, type_coerce, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import crypto
+from app.core import crypto, listing
 from app.core.db import UTCDateTime, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.locks import cluster_lock
@@ -35,7 +36,7 @@ from modules import audit, credentials, files, forms
 from modules.credentials import CredentialStore
 from modules.engine import Engine
 from modules.forms import Form
-from modules.identity import Principal, access, new_id
+from modules.identity import Principal, access, folders, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import PLAINTEXT_REFUSED, TokenCache, kafka_security_options, local_servers
 from modules.services import check_broker_targets as check_targets
@@ -622,6 +623,82 @@ async def form_payload(
 
 async def list_services(s: AsyncSession) -> list[TriggerService]:
     return list(await s.scalars(select(TriggerService).order_by(TriggerService.name)))
+
+
+@dataclass
+class ServicePage:
+    listed: listing.Listed[TriggerService]
+    #: rodzaje występujące wśród usług zakresu (przed szukaniem i filtrami), do listy filtra
+    kinds: list[str]
+
+
+async def page_services(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    scope: str = "all",
+    folder_id: str | None = None,
+    ids: list[str] | None = None,
+    kind: str = "",
+    event: str = "",
+    has_event: bool = False,
+    in_folder: str | None = None,
+    q: str = "",
+    letter: str = "",
+    sort: listing.SortKey = "name",
+    direction: listing.SortDir | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> ServicePage:
+    """Strona listy usług wyzwalających. Uprawnienia i filtry po kolumnach w SQL, czyli przed stroną."""
+    stmt = select(
+        TriggerService.id,
+        TriggerService.name,
+        TriggerService.folder_id,
+        TriggerService.created_at,
+        TriggerService.updated_at,
+        TriggerService.kind,
+    ).order_by(func.lower(TriggerService.name))
+    clause = access.visible_clause(TriggerService, actor)
+    if clause is not None:
+        stmt = stmt.where(clause)
+    if scope == "mine":
+        stmt = stmt.where(TriggerService.owner_id == actor.user_id)
+    elif scope == "public":
+        stmt = stmt.where(TriggerService.visibility == "public")
+    if folder_id == "root":
+        stmt = stmt.where(TriggerService.folder_id.is_(None))
+    elif folder_id:
+        stmt = stmt.where(TriggerService.folder_id == folder_id)
+    if ids is not None:
+        stmt = stmt.where(TriggerService.id.in_(ids))
+    if event:
+        stmt = stmt.where(TriggerService.event_name == event)
+    if has_event:
+        stmt = stmt.where(TriggerService.event_name != "")
+    rows: list[Any] = list((await s.execute(stmt)).all())
+    found = listing.arrange(
+        rows,
+        known_folders=(
+            [f.id for f in await folders.list_for(s, actor, "triggers")] if in_folder else ()
+        ),
+        in_folder=in_folder,
+        q=q,
+        match=(lambda r: r.kind == kind) if kind else None,
+        letter=letter,
+        sort=sort,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
+    page = listing.Listed(
+        await listing.load_in_order(s, TriggerService, [r.id for r in found.items]),
+        found.total,
+        found.letters,
+        found.folder_counts,
+        found.all_total,
+    )
+    return ServicePage(page, sorted({r.kind for r in rows}))
 
 
 async def delete_service(s: AsyncSession, service_id: str) -> None:

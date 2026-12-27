@@ -17,7 +17,7 @@ from modules import mcp_gateway
 from modules.agents import library, service
 from modules.agents.models import Agent, LibraryKnowledge, LibrarySkill
 from modules.agents.spec import AgentSpec, KnowledgeIn, SkillIn
-from modules.identity import Permission, Principal, Visibility, access, folders
+from modules.identity import Permission, Principal, Visibility, access
 from modules.identity import library as shared
 from modules.identity.deps import current_user, require
 
@@ -37,6 +37,8 @@ async def list_agents(
     tag: str | None = None,
     q: str = "",
     ids: str = "",
+    exclude: str = "",
+    text: str = Query(default="", max_length=200),
     limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),
     offset: int = Query(default=0, ge=0),
     in_folder: str | None = None,
@@ -52,26 +54,33 @@ async def list_agents(
 ) -> dict[str, Any]:
     """Agenci widoczni dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
     Filtry: ``model`` i ``effort`` (``@default`` = brak własnego), ``skill`` (id), ``sub_agents``.
-    ``in_folder`` pokazuje zawartość folderu tak jak lista w UI (``root`` obejmuje agentów z niewidocznych folderów).
-    ``ids`` (po przecinku), ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` dają stronę: ``total`` to wszyscy
-    pasujący, ``letters`` i ``folder_counts`` opisują listę, ``models`` to modele do filtra."""
-    rows = await service.list_agents(s, p, scope=scope, folder_id=folder_id, tag=tag)
-    if ids:
-        wanted = set(ids.split(",")[:200])
-        rows = [a for a in rows if a.id in wanted]
-    filters = service.AgentFilters(model=model, effort=effort, skill=skill, sub_agents=sub_agents)
-    found = listing.arrange(
-        rows,
-        known_folders=[f.id for f in await folders.list_for(s, p, "agents")] if in_folder else (),
+    ``in_folder`` pokazuje zawartość folderu tak jak lista w UI (``root`` obejmuje agentów z niewidocznych folderów),
+    z ``limit`` tak samo działa ``folder_id=root``. ``text`` szuka słów w nazwie, roli i modelu.
+    ``ids`` i ``exclude`` (po przecinku), ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` dają stronę: ``total``
+    to wszyscy pasujący, ``letters`` i ``folder_counts`` opisują listę, ``models`` to modele do filtra."""
+    if folder_id == "root" and limit is not None and in_folder is None:
+        in_folder, folder_id = "root", None
+    result = await service.page_agents(
+        s,
+        p,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        ids=listing.id_set(ids) if ids else None,
+        exclude=listing.id_set(exclude),
+        text=text,
+        filters=service.AgentFilters(
+            model=model, effort=effort, skill=skill, sub_agents=sub_agents
+        ),
         in_folder=in_folder,
         q=q,
-        match=filters.matches,
         letter=letter,
         sort=sort,
         direction=direction,
         limit=limit,
         offset=offset,
     )
+    found = result.listed
     counts = await service.counts(s)
     kc = await service.capability_counts(s, found.items)
     usage = await service.sub_agent_usage(s, p)
@@ -81,7 +90,7 @@ async def list_agents(
         "letters": found.letters,
         "folder_counts": found.folder_counts,
         "all_total": found.all_total,
-        "models": service.models_in_use(rows),
+        "models": result.models,
     }
 
 

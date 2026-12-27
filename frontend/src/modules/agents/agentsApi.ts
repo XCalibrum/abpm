@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import type { PickerSource } from "@/modules/design_system";
 import type { KnowledgeConfig } from "@/modules/sources";
 import type { AuditInfo } from "@/modules/design_system";
+/** Źródło okna wyboru agenta (szukanie i strony na serwerze). `exclude`: id, których nie ma na liście. */
+export const agentSource = (exclude: string[] = []): PickerSource<{ id: string; name: string; role?: string; description?: string; folder_id?: string | null }> => ({
+  path: exclude.length ? `/agents?exclude=${exclude.map(encodeURIComponent).join(",")}` : "/agents",
+  folderScope: "agents",
+  toItem: (a) => ({ id: a.id, label: a.name, detail: a.role, title: a.description, folder_id: a.folder_id }),
+});
+
 export const COLORS = ["blue", "teal", "green", "amber", "orange", "red", "pink", "violet"] as const;
 export type AvatarColor = (typeof COLORS)[number];
 export const MODELS = ["sonnet", "opus", "haiku"] as const;

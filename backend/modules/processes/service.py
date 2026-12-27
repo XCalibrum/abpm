@@ -6,14 +6,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import filter_expr
+from app.core import filter_expr, listing
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.revision import guarded, revision
 from modules import agents, audit, objects, services
-from modules.identity import Principal, access, library
+from modules.identity import Principal, access, folders, library
 from modules.processes.diff import diff_specs
 from modules.processes.models import Process, ProcessVersion
 from modules.processes.spec import ProcessSpec
@@ -108,9 +108,17 @@ async def _subprocess_issues(
     return found
 
 
-async def issues(s: AsyncSession, spec: ProcessSpec, process_id: str | None = None) -> list[Issue]:
-    """Wszystko, co blokuje uruchomienie: graf + agenci, których już nie ma + poprawne podprocesy."""
-    known = await _agents(s, spec)
+async def issues(
+    s: AsyncSession,
+    spec: ProcessSpec,
+    process_id: str | None = None,
+    *,
+    known: dict[str, agents.Agent] | None = None,
+) -> list[Issue]:
+    """Wszystko, co blokuje uruchomienie: graf + agenci, których już nie ma + poprawne podprocesy.
+    ``known``: agenci już wczytani (lista), może być ich więcej niż w tej definicji."""
+    if known is None:
+        known = await _agents(s, spec)
     missing = [
         Issue(
             "processes.agent_missing",
@@ -489,8 +497,17 @@ class ProcessFilters:
     published: bool | None = None
     agent_id: str = ""
 
-    def matches(self, process: Process) -> bool:
-        spec = process.spec
+    @property
+    def needs_spec(self) -> bool:
+        return bool(self.trigger or self.agent_id) or self.human_tasks is not None
+
+    @property
+    def active(self) -> bool:
+        return self.needs_spec or self.published is not None
+
+    def matches(self, process: Any) -> bool:
+        """``process``: encja albo wiersz z ``published_version`` i (gdy ``needs_spec``) ``spec``."""
+        spec = process.spec if self.needs_spec else {}
         if self.trigger and trigger_kind_of(spec) != self.trigger:
             return False
         if self.human_tasks is not None and has_human_tasks(spec) != self.human_tasks:
@@ -510,6 +527,74 @@ async def list_processes(
     if actor is not None:
         stmt = library.apply_filters(stmt, Process, actor, **filters)
     return list(await s.scalars(stmt))
+
+
+async def page_processes(
+    s: AsyncSession,
+    actor: Principal,
+    *,
+    scope: str = "all",
+    folder_id: str | None = None,
+    tag: str | None = None,
+    ids: list[str] | None = None,
+    exclude: list[str] | None = None,
+    filters: ProcessFilters | None = None,
+    first_trigger: str = "",
+    in_folder: str | None = None,
+    q: str = "",
+    letter: str = "",
+    sort: listing.SortKey = "name",
+    direction: listing.SortDir | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> listing.Listed[Process]:
+    """Strona listy procesów. Uprawnienia, zakres, folder i tag zawęża SQL (przed stroną), a definicje (``spec``)
+    czytane są tylko dla pozycji ze strony (i dla wierszy objętych filtrem po definicji)."""
+    filters = filters or ProcessFilters()
+    columns: list[Any] = [
+        Process.id,
+        Process.name,
+        Process.folder_id,
+        Process.created_at,
+        Process.updated_at,
+        Process.published_version,
+    ]
+    if filters.needs_spec or first_trigger:
+        columns.append(Process.spec)
+    stmt = library.apply_filters(
+        select(*columns).order_by(func.lower(Process.name)),
+        Process,
+        actor,
+        scope=scope,
+        folder_id=folder_id,
+        tag=tag,
+        ids=ids,
+    )
+    if exclude:
+        stmt = stmt.where(Process.id.not_in(exclude))
+    rows: list[Any] = list((await s.execute(stmt)).all())
+    found = listing.arrange(
+        rows,
+        known_folders=(
+            [f.id for f in await folders.list_for(s, actor, "processes")] if in_folder else ()
+        ),
+        in_folder=in_folder,
+        q=q,
+        match=filters.matches if filters.active else None,
+        first=(lambda r: trigger_kind_of(r.spec) == first_trigger) if first_trigger else None,
+        letter=letter,
+        sort=sort,
+        direction=direction,
+        limit=limit,
+        offset=offset,
+    )
+    return listing.Listed(
+        await listing.load_in_order(s, Process, [r.id for r in found.items]),
+        found.total,
+        found.letters,
+        found.folder_counts,
+        found.all_total,
+    )
 
 
 async def get_for(
@@ -778,15 +863,26 @@ def _pool_out(spec: ProcessSpec, known: dict[str, agents.Agent]) -> list[dict[st
     return out
 
 
-async def _out(s: AsyncSession, process: Process, *, full: bool) -> dict[str, Any]:
+async def _out(
+    s: AsyncSession,
+    process: Process,
+    *,
+    full: bool,
+    known: dict[str, agents.Agent] | None = None,
+    changed: bool | None = None,
+) -> dict[str, Any]:
     spec = ProcessSpec.model_validate(process.spec)
-    found = await issues(s, spec, process.id)
+    if known is None:
+        known = await _agents(s, spec)
+    found = await issues(s, spec, process.id, known=known)
+    if changed is None:
+        changed = await has_unpublished_changes(s, process)
     out: dict[str, Any] = {
         **access.classification(process),
         "id": process.id,
         "name": spec.name,
         "description": spec.description,
-        "pools": _pool_out(spec, await _agents(s, spec)),
+        "pools": _pool_out(spec, known),
         "step_count": len([st for st in spec.steps if st.kind != "end"]),
         #: rodzaj startu (``process`` = proces pomocniczy, bez ręcznego uruchamiania)
         "trigger_kind": spec.trigger.kind,
@@ -796,7 +892,7 @@ async def _out(s: AsyncSession, process: Process, *, full: bool) -> dict[str, An
         "issue_count": len(found),
         "version": process.version,
         "published_version": process.published_version,
-        "has_unpublished_changes": await has_unpublished_changes(s, process),
+        "has_unpublished_changes": changed,
         "updated_at": process.updated_at.isoformat(),
         "revision": revision(process.spec),
     }
@@ -808,6 +904,39 @@ async def _out(s: AsyncSession, process: Process, *, full: bool) -> dict[str, An
 
 async def summary(s: AsyncSession, process: Process) -> dict[str, Any]:
     return await _out(s, process, full=False)
+
+
+async def summaries(s: AsyncSession, processes: list[Process]) -> list[dict[str, Any]]:
+    """Kafelki listy. Agenci i opublikowane wersje całej strony czytane raz, nie osobno dla każdego procesu."""
+    wanted = [i for p in processes for i in ProcessSpec.model_validate(p.spec).agent_ids()]
+    known = {
+        a.id: a for a in await listing.load_in_order(s, agents.Agent, list(dict.fromkeys(wanted)))
+    }
+    published: dict[str, dict[str, Any]] = {}
+    ids = [p.id for p in processes if p.published_version is not None]
+    for start in range(0, len(ids), 900):
+        rows = await s.execute(
+            select(ProcessVersion.process_id, ProcessVersion.spec)
+            .join(
+                Process,
+                and_(
+                    Process.id == ProcessVersion.process_id,
+                    Process.published_version == ProcessVersion.version,
+                ),
+            )
+            .where(Process.id.in_(ids[start : start + 900]))
+        )
+        published.update({pid: spec for pid, spec in rows.all()})
+    return [
+        await _out(
+            s,
+            p,
+            full=False,
+            known=known,
+            changed=p.id not in published or published[p.id] != p.spec,
+        )
+        for p in processes
+    ]
 
 
 async def detail(s: AsyncSession, process: Process) -> dict[str, Any]:

@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.55.0 — 2026-12-27
+- Wybór agenta w torze i w kroku manualnym, procesu obsługi błędów, podprocesu i zdarzenia startowego to okna z szukaniem i stronami zamiast całej listy.
+
 ## 0.54.0 — 2026-12-26
 - Bramka „wszystkimi naraz”: w każdej gałęzi „Zawsze”, „Rozstrzyga AI” albo „Warunki z danych”, warunek widoczny na strzałce.
 - Gałęzie bramki to osobne sekcje w kolorze swojej strzałki.

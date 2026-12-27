@@ -1,5 +1,9 @@
 # CHANGELOG — A14 processes
 
+## 0.41.0 — 2026-12-27
+- `GET /api/processes`: strona liczona bez wczytywania całej tabeli (uprawnienia w SQL, definicje tylko dla pozycji ze strony), nowe `ids`, `exclude`, `first_trigger=process`, a z `limit` `folder_id=root` obejmuje procesy z niewidocznych folderów.
+- Kafelki listy czytają agentów i opublikowane wersje raz na odpowiedź, nie osobno dla każdego procesu.
+
 ## 0.40.0 — 2026-12-26
 - Przejścia z `fork` mogą mieć `condition` albo `when` (jedno na gałąź, różne rodzaje w jednej bramce).
 

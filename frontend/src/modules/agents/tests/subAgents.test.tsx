@@ -68,7 +68,7 @@ describe("Sub-agenci", () => {
       base({
         "GET /agents/a1": () => ({ json: current }),
         "GET /agents/a1/activity": () => activity(0),
-        "GET /agents?limit=200": () => ({ json: { items: [detail("b1", "Pracownik", {}, { role: "Analityk" })] } }),
+        "GET /agents": () => ({ json: { items: [detail("b1", "Pracownik", {}, { role: "Analityk" })] } }),
         "PUT /agents/a1": (body) => {
           const s = body as AgentSpec;
           current = { ...current, spec: s, resolved_sub_agents: (s.sub_agents ?? []).map((r) => ({ agent_id: r.agent_id, name: "Pracownik", role: "Analityk", hint: r.hint, missing: false })) };
@@ -123,7 +123,12 @@ describe("Sub-agenci", () => {
       base({
         "GET /agents/a1": () => ({ json: current }),
         "GET /agents/a1/activity": () => activity(0),
-        "GET /agents?limit=200": () => ({ json: { items: [current, ...many] } }),
+        // szukanie po nazwie, roli i modelu robi serwer (``text``), a sam agent jest wykluczony
+        "GET /agents": (_body, _init, url) => {
+          const q = url.searchParams.get("text")?.toLowerCase() ?? "";
+          const items = [current, ...many].filter((a) => a.id !== url.searchParams.get("exclude") && `${a.name} ${a.role} ${a.model ?? ""}`.toLowerCase().includes(q));
+          return { json: { items, total: items.length } };
+        },
         "PUT /agents/a1": (body) => {
           current = { ...current, spec: body as AgentSpec };
           return { json: current };
@@ -140,11 +145,12 @@ describe("Sub-agenci", () => {
     expect(within(view).getByRole("navigation", { name: "Ścieżka" })).toHaveTextContent(/Agenci.*Szef.*Wybierz agentów/);
     expect(within(view).queryByRole("switch", { name: /^Szef/ })).toBeNull(); // nie wybiera sam siebie
     await user.type(within(view).getByLabelText("Szukaj agenta"), "księg");
+    await waitFor(() => expect(within(view).getAllByRole("switch")).toHaveLength(1));
     expect(within(view).getAllByRole("switch").map((s) => s.getAttribute("aria-label") ?? s.textContent)).toHaveLength(1);
     await user.click(within(view).getByRole("switch", { name: /Agent 7/ }));
     await user.clear(within(view).getByLabelText("Szukaj agenta"));
     await user.type(within(view).getByLabelText("Szukaj agenta"), "opus");
-    await user.click(within(view).getByRole("switch", { name: /Agent 3/ }));
+    await user.click(await within(view).findByRole("switch", { name: /Agent 3/ }));
     await waitFor(() => expect((calls.filter((c) => c.method === "PUT").at(-1)?.body as AgentSpec).sub_agents?.map((r) => r.agent_id)).toEqual(["b7", "b3"]));
   });
 

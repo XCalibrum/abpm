@@ -239,11 +239,21 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       setError(humanMessage(e));
     }
   };
+  /** Ponowny odczyt tego samego widoku bez komunikatu o błędzie (stan słuchaczy, terminy). */
+  const refresh = async () => {
+    if (!fetchPage) return void (await fetchItems?.(scope).then(setItems, () => undefined));
+    const mine = sequence.current;
+    const r = await fetchPage(new URLSearchParams(requestKey)).catch(() => null);
+    // w tym czasie zmienił się widok: nowe pobranie ma pierwszeństwo
+    if (!r || mine !== sequence.current) return;
+    setData({ ...r, total: r.total ?? r.items.length, letters: r.letters ?? [], folder_counts: r.folder_counts ?? {}, all_total: r.all_total ?? r.total ?? r.items.length });
+    setItems(r.items);
+  };
   useEffect(() => {
     void load();
-    if (!refreshMs || !fetchItems) return;
+    if (!refreshMs) return;
     // ciche odświeżanie: błąd pojedynczego odczytu nie zasłania listy
-    const timer = setInterval(() => void fetchItems(scope).then(setItems, () => undefined), refreshMs);
+    const timer = setInterval(() => void refresh(), refreshMs);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, refreshMs, requestKey]);

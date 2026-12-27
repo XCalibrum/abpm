@@ -1,5 +1,9 @@
 # CHANGELOG — design_system
 
+## 0.41.0 — 2026-12-27
+- `FolderView` odświeża także listę stronicowaną na serwerze (`refreshMs`).
+- `PickerSource` może dać dymek pozycji (`title`), `EntityFilter` ma własny napis braku wyboru (`noneLabel`).
+
 ## Niewydane
 - Okno udostępniania: wyjaśnienia pod ikonami (i), przy osobie i grupie data nadania i kto nadał. Udostępnianie przewodnika i wyzwalacza bez eksportu nie kończy się już błędem. `InfoTip` widać nad oknami modalnymi.
 - Zapisany widok i kolumny list biorą ścieżkę z routera, nie z paska adresu (ten pokazuje zdanie), więc dawne ustawienia zostają.

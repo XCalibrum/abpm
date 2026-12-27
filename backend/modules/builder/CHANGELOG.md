@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.65.0 — 2026-12-27
+- `builder_list_triggers`: szukanie `q` i strony (`limit`, `offset`, `total`), najwyżej 50 usług w odpowiedzi.
+
 ## 0.64.0 — 2026-12-26
 - Schemat procesu opisuje warunki gałęzi bramki „wszystkimi naraz”.
 

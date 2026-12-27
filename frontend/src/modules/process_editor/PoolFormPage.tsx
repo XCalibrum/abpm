@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { AgentSummary } from "@/modules/agents/agentsApi";
-import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, Switch } from "@/modules/design_system";
-import { api } from "@/shared/api";
+import { agentSource } from "@/modules/agents/agentsApi";
+import { Alert, Button, ConfirmDialog, FormPage, PickerChoiceField, Switch } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { newId, removePool, tidySystemPool, type Pool, type ProcessDetail } from "./processApi";
 import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { useProcess } from "./useProcess";
 
-function PoolForm({ process, poolId, agents, save, saveErrors, notice, touch }: { process: ProcessDetail; poolId: string; agents: AgentSummary[]; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
+function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { process: ProcessDetail; poolId: string; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
   const t = useT();
   const navigate = useNavigate();
   const spec = process.spec;
   const base = `/processes/${process.id}`;
   const existing = spec.pools.find((p) => p.id === poolId);
   const steps = spec.steps.filter((s) => s.pool === poolId);
-  const taken = new Set(spec.pools.filter((p) => p.id !== poolId && p.agent_id).map((p) => p.agent_id));
-  agents = agents.filter((a) => !taken.has(a.id));
+  // agent może mieć jeden tor, więc zajętych w innych torach nie ma na liście
+  const taken = spec.pools.filter((p) => p.id !== poolId && p.agent_id).map((p) => p.agent_id!);
+  const takenKey = taken.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const agents = useMemo(() => agentSource(taken), [takenKey]);
   const [agentId, setAgentId] = useState<string | null>(existing?.agent_id ?? null);
   // nazwa poola pochodzi z agenta; istniejący zapis zachowuje wcześniejszą (ręczną) nazwę
   const name = existing?.name ?? "";
@@ -73,19 +75,25 @@ function PoolForm({ process, poolId, agents, save, saveErrors, notice, touch }: 
     >
       {notice}
       <div className="space-y-4" {...touch}>
-      {agents.length === 0 ? (
-          <p className="text-sm text-muted">
-            {t("empty.agents")}{" "}
-            <Link to="/agents/new" className="link">
-              {t("agent.new")}
-            </Link>
-          </p>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-muted">{t("process.pool.selected_agent")}</span>
-            <ChoiceField label={t("process.pool.selected_agent")} value={agentId} onChange={setAgentId} choices={agents.map((a) => ({ value: a.id, label: a.name, detail: a.role, title: a.description }))} />
-          </div>
-      )}
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("process.pool.selected_agent")}</span>
+          <PickerChoiceField
+            labelHidden
+            label={t("process.pool.selected_agent")}
+            source={agents}
+            value={agentId}
+            currentLabel={process.pools.find((p) => p.id === poolId)?.agent_name ?? undefined}
+            onChange={setAgentId}
+            empty={
+              <p className="text-sm text-muted">
+                {t("empty.agents")}{" "}
+                <Link to="/agents/new" className="link">
+                  {t("agent.new")}
+                </Link>
+              </p>
+            }
+          />
+        </div>
       <div>
         <Switch checked={error} onChange={setError} label={t("process.pool.error")} />
         <p className="pl-11 text-xs text-muted">{t("process.pool.error_hint")}</p>
@@ -112,18 +120,13 @@ export function PoolFormPage() {
   const touched = useTouched();
   const navigate = useNavigate();
   const { process, error, saveErrors, save, conflict, stale, epoch, load, overwrite } = useProcess(processId, { dirty: touched.dirty });
-  const [agents, setAgents] = useState<AgentSummary[] | null>(null);
-  useEffect(() => {
-    api<{ items: AgentSummary[] }>("/agents").then((r) => setAgents(r.items), () => setAgents([]));
-  }, []);
-  if (!process || !agents) return error ? <Alert>{error}</Alert> : null;
+  if (!process) return error ? <Alert>{error}</Alert> : null;
   if (process.spec.pools.find((p) => p.id === poolId)?.system) return <Alert>{t("process.pool.system_hint")}</Alert>;
   return (
     <PoolForm
       key={epoch}
       process={process}
       poolId={poolId}
-      agents={agents}
       save={save}
       saveErrors={saveErrors}
       touch={touched.props}

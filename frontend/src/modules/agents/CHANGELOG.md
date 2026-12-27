@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.28.0 — 2026-12-27
+- Wybór sub-agentów szuka i stronicuje na serwerze (wcześniej tylko pierwsze 200 agentów).
+
 ## 0.27.0 — 2026-12-26
 - Strona agenta, skilla i wiedzy: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie po cudzej zmianie. Niezapisany tekst zostaje.
 

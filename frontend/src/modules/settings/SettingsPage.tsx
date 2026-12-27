@@ -4,7 +4,9 @@ import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgen
 import { Bot, Cloud, Puzzle, Library, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem } from "@/modules/design_system";
+import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
+import { agentSource } from "@/modules/agents/agentsApi";
+import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
@@ -37,16 +39,15 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+const PROCESS_SOURCE = processSource();
+const AGENT_SOURCE = agentSource();
+
 /** Domyślny proces obsługi błędów: uruchamia się jako nowy przebieg, gdy krok zawiedzie bez własnej drogi błędu. */
 function ErrorProcessCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
   const t = useT();
-  const [processes, setProcesses] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    api<{ items: { id: string; name: string }[] }>("/processes").then((r) => setProcesses(r.items), () => setProcesses([]));
-  }, []);
   return (
     <Card title={t("settings.error_process")} icon={Workflow}>
-      <ChoiceField label={t("settings.error_process")} value={value} onChange={onChange} choices={[{ value: "", label: t("settings.error_process.none") }, ...processes.map((p) => ({ value: p.id, label: p.name }))]} />
+      <EntityFilter label={t("settings.error_process")} source={PROCESS_SOURCE} value={value} onChange={onChange} noneLabel={t("settings.error_process.none")} />
       {error && <p className="text-xs text-danger">{error}</p>}
     </Card>
   );
@@ -55,13 +56,9 @@ function ErrorProcessCard({ value, error, onChange }: { value: string; error?: s
 /** Agent, któremu asystent napraw zleca trudniejsze poprawki procesu (zmienia tylko szkic). */
 function RepairAgentCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
   const t = useT();
-  const [agents, setAgents] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    api<{ items: { id: string; name: string }[] }>("/agents").then((r) => setAgents(r.items), () => setAgents([]));
-  }, []);
   return (
     <Card title={t("settings.repair_agent")} icon={Bot}>
-      <ChoiceField label={t("settings.repair_agent")} value={value} onChange={onChange} choices={[{ value: "", label: t("settings.repair_agent.none") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]} />
+      <EntityFilter label={t("settings.repair_agent")} source={AGENT_SOURCE} value={value} onChange={onChange} noneLabel={t("settings.repair_agent.none")} />
       {error && <p className="text-xs text-danger">{error}</p>}
     </Card>
   );

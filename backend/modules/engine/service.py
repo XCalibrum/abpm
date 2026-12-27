@@ -87,7 +87,7 @@ from modules.engine.structured import dig
 from modules.engine.worlds import Twin
 from modules.forms import Form, FormField, parse_date_value, summarize, validate_values
 from modules.identity import Permission, Principal, access, new_id
-from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks
+from modules.processes import ASK_PREFIX, Process, ProcessSpec, Rule, Step, analyze_forks, loop_body
 from modules.runtime import AgentRun, LimitExceeded, RunEvent, RunManager, metrics
 from modules.runtime import provenance as agent_provenance
 
@@ -1045,6 +1045,19 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             select(ProcessRun.id, ProcessRun.name).where(ProcessRun.id.in_(run_ids))
         )
         return {run_id: name for run_id, name in rows}
+
+    async def run_loop_steps(self, s: AsyncSession, run_ids: list[str]) -> dict[str, set[str]]:
+        """Kroki wewnątrz pętli w każdym z przebiegów, według migawki procesu (A16, lista zadań)."""
+        rows = await s.execute(
+            select(ProcessRun.id, ProcessRun.spec).where(ProcessRun.id.in_(run_ids))
+        )
+        out: dict[str, set[str]] = {}
+        for run_id, raw in rows:
+            spec = ProcessSpec.model_validate(raw)
+            out[run_id] = {
+                sid for x in spec.steps if x.kind == "loop" for sid in loop_body(spec, x.id)
+            }
+        return out
 
     async def wait(self, run_id: str) -> None:
         """Testy: poczekaj, aż przebieg przestanie pracować (skończy się albo zaczeka na człowieka/zegar)."""

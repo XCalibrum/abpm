@@ -302,7 +302,7 @@ export function TasksPage() {
           actions={
             <>
               <span ref={setSlot} className="contents" />
-              {current.run_id && (
+              {current.run_id && current.kind === "manual" && current.in_loop && (
                 <Button variant="ghost" aria-label={t("tasks.follow.start")} title={t("tasks.follow.start")} onClick={() => follow(current.run_id)}>
                   <Route size={16} aria-hidden />
                 </Button>

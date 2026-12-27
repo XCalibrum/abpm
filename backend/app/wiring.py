@@ -210,6 +210,7 @@ def build_container(settings: Settings) -> Container:
     repair.event_done = triggers.repair_done
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
+    human.RUN_LOOP_STEPS[:] = [engine.run_loop_steps]  # A16: prowadzenie przez pętlę
     human.RUN_ACCESS[:] = [engine.run_access]  # A16: kto widzi zadania procesu
     human.RUN_NAME_COLUMN[:] = [engine.run_name_column]
     observer = autonomy.Observer(db.sessionmaker)

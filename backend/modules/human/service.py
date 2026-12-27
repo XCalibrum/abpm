@@ -51,6 +51,9 @@ VALIDATORS: dict[str, Validator] = {}
 #: nazwy procesów dla listy zadań (identyfikatory przebiegów → nazwa), dostarcza je silnik (A15)
 RunNames = Callable[[AsyncSession, list[str]], Awaitable[dict[str, str]]]
 RUN_NAMES: list[RunNames] = []
+#: kroki stojące w pętli (identyfikator przebiegu → identyfikatory kroków), dostarcza je silnik (A15)
+RunLoopSteps = Callable[[AsyncSession, list[str]], Awaitable[dict[str, set[str]]]]
+RUN_LOOP_STEPS: list[RunLoopSteps] = []
 #: zapytanie o identyfikatory przebiegów, do których oglądający ma dostęp przez proces (silnik A15). To zapytanie,
 #: a nie lista, żeby widoczność zadań liczyła baza, przed stronicowaniem
 RunAccess = Callable[[Principal], Select[str]]
@@ -384,6 +387,17 @@ async def run_names(s: AsyncSession, run_ids: list[str]) -> dict[str, str]:
     for provider in RUN_NAMES:
         names.update(await provider(s, run_ids))
     return names
+
+
+async def in_loop(s: AsyncSession, tasks: list[HumanTask]) -> set[str]:
+    """Zadania manualne, których krok stoi w pętli procesu (tylko przy nich lista proponuje prowadzenie)."""
+    manual = [t for t in tasks if t.kind == "manual"]
+    if not manual:
+        return set()
+    steps: dict[str, set[str]] = {}
+    for provider in RUN_LOOP_STEPS:
+        steps.update(await provider(s, [t.run_id for t in manual]))
+    return {t.id for t in manual if t.step_id in steps.get(t.run_id, ())}
 
 
 def _invalid(message: str, path: str = "") -> DomainError:

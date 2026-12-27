@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookmarkPlus, Check, FileText, Globe, Lock, Undo2, X } from "lucide-react";
+import { BookmarkPlus, Check, FileText, Globe, Lock, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button } from "@/modules/design_system";
+import { Button, Modal } from "@/modules/design_system";
 import type { Form, Values } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -12,8 +12,8 @@ const SMALL = "h-7 gap-1.5 px-2 text-xs";
 
 /**
  * Szablony zadania: „Szablon” wypełnia pola, zakładka zapisuje bieżące dane jako nowy szablon. Przyciski dostaje
- * `children` i wstawia je w pierwszy wiersz formularza (bez `children` stoją we własnym). Osobna linijka nad
- * formularzem pojawia się tylko przy zapisie (bez okna), komunikacie albo błędzie.
+ * `children` i wstawia je w pierwszy wiersz formularza (bez `children` stoją we własnym). Nazwę i widoczność
+ * podaje się w oknie, a osobna linijka nad formularzem pojawia się tylko przy komunikacie albo błędzie.
  */
 export function TemplateBar({ form, values, onApply, children }: { form: Form; values: Values; onApply: (values: Values) => void; children?: (tools: ReactNode) => ReactNode }) {
   const t = useT();
@@ -56,7 +56,7 @@ export function TemplateBar({ form, values, onApply, children }: { form: Form; v
     }
   };
 
-  const tools = saving ? null : (
+  const tools = (
     <div className="flex items-center gap-1">
       <Button variant="ghost" className={SMALL} onClick={() => setPicking(true)}>
         <FileText size={13} aria-hidden />
@@ -70,6 +70,7 @@ export function TemplateBar({ form, values, onApply, children }: { form: Form; v
         aria-label={t("forms_lib.save_as")}
         onClick={() => {
           setNote(null);
+          setError(null);
           setSaving(true);
         }}
       >
@@ -80,39 +81,7 @@ export function TemplateBar({ form, values, onApply, children }: { form: Form; v
 
   return (
     <div className="space-y-1">
-      {saving && (
-        <div className="flex min-h-7 flex-wrap items-center justify-end gap-1">
-          <input
-            // eslint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus
-            aria-label={t("forms_lib.name")}
-            placeholder={t("forms_lib.name")}
-            value={name}
-            maxLength={120}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setSaving(false);
-              if (e.key !== "Enter") return;
-              // pasek stoi w formularzu zadania: Enter zapisuje szablon, nie wysyła zadania
-              e.preventDefault();
-              void save();
-            }}
-            className="h-7 w-56 rounded-md border border-field bg-transparent px-2 text-xs outline-none focus:border-accent"
-          />
-          <Button variant="ghost" className={SMALL} aria-pressed={shared} title={t("forms_lib.share_hint")} onClick={() => setShared(!shared)}>
-            {shared ? <Globe size={13} aria-hidden /> : <Lock size={13} aria-hidden />}
-            {t(shared ? "visibility.public" : "visibility.private")}
-          </Button>
-          <Button variant="primary" className={SMALL} busy={busy} disabled={!name.trim()} onClick={() => void save()}>
-            <Check size={13} aria-hidden />
-            {t("common.save")}
-          </Button>
-          <Button variant="ghost" className={SMALL} aria-label={t("common.cancel")} onClick={() => setSaving(false)}>
-            <X size={13} aria-hidden />
-          </Button>
-        </div>
-      )}
-      {!saving && note && (
+      {note && (
         <span role="status" className="flex items-center gap-1 text-xs text-muted">
           {note.text}
           {note.undo && (
@@ -130,8 +99,39 @@ export function TemplateBar({ form, values, onApply, children }: { form: Form; v
           )}
         </span>
       )}
-      {error && <p className="text-right text-xs text-danger">{error}</p>}
+      {error && !saving && <p className="text-right text-xs text-danger">{error}</p>}
       {children ? children(tools) : tools && <div className="flex justify-end">{tools}</div>}
+      <Modal open={saving} onOpenChange={setSaving} title={t("forms_lib.save_as")} icon={BookmarkPlus}>
+        <div className="space-y-3">
+          <input
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus
+            aria-label={t("forms_lib.name")}
+            placeholder={t("forms_lib.name")}
+            value={name}
+            maxLength={120}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              // okno jest w drzewie formularza zadania: Enter zapisuje szablon, nie wysyła zadania
+              e.preventDefault();
+              void save();
+            }}
+            className="w-full rounded-md border border-field bg-transparent px-3 py-1.5 text-sm outline-none focus:border-accent"
+          />
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button variant="ghost" aria-pressed={shared} title={t("forms_lib.share_hint")} onClick={() => setShared(!shared)}>
+              {shared ? <Globe size={14} aria-hidden /> : <Lock size={14} aria-hidden />}
+              {t(shared ? "visibility.public" : "visibility.private")}
+            </Button>
+            <Button variant="primary" busy={busy} disabled={!name.trim()} onClick={() => void save()}>
+              <Check size={14} aria-hidden />
+              {t("common.save")}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <TemplatePicker open={picking} onOpenChange={setPicking} fits={fitsOf(form)} onPick={(item) => void pick(item)} />
     </div>
   );

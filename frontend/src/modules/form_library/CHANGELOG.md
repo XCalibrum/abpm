@@ -1,5 +1,8 @@
 # CHANGELOG — F18 form_library
 
+## 0.3.2 — 2026-12-27
+- Zapis zadania jako szablonu w oknie zamiast w wierszu nad formularzem.
+
 ## 0.3.1 — 2026-12-27
 - Przyciski „Szablon” i zapisu szablonu przy zadaniu manualnym stoją w pierwszym wierszu formularza (obok „Edytor / Tekst”), bez osobnej linijki.
 

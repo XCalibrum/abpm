@@ -259,6 +259,8 @@ export interface HumanTask {
   created_at: string;
   /** nazwa procesu (tylko lista zadań), pusta dla zadania bez przebiegu */
   /** inne otwarte zadania tego przebiegu: ile ich czeka i jedno z nich */
+  /** zadanie manualne, którego krok stoi w pętli procesu (tylko lista zadań) */
+  in_loop?: boolean;
   same_run?: { count: number; id: string } | null;
   process_name?: string;
   /** false: zadanie rozstrzygają osoby wskazane w kroku, ta osoba tylko je widzi */

@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.38.2 — 2026-12-27
+- „Prowadź mnie przez ten proces” tylko przy zadaniu manualnym w pętli.
+
 ## 0.38.1 — 2026-12-27
 - Zadanie z danymi obiektu pokazuje „Pokazano N z M rekordów”, gdy nie ma w nim wszystkich.
 

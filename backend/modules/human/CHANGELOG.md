@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.21.0 — 2026-12-27
+- Lista zadań oddaje `in_loop` (zadanie manualne w pętli), port `RUN_LOOP_STEPS`.
+
 ## 0.20.0 — 2026-12-27
 - Odpowiedź akceptacji zawiera `by` (identyfikator decydującego).
 - Zadanie `checkpoint`: `approve` z `values.accept` (bez klucza wszystkie poprawki, pusta lista bez zmian), `reject` z powodem odrzuca cały proces. `checkpoint_corrections(task)`.

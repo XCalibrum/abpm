@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.60.3 — 2026-12-27
+- `run_loop_steps`: kroki przebiegów stojące w pętli (dla listy zadań).
+
 ## 0.60.2 — 2026-12-27
 - `step_read` działa też w kopii agenta z `fork_self`.
 

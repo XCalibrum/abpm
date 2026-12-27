@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.43.1 — 2026-12-27
+- `loop_body` w publicznym API.
+
 ## 0.43.0 — 2026-12-27
 - `ProcessSpec.checkpoints` (najwyżej 20): punkt kontrolny to linia pozioma na procesie (`Checkpoint`, `checkpoints.above/cut/ordered`). Walidacja: nieznany krok, pusta linia, dwie w tym samym miejscu, krzyżujące się, brak agenta (`processes.checkpoint_*`). Różnice wersji i lista agentów procesu obejmują punkty.
 

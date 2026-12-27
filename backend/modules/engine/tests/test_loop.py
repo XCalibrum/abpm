@@ -160,6 +160,8 @@ async def test_quiz_loop_asks_each_word_and_completes(client, container):
     for n in range(3):
         [task] = [t for t in (await _run(client, run_id))["tasks"] if t["status"] == "open"]
         assert task["title"] == f"Przetłumacz ({n + 1}/3)"
+        [listed] = (await client.get(f"/api/tasks?run_id={run_id}")).json()["items"]
+        assert listed["in_loop"] is True
         word = task["prefill"]["slowo"]
         asked.append(word)
         # Odpowiedź nie wpływa na dalsze przejścia pętli.

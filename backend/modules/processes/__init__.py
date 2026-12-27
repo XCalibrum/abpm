@@ -45,7 +45,7 @@ from modules.processes.spec import (
     Step,
     Trigger,
 )
-from modules.processes.validation import KIND_LABELS, validate
+from modules.processes.validation import KIND_LABELS, loop_body, validate
 
 __all__ = [
     "ASK_PREFIX",
@@ -83,6 +83,7 @@ __all__ = [
     "issues",
     "list_processes",
     "list_versions",
+    "loop_body",
     "publish_process",
     "published_spec",
     "published_specs",

@@ -71,6 +71,7 @@ async def list_tasks(
     names = await service.run_names(s, [t.run_id for t in tasks])
     holders = await claims.names(s, [h for t in tasks if (h := claims.holder(t))])
     siblings = await service.same_run(s, tasks, p)
+    looped = await service.in_loop(s, tasks)
     processes = await service.process_counts(s, service.TaskFilter(p, open_only=not all))
     return {
         "items": [
@@ -80,6 +81,7 @@ async def list_tasks(
                 "process_name": names.get(t.run_id, ""),
                 "can_decide": service.can_decide(t, p),
                 "same_run": siblings.get(t.id),
+                "in_loop": t.id in looped,
             }
             for t in tasks
         ],

@@ -464,7 +464,7 @@ export function TriggerFormPage() {
         {!isForm(kind) && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
         {!isForm(kind) && !scheduled(kind) && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
-        {!editing && <Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: Cable }))]} />}
+        {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: Cable }))]} /></div>}
         {kind === "addon" && audit?.config.addon && (
           <p className="text-sm">
             {t("trigger.addon.source")}:{" "}
@@ -530,16 +530,18 @@ export function TriggerFormPage() {
           {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
           {withAuth && (
             <>
-              <Segmented<AuthMode>
-                label={t(formApi ? "trigger.form.api_auth" : "trigger.auth")}
-                value={authMode}
-                onChange={setAuthMode}
-                options={[
-                  { value: "token", label: t("trigger.auth.token") },
-                  { value: "oauth_external", label: t("trigger.auth.oauth_external") },
-                  { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
-                ]}
-              />
+              <div>
+                <Segmented<AuthMode>
+                  label={t(formApi ? "trigger.form.api_auth" : "trigger.auth")}
+                  value={authMode}
+                  onChange={setAuthMode}
+                  options={[
+                    { value: "token", label: t("trigger.auth.token") },
+                    { value: "oauth_external", label: t("trigger.auth.oauth_external") },
+                    { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
+                  ]}
+                />
+              </div>
               {authMode === "oauth_external" && (
                 <>
                   <InputField label={t("trigger.auth.issuer")} value={oauth.issuer} onChange={(v) => setOauth({ ...oauth, issuer: v })} required placeholder="https://idp.firma.pl/realms/abpm" />

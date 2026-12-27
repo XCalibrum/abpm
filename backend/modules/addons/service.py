@@ -63,8 +63,8 @@ CATALOG: dict[str, dict[str, Any]] = {
     "pilot": {
         "name": "Pilot",
         "description": {
-            "pl": "Własne piloty z przycisków, które uruchamiają procesy i narzędzia MCP.",
-            "en": "Your own remotes made of buttons that run processes and MCP tools.",
+            "pl": "Własne piloty z przycisków, które uruchamiają procesy, narzędzia MCP i agentów AI.",
+            "en": "Your own remotes made of buttons that run processes, MCP tools and AI agents.",
         },
         "url": "https://github.com/XCalibrum/xbpm-pilot/releases/latest/download/xbpm-pilot.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-pilot",

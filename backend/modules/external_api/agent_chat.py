@@ -55,14 +55,14 @@ async def _require(s: AsyncSession, client: Client) -> None:
         raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
 
 
-def _shown(agent: Any, client: Client) -> bool:
+def shown(agent: Any, client: Client) -> bool:
     """Czy agent ma włączone „Dostępny w aplikacji” kanału klienta (``spec.desktop`` albo ``spec.mobile``)."""
     return client.channel in SOURCES and bool((agent.spec or {}).get(client.channel))
 
 
 async def available(s: AsyncSession, p: Principal, client: Client) -> list[Any]:
     """Agenci, z którymi osoba może rozmawiać w aplikacji (widoczni dla niej i włączeni w tym kanale)."""
-    return [a for a in await agents.list_agents(s, p) if _shown(a, client)]
+    return [a for a in await agents.list_agents(s, p) if shown(a, client)]
 
 
 async def _agent(s: AsyncSession, p: Principal, client: Client, agent_id: str) -> Any:
@@ -70,7 +70,7 @@ async def _agent(s: AsyncSession, p: Principal, client: Client, agent_id: str) -
     await _require(s, client)
     p.require(Permission.AGENT_RUN)
     agent = await agents.get_for(s, p, agent_id)
-    if not _shown(agent, client):
+    if not shown(agent, client):
         raise NotFound("agent", agent_id)
     return agent
 

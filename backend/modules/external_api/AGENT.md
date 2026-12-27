@@ -55,6 +55,10 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    `revoked`). Wszystko przez moduł `chat` (ta sama rozmowa widoczna w czacie XBPM, ta sama sesja CLI, limity,
    audyt `chat.message`), dodatkowo audyt `ext.chat_start`, `ext.chat_message`, `ext.chat_cancel`, a zużycie AI ma
    źródło `desktop`. Rozmowy ze stron i asystenta zadania zostają w XBPM.
+5c. Dodatki (`addon_api.py`): `GET/POST /v1/addons/{id}/...` dla dodatków z `clients.ADDON_ACCESS` (dziś Pilot: zakres
+   `pilots.use`, uprawnienie `remote.view`, kanały desktop i mobile). `features.pilot` w `/me`. Trasę daje
+   `router.client_api` dodatku, a reguły kanału („Dostępny w”, przełączniki) egzekwuje `Host` (`modules/addons/client.py`).
+   Kształt odpowiedzi Pilota: README dodatku `xbpm-pilot`.
 6. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
 7. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
    `.cors_origins`, `.redirects.<klient>`.

@@ -1,5 +1,8 @@
 # addons
 
+## 0.7.0
+- Trasy dla aplikacji (Desktop, PWA, telefon): `router.client_api`, `Host.client_actor`, `Addons.client_app`. Przy wywołaniu z aplikacji `Host` sam stosuje „Dostępny w” procesu i agenta oraz przełącznik integracji. `Host.process_activity` i `agent_activity` pokazują przebiegi uruchomione przez tę osobę. `API_VERSION` bez zmian (nowości dodane).
+
 ## 0.6.0
 - Dodatek można wyłączyć i włączyć bez usuwania (`/disable`, `/enable`, przycisk w Ustawieniach).
 

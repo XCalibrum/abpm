@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules import settings
+from modules.identity import Permission
 
 #: adres zwrotny aplikacji XBPM Mobile (schemat = odwrócona domena, jeden ukośnik, RFC 8252 §7.1)
 MOBILE_REDIRECT = "pl.calibrum.xbpm:/oauth"
@@ -67,6 +68,24 @@ SCOPES: dict[str, str] = {
     "tasks.decide": "Zatwierdzać i odrzucać Twoje zadania w procesach",
     "files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
     "agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
+    "pilots.use": "Widzieć Twoje piloty i naciskać ich przyciski w Twoim imieniu",
+}
+
+
+@dataclass(frozen=True)
+class AddonAccess:
+    """Dodatek z trasami dla aplikacji. Zakres i uprawnienie ustala platforma, nigdy sam dodatek."""
+
+    #: klucz w ``features`` z ``GET /v1/me``
+    feature: str
+    scope: str
+    permission: Permission
+    #: kanały klientów, które mogą z niego korzystać
+    channels: tuple[str, ...] = ("desktop", "mobile")
+
+
+ADDON_ACCESS: dict[str, AddonAccess] = {
+    "pilot": AddonAccess("pilot", "pilots.use", Permission.REMOTE_VIEW),
 }
 DEFAULT_SCOPES = ("processes.read", "runs.start", "runs.read")
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})

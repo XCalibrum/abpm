@@ -117,7 +117,13 @@ async def test_mobile_signs_in_only_with_its_fixed_address(client):
     h = await _mobile_login(client)
     me = (await client.get("/api/ext/v1/me", headers=h)).json()
     assert me["client"] == "xbpm-mobile"
-    assert me["features"] == {"tasks": False, "files": False, "agents": False, "push": False}
+    assert me["features"] == {
+        "tasks": False,
+        "files": False,
+        "agents": False,
+        "push": False,
+        "pilot": False,
+    }
 
 
 async def test_mobile_sees_only_mobile_channel_processes(client):

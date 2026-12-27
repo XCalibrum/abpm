@@ -24,9 +24,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI
 
-from app.core.errors import DomainError, NotFound
+from app.core.errors import DomainError, NotFound, install_error_handlers
 from modules import sharing
 from modules.addons.host import API_VERSION, Host
 
@@ -184,6 +184,7 @@ class Addons:
         self._pip = pip
         self._download = download
         self._loaded: dict[str, Loaded] = {}
+        self._client_apps: dict[str, tuple[APIRouter, FastAPI]] = {}
         self._lock = asyncio.Lock()
 
     def folder(self, addon_id: str) -> Path:
@@ -300,6 +301,26 @@ class Addons:
         loaded = Loaded(manifest, router, host, stamp)
         self._loaded[addon_id] = loaded
         return loaded
+
+    # -------------------------------------------------------- trasy dla aplikacji
+
+    def client_app(self, addon_id: str) -> FastAPI | None:
+        """Osobna aplikacja z samym ``router.client_api`` dodatku (``addons/client.py``). ``None``, gdy dodatku nie
+        ma, jest wyłączony, nie uruchamia się albo nie ma tras dla aplikacji."""
+        try:
+            router = self.load(addon_id).router
+        except DomainError:
+            return None
+        routes = getattr(router, "client_api", None)
+        if routes is None:
+            return None
+        cached = self._client_apps.get(addon_id)
+        if cached is None or cached[0] is not routes:
+            sub = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+            install_error_handlers(sub)
+            sub.include_router(routes)
+            cached = self._client_apps[addon_id] = (routes, sub)
+        return cached[1]
 
     # -------------------------------------------------------- zdarzenia dla usług wyzwalających
 

@@ -1,16 +1,17 @@
 {
   "id": "A42",
   "name": "addons",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "status": "REVIEW",
   "source": "nowy",
   "provides": [
     "`Addons`: instalacja z wydania na GitHubie albo z pliku ZIP do `<data_dir>/addons/<id>`, usuwanie, ładowanie bez restartu",
     "`Host` (API_VERSION 1): wąski dostęp dodatku do AI, serwerów MCP, skilli, usług wyzwalających, procesów (lista i start jako użytkownik), narzędzi MCP (wywołanie z audytem), agentów (lista i przebieg jako użytkownik) i reguł dostępu do własnych danych; `router.share_kinds` = udostępnianie elementów dodatku, `router.agent_tools` = narzędzia agentów (A21)",
+    "Trasy dla aplikacji: `router.client_api` z `Host.client_actor` (`client.py`: `ClientCall`, `CLIENT`, reguły kanału w `Host`), `Addons.client_app`, `Host.process_activity` i `agent_activity`",
     "`connect_triggers` (węzeł „primary”): usługi wyzwalające `addon` czytają zdarzenia z `router.trigger_stream` dodatku",
     "API: GET /api/addons, POST /api/addons/{id}/install, POST /api/addons/upload, DELETE /api/addons/{id}, POST /api/addons/{id}/enable i /disable (`server.execute`), GET /api/addons/{id}/web/{plik}, trasy dodatku pod /api/x/{id}"
   ],
-  "requires": ["A03", "A04", "A08", "A09", "A10", "A14", "A19", "A30", "core (errors)"],
+  "requires": ["A03", "A04", "A08", "A09", "A10", "A14", "A15", "A19", "A30", "core (errors, redaction, taint)"],
   "api_requires": ["A03 (deps: current_user, require)", "A04"],
   "tests": "pytest modules/addons"
 }

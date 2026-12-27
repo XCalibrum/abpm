@@ -61,7 +61,7 @@ CHANNEL_SWITCH = {
 }
 
 
-async def _integration_off(s: AsyncSession, channel: str) -> bool:
+async def integration_off(s: AsyncSession, channel: str) -> bool:
     """Czy globalny przełącznik integracji dla tego kanału jest wyłączony w Ustawieniach."""
     key = CHANNEL_SWITCH.get(channel)
     return key is not None and not bool(await settings.get_value(s, key))
@@ -105,7 +105,7 @@ def _field(f: Any) -> dict[str, Any]:
 async def _channel_specs(
     s: AsyncSession, p: Principal, channel: str
 ) -> list[tuple[Any, ProcessSpec]]:
-    if await _integration_off(s, channel):
+    if await integration_off(s, channel):
         return []
     visible = {x.id for x in await processes.list_processes(s, p)}
     out = []
@@ -180,7 +180,7 @@ async def start(
     p.require(Permission.PROCESS_RUN)
     process = await processes.get_for(s, p, body.process_id)  # cudzy prywatny = 404
     spec = await processes.published_spec(s, process)
-    if spec.channel(client.channel) is None or await _integration_off(s, client.channel):
+    if spec.channel(client.channel) is None or await integration_off(s, client.channel):
         raise DomainError(
             "ext.channel",
             f"Proces „{spec.name}” nie jest dostępny w aplikacji {client.name}.",

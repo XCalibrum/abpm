@@ -1,5 +1,9 @@
 # CHANGELOG A35 external_api
 
+## 0.7.0 — 2026-12-27
+- Pilot w aplikacjach: nowy zakres `pilots.use` i flaga `features.pilot` (dodatek zainstalowany, włączony, z trasami dla aplikacji, osoba ma `remote.view`). Trasy dodatku pod `/v1/addons/pilot/...` (platforma sprawdza token, zakres i uprawnienie), żądania zmieniające w audycie jako `ext.addon_call`.
+- Procesy i agenci uruchamiani z pilota w aplikacji podlegają tym samym regułom co pozostałe trasy: „Dostępny w” i przełączniki administratora.
+
 ## 0.6.0 — 2026-12-27
 - Zadania z punktu kontrolnego w `/v1/tasks`: decyzja w treści zadania, `GET /v1/tasks/{id}` ma pole `corrections`. Zgodne wstecz: `approve` przyjmuje wszystko, `reject` z powodem odrzuca proces.
 

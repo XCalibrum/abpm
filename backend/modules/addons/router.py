@@ -6,7 +6,6 @@ Trasy samego dodatku są pod ``/api/x/<id>`` i same sprawdzają uprawnienia zale
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Request
@@ -15,20 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.errors import DomainError, NotFound, install_error_handlers
-from app.deps import db_session, get_container
+from app.deps import db_session
 from modules import audit
+from modules.addons.deps import addons_of, get_addons
 from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 
 router = APIRouter(prefix="/addons", tags=["addons"])
 admin = require(Permission.SERVER_EXECUTE)
-
-
-def addons_of(state: Any) -> Addons:
-    if getattr(state, "addons", None) is None:
-        state.addons = Addons(Path(state.container.settings.data_dir), lambda: state.container)
-    return state.addons  # type: ignore[no-any-return]
 
 
 def connect_triggers(state: Any) -> None:
@@ -42,11 +36,6 @@ def connect_triggers(state: Any) -> None:
 def connect_servers(state: Any) -> None:
     """Każdy węzeł: serwery MCP wyłączonego dodatku nie są uruchamiane."""
     state.container.services.mcp_blocked = addons_of(state).blocked_server
-
-
-def get_addons(request: Request) -> Addons:
-    get_container(request)
-    return addons_of(request.app.state)
 
 
 def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

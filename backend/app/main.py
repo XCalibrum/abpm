@@ -34,7 +34,7 @@ from app.version import VERSION
 from app.web import mount_web
 from app.wiring import Container, build_container
 from modules import builder
-from modules.addons.router import addons_of
+from modules.addons.deps import addons_of
 from modules.addons.router import connect_servers as connect_addon_servers
 from modules.addons.router import dispatch as addon_dispatch
 from modules.addons.router import router as addons_router
@@ -317,6 +317,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         app.include_router(r, prefix=API_PREFIX)
     app.include_router(ext_well_known_router)
     app.mount(f"{API_PREFIX}/x", addon_dispatch(app))
+    # dodatki z trasami dla aplikacji (A35)
+    app.state.client_addons = lambda: addons_of(app.state)
     # rodzaje udostępnianych zasobów z dodatków
     app.state.external_kinds = lambda kind: addons_of(app.state).share_kind(kind)
     if settings.web_dir:

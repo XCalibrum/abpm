@@ -31,7 +31,7 @@ from app.deps import db_session, get_container
 from app.version import VERSION
 from app.wiring import Container
 from modules import files, settings
-from modules.external_api import agent_chat, api, clients, oauth, push
+from modules.external_api import addon_api, agent_chat, api, clients, oauth, push
 from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, ensure_enabled, scope
 from modules.identity import Permission, Principal
@@ -283,7 +283,9 @@ async def delete_user_grant(
 
 @v1.get("/me")
 async def me(
-    caller: Caller = Depends(scope("processes.read")), s: AsyncSession = Depends(db_session)
+    request: Request,
+    caller: Caller = Depends(scope("processes.read")),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     p = caller.principal
     return {
@@ -291,7 +293,10 @@ async def me(
         "display_name": p.display_name,
         "client": caller.client.id,
         "scopes": sorted(caller.access.scopes),
-        "features": await api.features(s, caller.client),
+        "features": {
+            **await api.features(s, caller.client),
+            **addon_api.features(request, caller.client, p),
+        },
         # motyw sezonowy systemu (Ustawienia, System, Wygląd): aplikacje pokazują te same dodatki co XBPM
         "season": str(await settings.get_value(s, settings.SEASON) or "none"),
     }
@@ -800,6 +805,14 @@ async def read_record(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     return await api.read_record(s, caller.principal, object_id, record_id)
+
+
+@v1.api_route("/addons/{addon_id}/{path:path}", methods=["GET", "POST"], include_in_schema=False)
+async def addon_route(
+    addon_id: str, path: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> Response:
+    """Trasy dodatku dla aplikacji (np. Pilot), patrz ``addon_api``. Zakres zależy od dodatku."""
+    return await addon_api.forward(request, s, addon_id, path)
 
 
 @v1.get("/openapi.json", include_in_schema=False)

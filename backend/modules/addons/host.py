@@ -12,18 +12,43 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFound
-from app.core.redaction import redact
+from app.core.errors import DomainError, NotFound
+from app.core.redaction import redact, redact_text
+from app.core.taint import CLEAN
 from app.deps import db_session
-from modules import agents, audit, mcp_gateway, processes, triggers
-from modules.identity import Permission, Principal, access
+from modules import agents, audit, engine, mcp_gateway, processes, runtime, triggers
+from modules.addons.client import CLIENT, ClientCall
+from modules.identity import Permission, Principal, access, library
 from modules.identity.deps import current_user, require
 
 API_VERSION = 1
 #: ile znaków argumentów narzędzia trafia do audytu
 MAX_AUDIT_ARGS = 2000
+#: ile znaków wyniku kroku albo odpowiedzi agenta dostaje aplikacja
+MAX_STEP_OUTPUT = 4000
+MAX_ANSWER = 20_000
+
+
+def _not_in_app(call: ClientCall, what: str) -> DomainError:
+    return DomainError(
+        "ext.channel", f"{what} nie jest dostępny w aplikacji {call.client_name}.", status_code=404
+    )
+
+
+def _clip(text: str | None, limit: int) -> str:
+    return redact_text(text or "")[:limit]
+
+
+async def _client_actor(s: AsyncSession = Depends(db_session)) -> Principal:
+    """Osoba z aplikacji. Poza trasami aplikacji (bez sprawdzonego tokenu) nie istnieje."""
+    call = CLIENT.get()
+    if call is None:
+        raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
+    library.set_actor(s, call.principal.user_id)
+    return call.principal
 
 
 class Host:
@@ -33,6 +58,8 @@ class Host:
     #: zależności FastAPI dla tras dodatku
     db_session = staticmethod(db_session)
     current_user = staticmethod(current_user)
+    #: zależność tras ``router.client_api``: osoba zalogowana w aplikacji (token, patrz ``addons/client.py``)
+    client_actor = staticmethod(_client_actor)
 
     def __init__(self, addon_id: str, data_dir: Path, container: Callable[[], Any]) -> None:
         self.addon_id = addon_id
@@ -96,11 +123,14 @@ class Host:
         except NotFound:
             return None
         startable = row.id in await processes.startable_ids(s, [row.id])
+        call = CLIENT.get()
+        blocked = startable and call is not None and not await call.process_allowed(s, row)
         inputs: list[dict[str, Any]] = []
-        if startable:
+        if startable and not blocked:
             spec = await processes.published_spec(s, row)
             inputs = [f.model_dump(mode="json") for f in spec.inputs.input_fields()]
-        return {"id": row.id, "name": row.name, "startable": startable, "inputs": inputs}
+        out = {"id": row.id, "name": row.name, "startable": startable and not blocked}
+        return {**out, "inputs": inputs, **({"blocked": "not_in_app"} if blocked else {})}
 
     async def start_process(
         self,
@@ -115,14 +145,35 @@ class Host:
         """Start jako ta osoba (jej uprawnienia, opublikowana wersja). Sam zatwierdza transakcję, jak silnik.
         ``values`` pochodzą od człowieka (dane zaufane), nie wolno tu podawać treści z zewnątrz."""
         actor.require(Permission.PROCESS_RUN)
+        call = CLIENT.get()
+        source: dict[str, Any] = {"kind": "manual", "label": label or self.addon_id}
+        if call is not None:
+            row = await processes.get_for(s, actor, process_id)
+            if not await call.process_allowed(s, row):
+                raise _not_in_app(call, f"Proces „{row.name}”")
+            label = f"{call.client_name}, {label or self.addon_id}"
+            source = {"kind": "app", "label": label, "origin": CLEAN.to_dict()}
         run = await self._container().engine.start(
             s,
             actor,
             process_id,
             input_text,
             values=values,
-            source={"kind": "manual", "label": label or self.addon_id},
+            source=source,
         )
+        if call is not None:
+            call.started.append(str(run.id))
+            audit.record(
+                s,
+                action="ext.run_start",
+                actor_type=audit.ActorType.USER,
+                actor_id=actor.user_id,
+                target_type="process_run",
+                target_id=run.id,
+                data={"client": call.client_id, "process_id": process_id, "addon": self.addon_id},
+                ip=call.ip,
+            )
+            await s.commit()
         return str(run.id)
 
     # -------------------------------------------------------- agenci
@@ -144,7 +195,9 @@ class Host:
             row = await agents.get_for(s, actor, agent_id)
         except NotFound:
             return None
-        return {"id": row.id, "name": row.name}
+        call = CLIENT.get()
+        blocked = call is not None and not await call.agent_allowed(s, row)
+        return {"id": row.id, "name": row.name, **({"blocked": "not_in_app"} if blocked else {})}
 
     async def run_agent(self, s: AsyncSession, actor: Principal, agent_id: str, prompt: str) -> str:
         """Przebieg agenta jako ta osoba, na jej żądanie: skille i narzędzia agenta, dziennik skutków i bariera
@@ -152,6 +205,9 @@ class Host:
         Sam zatwierdza transakcję."""
         actor.require(Permission.AGENT_RUN)
         row = await agents.get_for(s, actor, agent_id)
+        call = CLIENT.get()
+        if call is not None and not await call.agent_allowed(s, row):
+            raise _not_in_app(call, f"Agent „{row.name}”")
         await s.commit()  # przebieg zakłada własną sesję
         run = await self._container().runs.start(
             agent_id=row.id,
@@ -166,10 +222,78 @@ class Host:
             target_type="agent",
             target_id=row.id,
             run_id=run.id,
-            data={"name": row.name, "addon": self.addon_id},
+            data={"name": row.name, "addon": self.addon_id, **self._client_data()},
         )
         await s.commit()
         return str(run.id)
+
+    def _client_data(self) -> dict[str, str]:
+        """Dopisek do audytu, gdy działanie zlecono z aplikacji."""
+        call = CLIENT.get()
+        return {"client": call.client_id} if call else {}
+
+    # -------------------------------------------------------- co się dzieje po uruchomieniu
+
+    async def process_activity(
+        self, s: AsyncSession, actor: Principal, run_id: str
+    ) -> dict[str, Any] | None:
+        """Stan i kroki przebiegu procesu, który ta osoba sama uruchomiła. ``None`` dla cudzego."""
+        run = await s.get(engine.ProcessRun, run_id)
+        if (
+            run is None
+            or run.owner_id != actor.user_id
+            or not await engine.visibility.can_access(s, actor, run)
+        ):
+            return None
+        full = await engine.detail(s, run)
+        steps = [
+            {
+                "id": step["id"],
+                "title": step["title"],
+                "kind": step["kind"],
+                "status": step["status"],
+                "output": _clip(step["output"], MAX_STEP_OUTPUT),
+                "started_at": step["started_at"],
+                "finished_at": step["finished_at"],
+            }
+            for step in full["steps"]
+            if not step["voided"]
+        ]
+        return {
+            "id": run.id,
+            "name": run.name,
+            "status": run.status,
+            "finished": run.status in ("succeeded", "failed", "cancelled"),
+            "waiting_for_human": run.status == "waiting_human",
+            "error": _clip(run.error, MAX_STEP_OUTPUT) if run.status == "failed" else None,
+            "result": _clip(str(full["result"] or ""), MAX_ANSWER),
+            "steps": steps,
+        }
+
+    async def agent_activity(
+        self, s: AsyncSession, actor: Principal, run_id: str
+    ) -> dict[str, Any] | None:
+        """Stan, odpowiedź i użyte narzędzia przebiegu agenta tej osoby. ``None`` dla cudzego."""
+        runs = self._container().runs
+        run = await s.get(runtime.AgentRun, run_id)
+        if run is None or run.owner_id != actor.user_id:
+            return None
+        tools = [
+            str(e.data.get("name") or "")
+            for e in await runs.events(s, run_id)
+            if e.kind == "tool_use"
+        ]
+        finished = run.status not in runtime.ACTIVE
+        return {
+            "id": run.id,
+            "status": run.status,
+            "finished": finished,
+            "answer": _clip(run.result_text, MAX_ANSWER),
+            "error": _clip(run.error, MAX_STEP_OUTPUT)
+            if finished and run.status != "succeeded"
+            else None,
+            "tools": [t for t in tools if t][-50:],
+        }
 
     # -------------------------------------------------------- narzędzia serwerów MCP
 
@@ -235,6 +359,7 @@ class Host:
                     "tool": tool,
                     "addon": self.addon_id,
                     "args": shown[:MAX_AUDIT_ARGS],
+                    **self._client_data(),
                 },
             )
             await s.commit()

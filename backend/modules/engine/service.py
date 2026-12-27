@@ -60,8 +60,17 @@ from modules import (
     settings,
 )
 from modules.agents import ToolScope
-from modules.engine import excerpts, links, protocol, provenance, structured, visibility
+from modules.engine import (
+    checkpoints,
+    excerpts,
+    links,
+    protocol,
+    provenance,
+    structured,
+    visibility,
+)
 from modules.engine import search as step_search
+from modules.engine.checkpoints import Checkpoints
 from modules.engine.holds import PHASE as HOLD_PHASE
 from modules.engine.holds import Holding
 from modules.engine.locking import Locking
@@ -613,7 +622,7 @@ def _describe_column(column: dict[str, Any]) -> str:
     )
 
 
-class Engine(Parallel, Rewind, Locking, Holding, Twin):
+class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
@@ -632,6 +641,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         #: limit równoległych agentów gałęzi, po przebiegu głównym
         self._slots: dict[str, asyncio.Semaphore] = {}
         self._again: set[str] = set()
+        #: zamki punktów kontrolnych, po jednym na przebieg główny
+        self._checkpoint_locks: dict[str, asyncio.Lock] = {}
         self._world_drives: dict[str, int] = {}
         self._background: set[asyncio.Task[None]] = set()
         #: haki awarii (asystent napraw): ``await hook(s, run, message)``; zwrócone ``True`` = sprawa przejęła
@@ -1141,6 +1152,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                 log.exception("Sprzątanie blokad rekordów zawiodło")
             try:
                 await self._wake_forks()
+                await self._wake_checkpoints()
             except Exception:
                 log.exception("Budzenie rozgałęzień zawiodło")
             try:
@@ -1302,6 +1314,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             await self._rewind(s, run, spec, st, from_step)
             run.current_step = from_step
             st["pending"], st["error"] = None, None
+            st.pop(checkpoints.DUE, None)
         if fixes:
             merged = dict(st.get("fixes") or {})
             merged.update({str(k): v for k, v in fixes.items()})
@@ -1485,6 +1498,7 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             self._tasks.pop(run_id, None)
             await self._release(run_id)
         await self._reap(run_id)
+        await self._poke_checkpoints(run_id)
         await self._notify_parent(run_id)
         await self._wake_lock_waiters()
 
@@ -1517,6 +1531,8 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
 
     async def _dispatch(self, run_id: str, spec: ProcessSpec, step: Step) -> bool:
         kind = step.kind
+        if spec.checkpoints and await self._checkpoint_due(run_id):
+            return await self._at_checkpoint(run_id)
         if kind == "fork":
             return await self._at_fork(run_id, step)
         if kind == "join":
@@ -1548,6 +1564,19 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
         if kind == "loop_end":
             return await self._at_loop_end(run_id, step)
         return await self._at_task(run_id, step)
+
+    async def _checkpoint_due(self, run_id: str) -> bool:
+        """Czy przebieg stoi przed linią punktu kontrolnego (przed wykonaniem bieżącego kroku)."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            return run is not None and bool((run.state or {}).get(checkpoints.DUE))
+
+    async def _task_people(
+        self, s: AsyncSession, point: processes.Checkpoint, st: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Kto rozstrzyga poprawki punktu kontrolnego (jak w zadaniu manualnym)."""
+        step = checkpoints.pseudo_step(point)
+        return (await _task_assignees(s, step, st, split=False))[0]
 
     # ---------------------------------------------------------------- pomocnicze
 
@@ -1591,7 +1620,11 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
             rec.note = note
 
     @staticmethod
-    def _go(run: ProcessRun, st: dict[str, Any], target: str | None) -> None:
+    def _go(
+        run: ProcessRun, st: dict[str, Any], target: str | None, via: str | None = None
+    ) -> None:
+        """``via``: krok, z którego prowadzi przejście, gdy to nie bieżący (np. „Połącz”)."""
+        checkpoints.crossed(run.spec, st, via or run.current_step, target or "")
         st["pending"] = None
         st.pop("resume", None)
         st.pop("lock_wait", None)
@@ -2682,14 +2715,16 @@ class Engine(Parallel, Rewind, Locking, Holding, Twin):
                     st.setdefault("data", {})[step.id] = {**self._loop_data(state), "element": None}
                     output = "Lista jest pusta, pętla nie wykonała się ani razu."
                     target = self._loop_exit(spec, step)
+                    left = next((x for x in spec.steps if x.loop_of == step.id), step)
                 else:
                     loops[step.id] = state
                     st.setdefault("data", {})[step.id] = self._loop_data(state)
                     output = f"Przejście {int(state['index']) + 1} z {n}"
                     target = _next_target(spec, step)
+                    left = step
                 self._end_rec(rec, "done", output=output)
                 _put_result(st, step, output)
-                self._go(run, st, target)
+                self._go(run, st, target, via=left.id)
                 await s.commit()
                 return True
             await s.commit()
@@ -4014,6 +4049,9 @@ def to_dict(run: ProcessRun, current_title: str | None = None) -> dict[str, Any]
         "process_version": run.process_version,
         "parent_run_id": run.parent_run_id,
         "branch_name": run.branch_name,
+        #: przebieg stoi przed linią punktu kontrolnego i czeka na pozostałe gałęzie
+        "waiting_checkpoint": ((run.state or {}).get("pending") or {}).get("phase")
+        == checkpoints.WAITING,
         #: przebieg czeka na rekord zablokowany przez inny przebieg
         "waiting_lock": ((run.state or {}).get("lock_wait") or {}).get("holder"),
         #: krok czeka na skutek w poczekalni (A41)
@@ -4200,6 +4238,9 @@ async def detail(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
     for rec in records:
         step = spec.step(rec.step_id)
         agent = known.get(pool_agent.get(step.pool, "") or "") if step else None
+        if rec.kind == checkpoints.KIND and (point := spec.checkpoint(rec.step_id)):
+            pool = next((p for p in spec.pools if p.agent_id), None)
+            agent = known.get(point.agent_id or (pool.agent_id if pool else None) or "")
         found = produced.get(rec.agent_run_id or "", [])
         steps.append(
             {
@@ -4287,7 +4328,9 @@ def _events(
     events: list[dict[str, Any]] = []
     for i, rec in enumerate(records):
         seen[rec.step_id] = seen.get(rec.step_id, 0) + 1
-        nxt = records[i + 1] if i + 1 < len(records) else None
+        nxt = next((r for r in records[i + 1 :] if r.kind != checkpoints.KIND), None)
+        if rec.kind == checkpoints.KIND:
+            nxt = None
         edge = _edge_between(spec, rec, nxt, rec.status == "failed") if nxt else None
         step = spec.step(rec.step_id)
         duration = (
@@ -4313,6 +4356,12 @@ def _events(
                 "run_id": run.id,
                 #: nazwa gałęzi, ``None`` = sam przebieg
                 "branch": branch,
+                #: punkt kontrolny, po którym zmieniły się dane
+                **(
+                    {"corrected": True}
+                    if rec.kind == checkpoints.KIND and checkpoints.changed(rec.note)
+                    else {}
+                ),
             }
         )
     return events
@@ -4342,4 +4391,13 @@ async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
         "finished_at": run.finished_at.isoformat() if run.finished_at else None,
         "spec": run.spec,
         "events": events,
+        #: punkty kontrolne, przed którymi gałęzie czekają na pozostałe
+        "waiting_at": sorted(
+            {
+                due[0]
+                for row in rows
+                if (due := (row.state or {}).get(checkpoints.DUE))
+                and ((row.state or {}).get("pending") or {}).get("phase") == checkpoints.WAITING
+            }
+        ),
     }

@@ -36,7 +36,7 @@ MAX_FILES = 10
 #: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (naprawy w XBPM); formularz tylko z polami, które
 #: aplikacja umie pokazać (``form_support``)
 INLINE_KINDS = frozenset(
-    {"approval", "question", "review", "manual", "repair", "repair_process", "ack"}
+    {"approval", "question", "review", "manual", "repair", "repair_process", "ack", "checkpoint"}
 )
 #: krótka treść zadania do powiadomienia systemowego (dymek na pulpicie)
 SUMMARY_CHARS = 200
@@ -653,7 +653,12 @@ async def task_detail(
         "repair": task.kind in ("repair", "repair_process"),
         "allow_reject": task.kind not in ("review", "ack")
         or (task.kind == "review" and task.allow_reject),
-        "needs_reason": task.kind in ("approval", "review") and not task.final,
+        "needs_reason": task.kind in ("approval", "review", "checkpoint") and not task.final,
+        #: punkt kontrolny: lista poprawek „było, będzie”; ``approve`` przyjmuje wszystkie, ``values.accept`` wybrane
+        "corrections": [
+            {k: c.get(k) for k in ("id", "step_title", "label", "before", "after", "reason")}
+            for c in human.checkpoint_corrections(task)
+        ],
         "assistant": (task.assistant or {}).get("name") if task.assistant else None,
         "url": f"{web}/tasks?task={quote(task.id)}",
     }

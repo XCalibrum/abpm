@@ -56,3 +56,6 @@ Krok `publish` („Publikuj wynik”), `record_keys`, `record_skip_empty`, źró
 **Lista z filtrami (0.37.0):** `GET /api/processes` filtruje po `trigger`, `human_tasks`, `published`, `agent` i stronicuje (`app/core/listing.py`), po zawężeniu uprawnieniami. Eksport `ProcessFilters`.
 
 **Strony przy dużej skali:** uprawnienia, zakres i folder zawęża SQL przed stroną, pełne encje czytane są tylko dla pozycji ze strony. Wybory w UI używają `limit`/`offset`/`q`, `ids`, `exclude` i `first_trigger`. Bez `limit` lista oddaje najwyżej 200 pozycji (`total` i `offset` dają resztę), więc nowy odbiorca potrzebujący wszystkich musi brać stronami.
+
+## Punkty kontrolne
+Punkt zapisuje kroki tuż nad linią (`after`). Nad linią są one i ich poprzednicy po przejściach `next`, więc linia przecina każdą drogę na tej wysokości i przeżywa wstawienie kroku w przecięte przejście. Przejścia `rework` i `error` nie są cięte. Linie są zagnieżdżone: nie krzyżują się i nie pokrywają. Te same reguły ma `frontend/src/modules/process_editor/checkpoints.ts`.

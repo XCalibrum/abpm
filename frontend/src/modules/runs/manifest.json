@@ -5,6 +5,7 @@
   "status": "DONE",
   "source": "nowy (wzór: xbpm instances/tasks, radykalnie uproszczony)",
   "provides": [
+    "Zadanie `checkpoint` (CheckpointTask) i stany linii w podglądzie przebiegu",
     "ActivityPage (/log, Dziennik na żywo), RunsPage (/runs), ForeignControlPage (/runs/foreign), RunPage (/runs/:id), RunStartPage (/runs/new?process=&conversation=&from_run=), TasksPage (/tasks), TaskGroupPage (/tasks/together/:groupKey)",
     "TaskForm (pytanie agenta, akceptacja/odrzucenie, zadanie manualne), runsApi (typy A15/A16)"
   ],

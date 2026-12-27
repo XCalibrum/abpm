@@ -15,7 +15,17 @@ from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import Foldered, Owned, new_id
 
 #: ``ack``: zadanie do odhaczenia (tytuł, treść i przycisk „Zrobione”), np. powiadomienie dla grupy osób
-KINDS = ("question", "approval", "manual", "review", "repair", "repair_process", "ack")
+#: ``checkpoint``: poprawki z punktu kontrolnego procesu (przyjąć, iść dalej bez zmian albo odrzucić proces)
+KINDS = (
+    "question",
+    "approval",
+    "manual",
+    "review",
+    "repair",
+    "repair_process",
+    "ack",
+    "checkpoint",
+)
 #: zadania asystenta napraw: wznowienie z danymi (uprawnienie do uruchamiania) i zmiana procesu (do edycji)
 REPAIR_KINDS = ("repair", "repair_process")
 

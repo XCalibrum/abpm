@@ -3,6 +3,8 @@
 ## 0.60.0 — 2026-12-27
 - Krok „Wywołaj usługę” i krok agenta pytają człowieka, gdy bariera wstrzyma wywołanie (zadanie akceptacji „Dane spoza firmy”).
 - Dane z `data:` i `tool:` nie dziedziczą potwierdzenia z akceptacji, która ich nie pokazała.
+- Punkty kontrolne (`checkpoints.py`, `checkpoint_report.py`): przed przejściem przez linię agent z narzędziami tylko do odczytu sprawdza przebieg. Gałęzie równoległe czekają na siebie, w pętli każde przejście. Bez uwag proces idzie dalej sam, inaczej zadanie człowieka z poprawkami: przyjęcie wszystkich albo wybranych, dalej bez zmian albo odrzucenie całego procesu (jak przerwanie).
+- Oś czasu: `waiting_at` i `corrected` przy zdarzeniach punktów, `waiting_checkpoint` przy przebiegu.
 
 ## 0.59.0 — 2026-12-27
 - Oś czasu czyta kroki wszystkich gałęzi jednym zapytaniem.

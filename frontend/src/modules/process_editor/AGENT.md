@@ -63,3 +63,6 @@ Budowanie procesu z poolów agentów i kroków na kanwie, bez ręcznego rysowani
 
 ## (f) Referencje
 - PLAN-REALIZACJI.md: Faza 3 p.12; AGENT-COMMON §7
+
+## Punkty kontrolne
+`checkpoints.ts` (reguły jak w backendzie, miejsca dla linii), `layout.ts` (kroki pod linią niżej, przecięcia), `CheckpointLines.tsx` (rysunek, etykieta), `useLineEditing.ts` (dodawanie, przeciąganie, strzałki), `checkpointView.ts` (zwinięte grupy i pętle), `CheckpointFormPage.tsx`. Linia z wnętrza zwiniętej pętli nie jest rysowana.

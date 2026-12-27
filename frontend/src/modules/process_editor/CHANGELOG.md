@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.57.0 — 2026-12-27
+- Punkty kontrolne na schemacie: linia przez wszystkie poole z kółkami na przecięciach, dodawanie z palety (klik albo przeciągnięcie), przesuwanie wskaźnikiem i strzałkami, usuwanie z cofnięciem, podwidok ustawień `/processes/:processId/checkpoints/:checkpointId`. Układ stawia kroki pod linią niżej.
+
 ## 0.56.0 — 2026-12-27
 - `startableProcessSource`: wybór procesu do ręcznego uruchomienia.
 

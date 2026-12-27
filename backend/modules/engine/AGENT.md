@@ -92,3 +92,9 @@ wiersze z `world_id`.
 wyniku to dane kroku (`data:<krok>.<pole>`), jego `text` to wynik dla człowieka. Starlark nie ma plików, sieci,
 zegara ani importów, więc nie wymaga osobnego uprawnienia (wystarczy edycja i publikacja procesu). Wykonanie w
 procesie potomnym `app.script_runner` (limit 10 s, 512 MB na Linux), który po limicie jest zabijany.
+
+## Punkty kontrolne
+- Przejście przez linię wykrywa `_go` (kolejka `state["checkpoint_due"]` od góry), zatrzymuje `_dispatch`. Logika w `checkpoints.py`, treść polecenia i raport w `checkpoint_report.py`. Bez migracji: `StepRun.kind` i `HumanTask.kind` = `checkpoint`, identyfikator rekordu z uuid5 (dwa węzły nie założą dwóch).
+- Gałęzie równoległe: kto dojdzie pierwszy, parkuje (`waiting_time`, faza `checkpoint_wait`), ostatni prowadzi sprawdzenie. Gałąź, która nie może dojść do linii albo się skończyła, nie blokuje. W pętli punkt sprawdza każde przejście.
+- Agent: tylko narzędzia odczytu (`runtime.Restriction`), bez zewnętrznych MCP. Raport to blok `abpm-check`. „Było” liczy silnik, nie agent. Nieczytelny raport trafia do człowieka, błąd agenta kończy przebieg błędem (wznowienie sprawdza ponownie).
+- Człowiek: przyjmuje wszystkie albo wybrane poprawki (historia w `state["corrections"]` przebiegu głównego, najwyżej 200, i audyt `process.checkpoint`), idzie dalej bez zmian albo odrzuca cały proces (ta sama ścieżka co przerwanie). Poprawka nie powtarza zapisów rekordów, usług ani publikacji, zadanie je wymienia.

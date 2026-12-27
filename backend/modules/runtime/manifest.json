@@ -5,6 +5,7 @@
   "status": "DONE",
   "source": "nowy (wzór limitów: xbpm ai/transport.py)",
   "provides": [
+    "`Restriction(model)`, `restriction_providers`: przebieg tylko z narzędziami odczytu",
     "`provenance` (`of_run`, `worsen`): etykieta pochodzenia danych przebiegu agenta",
     "port `AgentRuntime`, `ClaudeCliRuntime`, `RunSpec`, `RunOutcome`, `build_argv`, parser `parse`/`parse_line` → `RuntimeEvent`",
     "`RunManager` (`container.runs`): `start(agent_id, prompt, owner_id, conversation_id, workdir_key, session_id, resume)`, `cancel`, `wait`, `stream`, `events`, `recover`, haki `post_run` (`RunContext`)",

@@ -39,6 +39,7 @@ from modules import triggers as triggers_module
 from modules.chat import task_assistant
 from modules.credentials import CredentialStore, OAuthLogin, UsageCheck
 from modules.engine import Engine, result_keeper
+from modules.engine import checkpoints as engine_checkpoints
 from modules.engine import excerpts as engine_excerpts
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
@@ -168,6 +169,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
     runs.scope_providers.append(engine_scope.scope_for_run)  # zawężenie narzędzi kroku procesu
+    runs.restriction_providers.append(engine_checkpoints.restriction_for_run)  # punkt kontrolny
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
     runs.run_tool_providers.append(engine_excerpts.tools_for_run)  # A15: step_read
     runs.prompt_providers.append(task_assistant.prompt_for)

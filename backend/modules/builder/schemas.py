@@ -417,6 +417,18 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obsluga_bledow": "error_handling: default (proces z Ustawień, domyślnie), process (wtedy error_process_id: id "
         "innego, opublikowanego procesu) albo none (po błędzie nic się nie uruchamia). Proces obsługi dostaje parametry "
         "error_message, process_name, step_title, run_id, run_link, started_at, source, jeśli ma takie pola w inputs.",
+        "punkty_kontrolne": "checkpoints: punkty kontrolne, czyli linie poziome na procesie, w których agent sprawdza "
+        "dotychczasowe przejście (liczby, dane, wybraną drogę). Element: {id, title, after, instructions, agent_id, "
+        "model, assignees, notify}. after to id kroków tuż nad linią: linia przecina każde przejście next wychodzące "
+        "z tych kroków i ich poprzedników na kroki pod nią, więc także pozostałe gałęzie na tej wysokości. Przy "
+        "gałęziach równoległych punkt czeka na wszystkie, które ruszyły. W pętli sprawdza każde przejście. Linie nie "
+        "mogą się krzyżować ani leżeć w tym samym miejscu, a after nie może obejmować tylko końca procesu. "
+        "instructions: co sprawdzić, konkretnie. agent_id pusty = agent pierwszego toru, model: inny, np. "
+        "mocniejszy. Agent ma tylko narzędzia odczytu. Gdy ma uwagi albo poprawki, człowiek (assignees jak w "
+        "zadaniu manualnym) przyjmuje wszystkie albo wybrane, idzie dalej bez zmian albo odrzuca cały proces. "
+        "Gdy wszystko się zgadza, proces idzie dalej sam. Dodanie i zmiana: builder_edit_process "
+        "(checkpoints, remove_checkpoints). Przykład: "
+        '{"id": "sumy", "title": "Sprawdź sumy", "after": ["policz"], "instructions": "Czy brutto to netto plus VAT."}',
         "kanaly_aplikacji": "channels (Dostępny w): lista aplikacji zewnętrznych, z których osoba uruchomi proces, "
         "każdy rodzaj najwyżej raz. kind: desktop (ośmiornica na pulpicie, tekst zaznaczony w dowolnej aplikacji), "
         "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce), mobile (aplikacja na telefon: "

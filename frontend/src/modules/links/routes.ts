@@ -90,6 +90,7 @@ export const ROUTES: readonly RouteEntry[] = [
   r("processes/:processId/channels", "edytuje/kanaly-procesu/:processId", "editing/process-channels/:processId", { kinds: PROCESS }),
   r("processes/:processId/pools/new", "dodaje/tor/w-procesie/:processId", "adding/lane/in-process/:processId", { kinds: PROCESS }),
   r("processes/:processId/pools/:poolId", "edytuje/tor/:poolId/procesu/:processId", "editing/lane/:poolId/of-process/:processId", { kinds: PROCESS }),
+  r("processes/:processId/checkpoints/:checkpointId", "edytuje/punkt-kontrolny/:checkpointId/procesu/:processId", "editing/checkpoint/:checkpointId/of-process/:processId", { kinds: PROCESS }),
   r("processes/:processId/steps/:stepId", "edytuje/krok/:stepId/procesu/:processId", "editing/step/:stepId/of-process/:processId", { kinds: PROCESS }),
   r("processes/:processId/steps/:stepId/form", "edytuje/formularz-kroku/:stepId/procesu/:processId", "editing/step-form/:stepId/of-process/:processId", { kinds: PROCESS }),
   ...folderRoutes("processes", "procesow", "process"),

@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.6.0 — 2026-12-27
+- Zadania z punktu kontrolnego w `/v1/tasks`: decyzja w treści zadania, `GET /v1/tasks/{id}` ma pole `corrections`. Zgodne wstecz: `approve` przyjmuje wszystko, `reject` z powodem odrzuca proces.
+
 ## 0.5.1 — 2026-12-27
 - Ostatnie przebiegi nie wczytują stanu, danych wejściowych ani definicji procesu.
 

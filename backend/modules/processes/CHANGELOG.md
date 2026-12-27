@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.43.0 — 2026-12-27
+- `ProcessSpec.checkpoints` (najwyżej 20): punkt kontrolny to linia pozioma na procesie (`Checkpoint`, `checkpoints.above/cut/ordered`). Walidacja: nieznany krok, pusta linia, dwie w tym samym miejscu, krzyżujące się, brak agenta (`processes.checkpoint_*`). Różnice wersji i lista agentów procesu obejmują punkty.
+
 ## 0.42.0 — 2026-12-27
 - `GET /api/processes?startable=true`: tylko procesy do ręcznego uruchomienia (opublikowane, opublikowana wersja bez uwag, start inny niż proces i zdarzenie), liczone przed stroną (`startable_ids`).
 - Bez `limit` lista oddaje najwyżej 200 procesów, `total` i `offset` dają resztę.

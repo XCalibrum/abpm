@@ -530,7 +530,9 @@ async def decide_task(
     c: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """Odpowiedź na zadanie: ``approve`` albo ``reject`` z ``text``, odpowiedź na pytanie w ``text``, wartości
-    formularza w ``values``. Zadanie do odhaczenia (``kind = ack``) zamyka ``{"decision": "approve"}``."""
+    formularza w ``values``. Zadanie do odhaczenia (``kind = ack``) zamyka ``{"decision": "approve"}``. Punkt
+    kontrolny (``kind = checkpoint``): ``approve`` przyjmuje poprawki (``values.accept`` = wybrane, ``[]`` = bez
+    zmian), ``reject`` z ``text`` odrzuca cały proces."""
     try:
         task = await api.decide_task(
             s, caller.principal, caller.client, task_id, body, _ip(request)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Bariera na obcych danych: wstrzymane wywołania, decyzja w obserwacji i oznaczenie przebiegu agenta.
 
-Revision ID: 0125
+Revision ID: 0124
 Revises: 0123
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 
 from app.core.db import UTCDateTime
 
-revision = "0125"
+revision = "0124"
 down_revision = "0123"
 branch_labels = None
 depends_on = None

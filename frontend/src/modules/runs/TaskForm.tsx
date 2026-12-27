@@ -9,6 +9,7 @@ import { useAccess } from "@/modules/shell";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { CheckpointTask } from "./CheckpointTask";
 import { ClaimBar } from "./ClaimBar";
 import { changedOnly, initialEdits, ObjectFormTask, type ObjectEdits, type ObjectFormPayload } from "./ObjectFormTask";
 import { useKept, type Kept } from "./keep";
@@ -96,6 +97,10 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
       setBusy(false);
     }
   };
+
+  if (task.kind === "checkpoint") {
+    return <CheckpointTask key={task.id} task={task} busy={busy} errors={errors} messages={messages} text={text} onText={setText} onSend={(body) => void send(body)} />;
+  }
 
   if (task.kind === "review" && task.form) {
     const form = task.form;

@@ -513,7 +513,7 @@ def write_resource_tools(
             ),
             tool(
                 EDIT_TOOL,
-                "Zmienia wybrane części SZKICU procesu bez przesyłania całej specyfikacji. steps, edges i pools: element "
+                "Zmienia wybrane części SZKICU procesu bez przesyłania całej specyfikacji. steps, edges, pools i checkpoints (punkty kontrolne): element "
                 "o istniejącym id dostaje podane pola (reszta zostaje), nowe id dopisuje element. Pole złożone, np. form, "
                 "podaj w całości. Usunięcie kroku usuwa też jego przejścia. Wszystkie zmiany z jednego wywołania "
                 "zapisują się razem. Zwraca ready i issues. Schemat: builder_get_schema process.",
@@ -522,6 +522,8 @@ def write_resource_tools(
                     "steps": {"type": "array", "items": {"type": "object"}},
                     "edges": {"type": "array", "items": {"type": "object"}},
                     "pools": {"type": "array", "items": {"type": "object"}},
+                    "checkpoints": {"type": "array", "items": {"type": "object"}},
+                    "remove_checkpoints": {"type": "array", "items": text},
                     "remove_steps": {"type": "array", "items": text},
                     "remove_edges": {"type": "array", "items": text},
                     "remove_pools": {"type": "array", "items": text},

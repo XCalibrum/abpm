@@ -275,6 +275,12 @@
       "date": "2026-12-27",
       "pl": "Punkty kontrolne: linia na procesie, w której agent sprawdza przebieg, a poprawki zatwierdza człowiek. Bariera na obce dane (domyślnie wyłączona): treści z maili i formularzy nie sterują narzędziami bez zgody.",
       "en": "Checkpoints: a line on the process where an agent verifies the run and a person approves corrections. A barrier for outside data (off by default): content from emails and forms cannot steer tools without approval."
+    },
+    {
+      "commits": 540,
+      "date": "2026-12-27",
+      "pl": "Agent może podzielić pracę na równoległe kopie siebie (włączane w Ustawieniach). Koniec cichego ucinania dużych tabel, danych obiektu i odpowiedzi usług. Poprawki dodatków.",
+      "en": "An agent can split work between parallel copies of itself (enabled in Settings). Large tables, object data and service responses are no longer cut silently. Add-on fixes."
     }
   ]
 }

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Rozwidlenie sesji agenta (fork_self): sesja, z której powstała kopia.
 
 Revision ID: 0125

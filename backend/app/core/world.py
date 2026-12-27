@@ -178,6 +178,10 @@ def _remote_path(args: tuple[Any, ...]) -> bool:
 
 
 def _audit(name: str, args: tuple[Any, ...]) -> None:
+    if name == "socket.sendmsg" and args[1] is None:
+        # Zapis do już połączonego gniazda (tak pisze asyncio na Linuksie, także do bazy XBPM). Zwykłe ``send`` nie
+        # ma zdarzenia audytu, a nowe połączenie zatrzymują ``socket.__new__`` i ``socket.connect``.
+        return
     if name in _BLOCKED or (name == "open" and _remote_path(args)):
         here = _current.get()
         if here is not None and _exempt.get() is None:

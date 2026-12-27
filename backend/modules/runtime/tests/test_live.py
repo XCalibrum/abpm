@@ -270,7 +270,7 @@ async def test_empty_bay_polls_db_rarely_until_a_local_run_wakes_it(client, cont
         )
         ids: set[str] = set()
         for _ in range(2):  # „lokalny” od razu, potem przebieg z bazy po przebudzonym uzgodnieniu
-            ids |= {e["run_id"] for e in await _drain(sub, "run.queued", timeout=3)}
+            ids |= {e["run_id"] for e in await _drain(sub, "run.queued")}
         assert {"lokalny", run_id} <= ids
     finally:
         hub.unsubscribe(sub)

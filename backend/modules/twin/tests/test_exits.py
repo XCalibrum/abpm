@@ -284,6 +284,15 @@ async def test_own_database_is_the_only_allowed_socket(monkeypatch):
     assert here is not None and len(here.refused) == 1
 
 
+async def test_write_to_a_connected_socket_is_not_an_exit():
+    """``sendmsg`` bez adresu to zwykły zapis (asyncio na Linuksie, także do bazy). Z adresem to nowy cel."""
+    with world.entered(_here()) as here:
+        sys.audit("socket.sendmsg", None, None)
+        with pytest.raises(world.WorldClosed):
+            sys.audit("socket.sendmsg", None, ("192.0.2.10", 53))
+    assert here is not None and len(here.refused) == 1
+
+
 # --- baza --------------------------------------------------------------------------------------------------------
 
 

@@ -47,6 +47,8 @@ def _set_traps(monkeypatch: pytest.MonkeyPatch) -> Exits:
         real = getattr(owner, name)
 
         def blocked(*args: Any, **kwargs: Any) -> Any:
+            if world._exempt.get() == "db":
+                return real(*args, **kwargs)  # nowe połączenie puli z bazą XBPM (PostgreSQL)
             if audited == "subprocess.Popen" and world._exempt.get() == "script":
                 return real(*args, **kwargs)  # proces kroku „Skrypt” (Starlark bez sieci)
             if audited:  # podmieniona funkcja zgłasza to samo zdarzenie audytu, co prawdziwa

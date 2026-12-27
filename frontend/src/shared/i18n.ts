@@ -1850,6 +1850,7 @@ const PL: Record<string, string> = {
   "task.object.title": "Dane obiektu „{name}” do sprawdzenia",
   "task.object.saves": "Poprawki zapiszą się w obiekcie i pójdą dalej w procesie.",
   "task.object.run_only": "Poprawki pójdą dalej w procesie, obiekt zostaje bez zmian.",
+  "task.object.partial": "Pokazano {shown} z {total} rekordów. Pozostałych nie ma w tym zadaniu.",
   "task.object.empty": "Brak rekordów do sprawdzenia.",
   "task.object.records": "Rekordy do sprawdzenia",
   "task.object.show": "Pokaż rekord {name}",

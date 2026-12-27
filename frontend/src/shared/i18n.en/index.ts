@@ -1810,6 +1810,7 @@ export const EN: Record<string, string> = {
   "task.object.title": "Object data \"{name}\" to review",
   "task.object.saves": "Corrections will be saved in the object and continue in the process.",
   "task.object.run_only": "Corrections continue in the process, the object stays unchanged.",
+  "task.object.partial": "Showing {shown} of {total} records. The rest are not part of this task.",
   "task.object.empty": "No records to review.",
   "task.object.records": "Records to review",
   "task.object.show": "Show record {name}",

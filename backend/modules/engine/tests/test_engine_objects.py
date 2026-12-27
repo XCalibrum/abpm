@@ -397,3 +397,39 @@ async def test_step_read_leaves_access_trail_for_each_record(client, container):
     assert reads[0]["run_id"] == run_id
     assert reads[0]["actor_type"] == "agent"
     assert reads[0]["data"]["via"] == "step" and reads[0]["data"]["process"]
+
+
+async def test_object_element_says_when_it_shows_only_part(client, container):
+    oid = await _object(client)
+    agent = await _agent(client, "Agent")
+    for n in range(52):
+        r = await client.post(
+            f"/api/objects/{oid}/records",
+            json={"data": {"nazwa_firmy": f"Firma {n}", "obrot": n + 1}},
+        )
+        assert r.status_code == 201, r.text
+    element = _object_form(object_id=oid, filters=[{"field": "obrot", "op": "gt", "value": 0}])
+    spec = {
+        "name": "Część rekordów",
+        "pools": [{"id": "a", "agent_id": agent}, {"id": "system", "system": True}],
+        "steps": [
+            {
+                "id": "sprawdz",
+                "pool": "system",
+                "kind": "manual",
+                "title": "Sprawdź",
+                "form": element,
+            },
+            _end(),
+        ],
+        "edges": [_edge(1, "sprawdz", "end")],
+        "start": "sprawdz",
+    }
+    pid = await _process(client, spec)
+    run_id = await _start(client, container, pid)
+    [task] = (await _run(client, run_id))["tasks"]
+    payload = task["prefill"]["klient"]
+    assert len(payload["records"]) == 50 and payload["total"] == 52
+    await _complete(client, container, task, run_id, values={})
+    out = " ".join(s["output"] or "" for s in (await _run(client, run_id))["steps"])
+    assert "tylko 50 z 52 rekordów" in out

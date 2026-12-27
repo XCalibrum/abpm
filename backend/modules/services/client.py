@@ -81,6 +81,13 @@ def xml_to_obj(element: Any) -> Any:
     return {tag: out}
 
 
+def _cut_text(text: str) -> str:
+    """Długi tekst, który nie jest JSON ani XML, z dopiskiem, że to nie całość."""
+    if len(text) <= MAX_TEXT_CHARS:
+        return text
+    return f"{text[:MAX_TEXT_CHARS]}\n…(ucięta odpowiedź: pokazano {MAX_TEXT_CHARS} z {len(text)} znaków)"
+
+
 def parse_body(content: bytes, content_type: str) -> Any:
     if not content:
         return None
@@ -90,13 +97,13 @@ def parse_body(content: bytes, content_type: str) -> Any:
         try:
             return json.loads(text)
         except (ValueError, RecursionError):
-            return text[:MAX_TEXT_CHARS]
+            return _cut_text(text)
     if ctype.endswith("xml") or text.lstrip().startswith("<"):
         try:
             return xml_to_obj(ElementTree.fromstring(content))
         except (DefusedXmlException, ElementTree.ParseError, RecursionError):
-            return text[:MAX_TEXT_CHARS]
-    return text[:MAX_TEXT_CHARS]
+            return _cut_text(text)
+    return _cut_text(text)
 
 
 def _soap_fault(body: Any) -> str | None:

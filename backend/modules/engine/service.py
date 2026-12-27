@@ -197,6 +197,11 @@ def _direct_result(spec: ProcessSpec, st: dict[str, Any], step_id: str) -> bool:
     return any(e.target in ends for e in spec.outgoing(step_id))
 
 
+#: element „Obiekt”: ile rekordów dostaje człowiek (z kroku odczytu lub zapisu, według warunków)
+OBJECT_ELEMENT_IDS = 200
+OBJECT_ELEMENT_MATCHES = 50
+
+
 class _TableError(Exception):
     """Wymagana tabela z kroku agenta jest brakująca albo błędna."""
 
@@ -2381,7 +2386,11 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             text = next((r["text"] for r in st["results"] if r["step"] == rest), "")
             rows = protocol.parse_table(text)
             if rows is None:
-                raise DomainError("engine.object", f"Krok „{rest}” nie zwrócił poprawnej tabeli.")
+                why = protocol.table_over_limit(text)
+                raise DomainError(
+                    "engine.object",
+                    f"Krok „{rest}” nie zwrócił poprawnej tabeli." + (f" {why}" if why else ""),
+                )
             return [dict(r) for r in rows]
         if kind in ("input", "data", "tool"):
             found = (
@@ -2995,15 +3004,16 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
 
     async def _object_records(
         self, s: AsyncSession, st: dict[str, Any], f: FormField, obj: Any
-    ) -> list[Any]:
-        """Rekordy elementu „Obiekt” dla tej instancji: z kroku odczytu albo według warunków."""
+    ) -> tuple[list[Any], int]:
+        """Rekordy elementu „Obiekt” dla tej instancji (z kroku odczytu albo według warunków) i liczba
+        wszystkich, żeby człowiek i dalsze kroki wiedzieli, że widzą tylko część."""
         if f.records_from:
             ids = (st.get("records") or {}).get(f.records_from) or []
             found = []
-            for record_id in ids[:200]:
+            for record_id in ids[:OBJECT_ELEMENT_IDS]:
                 with contextlib.suppress(DomainError):  # rekord usunięty w międzyczasie
                     found.append(await objects.records.get_record(s, obj, record_id))
-            return found
+            return found, len(found) + max(0, len(ids) - OBJECT_ELEMENT_IDS)
 
         def bind(c: Condition) -> Condition:
             value = self._resolve(c.value, st) if isinstance(c.value, str) else c.value
@@ -3015,20 +3025,22 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             return Condition(field=c.field, op=c.op, value=value)
 
         filters = filter_expr.map_conditions(f.filters, bind)
-        rows, _total = await objects.records.query_records(s, obj, filters=filters, limit=50)
+        rows, total = await objects.records.query_records(
+            s, obj, filters=filters, limit=OBJECT_ELEMENT_MATCHES
+        )
         if not rows:
             raise DomainError(
                 "engine.object_element",
                 f"Element „{f.label}”: w obiekcie „{obj.name}” nie ma rekordów spełniających warunki.",
             )
-        return list(rows)
+        return list(rows), total
 
     async def _object_payload(
         self, s: AsyncSession, st: dict[str, Any], f: FormField
     ) -> dict[str, Any]:
         """Pola, układ i rekordy obiektu dla człowieka (te same pola co formularz rekordu)."""
         obj = await objects.get_live(s, f.object_id)
-        rows = await self._object_records(s, st, f, obj)
+        rows, total = await self._object_records(s, st, f, obj)
         definition = objects.to_dict(obj)
         return {
             "object_id": obj.id,
@@ -3038,6 +3050,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             "save": f.save,
             "editable": f.editable,
             "records": [{"id": r.id, "data": r.data} for r in rows],
+            "total": total,
         }
 
     async def _apply_object(
@@ -3054,7 +3067,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         # element tylko do odczytu nie przyjmuje zmian od klienta
         edits: dict[str, Any] = (resp.get("objects") or {}).get(f.key) or {} if f.editable else {}
         actor = str(resp.get("by") or run.owner_id)
-        rows = await self._object_records(s, st, f, obj)
+        rows, total = await self._object_records(s, st, f, obj)
         keys = [x["key"] for x in objects.to_dict(obj)["fields"] if not x.get("hidden")]
         table: list[dict[str, Any]] = []
         lines: list[str] = []
@@ -3093,13 +3106,15 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                     )
                 )
             table.append({k: _value_text(v) for k, v in data.items() if k in keys})
+        count = f"{len(table)} rekordów"
+        if total > len(table):
+            count = f"tylko {len(table)} z {total} rekordów, pozostałych tu nie ma"
         if not f.editable:
-            head = f"Dane obiektu „{obj.name}” ({len(table)} rekordów), tylko do wglądu"
+            head = f"Dane obiektu „{obj.name}” ({count}), tylko do wglądu"
         else:
             where = "zapisane w obiekcie" if f.save else "tylko w przebiegu"
-            head = (
-                f"Sprawdzone dane obiektu „{obj.name}” ({len(table)} rekordów), poprawki {where}: "
-                + (" | ".join(lines) if lines else "brak")
+            head = f"Sprawdzone dane obiektu „{obj.name}” ({count}), poprawki {where}: " + (
+                " | ".join(lines) if lines else "brak"
             )
         read = await objects.records.origin(s, [r.id for r in rows])
         return table, f"{head}\n{forms.table_text(table)}" if table else head, read
@@ -3173,6 +3188,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 raw = _value_text(stored)
             elif f.source == "step" and f.type == "table":
                 rows = protocol.parse_table(results.get(f.step, ""))
+                if rows is None and (why := protocol.table_over_limit(results.get(f.step, ""))):
+                    raise _TableError(f"Pole „{f.label}”: {why}")
                 if rows is None and f.required:
                     raise _TableError(f"Agent nie zwrócił poprawnej tabeli dla pola „{f.label}”.")
                 values[f.key] = rows or []

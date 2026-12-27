@@ -226,6 +226,26 @@ def strip_table(text: str) -> str:
 MAX_TABLE_COLUMNS = 20
 
 
+def table_over_limit(text: str) -> str | None:
+    """Dlaczego poprawnie zapisana tabela nie mieści się w limitach (``None``: mieści się albo jej nie ma).
+    Taka tabela nie może zniknąć po cichu w polu, które nie jest wymagane."""
+    m = _TABLE.search(text or "")
+    if m is None:
+        return None
+    try:
+        data = json.loads(m.group(1))
+    except ValueError:
+        return None
+    if not isinstance(data, list):
+        return None
+    if len(data) > MAX_TABLE_ROWS:
+        return f"Tabela ma {len(data)} wierszy, a limit to {MAX_TABLE_ROWS}."
+    widest = max((len(item) for item in data if isinstance(item, dict)), default=0)
+    if widest > MAX_TABLE_COLUMNS:
+        return f"Tabela ma {widest} kolumn, a limit to {MAX_TABLE_COLUMNS}."
+    return None
+
+
 def parse_table(text: str) -> list[dict[str, str]] | None:
     """Tabela z odpowiedzi agenta: blok ```abpm-table z tablicą obiektów JSON (pierwszy blok).
     ``None`` — brak bloku albo błędne dane; ``[]`` — poprawna pusta tabela."""

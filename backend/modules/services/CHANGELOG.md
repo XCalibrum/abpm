@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.17.1 — 2026-12-27
+- Ucięta odpowiedź tekstowa ponad 100 tys. znaków ma dopisek z liczbą pokazanych i wszystkich znaków.
+
 ## 0.17.0 — 2026-12-27
 - Pole `control` operacji: człowiek poprawia zgadnięte argumenty sterujące. Port `ToolWatch` rozszerzony o barierę (`Gate`, `gate_agent`, `seal`).
 

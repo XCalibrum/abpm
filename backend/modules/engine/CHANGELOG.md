@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.60.1 — 2026-12-27
+- Tabela ponad limit wierszy lub kolumn zatrzymuje krok z czytelnym powodem, także w polu niewymaganym. Element „Obiekt” mówi, że pokazuje tylko część rekordów (`total` w treści zadania i dopisek w wyniku kroku).
+
 ## 0.60.0 — 2026-12-27
 - Krok „Wywołaj usługę” i krok agenta pytają człowieka, gdy bariera wstrzyma wywołanie (zadanie akceptacji „Dane spoza firmy”).
 - Dane z `data:` i `tool:` nie dziedziczą potwierdzenia z akceptacji, która ich nie pokazała.

@@ -50,4 +50,11 @@ describe("Zadanie z formularzem obiektu", () => {
     expect(Object.keys(body.values.klient)).toEqual(["b"]);
     expect(String(body.values.klient.b?.obrot)).toBe("75");
   });
+
+  it("mówi, że pokazuje tylko część rekordów", () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }) });
+    const payload = { ...(TASK.prefill as { klient: object }).klient, total: 52 };
+    renderApp(<TaskForm task={{ ...TASK, prefill: { klient: payload } }} onDone={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Pokazano 2 z 52 rekordów.");
+  });
 });

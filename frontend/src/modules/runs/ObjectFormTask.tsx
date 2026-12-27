@@ -17,6 +17,8 @@ export interface ObjectFormPayload {
   save: boolean;
   editable?: boolean;
   records: { id: string; data: Record<string, unknown> }[];
+  /** Ile rekordów pasuje, gdy zadanie pokazuje tylko część. */
+  total?: number;
 }
 
 export type ObjectEdits = Record<string, Values>;
@@ -55,6 +57,11 @@ export function ObjectFormTask({ payload, title, edits, onChange }: { payload: O
         <h3 className="text-sm font-semibold">{heading}</h3>
         {!readOnly && <p className="text-xs text-muted">{t(payload.save ? "task.object.saves" : "task.object.run_only")}</p>}
       </header>
+      {(payload.total ?? 0) > payload.records.length && (
+        <p role="status" className="text-xs text-warning">
+          {t("task.object.partial", { shown: payload.records.length, total: payload.total! })}
+        </p>
+      )}
       {payload.records.length === 0 && <p className="text-sm text-muted">{t("task.object.empty")}</p>}
       {payload.records.length === 1 && <RecordFields fields={fields} sections={payload.sections} readOnly={readOnly} values={edits[payload.records[0]!.id] ?? {}} onChange={(v) => set(payload.records[0]!.id, v)} label={payload.object} />}
       {payload.records.length > 1 && (

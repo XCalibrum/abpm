@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import itertools
+import json
 from typing import Any
 
 import httpx
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory
 from modules import mcp_gateway
-from modules.engine import structured
+from modules.engine import protocol, structured
 from modules.engine.models import ProcessRun
 from modules.engine.service import Engine, _typed
 from modules.engine.tests.test_engine import (
@@ -32,6 +33,7 @@ from modules.forms import FormField, validate_values
 from modules.forms.spec import Form
 from modules.mcp_gateway import server
 from modules.runtime import AgentRun, RunOutcome, RunSpec, RuntimeEvent
+from modules.services.client import MAX_TEXT_CHARS, parse_body
 
 END = "KONIEC-DANYCH"
 
@@ -408,3 +410,21 @@ def test_data_block_over_limit_stays_in_text(monkeypatch):
     text = 'x\n```abpm-data\n{"klucz": "' + "w" * 40 + '"}\n```'
     assert structured.parse_data(text) is None
     assert "klucz" in structured.strip_data(text)
+
+
+def test_table_over_limit_is_named_instead_of_dropped():
+    def block(rows: list[dict[str, int]]) -> str:
+        return f"```abpm-table\n{json.dumps(rows)}\n```"
+
+    assert protocol.table_over_limit(block([{"a": 1}])) is None
+    assert protocol.table_over_limit("bez tabeli") is None
+    assert "501 wierszy" in str(protocol.table_over_limit(block([{"a": 1}] * 501)))
+    wide = block([{f"k{i}": i for i in range(21)}])
+    assert "21 kolumn" in str(protocol.table_over_limit(wide))
+
+
+def test_cut_text_response_says_how_much_is_missing():
+    whole = parse_body(b"x" * MAX_TEXT_CHARS, "text/plain")
+    assert whole == "x" * MAX_TEXT_CHARS
+    cut = parse_body(b"x" * (MAX_TEXT_CHARS + 7), "text/csv")
+    assert f"pokazano {MAX_TEXT_CHARS} z {MAX_TEXT_CHARS + 7} znaków" in cut

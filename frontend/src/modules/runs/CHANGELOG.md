@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.38.1 — 2026-12-27
+- Zadanie z danymi obiektu pokazuje „Pokazano N z M rekordów”, gdy nie ma w nim wszystkich.
+
 ## 0.38.0 — 2026-12-27
 - Raport „Obce wartości”: wywołania czekające na decyzję (Zezwól, Odmów) i oznaczenie werdyktu bariery.
 - Przebieg: linie punktów kontrolnych pokazują stan (czeka na gałęzie, sprawdza, czeka na decyzję, sprawdzone, poprawione, odrzucone, błąd).

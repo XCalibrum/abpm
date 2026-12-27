@@ -55,7 +55,7 @@ async def list_agents(
     """Agenci widoczni dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
     Filtry: ``model`` i ``effort`` (``@default`` = brak własnego), ``skill`` (id), ``sub_agents``.
     ``in_folder`` pokazuje zawartość folderu tak jak lista w UI (``root`` obejmuje agentów z niewidocznych folderów),
-    z ``limit`` tak samo działa ``folder_id=root``. ``text`` szuka słów w nazwie, roli i modelu.
+    z ``limit`` tak samo działa ``folder_id=root``. Bez ``limit`` wychodzi najwyżej 200 pozycji. ``text`` szuka słów w nazwie, roli i modelu.
     ``ids`` i ``exclude`` (po przecinku), ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` dają stronę: ``total``
     to wszyscy pasujący, ``letters`` i ``folder_counts`` opisują listę, ``models`` to modele do filtra."""
     if folder_id == "root" and limit is not None and in_folder is None:
@@ -77,7 +77,7 @@ async def list_agents(
         letter=letter,
         sort=sort,
         direction=direction,
-        limit=limit,
+        limit=listing.MAX_PAGE if limit is None else limit,
         offset=offset,
     )
     found = result.listed

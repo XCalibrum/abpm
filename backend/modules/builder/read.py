@@ -44,6 +44,7 @@ _PROCESS_FILTERS = {
     "trigger": {"type": "string", "enum": ["manual", "form", "event", "object", "process"]},
     "human_tasks": {"type": "boolean", "description": "krok manualny, podgląd albo akceptacja"},
     "published": {"type": "boolean"},
+    "startable": {"type": "boolean", "description": "tylko do ręcznego uruchomienia teraz"},
     "agent_id": {"type": "string", "description": "id agenta, który pracuje w procesie"},
 }
 
@@ -227,6 +228,9 @@ def read_tools(
                 agent_id=str(args.get("agent_id") or ""),
             )
             rows = [p for p in rows if flt.matches(p)]
+            if _flag(args, "startable"):
+                ready = await processes.startable_ids(s, [p.id for p in rows])
+                rows = [p for p in rows if p.id in ready]
             page = rows[offset : offset + limit]
             items = []
             for p in page:
@@ -350,7 +354,7 @@ def read_tools(
             tool(
                 "builder_list_processes",
                 "Lista procesów (ready = gotowy do uruchomienia). Filtry jak na ekranie Procesy: element startowy, "
-                "zadania dla ludzi, opublikowany, agent.",
+                "zadania dla ludzi, opublikowany, agent. startable=true: tylko te, które można teraz uruchomić ręcznie.",
                 _with_filters(_PROCESS_FILTERS),
                 list_processes,
             ),

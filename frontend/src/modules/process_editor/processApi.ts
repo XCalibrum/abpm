@@ -599,3 +599,10 @@ export const processSource = (exclude: string[] = [], detail?: (p: ProcessSummar
   folderScope: "processes",
   toItem: (p) => ({ id: p.id, label: p.name, detail: detail?.(p), folder_id: p.folder_id }),
 });
+
+/** Wybór procesu do ręcznego uruchomienia: serwer oddaje tylko opublikowane, bez uwag i ze startem dla człowieka. */
+export const startableProcessSource: PickerSource<ProcessSummary> = {
+  path: "/processes?startable=true",
+  folderScope: "processes",
+  toItem: (p) => ({ id: p.id, label: p.name, detail: p.description || undefined, folder_id: p.folder_id }),
+};

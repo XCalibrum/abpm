@@ -529,6 +529,34 @@ async def list_processes(
     return list(await s.scalars(stmt))
 
 
+async def startable_ids(s: AsyncSession, ids: list[str]) -> set[str]:
+    """Spośród ``ids``: procesy, które człowiek może uruchomić z listy. Opublikowane, start inny niż „inny proces”
+    i zdarzenie, a opublikowana definicja (ta, która wystartuje) nie ma uwag."""
+    published: dict[str, ProcessSpec] = {}
+    for start in range(0, len(ids), 900):
+        rows = await s.execute(
+            select(ProcessVersion.process_id, ProcessVersion.spec)
+            .join(
+                Process,
+                and_(
+                    Process.id == ProcessVersion.process_id,
+                    Process.published_version == ProcessVersion.version,
+                ),
+            )
+            .where(Process.id.in_(ids[start : start + 900]))
+        )
+        for process_id, raw in rows.all():
+            if trigger_kind_of(raw or {}) not in ("process", "event"):
+                published[process_id] = ProcessSpec.model_validate(raw)
+    wanted = list(dict.fromkeys(i for spec in published.values() for i in spec.agent_ids()))
+    known = {a.id: a for a in await listing.load_in_order(s, agents.Agent, wanted)}
+    return {
+        process_id
+        for process_id, spec in published.items()
+        if not await issues(s, spec, process_id, known=known)
+    }
+
+
 async def page_processes(
     s: AsyncSession,
     actor: Principal,
@@ -540,6 +568,7 @@ async def page_processes(
     exclude: list[str] | None = None,
     filters: ProcessFilters | None = None,
     first_trigger: str = "",
+    startable: bool = False,
     in_folder: str | None = None,
     q: str = "",
     letter: str = "",
@@ -573,6 +602,9 @@ async def page_processes(
     if exclude:
         stmt = stmt.where(Process.id.not_in(exclude))
     rows: list[Any] = list((await s.execute(stmt)).all())
+    if startable:
+        ready = await startable_ids(s, [r.id for r in rows])
+        rows = [r for r in rows if r.id in ready]
     found = listing.arrange(
         rows,
         known_folders=(

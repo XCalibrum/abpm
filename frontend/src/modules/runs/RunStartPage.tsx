@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, ChoiceField, FormPage, RichTextField } from "@/modules/design_system";
+import { Alert, ChoiceField, FormPage, PickerChoiceField, RichTextField } from "@/modules/design_system";
 import { FormFill, type RecordRef, type Values, RecordChips } from "@/modules/forms";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { conversationFiles, transcript } from "@/modules/chat/processStart";
-import type { ProcessDetail, ProcessSummary } from "@/modules/process_editor/processApi";
+import { startableProcessSource, type ProcessDetail } from "@/modules/process_editor/processApi";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -45,7 +45,6 @@ export function RunStartPage() {
   const record = params.get("record");
   const [base, setBase] = useState<RunDetail | null>(null);
   const [extra, setExtra] = useState("");
-  const [processes, setProcesses] = useState<ProcessSummary[] | null>(null);
   const [processId, setProcessId] = useState<string | null>(fixed);
   const [chosen, setChosen] = useState<ProcessDetail | null>(null);
   const [talk, setTalk] = useState<ConversationDetail | null>(null);
@@ -56,13 +55,6 @@ export function RunStartPage() {
   const [records, setRecords] = useState<RecordRef[]>(carried.records ?? []);
   const [stopAt, setStopAt] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (fixed) return;
-    api<{ items: ProcessSummary[] }>("/processes").then(
-      (r) => setProcesses(r.items.filter((p) => p.ready && p.published_version !== null && p.trigger_kind !== "process" && p.trigger_kind !== "event")),
-      (e: unknown) => setErrors([humanMessage(e)]),
-    );
-  }, [fixed]);
   useEffect(() => {
     setChosen(null);
     setStopAt(null);
@@ -118,8 +110,7 @@ export function RunStartPage() {
       {fixed && chosen && (!chosen.ready || chosen.published_version === null) && <Alert>{t("process.run_blocked")}</Alert>}
       {fixed && chosen?.description && <p className="text-sm text-muted">{chosen.description}</p>}
       {kind === "event" && <Alert>{t("run.event_only")}</Alert>}
-      {!fixed && processes && processes.length === 0 && <Alert>{t("run.no_ready_process")}</Alert>}
-      {!fixed && processes && processes.length > 0 && <ChoiceField modal label={t("run.process")} buttonLabel={t("run.pick_process")} value={processId} onChange={setProcessId} choices={processes.map((p) => ({ value: p.id, label: p.name, detail: p.description || undefined }))} />}
+      {!fixed && <PickerChoiceField modalOnly label={t("run.process")} noneLabel={t("run.pick_process")} source={startableProcessSource} value={processId} currentLabel={chosen?.id === processId ? chosen?.name : undefined} onChange={setProcessId} empty={<Alert>{t("run.no_ready_process")}</Alert>} />}
       {base && <Alert>{t("run.continue_from", { name: base.name })}</Alert>}
       {form && <FormFill form={form} translateScope={`process:${processId}:in`} values={values} onChange={setValues} label={t("run.inputs")} />}
       {base && <RichTextField label={t("run.continue_prompt")} value={extra} onChange={setExtra} minRows={4} placeholder={t("run.continue_prompt_placeholder")} />}

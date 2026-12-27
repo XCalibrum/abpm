@@ -25,14 +25,24 @@ interface LogLine {
 
 const DOT: Record<LiveStatus, string> = { live: "bg-success", connecting: "bg-warning", offline: "bg-danger" };
 
+/** Wszyscy agenci, stronami: w Zatoce może pracować dowolny z nich. */
+async function allAgents(): Promise<AgentSummary[]> {
+  const all: AgentSummary[] = [];
+  for (;;) {
+    const page = await api<{ items: AgentSummary[]; total?: number }>(`/agents?limit=200&offset=${all.length}`);
+    all.push(...page.items);
+    if (page.items.length === 0 || all.length >= (page.total ?? all.length)) return all;
+  }
+}
+
 /** Cechy agentów dla ośmiornic (kolor jest w zdarzeniach, reszta z listy agentów). Brak listy to wygląd domyślny. */
 function useTraits(): Record<string, AgentTraits> {
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const looks = useOctopusLooks();
   useEffect(() => {
     let alive = true;
-    api<{ items: AgentSummary[] }>("/agents").then(
-      (r) => alive && setAgents(r.items),
+    allAgents().then(
+      (items) => alive && setAgents(items),
       () => undefined,
     );
     return () => {

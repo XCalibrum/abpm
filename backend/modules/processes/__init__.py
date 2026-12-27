@@ -16,6 +16,7 @@ from modules.processes.service import (
     list_processes,
     published_spec,
     published_specs,
+    startable_ids,
     summary,
     using_agent,
 )
@@ -81,6 +82,7 @@ __all__ = [
     "publish_process",
     "published_spec",
     "published_specs",
+    "startable_ids",
     "summary",
     "update_process",
     "using_agent",

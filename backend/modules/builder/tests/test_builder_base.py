@@ -287,4 +287,5 @@ async def test_list_tools_filter_agents_and_processes(client, container):
     assert await names("builder_list_agents", model="@default", has_sub_agents=False) == ["Ola"]
     assert await names("builder_list_processes", trigger="manual", human_tasks=False) == ["Obieg"]
     assert await names("builder_list_processes", published=True) == []
+    assert await names("builder_list_processes", startable=True) == []
     assert (await _call(client, h, "builder_list_processes", human_tasks="tak"))[0]

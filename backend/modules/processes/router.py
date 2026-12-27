@@ -41,6 +41,7 @@ async def list_processes(
     ids: str = "",
     exclude: str = "",
     first_trigger: Literal["", "process"] = "",
+    startable: bool = False,
     limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),
     offset: int = Query(default=0, ge=0),
     in_folder: str | None = None,
@@ -56,8 +57,9 @@ async def list_processes(
 ) -> dict[str, Any]:
     """Procesy widoczne dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
     Filtry: ``trigger`` (element startowy), ``human_tasks``, ``published``, ``agent`` (id agenta w torze).
-    ``first_trigger=process`` daje procesy pomocnicze na początek. ``ids`` i ``exclude`` (po przecinku), ``in_folder``, ``letter``, ``sort``, ``dir``, ``limit`` i ``offset``
-    działają jak na liście agentów. Z ``limit`` ``folder_id=root`` obejmuje też procesy z niewidocznych folderów."""
+    ``startable=true`` zostawia tylko te, które można uruchomić ręcznie (opublikowane, bez uwag, start inny niż
+    proces i zdarzenie). ``first_trigger=process`` daje procesy pomocnicze na początek. ``ids`` i ``exclude`` (po przecinku), ``in_folder``, ``letter``, ``sort``, ``dir``, ``limit`` i ``offset``
+    działają jak na liście agentów. Bez ``limit`` wychodzi najwyżej 200 pozycji (``total`` mówi, ile jest, reszta przez ``offset``). Z ``limit`` ``folder_id=root`` obejmuje też procesy z niewidocznych folderów."""
     if folder_id == "root" and limit is not None and in_folder is None:
         in_folder, folder_id = "root", None
     found = await service.page_processes(
@@ -72,12 +74,13 @@ async def list_processes(
             trigger=trigger, human_tasks=human_tasks, published=published, agent_id=agent
         ),
         first_trigger=first_trigger,
+        startable=startable,
         in_folder=in_folder,
         q=q,
         letter=letter,
         sort=sort,
         direction=direction,
-        limit=limit,
+        limit=listing.MAX_PAGE if limit is None else limit,
         offset=offset,
     )
     return {

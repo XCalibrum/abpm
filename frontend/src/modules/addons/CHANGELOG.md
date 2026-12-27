@@ -1,5 +1,8 @@
 # addons
 
+## 0.4.0
+- `window.XBPM.panels.ProcessInputs`: formularz pól startu procesu, z którego dodatek bierze stałe wartości.
+
 ## 0.3.1
 - `menu` w `addon.json`: `nested: false` stawia pozycję na tym samym poziomie co sąsiednie, `icon` wybiera ikonę.
 

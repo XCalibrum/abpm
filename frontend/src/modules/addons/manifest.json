@@ -1,17 +1,18 @@
 {
   "id": "F42",
   "name": "addons",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "status": "REVIEW",
   "source": "nowy",
   "provides": [
-    "`AddonsTab` (Ustawienia → Dodatki), `AddonPage` (/addons/:addonId/*), `useAddons` (menu), `window.XBPM` dla dodatków (z `panels.RunActivity`: przebieg tylko do odczytu), `AddonSlot` i `TriggerDraft` (eksport dodatku `TriggerForm` w formularzu usługi wyzwalającej)"
+    "`AddonsTab` (Ustawienia → Dodatki), `AddonPage` (/addons/:addonId/*), `useAddons` (menu), `window.XBPM` dla dodatków (z `panels.RunActivity`: przebieg tylko do odczytu, i `panels.ProcessInputs`: pola startu procesu), `AddonSlot` i `TriggerDraft` (eksport dodatku `TriggerForm` w formularzu usługi wyzwalającej)"
   ],
   "requires": [
     "design_system",
     "shell",
     "chat (SubRunTimeline)",
-    "runs (runsApi, StatusMark)"
+    "runs (runsApi, StatusMark, startForm)",
+    "forms (FormFill)"
   ],
   "tests": "vitest run src/modules/addons"
 }

@@ -281,6 +281,12 @@
       "date": "2026-12-27",
       "pl": "Agent może podzielić pracę na równoległe kopie siebie (włączane w Ustawieniach). Koniec cichego ucinania dużych tabel, danych obiektu i odpowiedzi usług. Poprawki dodatków.",
       "en": "An agent can split work between parallel copies of itself (enabled in Settings). Large tables, object data and service responses are no longer cut silently. Add-on fixes."
+    },
+    {
+      "commits": 550,
+      "date": "2026-12-27",
+      "pl": "Więcej miejsca dla dodatków: udostępnianie ich elementów, procesy i narzędzia MCP, podgląd przebiegu i pola startu procesu. Loader przy instalacji dodatków i własne pozycje dodatków w menu.",
+      "en": "More room for add-ons: sharing their items, processes and MCP tools, the run view and process start fields. A loader while add-ons install and their own menu entries."
     }
   ]
 }

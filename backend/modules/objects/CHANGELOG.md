@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.27.0 — 2026-12-27
+- Filtr po polu bez flagi „filtrowalne” liczy baza na kolumnie JSON (`scan.py`), bez wczytywania wszystkich rekordów do pamięci. Python zostaje dla pól poufnych, plików i nietypowych wartości warunku.
+
 ## 0.26.0 — 2026-12-26
 - Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 objects.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`). Układy rekordu mają osobną wersję `layouts_revision` dla `PUT …/layouts?base=`.
 

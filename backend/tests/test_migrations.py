@@ -13,6 +13,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 
 from app.core.db import Base
+from modules.engine import search
 from modules.knowledge.store import include_object
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -36,6 +37,16 @@ def test_migrations_match_models(migrated_url: str):
         )
     engine.dispose()
     assert diff == [], f"Migracje rozjechały się z modelami: {diff}"
+
+
+def test_step_search_index_survives_all_migrations(migrated_url: str):
+    """Migracja przebudowująca tabelę przebiegów albo kroków gubi wyzwalacze indeksu szukania (0125)."""
+    engine = create_engine(migrated_url)
+    with engine.connect() as conn:
+        names = set(conn.exec_driver_sql("SELECT name FROM sqlite_master").scalars())
+    engine.dispose()
+    for ix in search.INDEXES:
+        assert {ix.fts, f"{ix.fts}_insert", f"{ix.fts}_delete", f"{ix.fts}_update"} <= names
 
 
 def test_0009_moves_embedded_skills_and_knowledge_to_library(tmp_path: Path):

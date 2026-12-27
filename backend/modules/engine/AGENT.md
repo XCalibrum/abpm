@@ -67,6 +67,13 @@ Wykonanie procesu z A14: kolejne kroki agentów, pytania i akceptacje człowieka
 ## (e) Testy
 - Komenda: `cd backend && .venv/Scripts/python -m pytest modules/engine`
 
+## Szukanie w przebiegach
+
+`search.py` buduje warunek dla pola szukania listy przebiegów. Indeks zakłada migracja `0125`: w SQLite tabele FTS5
+`trigram` z wyzwalaczami, w PostgreSQL indeksy GIN `pg_trgm`. Frazy krótsze niż 3 znaki i pospolite idą przeglądem.
+Migracja, która przebudowuje `process_runs` albo `process_step_runs` (tryb batch w SQLite), musi odtworzyć wyzwalacze
+(`search.remove` i `search.install`), czego pilnuje `tests/test_migrations.py`.
+
 ## Dane strukturalne kroków
 Dane strukturalne kroków (`structured.py`: blok `abpm-data`, odpowiedzi narzędzi z RunEvent), `_at_publish`, `step-samples`, `retry`. Testy: `tests/test_publish.py`, `tests/test_event_paths.py`.
 

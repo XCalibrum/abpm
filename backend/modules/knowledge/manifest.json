@@ -1,7 +1,7 @@
 {
   "id": "A12",
   "name": "knowledge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "status": "DONE",
   "source": "nowy (wzór wiązania z MCP: xbpm mcp; wyszukiwanie: start słowa kluczowe, wektory — druga faza, ADR D5)",
   "provides": [

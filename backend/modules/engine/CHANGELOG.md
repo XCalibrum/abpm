@@ -1,5 +1,9 @@
 # CHANGELOG — A15 engine
 
+## 0.59.0 — 2026-12-27
+- Szukanie w przebiegach przy dużych danych: indeks trójek znaków (`search.py`, migracja `0125`, FTS5 w SQLite, `pg_trgm` w PostgreSQL). Rzadka fraza nie przegląda już wszystkich kroków. Polskie litery znajdują się bez względu na wielkość.
+- `agent_runs_search` filtruje słowa w bazie przed limitem, więc starsze pasujące kroki nie giną za 500 najnowszymi.
+
 ## 0.58.0 — 2026-12-26
 - Tysiące przebiegów budzonych naraz nie wyczerpują puli połączeń: przebiegi pracują w kolejce (`seats.py`), czekanie na agenta nie zajmuje miejsca. Wcześniej część kończyła się błędem.
 - Zegar ustawia „w toku” porcjami i od razu z dzierżawą węzła.

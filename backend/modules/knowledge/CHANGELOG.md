@@ -1,5 +1,8 @@
 # CHANGELOG — A12 knowledge
 
+## 0.2.1 — 2026-12-27
+- Porównanie migracji z modelami pomija tabele i indeksy wyszukiwania w przebiegach.
+
 ## 0.2.0
 - Indeks FTS5 (`memory_fts`), abstrakcja `MemoryStore`, stronicowanie kursorem (`next_cursor`), migracja 0019.
 

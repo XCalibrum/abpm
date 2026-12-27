@@ -11,18 +11,19 @@ import re
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
 from app.core.redaction import redact_text
+from app.core.text import folded
 from modules import agents, identity, mcp_gateway
 from modules.engine.models import ProcessRun, StepRun
 from modules.runtime import AgentRun
 
 RUN_TOOLS = ("agent_runs_search",)
-MAX_SCAN = 500
 MAX_LIMIT = 20
+MAX_WORDS = 12
 _WORD = re.compile(r"[\wąćęłńóśźż]{2,}", re.IGNORECASE)
 
 
@@ -52,7 +53,7 @@ async def search(
             ProcessRun.world_id.is_(None),  # przebiegi próbne nie są pamięcią agenta
         )
         .order_by(StepRun.started_at.desc())
-        .limit(MAX_SCAN)
+        .limit(max(1, limit))
     )
     admin = False
     if user_id:
@@ -60,26 +61,27 @@ async def search(
         admin = user is not None and identity.access.is_admin(await identity.principal_for(s, user))
     if not admin:
         stmt = stmt.where(ProcessRun.owner_id == (user_id or ""))
-    words = [w.lower() for w in _WORD.findall(query)]
-    hits: list[dict[str, Any]] = []
-    for step, run in (await s.execute(stmt)).all():
-        text = f"{run.name}\n{step.title}\n{run.summary}\n{step.output}".lower()
-        if words and not all(w in text for w in words):
-            continue
-        hits.append(
-            {
-                "at": step.started_at,
-                "process": run.name,
-                "run_id": run.id,
-                "step": step.title,
-                "status": step.status,
-                "summary": run.summary,
-                "output": step.output,
-            }
+    # słowa filtruje baza, żeby starsze pasujące kroki nie ginęły za limitem przeglądanych
+    for word in list(dict.fromkeys(w.lower() for w in _WORD.findall(query)))[:MAX_WORDS]:
+        fields = (
+            ProcessRun.name,
+            StepRun.title,
+            func.coalesce(ProcessRun.summary, ""),
+            StepRun.output,
         )
-        if len(hits) >= limit:
-            break
-    return hits
+        stmt = stmt.where(or_(*(folded(f, word).contains(word, autoescape=True) for f in fields)))
+    return [
+        {
+            "at": step.started_at,
+            "process": run.name,
+            "run_id": run.id,
+            "step": step.title,
+            "status": step.status,
+            "summary": run.summary,
+            "output": step.output,
+        }
+        for step, run in (await s.execute(stmt)).all()
+    ]
 
 
 def format_hits(hits: list[dict[str, Any]]) -> str:

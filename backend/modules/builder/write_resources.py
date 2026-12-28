@@ -289,6 +289,13 @@ def write_resource_tools(
             fields = {k: args.get(k) for k in ("kind", "value", "title", "note")}
             if relation_id:
                 found = await relations.get(s, scope, viewer, relation_id)
+                # zawężona treść nie może trafić do wpisu, który widzą wszyscy
+                if limited and not found.row.limited_to:
+                    raise Conflict(
+                        "sources.relation_restricted",
+                        "W tej rozmowie czytałeś treść zawężoną, więc nie zmienisz wpisu widocznego dla "
+                        "wszystkich. Dodaj nowe powiązanie albo niech zmieni je człowiek.",
+                    )
                 await relations.update(
                     s,
                     actor,

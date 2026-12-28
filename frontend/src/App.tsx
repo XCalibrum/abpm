@@ -5,7 +5,7 @@ import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
 import { SeasonLayer } from "@/modules/shell/SeasonLayer";
-import { KnowledgeFilePage, SourceDocumentPage } from "@/modules/sources";
+import { KnowledgeFilePage, SourceDocumentPage, RelationFormPage, RelationsSearchPage } from "@/modules/sources";
 import { ChatPage } from "@/modules/chat/ChatPage";
 import { ConversationsRoute } from "@/modules/chat/ChatHistory";
 import { SubRunPage } from "@/modules/chat/SubRunPage";
@@ -154,6 +154,9 @@ export function App() {
           <Route path="config/skills/:skillId" element={<SkillFormPage />} />
           <Route path="config/knowledge" element={<KnowledgePage />} />
           <Route path="config/knowledge/:itemId" element={<KnowledgeFormPage />} />
+          <Route path="config/knowledge/relations" element={<RelationsSearchPage />} />
+          <Route path="config/knowledge/:itemId/relations/new" element={<RelationFormPage />} />
+          <Route path="config/knowledge/:itemId/relations/:relationId" element={<RelationFormPage />} />
           <Route path="config/knowledge/:itemId/documents/:docId" element={<SourceDocumentPage />} />
           <Route path="config/knowledge/:itemId/files/:fileId" element={<KnowledgeFilePage />} />
           <Route path="config/services" element={<ServicesPage />} />

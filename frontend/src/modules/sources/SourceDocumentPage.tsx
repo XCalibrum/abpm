@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import { Alert, Button, Card, ChoiceField, InputField, Page, ToggleList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { RelationsCard } from "./RelationsCard";
 import { categoryNames, safeUrl, type Categories, type CategoryDimension, type DocumentDetail, type KnowledgeConfig } from "./sourcesApi";
 
 const KNOWLEDGE = "/config/knowledge";
@@ -60,6 +61,7 @@ export function SourceDocumentPage() {
           <CategoryEditor name={doc.title} dimensions={documentDimensions} value={doc.categories} onSave={(c) => save(null, c)} />
         </Card>
       )}
+      {doc && <RelationsCard key={docId} knowledgeId={itemId} documentId={docId} />}
       {doc?.sections.map((section) => {
         const heading = section.heading_path.join(" > ") || t("src.doc.intro");
         return (

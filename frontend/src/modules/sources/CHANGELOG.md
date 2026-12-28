@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.9.0 (2026-12-28)
+- Powiązania wiedzy: sekcja przy źródle i przy dokumencie (szukanie, strony, edycja, usunięcie), podwidoki dodania i edycji, strona szukania we wszystkich źródłach.
+
 ## 0.8.0 (2026-12-21)
 - Źródło wiedzy „Pliki”: karta plików z przeciąganiem i upuszczaniem wielu plików (PDF, DOCX, DOC, zdjęcia, tekst), odrzucone pliki z przyczyną, szukanie i strony, pobranie i usunięcie. Podwidok pliku (`/config/knowledge/:id/files/:fileId`) z podglądem PDF i obrazu, tekstem DOCX i DOC, opisem do wyszukiwania, wersjami (pobranie, przywrócenie) i podmianą. Limity rozmiaru i rodzajów w formularzu źródła (`FileLimitsFields`).
 

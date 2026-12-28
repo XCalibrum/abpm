@@ -19,7 +19,7 @@ usunięcia), `FormPage` (formularz jako podwidok: Anuluj/Zapisz w nagłówku, po
 tylko dla czytników; podwidok: `crumbs` + widoczny tytuł), `ProgressIndicator`, `InputField`, `TextArea`, `ChoiceList`,
 `Segmented` (wybór opcji zamiast `<select>`), `Switch`, `TextField` (zapis po wyjściu z pola/Enter; `rows` > 1 — wielowierszowe),
 `RelatedList` (powiązane encje jako linki w osobnej karcie); wspólna klasa `.link` (`index.css`) dla odnośników między elementami: tekst + cienka linia, akcent na najechaniu; `FormPage` może wyświetlić drugorzędną treść pod formularzem przez `below`,
-`RichTextField` (WYSIWYG dla tekstów czytanych przez AI: wyróżnione sekcje, podsekcje,
+`HtmlEditor`/`HtmlView` (treść dla ludzi w HTML, zdjęcia jako `data:`, np. e-mail), `RichTextField` (WYSIWYG dla tekstów czytanych przez AI: wyróżnione sekcje, podsekcje,
 listy, formatowanie tekstu i blok kodu; wartość = Markdown, kolory poziomów `--lvl1..3` w `.rich`, `index.css`; Tiptap),
 `TextArea` bez `mono` to ten sam edytor (`mono` dla JSON, kluczy i list „po jednym w wierszu”)
 (`modules/design_system/index.ts`). **requires:** `shared/cn`, `shared/i18n`.

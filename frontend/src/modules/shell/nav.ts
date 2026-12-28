@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BarChart3, BookOpen, Bot, Cable, ClipboardCheck, Compass, Database, FileText, Gamepad2, Library, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Bot, Cable, ClipboardCheck, Compass, Database, FileText, Gamepad2, Mail, Library, LayoutDashboard, Radio, PanelsTopLeft, Play, KeyRound, Network, Package, Plug, Settings, Sparkles, Users, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 /** Jedno uprawnienie albo kilka, z których wystarcza dowolne. */
 export type Requirement = string | string[];
@@ -71,7 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** Ikony, które dodatek może wybrać w `menu.icon` (domyślnie wtyczka z przewodem). */
-const ADDON_ICONS: Record<string, LucideIcon> = { remote: Gamepad2 };
+const ADDON_ICONS: Record<string, LucideIcon> = { remote: Gamepad2, mail: Mail };
 
 /** Dodatki w menu: pod wskazaną pozycją (np. MCP → UDM, `nested: false` = na tym samym poziomie), inaczej na końcu
  * Konfiguracji. Nazwa dodatku nie jest tłumaczona (`t` oddaje nieznany klucz bez zmian). */

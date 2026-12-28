@@ -93,6 +93,9 @@
 .rich ul { list-style: disc; }
 .rich ol { list-style: decimal; }
 .rich li > p { margin: 0; }
+.rich img { display: inline-block; max-width: 100%; height: auto; }
+.rich a { color: rgb(var(--accent)); text-decoration: underline; }
+.rich blockquote { border-left: 3px solid rgb(var(--border)); padding-left: 0.75rem; }
 .rich li + li { margin-top: 0.15rem; }
 .rich li::marker { color: rgb(var(--lvl1)); font-weight: 700; }
 .rich li li::marker { color: rgb(var(--lvl2)); }

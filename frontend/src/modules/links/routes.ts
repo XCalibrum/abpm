@@ -93,6 +93,7 @@ export const ROUTES: readonly RouteEntry[] = [
     view: s("podgladam/proces/:processId", "viewing/process/:processId"),
   }),
   r("processes/:processId/doctor", "sprawdzam/proces/:processId", "checking/process/:processId", { kinds: PROCESS }),
+  r("processes/:processId/compiler", "mierze/programy-w-procesie/:processId", "measuring/process-programs/:processId", { kinds: PROCESS }),
   r("processes/:processId/autonomy", "mierze/decyzje-w-procesie/:processId", "measuring/process-decisions/:processId", { kinds: PROCESS }),
   r("processes/:processId/publish", "publikuje/proces/:processId", "publishing/process/:processId", { kinds: PROCESS }),
   r("processes/:processId/history", "przegladam/historie-procesu/:processId", "browsing/process-history/:processId", { kinds: PROCESS }),

@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.58.0 (2026-12-28)
+- Podwidok „Kompilator”: programy liczące w cieniu i ich wyniki.
+
 ## 0.57.0 — 2026-12-27
 - Punkty kontrolne na schemacie: linia przez wszystkie poole z kółkami na przecięciach, dodawanie z palety (klik albo przeciągnięcie), przesuwanie wskaźnikiem i strzałkami, usuwanie z cofnięciem, podwidok ustawień `/processes/:processId/checkpoints/:checkpointId`. Układ stawia kroki pod linią niżej.
 

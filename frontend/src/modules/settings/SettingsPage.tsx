@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Puzzle, Library, ShieldQuestion, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal } from "lucide-react";
+import { Bot, Cloud, Puzzle, Library, ShieldQuestion, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
-import { agentSource } from "@/modules/agents/agentsApi";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { LOOK_KEY, setLook, type Look } from "@/shared/look";
@@ -25,6 +24,7 @@ import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { LogoCard } from "./LogoCard";
+import { OptimizationTab } from "./OptimizationTab";
 import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
@@ -41,7 +41,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const PROCESS_SOURCE = processSource();
-const AGENT_SOURCE = agentSource();
 
 /** Domyślny proces obsługi błędów: uruchamia się jako nowy przebieg, gdy krok zawiedzie bez własnej drogi błędu. */
 function ErrorProcessCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
@@ -54,25 +53,14 @@ function ErrorProcessCard({ value, error, onChange }: { value: string; error?: s
   );
 }
 
-/** Agent, któremu asystent napraw zleca trudniejsze poprawki procesu (zmienia tylko szkic). */
-function RepairAgentCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
-  const t = useT();
-  return (
-    <Card title={t("settings.repair_agent")} icon={Bot}>
-      <EntityFilter label={t("settings.repair_agent")} source={AGENT_SOURCE} value={value} onChange={onChange} noneLabel={t("settings.repair_agent.none")} />
-      {error && <p className="text-xs text-danger">{error}</p>}
-    </Card>
-  );
-}
-
 interface Health {
   status: string;
   version: string;
   checks: Record<string, string>;
 }
 
-type Tab = "cli" | "processes" | "login" | "mail" | "languages" | "addons" | "system";
-const TABS: Tab[] = ["cli", "processes", "login", "mail", "languages", "addons", "system"];
+type Tab = "cli" | "processes" | "optimization" | "login" | "mail" | "languages" | "addons" | "system";
+const TABS: Tab[] = ["cli", "processes", "optimization", "login", "mail", "languages", "addons", "system"];
 type CliTab = "claude" | "copilot" | "cursor" | "openai";
 const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor", "openai"];
 
@@ -109,6 +97,7 @@ export function SettingsPage() {
   const tabs: TabItem<Tab>[] = [
     { value: "cli", label: t("settings.tab.cli"), icon: Terminal },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
+    { value: "optimization", label: t("settings.tab.optimization"), icon: Zap },
     ...(manageUsers
       ? [
           { value: "login" as const, label: t("settings.tab.login"), icon: LogIn },
@@ -141,9 +130,6 @@ export function SettingsPage() {
             <Switch checked={chatSea} onChange={(on) => { saveChatSea(on, userId); setChatSea(on); }} label={t("settings.chat_sea")} />
             <Switch checked={liveEffects} onChange={(on) => { saveEffects(on); setLiveEffects(on); }} label={t("settings.live_effects")} />
             {errors[KEYS.liveAgentLog] && <p className="text-xs text-danger">{errors[KEYS.liveAgentLog]}</p>}
-            <Switch checked={items[KEYS.repairEnabled]?.value !== false} onChange={(v) => void save(KEYS.repairEnabled, v)} label={t("settings.repair_enabled")} />
-            <TextField type="number" label={t("settings.doctor_after_runs")} value={num(KEYS.doctorAfterRuns)} onCommit={saveInt(KEYS.doctorAfterRuns)} error={errors[KEYS.doctorAfterRuns]} />
-            {errors[KEYS.repairEnabled] && <p className="text-xs text-danger">{errors[KEYS.repairEnabled]}</p>}
             <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
             {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}
             <RichTextField minRows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} />
@@ -172,10 +158,11 @@ export function SettingsPage() {
             </div>
             <p className="text-xs text-muted">{t("settings.library.hint")}</p>
           </Card>
-          <RepairAgentCard value={String(items[KEYS.repairAgent]?.value ?? "")} error={errors[KEYS.repairAgent]} onChange={(id) => void save(KEYS.repairAgent, id)} />
           <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
         </>
       )}
+
+      {tab === "optimization" && <OptimizationTab {...pane} />}
 
       {tab === "login" && (
         <>

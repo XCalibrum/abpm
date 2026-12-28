@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, CheckCircle2, Cloud, Cpu, MousePointer2, Network, Palette, RefreshCw, Terminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, CheckCircle2, Cloud, Cpu, MousePointer2, Palette, RefreshCw, Terminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Octopus } from "@/modules/agents/Octopus";
 import { ACCESSORIES, EYES, lookKey, lookOf, looksFromSettings, type OctopusAccessory, type OctopusEyes, type Runtime } from "@/modules/agents/octopusLook";
-import { Button, Card, ModelField, Segmented, Switch, TextField } from "@/modules/design_system";
+import { Button, Card, ModelField, Segmented, TextField } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api } from "@/shared/api";
@@ -119,15 +119,6 @@ export function ClaudePane(pane: PaneProps) {
     <>
       <CliCard {...pane} cli="claude-cli" title={t("settings.cli")} icon={Terminal} pathKey={KEYS.cliPath} pathLabel={t("settings.cli_path")} />
       <DefaultModelCard {...pane} runtime="claude-cli" modelKey={KEYS.defaultModel} />
-      <Card title={t("settings.fork")} icon={Network}>
-        <Switch
-          checked={pane.items[KEYS.forkEnabled]?.value === true}
-          onChange={(v) => void pane.save(KEYS.forkEnabled, v)}
-          label={t("settings.fork.enabled")}
-          info={t("settings.fork.info")}
-        />
-        {pane.errors[KEYS.forkEnabled] && <p className="text-xs text-danger">{pane.errors[KEYS.forkEnabled]}</p>}
-      </Card>
       <OctopusLookCard {...pane} runtime="claude-cli" />
     </>
   );

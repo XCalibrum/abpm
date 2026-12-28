@@ -51,6 +51,7 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/ext/v1/processes", ("GET", "OPTIONS")),
     ("/api/ext/v1/runs", ("GET", "POST", "OPTIONS")),
     ("/api/ext/v1/runs/{token}", ("GET", "OPTIONS")),
+    ("/api/ext/v1/runs/{run_id}/artifacts/{artifact_id}", ("GET", "OPTIONS")),
     ("/api/ext/v1/tasks", ("GET", "OPTIONS")),
     # reszta API aplikacji XBPM Desktop (PWA pod adresem mostu): zadania, pliki, agenci, rozmowy i powiadomienia.
     # Strumienie zdarzeń (``.../events``) most przekazuje na bieżąco, a XBPM dopuszcza je tylko po włączeniu

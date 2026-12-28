@@ -44,6 +44,7 @@ export const EXTAPPS_PL: Record<string, string> = {
 
   "ext.app.xbpm-desktop": "XBPM na pulpicie",
   "ext.app.xbpm-desktop-web": "XBPM Desktop w przeglądarce",
+  "ext.app.xbpm-vscode": "XBPM w VS Code",
   "ext.app.xbpm-mobile": "XBPM w telefonie",
   "ext.app.xbpm-outlook": "XBPM w Outlooku",
   "ext.app.xbpm-gmail": "XBPM w Gmailu",
@@ -142,6 +143,7 @@ export const EXTAPPS_EN: Record<string, string> = {
 
   "ext.app.xbpm-desktop": "XBPM Desktop",
   "ext.app.xbpm-desktop-web": "XBPM Desktop in the browser",
+  "ext.app.xbpm-vscode": "XBPM for VS Code",
   "ext.app.xbpm-mobile": "XBPM Mobile",
   "ext.app.xbpm-outlook": "XBPM for Outlook",
   "ext.app.xbpm-gmail": "XBPM for Gmail",

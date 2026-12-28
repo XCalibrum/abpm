@@ -1,5 +1,10 @@
 # CHANGELOG A35 external_api
 
+## 0.8.0 — 2026-12-28
+- Klient `xbpm-vscode` („XBPM w VS Code”): logowanie z loopback jak pulpit, kanał `desktop`, więc procesy nie mają nowego przełącznika „Dostępny w”.
+- `GET /v1/runs/{id}` (i zdarzenie `done` strumienia) ma listę kroków `steps`, razem z gałęziami równoległymi. Pozycje `artifacts` mają `id`, linki też `url`, a lista obejmuje pliki z gałęzi.
+- `GET /v1/runs/{id}/artifacts/{artifact_id}` (`runs.read`): pobranie pliku wyniku, tylko dla przebiegu widocznego dla osoby. Trasa jest też w moście (wymaga wydania mostu). Wszystko zgodne wstecz.
+
 ## 0.7.0 — 2026-12-27
 - Pilot w aplikacjach: nowy zakres `pilots.use` i flaga `features.pilot` (dodatek zainstalowany, włączony, z trasami dla aplikacji, osoba ma `remote.view`). Trasy dodatku pod `/v1/addons/pilot/...` (platforma sprawdza token, zakres i uprawnienie), żądania zmieniające w audycie jako `ext.addon_call`.
 - Procesy i agenci uruchamiani z pilota w aplikacji podlegają tym samym regułom co pozostałe trasy: „Dostępny w” i przełączniki administratora.

@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -366,6 +366,30 @@ async def get_run(
 ) -> dict[str, Any]:
     run = await api.get_run(s, caller.principal, run_id)
     return await api.run_detail(s, run, await web_base(request, s))
+
+
+@v1.get("/runs/{run_id}/artifacts/{artifact_id}")
+async def run_file(
+    run_id: str,
+    artifact_id: str,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
+) -> FileResponse:
+    """Plik wyniku przebiegu (``id`` z ``artifacts`` w ``GET /runs/{id}``). Zawsze jako załącznik bez typu,
+    więc przeglądarka nie wykona pliku HTML ani SVG z wyniku agenta. Nazwa jest w ``Content-Disposition``."""
+    run = await api.get_run(s, caller.principal, run_id)
+    path, name = await api.run_file(s, run, artifact_id, c.runs.runs_dir)
+    return FileResponse(
+        path,
+        filename=name,
+        media_type="application/octet-stream",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @v1.get("/effects")

@@ -47,14 +47,18 @@ jobs:
       - name: Dołożenie do wydania
         run: gh release upload "$TAG" dist-offline/*-${{ matrix.system }}.zip dist-offline/*-${{ matrix.system }}.zip.sha256 --clobber
 
-  # Zwykła paczka nie zawiera kół Pythona, więc dla Apple Silicon wystarczy zbudować ją na Linuksie
-  # (runnery macOS arm64 bywają niedostępne). Paczkę offline dla tego systemu buduje zadanie pack na macos-latest.
-  pack-plain-darwin-arm64:
+  # Zwykła paczka nie zawiera kół Pythona, więc dla macOS wystarczy zbudować ją na Linuksie
+  # (runnery macOS bywają niedostępne). Paczki offline dla macOS buduje zadanie pack.
+  pack-plain-darwin:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [darwin-arm64, darwin-x64]
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
-      XBPM_PLAIN_FOR: darwin-arm64
+      XBPM_PLAIN_FOR: ${{ matrix.system }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -67,4 +71,4 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "22" }
       - run: node scripts/pack-offline.mjs
-      - run: gh release upload "$TAG" dist-offline/*-darwin-arm64.zip dist-offline/*-darwin-arm64.zip.sha256 --clobber
+      - run: gh release upload "$TAG" dist-offline/*-${{ matrix.system }}.zip dist-offline/*-${{ matrix.system }}.zip.sha256 --clobber

@@ -53,6 +53,17 @@ def value_key(value: str) -> str:
     return key[:MAX_KEY]
 
 
+def scope_of(knowledge: agents.LibraryKnowledge) -> index.Scope:
+    """Źródło z jego odbiorcami (do sprawdzania dostępu do powiązań)."""
+    audience = dict((knowledge.config or {}).get("audience") or {})
+    return index.Scope(knowledge.id, knowledge.title, knowledge.owner_id, audience)
+
+
+def may_attach(scope: index.Scope, viewer: index.Viewer) -> bool:
+    """Czy pytający należy do odbiorców całego źródła (wpis bez dokumentu)."""
+    return index.allowed(scope.audience, viewer, scope.owner_id)
+
+
 def visible(row: KnowledgeRelation, scope: index.Scope, docs: Docs, viewer: index.Viewer) -> bool:
     """Czy pytający może zobaczyć powiązanie (źródło już sprawdzone przez wołającego)."""
     if row.limited_to and viewer.user_id not in (row.limited_to, scope.owner_id):

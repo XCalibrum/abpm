@@ -160,13 +160,16 @@ def build_container(settings: Settings) -> Container:
     async def run_lineage(run_id: str) -> list[str]:
         return await runtime_module.lineage(db.sessionmaker, run_id)
 
-    knowledge_tools = KnowledgeTools(db.sessionmaker, sources, lineage=run_lineage)
+    sources.lineage = run_lineage
+    knowledge_tools = KnowledgeTools(db.sessionmaker, sources)
     remember = knowledge.collector(db.sessionmaker)
 
     async def remember_open(ctx: RunContext) -> None:
         # pamięć agenta jest wspólna: treść o zawężonych odbiorcach do niej nie trafia
         # kopia z ``fork_self`` zna rozmowę rodzica (także zawężone źródła), więc pamięć zapisuje tylko on
-        if ctx.run_id not in knowledge_tools.restricted_runs and not ctx.fork:
+        if ctx.run_id in knowledge_tools.restricted_runs or ctx.fork:
+            return
+        if not await sources.knows_restricted(ctx.run_id):
             await remember(ctx)
 
     runs.post_run.append(remember_open)  # A12: pamięć po zadaniu

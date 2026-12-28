@@ -42,10 +42,9 @@ class RelationEdit(RelationIn):
 async def _source(
     request: Request, s: AsyncSession, p: Principal, knowledge_id: str
 ) -> tuple[index.Scope, index.Viewer]:
-    await agents.knowledge_for(s, p, knowledge_id)
-    c = get_container(request)
-    scope = (await c.sources.scopes(s, [knowledge_id]))[0]
-    return scope, await c.knowledge_tools.viewer_for(s, p.user_id)
+    knowledge = await agents.knowledge_for(s, p, knowledge_id)
+    viewer = await get_container(request).knowledge_tools.viewer_for(s, p.user_id)
+    return relations.scope_of(knowledge), viewer
 
 
 async def _document_ref(
@@ -126,7 +125,7 @@ async def add_relation(
 ) -> dict[str, Any]:
     scope, viewer = await _source(request, s, p, knowledge_id)
     # źródło o zawężonych odbiorcach: spoza nich nie da się nic do niego dopisać
-    if not index.allowed(scope.audience, viewer, scope.owner_id) and not body.document_id:
+    if not body.document_id and not relations.may_attach(scope, viewer):
         raise NotFound("źródło wiedzy", knowledge_id)
     ref = await _document_ref(request, s, knowledge_id, body.document_id, viewer)
     row, _ = await relations.add(

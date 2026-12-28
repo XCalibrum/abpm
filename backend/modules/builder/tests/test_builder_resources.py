@@ -17,6 +17,8 @@ TOOLS = [
     "builder_browse_knowledge",
     "builder_refresh_knowledge",
     "builder_list_knowledge_files",
+    "builder_list_knowledge_relations",
+    "builder_save_knowledge_relation",
     "builder_create_agent",
     "builder_update_agent",
     "builder_create_process",

@@ -26,6 +26,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_update_knowledge": ("knowledge", "id"),
     "builder_add_knowledge_links": ("knowledge", "id"),
     "builder_refresh_knowledge": ("knowledge", "id"),
+    "builder_save_knowledge_relation": ("knowledge", "id"),
     "builder_update_agent": ("agent", "id"),
     "builder_set_agent_desktop": ("agent", "id"),
     "builder_update_process": ("process", "id"),

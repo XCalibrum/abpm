@@ -18,6 +18,7 @@ from modules import (
     pages,
     processes,
     services,
+    sources,
     triggers,
 )
 from modules.builder import session
@@ -38,6 +39,7 @@ DELETE_TOOLS = (
     "builder_delete_page",
     "builder_delete_form_template",
     "builder_delete_trigger",
+    "builder_delete_knowledge_relation",
 )
 
 P = identity.Permission
@@ -145,6 +147,27 @@ def delete_tools(
             await agents.delete_knowledge(s, actor, item_id)
 
         return await remove(grant, P.SKILL_MANAGE, "knowledge", item_id, work)
+
+    async def delete_knowledge_relation(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        item_id, relation_id = _str(args, "id"), _str(args, "relation_id")
+
+        async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            knowledge = await agents.knowledge_for(s, actor, item_id)
+            viewer = await sources.viewer_of(s, actor.user_id)
+            scope = sources.relations.scope_of(knowledge)
+            found = await sources.relations.get(s, scope, viewer, relation_id)
+            await sources.relations.remove(s, actor, found)
+
+        return await remove(
+            grant,
+            P.SKILL_MANAGE,
+            "knowledge",
+            item_id,
+            work,
+            action="relation_delete",
+            mark=False,
+            out_type="relation",
+        )
 
     async def delete_agent(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         item_id = _str(args, "id")
@@ -255,6 +278,12 @@ def delete_tools(
                 "Usuwa źródło wiedzy." + rule,
                 {"id": text},
                 delete_knowledge,
+            ),
+            tool(
+                "builder_delete_knowledge_relation",
+                "Usuwa powiązanie (id źródła wiedzy i relation_id) ze źródła utworzonego w tej rozmowie.",
+                {"id": text, "relation_id": text},
+                delete_knowledge_relation,
             ),
             tool("builder_delete_agent", "Usuwa agenta." + rule, {"id": text}, delete_agent),
             tool("builder_delete_process", "Usuwa proces." + rule, {"id": text}, delete_process),

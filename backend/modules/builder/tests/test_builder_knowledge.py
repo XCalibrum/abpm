@@ -58,3 +58,36 @@ async def test_url_source_with_links_and_human_only_settings(client, container):
     assert not err, text
     config = (await client.get(f"/api/knowledge/{kid}")).json()["config"]
     assert config["check_minutes"] == 120
+
+
+async def test_knowledge_relations_add_change_and_list(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(
+        client, h, "builder_create_knowledge", kind="text", title="Docs", value="# A\ntreść"
+    )
+    assert not err, text
+    kid = json.loads(text)["id"]
+    err, text = await _call(
+        client,
+        h,
+        "builder_save_knowledge_relation",
+        id=kid,
+        kind="issue",
+        value="DEMO-7",
+        title="Historyjka",
+    )
+    assert not err, text
+    rid = json.loads(text)["relation_id"]
+    err, text = await _call(
+        client, h, "builder_save_knowledge_relation", id=kid, relation_id=rid, note="gotowe"
+    )
+    assert not err, text
+    err, text = await _call(client, h, "builder_list_knowledge_relations", id=kid, q="DEMO-7")
+    assert not err, text
+    [item] = json.loads(text)["items"]
+    assert (item["value"], item["title"], item["note"]) == ("DEMO-7", "Historyjka", "gotowe")
+    assert item["origin"] == "agent"
+    err, text = await _call(
+        client, h, "builder_save_knowledge_relation", id=kid, kind="x", value="y"
+    )
+    assert err and "rodzaj" in text.lower()

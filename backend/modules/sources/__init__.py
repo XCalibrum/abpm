@@ -23,7 +23,7 @@ from modules.sources.models import (
     SourceSection,
 )
 from modules.sources.service import SourceIndex
-from modules.sources.tools import TOOLS, KnowledgeTools, prompt_for, tools_for
+from modules.sources.tools import TOOLS, KnowledgeTools, prompt_for, tools_for, viewer_of
 
 __all__ = [
     "TOOLS",
@@ -50,4 +50,5 @@ __all__ = [
     "relations",
     "tools_for",
     "uploads",
+    "viewer_of",
 ]

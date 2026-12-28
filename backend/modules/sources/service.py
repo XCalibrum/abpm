@@ -35,13 +35,21 @@ from modules.sources.connectors import (
     UrlConnector,
 )
 from modules.sources.mcp import Completer, McpConnector, build_recipe
-from modules.sources.models import SourceChunk, SourceDocument, SourceItem, SourceSection
+from modules.sources.models import (
+    KnowledgeRestrictedRun,
+    SourceChunk,
+    SourceDocument,
+    SourceItem,
+    SourceSection,
+)
 from modules.sources.uploads import FILES_REF, FilesConnector
 
 log = logging.getLogger("abpm.sources")
 
 Embedder = Callable[[list[str]], Awaitable[tuple[list[list[float]] | None, str]]]
 ModelName = Callable[[], Awaitable[str]]
+#: przebieg i te, których treść on zna (rodzice, wcześniejsze tury rozmowy) — wstrzykiwane w ``app/wiring.py``
+Lineage = Callable[[str], Awaitable[list[str]]]
 
 DEFAULT_CHECK_MINUTES = 60
 TICK_SECONDS = 30
@@ -122,6 +130,8 @@ class SourceIndex:
             "files": self._files,
         }
         self.last_embed_error: str | None = None
+        #: wstrzykiwane w ``app/wiring.py``
+        self.lineage: Lineage | None = None
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _files(self, source: Source, env: Env) -> Connector:
@@ -817,6 +827,20 @@ class SourceIndex:
             .order_by(SourceSection.ordinal)
         )
         return row, list(sections)
+
+    async def mark_restricted(self, run_id: str) -> None:
+        """Przebieg zna treść o zawężonych odbiorcach (zapis w bazie, więc także po restarcie i na innym węźle)."""
+        async with self.sessionmaker() as s:
+            await s.merge(KnowledgeRestrictedRun(run_id=run_id))
+            await s.commit()
+
+    async def knows_restricted(self, run_id: str) -> bool:
+        runs = await self.lineage(run_id) if self.lineage else [run_id]
+        async with self.sessionmaker() as s:
+            stmt = select(KnowledgeRestrictedRun.run_id).where(
+                KnowledgeRestrictedRun.run_id.in_(runs)
+            )
+            return await s.scalar(stmt.limit(1)) is not None
 
     async def purge(self, s: AsyncSession, knowledge_id: str) -> None:
         """Usuwa indeks źródła (np. przed ponownym zbudowaniem)."""

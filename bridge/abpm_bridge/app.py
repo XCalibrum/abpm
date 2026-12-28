@@ -322,7 +322,8 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
             )
         return Response(upstream.content, status_code=upstream.status_code, headers=headers)
 
-    desktop_seen: list[float | bool] = [0.0, False]
+    # -inf: zegar liczy od startu maszyny, więc zero oznaczałoby „sprawdzone przed chwilą” tuż po jej uruchomieniu
+    desktop_seen: list[float | bool] = [float("-inf"), False]
 
     async def desktop_allowed(request: Request) -> bool:
         """XBPM decyduje (Ustawienia), czy most udostępnia stronę XBPM Desktop. Odpowiedź żyje chwilę w pamięci."""

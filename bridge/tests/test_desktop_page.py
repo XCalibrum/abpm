@@ -57,6 +57,12 @@ async def test_desktop_page_is_served_when_xbpm_allows():
     assert (await _get(xbpm, "/desktop")).status_code == 308
 
 
+async def test_desktop_page_is_served_right_after_the_machine_starts(monkeypatch):
+    # time.monotonic liczy od startu maszyny: tuż po nim pierwsze pytanie też musi trafić do XBPM
+    monkeypatch.setattr("abpm_bridge.app.time.monotonic", lambda: 5.0)
+    assert (await _get(Xbpm(True), "/desktop/")).status_code == 200
+
+
 async def test_desktop_page_is_hidden_when_xbpm_refuses():
     r = await _get(Xbpm(False), "/desktop/")
     assert r.status_code == 404 and r.json()["error"]["code"] == "bridge.not_found"

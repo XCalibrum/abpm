@@ -305,6 +305,12 @@
       "date": "2026-12-28",
       "pl": "Kompilator: programy liczące powtarzalne kroki agentów, włączane przez człowieka. Ustawienia mają zakładkę Optymalizacja. Serwer gotowy na rozszerzenie dla VS Code.",
       "en": "Compiler: programs that compute repetitive agent steps, turned on by a person. Settings have an Optimization tab. The server is ready for the VS Code extension."
+    },
+    {
+      "commits": 590,
+      "date": "2026-12-28",
+      "pl": "Wiedza z powiązaniami: co z niej powstało, i agent w tle, który dopisuje je z pracy agentów (domyślnie wyłączony).",
+      "en": "Knowledge links: what was created from it, plus a background agent that adds them from agent work (off by default)."
     }
   ]
 }

@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.31.0
+- Pliki XSD obok WSDL (`contract.xsd`): typy z kilku przestrzeni nazw, `GET /api/soap/{token}?xsd=N`, `schemaLocation` przepisane na adresy XBPM, brakujący plik to błąd z nazwą. Serwer niczego nie pobiera, XML bez DTD i encji, limity 500 KB na plik, 30 plików, 2 MB razem. Lista usług nie niesie treści plików. Most daje plikom SOAP `Content-Security-Policy` z `sandbox`.
+
 ## 0.30.0
 - Kontrakt odbiornika SOAP (`config.contract`, `contract.py`): operacje wyklikane (WSDL tworzy XBPM) albo własny WSDL. `GET /api/soap/{token}?wsdl`, kontrola operacji i pól (SOAP Fault), typy pól w ładunku, przykład usługi z pól kontraktu, test kopertą (`GET …/soap-example`, `POST …/test-soap`, `POST /trigger-services/soap-contract`). Most przepuszcza GET na adresie SOAP.
 

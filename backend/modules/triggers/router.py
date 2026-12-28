@@ -305,7 +305,7 @@ async def get_service(
     svc = await service.get(s, service_id)
     plans = await service.schedule_info(s, [svc], get_container(request).triggers.timezone)
     return {
-        **service.to_dict(svc),
+        **service.to_dict(svc, full=True),
         "processes": await service.listening_processes(s, svc),
         "events": (await service.event_stats(s, [svc.id])).get(svc.id),
         "schedule": plans.get(svc.id),
@@ -838,26 +838,37 @@ def _read_envelope(
 
 @public.get("/soap/{token}")
 async def soap_wsdl(
-    token: str, request: Request, s: AsyncSession = Depends(db_session)
+    token: str, request: Request, xsd: int | None = None, s: AsyncSession = Depends(db_session)
 ) -> Response:
-    """WSDL odbiornika (``?wsdl``). Jest tylko dla usługi z kontraktem."""
+    """WSDL odbiornika (``?wsdl``) i jego pliki XSD (``?xsd=1``). Są tylko dla usługi z kontraktem."""
     svc = await service.find_by_token(s, token, "soap")
     agreed = None if svc is None else svc.config.get("contract")
     if svc is None or agreed is None or _closed_for_bridge(request, svc):
         raise NotFound("odbiornik", "-")
     base = await _public_base(request, s) if getattr(request.state, "via_bridge", False) else None
     address = f"{(base or str(request.base_url)).rstrip('/')}/api/soap/{token}"
-    return Response(contract.wsdl(agreed, svc.name, address), media_type="text/xml; charset=utf-8")
+    text = contract.wsdl(agreed, svc.name, address) if xsd is None else None
+    if xsd is not None:
+        text = contract.xsd(agreed, xsd, address)
+    if text is None:
+        raise NotFound("plik XSD", str(xsd))
+    return Response(text, media_type="text/xml; charset=utf-8")
+
+
+class XsdIn(BaseModel):
+    name: str = Field(max_length=120)
+    text: str = Field(max_length=contract.MAX_WSDL)
 
 
 class ContractIn(BaseModel):
     wsdl: str = Field(max_length=contract.MAX_WSDL)
+    xsd: list[XsdIn] = Field(default_factory=list, max_length=contract.MAX_XSD_FILES)
 
 
 @router.post("/soap-contract")
 async def read_contract(body: ContractIn, _: Principal = Depends(manage)) -> dict[str, Any]:
     """Operacje i pola z wklejonego WSDL, zanim usługa zostanie zapisana."""
-    agreed = contract.from_wsdl(body.wsdl)
+    agreed = contract.from_wsdl(body.wsdl, [f.model_dump() for f in body.xsd])
     return {"operations": agreed["operations"], "namespace": agreed["namespace"]}
 
 

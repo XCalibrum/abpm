@@ -91,8 +91,12 @@ def stored_token(svc: TriggerService) -> str | None:
         return None
 
 
-def to_dict(svc: TriggerService) -> dict[str, Any]:
+def to_dict(svc: TriggerService, *, full: bool = False) -> dict[str, Any]:
+    """Bez ``full`` kontrakt SOAP nie niesie treści plików WSDL i XSD (do 2 MB na usługę, a lista odświeża się co
+    kilka sekund)."""
     cfg = {k: v for k, v in svc.config.items() if k not in ("token_hash", "token_sealed")}
+    if not full and (agreed := cfg.get("contract")):
+        cfg["contract"] = {k: v for k, v in agreed.items() if k not in ("wsdl", "xsd")}
     return {
         "id": svc.id,
         "name": svc.name,

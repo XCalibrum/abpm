@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.9.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
+**wersja kontraktu:** 0.10.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
 
 ## (a) Cel
 Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kafka, RabbitMQ) albo z harmonogramu (cron).
@@ -37,7 +37,9 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
    namespace, response, fields}], wsdl?}`. Z operacji powstaje WSDL document/literal (SOAP 1.1 i 1.2), a własny WSDL
    wychodzi pod `?wsdl` bez zmian poza adresem. Z kontraktem nieznana operacja, brak pola i zły typ dają Fault, typy pól
    nadaje kontrakt (tekst „007” zostaje tekstem), przy kilku operacjach ładunek ma `soap_operation`. Granice: WSDL do
-   500 KB, bez dociągania plików z `import`, atrybuty XML nie są sprawdzane, odpowiedź to zawsze potwierdzenie
+   500 KB, XSD wgrywa się razem z WSDL (`contract.xsd`, do 30 plików, 2 MB),
+   dopasowanie po nazwie z `schemaLocation`, potem po przestrzeni nazw, **serwer nigdy niczego nie pobiera**, parser bez
+   DTD i encji. Wystawiane pliki wskazują na `?xsd=N`. `wsdl:import` nieobsługiwany, atrybuty XML nie są sprawdzane, odpowiedź to zawsze potwierdzenie
    (`eventId`, `duplicate`) pod nazwą elementu odpowiedzi z WSDL, nie wynik procesu.
 8. Stan słuchacza (`listener_state`, `listener_since`) zapisuje konsument w bazie, bo API może obsłużyć inny węzeł niż ten,
    który trzyma konsumenta. Start/stop = `enabled` (`POST /{id}/start|stop`), konsument reaguje w najbliższym cyklu pętli.

@@ -313,6 +313,11 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         for name in _KEEP_RESPONSE:
             if value := upstream.headers.get(name):
                 headers[name.title()] = value
+        if request.scope["path"].startswith("/api/soap/"):
+            # WSDL i XSD to pliki od użytkownika: przeglądarka nie może w nich uruchomić skryptu
+            headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'; sandbox"
+            )
         if stream:
             headers["X-Accel-Buffering"] = "no"
             return StreamingResponse(

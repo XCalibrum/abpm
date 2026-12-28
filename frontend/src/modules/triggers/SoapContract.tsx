@@ -14,6 +14,10 @@ export interface SoapField {
   many?: boolean;
   fields?: SoapField[];
 }
+export interface XsdFile {
+  name: string;
+  text: string;
+}
 interface SoapOperation {
   name: string;
   fields: SoapField[];
@@ -24,28 +28,34 @@ export interface SoapContractValue {
   namespace: string;
   operations: SoapOperation[];
   wsdl?: string;
+  xsd?: XsdFile[];
 }
 export interface SoapState {
   mode: "any" | "operations" | "wsdl";
   namespace: string;
   operations: SoapOperation[];
   wsdl: string;
+  xsd: XsdFile[];
 }
+
+/** Te same granice co na serwerze, żeby nie czytać w przeglądarce ogromnych plików. */
+const MAX_FILE = 500_000;
+const MAX_XSD_FILES = 30;
 
 const emptyField = (): SoapField => ({ name: "", type: "string", required: true });
 const emptyOperation = (): SoapOperation => ({ name: "", fields: [emptyField()] });
 
 export function soapState(saved?: SoapContractValue): SoapState {
-  if (!saved) return { mode: "any", namespace: "", operations: [emptyOperation()], wsdl: "" };
-  if (saved.source === "wsdl") return { mode: "wsdl", namespace: saved.namespace, operations: saved.operations, wsdl: saved.wsdl ?? "" };
-  return { mode: "operations", namespace: saved.namespace, operations: saved.operations, wsdl: "" };
+  if (!saved) return { mode: "any", namespace: "", operations: [emptyOperation()], wsdl: "", xsd: [] };
+  if (saved.source === "wsdl") return { mode: "wsdl", namespace: saved.namespace, operations: saved.operations, wsdl: saved.wsdl ?? "", xsd: saved.xsd ?? [] };
+  return { mode: "operations", namespace: saved.namespace, operations: saved.operations, wsdl: "", xsd: [] };
 }
 
 /** Puste wiersze (bez nazwy) nie idą na serwer. */
 const named = (fields: SoapField[]): SoapField[] => fields.filter((f) => f.name.trim()).map((f) => (f.type === "object" ? { ...f, fields: named(f.fields ?? []) } : f));
 
 export function soapConfig(state: SoapState) {
-  if (state.mode === "wsdl") return { contract: { source: "wsdl", wsdl: state.wsdl } };
+  if (state.mode === "wsdl") return { contract: { source: "wsdl", wsdl: state.wsdl, ...(state.xsd.length ? { xsd: state.xsd } : {}) } };
   if (state.mode === "any") return {};
   const operations = state.operations.filter((o) => o.name.trim()).map((o) => ({ name: o.name, fields: named(o.fields) }));
   return operations.length ? { contract: { source: "manual", namespace: state.namespace.trim(), operations } } : {};
@@ -113,12 +123,12 @@ export function SoapContract({ value, onChange }: { value: SoapState; onChange: 
   const [found, setFound] = useState<SoapOperation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const read = async (wsdl: string) => {
+  const read = async (wsdl: string, xsd: XsdFile[]) => {
     setBusy(true);
     setError(null);
     setFound(null);
     try {
-      setFound((await api<{ operations: SoapOperation[] }>("/trigger-services/soap-contract", { method: "POST", body: { wsdl } })).operations);
+      setFound((await api<{ operations: SoapOperation[] }>("/trigger-services/soap-contract", { method: "POST", body: { wsdl, xsd } })).operations);
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -129,6 +139,22 @@ export function SoapContract({ value, onChange }: { value: SoapState; onChange: 
     setFound(null);
     setError(null);
     onChange({ ...value, wsdl });
+  };
+  const setXsd = (xsd: XsdFile[]) => {
+    setFound(null);
+    setError(null);
+    onChange({ ...value, xsd });
+  };
+  /** Plik o tej samej nazwie zastępuje poprzedni. */
+  const addXsd = async (files: File[]) => {
+    if (files.some((f) => f.size > MAX_FILE) || files.length + value.xsd.length > MAX_XSD_FILES) {
+      setError(t("trigger.soap.files_too_big"));
+      return;
+    }
+    const added = await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })));
+    const xsd = [...value.xsd.filter((old) => !added.some((a) => a.name === old.name)), ...added];
+    setXsd(xsd);
+    if (value.wsdl.trim()) void read(value.wsdl, xsd);
   };
   const setOperation = (i: number, patch: Partial<SoapOperation>) => onChange({ ...value, operations: value.operations.map((o, j) => (j === i ? { ...o, ...patch } : o)) });
   const shown = found ?? (value.mode === "wsdl" && value.operations.some((o) => o.name) ? value.operations : null);
@@ -174,17 +200,49 @@ export function SoapContract({ value, onChange }: { value: SoapState; onChange: 
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file) return;
+                  if (file.size > MAX_FILE) {
+                    setError(t("trigger.soap.files_too_big"));
+                    return;
+                  }
                   void file.text().then((text) => {
                     setWsdl(text);
-                    void read(text);
+                    void read(text, value.xsd);
                   });
                 }}
               />
             </label>
-            <Button busy={busy} disabled={!value.wsdl.trim()} onClick={() => void read(value.wsdl)}>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-field px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
+              <FileUp size={14} aria-hidden />
+              {t("trigger.soap.pick_xsd")}
+              <input
+                type="file"
+                multiple
+                accept=".xsd,.xml,text/xml"
+                className="sr-only"
+                aria-label={t("trigger.soap.pick_xsd")}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  if (files.length) void addXsd(files);
+                }}
+              />
+            </label>
+            <Button busy={busy} disabled={!value.wsdl.trim()} onClick={() => void read(value.wsdl, value.xsd)}>
               {t("trigger.soap.read")}
             </Button>
           </div>
+          {value.xsd.length > 0 && (
+            <ul aria-label={t("trigger.soap.xsd_files")} className="divide-y divide-border rounded-md border border-border">
+              {value.xsd.map((f) => (
+                <li key={f.name} className="flex items-center gap-2 px-2 py-1 text-sm">
+                  <span className="min-w-0 flex-1 truncate font-mono">{f.name}</span>
+                  <Button variant="ghost" aria-label={t("trigger.soap.remove_xsd", { name: f.name })} onClick={() => setXsd(value.xsd.filter((x) => x.name !== f.name))}>
+                    <Trash2 size={14} aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
           {error && <Alert>{error}</Alert>}
           {shown && (
             <ul aria-label={t("trigger.soap.found")} className="space-y-1">

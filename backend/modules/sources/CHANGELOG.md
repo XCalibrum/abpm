@@ -1,6 +1,7 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- 0.16.0: powiązania z elementami XBPM (`process_run`, `conversation`, `library_file`, `record`), port `relations.ELEMENTS`, `GET /api/knowledge-elements` (wybór) i `GET /api/knowledge-work/{run_id}` (wiedza przy wyniku). Nazwę elementu widzi tylko osoba z dostępem do niego. Bez migracji.
 - 0.15.0: zapis użycia wiedzy przez przebieg (`KnowledgeUse`, migracja `0131`). Wpis agenta w tle (`origin=system`) widzi tylko osoba, której praca to była; właściciel źródła widzi go bez treści i może usunąć.
 - 0.14.0: powiązania podobne znaczeniem (tylko przy ustawionym modelu osadzeń, dla zapytań z kilku słów), wektory przy zapisie i zaległe w pętli źródeł. Migracja `0130`.
 - 0.13.0: narzędzia agenta `knowledge_relation_add` i `knowledge_relation_search`, `knowledge_read` pokazuje powiązania dokumentu. Wpis z przebiegu, który czytał treść zawężoną, widzi tylko uruchamiający i właściciel źródła.

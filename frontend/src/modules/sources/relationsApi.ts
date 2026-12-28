@@ -2,7 +2,11 @@
 /** Powiązania wiedzy z tym, co z niej powstało (moduł backendu `sources`). */
 
 export const RELATION_KINDS = ["issue", "merge_request", "script", "file", "answer", "link", "other"] as const;
-export type RelationKind = (typeof RELATION_KINDS)[number];
+/** elementy XBPM: wartością jest identyfikator, a nazwę zna tylko osoba z dostępem */
+export const ELEMENT_KINDS = ["process_run", "conversation", "library_file", "record"] as const;
+export type ElementKind = (typeof ELEMENT_KINDS)[number];
+export type RelationKind = (typeof RELATION_KINDS)[number] | ElementKind;
+export const isElement = (kind: RelationKind): kind is ElementKind => (ELEMENT_KINDS as readonly string[]).includes(kind);
 
 export interface Relation {
   id: string;
@@ -27,8 +31,10 @@ export interface Relation {
   match?: "exact" | "text" | "similar" | "";
   can_change: boolean;
   can_release: boolean;
-  /** cudzy wpis agenta w tle: bez treści, właściciel źródła może go tylko usunąć */
+  /** cudzy wpis agenta w tle albo element bez dostępu: bez treści, można go tylko usunąć */
   hidden?: boolean;
+  /** element XBPM, na który wskazuje powiązanie */
+  element?: { title: string; url: string } | null;
 }
 
 export const relationPath = (knowledgeId: string, relationId: string) => `/knowledge/${knowledgeId}/relations/${relationId}`;

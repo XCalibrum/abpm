@@ -128,4 +128,24 @@ describe("powiązania wiedzy", () => {
     await user.type(screen.getByLabelText("Szukaj po numerze, adresie albo opisie"), "DEMO");
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/knowledge-relations?") && c.path.includes("q=DEMO"))).toBe(true));
   });
+
+  it("element XBPM wybiera się w oknie, a na liście prowadzi do niego odnośnik", async () => {
+    const element = { ...RELATION, id: "r2", kind: "process_run", value: "run-1", title: "", element: { title: "Rozliczenie marca", url: "/runs/run-1" }, limited_to: null };
+    const blank = { ...RELATION, id: "r3", kind: "conversation", value: "", title: "", element: null, hidden: true };
+    const calls = api({
+      "GET /knowledge/k1/relations": () => ({ json: { items: [element, blank], total: 2 } }),
+      "GET /knowledge-elements": () => ({ json: { items: [{ id: "run-1", title: "Rozliczenie marca", detail: "2026-12-28T10:00:00" }], total: 1 } }),
+      "POST /knowledge/k1/relations": () => ({ json: element }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/knowledge/k1/relations/new" });
+    await user.click(await screen.findByRole("button", { name: /Rodzaj/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Przebieg procesu" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Przebieg procesu" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: /Rozliczenie marca/ }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "process_run", value: "run-1" }));
+    expect(await screen.findByRole("link", { name: "Rozliczenie marca" })).toHaveAttribute("href", "/runs/run-1");
+    expect(screen.getByRole("listitem", { name: "Element usunięty albo bez dostępu" })).toBeInTheDocument();
+  });
 });

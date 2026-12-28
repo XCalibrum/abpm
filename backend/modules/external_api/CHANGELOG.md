@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.10.0 (2026-12-28)
+- `GET /v1/runs/{id}/knowledge` (`runs.read`): dokumenty wiedzy przeczytane w przebiegu i powiązania wyniku, tylko widoczne dla osoby. Trasa jest też w moście (wymaga wydania mostu).
+
 ## 0.9.0 (2026-12-28)
 - Klient `xbpm-vscode` („XBPM w VS Code”): logowanie z loopback jak pulpit, kanał `desktop`, więc procesy nie mają nowego przełącznika „Dostępny w”.
 - `GET /v1/runs/{id}` (i zdarzenie `done` strumienia) ma listę kroków `steps`, razem z gałęziami równoległymi. Pozycje `artifacts` mają `id`, linki też `url`, a lista obejmuje pliki z gałęzi.

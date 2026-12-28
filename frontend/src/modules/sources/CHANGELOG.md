@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.11.0 (2026-12-28)
+- Powiązanie z przebiegiem, rozmową, plikiem z Biblioteki albo rekordem: wybór w oknie z szukaniem, na liście odnośnik do elementu. `ResultKnowledgeCard`: wiedza przy wyniku.
+
 ## 0.10.0 (2026-12-28)
 - Wpisy agenta w tle: pochodzenie przy wpisie, cudzy prywatny wpis bez treści, tylko do usunięcia.
 

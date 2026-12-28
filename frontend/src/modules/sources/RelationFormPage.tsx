@@ -4,8 +4,8 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChoiceField, FormPage, InputField, PickerChoiceField, ProgressIndicator, Segmented, Switch, TextArea, type PickerSource } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { relationPath, RELATION_KINDS, type Relation, type RelationKind } from "./relationsApi";
-import type { DocumentDetail, DocumentRow } from "./sourcesApi";
+import { ELEMENT_KINDS, isElement, relationPath, RELATION_KINDS, type Relation, type RelationKind } from "./relationsApi";
+import { when, type DocumentDetail, type DocumentRow } from "./sourcesApi";
 
 const KNOWLEDGE = "/config/knowledge";
 
@@ -15,6 +15,44 @@ interface Draft {
   title: string;
   note: string;
   document_id: string | null;
+}
+
+interface ElementRow {
+  id: string;
+  title: string;
+  detail: string;
+}
+const elementItem = (e: ElementRow) => ({ id: e.id, label: e.title, detail: when(e.detail) || e.detail });
+
+/** Wybór elementu XBPM w oknie. Rekord wybiera się z jednego obiektu. */
+function ElementField({ kind, value, label, onChange }: { kind: string; value: string; label?: string; onChange: (value: string) => void }) {
+  const t = useT();
+  const [object, setObject] = useState<string | null>(kind === "record" && value ? value.split("/")[0]! : null);
+  const objects = useMemo<PickerSource<ElementRow>>(() => ({ path: "/knowledge-elements?kind=object", toItem: (o) => ({ id: o.id, label: o.title, detail: o.detail }) }), []);
+  const source = useMemo<PickerSource<ElementRow>>(
+    () => ({ path: `/knowledge-elements?kind=${kind}${object ? `&object_id=${encodeURIComponent(object)}` : ""}`, toItem: elementItem }),
+    [kind, object],
+  );
+  const empty = <p className="text-sm text-muted">{t("rel.no_elements")}</p>;
+  return (
+    <>
+      {kind === "record" && (
+        <PickerChoiceField
+          label={t("rel.object")}
+          source={objects}
+          value={object}
+          onChange={(id) => {
+            setObject(id);
+            onChange("");
+          }}
+          currentLabel={label?.split(": ")[0]}
+          empty={empty}
+          modalOnly
+        />
+      )}
+      {(kind !== "record" || object) && <PickerChoiceField key={`${kind}/${object}`} label={t(`rel.kind.${kind}`)} source={source} value={value || null} onChange={(id) => onChange(id ?? "")} currentLabel={label} empty={empty} modalOnly />}
+    </>
+  );
 }
 
 /** Dodanie albo zmiana jednego powiązania. */
@@ -67,6 +105,10 @@ export function RelationFormPage() {
       setErrors([t("rel.pick_document")]);
       return;
     }
+    if (isElement(draft.kind) && !draft.value) {
+      setErrors([t("rel.pick_element")]);
+      return;
+    }
     setBusy(true);
     setIssues([]);
     setErrors([]);
@@ -84,7 +126,7 @@ export function RelationFormPage() {
 
   return (
     <FormPage
-      title={editing ? loaded?.title || loaded?.value || "…" : t("rel.new")}
+      title={editing ? loaded?.title || loaded?.element?.title || loaded?.value || "…" : t("rel.new")}
       crumbs={[
         { label: t("nav.knowledge"), to: KNOWLEDGE },
         { label: sourceTitle, to: `${KNOWLEDGE}/${itemId}` },
@@ -100,10 +142,18 @@ export function RelationFormPage() {
           <ChoiceField
             label={t("rel.kind")}
             value={draft.kind}
-            onChange={(kind) => set({ kind: kind as RelationKind })}
-            choices={RELATION_KINDS.map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
+            onChange={(next) => {
+              const kind = next as RelationKind;
+              // identyfikator elementu nie pasuje do innego rodzaju
+              set(isElement(kind) || isElement(draft.kind) ? { kind, value: "" } : { kind });
+            }}
+            choices={[...RELATION_KINDS, ...ELEMENT_KINDS].map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
           />
-          <InputField label={t(draft.kind === "answer" ? "rel.question" : "rel.value")} value={draft.value} onChange={(value) => set({ value })} required error={issue("value")} />
+          {isElement(draft.kind) ? (
+            <ElementField key={draft.kind} kind={draft.kind} value={draft.value} label={loaded?.value === draft.value ? loaded?.element?.title : undefined} onChange={(value) => set({ value })} />
+          ) : (
+            <InputField label={t(draft.kind === "answer" ? "rel.question" : "rel.value")} value={draft.value} onChange={(value) => set({ value })} required error={issue("value")} />
+          )}
           <InputField label={t("rel.name")} value={draft.title} onChange={(title) => set({ title })} error={issue("title")} />
           <TextArea label={t(draft.kind === "answer" ? "rel.answer" : "rel.note")} value={draft.note} onChange={(note) => set({ note })} mono={draft.kind === "script"} rows={6} error={issue("note")} />
           <Segmented<"source" | "document">

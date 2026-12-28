@@ -1,7 +1,7 @@
 {
   "id": "A27",
   "name": "sources",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -13,6 +13,7 @@
     "`knowledge_read` dla zdjęcia z bazy wiedzy zwraca `mcp_gateway.RichResult` z obrazem",
     "narzędzia agenta `knowledge_relation_add` i `knowledge_relation_search`, `viewer_of`, `relations.scope_of`, `SourceIndex.mark_restricted` i `knows_restricted`, port `SourceIndex.lineage`",
     "powiązania wiedzy: encja `KnowledgeRelation`, moduł `relations` (find, get, add, update, remove, visible), API GET/POST /api/knowledge/{id}/relations, GET/PUT/DELETE …/relations/{rid} i GET /api/knowledge-relations (wszystkie widoczne źródła)",
+    "powiązania z elementami XBPM: port `relations.ELEMENTS` (`ElementPort`, wpina `app/knowledge_elements.py`), GET /api/knowledge-elements, GET /api/knowledge-work/{run_id}",
     "API: /api/knowledge/{id}/index, items (dodanie, usunięcie, check), check, documents, search; knowledge-options (role) i knowledge-options/users"
   ],
   "requires": ["A03", "A04", "A07", "A08", "A10", "A25", "core (db, errors, outbound)"],

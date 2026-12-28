@@ -15,6 +15,7 @@ from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
+from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
 from modules import (
@@ -221,6 +222,10 @@ def build_container(settings: Settings) -> Container:
     objects.records.CHANGE_HOOKS[:] = [record_triggers.note_change]  # A34: wyzwalacze rekordów
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
+
+    sources_module.relations.ELEMENTS[:] = [
+        KnowledgeElements()
+    ]  # A27: elementy XBPM w powiązaniach
 
     async def ask_relations(prompt: str, system: str, choice: tuple[str, str | None] | None) -> str:
         return await runs.complete(prompt, system, timeout=180.0, kind=HARVEST_CALL, choice=choice)

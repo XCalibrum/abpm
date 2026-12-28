@@ -45,6 +45,7 @@ from modules.external_api.cors import ExtCorsMiddleware
 from modules.external_api.deps import Caller, api_base, ensure_enabled, scope, web_base
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
+from modules.sources import relations, viewer_of
 
 log = logging.getLogger("abpm.ext")
 
@@ -372,6 +373,42 @@ async def get_run(
 ) -> dict[str, Any]:
     run = await api.get_run(s, caller.principal, run_id)
     return await api.run_detail(s, run, await web_base(request, s))
+
+
+@v1.get("/runs/{run_id}/knowledge")
+async def run_knowledge(
+    run_id: str,
+    request: Request,
+    caller: Caller = Depends(scope("runs.read")),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Z jaką wiedzą powstał wynik i z czym go powiązano. Tylko to, co ta osoba widzi w XBPM."""
+    viewer = await viewer_of(s, caller.principal.user_id)
+    documents, found = await relations.of_work(s, caller.principal, viewer, run_id)
+    items = [relations.to_dict(f, {}) for f in found]
+    web = await web_base(request, s)
+    source = f"{web}/config/knowledge/"
+    return {
+        "documents": [
+            {
+                "title": d["title"],
+                "source": d["knowledge_title"],
+                "url": f"{source}{d['knowledge_id']}/documents/{d['id']}",
+            }
+            for d in documents
+        ],
+        "relations": [
+            {
+                "kind": r["kind"],
+                "title": r["title"] or (r["element"] or {}).get("title") or r["value"],
+                "note": r["note"],
+                "url": f"{web}{r['element']['url']}"
+                if r["element"]
+                else (r["value"] if r["value"].startswith(("https://", "http://")) else None),
+            }
+            for r in items
+        ],
+    }
 
 
 @v1.get("/runs/{run_id}/artifacts/{artifact_id}")

@@ -1,5 +1,8 @@
 # CHANGELOG — A37 library
 
+## 0.1.2 (2026-12-28)
+- `visible_by_ids`: pliki z podanych, które osoba widzi (powiązania wiedzy).
+
 ## 0.1.1 — 2026-12-27
 - `GET /api/library/files` zwraca `folder_counts`, kafelek folderu liczy też pliki (wcześniej zawsze 0).
 

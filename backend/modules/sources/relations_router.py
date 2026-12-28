@@ -11,13 +11,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.deps import db_session, get_container, page_params
 from modules import agents
-from modules.identity import Permission, Principal, access
+from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.sources import index, relations
 
@@ -191,6 +190,38 @@ async def delete_relation(
     await s.commit()
 
 
+@router.get("/knowledge-elements")
+async def list_elements(
+    kind: str,
+    q: str = "",
+    object_id: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    p: Principal = Depends(write),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Elementy XBPM do powiązania, tylko te, które pytający widzi. Rekordy wybiera się z jednego obiektu
+    (``object_id``), a obiekty oddaje ``kind=object``."""
+    limit, offset = page_params(limit, offset)
+    if not relations.ELEMENTS or kind not in ("object", *relations.ELEMENT_KINDS):
+        return {"items": [], "total": 0}
+    items, total = await relations.ELEMENTS[0].page(s, p, kind, q[:200], object_id, limit, offset)
+    return {"items": items, "total": total}
+
+
+@router.get("/knowledge-work/{run_id}")
+async def read_work(
+    run_id: str,
+    request: Request,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Wiedza przy wyniku przebiegu: przeczytane dokumenty i powiązania, które pytający widzi."""
+    viewer = await get_container(request).knowledge_tools.viewer_for(s, p.user_id)
+    documents, found = await relations.of_work(s, p, viewer, run_id)
+    return {"documents": documents, "relations": await _out(s, p, found)}
+
+
 @router.get("/knowledge-relations")
 async def search_relations(
     request: Request,
@@ -203,12 +234,8 @@ async def search_relations(
 ) -> dict[str, Any]:
     """Od elementu do wiedzy: szukanie we wszystkich źródłach, które pytający widzi."""
     limit, offset = page_params(limit, offset)
-    model = agents.LibraryKnowledge
-    stmt = select(model.id)
-    if (clause := access.visible_clause(model, p)) is not None:
-        stmt = stmt.where(clause)
     c = get_container(request)
-    scopes = await c.sources.scopes(s, list(await s.scalars(stmt)))
+    scopes = await relations.visible_sources(s, p)
     viewer = await c.knowledge_tools.viewer_for(s, p.user_id)
     found, total = await c.sources.find_relations(
         s, scopes, viewer, query=q[:500], kind=kind[:20], limit=limit, offset=offset, hidden=True

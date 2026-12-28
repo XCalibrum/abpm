@@ -15,6 +15,7 @@ from modules.library.service import (
     stored_path,
     sweep_loop,
     to_dict,
+    visible_by_ids,
 )
 from modules.library.tools import builtins, tools_for
 
@@ -34,4 +35,5 @@ __all__ = [
     "sweep_loop",
     "to_dict",
     "tools_for",
+    "visible_by_ids",
 ]

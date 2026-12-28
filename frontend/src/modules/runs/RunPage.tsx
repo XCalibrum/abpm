@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Page } from "@/modules/design_system";
 import { AdvancedOnly, useAccess } from "@/modules/shell";
+import { ResultKnowledgeCard } from "@/modules/sources";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
@@ -295,6 +296,7 @@ export function RunPage() {
           <Artifacts items={artifacts} />
         </Card>
       )}
+      {!open && <ResultKnowledgeCard runId={run.id} />}
       <RunEffects key={run.id} runId={run.id} open={open} />
       <RunForeign key={`foreign-${run.id}`} runId={run.id} open={open} />
       <RunBranches branches={run.branches ?? []} />

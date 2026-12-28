@@ -297,6 +297,12 @@ async def search(
     return list(rows), total
 
 
+async def visible_by_ids(s: AsyncSession, p: Principal, ids: list[str]) -> list[LibraryFile]:
+    """Pliki z podanych, które ta osoba widzi."""
+    stmt = _visible(select(LibraryFile).where(LibraryFile.id.in_(ids)), p, "all")
+    return list(await s.scalars(stmt))
+
+
 async def folder_counts(s: AsyncSession, p: Principal, scope: str = "mine") -> dict[str, int]:
     """Liczba widocznych plików w każdym folderze (kafelek folderu na liście)."""
     # dwie kolumny: ``_visible`` tylko zawęża wiersze, a odczyt po nazwach nie zależy od typów SQLAlchemy

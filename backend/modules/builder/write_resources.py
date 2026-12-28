@@ -559,11 +559,12 @@ def write_resource_tools(
             tool(
                 "builder_save_knowledge_relation",
                 "Dodaje powiązanie źródła wiedzy (kind: issue, merge_request, script, file, answer, link, other). "
+                "Element XBPM: process_run, conversation, library_file (value = jego id) albo record (value = id obiektu/id rekordu). "
                 "Z relation_id zmienia istniejące, pominięte pola zostają. document_id przypina do dokumentu.",
                 {
                     "id": text,
                     "relation_id": text,
-                    "kind": {"type": "string", "enum": list(sources_module.relations.KINDS)},
+                    "kind": {"type": "string", "enum": list(sources_module.relations.ALL_KINDS)},
                     "value": text,
                     "title": text,
                     "note": text,

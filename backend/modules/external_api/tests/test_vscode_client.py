@@ -186,3 +186,26 @@ async def test_parallel_branch_steps_and_files_are_listed(client, container):
     in_branch = next(st for st in run["steps"] if st["branch"] and st["files"])
     r = await client.get(_url(run, in_branch["files"][0]), headers=bearer(tokens))
     assert r.status_code == 200 and r.content == CONTENT
+
+
+async def test_run_shows_knowledge_behind_the_result(client, container):
+    await enable(client)
+    tokens = await _login(client)
+    run = await _finished_run(client, container, tokens)
+    url = f"/api/ext/v1/runs/{run['id']}/knowledge"
+    empty = await client.get(url, headers=bearer(tokens))
+    assert empty.status_code == 200 and empty.json() == {"documents": [], "relations": []}
+    body = {"kind": "text", "title": "Zasady", "value": "# A\nb"}
+    kid = (await client.post("/api/knowledge", json=body)).json()["id"]
+    for relation in (
+        {"kind": "process_run", "value": run["id"]},
+        {"kind": "link", "value": "https://example.com/niezwiazane"},
+    ):
+        r = await client.post(f"/api/knowledge/{kid}/relations", json=relation)
+        assert r.status_code == 201, r.text
+    found = (await client.get(url, headers=bearer(tokens))).json()["relations"]
+    assert [(x["kind"], x["title"]) for x in found] == [("process_run", "Raport")]
+    assert found[0]["url"].endswith(f"/runs/{run['id']}")
+    missing = "/api/ext/v1/runs/nie-ma/knowledge"
+    assert (await client.get(missing, headers=bearer(tokens))).status_code == 404
+    assert (await client.get(url)).status_code == 401

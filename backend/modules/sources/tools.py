@@ -102,13 +102,15 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: s
     )
 
 
-def _brief(row: KnowledgeRelation) -> dict[str, Any]:
+def _brief(found: relations.Found) -> dict[str, Any]:
+    row, element = found.row, found.element
     return {
         "id": row.id,
         "kind": row.kind,
         "value": row.value,
-        "name": row.title,
+        "name": row.title or (element.title if element else ""),
         "note": row.note[:500],
+        **({"element_url": element.url} if element else {}),
     }
 
 
@@ -222,7 +224,7 @@ class KnowledgeTools:
             "truncated": len(body) > MAX_READ,
         }
         if related:
-            result = {**result, "powiazania": [_brief(x.row) for x in related]}
+            result = {**result, "powiazania": [_brief(x) for x in related]}
         if image is None:
             return result
         # obraz z bazy wiedzy: model dostaje go do obejrzenia
@@ -327,7 +329,7 @@ class KnowledgeTools:
             "total": total,
             "wyniki": [
                 {
-                    **_brief(x.row),
+                    **_brief(x),
                     **({"match": x.match} if x.match else {}),
                     "title": x.document.title if x.document else x.scope.title,
                     "source": x.scope.title,
@@ -384,10 +386,11 @@ class KnowledgeTools:
                 {
                     "type": "object",
                     "properties": {
-                        "kind": {"type": "string", "enum": list(relations.KINDS)},
+                        "kind": {"type": "string", "enum": list(relations.ALL_KINDS)},
                         "value": {
                             "type": "string",
-                            "description": "Numer, adres, ścieżka albo nazwa, dla answer: pytanie.",
+                            "description": "Numer, adres, ścieżka albo nazwa, dla answer: pytanie. Dla elementu XBPM jego identyfikator: "
+                            "process_run, conversation, library_file, a dla record <id obiektu>/<id rekordu>.",
                         },
                         "title": {"type": "string", "description": "Krótki opis."},
                         "note": {
@@ -416,7 +419,7 @@ class KnowledgeTools:
                     "properties": {
                         "query": {"type": "string"},
                         "document_id": {"type": "string"},
-                        "kind": {"type": "string", "enum": list(relations.KINDS)},
+                        "kind": {"type": "string", "enum": list(relations.ALL_KINDS)},
                         "limit": {"type": "integer", "minimum": 1, "maximum": 20},
                     },
                 },

@@ -29,6 +29,9 @@ Zobacz `manifest.json`. Definicja źródła należy do A10 (`LibraryKnowledge`, 
 - Agent tylko dodaje i szuka (do 50 wpisów na przebieg). Ślad „czytał treść zawężoną” jest w `knowledge_restricted_runs`, a `runtime.lineage` obejmuje rodziców i wcześniejsze tury rozmowy.
 - Wektory: `SourceIndex.embed_relations` i `find_relations`. Sam numer albo adres szuka się dosłownie, opis także po znaczeniu (do 5 wpisów pod trafieniami po słowach).
 - Eksport źródła (transfer) nie przenosi powiązań.
+- Elementy XBPM (`ELEMENT_KINDS`): w bazie jest tylko identyfikator. Nazwę, adres i dostęp liczy przy każdym odczycie port `ELEMENTS` zasadami modułu, z którego element pochodzi. Bez dostępu wpisu nie ma, a właściciel źródła i autor widzą go bez treści i mogą usunąć.
+- Przebieg agenta, który dostał nazwę elementu, jest oznaczany jak po treści zawężonej (`relations.restricted`).
+- `of_work`: dokumenty przeczytane w przebiegu procesu (z gałęziami i delegacjami) i jego powiązania, tylko widoczne dla pytającego.
 - Narzędzia wiedzy zapisują, czego użył przebieg (`knowledge_uses`). Wpisy `origin=system` dopisuje moduł `harvester`; `find`/`get` z `hidden=True` (tylko API dla człowieka) oddają właścicielowi źródła cudzy wpis bez treści.
 
 ## Ograniczenia

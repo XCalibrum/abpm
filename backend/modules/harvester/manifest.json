@@ -1,12 +1,12 @@
 {
   "id": "A50",
   "name": "harvester",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "`Harvester(sessionmaker, ask)`: `tick`, `loop` (pętla węzła prowadzącego pracę w tle), `jobs`; `CALL_KIND` = relations w dzienniku AI",
-    "encja `KnowledgeHarvest`",
+    "encja `KnowledgeHarvest`, funkcje `process_family` i `with_children`",
     "API: GET /api/knowledge-agent/jobs (settings.manage)",
     "ustawienia `relations.agent_enabled` (domyślnie wyłączony), `agent_runtime`, `agent_model`, `agent_per_round`, `agent_daily_limit`"
   ],

@@ -5,8 +5,32 @@ import { Link } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, InputField, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { relationPath, relationRoute, type Relation } from "./relationsApi";
+import { isElement, relationPath, relationRoute, type Relation } from "./relationsApi";
 import { safeUrl, when } from "./sourcesApi";
+
+/** Rodzaj i nazwa powiązania z odnośnikiem: do elementu XBPM albo na zewnątrz. */
+export function RelationName({ item, name = item.title || item.element?.title || item.value }: { item: Relation; name?: string }) {
+  const t = useT();
+  const url = safeUrl(item.value);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{t(`rel.kind.${item.kind}`)}</span>
+      {item.element ? (
+        <Link to={item.element.url} className="link min-w-0 break-words font-medium">
+          {name}
+        </Link>
+      ) : (
+        <span className="min-w-0 break-words font-medium">{name}</span>
+      )}
+      {item.match === "similar" && <span className="shrink-0 text-xs text-muted">{t("rel.similar")}</span>}
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer noopener" aria-label={`${t("rel.open")}: ${name}`} className="text-muted hover:text-text">
+          <ExternalLink size={14} aria-hidden />
+        </a>
+      )}
+    </p>
+  );
+}
 
 /**
  * Lista powiązań z szukaniem i stronami. `path` to adres API, który oddaje `{items, total}`;
@@ -69,22 +93,14 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
       {data && data.items.length > 0 && (
         <ul aria-label={t("rel.title")} className="divide-y divide-border">
           {data.items.map((item) => {
-            const name = item.hidden ? t("rel.hidden") : item.title || item.value;
-            const url = safeUrl(item.value);
+            const blank = isElement(item.kind) ? "rel.hidden_element" : "rel.hidden";
+            const name = item.hidden ? t(blank) : item.title || item.element?.title || item.value;
+            const detail = item.element ? item.element.title : item.value;
             return (
               <li key={item.id} aria-label={name} className="flex items-start gap-2 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{t(`rel.kind.${item.kind}`)}</span>
-                    <span className="min-w-0 break-words font-medium">{name}</span>
-                    {item.match === "similar" && <span className="shrink-0 text-xs text-muted">{t("rel.similar")}</span>}
-                    {url && (
-                      <a href={url} target="_blank" rel="noreferrer noopener" aria-label={`${t("rel.open")}: ${name}`} className="text-muted hover:text-text">
-                        <ExternalLink size={14} aria-hidden />
-                      </a>
-                    )}
-                  </p>
-                  {item.title && <p className="break-all font-mono text-xs text-muted">{item.value}</p>}
+                  <RelationName item={item} name={name} />
+                  {item.title && <p className={item.element ? "break-words text-xs text-muted" : "break-all font-mono text-xs text-muted"}>{detail}</p>}
                   {item.note && <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs">{item.note}</p>}
                   <p className="flex flex-wrap gap-x-2 break-words text-xs text-muted">
                     {global && (

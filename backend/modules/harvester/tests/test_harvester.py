@@ -156,6 +156,19 @@ def test_references_and_answer_checks():
     assert extract.parse('{"inne": 1}', text, 1) is None
 
 
+def test_certain_reference_gets_description_from_the_model():
+    certain = [extract.Entry(1, "merge_request", MR)]
+    proposed = [
+        extract.Entry(0, "answer", "Ile trwa limit"),
+        extract.Entry(0, "merge_request", MR, "Limit autoryzacji", "Skrócony do 30 s"),
+    ]
+    assert extract.merge(certain, proposed) == [
+        extract.Entry(1, "merge_request", MR, "Limit autoryzacji", "Skrócony do 30 s"),
+        proposed[0],
+    ]
+    assert extract.merge(certain, []) == certain
+
+
 async def test_knowledge_tools_record_what_was_used(client, container, people):
     head, ids = people
     kid, doc, agent = await _setup(client, container, head)
@@ -205,7 +218,7 @@ async def test_conversation_is_read_once_and_stays_private(client, container, pe
     ]
     assert await container.harvester.tick() == 1
     assert ai.choices == [("openai-compatible", "maly-model")]
-    assert "Popraw limit" in ai.prompts[0] and "Już zapisane" in ai.prompts[0]
+    assert "Popraw limit" in ai.prompts[0] and "zapiszemy na pewno" in ai.prompts[0]
     rows = await _rows(container)
     assert [(r.kind, r.origin, r.limited_to, r.created_by) for r in rows] == [
         ("answer", "system", ids["jan"], ids["jan"]),

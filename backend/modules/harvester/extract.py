@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from modules.sources import relations
 
@@ -44,6 +44,17 @@ def references(text: str) -> list[tuple[str, str]]:
 
 def key(kind: str, value: str) -> str:
     return hashlib.sha256(f"{kind}|{relations.value_key(value)}".encode()).hexdigest()[:24]
+
+
+def merge(certain: list[Entry], proposed: list[Entry]) -> list[Entry]:
+    """Pewne adresy z tekstu z opisami od modelu, a za nimi jego własne wpisy. Dokument pewnego wpisu zostaje."""
+    described = {key(e.kind, e.value): e for e in reversed(proposed)}
+    out = []
+    for entry in certain:
+        twin = described.pop(key(entry.kind, entry.value), None)
+        out.append(replace(entry, title=twin.title, note=twin.note) if twin else entry)
+    fixed = {key(e.kind, e.value) for e in certain}
+    return out + [e for e in proposed if key(e.kind, e.value) not in fixed]
 
 
 def parse(answer: str, text: str, candidates: int) -> list[Entry] | None:

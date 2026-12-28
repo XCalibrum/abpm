@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.71.2 (2026-12-28)
+- `builder_save_knowledge_relation` przypina też elementy XBPM (przebieg, rozmowa, plik z Biblioteki, rekord), tylko dostępne dla osoby.
+
 ## 0.71.1 (2026-12-28)
 - Opis `builder_list_knowledge_relations` mówi o wpisach agenta w tle. Cudzych prywatnych wpisów Budowniczy nie dostaje.
 

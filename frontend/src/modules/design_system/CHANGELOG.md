@@ -5,6 +5,7 @@
 - `PickerSource` może dać dymek pozycji (`title`), `EntityFilter` ma własny napis braku wyboru (`noneLabel`).
 
 ## Niewydane
+- `TileGrid` i `FilterBar`: `without` ukrywa kolumny tabeli, które dla listy nic nie znaczą.
 - Ikona `mail` w `menu.icon` dodatku (moduł shell).
 - `HtmlEditor` i `HtmlView`: WYSIWYG z wartością HTML (link, cytat, zdjęcia z pliku, schowka i upuszczenia) dla treści czytanych poza XBPM, np. e-maili z dodatku Mail.
 - Okno udostępniania: wyjaśnienia pod ikonami (i), przy osobie i grupie data nadania i kto nadał. Udostępnianie przewodnika i wyzwalacza bez eksportu nie kończy się już błędem. `InfoTip` widać nad oknami modalnymi.

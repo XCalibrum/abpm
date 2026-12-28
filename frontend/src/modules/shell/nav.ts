@@ -72,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** Ikony, które dodatek może wybrać w `menu.icon` (domyślnie wtyczka z przewodem). */
 const ADDON_ICONS: Record<string, LucideIcon> = { remote: Gamepad2, mail: Mail };
+export const addonIcon = (name?: string): LucideIcon => ADDON_ICONS[name ?? ""] ?? Cable;
 
 /** Dodatki w menu: pod wskazaną pozycją (np. MCP → UDM, `nested: false` = na tym samym poziomie), inaczej na końcu
  * Konfiguracji. Nazwa dodatku nie jest tłumaczona (`t` oddaje nieznany klucz bez zmian). */
@@ -79,7 +80,7 @@ export function withAddons(groups: NavGroup[], addons: { id: string; menu?: { la
   const out = groups.map((g) => ({ ...g, items: [...g.items] }));
   for (const { id, menu } of addons) {
     if (!menu) continue;
-    const item: NavItem = { to: `/addons/${id}`, labelKey: menu.label, icon: ADDON_ICONS[menu.icon ?? ""] ?? Cable, permission: menu.permission };
+    const item: NavItem = { to: `/addons/${id}`, labelKey: menu.label, icon: addonIcon(menu.icon), permission: menu.permission };
     const group = out.find((g) => g.items.some((i) => i.to === menu.after));
     if (group) group.items.splice(group.items.findIndex((i) => i.to === menu.after) + 1, 0, { ...item, nested: menu.nested ?? true });
     else out.find((g) => g.labelKey === "nav.group.configuration")?.items.push(item);

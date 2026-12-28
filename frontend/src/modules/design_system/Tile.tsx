@@ -37,11 +37,11 @@ export interface TableSort {
  * Gdy użytkownik wybrał widok tabeli (przełącznik w pasku szukania), ta sama lista jest tabelą: każdy `Tile`
  * staje się wierszem (nazwa, opis, informacje, twórca, edytujący, akcje), foldery tylko z nazwą.
  */
-export function TileGrid({ label, children, sort, columns }: { label: string; children: ReactNode; sort?: TableSort; /** dodatkowe kolumny tej listy, domyślnie ukryte */ columns?: TableColumn[] }) {
+export function TileGrid({ label, children, sort, columns, without }: { /** kolumny podstawowe, które dla tej listy nic nie znaczą (np. „Utworzył”) */ without?: string[]; label: string; children: ReactNode; sort?: TableSort; /** dodatkowe kolumny tej listy, domyślnie ukryte */ columns?: TableColumn[] }) {
   const [view] = useListView();
   const [savedColumns] = useListColumns();
   const t = useT();
-  const shown = shownColumns(savedColumns, columns);
+  const shown = shownColumns(savedColumns, columns).filter((id) => !without?.includes(id));
   const titles: Record<string, string> = { description: t("list.col.description"), info: t("list.col.info"), created: t("audit.created"), updated: t("audit.updated") };
   for (const c of columns ?? []) titles[c.id] = c.label;
   if (view === "table") {

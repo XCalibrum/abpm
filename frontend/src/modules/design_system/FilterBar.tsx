@@ -12,7 +12,7 @@ import type { TableColumn } from "./Tile";
  * Pasek filtrów w jednej linii: szukanie + przycisk „Filtry”. Aktywne filtry (`active`) są podsumowane na przycisku
  * (np. „Filtry: Moje, Singleton”); szczegółowe kontrolki (`children`) rozwijają się dopiero po kliknięciu.
  */
-export function FilterBar({ search, onSearch, searchLabel, label, active, children, viewToggle, extra, columns }: { /** przełącznik kafelki / tabela (lista z kafelkami) */ viewToggle?: boolean; /** dodatkowe przyciski w tym samym wierszu (menu widoków) */ extra?: ReactNode; /** dodatkowe kolumny tabeli tej listy (wybór w „Kolumny”) */ columns?: TableColumn[]; search: string; onSearch: (v: string) => void; searchLabel: string; label: string; active: string[]; children?: ReactNode }) {
+export function FilterBar({ search, onSearch, searchLabel, label, active, children, viewToggle, extra, columns, without }: { without?: string[]; /** przełącznik kafelki / tabela (lista z kafelkami) */ viewToggle?: boolean; /** dodatkowe przyciski w tym samym wierszu (menu widoków) */ extra?: ReactNode; /** dodatkowe kolumny tabeli tej listy (wybór w „Kolumny”) */ columns?: TableColumn[]; search: string; onSearch: (v: string) => void; searchLabel: string; label: string; active: string[]; children?: ReactNode }) {
   const t = useT();
   const [view, setView] = useListView();
   const [open, setOpen] = useState(false);
@@ -40,7 +40,7 @@ export function FilterBar({ search, onSearch, searchLabel, label, active, childr
         </button>
         )}
         {extra}
-        {viewToggle && view === "table" && <ColumnsMenu columns={columns} />}
+        {viewToggle && view === "table" && <ColumnsMenu columns={columns} without={without} />}
         {viewToggle && (
           <Segmented<"tiles" | "table"> iconOnly label={t("list.view")} value={view} onChange={setView} options={[{ value: "tiles", label: t("list.view.tiles"), icon: LayoutGrid }, { value: "table", label: t("list.view.table"), icon: Table2 }]} />
         )}

@@ -22,15 +22,15 @@ export function moveColumn(order: string[], id: string, target: string): string[
  * „Kolumny” w widoku tabeli: włączanie i kolejność (przeciągnięcie wiersza albo Alt + strzałka). Nazwa i akcje są
  * zawsze. Widoczne kolumny stoją na górze w swojej kolejności, ukryte pod nimi.
  */
-export function ColumnsMenu({ columns }: { columns?: TableColumn[] }) {
+export function ColumnsMenu({ columns, without }: { columns?: TableColumn[]; without?: string[] }) {
   const t = useT();
   const [saved, save] = useListColumns();
   const [dragged, setDragged] = useState("");
   const boxes = useRef(new Map<string, HTMLInputElement>());
-  const shown = shownColumns(saved, columns);
+  const shown = shownColumns(saved, columns).filter((id) => !without?.includes(id));
   const labels: Record<string, string> = { description: t("list.col.description"), info: t("list.col.info"), created: t("audit.created"), updated: t("audit.updated") };
   for (const c of columns ?? []) labels[c.id] = c.label;
-  const all = [...BASE_COLUMNS, ...(columns ?? []).map((c) => c.id)];
+  const all = [...BASE_COLUMNS, ...(columns ?? []).map((c) => c.id)].filter((id) => !without?.includes(id));
   const rows = [...shown, ...all.filter((id) => !shown.includes(id))];
   const toggle = (id: string, on: boolean) => save(on ? [...shown, id] : shown.filter((x) => x !== id));
   const onKey = (e: KeyboardEvent, id: string) => {

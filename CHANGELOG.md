@@ -4,6 +4,12 @@ Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą z
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
+
+## 0.5.8 (2026-12-28)
+
+- Piloty z dodatku Pilot w XBPM Desktop i w przeglądarce (także przez most), z nowym zakresem uprawnień aplikacji. Aplikacja poprosi o ponowne logowanie.
+- Dodatki mogą być serwerami MCP dla agentów, więc agent może naciskać przyciski udostępnionego mu pilota.
+- Nowa oś czasu przebiegu: kolory i ikony kroków ze schematu, odtwarzanie, osobny tor puli systemowej.
 - API danych: inne systemy pobierają rekordy obiektów (listy z filtrami, OpenAPI z typami pól, OAuth 2.0 client credentials, także przez most). API włącza się osobno na każdym obiekcie, a klientów zakłada w Ustawieniach. Uwaga: aplikacje czytające rekordy przez `data.read` też potrzebują włączonego API obiektu.
 - Bariera na dane spoza firmy (domyślnie wyłączona, Ustawienia, zakładka procesów): tryb ostrzeżenia albo blokady z pytaniem do człowieka, gdy wartość z maila, formularza publicznego albo z sieci ma sterować adresatem, numerem konta, adresem URL, poleceniem czy zmienianym zasobem.
 - Adresy stron są zdaniami po polsku i po angielsku (`/edytuje/proces/urlopy-3f2a91c4`, `/editing/process/urlopy-3f2a91c4`). Stare adresy dalej działają.

@@ -58,8 +58,11 @@ export function RelationFormPage() {
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const issue = (path: string) => issues.find((i) => i.path === path)?.message;
   const missing = !!loaded?.document_missing;
+  /** pola pokazują się po wczytaniu wpisu, inaczej wczytanie nadpisałoby to, co ktoś już wpisał */
+  const waiting = editing && !loaded;
 
   const submit = async () => {
+    if (waiting) return;
     if (scope === "document" && !draft.document_id && !missing) {
       setErrors([t("rel.pick_document")]);
       return;
@@ -91,40 +94,44 @@ export function RelationFormPage() {
       busy={busy}
       errors={errors}
     >
-      <ProgressIndicator active={editing && !loaded && errors.length === 0} />
-      <ChoiceField
-        label={t("rel.kind")}
-        value={draft.kind}
-        onChange={(kind) => set({ kind: kind as RelationKind })}
-        choices={RELATION_KINDS.map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
-      />
-      <InputField label={t(draft.kind === "answer" ? "rel.question" : "rel.value")} value={draft.value} onChange={(value) => set({ value })} required error={issue("value")} />
-      <InputField label={t("rel.name")} value={draft.title} onChange={(title) => set({ title })} error={issue("title")} />
-      <TextArea label={t(draft.kind === "answer" ? "rel.answer" : "rel.note")} value={draft.note} onChange={(note) => set({ note })} mono={draft.kind === "script"} rows={6} error={issue("note")} />
-      <Segmented<"source" | "document">
-        label={t("rel.scope")}
-        value={scope}
-        onChange={setScope}
-        options={[
-          { value: "source", label: t("rel.scope.source") },
-          { value: "document", label: t("rel.scope.document") },
-        ]}
-      />
-      {scope === "document" && (
+      <ProgressIndicator active={waiting && errors.length === 0} />
+      {!waiting && (
         <>
-          {missing && <p className="text-sm text-muted">{t("rel.document_missing")}</p>}
-          <PickerChoiceField
-            label={t("rel.document")}
-            source={documents}
-            value={draft.document_id}
-            onChange={(document_id) => set({ document_id })}
-            currentLabel={documentName || undefined}
-            empty={<p className="text-sm text-muted">{t("src.documents.empty")}</p>}
-            modalOnly
+          <ChoiceField
+            label={t("rel.kind")}
+            value={draft.kind}
+            onChange={(kind) => set({ kind: kind as RelationKind })}
+            choices={RELATION_KINDS.map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
           />
+          <InputField label={t(draft.kind === "answer" ? "rel.question" : "rel.value")} value={draft.value} onChange={(value) => set({ value })} required error={issue("value")} />
+          <InputField label={t("rel.name")} value={draft.title} onChange={(title) => set({ title })} error={issue("title")} />
+          <TextArea label={t(draft.kind === "answer" ? "rel.answer" : "rel.note")} value={draft.note} onChange={(note) => set({ note })} mono={draft.kind === "script"} rows={6} error={issue("note")} />
+          <Segmented<"source" | "document">
+            label={t("rel.scope")}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "source", label: t("rel.scope.source") },
+              { value: "document", label: t("rel.scope.document") },
+            ]}
+          />
+          {scope === "document" && (
+            <>
+              {missing && <p className="text-sm text-muted">{t("rel.document_missing")}</p>}
+              <PickerChoiceField
+                label={t("rel.document")}
+                source={documents}
+                value={draft.document_id}
+                onChange={(document_id) => set({ document_id })}
+                currentLabel={documentName || undefined}
+                empty={<p className="text-sm text-muted">{t("src.documents.empty")}</p>}
+                modalOnly
+              />
+            </>
+          )}
+          {loaded?.can_release && <Switch label={t("rel.release")} checked={release} onChange={setRelease} />}
         </>
       )}
-      {loaded?.can_release && <Switch label={t("rel.release")} checked={release} onChange={setRelease} />}
     </FormPage>
   );
 }

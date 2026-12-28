@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.71.3 (2026-12-28)
+- `builder_create_trigger` opisuje kontrakt odbiornika SOAP (`config.contract`: operacje albo WSDL).
+
 ## 0.71.2 (2026-12-28)
 - `builder_save_knowledge_relation` przypina też elementy XBPM (przebieg, rozmowa, plik z Biblioteki, rekord), tylko dostępne dla osoby.
 

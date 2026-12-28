@@ -10,6 +10,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
+import { SoapContract, soapConfig, soapState, type SoapContractValue } from "./SoapContract";
 import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
@@ -63,7 +64,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; addon?: string; label?: string; path?: string } & WebhookConfig & Partial<FormTriggerState>;
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; addon?: string; label?: string; path?: string; contract?: SoapContractValue } & WebhookConfig & Partial<FormTriggerState>;
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -257,6 +258,7 @@ export function TriggerFormPage() {
   });
   const [authMode, setAuthMode] = useState<AuthMode>("token");
   const [webhook, setWebhook] = useState(() => webhookState());
+  const [soap, setSoap] = useState(() => soapState());
   const [formTrigger, setFormTrigger] = useState(() => formState());
   /** Zapisany wybór zostaje także przy wyłączonym moście, wtedy tylko go nie widać. */
   const [external, setExternal] = useState(false);
@@ -313,6 +315,7 @@ export function TriggerFormPage() {
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
         setWebhook(webhookState(s.config));
+        setSoap(soapState(s.config.contract));
         if (s.kind === "form") setFormTrigger(formState(s.config));
         setExternal(s.config.external ?? false);
         const a = s.config.auth;
@@ -361,7 +364,7 @@ export function TriggerFormPage() {
         await submitAddon(draft);
         return;
       }
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(external ? { external: true } : {}) };
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         navigate(back, { replace: true });
@@ -369,7 +372,7 @@ export function TriggerFormPage() {
         const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
-        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, publicBase: created.public_base, external: outside, channels: formTrigger.channels } });
+        navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, wsdl: kind === "soap" && "contract" in config, publicBase: created.public_base, external: outside, channels: formTrigger.channels } });
       }
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
@@ -421,7 +424,7 @@ export function TriggerFormPage() {
           isForm(kind) || (editing && audit) ? (
             <div className="space-y-4">
               {isForm(kind) && <FormTriggerBuilder serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
-              {editing && audit && !scheduled(kind) && !isForm(kind) && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind) || kind === "addon"} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
+              {editing && audit && !scheduled(kind) && !isForm(kind) && kind !== "soap" && <TriggerSample key={audit.id} serviceId={audit.id} webhook={hasAddress(kind) || kind === "addon"} initial={audit.config.sample ?? null} onSaved={() => undefined} />}
               {editing && audit && !isForm(kind) && <RelatedList
                 label={t("trigger.used_by")}
                 detailLabel={t("trigger.process_state")}
@@ -565,7 +568,8 @@ export function TriggerFormPage() {
           )}
           {isForm(kind) && switches}
         </>)}
-        {(hasAddress(kind) || isForm(kind)) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
+        {kind === "soap" && <SoapContract value={soap} onChange={setSoap} />}
+        {(hasAddress(kind) || isForm(kind)) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
         {!isForm(kind) && switches}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
@@ -692,11 +696,11 @@ function AddressField({ label, url, action }: { label: string; url: string; acti
 }
 
 /** Adres w sieci wewnętrznej, a dla usługi dostępnej z zewnątrz także adres mostu. */
-function Addresses({ path, soap, form = false, channels = "form", external, publicBase, action }: { path: string; soap: boolean; form?: boolean; channels?: FormChannels; external: boolean; publicBase: string | null; action?: ReactNode }) {
+function Addresses({ path, soap, wsdl = false, form = false, channels = "form", external, publicBase, action }: { path: string; soap: boolean; wsdl?: boolean; form?: boolean; channels?: FormChannels; external: boolean; publicBase: string | null; action?: ReactNode }) {
   const t = useT();
   const apiPath = path.replace("/public/form/", "/api/form-api/");
   const list = !form
-    ? [{ label: t(soap ? "trigger.soap_url" : "trigger.hook_url"), path }]
+    ? [{ label: t(soap ? "trigger.soap_url" : "trigger.hook_url"), path }, ...(wsdl ? [{ label: t("trigger.soap.wsdl_url"), path: `${path}?wsdl` }] : [])]
     : [
         ...(channels !== "api" ? [{ label: t("trigger.form.url"), path }] : []),
         ...(channels !== "form"
@@ -711,7 +715,7 @@ function Addresses({ path, soap, form = false, channels = "form", external, publ
       {list.map((a, i) => (
         <AddressField key={a.path} label={a.label} url={`${window.location.origin}${a.path}`} action={i === 0 ? action : undefined} />
       ))}
-      {external && publicBase && list.map((a) => <AddressField key={a.path} label={form ? `${a.label} (${t("trigger.external.tile")})` : t("trigger.external.url")} url={`${publicBase}${a.path}`} />)}
+      {external && publicBase && list.map((a) => <AddressField key={a.path} label={form || wsdl ? `${a.label} (${t("trigger.external.tile")})` : t("trigger.external.url")} url={`${publicBase}${a.path}`} />)}
       {external && !publicBase && <p className="text-xs text-warning">{t("trigger.external.no_url")}</p>}
     </>
   );
@@ -720,7 +724,7 @@ function Addresses({ path, soap, form = false, channels = "form", external, publ
 const usageKey = (channels: FormChannels) => (channels === "form" ? "trigger.form.usage" : channels === "api" ? "trigger.form.api_usage" : "trigger.form.both_usage");
 
 /** Wygenerowanie nowego tokena webhooka (stary przestaje działać); adres pokazuje osobny ekran. */
-function WebhookToken({ serviceId, oauth, soap, form = false, channels, external }: { serviceId: string; oauth: boolean; soap: boolean; form?: boolean; channels: FormChannels; external: boolean }) {
+function WebhookToken({ serviceId, oauth, soap, wsdl, form = false, channels, external }: { serviceId: string; oauth: boolean; soap: boolean; wsdl: boolean; form?: boolean; channels: FormChannels; external: boolean }) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [path, setPath] = useState<string | null | undefined>(undefined);
@@ -758,7 +762,7 @@ function WebhookToken({ serviceId, oauth, soap, form = false, channels, external
       {error && <p className="text-xs text-danger">{error}</p>}
       {path ? (
         <div className="flex flex-col gap-2">
-          <Addresses path={path} soap={soap} form={form} channels={channels} external={external} publicBase={publicBase} action={renew} />
+          <Addresses path={path} soap={soap} wsdl={wsdl} form={form} channels={channels} external={external} publicBase={publicBase} action={renew} />
           <p className="text-xs text-muted">{t(form ? usageKey(channels) : soap ? "trigger.soap_usage" : oauth ? "trigger.hook_usage_oauth" : "trigger.hook_usage")}</p>
         </div>
       ) : (
@@ -778,7 +782,7 @@ function WebhookToken({ serviceId, oauth, soap, form = false, channels, external
 export function TriggerHookPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
-  const { state } = useLocation() as { state: { hookPath?: string; publicBase?: string | null; external?: boolean; channels?: FormChannels } | null };
+  const { state } = useLocation() as { state: { hookPath?: string; wsdl?: boolean; publicBase?: string | null; external?: boolean; channels?: FormChannels } | null };
   const [stored, setStored] = useState<{ hook_path: string | null; public_base?: string | null; external?: boolean; channels?: FormChannels } | null>(null);
   useEffect(() => {
     if (state?.hookPath) return;
@@ -799,7 +803,7 @@ export function TriggerHookPage() {
       {path ? (
         <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
           <p className="text-sm">{t("trigger.hook_once")}</p>
-          <Addresses path={path} soap={soap} form={form} channels={channels} external={external} publicBase={publicBase} />
+          <Addresses path={path} soap={soap} wsdl={state?.wsdl} form={form} channels={channels} external={external} publicBase={publicBase} />
           <p className="text-xs text-muted">{t(form ? usageKey(channels) : soap ? "trigger.soap_usage" : "trigger.hook_usage")}</p>
         </div>
       ) : (
@@ -809,11 +813,24 @@ export function TriggerHookPage() {
   );
 }
 
-/** Testowe zdarzenie (`/config/triggers/:id/test`): body JSON wysyłane tą samą drogą co prawdziwy webhook. */
+const EMPTY_ENVELOPE = `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <Zdarzenie>
+      <klucz>wartość</klucz>
+    </Zdarzenie>
+  </soap:Body>
+</soap:Envelope>`;
+
+/** Testowe zdarzenie (`/config/triggers/:id/test`): treść JSON albo koperta SOAP, tą samą drogą co prawdziwe żądanie. */
 export function TriggerTestPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
   const [body, setBody] = useState("");
+  /** Odbiornik SOAP testuje się kopertą; `examples` to przykład każdej operacji kontraktu. */
+  const [soap, setSoap] = useState(false);
+  const [examples, setExamples] = useState<{ name: string; envelope: string }[]>([]);
+  const [operation, setOperation] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -839,6 +856,18 @@ export function TriggerTestPage() {
   useEffect(() => {
     api<TriggerService>(`/trigger-services/${serviceId}`).then(
       (s) => {
+        if (s.kind === "soap") {
+          setSoap(true);
+          api<{ operations: { name: string; envelope: string }[] }>(`/trigger-services/${serviceId}/soap-example`).then(
+            (r) => {
+              setExamples(r.operations);
+              setOperation(r.operations[0]?.name ?? "");
+              setBody((now) => now || (r.operations[0]?.envelope ?? EMPTY_ENVELOPE));
+            },
+            (e: unknown) => setError(humanMessage(e)),
+          );
+          return;
+        }
         const sample = s.config?.sample;
         if (sample?.kind === "json") setBody((now) => now || JSON.stringify(sample.json, null, 2));
       },
@@ -848,21 +877,24 @@ export function TriggerTestPage() {
 
   const send = async () => {
     setError(null);
-    let payload: unknown;
-    try {
-      payload = JSON.parse(body);
-    } catch {
-      setError(t("trigger.test.bad_json"));
-      return;
-    }
-    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
-      setError(t("trigger.test.bad_json"));
-      return;
+    let payload: unknown = null;
+    if (!soap) {
+      try {
+        payload = JSON.parse(body);
+      } catch {
+        setError(t("trigger.test.bad_json"));
+        return;
+      }
+      if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+        setError(t("trigger.test.bad_json"));
+        return;
+      }
     }
     setBusy(true);
     setEvent(null);
     try {
-      setSent(await api<{ event_id: string; duplicate: boolean }>(`/trigger-services/${serviceId}/test-event`, { method: "POST", body: { payload, idempotency_key: key.trim() || null } }));
+      const idempotency_key = key.trim() || null;
+      setSent(await api<{ event_id: string; duplicate: boolean }>(`/trigger-services/${serviceId}/${soap ? "test-soap" : "test-event"}`, { method: "POST", body: soap ? { envelope: body, idempotency_key } : { payload, idempotency_key } }));
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -882,7 +914,18 @@ export function TriggerTestPage() {
       }
     >
       {error && <Alert>{error}</Alert>}
-      <TextArea label={t("trigger.test.body")} value={body} onChange={setBody} rows={18} mono placeholder={"{\n  \"klucz\": \"wartość\"\n}"} />
+      {examples.length > 1 && (
+        <Segmented<string>
+          label={t("trigger.soap.operation")}
+          value={operation}
+          onChange={(name) => {
+            setOperation(name);
+            setBody(examples.find((e) => e.name === name)?.envelope ?? "");
+          }}
+          options={examples.map((e) => ({ value: e.name, label: e.name }))}
+        />
+      )}
+      <TextArea label={t(soap ? "trigger.soap.envelope" : "trigger.test.body")} value={body} onChange={setBody} rows={18} mono placeholder={soap ? EMPTY_ENVELOPE : "{\n  \"klucz\": \"wartość\"\n}"} />
       <InputField label={t("trigger.test.key")} value={key} onChange={setKey} />
       {sent && (
         <div role="status" className="space-y-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm">

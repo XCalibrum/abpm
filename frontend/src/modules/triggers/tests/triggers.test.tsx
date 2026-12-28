@@ -588,3 +588,39 @@ describe("Formularz", () => {
     }
   });
 });
+
+describe("Kontrakt odbiornika SOAP", () => {
+  it("wyklikana operacja idzie w konfiguracji, a po zapisie jest adres WSDL", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "POST /trigger-services": () => ({ status: 201, json: { ...HOOK, kind: "soap", token: "S", hook_path: "/api/soap/S" } }),
+      "GET /trigger-services": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new" });
+    await user.type(await screen.findByLabelText(/Nazwa/), "Zamówienia");
+    await user.click(screen.getByRole("radio", { name: /SOAP/ }));
+    await user.type(screen.getByLabelText(/Zdarzenie/), "zamowienie");
+    await user.click(screen.getByRole("radio", { name: "Operacje" }));
+    await user.type(screen.getByLabelText("Nazwa operacji"), "Zloz");
+    await user.type(screen.getByLabelText("Nazwa pola"), "numer");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByLabelText("Adres WSDL")).toHaveValue(`${window.location.origin}/api/soap/S?wsdl`);
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { contract: { source: "manual", operations: [{ name: "Zloz", fields: [{ name: "numer", type: "string", required: true }] }] } } });
+  });
+
+  it("test odbiornika wysyła kopertę, nie JSON", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/s1": () => ({ json: { ...HOOK, id: "s1", kind: "soap", config: {} } }),
+      "GET /trigger-services/s1/soap-example": () => ({ json: { operations: [{ name: "Zloz", envelope: "<Envelope/>" }] } }),
+      "POST /trigger-services/s1/test-soap": () => ({ status: 202, json: { event_id: "e1", duplicate: false } }),
+      "GET /trigger-services/s1/events": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/s1/test" });
+    await waitFor(() => expect(screen.getByLabelText("Koperta SOAP")).toHaveValue("<Envelope/>"));
+    await user.click(screen.getByRole("button", { name: "Wyślij" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/trigger-services/s1/test-soap")?.body).toMatchObject({ envelope: "<Envelope/>" }));
+  });
+});

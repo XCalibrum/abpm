@@ -30,6 +30,7 @@ from modules.identity import (
 )
 from modules.identity.deps import current_user, require, resource_guard
 from modules.triggers import (
+    contract,
     conversation,
     formapi,
     formtrigger,
@@ -796,18 +797,117 @@ async def receive_soap(
         await _rejected(request, svc.id, "Brak autoryzacji (Bearer).")
         return _soap_reply(soap.fault_envelope("", "Brak autoryzacji."), "", 401)
     try:
-        operation, payload, ns = soap.parse_envelope(body)
+        operation, payload, ns, reply = _read_envelope(body, svc.config.get("contract"))
     except soap.SoapError as exc:
         text = body.decode("utf-8", "replace")[: service.MAX_PAYLOAD_TEXT]
         await _rejected(request, svc.id, f"Niepoprawna koperta SOAP: {exc}", {"value": text})
-        return _soap_reply(soap.fault_envelope("", str(exc)), "", 422)
+        return _soap_reply(soap.fault_envelope(exc.ns, str(exc)), exc.ns, 422)
     key = request.headers.get("idempotency-key") or request.headers.get("x-event-id")
     svc_id = svc.id
     await s.close()
     event_id, fresh = await get_container(request).triggers.receive(
         svc_id, payload, (key or None) and key[:200], "SOAP"
     )
-    return _soap_reply(soap.ack_envelope(ns, operation, event_id, not fresh), ns, 200)
+    ack = soap.ack_envelope(ns, operation, event_id, not fresh, **reply)
+    return _soap_reply(ack, ns, 200)
+
+
+def _read_envelope(
+    body: bytes, agreed: dict[str, Any] | None
+) -> tuple[str, dict[str, Any], str, dict[str, str]]:
+    """Koperta → ``(operacja, ładunek, przestrzeń koperty, kształt odpowiedzi)``. Z kontraktem operacja musi być
+    z listy, a pola przechodzą kontrolę i dostają typy."""
+    operation, payload, ns = soap.parse_envelope(body, typed=agreed is None)
+    if agreed is None:
+        return operation, payload, ns, {}
+    found = contract.operation(agreed, operation)
+    if found is None:
+        known = ", ".join(o["name"] for o in agreed["operations"])
+        raise soap.SoapError(f"Nieznana operacja „{operation}”. Dostępne: {known}.", ns)
+    if set(payload) == {"value"} and not any(f["name"] == "value" for f in found["fields"]):
+        payload = payload["value"] or {}
+    try:
+        payload = contract.apply(found["fields"], payload)
+    except ValueError as exc:
+        raise soap.SoapError(str(exc), ns) from exc
+    if len(agreed["operations"]) > 1:  # proces ma wiedzieć, którą operację wywołano
+        payload = {"soap_operation": operation, **payload}
+    reply = {"response": found["response"], "namespace": found["namespace"]}
+    return operation, payload, ns, reply
+
+
+@public.get("/soap/{token}")
+async def soap_wsdl(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> Response:
+    """WSDL odbiornika (``?wsdl``). Jest tylko dla usługi z kontraktem."""
+    svc = await service.find_by_token(s, token, "soap")
+    agreed = None if svc is None else svc.config.get("contract")
+    if svc is None or agreed is None or _closed_for_bridge(request, svc):
+        raise NotFound("odbiornik", "-")
+    base = await _public_base(request, s) if getattr(request.state, "via_bridge", False) else None
+    address = f"{(base or str(request.base_url)).rstrip('/')}/api/soap/{token}"
+    return Response(contract.wsdl(agreed, svc.name, address), media_type="text/xml; charset=utf-8")
+
+
+class ContractIn(BaseModel):
+    wsdl: str = Field(max_length=contract.MAX_WSDL)
+
+
+@router.post("/soap-contract")
+async def read_contract(body: ContractIn, _: Principal = Depends(manage)) -> dict[str, Any]:
+    """Operacje i pola z wklejonego WSDL, zanim usługa zostanie zapisana."""
+    agreed = contract.from_wsdl(body.wsdl)
+    return {"operations": agreed["operations"], "namespace": agreed["namespace"]}
+
+
+async def _soap_service(s: AsyncSession, service_id: str) -> TriggerService:
+    svc = await service.get(s, service_id)
+    if svc.kind != "soap":
+        raise DomainError("triggers.kind", "To nie jest odbiornik SOAP.", status_code=422)
+    return svc
+
+
+@router.get("/{service_id}/soap-example")
+async def soap_example(
+    service_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Przykładowa koperta każdej operacji kontraktu."""
+    agreed = (await _soap_service(s, service_id)).config.get("contract")
+    return {
+        "operations": [
+            {"name": o["name"], "envelope": contract.example_envelope(o)}
+            for o in (agreed or {}).get("operations", [])
+        ]
+    }
+
+
+class TestSoapIn(BaseModel):
+    envelope: str = Field(min_length=1, max_length=service.MAX_PAYLOAD)
+    idempotency_key: str | None = Field(default=None, max_length=200)
+
+
+@router.post("/{service_id}/test-soap", status_code=202)
+async def send_test_envelope(
+    service_id: str,
+    body: TestSoapIn,
+    request: Request,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Testowa koperta: ta sama kontrola i droga co prawdziwe żądanie SOAP."""
+    svc = await _soap_service(s, service_id)
+    try:
+        payload = _read_envelope(body.envelope.encode(), svc.config.get("contract"))[1]
+    except soap.SoapError as exc:
+        raise DomainError("triggers.soap_envelope", str(exc), status_code=422) from exc
+    if not _limiter.allow(svc.id):
+        raise DomainError("triggers.rate_limited", "Zbyt wiele zdarzeń. Zwolnij.", status_code=429)
+    await s.close()
+    event_id, fresh = await get_container(request).triggers.receive(
+        service_id, payload, body.idempotency_key or None, "TEST"
+    )
+    return {"event_id": event_id, "duplicate": not fresh}
 
 
 #: wypełnienia formularzy na jedną usługę i adres nadawcy (ochrona przed zalaniem przez jedną osobę)

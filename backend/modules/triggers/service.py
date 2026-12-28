@@ -40,7 +40,7 @@ from modules.identity import Principal, access, folders, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import PLAINTEXT_REFUSED, TokenCache, kafka_security_options, local_servers
 from modules.services import check_broker_targets as check_targets
-from modules.triggers import conversation, cron, formtrigger, inbound
+from modules.triggers import contract, conversation, cron, formtrigger, inbound
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
 
@@ -225,6 +225,8 @@ def _clean_config(kind: str, config: dict[str, Any]) -> dict[str, Any]:
     if kind == "form":
         return formtrigger.clean(config)
     extra = inbound.clean(config) if kind == "webhook" else {}
+    if kind == "soap" and (agreed := contract.clean(config.get("contract"))):
+        extra["contract"] = agreed
     if config.get("external") is True:
         extra["external"] = True
     return {"auth": clean_auth(config.get("auth")), **extra}
@@ -306,6 +308,12 @@ def _schedule_config(config: dict[str, Any]) -> dict[str, Any]:
             status_code=422,
         ) from None
     return {"cron": expr}
+
+
+def _sample_from_contract(config: dict[str, Any]) -> None:
+    """Odbiornik SOAP z kontraktem: przykładem (drzewo pól w procesie) są pola z kontraktu."""
+    if agreed := config.get("contract"):
+        config["sample"] = {"kind": "json", "json": contract.sample(agreed)}
 
 
 def _event_name(event_name: str) -> str:
@@ -394,6 +402,7 @@ async def create(
     cfg = _clean_config(kind, config)
     await _check_credential(s, kind, cfg)
     await _check_form_process(s, kind, cfg)
+    _sample_from_contract(cfg)
     token = None
     service_id = new_id()
     if kind in TOKEN_KINDS:
@@ -443,6 +452,7 @@ async def update_service(
             new_cfg["token_sealed"] = svc.config["token_sealed"]
     if svc.config.get("sample"):  # przykładowe żądanie zmienia się osobno (``set_sample``)
         new_cfg["sample"] = svc.config["sample"]
+    _sample_from_contract(new_cfg)
     svc.name, svc.event_name, svc.config = name, event_name, new_cfg
     await set_enabled(s, svc.id, enabled)
     return svc

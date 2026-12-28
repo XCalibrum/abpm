@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.8.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
+**wersja kontraktu:** 0.9.0 · **Źródło:** nowy (webhook wzorowany na xbpm „web-to-process”).
 
 ## (a) Cel
 Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kafka, RabbitMQ) albo z harmonogramu (cron).
@@ -33,6 +33,12 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
 6. Kafka i RabbitMQ: adres serwera, TLS i CA w usłudze. Uwierzytelnienie z poświadczenia ogólnego A06 (`config.credential_id`, opcjonalne): `basic` (Kafka SASL PLAIN/SCRAM wg `sasl_mechanism`), `bearer` albo `oauth2_client_credentials` (Kafka SASL OAUTHBEARER, RabbitMQ token jako hasło). Rozwiązywane w pamięci przy starcie konsumenta. Po połączeniu temat musi istnieć, kolejka jest deklarowana pasywnie.
 7. SOAP (`soap.py`): koperta 1.1/1.2 na `/api/soap/{token}` (token i autoryzacja jak webhook), zawartość operacji z `Body`
    to ładunek JSON (ten sam kształt co JSON webhooka), odpowiedź w kopercie z `eventId` albo SOAP Fault.
+   **Kontrakt** (`config.contract`, `contract.py`, nieobowiązkowy): `{source: manual|wsdl, namespace, operations: [{name,
+   namespace, response, fields}], wsdl?}`. Z operacji powstaje WSDL document/literal (SOAP 1.1 i 1.2), a własny WSDL
+   wychodzi pod `?wsdl` bez zmian poza adresem. Z kontraktem nieznana operacja, brak pola i zły typ dają Fault, typy pól
+   nadaje kontrakt (tekst „007” zostaje tekstem), przy kilku operacjach ładunek ma `soap_operation`. Granice: WSDL do
+   500 KB, bez dociągania plików z `import`, atrybuty XML nie są sprawdzane, odpowiedź to zawsze potwierdzenie
+   (`eventId`, `duplicate`) pod nazwą elementu odpowiedzi z WSDL, nie wynik procesu.
 8. Stan słuchacza (`listener_state`, `listener_since`) zapisuje konsument w bazie, bo API może obsłużyć inny węzeł niż ten,
    który trzyma konsumenta. Start/stop = `enabled` (`POST /{id}/start|stop`), konsument reaguje w najbliższym cyklu pętli.
 9. Pętla (`loop`) i konsumenci Kafki działają tylko na węźle „primary” (`app/api/internal.py`).

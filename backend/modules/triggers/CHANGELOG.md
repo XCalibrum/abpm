@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.30.0
+- Kontrakt odbiornika SOAP (`config.contract`, `contract.py`): operacje wyklikane (WSDL tworzy XBPM) albo własny WSDL. `GET /api/soap/{token}?wsdl`, kontrola operacji i pól (SOAP Fault), typy pól w ładunku, przykład usługi z pól kontraktu, test kopertą (`GET …/soap-example`, `POST …/test-soap`, `POST /trigger-services/soap-contract`). Most przepuszcza GET na adresie SOAP.
+
 ## 0.29.0
 - Zdarzenia z dodatku: `_dedupe` w ładunku jako klucz idempotencji i `_waiting` jako powód, dla którego słuchacz czeka (nowy stan słuchacza `waiting`).
 

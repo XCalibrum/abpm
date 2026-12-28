@@ -34,7 +34,7 @@ log = logging.getLogger("abpm.bridge")
 #: publiczny adres (ten sam kształt co w XBPM, więc zmienia się tylko host) i dozwolone metody
 ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/hooks/{token}", ("GET", "POST")),
-    ("/api/soap/{token}", ("POST",)),
+    ("/api/soap/{token}", ("GET", "POST")),
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
     ("/api/public-forms/{token}", ("GET", "POST")),

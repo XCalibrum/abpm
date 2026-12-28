@@ -299,6 +299,12 @@
       "date": "2026-12-27",
       "pl": "Przebieg: oś czasu z wysokimi torami w kolorach kroków, odtwarzaniem i osobnym torem systemu",
       "en": "Run view: timeline with taller lanes in step colors, playback and a separate system lane"
+    },
+    {
+      "commits": 580,
+      "date": "2026-12-28",
+      "pl": "Kompilator: programy liczące powtarzalne kroki agentów, włączane przez człowieka. Ustawienia mają zakładkę Optymalizacja. Serwer gotowy na rozszerzenie dla VS Code.",
+      "en": "Compiler: programs that compute repetitive agent steps, turned on by a person. Settings have an Optimization tab. The server is ready for the VS Code extension."
     }
   ]
 }

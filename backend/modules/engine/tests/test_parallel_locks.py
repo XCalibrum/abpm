@@ -172,8 +172,14 @@ async def test_without_transaction_nothing_is_locked_or_undone(client, container
     agent_reply(lambda p: "FAIL zepsute")
     agent = await _agent(client, "Analityk")
     oid = await _object(client)
-    spec = _two(agent, [_save("zapis", oid, "2", "nowy")], [_task("lewa")])
-    await _go(client, container, spec)
+    # nieudana gałąź rusza dopiero po zapisie: inaczej zależnie od kolejności zatrzymałaby go, zanim powstał
+    spec = _two(agent, [_save("zapis", oid, "2", "nowy")], [_ack("czekaj"), _task("lewa")])
+    run_id = await _go(client, container, spec)
+    assert (await _records(client, oid)) == {"2": "nowy"}
+    task = await _open_task(client)
+    await _complete(client, container, task, task["run_id"])
+    await _settle(container)
+    assert (await _run(client, run_id))["status"] == "failed"
     assert (await _records(client, oid)) == {"2": "nowy"}
     assert await _locks(container) == (0, 0)
 

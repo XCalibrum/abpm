@@ -362,10 +362,9 @@ async def test_subprocess_inherits_and_returns_the_label(client, container, agen
         await s.commit()
         run_id = run.id
     container.engine.spawn(run_id)
-    await container.engine.wait(run_id)
+    # podproces budzi przebieg nadrzędny już po zakończeniu swojej pracy, więc czekamy, aż nic nie pracuje
+    await _settle(container)
     child = await _child_run(client, "Pomocniczy")
-    await container.engine.wait(child["id"])
-    await container.engine.wait(run_id)
     assert (await _run(client, run_id))["status"] == "succeeded"
     assert await _label(container, child["id"], "_params") == "foreign"
     assert await _label(container, run_id, "sub") == "foreign"

@@ -205,6 +205,7 @@ async def test_run_shows_knowledge_behind_the_result(client, container):
         assert r.status_code == 201, r.text
     found = (await client.get(url, headers=bearer(tokens))).json()["relations"]
     assert [(x["kind"], x["title"]) for x in found] == [("process_run", "Raport")]
+    assert found[0]["source"] == "Zasady"
     assert found[0]["url"].endswith(f"/runs/{run['id']}")
     missing = "/api/ext/v1/runs/nie-ma/knowledge"
     assert (await client.get(missing, headers=bearer(tokens))).status_code == 404

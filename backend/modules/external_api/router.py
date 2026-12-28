@@ -401,6 +401,7 @@ async def run_knowledge(
             {
                 "kind": r["kind"],
                 "title": r["title"] or (r["element"] or {}).get("title") or r["value"],
+                "source": r["document_title"] or r["knowledge_title"],
                 "note": r["note"],
                 "url": f"{web}{r['element']['url']}"
                 if r["element"]

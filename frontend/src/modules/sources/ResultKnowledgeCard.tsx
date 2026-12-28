@@ -31,6 +31,9 @@ export function ResultKnowledgeCard({ runId }: { runId: string }) {
   }, [runId]);
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <ProgressIndicator active />;
+  // sam przebieg przypięty do wiedzy: ważne jest dokąd, a nie odnośnik do strony, na której już jesteśmy
+  const itself = data.relations.filter((r) => r.kind === "process_run" && r.value === runId);
+  const relations = data.relations.filter((r) => !itself.includes(r));
   const total = data.documents.length + data.relations.length;
   if (total === 0) return null;
   return (
@@ -50,11 +53,27 @@ export function ResultKnowledgeCard({ runId }: { runId: string }) {
           </ul>
         </section>
       )}
-      {data.relations.length > 0 && (
+      {itself.length > 0 && (
+        <section className="space-y-1">
+          <h3 className="text-xs text-muted">{t("rel.work.attached")}</h3>
+          <ul aria-label={t("rel.work.attached")} className="space-y-1 text-sm">
+            {itself.map((r) => (
+              <li key={r.id} className="break-words">
+                <Link to={`/config/knowledge/${r.knowledge_id}${r.document_id ? `/documents/${r.document_id}` : ""}`} className="link">
+                  {r.document_title ?? r.knowledge_title}
+                </Link>
+                {r.document_title && <span className="text-xs text-muted"> {r.knowledge_title}</span>}
+                {r.title && <span className="text-xs text-muted"> {r.title}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {relations.length > 0 && (
         <section className="space-y-1">
           <h3 className="text-xs text-muted">{t("rel.title")}</h3>
           <ul aria-label={t("rel.title")} className="space-y-2 text-sm">
-            {data.relations.map((r) => (
+            {relations.map((r) => (
               <li key={r.id}>
                 <RelationName item={r} />
                 {r.note && <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs">{r.note}</p>}

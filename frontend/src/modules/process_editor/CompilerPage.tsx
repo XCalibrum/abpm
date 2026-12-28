@@ -2,7 +2,7 @@
 import { Cpu, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, Page, ProgressIndicator } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, Page, ProgressIndicator, Switch } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -18,17 +18,18 @@ interface Group {
   mismatch: number;
   guard: number;
   error: number;
-  program: { id: string; state: "writing" | "shadow" | "broken" | "rejected"; script: string; reason: string } | null;
+  program: { id: string; state: "writing" | "shadow" | "broken" | "rejected"; script: string; reason: string; active: boolean; used: number } | null;
 }
 
 interface Report {
   process_name: string;
   enabled: boolean;
   needed: number;
+  matches_needed: number;
   groups: Group[];
 }
 
-/** `/processes/:id/compiler`: programy, które liczą w cieniu obok agenta. */
+/** `/processes/:id/compiler`: programy w cieniu i włączone zamiast agenta. */
 export function CompilerPage() {
   const t = useT();
   const { processId = "" } = useParams();
@@ -48,6 +49,16 @@ export function CompilerPage() {
   const remove = async (id: string) => {
     try {
       await api(`/compiler/programs/${id}`, { method: "DELETE" });
+      setReport(await load());
+      setError("");
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
+  const toggle = async (id: string, active: boolean) => {
+    try {
+      await api(`/compiler/programs/${id}`, { method: "PUT", body: { active } });
       setReport(await load());
       setError("");
     } catch (e) {
@@ -81,7 +92,14 @@ export function CompilerPage() {
           }
         >
           <div className="space-y-1 text-sm">
-            <p>{g.program ? t(`compiler.state.${g.program.state}`) : t("compiler.state.collecting", { traces: g.traces, needed: report.needed })}</p>
+            {g.program?.state === "shadow" &&
+              (g.program.active || g.match >= report.matches_needed ? (
+                <Switch checked={g.program.active} onChange={(on) => void toggle(g.program!.id, on)} label={t("compiler.use")} info={t("compiler.use.info")} />
+              ) : (
+                <p className="text-muted">{t("compiler.use.wait", { match: g.match, needed: report.matches_needed })}</p>
+              ))}
+            {!!g.program?.used && <p>{t("compiler.used", { used: g.program.used })}</p>}
+            <p>{g.program ? t(g.program.active ? "compiler.state.active" : `compiler.state.${g.program.state}`) : t("compiler.state.collecting", { traces: g.traces, needed: report.needed })}</p>
             <p className="text-muted">{t("compiler.traces", { traces: g.traces, tokens: g.tokens_avg.toLocaleString() })}</p>
             {g.match + g.mismatch + g.guard + g.error > 0 && (
               <p>{t("compiler.shadow", { match: g.match, mismatch: g.mismatch, guard: g.guard, error: g.error })}</p>

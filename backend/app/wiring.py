@@ -215,7 +215,8 @@ def build_container(settings: Settings) -> Container:
         return await runs.complete_tracked(prompt, owner_id, "Kompilator")
 
     shadow = compiler.Compiler(db.sessionmaker, ask_compiler)
-    engine.task_hooks.append(shadow.note)  # A49: ślady kroków agenta i programy w cieniu
+    engine.step_program = shadow.solve
+    engine.task_hooks.append(shadow.note)  # A49: ślady kroków agenta i programy
     repair.event_done = triggers.repair_done
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań

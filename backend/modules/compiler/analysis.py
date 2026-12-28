@@ -11,24 +11,22 @@ from typing import Any
 #: tyle różnych napisów w polu uznajemy za słownik (waluta, rodzaj), jeśli przykładów jest dość
 MAX_ENUM = 5
 MIN_FOR_ENUM = 10
-#: części danych, z których wynika kształt i na które zakładamy strażników. Teksty wyników i opis startu to proza:
-#: program może je czytać, ale strażnik na nich niczego by nie mówił.
+#: program dostaje tylko dane strukturalne i na nie zakładamy strażników. Wolny tekst (opis startu, wyniki kroków)
+#: zostaje agentowi: nie da się sprawdzić, czy nowa proza mieści się w tym, co program widział.
 STRUCTURED = ("params", "event", "data", "field")
 
 
-def step_inputs(run_input: str, state: dict[str, Any], step_id: str) -> dict[str, Any]:
-    """Wszystko, co było wiadomo przed krokiem, bez jego własnego wyniku."""
+def step_inputs(state: dict[str, Any], step_id: str) -> dict[str, Any]:
+    """Dane strukturalne znane przed krokiem, bez jego własnego wyniku."""
 
     def others(part: str) -> dict[str, Any]:
         return {k: v for k, v in (state.get(part) or {}).items() if k != step_id}
 
     out = {
-        "input": run_input,
         "params": state.get("params") or {},
         "event": state.get("event") or {},
         "data": others("data"),
         "field": others("values"),
-        "step": {r["step"]: r["text"] for r in state.get("results") or [] if r["step"] != step_id},
     }
     # kopia przez JSON: silnik dalej zmienia stan, a program i tak dostaje JSON
     return dict(json.loads(json.dumps(out, ensure_ascii=False, default=str)))
@@ -46,9 +44,9 @@ def _kind(value: Any) -> Any:
     return type(value).__name__
 
 
-def shape(inputs: dict[str, Any]) -> str:
-    """Ślady o tym samym kształcie tworzą jedną grupę."""
-    text = json.dumps({p: _kind(inputs.get(p, {})) for p in STRUCTURED}, sort_keys=True)
+def shape(inputs: dict[str, Any], agent: str = "") -> str:
+    """Ślady o tym samym kształcie i od tej samej wersji agenta tworzą jedną grupę."""
+    text = agent + json.dumps({p: _kind(inputs.get(p, {})) for p in STRUCTURED}, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 

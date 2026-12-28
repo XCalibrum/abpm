@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.62.0 — 2026-12-28
+- Port `step_program`: włączony program kompilatora wykonuje krok zamiast agenta.
+
 ## 0.61.0 — 2026-12-28
 - Hak `task_hooks` po udanym kroku agenta (kompilator).
 

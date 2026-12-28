@@ -26,7 +26,7 @@ def compiler_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gateway
     return mcp_gateway.BuiltinTool(
         name=COMPILER_TOOL,
         description=(
-            "Programy kompilatora dla kroków procesu. Liczą w cieniu obok agenta i nigdy go nie zastępują. "
+            "Programy kompilatora dla kroków procesu. Liczą w cieniu obok agenta. Zamiast agenta działają tylko te, które włączył człowiek (pole active). "
             "Pokazuje ślady (traces), stan programu (shadow, broken, rejected) i wyniki cienia: match, mismatch, "
             "guard (sprawa spoza zakresu), error. Włącza się to w Ustawieniach, zakładka Optymalizacja."
         ),

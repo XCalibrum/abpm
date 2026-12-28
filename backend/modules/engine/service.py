@@ -663,6 +663,12 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             Callable[[AsyncSession, ProcessRun, str, dict[str, Any], str, int], None]
         ] = []
 
+        #: program zamiast agenta (kompilator): ``f(run_id, step_id, agent_id)`` → ``(dane, tekst)`` albo ``None``.
+        #: Nigdy nie rzuca. Pytany tylko przy świeżym wejściu do kroku
+        self.step_program: (
+            Callable[[str, str, str], Awaitable[tuple[dict[str, Any], str] | None]] | None
+        ) = None
+
     #: ile razy (co 0,5 s) czekać, aż poprzedni właściciel odda przebieg, zanim uznamy, że prowadzi go inny węzeł
     claim_attempts = 8
 
@@ -3825,6 +3831,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             workdir: str | None = None
             resume = False
             reader: protocol.Excerpts | None = None
+            #: świeże wejście bez uwag i wymagań wobec odpowiedzi, które spełnia tylko agent
+            simple = False
             if answer is not None:
                 rec = await s.get(StepRun, answer["record"])
                 prompt = TAINT_APPROVED
@@ -3840,6 +3848,12 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 rec = None
                 notes = str(st["notes"].pop(step.id, ""))
                 full = step.id in st.get("full_scope", [])
+                simple = not (
+                    notes
+                    or full
+                    or _table_columns(spec, step.id)
+                    or _direct_result(spec, st, step.id)
+                )
                 reader = await self._reader(s, agent_id, None if full else step.scope)
                 prompt = protocol.step_prompt(
                     process=spec.name,
@@ -3858,6 +3872,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 )
             cont = st.pop("resume", None)
             if cont is not None:  # wznowienie po restarcie / ręczne „Wznów”
+                simple = False
                 workdir = cont.get("workdir") or workdir
                 if cont.get("resume"):
                     session_id, resume = cont.get("session"), True
@@ -3876,6 +3891,11 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             await s.commit()
         if agent_id is None:
             return await self._fail_step(run_id, rec_id, step, "To zadanie nie ma agenta.")
+        if simple and self.step_program is not None:
+            async with released():
+                solved = await self.step_program(run_id, step.id, agent_id)
+            if solved is not None:
+                return await self._program_result(run_id, rec_id, step, *solved)
         done, error = await self._call_agent(
             run_id,
             rec_id,
@@ -3914,6 +3934,28 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             kept = {"asked": asked, "session": done.session_id, "workdir": done.workdir}
             return await self._ask_taint(run_id, rec_id, step, holds, kept)
         return await self._task_result(run_id, rec_id, step, done, asked)
+
+    async def _program_result(
+        self, run_id: str, rec_id: str, step: Step, data: dict[str, Any], text: str
+    ) -> bool:
+        """Wynik z programu kompilatora zapisany jak wynik agenta. Pochodzenie: wszystko, co przebieg widział."""
+        text = redact_text(text)
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            rec = await s.get(StepRun, rec_id)
+            assert rec is not None
+            st.setdefault("data", {})[step.id] = data
+            _put_result(st, step, text, provenance.context(st))
+            if not (full := _state_error(st)):
+                self._end_rec(
+                    rec, "done", output=text, note="Wykonane programem kompilatora, bez agenta."
+                )
+                self._go(run, st, _next_target(spec, step))
+                await s.commit()
+                return True
+        return await self._fail_step(run_id, rec_id, step, full)
 
     async def _widen(self, run_id: str, step_id: str) -> bool:
         """Zdejmuje zawężenie narzędzi kroku w tym przebiegu; False = już zdjęte albo przebieg nie pracuje."""

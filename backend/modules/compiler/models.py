@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -53,6 +53,12 @@ class StepProgram(Base):
     state: Mapped[str] = mapped_column(String(10), nullable=False)
     script: Mapped[str] = mapped_column(Text, default="", nullable=False)
     guards: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    #: człowiek włączył: program liczy zamiast agenta (poza kontrolą losową i sprawami spoza strażników)
+    active: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    #: ile razy program zastąpił agenta
+    used: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    #: pola wyniku agenta, które program ma oddać
+    keys: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]", nullable=False)
     #: z ilu śladów powstał
     learned_from: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     reason: Mapped[str] = mapped_column(String(300), default="", nullable=False)

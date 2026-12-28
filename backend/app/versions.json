@@ -317,6 +317,12 @@
       "date": "2026-12-28",
       "pl": "Wiedza przy wyniku w XBPM Desktop. Poprawka: pamięć agenta i źródła wiedzy działają dalej, gdy pierwszy zapis do indeksu wyszukiwania się nie uda.",
       "en": "Knowledge at the result in XBPM Desktop. Fix: agent memory and knowledge sources keep working when the first write to the search index fails."
+    },
+    {
+      "commits": 610,
+      "date": "2026-12-28",
+      "pl": "Instalator Windows działa też z terminala PowerShell 7, paczka dla Maców z procesorem Intel.",
+      "en": "The Windows installer also works from a PowerShell 7 terminal, package for Intel Macs."
     }
   ]
 }

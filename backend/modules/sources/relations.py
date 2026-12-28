@@ -50,6 +50,8 @@ class Found:
     score: float = 0.0
     #: czemu wpis pasuje: exact, text, similar (puste bez zapytania)
     match: str = ""
+    #: cudzy wpis agenta w tle: właściciel źródła wie, że jest, ale bez treści
+    hidden: bool = False
 
 
 def embedding_text(row: KnowledgeRelation) -> str:
@@ -74,9 +76,24 @@ def may_attach(scope: index.Scope, viewer: index.Viewer) -> bool:
     return index.allowed(scope.audience, viewer, scope.owner_id)
 
 
-def visible(row: KnowledgeRelation, scope: index.Scope, docs: Docs, viewer: index.Viewer) -> bool:
-    """Czy pytający może zobaczyć powiązanie (źródło już sprawdzone przez wołającego)."""
+def private(row: KnowledgeRelation, viewer: index.Viewer) -> bool:
+    """Wpis agenta w tle powstał z cudzej rozmowy albo przebiegu: treść jest tylko dla tamtej osoby."""
+    return row.origin == "system" and bool(row.limited_to) and viewer.user_id != row.limited_to
+
+
+def visible(
+    row: KnowledgeRelation,
+    scope: index.Scope,
+    docs: Docs,
+    viewer: index.Viewer,
+    *,
+    hidden: bool = False,
+) -> bool:
+    """Czy pytający może zobaczyć powiązanie (źródło już sprawdzone przez wołającego). ``hidden``: także cudze wpisy
+    agenta w tle, które właściciel źródła może usunąć (wołający nie może pokazać ich treści, patrz ``to_dict``)."""
     if row.limited_to and viewer.user_id not in (row.limited_to, scope.owner_id):
+        return False
+    if private(row, viewer) and not hidden:
         return False
     if not row.document_ref:
         return index.allowed(scope.audience, viewer, scope.owner_id)
@@ -136,6 +153,7 @@ async def find(
     model: str = "",
     limit: int = 25,
     offset: int = 0,
+    hidden: bool = False,
 ) -> tuple[list[Found], int]:
     """Powiązania widoczne dla pytającego. Bez ``query`` od najnowszych, z nim od najtrafniejszych."""
     by_id = {x.id: x for x in scopes}
@@ -163,12 +181,13 @@ async def find(
     similar: list[Found] = []
     for row in rows:
         scope = by_id[row.knowledge_id]
-        if not visible(row, scope, docs, viewer):
+        # zapytaniem nie da się sondować treści cudzego wpisu
+        if not visible(row, scope, docs, viewer, hidden=hidden and not key):
             continue
         attached = docs.get((row.knowledge_id, row.document_ref)) if row.document_ref else None
         document = attached[0] if attached else None
         if not key:
-            out.append(Found(row, scope, document))
+            out.append(Found(row, scope, document, hidden=private(row, viewer)))
             continue
         score = _score(row, key, words)
         if score > 0:
@@ -184,16 +203,23 @@ async def find(
     return out[offset : offset + limit], len(out)
 
 
-async def get(s: AsyncSession, scope: index.Scope, viewer: index.Viewer, relation_id: str) -> Found:
+async def get(
+    s: AsyncSession,
+    scope: index.Scope,
+    viewer: index.Viewer,
+    relation_id: str,
+    *,
+    hidden: bool = False,
+) -> Found:
     """Jedno powiązanie. Brak i brak dostępu wyglądają tak samo."""
     row = await s.get(KnowledgeRelation, relation_id)
     if row is None or row.knowledge_id != scope.id:
         raise NotFound("powiązanie", relation_id)
     docs = await _documents(s, [row])
-    if not visible(row, scope, docs, viewer):
+    if not visible(row, scope, docs, viewer, hidden=hidden):
         raise NotFound("powiązanie", relation_id)
     attached = docs.get((row.knowledge_id, row.document_ref)) if row.document_ref else None
-    return Found(row, scope, attached[0] if attached else None)
+    return Found(row, scope, attached[0] if attached else None, hidden=private(row, viewer))
 
 
 def clean(kind: str, value: str, title: str, note: str) -> tuple[str, str, str, str]:
@@ -376,7 +402,7 @@ async def names(s: AsyncSession, found: list[Found]) -> dict[str, str]:
 
 def to_dict(f: Found, people: dict[str, str]) -> dict[str, Any]:
     row = f.row
-    return {
+    out = {
         "id": row.id,
         "knowledge_id": row.knowledge_id,
         "knowledge_title": f.scope.title,
@@ -394,4 +420,8 @@ def to_dict(f: Found, people: dict[str, str]) -> dict[str, Any]:
         "limited_to": people.get(row.limited_to or "", "") if row.limited_to else None,
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
+        "hidden": f.hidden,
     }
+    if f.hidden:
+        out.update(value="", title="", note="", author="", document_id=None, document_title=None)
+    return out

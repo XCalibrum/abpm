@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -38,6 +39,7 @@ from modules.sources.mcp import Completer, McpConnector, build_recipe
 from modules.sources.models import (
     KnowledgeRelation,
     KnowledgeRestrictedRun,
+    KnowledgeUse,
     SourceChunk,
     SourceDocument,
     SourceItem,
@@ -743,6 +745,7 @@ class SourceIndex:
         document_ref: str | None = None,
         limit: int = 25,
         offset: int = 0,
+        hidden: bool = False,
     ) -> tuple[list[relations.Found], int]:
         """``relations.find`` z wyszukiwaniem po znaczeniu dla opisów. Sam numer czy adres szuka się dosłownie."""
         vector, model = None, ""
@@ -763,6 +766,7 @@ class SourceIndex:
             model=model,
             limit=limit,
             offset=offset,
+            hidden=hidden,
         )
 
     async def loop(self) -> None:
@@ -906,6 +910,27 @@ class SourceIndex:
             .order_by(SourceSection.ordinal)
         )
         return row, list(sections)
+
+    async def record_use(self, run_id: str, used: list[tuple[str, str]], read: bool) -> None:
+        """Zapisuje, których dokumentów (źródło, identyfikator u źródła) przebieg użył. Błąd nie psuje narzędzia."""
+        try:
+            async with self.sessionmaker() as s:
+                for knowledge_id, ref in dict.fromkeys(used):
+                    key = (run_id, knowledge_id, ref)
+                    if row := await s.get(KnowledgeUse, key):
+                        row.read = row.read or read
+                    else:
+                        s.add(
+                            KnowledgeUse(
+                                run_id=run_id,
+                                knowledge_id=knowledge_id,
+                                document_ref=ref,
+                                read=read,
+                            )
+                        )
+                await s.commit()
+        except SQLAlchemyError:  # np. dwa równoległe odczyty tego samego dokumentu
+            log.warning("Nie zapisano użycia wiedzy przez przebieg %s", run_id, exc_info=True)
 
     async def mark_restricted(self, run_id: str) -> None:
         """Przebieg zna treść o zawężonych odbiorcach (zapis w bazie, więc także po restarcie i na innym węźle)."""

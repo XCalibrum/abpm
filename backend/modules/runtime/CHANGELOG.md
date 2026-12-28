@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.34.1
+- Źródło zużycia `relations` (agent powiązań wiedzy).
+
 ## 0.34.0
 - `lineage(sessionmaker, run_id)`: przebiegi, których treść zna dany przebieg (rodzice, wcześniejsze tury rozmowy).
 

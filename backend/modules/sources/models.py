@@ -194,12 +194,13 @@ class KnowledgeRelation(Base):
     value_key: Mapped[str] = mapped_column(String(300), nullable=False)
     title: Mapped[str] = mapped_column(String(300), default="", nullable=False)
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    #: human, agent
+    #: human, agent, system (agent w tle)
     origin: Mapped[str] = mapped_column(String(8), default="human", nullable=False)
     created_by: Mapped[str] = mapped_column(String(36), default="", nullable=False)
     agent_id: Mapped[str | None] = mapped_column(String(36))
     run_id: Mapped[str | None] = mapped_column(String(36))
-    #: widzi tylko ta osoba i właściciel źródła (agent czytał wcześniej treść o zawężonych odbiorcach)
+    #: widzi tylko ta osoba i właściciel źródła (agent czytał wcześniej treść o zawężonych odbiorcach). Dla wpisu
+    #: agenta w tle (``system``) treść widzi tylko ta osoba, właściciel źródła może go jedynie usunąć
     limited_to: Mapped[str | None] = mapped_column(String(36))
     #: znormalizowany wektor float32 albo brak (bez modelu osadzeń)
     vector: Mapped[bytes | None] = mapped_column(LargeBinary)
@@ -216,4 +217,22 @@ class KnowledgeRestrictedRun(Base):
     __tablename__ = "knowledge_restricted_runs"
 
     run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class KnowledgeUse(Base):
+    """Czego przebieg agenta użył z wiedzy (wynik ``knowledge_search`` albo ``knowledge_read``). Z tego agent w tle
+    wie, do czego dopisać powiązanie i których przebiegów w ogóle nie czytać."""
+
+    __tablename__ = "knowledge_uses"
+    __table_args__ = (Index("ix_knowledge_uses_created", "created_at"),)
+
+    run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    knowledge_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("library_knowledge.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: identyfikator dokumentu u źródła
+    document_ref: Mapped[str] = mapped_column(String(2000), primary_key=True, default="")
+    #: przeczytany w całości (a nie tylko znaleziony)
+    read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

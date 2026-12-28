@@ -189,6 +189,13 @@ ASSIST_MODEL = "runtime.assist_model"
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
 PROCESS_MODEL = "processes.system_model"
+#: agent w tle dopisujący powiązania wiedzy (A50): domyślnie wyłączony, pusty wykonawca = jak „Asystent AI”
+RELATIONS_AGENT_ENABLED = "relations.agent_enabled"
+RELATIONS_AGENT_RUNTIME = "relations.agent_runtime"
+RELATIONS_AGENT_MODEL = "relations.agent_model"
+#: ile rozmów i przebiegów czyta jedno przejście i ile zapytań do AI wolno w ciągu doby
+RELATIONS_AGENT_PER_ROUND = "relations.agent_per_round"
+RELATIONS_AGENT_DAILY = "relations.agent_daily_limit"
 #: „Dane z XBPM”: model osadzeń z serwera API zgodnego z OpenAI (puste = wyszukiwanie po słowach)
 EMBEDDING_MODEL = "objects.embedding_model"
 
@@ -303,6 +310,11 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
         SettingDef(EMBEDDING_MODEL, "text", ""),
+        SettingDef(RELATIONS_AGENT_ENABLED, "bool", False),
+        SettingDef(RELATIONS_AGENT_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
+        SettingDef(RELATIONS_AGENT_MODEL, "text", ""),
+        SettingDef(RELATIONS_AGENT_PER_ROUND, "int", 5, minimum=1, maximum=50),
+        SettingDef(RELATIONS_AGENT_DAILY, "int", 50, minimum=1, maximum=1000),
         SettingDef(PACKS_ONLINE, "bool", False),
         SettingDef(BRIDGE_ENABLED, "bool", False),
         SettingDef(BRIDGE_URL, "url", ""),

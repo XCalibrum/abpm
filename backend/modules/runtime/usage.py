@@ -16,11 +16,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.runtime.metrics import normalize_usage
 from modules.runtime.models import AgentRun, AiUsage
 
-SOURCES = ("chat", "page", "desktop", "mobile", "builder", "process", "agent", "repair", "assist")
+SOURCES = (
+    "chat",
+    "page",
+    "desktop",
+    "mobile",
+    "builder",
+    "process",
+    "agent",
+    "repair",
+    "assist",
+    "relations",
+)
 #: rodzaj przebiegu → źródło (delegacja dziedziczy po rodzicu)
 RUN_SOURCE = {"chat": "chat", "process": "process", "repair": "repair", "agent": "agent"}
 #: rodzaj krótkiego zapytania → źródło (``process_ai`` z przebiegiem procesu to proces)
-CALL_SOURCE = {"text_assist": "assist", "designer": "assist", "repair": "repair"}
+CALL_SOURCE = {
+    "text_assist": "assist",
+    "designer": "assist",
+    "repair": "repair",
+    "relations": "relations",
+}
 
 
 def counts(usage: dict[str, Any] | None) -> dict[str, int]:

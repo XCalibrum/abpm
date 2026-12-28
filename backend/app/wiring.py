@@ -46,6 +46,8 @@ from modules.engine import excerpts as engine_excerpts
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
 from modules.engine import scope as engine_scope
+from modules.harvester import CALL_KIND as HARVEST_CALL
+from modules.harvester import Harvester
 from modules.human import TaskListener
 from modules.quick_actions import RecordTriggers
 from modules.repair import Repair
@@ -72,6 +74,7 @@ class Container:
     #: ciche przewidywanie decyzji (A48), bez wpływu na procesy
     autonomy: autonomy.Observer
     compiler: compiler.Compiler
+    harvester: Harvester
     #: bliźniak (A43): próby procesów w zamkniętym świecie
     twins: Twins
     #: poczekalnia skutków (A41): co czeka na wysłanie i da się jeszcze zatrzymać
@@ -219,6 +222,9 @@ def build_container(settings: Settings) -> Container:
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
 
+    async def ask_relations(prompt: str, system: str, choice: tuple[str, str | None] | None) -> str:
+        return await runs.complete(prompt, system, timeout=180.0, kind=HARVEST_CALL, choice=choice)
+
     async def ask_compiler(prompt: str, owner_id: str) -> str:
         return await runs.complete_tracked(prompt, owner_id, "Kompilator")
 
@@ -265,6 +271,7 @@ def build_container(settings: Settings) -> Container:
         record_triggers=record_triggers,
         autonomy=observer,
         compiler=shadow,
+        harvester=Harvester(db.sessionmaker, ask_relations),
         twins=twins,
         waiting=waiting,
         vectors=vectors,

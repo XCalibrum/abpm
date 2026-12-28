@@ -551,7 +551,7 @@ def write_resource_tools(
             ),
             tool(
                 "builder_list_knowledge_relations",
-                "Powiązania źródła wiedzy (co z niej powstało): zgłoszenia, MR, skrypty, pliki, odpowiedzi. q szuka po numerze, adresie i opisie.",
+                "Powiązania źródła wiedzy (co z niej powstało): zgłoszenia, MR, skrypty, pliki, odpowiedzi. q szuka po numerze, adresie i opisie. Pochodzenie system = dopisał agent w tle z pracy tej osoby.",
                 {"id": text, "q": text, "offset": {"type": "integer", "minimum": 0}},
                 ["id"],
                 list_knowledge_relations,

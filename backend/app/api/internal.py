@@ -48,6 +48,8 @@ async def start_background(app_state: Any) -> None:
     app_state.vector_ticker = asyncio.create_task(c.vectors.loop())
     # sprawdzanie zmian w źródłach wiedzy (A27)
     app_state.source_ticker = asyncio.create_task(c.sources.loop())
+    # agent w tle dopisujący powiązania wiedzy (A50), domyślnie wyłączony w Ustawieniach
+    app_state.harvest_ticker = asyncio.create_task(c.harvester.loop())
     # czyszczenie rozmów starszych niż miesiąc (poza ulubionymi)
     app_state.chat_ticker = asyncio.create_task(chat.purge_loop(c.db.sessionmaker, c.runs))
     # powiadomienia push dla aplikacji na telefon (gdy administrator je włączył)
@@ -82,6 +84,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "vector_ticker",
         "trigger_ticker",
         "source_ticker",
+        "harvest_ticker",
         "chat_ticker",
         "prune_ticker",
         "library_ticker",

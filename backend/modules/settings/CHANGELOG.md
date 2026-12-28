@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.20.0 (2026-12-28)
+- Ustawienia `relations.agent_enabled` (domyślnie wyłączone), `agent_runtime`, `agent_model`, `agent_per_round`, `agent_daily_limit`.
+
 ## 0.19.0 — 2026-12-28
 - Ustawienia `compiler.enabled` (domyślnie wyłączone) i `compiler.min_traces`.
 

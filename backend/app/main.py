@@ -60,6 +60,7 @@ from modules.files.router import icons_router, images_router
 from modules.files.router import router as files_router
 from modules.form_library.router import router as form_library_router
 from modules.guides.router import router as guides_router
+from modules.harvester.router import router as harvester_router
 from modules.human.router import results_router as human_results_router
 from modules.human.router import router as human_router
 from modules.identity.deps import COOKIE
@@ -290,6 +291,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         immunity_router,
         autonomy_router,
         compiler_router,
+        harvester_router,
         twin_router,
         forms_router,
         knowledge_router,

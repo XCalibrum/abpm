@@ -67,7 +67,9 @@ async def _out(s: AsyncSession, p: Principal, found: list[relations.Found]) -> l
         {
             **relations.to_dict(f, people),
             "can_change": relations.can_change(p, f),
-            "can_release": bool(f.row.limited_to) and access.can_edit(p, f.scope.owner_id),
+            "can_release": bool(f.row.limited_to)
+            and not f.hidden
+            and access.can_edit(p, f.scope.owner_id),
         }
         for f in found
     ]
@@ -99,6 +101,7 @@ async def list_relations(
         document_ref=ref,
         limit=limit,
         offset=offset,
+        hidden=True,
     )
     return {"items": await _out(s, p, found), "total": total}
 
@@ -112,7 +115,7 @@ async def read_relation(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     scope, viewer = await _source(request, s, p, knowledge_id)
-    return (await _out(s, p, [await relations.get(s, scope, viewer, relation_id)]))[0]
+    return (await _out(s, p, [await relations.get(s, scope, viewer, relation_id, hidden=True)]))[0]
 
 
 @router.post("/knowledge/{knowledge_id}/relations", status_code=201)
@@ -185,7 +188,8 @@ async def delete_relation(
     s: AsyncSession = Depends(db_session),
 ) -> None:
     scope, viewer = await _source(request, s, p, knowledge_id)
-    await relations.remove(s, p, await relations.get(s, scope, viewer, relation_id))
+    found = await relations.get(s, scope, viewer, relation_id, hidden=True)
+    await relations.remove(s, p, found)
     await s.commit()
 
 
@@ -209,6 +213,6 @@ async def search_relations(
     scopes = await c.sources.scopes(s, list(await s.scalars(stmt)))
     viewer = await c.knowledge_tools.viewer_for(s, p.user_id)
     found, total = await c.sources.find_relations(
-        s, scopes, viewer, query=q[:500], kind=kind[:20], limit=limit, offset=offset
+        s, scopes, viewer, query=q[:500], kind=kind[:20], limit=limit, offset=offset, hidden=True
     )
     return {"items": await _out(s, p, found), "total": total}

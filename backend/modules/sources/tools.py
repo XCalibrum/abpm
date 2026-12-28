@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from modules import agents, identity, mcp_gateway
 from modules.sources import index, relations, uploads
 from modules.sources.index import Viewer, citation_url
-from modules.sources.models import KnowledgeRelation
+from modules.sources.models import KnowledgeRelation, SourceDocument
 from modules.sources.service import SourceIndex
 
 TOOLS = (
@@ -136,6 +136,14 @@ class KnowledgeTools:
         self.restricted_runs.add(run_id)
         await self.sources.mark_restricted(run_id)
 
+    async def _record_hits(self, run_id: str, document_ids: list[str]) -> None:
+        async with self.sessionmaker() as s:
+            stmt = select(SourceDocument.knowledge_id, SourceDocument.external_id).where(
+                SourceDocument.id.in_(document_ids)
+            )
+            used = [(str(k), str(ref)) for k, ref in await s.execute(stmt)]
+        await self.sources.record_use(run_id, used, read=False)
+
     async def search(self, grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         raw = args.get("queries") or args.get("query") or []
         queries = [str(q) for q in ([raw] if isinstance(raw, str) else raw)]
@@ -157,6 +165,8 @@ class KnowledgeTools:
             return "Nie znaleziono nic w źródłach wiedzy dla tych zapytań."
         if grant.run_id and any(h["restricted"] for h in hits):
             await self.mark_restricted(grant.run_id)
+        if grant.run_id:
+            await self._record_hits(grant.run_id, [str(h["document_id"]) for h in hits])
         return {
             "uwaga": NOTICE,
             "wyniki": [
@@ -193,6 +203,9 @@ class KnowledgeTools:
             any(audience.values()) or any(relations.restricted(x) for x in related)
         ):
             await self.mark_restricted(grant.run_id)
+        if grant.run_id:
+            used = [(document.knowledge_id, document.external_id)]
+            await self.sources.record_use(grant.run_id, used, read=True)
         wanted = args.get("section")
         if wanted is not None:
             sections = [x for x in sections if x.ordinal == int(wanted)]

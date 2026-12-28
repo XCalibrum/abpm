@@ -29,6 +29,7 @@ Zobacz `manifest.json`. Definicja źródła należy do A10 (`LibraryKnowledge`, 
 - Agent tylko dodaje i szuka (do 50 wpisów na przebieg). Ślad „czytał treść zawężoną” jest w `knowledge_restricted_runs`, a `runtime.lineage` obejmuje rodziców i wcześniejsze tury rozmowy.
 - Wektory: `SourceIndex.embed_relations` i `find_relations`. Sam numer albo adres szuka się dosłownie, opis także po znaczeniu (do 5 wpisów pod trafieniami po słowach).
 - Eksport źródła (transfer) nie przenosi powiązań.
+- Narzędzia wiedzy zapisują, czego użył przebieg (`knowledge_uses`). Wpisy `origin=system` dopisuje moduł `harvester`; `find`/`get` z `hidden=True` (tylko API dla człowieka) oddają właścicielowi źródła cudzy wpis bez treści.
 
 ## Ograniczenia
 - Wektory: kosinus w Pythonie po wszystkich fragmentach źródeł agenta. Dobre do kilkunastu tysięcy fragmentów.

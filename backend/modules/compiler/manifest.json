@@ -1,0 +1,16 @@
+{
+  "id": "A49",
+  "name": "compiler",
+  "version": "0.1.0",
+  "status": "DONE",
+  "source": "nowy",
+  "provides": [
+    "`Compiler(sessionmaker, ask)`: `note` wpięte w `engine.task_hooks`, `drain`",
+    "`report(s, actor, process_id)`, `remove_program(s, actor, program_id)`, `qualifies(spec, step_id)`",
+    "encje `StepTrace`, `StepProgram`",
+    "API: GET /api/compiler/processes/{id}, DELETE /api/compiler/programs/{id}"
+  ],
+  "requires": ["A03", "A04", "A05", "A09", "A13", "A14", "A15", "A20", "A23", "core (db, script, world)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/compiler"
+}

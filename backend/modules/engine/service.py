@@ -657,6 +657,12 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         #: błąd (jest zadanie dla człowieka), więc zwykła obsługa błędów (proces z Ustawień) nie rusza
         self.failure_hooks: list[Callable[[AsyncSession, ProcessRun, str], Awaitable[bool]]] = []
 
+        #: haki udanego kroku agenta (kompilator): ``hook(s, run, step_id, state, agent_run_id, tokens)`` przed
+        #: zatwierdzeniem. Synchroniczne i bez zapytań, więc nie mogą zatrzymać ani popsuć kroku
+        self.task_hooks: list[
+            Callable[[AsyncSession, ProcessRun, str, dict[str, Any], str, int], None]
+        ] = []
+
     #: ile razy (co 0,5 s) czekać, aż poprzedni właściciel odda przebieg, zanim uznamy, że prowadzi go inny węzeł
     claim_attempts = 8
 
@@ -3987,6 +3993,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             if step.scope is not None and step.id in st.get("full_scope", []):
                 note = f"{note}\nZakres narzędzi kroku nie wystarczył, agent pracował z pełnym zakresem.".strip()
             self._end_rec(rec, "done", output=text, note=note)
+            for hook in self.task_hooks:
+                hook(s, run, step.id, st, done.id, done.tokens)
             self._go(run, st, _next_target(spec, step))
             await s.commit()
             return True

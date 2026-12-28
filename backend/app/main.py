@@ -46,6 +46,7 @@ from modules.autonomy.router import router as autonomy_router
 from modules.builder.router import router as builder_router
 from modules.chat.router import router as chat_router
 from modules.comments.router import router as comments_router
+from modules.compiler.router import router as compiler_router
 from modules.credentials.router import router as credentials_router
 from modules.effects.router import router as effects_router
 from modules.engine.router import forms_router
@@ -288,6 +289,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         traces_router,
         immunity_router,
         autonomy_router,
+        compiler_router,
         twin_router,
         forms_router,
         knowledge_router,

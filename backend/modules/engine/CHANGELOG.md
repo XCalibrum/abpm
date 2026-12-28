@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.61.0 — 2026-12-28
+- Hak `task_hooks` po udanym kroku agenta (kompilator).
+
 ## 0.60.4
 - Źródło startu przebiegu przenosi `depth` (ile działań agentów stoi nad przebiegiem), także do procesu obsługi błędu.
 

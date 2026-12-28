@@ -22,6 +22,7 @@ from modules import (
     artifacts,
     autonomy,
     builder,
+    compiler,
     effects,
     files,
     human,
@@ -69,6 +70,7 @@ class Container:
     record_triggers: RecordTriggers
     #: ciche przewidywanie decyzji (A48), bez wpływu na procesy
     autonomy: autonomy.Observer
+    compiler: compiler.Compiler
     #: bliźniak (A43): próby procesów w zamkniętym świecie
     twins: Twins
     #: poczekalnia skutków (A41): co czeka na wysłanie i da się jeszcze zatrzymać
@@ -96,6 +98,7 @@ class Container:
         await self.triggers.shutdown()
         await self.record_triggers.drain()
         await self.autonomy.drain()
+        await self.compiler.drain()
         await self.waiting.shutdown()
         await self.services.close()
         await self.db.dispose()
@@ -207,6 +210,12 @@ def build_container(settings: Settings) -> Container:
     objects.records.CHANGE_HOOKS[:] = [record_triggers.note_change]  # A34: wyzwalacze rekordów
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
+
+    async def ask_compiler(prompt: str, owner_id: str) -> str:
+        return await runs.complete_tracked(prompt, owner_id, "Kompilator")
+
+    shadow = compiler.Compiler(db.sessionmaker, ask_compiler)
+    engine.task_hooks.append(shadow.note)  # A49: ślady kroków agenta i programy w cieniu
     repair.event_done = triggers.repair_done
     human.VALIDATORS["repair_process"] = repair.validate_process_task
     human.RUN_NAMES[:] = [engine.run_names]  # A16: nazwa procesu na liście zadań
@@ -246,6 +255,7 @@ def build_container(settings: Settings) -> Container:
         repair=repair,
         record_triggers=record_triggers,
         autonomy=observer,
+        compiler=shadow,
         twins=twins,
         waiting=waiting,
         vectors=vectors,

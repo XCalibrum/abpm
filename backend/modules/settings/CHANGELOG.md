@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.19.0 — 2026-12-28
+- Ustawienia `compiler.enabled` (domyślnie wyłączone) i `compiler.min_traces`.
+
 ## 0.18.0 — 2026-12-27
 - Ustawienie `runtime.fork_enabled` (domyślnie wyłączone).
 

@@ -13,6 +13,7 @@ import modules.autonomy
 import modules.builder
 import modules.chat
 import modules.comments
+import modules.compiler
 import modules.credentials
 import modules.effects
 import modules.engine
@@ -81,6 +82,7 @@ REGISTERED = (
     modules.traces,
     modules.immunity,
     modules.autonomy,
+    modules.compiler,
     modules.presence,
     modules.twin,
 )

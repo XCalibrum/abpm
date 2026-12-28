@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.70.0 — 2026-12-28
+- Nowe narzędzie `builder_get_step_programs`: programy kompilatora i wyniki próby w cieniu (tylko odczyt).
+
 ## 0.69.0 — 2026-12-28
 - Nowe narzędzie `builder_set_object_api`: włącza albo wyłącza pobieranie rekordów obiektu przez API zewnętrzne. Klientów API i ich sekretów narzędzia nie tworzą.
 

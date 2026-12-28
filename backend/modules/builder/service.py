@@ -14,6 +14,7 @@ from modules.agents import ResolvedAgentSpec
 from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
 from modules.builder.autonomy import AUTONOMY_TOOL, autonomy_tool
 from modules.builder.comments_tools import COMMENT_TOOLS, comment_tools
+from modules.builder.compiler import COMPILER_TOOL, compiler_tool
 from modules.builder.delete import DELETE_TOOLS, delete_tools
 from modules.builder.doctor import DOCTOR_TOOL, doctor_tool
 from modules.builder.folders import FOLDER_TOOL, move_tool
@@ -79,6 +80,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         RESULTS_TOOL,
         DOCTOR_TOOL,
         AUTONOMY_TOOL,
+        COMPILER_TOOL,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
@@ -183,6 +185,7 @@ def builtins(
         RESULTS_TOOL: results_tool(sessionmaker),
         DOCTOR_TOOL: doctor_tool(sessionmaker),
         AUTONOMY_TOOL: autonomy_tool(sessionmaker),
+        COMPILER_TOOL: compiler_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

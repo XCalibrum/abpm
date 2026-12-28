@@ -1,5 +1,8 @@
 # CHANGELOG — A12 knowledge
 
+## 0.2.2 (2026-12-28)
+- Poprawka: indeks wyszukiwania powstaje ponownie, gdy transakcja z jego pierwszym użyciem się nie udała (wcześniej zapis pamięci zwracał błąd do restartu).
+
 ## 0.2.1 — 2026-12-27
 - Porównanie migracji z modelami pomija tabele i indeksy wyszukiwania w przebiegach.
 

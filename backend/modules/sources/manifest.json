@@ -1,7 +1,7 @@
 {
   "id": "A27",
   "name": "sources",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "status": "DONE",
   "source": "nowy",
   "provides": [

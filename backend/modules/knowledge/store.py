@@ -17,12 +17,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _TOKEN = re.compile(r"[\wąćęłńóśźż]{2,}", re.IGNORECASE)
-_ready: set[int] = set()
 
 FTS_DDL = (
     "CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5("
     "title, text, memory_id UNINDEXED, agent_id UNINDEXED, tokenize='unicode61 remove_diacritics 2')"
 )
+FTS_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'memory_fts'"
 FTS_BACKFILL = (
     "INSERT INTO memory_fts(title, text, memory_id, agent_id) "
     "SELECT title, text, id, agent_id FROM memory_items "
@@ -100,13 +100,12 @@ class SqliteFtsStore:
         return bind.dialect.name == "sqlite"
 
     async def _ensure(self, s: AsyncSession) -> None:
-        key = id(s.get_bind())
-        if key in _ready:
-            return
+        # pytanie do bazy zamiast znacznika w pamięci: wycofana transakcja zabiera też nową tabelę
         conn = await s.connection()
+        if await conn.scalar(text(FTS_EXISTS)):
+            return
         await conn.execute(text(FTS_DDL))
         await conn.execute(text(FTS_BACKFILL))
-        _ready.add(key)
 
     async def index(
         self, s: AsyncSession, item_id: str, agent_id: str, title: str, body: str

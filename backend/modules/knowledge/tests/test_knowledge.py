@@ -205,12 +205,28 @@ async def test_fts_backfills_existing_memory_and_redacts(client, container):
     agent = await _agent(client)
     item = await _note(client, agent, "stary wpis o kontrahencie")
     async with container.db.sessionmaker() as s:  # symulacja bazy sprzed FTS
-        from modules.knowledge import store
-
         await s.execute(text("DROP TABLE IF EXISTS memory_fts"))
         await s.commit()
-        store._ready.clear()
     hits = (await client.get(f"/api/agents/{agent}/memory", params={"q": "kontrahent"})).json()
     assert [i["id"] for i in hits["items"]] == [item["id"]]
     secret = await _note(client, agent, "ustawienia: api_key=SUPERTAJNYKLUCZ12345 koniec")
     assert "SUPERTAJNYKLUCZ12345" not in secret["text"]
+
+
+async def test_search_index_comes_back_after_a_rolled_back_transaction(client, container):
+    """Pierwsze użycie indeksu w transakcji, która się nie udała, nie może zepsuć pamięci do restartu."""
+    from sqlalchemy import text
+
+    from modules.knowledge.store import SqliteFtsStore
+
+    if container.db.engine.dialect.name != "sqlite":
+        pytest.skip("indeks FTS5 jest tylko w SQLite")
+    agent = await _agent(client)
+    async with container.db.sessionmaker() as s:
+        # zapis przed indeksem otwiera transakcję, tak jak przy dodaniu wpisu
+        await s.execute(text("DELETE FROM memory_items WHERE id = 'x'"))
+        await SqliteFtsStore().index(s, "x", agent, "", "wycofany wpis")
+        await s.rollback()
+    item = await _note(client, agent, "faktura od kontrahenta")
+    hits = (await client.get(f"/api/agents/{agent}/memory", params={"q": "kontrahent"})).json()
+    assert [i["id"] for i in hits["items"]] == [item["id"]]

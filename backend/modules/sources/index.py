@@ -24,7 +24,7 @@ FTS_DDL = (
     "title, text, chunk_id UNINDEXED, knowledge_id UNINDEXED, "
     "tokenize='unicode61 remove_diacritics 2')"
 )
-_ready: set[int] = set()
+FTS_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'source_fts'"
 _WORD = re.compile(r"\w[\w\-.]*\w|\w{2,}", re.UNICODE)
 CANDIDATES = 40
 RRF_K = 60
@@ -62,10 +62,10 @@ def _sqlite(s: AsyncSession) -> bool:
 
 
 async def _ensure_fts(s: AsyncSession) -> None:
-    key = id(s.get_bind())
-    if key not in _ready:
-        await (await s.connection()).execute(text(FTS_DDL))
-        _ready.add(key)
+    # pytanie do bazy zamiast znacznika w pamięci: wycofana transakcja zabiera też nową tabelę
+    conn = await s.connection()
+    if not await conn.scalar(text(FTS_EXISTS)):
+        await conn.execute(text(FTS_DDL))
 
 
 async def delete_documents(s: AsyncSession, document_ids: list[str]) -> None:

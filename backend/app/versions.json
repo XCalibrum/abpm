@@ -311,6 +311,12 @@
       "date": "2026-12-28",
       "pl": "Wiedza z powiązaniami: co z niej powstało, i agent w tle, który dopisuje je z pracy agentów (domyślnie wyłączony).",
       "en": "Knowledge links: what was created from it, plus a background agent that adds them from agent work (off by default)."
+    },
+    {
+      "commits": 600,
+      "date": "2026-12-28",
+      "pl": "Wiedza przy wyniku w XBPM Desktop. Poprawka: pamięć agenta i źródła wiedzy działają dalej, gdy pierwszy zapis do indeksu wyszukiwania się nie uda.",
+      "en": "Knowledge at the result in XBPM Desktop. Fix: agent memory and knowledge sources keep working when the first write to the search index fails."
     }
   ]
 }

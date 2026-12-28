@@ -18,6 +18,7 @@ from modules.sources import classify
 from modules.sources.files_router import router as files_router
 from modules.sources.index import Viewer
 from modules.sources.models import SourceChunk, SourceDocument
+from modules.sources.relations_router import router as relations_router
 from modules.sources.service import (
     URL_KINDS,
     SourceIndex,
@@ -29,6 +30,7 @@ from modules.sources.service import (
 
 router = APIRouter(tags=["sources"])
 router.include_router(files_router)
+router.include_router(relations_router)
 manage = require(Permission.SKILL_MANAGE)
 
 

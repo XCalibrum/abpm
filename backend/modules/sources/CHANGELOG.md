@@ -1,6 +1,10 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- 0.15.0: zapis użycia wiedzy przez przebieg (`KnowledgeUse`, migracja `0131`). Wpis agenta w tle (`origin=system`) widzi tylko osoba, której praca to była; właściciel źródła widzi go bez treści i może usunąć.
+- 0.14.0: powiązania podobne znaczeniem (tylko przy ustawionym modelu osadzeń, dla zapytań z kilku słów), wektory przy zapisie i zaległe w pętli źródeł. Migracja `0130`.
+- 0.13.0: narzędzia agenta `knowledge_relation_add` i `knowledge_relation_search`, `knowledge_read` pokazuje powiązania dokumentu. Wpis z przebiegu, który czytał treść zawężoną, widzi tylko uruchamiający i właściciel źródła.
+- 0.13.0: powiązania wiedzy (zgłoszenie, MR, skrypt, plik, odpowiedź) przypięte do źródła albo dokumentu, z szukaniem w obie strony. Widoczność jak źródła i dokumentu. Migracja `0129`.
 - Limit tokenów przy kategoriach: treść zostaje w indeksie, pozycja pokazuje powód braku kategorii, a dokument czeka na następną próbę.
 - Komunikaty widoczne dla użytkownika: koncept „Pool” zastąpiony „Agent” (komunikat błędu ścieżki AI odsyła do ustawienia o nowej nazwie „AI ścieżki systemowej”).
 

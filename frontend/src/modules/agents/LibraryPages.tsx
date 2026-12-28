@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { BookOpen, Bot, Boxes, Files, FileText, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Boxes, Files, FileText, Waypoints, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
 import type { CatalogTool } from "@/modules/services/McpPage";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as ApiPage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { CredentialPicker } from "@/modules/services/CredentialPicker";
-import { AddressAccessFields, DEFAULT_CONFIG, FileLimitsFields, INDEXED_KINDS, IndexSettingsFields, SourceIndexPanel, useSourceKind, type KnowledgeConfig } from "@/modules/sources";
+import { AddressAccessFields, DEFAULT_CONFIG, FileLimitsFields, INDEXED_KINDS, IndexSettingsFields, RELATIONS_SEARCH, RelationsCard, SourceIndexPanel, useSourceKind, type KnowledgeConfig } from "@/modules/sources";
 import type { Credential } from "@/modules/services/credentialKinds";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { EmptyLibrary, McpServersPicker } from "./AgentPage";
@@ -354,6 +354,12 @@ export function KnowledgePage() {
       title={t("nav.knowledge")}
       emptyIcon={BookOpen}
       emptyText={t("empty.knowledge")}
+      extraActions={() => (
+        <LinkButton to={RELATIONS_SEARCH} variant="ghost">
+          <Waypoints size={14} aria-hidden />
+          {t("rel.title")}
+        </LinkButton>
+      )}
       searchLabel={t("knowledge.search")}
       kinds={{ of: (k) => k.kind, options: KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`) })) }}
       newItem={{ to: `${KNOWLEDGE}/new`, label: t("knowledge.new") }}
@@ -505,6 +511,7 @@ export function KnowledgeFormPage() {
             onRecipe={(recipe) => setDraft((d) => ({ ...d, config: { ...(d.config ?? DEFAULT_CONFIG), recipe } }))}
           />
         )}
+        {editing && saved && <RelationsCard key={itemId} knowledgeId={itemId} />}
         <RelatedList
           label={t("library.used_by_names")}
           items={[

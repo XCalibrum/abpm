@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChoiceField, FormPage, InputField, PickerChoiceField, ProgressIndicator, Segmented, Switch, TextArea, type PickerSource } from "@/modules/design_system";
+import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { relationPath, RELATION_KINDS, type Relation, type RelationKind } from "./relationsApi";
+import type { DocumentDetail, DocumentRow } from "./sourcesApi";
+
+const KNOWLEDGE = "/config/knowledge";
+
+interface Draft {
+  kind: RelationKind;
+  value: string;
+  title: string;
+  note: string;
+  document_id: string | null;
+}
+
+/** Dodanie albo zmiana jednego powiązania. */
+export function RelationFormPage() {
+  const t = useT();
+  const navigate = useNavigate();
+  const { itemId = "", relationId } = useParams();
+  const [params] = useSearchParams();
+  const fromDocument = params.get("document");
+  const editing = !!relationId;
+  const [draft, setDraft] = useState<Draft>({ kind: "issue", value: "", title: "", note: "", document_id: fromDocument });
+  const [scope, setScope] = useState<"source" | "document">(fromDocument ? "document" : "source");
+  const [loaded, setLoaded] = useState<Relation | null>(null);
+  const [documentName, setDocumentName] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("…");
+  const [release, setRelease] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [issues, setIssues] = useState<ApiIssue[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    const fail = (e: unknown) => setErrors([humanMessage(e)]);
+    api<{ title: string }>(`/knowledge/${itemId}`).then((k) => setSourceTitle(k.title), fail);
+    if (relationId) {
+      api<Relation>(relationPath(itemId, relationId)).then((r) => {
+        setLoaded(r);
+        setDraft({ kind: r.kind, value: r.value, title: r.title, note: r.note, document_id: r.document_id });
+        setScope(r.document_id || r.document_missing ? "document" : "source");
+        setDocumentName(r.document_title ?? "");
+      }, fail);
+    } else if (fromDocument) {
+      api<DocumentDetail>(`/knowledge/${itemId}/documents/${fromDocument}`).then((d) => setDocumentName(d.title), fail);
+    }
+  }, [itemId, relationId, fromDocument]);
+
+  const documents = useMemo<PickerSource<DocumentRow>>(
+    () => ({ path: `/knowledge/${itemId}/documents`, toItem: (d) => ({ id: d.id, label: d.title, detail: d.location }) }),
+    [itemId],
+  );
+  const back = fromDocument ? `${KNOWLEDGE}/${itemId}/documents/${fromDocument}` : `${KNOWLEDGE}/${itemId}`;
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const issue = (path: string) => issues.find((i) => i.path === path)?.message;
+  const missing = !!loaded?.document_missing;
+  /** pola pokazują się po wczytaniu wpisu, inaczej wczytanie nadpisałoby to, co ktoś już wpisał */
+  const waiting = editing && !loaded;
+
+  const submit = async () => {
+    if (waiting) return;
+    if (scope === "document" && !draft.document_id && !missing) {
+      setErrors([t("rel.pick_document")]);
+      return;
+    }
+    setBusy(true);
+    setIssues([]);
+    setErrors([]);
+    try {
+      const body = { ...draft, document_id: scope === "document" ? draft.document_id : null, ...(editing ? { release } : {}) };
+      await api(editing ? relationPath(itemId, relationId!) : `/knowledge/${itemId}/relations`, { method: editing ? "PUT" : "POST", body });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
+      setErrors([humanMessage(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormPage
+      title={editing ? loaded?.title || loaded?.value || "…" : t("rel.new")}
+      crumbs={[
+        { label: t("nav.knowledge"), to: KNOWLEDGE },
+        { label: sourceTitle, to: `${KNOWLEDGE}/${itemId}` },
+      ]}
+      cancelTo={back}
+      onSubmit={submit}
+      busy={busy}
+      errors={errors}
+    >
+      <ProgressIndicator active={waiting && errors.length === 0} />
+      {!waiting && (
+        <>
+          <ChoiceField
+            label={t("rel.kind")}
+            value={draft.kind}
+            onChange={(kind) => set({ kind: kind as RelationKind })}
+            choices={RELATION_KINDS.map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
+          />
+          <InputField label={t(draft.kind === "answer" ? "rel.question" : "rel.value")} value={draft.value} onChange={(value) => set({ value })} required error={issue("value")} />
+          <InputField label={t("rel.name")} value={draft.title} onChange={(title) => set({ title })} error={issue("title")} />
+          <TextArea label={t(draft.kind === "answer" ? "rel.answer" : "rel.note")} value={draft.note} onChange={(note) => set({ note })} mono={draft.kind === "script"} rows={6} error={issue("note")} />
+          <Segmented<"source" | "document">
+            label={t("rel.scope")}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "source", label: t("rel.scope.source") },
+              { value: "document", label: t("rel.scope.document") },
+            ]}
+          />
+          {scope === "document" && (
+            <>
+              {missing && <p className="text-sm text-muted">{t("rel.document_missing")}</p>}
+              <PickerChoiceField
+                label={t("rel.document")}
+                source={documents}
+                value={draft.document_id}
+                onChange={(document_id) => set({ document_id })}
+                currentLabel={documentName || undefined}
+                empty={<p className="text-sm text-muted">{t("src.documents.empty")}</p>}
+                modalOnly
+              />
+            </>
+          )}
+          {loaded?.can_release && <Switch label={t("rel.release")} checked={release} onChange={setRelease} />}
+        </>
+      )}
+    </FormPage>
+  );
+}

@@ -1,5 +1,8 @@
 # CHANGELOG — A46 immunity
 
+## 0.3.1
+- Wynik `knowledge_relation_search` jest oznaczany jak treść wiedzy.
+
 ## 0.3.0 — 2026-12-27
 - Etap 2: bariera na argumentach sterujących (ustawienie `immunity.barrier`: `off` domyślnie, `warn`, `block`), tabela `taint_holds` i kolumny `taint_findings.verdict`, `agent_runs.barrier` (migracja `0124`).
 - `block`: obca, niepotwierdzona wartość sterująca wstrzymuje wywołanie do decyzji człowieka, z wpisami audytu `immunity.held`, `immunity.released`, `immunity.rejected`. `GET /api/immunity/holds` i `POST /api/immunity/holds/{id}`.

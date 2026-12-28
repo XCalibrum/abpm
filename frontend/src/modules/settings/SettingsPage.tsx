@@ -13,6 +13,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { setThemeDefault, THEME_KEY, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
+import { KnowledgeAgentCard } from "./KnowledgeAgentCard";
 import { LimitsCard } from "./LimitsCard";
 import { ClaudePane, CopilotPane, CursorPane, OpenAiPane } from "./RuntimeTabs";
 import { AbpmDataCard } from "./AbpmDataCard";
@@ -142,6 +143,7 @@ export function SettingsPage() {
               </div>
             </AdvancedOnly>
           </Card>
+          <KnowledgeAgentCard {...pane} history={can("settings.manage")} />
           <Card title={t("immunity.barrier")} icon={ShieldQuestion} info={t("immunity.barrier.info")}>
             <Segmented
               label={t("immunity.barrier")}

@@ -22,6 +22,7 @@ import modules.files
 import modules.form_library
 import modules.forms
 import modules.guides
+import modules.harvester
 import modules.human
 import modules.identity
 import modules.immunity
@@ -83,6 +84,7 @@ REGISTERED = (
     modules.immunity,
     modules.autonomy,
     modules.compiler,
+    modules.harvester,
     modules.presence,
     modules.twin,
 )

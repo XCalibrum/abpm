@@ -440,3 +440,32 @@ async def test_builder_items_api_for_conversation_owner(client, container):
     await _ok(client, h, "builder_delete_service", id=created["id"])
     assert (await client.get(f"/api/conversations/{conv_id}/builder-items")).json()["items"] == []
     assert (await client.get("/api/conversations/nie-ma/builder-items")).status_code == 404
+
+
+async def test_knowledge_relation_is_deleted_only_from_own_source(client, container):
+    h, _ = await _run(container)
+    own = await _ok(client, h, "builder_create_knowledge", kind="text", title="Docs", value="x")
+    saved = await _ok(
+        client, h, "builder_save_knowledge_relation", id=own["id"], kind="issue", value="DEMO-3"
+    )
+    await _ok(
+        client,
+        h,
+        "builder_delete_knowledge_relation",
+        id=own["id"],
+        relation_id=saved["relation_id"],
+    )
+    listed = await _ok(client, h, "builder_list_knowledge_relations", id=own["id"])
+    assert listed["total"] == 0
+    other = await client.post(
+        "/api/knowledge", json={"kind": "text", "title": "Cudze", "value": "y"}
+    )
+    err, text = await _call(
+        client,
+        h,
+        "builder_save_knowledge_relation",
+        id=other.json()["id"],
+        kind="issue",
+        value="DEMO-4",
+    )
+    assert err, text

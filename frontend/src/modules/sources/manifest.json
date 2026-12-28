@@ -1,7 +1,7 @@
 {
   "id": "F13",
   "name": "sources",
-  "version": "0.8.0",
+  "version": "0.10.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -9,6 +9,7 @@
     "FilesCard w SourceIndexPanel (źródło „Pliki”: przeciągnij i upuść wielu plików, lista z szukaniem i stronami, pobranie, usunięcie), KnowledgeFilePage (podgląd PDF i obrazu, tekst DOCX/DOC, opis, wersje, przywrócenie, podmiana)",
     "SourceIndexPanel (przepis MCP, linki ze stanem, drzewo wyboru, dokumenty, próbne wyszukiwanie)",
     "SourceDocumentPage (sekcje dokumentu i poprawianie kategorii)",
+    "RelationsCard (powiązania przy źródle i dokumencie), RelationFormPage, RelationsSearchPage (`/config/knowledge/relations`), RELATIONS_SEARCH",
     "DEFAULT_CONFIG, INDEXED_KINDS, KnowledgeConfig"
   ],
   "requires": [

@@ -34,6 +34,7 @@ from modules import (
     objects,
     traces,
 )
+from modules import runtime as runtime_module
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
@@ -45,6 +46,8 @@ from modules.engine import excerpts as engine_excerpts
 from modules.engine import history as engine_history
 from modules.engine import links as engine_links
 from modules.engine import scope as engine_scope
+from modules.harvester import CALL_KIND as HARVEST_CALL
+from modules.harvester import Harvester
 from modules.human import TaskListener
 from modules.quick_actions import RecordTriggers
 from modules.repair import Repair
@@ -71,6 +74,7 @@ class Container:
     #: ciche przewidywanie decyzji (A48), bez wpływu na procesy
     autonomy: autonomy.Observer
     compiler: compiler.Compiler
+    harvester: Harvester
     #: bliźniak (A43): próby procesów w zamkniętym świecie
     twins: Twins
     #: poczekalnia skutków (A41): co czeka na wysłanie i da się jeszcze zatrzymać
@@ -155,13 +159,20 @@ def build_container(settings: Settings) -> Container:
         mcp=sources_module.gateway_ports(db.sessionmaker, gateway),
         complete=source_agent,
     )
+
+    async def run_lineage(run_id: str) -> list[str]:
+        return await runtime_module.lineage(db.sessionmaker, run_id)
+
+    sources.lineage = run_lineage
     knowledge_tools = KnowledgeTools(db.sessionmaker, sources)
     remember = knowledge.collector(db.sessionmaker)
 
     async def remember_open(ctx: RunContext) -> None:
         # pamięć agenta jest wspólna: treść o zawężonych odbiorcach do niej nie trafia
         # kopia z ``fork_self`` zna rozmowę rodzica (także zawężone źródła), więc pamięć zapisuje tylko on
-        if ctx.run_id not in knowledge_tools.restricted_runs and not ctx.fork:
+        if ctx.run_id in knowledge_tools.restricted_runs or ctx.fork:
+            return
+        if not await sources.knows_restricted(ctx.run_id):
             await remember(ctx)
 
     runs.post_run.append(remember_open)  # A12: pamięć po zadaniu
@@ -211,6 +222,9 @@ def build_container(settings: Settings) -> Container:
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
 
+    async def ask_relations(prompt: str, system: str, choice: tuple[str, str | None] | None) -> str:
+        return await runs.complete(prompt, system, timeout=180.0, kind=HARVEST_CALL, choice=choice)
+
     async def ask_compiler(prompt: str, owner_id: str) -> str:
         return await runs.complete_tracked(prompt, owner_id, "Kompilator")
 
@@ -257,6 +271,7 @@ def build_container(settings: Settings) -> Container:
         record_triggers=record_triggers,
         autonomy=observer,
         compiler=shadow,
+        harvester=Harvester(db.sessionmaker, ask_relations),
         twins=twins,
         waiting=waiting,
         vectors=vectors,

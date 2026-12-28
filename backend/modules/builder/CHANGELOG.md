@@ -1,5 +1,11 @@
 # CHANGELOG — A21 builder
 
+## 0.71.1 (2026-12-28)
+- Opis `builder_list_knowledge_relations` mówi o wpisach agenta w tle. Cudzych prywatnych wpisów Budowniczy nie dostaje.
+
+## 0.71.0 — 2026-12-28
+- Powiązania wiedzy: `builder_list_knowledge_relations`, `builder_save_knowledge_relation`, `builder_delete_knowledge_relation` (tylko ze źródła utworzonego w rozmowie). Odbiorcy treści obowiązują jak w UI.
+
 ## 0.70.0 — 2026-12-28
 - Nowe narzędzie `builder_get_step_programs`: programy kompilatora i wyniki próby w cieniu (tylko odczyt).
 

@@ -76,6 +76,7 @@ const GROUPS = {
   chat: "chat",
   repair: "repair",
   assist: "text_assist,designer",
+  relations: "relations",
   other: "agent,delegation",
 } as const;
 type Group = keyof typeof GROUPS;

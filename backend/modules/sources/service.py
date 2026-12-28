@@ -13,7 +13,8 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -22,7 +23,7 @@ from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from modules import agents, audit
 from modules.identity import Principal
-from modules.sources import classify, index
+from modules.sources import classify, index, relations
 from modules.sources.connectors import (
     FACTORIES,
     Connector,
@@ -35,13 +36,23 @@ from modules.sources.connectors import (
     UrlConnector,
 )
 from modules.sources.mcp import Completer, McpConnector, build_recipe
-from modules.sources.models import SourceChunk, SourceDocument, SourceItem, SourceSection
+from modules.sources.models import (
+    KnowledgeRelation,
+    KnowledgeRestrictedRun,
+    KnowledgeUse,
+    SourceChunk,
+    SourceDocument,
+    SourceItem,
+    SourceSection,
+)
 from modules.sources.uploads import FILES_REF, FilesConnector
 
 log = logging.getLogger("abpm.sources")
 
 Embedder = Callable[[list[str]], Awaitable[tuple[list[list[float]] | None, str]]]
 ModelName = Callable[[], Awaitable[str]]
+#: przebieg i te, których treść on zna (rodzice, wcześniejsze tury rozmowy) — wstrzykiwane w ``app/wiring.py``
+Lineage = Callable[[str], Awaitable[list[str]]]
 
 DEFAULT_CHECK_MINUTES = 60
 TICK_SECONDS = 30
@@ -122,6 +133,8 @@ class SourceIndex:
             "files": self._files,
         }
         self.last_embed_error: str | None = None
+        #: wstrzykiwane w ``app/wiring.py``
+        self.lineage: Lineage | None = None
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _files(self, source: Source, env: Env) -> Connector:
@@ -675,6 +688,86 @@ class SourceIndex:
             await self.sync_item(item_id)
         await self.reclassify()
         await self.refresh_vectors()
+        await self.embed_relations()
+
+    async def embed_relations(
+        self, limit: int = EMBED_PER_TICK, ids: list[str] | None = None
+    ) -> int:
+        """Liczy brakujące wektory powiązań (nowe, zmienione i z innego modelu). Bez modelu nic nie robi."""
+        if self.embed is None or self.model_name is None:
+            return 0
+        try:
+            current = (await self.model_name()).strip()
+            if not current:
+                return 0
+            async with self.sessionmaker() as s:
+                stmt = select(KnowledgeRelation).where(KnowledgeRelation.model != current)
+                if ids is not None:
+                    stmt = stmt.where(KnowledgeRelation.id.in_(ids))
+                rows = [
+                    (r.id, r.updated_at, relations.embedding_text(r))
+                    for r in await s.scalars(stmt.limit(limit))
+                ]
+            done = 0
+            for start in range(0, len(rows), EMBED_BATCH):
+                batch = rows[start : start + EMBED_BATCH]
+                vectors, model = await self.embed([r[2] for r in batch])
+                if not vectors:
+                    break
+                async with self.sessionmaker() as s:
+                    for (relation_id, changed, _), vector in zip(batch, vectors, strict=True):
+                        # zmieniony w międzyczasie zostaje do następnego przebiegu
+                        await s.execute(
+                            update(KnowledgeRelation)
+                            .where(
+                                KnowledgeRelation.id == relation_id,
+                                KnowledgeRelation.updated_at == changed,
+                            )
+                            .values(vector=index.pack(vector), model=model, updated_at=changed)
+                        )
+                        done += 1
+                    await s.commit()
+            return done
+        except (
+            Exception
+        ) as exc:  # serwer osadzeń nie odpowiada: wyszukiwanie po słowach działa dalej
+            self.last_embed_error = str(exc)[:300] or exc.__class__.__name__
+            return 0
+
+    async def find_relations(
+        self,
+        s: AsyncSession,
+        scopes: list[index.Scope],
+        viewer: index.Viewer,
+        *,
+        query: str = "",
+        kind: str = "",
+        document_ref: str | None = None,
+        limit: int = 25,
+        offset: int = 0,
+        hidden: bool = False,
+    ) -> tuple[list[relations.Found], int]:
+        """``relations.find`` z wyszukiwaniem po znaczeniu dla opisów. Sam numer czy adres szuka się dosłownie."""
+        vector, model = None, ""
+        if scopes and self.embed is not None and len(query.split()) > 1:
+            try:
+                vectors, model = await self.embed([query.strip()[:500]])
+                vector = index.pack(vectors[0]) if vectors else None
+            except Exception as exc:
+                self.last_embed_error = str(exc)[:300] or exc.__class__.__name__
+        return await relations.find(
+            s,
+            scopes,
+            viewer,
+            query=query,
+            kind=kind,
+            document_ref=document_ref,
+            vector=vector,
+            model=model,
+            limit=limit,
+            offset=offset,
+            hidden=hidden,
+        )
 
     async def loop(self) -> None:
         while True:
@@ -817,6 +910,41 @@ class SourceIndex:
             .order_by(SourceSection.ordinal)
         )
         return row, list(sections)
+
+    async def record_use(self, run_id: str, used: list[tuple[str, str]], read: bool) -> None:
+        """Zapisuje, których dokumentów (źródło, identyfikator u źródła) przebieg użył. Błąd nie psuje narzędzia."""
+        try:
+            async with self.sessionmaker() as s:
+                for knowledge_id, ref in dict.fromkeys(used):
+                    key = (run_id, knowledge_id, ref)
+                    if row := await s.get(KnowledgeUse, key):
+                        row.read = row.read or read
+                    else:
+                        s.add(
+                            KnowledgeUse(
+                                run_id=run_id,
+                                knowledge_id=knowledge_id,
+                                document_ref=ref,
+                                read=read,
+                            )
+                        )
+                await s.commit()
+        except SQLAlchemyError:  # np. dwa równoległe odczyty tego samego dokumentu
+            log.warning("Nie zapisano użycia wiedzy przez przebieg %s", run_id, exc_info=True)
+
+    async def mark_restricted(self, run_id: str) -> None:
+        """Przebieg zna treść o zawężonych odbiorcach (zapis w bazie, więc także po restarcie i na innym węźle)."""
+        async with self.sessionmaker() as s:
+            await s.merge(KnowledgeRestrictedRun(run_id=run_id))
+            await s.commit()
+
+    async def knows_restricted(self, run_id: str) -> bool:
+        runs = await self.lineage(run_id) if self.lineage else [run_id]
+        async with self.sessionmaker() as s:
+            stmt = select(KnowledgeRestrictedRun.run_id).where(
+                KnowledgeRestrictedRun.run_id.in_(runs)
+            )
+            return await s.scalar(stmt.limit(1)) is not None
 
     async def purge(self, s: AsyncSession, knowledge_id: str) -> None:
         """Usuwa indeks źródła (np. przed ponownym zbudowaniem)."""

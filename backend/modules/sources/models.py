@@ -201,6 +201,9 @@ class KnowledgeRelation(Base):
     run_id: Mapped[str | None] = mapped_column(String(36))
     #: widzi tylko ta osoba i właściciel źródła (agent czytał wcześniej treść o zawężonych odbiorcach)
     limited_to: Mapped[str | None] = mapped_column(String(36))
+    #: znormalizowany wektor float32 albo brak (bez modelu osadzeń)
+    vector: Mapped[bytes | None] = mapped_column(LargeBinary)
+    model: Mapped[str] = mapped_column(String(200), default="", server_default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

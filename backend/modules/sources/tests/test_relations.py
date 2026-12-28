@@ -358,3 +358,37 @@ async def test_run_that_read_restricted_content_writes_private_relation(client, 
     )
     assert released.status_code == 200, released.text
     assert (await _list(client, public, headers=head["iza"]))["total"] == 1
+
+
+async def test_similar_meaning_needs_a_model_and_respects_access(client, container, people):
+    head, ids = people
+
+    async def fake(texts: list[str]):
+        # dwa wymiary: „pieniądze” i „reszta”
+        return [
+            [1.0, 0.05] if ("zwrot" in t or "pieniądze" in t) else [0.0, 1.0] for t in texts
+        ], "fake"
+
+    async def model() -> str:
+        return "fake"
+
+    kid = await _shared_source(client, head["ola"])
+    secret = await _shared_source(client, head["ola"], audience={"users": [ids["jan"]]})
+    await _add(client, kid, "DEMO-1", headers=head["jan"], title="zwrot wpłaty")
+    await _add(client, secret, "DEMO-2", headers=head["jan"], title="zwrot tajny")
+
+    async def search(who: str, q: str) -> list[tuple[str, str]]:
+        r = await client.get("/api/knowledge-relations", params={"q": q}, headers=head[who])
+        return [(x["value"], x["match"]) for x in r.json()["items"]]
+
+    assert await search("iza", "oddać pieniądze klientowi") == []  # bez modelu tylko słowa
+    container.sources.embed, container.sources.model_name = fake, model
+    assert await container.sources.embed_relations() == 2
+    assert await search("iza", "oddać pieniądze klientowi") == [("DEMO-1", "similar")]
+    assert len(await search("jan", "oddać pieniądze klientowi")) == 2
+    # sam numer szuka się dosłownie
+    assert await search("jan", "DEMO-9") == []
+    assert await search("jan", "DEMO-1") == [("DEMO-1", "exact")]
+    before = (await _list(client, kid, headers=head["ola"]))["items"][0]["updated_at"]
+    assert await container.sources.embed_relations() == 0
+    assert (await _list(client, kid, headers=head["ola"]))["items"][0]["updated_at"] == before

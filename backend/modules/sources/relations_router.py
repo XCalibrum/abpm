@@ -90,7 +90,7 @@ async def list_relations(
     ref = (
         await _document_ref(request, s, knowledge_id, document_id, viewer) if document_id else None
     )
-    found, total = await relations.find(
+    found, total = await get_container(request).sources.find_relations(
         s,
         [scope],
         viewer,
@@ -139,6 +139,7 @@ async def add_relation(
         note=body.note,
     )
     await s.commit()
+    await get_container(request).sources.embed_relations(ids=[row.id])
     return (await _out(s, p, [await relations.get(s, scope, viewer, row.id)]))[0]
 
 
@@ -171,6 +172,7 @@ async def update_relation(
         release=body.release,
     )
     await s.commit()
+    await get_container(request).sources.embed_relations(ids=[relation_id])
     return (await _out(s, p, [await relations.get(s, scope, viewer, relation_id)]))[0]
 
 
@@ -206,7 +208,7 @@ async def search_relations(
     c = get_container(request)
     scopes = await c.sources.scopes(s, list(await s.scalars(stmt)))
     viewer = await c.knowledge_tools.viewer_for(s, p.user_id)
-    found, total = await relations.find(
+    found, total = await c.sources.find_relations(
         s, scopes, viewer, query=q[:500], kind=kind[:20], limit=limit, offset=offset
     )
     return {"items": await _out(s, p, found), "total": total}

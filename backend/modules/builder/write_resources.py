@@ -252,7 +252,8 @@ def write_resource_tools(
             actor = await actor_for(s, grant, identity.Permission.SKILL_MANAGE)
             try:
                 scope, viewer = await relation_view(s, actor, item_id)
-                found, total = await relations.find(
+                assert source_index is not None
+                found, total = await source_index.find_relations(
                     s,
                     [scope],
                     viewer,

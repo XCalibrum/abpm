@@ -9,6 +9,7 @@ dokumentu, do którego je przypięto. Każda droga do powiązań (API, narzędzi
 from __future__ import annotations
 
 import re
+from array import array
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,6 +30,9 @@ MAX_NOTE = 8000
 MAX_KEY = 300
 #: ile najnowszych powiązań przegląda jedno wyszukiwanie
 MAX_SCAN = 5000
+#: ile wpisów podobnych znaczeniem dochodzi pod trafieniami po słowach i od jakiego podobieństwa
+SIMILAR = 5
+MIN_SIMILARITY = 0.2
 
 #: identyfikatory (DEMO-101, plik.sql) zostają w całości, inaczej „demo” łapałoby wszystko
 _WORD = re.compile(r"\w[\w\-.]*\w|\w{2,}", re.UNICODE)
@@ -44,6 +48,12 @@ class Found:
     #: dokument, do którego przypięto powiązanie (``None`` = całe źródło albo dokument zniknął)
     document: SourceDocument | None
     score: float = 0.0
+    #: czemu wpis pasuje: exact, text, similar (puste bez zapytania)
+    match: str = ""
+
+
+def embedding_text(row: KnowledgeRelation) -> str:
+    return "\n".join(x for x in (row.title, row.value, row.note[:1500]) if x)
 
 
 def value_key(value: str) -> str:
@@ -122,6 +132,8 @@ async def find(
     query: str = "",
     kind: str = "",
     document_ref: str | None = None,
+    vector: bytes | None = None,
+    model: str = "",
     limit: int = 25,
     offset: int = 0,
 ) -> tuple[list[Found], int]:
@@ -144,18 +156,31 @@ async def find(
     docs = await _documents(s, rows)
     key = value_key(query)
     words = [w.casefold() for w in _WORD.findall(query)][:12]
+    wanted = array("f")
+    if vector:
+        wanted.frombytes(vector)
     out: list[Found] = []
+    similar: list[Found] = []
     for row in rows:
         scope = by_id[row.knowledge_id]
         if not visible(row, scope, docs, viewer):
             continue
-        score = _score(row, key, words) if key else 0.0
-        if key and score <= 0:
-            continue
         attached = docs.get((row.knowledge_id, row.document_ref)) if row.document_ref else None
-        out.append(Found(row, scope, attached[0] if attached else None, score))
+        document = attached[0] if attached else None
+        if not key:
+            out.append(Found(row, scope, document))
+            continue
+        score = _score(row, key, words)
+        if score > 0:
+            out.append(Found(row, scope, document, score, "exact" if score == 3.0 else "text"))
+        elif vector and row.vector is not None and row.model == model:
+            near = index.dot(wanted, row.vector)
+            if near >= MIN_SIMILARITY:
+                similar.append(Found(row, scope, document, near * 0.4, "similar"))
     if key:
-        out.sort(key=lambda f: -f.score)  # stabilne: przy równej trafności najnowsze zostają wyżej
+        # stabilne sortowanie: przy równej trafności najnowsze zostają wyżej
+        out.sort(key=lambda f: -f.score)
+        out += sorted(similar, key=lambda f: -f.score)[:SIMILAR]
     return out[offset : offset + limit], len(out)
 
 
@@ -301,8 +326,11 @@ async def update(
         if not access.can_edit(actor, found.scope.owner_id):
             raise Forbidden("Udostępnić może tylko osoba, która może edytować źródło.")
         row.limited_to = None
+    before = embedding_text(row)
     row.document_ref, row.kind, row.value, row.value_key = document_ref, kind, value, key
     row.title, row.note = title, note
+    if embedding_text(row) != before:
+        row.vector, row.model = None, ""  # nowa treść: wektor do policzenia
     audit.record(
         s,
         action="knowledge.relation_update",
@@ -360,6 +388,7 @@ def to_dict(f: Found, people: dict[str, str]) -> dict[str, Any]:
         "title": row.title,
         "note": row.note,
         "origin": row.origin,
+        "match": f.match,
         "author": people.get(row.created_by, ""),
         "agent": people.get(row.agent_id or ""),
         "limited_to": people.get(row.limited_to or "", "") if row.limited_to else None,

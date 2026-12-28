@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -22,7 +22,7 @@ from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from modules import agents, audit
 from modules.identity import Principal
-from modules.sources import classify, index
+from modules.sources import classify, index, relations
 from modules.sources.connectors import (
     FACTORIES,
     Connector,
@@ -36,6 +36,7 @@ from modules.sources.connectors import (
 )
 from modules.sources.mcp import Completer, McpConnector, build_recipe
 from modules.sources.models import (
+    KnowledgeRelation,
     KnowledgeRestrictedRun,
     SourceChunk,
     SourceDocument,
@@ -685,6 +686,84 @@ class SourceIndex:
             await self.sync_item(item_id)
         await self.reclassify()
         await self.refresh_vectors()
+        await self.embed_relations()
+
+    async def embed_relations(
+        self, limit: int = EMBED_PER_TICK, ids: list[str] | None = None
+    ) -> int:
+        """Liczy brakujące wektory powiązań (nowe, zmienione i z innego modelu). Bez modelu nic nie robi."""
+        if self.embed is None or self.model_name is None:
+            return 0
+        try:
+            current = (await self.model_name()).strip()
+            if not current:
+                return 0
+            async with self.sessionmaker() as s:
+                stmt = select(KnowledgeRelation).where(KnowledgeRelation.model != current)
+                if ids is not None:
+                    stmt = stmt.where(KnowledgeRelation.id.in_(ids))
+                rows = [
+                    (r.id, r.updated_at, relations.embedding_text(r))
+                    for r in await s.scalars(stmt.limit(limit))
+                ]
+            done = 0
+            for start in range(0, len(rows), EMBED_BATCH):
+                batch = rows[start : start + EMBED_BATCH]
+                vectors, model = await self.embed([r[2] for r in batch])
+                if not vectors:
+                    break
+                async with self.sessionmaker() as s:
+                    for (relation_id, changed, _), vector in zip(batch, vectors, strict=True):
+                        # zmieniony w międzyczasie zostaje do następnego przebiegu
+                        await s.execute(
+                            update(KnowledgeRelation)
+                            .where(
+                                KnowledgeRelation.id == relation_id,
+                                KnowledgeRelation.updated_at == changed,
+                            )
+                            .values(vector=index.pack(vector), model=model, updated_at=changed)
+                        )
+                        done += 1
+                    await s.commit()
+            return done
+        except (
+            Exception
+        ) as exc:  # serwer osadzeń nie odpowiada: wyszukiwanie po słowach działa dalej
+            self.last_embed_error = str(exc)[:300] or exc.__class__.__name__
+            return 0
+
+    async def find_relations(
+        self,
+        s: AsyncSession,
+        scopes: list[index.Scope],
+        viewer: index.Viewer,
+        *,
+        query: str = "",
+        kind: str = "",
+        document_ref: str | None = None,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> tuple[list[relations.Found], int]:
+        """``relations.find`` z wyszukiwaniem po znaczeniu dla opisów. Sam numer czy adres szuka się dosłownie."""
+        vector, model = None, ""
+        if scopes and self.embed is not None and len(query.split()) > 1:
+            try:
+                vectors, model = await self.embed([query.strip()[:500]])
+                vector = index.pack(vectors[0]) if vectors else None
+            except Exception as exc:
+                self.last_embed_error = str(exc)[:300] or exc.__class__.__name__
+        return await relations.find(
+            s,
+            scopes,
+            viewer,
+            query=query,
+            kind=kind,
+            document_ref=document_ref,
+            vector=vector,
+            model=model,
+            limit=limit,
+            offset=offset,
+        )
 
     async def loop(self) -> None:
         while True:

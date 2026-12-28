@@ -277,6 +277,7 @@ class KnowledgeTools:
                 limited_to=limited_to,
             )
             await s.commit()
+        await self.sources.embed_relations(ids=[row.id])
         if not created:
             return {"id": row.id, "note": "Takie powiązanie już istnieje, nic nie zmieniono."}
         return {"id": row.id, "note": "Zapisano powiązanie." + limit_note}
@@ -295,7 +296,7 @@ class KnowledgeTools:
             if document_id:
                 document, _ = await self.sources.document(s, ids, document_id, viewer)
                 ids, document_ref = [document.knowledge_id], document.external_id
-            found, total = await relations.find(
+            found, total = await self.sources.find_relations(
                 s,
                 await self.sources.scopes(s, ids),
                 viewer,
@@ -314,6 +315,7 @@ class KnowledgeTools:
             "wyniki": [
                 {
                     **_brief(x.row),
+                    **({"match": x.match} if x.match else {}),
                     "title": x.document.title if x.document else x.scope.title,
                     "source": x.scope.title,
                     "document_id": x.document.id if x.document else None,

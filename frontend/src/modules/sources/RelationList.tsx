@@ -71,6 +71,7 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{t(`rel.kind.${item.kind}`)}</span>
                     <span className="min-w-0 break-words font-medium">{name}</span>
+                    {item.match === "similar" && <span className="shrink-0 text-xs text-muted">{t("rel.similar")}</span>}
                     {url && (
                       <a href={url} target="_blank" rel="noreferrer noopener" aria-label={`${t("rel.open")}: ${name}`} className="text-muted hover:text-text">
                         <ExternalLink size={14} aria-hidden />

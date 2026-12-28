@@ -188,7 +188,7 @@ def pack(vector: list[float]) -> bytes:
     return array("f", (v / norm for v in vector)).tobytes()
 
 
-def _dot(query: array[float], blob: bytes) -> float:
+def dot(query: array[float], blob: bytes) -> float:
     other = array("f")
     other.frombytes(blob)
     if len(other) != len(query):
@@ -247,7 +247,7 @@ async def _semantic(
     )
     async for chunk_id, blob in result:
         if blob is not None:
-            scored.append((_dot(query, blob), chunk_id))
+            scored.append((dot(query, blob), chunk_id))
     scored.sort(reverse=True)
     return [chunk_id for _, chunk_id in scored[:CANDIDATES]]
 

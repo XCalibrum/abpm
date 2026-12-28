@@ -23,6 +23,8 @@ export interface Relation {
   limited_to: string | null;
   created_at: string;
   updated_at: string;
+  /** czemu pasuje do szukanego: dokładnie, po słowach albo podobnym znaczeniem */
+  match?: "exact" | "text" | "similar" | "";
   can_change: boolean;
   can_release: boolean;
 }

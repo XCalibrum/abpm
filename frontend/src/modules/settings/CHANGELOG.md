@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.21.0 — 2026-12-28
+- Karta „API danych” (Ustawienia, System): klienci API, wybór obiektów w oknie, sekret, OpenAPI.
+
 ## 0.20.0 — 2026-12-27
 - Zakładka Claude CLI: przełącznik „Praca równoległa” (`runtime.fork_enabled`, domyślnie wyłączony).
 

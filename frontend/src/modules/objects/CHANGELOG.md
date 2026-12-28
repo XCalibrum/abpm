@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.22.0 — 2026-12-28
+- Karta „API” w edytorze obiektu: przełącznik pobierania rekordów, adres i klienci z dostępem (odpięcie).
+
 ## 0.21.0 — 2026-12-26
 - Edytor obiektu i układu rekordu: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie.
 

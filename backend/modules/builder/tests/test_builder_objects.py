@@ -42,6 +42,19 @@ async def test_agent_creates_lists_and_updates_object(client, container):
     assert not err and len(json.loads(text)["fields"]) == 3
 
 
+async def test_agent_turns_object_api_on(client, container):
+    h = await _headers(container, client)
+    err, text = await _call(client, h, "builder_create_object", spec=SPEC)
+    oid = json.loads(text)["id"]
+    err, text = await _call(client, h, "builder_set_object_api", id=oid, enabled=True)
+    assert not err and json.loads(text)["api_enabled"] is True, text
+    assert json.loads(text)["records_path"].endswith("/records")
+    err, text = await _call(client, h, "builder_get_object", id=oid)
+    assert json.loads(text)["api_enabled"] is True
+    err, text = await _call(client, h, "builder_set_object_api", id=oid, enabled="tak")
+    assert err and "enabled" in text
+
+
 async def test_object_errors_explain_fields_and_executor_is_forbidden(client, container):
     h = await _headers(container, client)
     bad = {"name": "Zly", "fields": [{"label": "Wybór", "type": "choice"}]}

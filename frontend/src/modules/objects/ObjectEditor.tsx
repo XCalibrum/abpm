@@ -9,6 +9,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { ObjectApiCard } from "./ObjectApiCard";
 import { QuickActionsCard } from "./QuickActionsCard";
 import { RecordTriggersCard } from "./RecordTriggersCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
@@ -28,6 +29,7 @@ interface ObjectDetail extends AuditInfo, VersionState {
   folder_id?: string | null;
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
+  api_enabled?: boolean;
 }
 
 /**
@@ -242,6 +244,7 @@ export function ObjectFormPage() {
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && <RecordTriggersCard objectId={objectId} />}
+              {editing && audit?.key && <ObjectApiCard objectId={objectId} objectKey={audit.key} enabled={!!audit.api_enabled} published={audit.published_version != null} />}
             </>
           )
         }

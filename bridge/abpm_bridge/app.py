@@ -71,7 +71,11 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/ext/v1/conversations/{conv_id}/messages", ("POST",)),
     ("/api/ext/v1/conversations/{conv_id}/cancel", ("POST",)),
     ("/api/ext/v1/conversations/{conv_id}/messages/{run_id}/events", ("GET",)),
+    # API danych: klient API (client credentials, token z /api/ext/oauth/token) pobiera rekordy obiektów
+    ("/api/ext/v1/objects", ("GET", "OPTIONS")),
+    ("/api/ext/v1/objects/{object_id}/records", ("GET", "OPTIONS")),
     ("/api/ext/v1/objects/{object_id}/records/{token}", ("GET", "OPTIONS")),
+    ("/api/ext/v1/data/openapi.json", ("GET", "OPTIONS")),
     ("/api/ext/v1/openapi.json", ("GET",)),
     ("/.well-known/oauth-authorization-server", ("GET",)),
 )

@@ -34,6 +34,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_publish_process": ("process", "id"),
     "builder_update_object": ("object", "id"),
     "builder_publish_object": ("object", "id"),
+    "builder_set_object_api": ("object", "id"),
     "builder_save_view": ("object", "id"),
     "builder_save_related_list": ("object", "id"),
     "builder_save_quick_action": ("object", "id"),

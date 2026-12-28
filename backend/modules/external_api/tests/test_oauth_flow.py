@@ -64,7 +64,7 @@ async def test_metadata_points_to_consent_page_and_token_endpoint(client):
     assert meta["authorization_endpoint"] == "https://xbpm.example.com/oauth/authorize"
     assert meta["token_endpoint"].endswith("/api/ext/oauth/token")
     assert meta["code_challenge_methods_supported"] == ["S256"]
-    assert meta["token_endpoint_auth_methods_supported"] == ["none"]
+    assert meta["token_endpoint_auth_methods_supported"][0] == "none"
 
 
 async def test_consent_request_describes_client_and_scopes(client):

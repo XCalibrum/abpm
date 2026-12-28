@@ -19,6 +19,7 @@ OBJECT_TOOLS = (
     "builder_create_object",
     "builder_update_object",
     "builder_publish_object",
+    "builder_set_object_api",
     "builder_query_records",
     "builder_record_access",
     "builder_save_record",
@@ -123,6 +124,28 @@ def object_tools(
                 "id": obj.id,
                 "link": link_for("object", obj.id),
                 "published_version": obj.published_version,
+            }
+
+    async def set_object_api(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        enabled = args.get("enabled")
+        if not isinstance(enabled, bool):
+            raise DomainError("builder.bad_args", "Podaj enabled: true albo false.")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                obj = await objects.set_api(s, actor, object_id, enabled)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.api", "object", obj.id)
+            await s.commit()
+            return {
+                "id": obj.id,
+                "link": link_for("object", obj.id),
+                "api_enabled": obj.api_enabled,
+                "records_path": f"/api/ext/v1/objects/{obj.key}/records",
             }
 
     async def record_access(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
@@ -374,6 +397,20 @@ def object_tools(
                     "required": ["id"],
                 },
                 handler=publish_object,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_set_object_api",
+                description=(
+                    "Włącza albo wyłącza pobieranie rekordów obiektu przez API zewnętrzne (inne systemy). Włączaj "
+                    "tylko na wyraźną prośbę użytkownika. Dostęp dostaje dopiero klient API z tym obiektem, którego "
+                    "administrator dodaje w Ustawieniach (sekretu nie da się utworzyć stąd)."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}, "enabled": {"type": "boolean"}},
+                    "required": ["id", "enabled"],
+                },
+                handler=set_object_api,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_query_records",

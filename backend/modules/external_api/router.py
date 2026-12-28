@@ -31,9 +31,18 @@ from app.deps import db_session, get_container
 from app.version import VERSION
 from app.wiring import Container
 from modules import files, settings
-from modules.external_api import addon_api, agent_chat, api, clients, oauth, push
+from modules.external_api import (
+    addon_api,
+    agent_chat,
+    api,
+    clients,
+    data_clients,
+    data_router,
+    oauth,
+    push,
+)
 from modules.external_api.cors import ExtCorsMiddleware
-from modules.external_api.deps import Caller, ensure_enabled, scope
+from modules.external_api.deps import Caller, api_base, ensure_enabled, scope, web_base
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 
@@ -63,12 +72,6 @@ def _ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-async def web_base(request: Request, s: AsyncSession) -> str:
-    """Adres XBPM w przeglądarce użytkownika (Ustawienia), a gdy pusty adres żądania."""
-    configured = str(await settings.get_value(s, settings.EXT_WEB_URL)).strip().rstrip("/")
-    return configured or str(request.base_url).rstrip("/")
-
-
 async def bridge_public_url(request: Request, s: AsyncSession) -> str:
     """Publiczny adres mostu (Ustawienia, a gdy pusty ``ABPM_BRIDGE_PUBLIC_URL``) albo pusty napis."""
     configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
@@ -88,16 +91,6 @@ async def desktop_web_on_bridge(request: Request, s: AsyncSession) -> bool:
         if not await settings.get_value(s, key):
             return False
     return bool(await bridge_public_url(request, s))
-
-
-async def api_base(request: Request, s: AsyncSession) -> str:
-    """Adres, pod którym aplikacja woła API: przez most jego publiczny adres, inaczej adres żądania."""
-    if getattr(request.state, "via_bridge", False):
-        configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
-        public_url = configured or get_container(request).settings.bridge_public_url
-        if public_url:
-            return public_url.rstrip("/")
-    return str(request.base_url).rstrip("/")
 
 
 class AuthorizeIn(BaseModel):
@@ -182,34 +175,47 @@ def _token_error(error: str, status: int = 400) -> JSONResponse:
     )
 
 
-def _basic_client(request: Request) -> str:
-    """Identyfikator klienta z nagłówka Basic (RFC 6749 §2.3.1, np. Auth Provider w Salesforce z opcją wysyłania
-    poświadczeń w nagłówku). Klient jest publiczny, więc dołączony sekret niczego nie zmienia i jest pomijany."""
+def _basic(request: Request) -> tuple[str, str]:
+    """Identyfikator i sekret z nagłówka Basic (RFC 6749 §2.3.1). Aplikacje wbudowane są publiczne, więc ich sekret
+    (np. Auth Provider w Salesforce) jest pomijany. Klient API danych sekret mieć musi."""
     kind, _, value = (request.headers.get("authorization") or "").partition(" ")
     if kind.lower() != "basic":
-        return ""
+        return "", ""
     try:
         raw = base64.b64decode(value.strip(), validate=True).decode()
     except (binascii.Error, UnicodeDecodeError):
-        return ""
-    return raw.partition(":")[0][:500]
+        return "", ""
+    client_id, _, secret = raw.partition(":")
+    return client_id[:500], secret[:500]
 
 
 @public.post("/oauth/token")
 async def token(request: Request, s: AsyncSession = Depends(db_session)) -> JSONResponse:
-    """Punkt tokenu (RFC 6749 §3.2): ``authorization_code`` z PKCE i ``refresh_token``. Klient publiczny, bez
-    sekretu. Odpowiedź bez ciasteczek i z ``no-store``."""
+    """Punkt tokenu (RFC 6749 §3.2): ``authorization_code`` z PKCE i ``refresh_token`` dla aplikacji (klient
+    publiczny, bez sekretu) oraz ``client_credentials`` dla klientów API danych. Odpowiedź bez ciasteczek i z
+    ``no-store``."""
     await ensure_enabled(request, s)
     form = await request.form()
     field = {k: str(form.get(k) or "")[:500] for k in form.keys()}
-    client_id = field.get("client_id", "") or _basic_client(request)
+    basic_id, basic_secret = _basic(request)
+    client_id = field.get("client_id", "") or basic_id
     grant = field.get("grant_type", "")
     if not _token_by_ip.allow(_ip(request) or "?") or not _token_by_client.allow(client_id[:60]):
         return _token_error("slow_down", 429)
-    if clients.get(client_id) is None:
+    machine = data_clients.is_data_client(client_id)
+    if not machine and clients.get(client_id) is None:
         return _token_error("invalid_client", 401)
+    if machine != (grant == "client_credentials") and grant in (
+        "authorization_code",
+        "refresh_token",
+        "client_credentials",
+    ):
+        return _token_error("unauthorized_client")
     try:
-        if grant == "authorization_code":
+        if grant == "client_credentials":
+            secret = field.get("client_secret", "") or basic_secret
+            result = await data_clients.issue_token(s, client_id, secret)
+        elif grant == "authorization_code":
             device = (request.headers.get("user-agent") or "")[:120]
             result = await oauth.exchange_code(
                 s,
@@ -797,16 +803,6 @@ async def message_events(
     )
 
 
-@v1.get("/objects/{object_id}/records/{record_id}")
-async def read_record(
-    object_id: str,
-    record_id: str,
-    caller: Caller = Depends(scope("data.read")),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    return await api.read_record(s, caller.principal, object_id, record_id)
-
-
 @v1.api_route("/addons/{addon_id}/{path:path}", methods=["GET", "POST"], include_in_schema=False)
 async def addon_route(
     addon_id: str, path: str, request: Request, s: AsyncSession = Depends(db_session)
@@ -841,7 +837,9 @@ async def openapi(request: Request, s: AsyncSession = Depends(db_session)) -> di
     return doc
 
 
+v1.include_router(data_router.v1)
 public.include_router(v1)
+router.include_router(data_router.admin)
 
 
 @well_known.get("/.well-known/oauth-authorization-server", include_in_schema=False)
@@ -855,9 +853,13 @@ async def metadata(request: Request, s: AsyncSession = Depends(db_session)) -> d
         "token_endpoint": f"{base}/api/ext/oauth/token",
         "revocation_endpoint": f"{base}/api/ext/oauth/revoke",
         "response_types_supported": ["code"],
-        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "grant_types_supported": ["authorization_code", "refresh_token", "client_credentials"],
         "code_challenge_methods_supported": ["S256"],
-        "token_endpoint_auth_methods_supported": ["none"],
+        "token_endpoint_auth_methods_supported": [
+            "none",
+            "client_secret_basic",
+            "client_secret_post",
+        ],
         "scopes_supported": list(clients.SCOPES),
         "service_documentation": f"{base}/api/ext/v1/openapi.json",
     }

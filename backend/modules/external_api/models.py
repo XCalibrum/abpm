@@ -92,3 +92,20 @@ class ExtPushWatch(Base):
         String(36), ForeignKey("ext_grants.id", ondelete="CASCADE"), primary_key=True
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class ExtApiClient(Base):
+    """Klient API danych (OAuth 2.0 client credentials): inny system pobiera rekordy wybranych obiektów.
+    W bazie jest tylko skrót sekretu (SHA-256, sekret to 256 bitów losowości)."""
+
+    __tablename__ = "ext_api_clients"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    client_id: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
+    secret_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: obiekty, które klient może czytać (tylko te z włączonym API)
+    object_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

@@ -29,6 +29,7 @@ TOOLS = [
     "builder_create_object",
     "builder_update_object",
     "builder_publish_object",
+    "builder_set_object_api",
     "builder_query_records",
     "builder_record_access",
     "builder_save_record",

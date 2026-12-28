@@ -7,6 +7,7 @@ import csv
 import io
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -398,12 +399,20 @@ def audit_read(
 ) -> None:
     """Ślad odczytu rekordów (kto, kiedy, z którego przebiegu procesu), np. dla audytu bezpieczeństwa. Jeden wpis na
     rekord, najwyżej ``MAX_AUDITED_READS`` na odczyt. ``via``: ``step`` (krok „Odczytaj rekordy”), ``agent``
-    (narzędzie agenta), ``context`` (rekord dołączony do rozmowy albo startu) lub ``user``."""
+    (narzędzie agenta), ``context`` (rekord dołączony do rozmowy albo startu), ``api`` (pobranie przez API
+    zewnętrzne) lub ``user``."""
+    actor_type = (
+        audit.ActorType.AGENT
+        if via in ("step", "agent")
+        else audit.ActorType.API
+        if via == "api"
+        else audit.ActorType.USER
+    )
     for record_id in record_ids[:MAX_AUDITED_READS]:
         audit.record(
             s,
             action="object_record.read",
-            actor_type=audit.ActorType.AGENT if via in ("step", "agent") else audit.ActorType.USER,
+            actor_type=actor_type,
             actor_id=actor_id,
             run_id=run_id,
             target_type="object_record",
@@ -749,6 +758,7 @@ async def query_records(
     desc: bool = False,
     limit: int = 50,
     offset: int = 0,
+    updated_after: datetime | None = None,
 ) -> tuple[list[ObjectRecord], int]:
     keys = {f["key"] for f in _visible(obj)}
     tree = as_tree(filters)
@@ -776,6 +786,8 @@ async def query_records(
         else:
             clauses.append(clause)
     where = (ObjectRecord.object_id == obj.id, ObjectRecord.deleted_at.is_(None), *clauses)
+    if updated_after is not None:
+        where = (*where, ObjectRecord.updated_at > updated_after)
     layer = overlay.active()
     shadows = await layer.all(s, obj.id) if layer is not None else {}
     if shadows:  # rekordy zmienione w próbie zastępują te z bazy i przechodzą przez te same warunki

@@ -19,7 +19,7 @@ from sqlalchemy.orm import defer
 
 from app.core.errors import Conflict, DomainError
 from app.core.taint import CLEAN, foreign
-from modules import audit, effects, engine, files, forms, human, objects, processes, settings
+from modules import audit, effects, engine, files, forms, human, processes, settings
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
 from modules.human import HumanTask
@@ -374,17 +374,6 @@ async def open_tasks(
 
 async def count_open_tasks(s: AsyncSession, p: Principal, q: str = "") -> int:
     return await human.count_tasks(s, human.TaskFilter(p, own=True, q=q))
-
-
-async def read_record(
-    s: AsyncSession, p: Principal, object_id: str, record_id: str
-) -> dict[str, Any]:
-    """Rekord obiektu z tą samą kontrolą co w UI (``record.view``). Pola poufne zawsze zamaskowane."""
-    p.require(Permission.RECORD_VIEW)
-    obj = await objects.get_live(s, object_id)
-    rec = await objects.records.get_record(s, obj, record_id)
-    data = objects.records.record_dict(rec)
-    return {**data, "data": objects.records.masked(obj, data["data"])}
 
 
 # --- funkcje włączane przez administratora (pulpit) ----------------------------------------------

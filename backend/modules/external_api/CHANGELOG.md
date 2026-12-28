@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.8.0 — 2026-12-28
+- API danych: `GET /v1/objects`, `.../records` (filtry, sortowanie, strony, `updated_after`), `.../records/{id}`, `GET /v1/data/openapi.json` z typami pól. Klienci API (`/api/ext/api-clients`, `grant_type=client_credentials`) z wybranymi obiektami. Także przez most. Zmiana zachowania: rekordy czyta się tylko z obiektów z włączonym API (również token `data.read` aplikacji).
+
 ## 0.7.0 — 2026-12-27
 - Pilot w aplikacjach: nowy zakres `pilots.use` i flaga `features.pilot` (dodatek zainstalowany, włączony, z trasami dla aplikacji, osoba ma `remote.view`). Trasy dodatku pod `/v1/addons/pilot/...` (platforma sprawdza token, zakres i uprawnienie), żądania zmieniające w audycie jako `ext.addon_call`.
 - Procesy i agenci uruchamiani z pilota w aplikacji podlegają tym samym regułom co pozostałe trasy: „Dostępny w” i przełączniki administratora.

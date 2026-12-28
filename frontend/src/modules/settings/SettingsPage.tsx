@@ -21,6 +21,7 @@ import { AboutCard } from "./AboutCard";
 import { AutostartCard } from "./AutostartCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DomainLoginCard } from "./DomainLoginCard";
+import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { LogoCard } from "./LogoCard";
@@ -104,6 +105,7 @@ export function SettingsPage() {
   const gated: Partial<Record<Tab, boolean>> = { login: manageUsers, mail: manageUsers, languages: can("settings.manage") };
   const tab: Tab = TABS.includes(requested as Tab) && gated[requested as Tab] !== false ? (requested as Tab) : "cli";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
+  const apiClientId = tab === "system" && can("settings.manage") ? params.get("api_client") : null;
   const tabs: TabItem<Tab>[] = [
     { value: "cli", label: t("settings.tab.cli"), icon: Terminal },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
@@ -122,6 +124,7 @@ export function SettingsPage() {
   const num = (key: string) => String(items[key]?.value ?? "");
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
 
+  if (apiClientId) return <ApiClientFormPage clientId={apiClientId} onDone={() => setParams({ tab: "system" }, { replace: true })} onCreated={(id) => setParams({ tab: "system", api_client: id }, { replace: true })} />;
   if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
   if (tab === "languages" && params.get("lang") === "new") return <AddLanguagePage />;
 
@@ -280,6 +283,7 @@ export function SettingsPage() {
               )}
             </Card>
             <ExtAppsCard {...pane} />
+            {can("settings.manage") && <ApiClientsCard {...pane} onOpen={(id) => setParams({ tab: "system", api_client: id })} />}
             {can("command.manage") && <CommandsCard onOpen={(id) => setParams({ tab: "system", command: id })} />}
             {can("settings.manage") && <LogsCard />}
             <AbpmDataCard model={String(items[KEYS.embeddingModel]?.value ?? "")} error={errors[KEYS.embeddingModel]} onModel={(v) => void save(KEYS.embeddingModel, v)} />

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
 from app.core.errors import DomainError
-from app.deps import db_session
+from app.deps import db_session, get_container
 from modules import settings, triggers
 from modules.external_api import clients, oauth
 from modules.external_api.clients import Client
@@ -44,7 +44,23 @@ async def ensure_enabled(request: Request, s: AsyncSession) -> None:
         raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
 
 
-def _unauthorized(error: str = "invalid_token") -> DomainError:
+async def web_base(request: Request, s: AsyncSession) -> str:
+    """Adres XBPM w przeglądarce użytkownika (Ustawienia), a gdy pusty adres żądania."""
+    configured = str(await settings.get_value(s, settings.EXT_WEB_URL)).strip().rstrip("/")
+    return configured or str(request.base_url).rstrip("/")
+
+
+async def api_base(request: Request, s: AsyncSession) -> str:
+    """Adres, pod którym aplikacja woła API: przez most jego publiczny adres, inaczej adres żądania."""
+    if getattr(request.state, "via_bridge", False):
+        configured = str(await settings.get_value(s, settings.BRIDGE_URL)).strip().rstrip("/")
+        public_url = configured or get_container(request).settings.bridge_public_url
+        if public_url:
+            return public_url.rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+def unauthorized(error: str = "invalid_token") -> DomainError:
     return DomainError(
         "ext.unauthorized",
         "Zaloguj się ponownie w aplikacji.",
@@ -58,12 +74,12 @@ def scope(name: str) -> Callable[..., Awaitable[Caller]]:
         await ensure_enabled(request, s)
         header = request.headers.get("authorization", "")
         if not header.lower().startswith("bearer ") or not header[7:].strip():
-            raise _unauthorized("invalid_request")
+            raise unauthorized("invalid_request")
         try:
             access = await oauth.verify_access(s, header[7:].strip())
         except triggers.AuthRejected as exc:
             log.info("Token aplikacji odrzucony: %s", exc.reason)
-            raise _unauthorized() from None
+            raise unauthorized() from None
         if name not in access.scopes:
             raise DomainError(
                 "ext.scope",
@@ -73,7 +89,7 @@ def scope(name: str) -> Callable[..., Awaitable[Caller]]:
             )
         client = clients.get(access.grant.client_id)
         if client is None:
-            raise _unauthorized()
+            raise unauthorized()
         principal = await principal_for(s, access.user)
         library.set_actor(s, principal.user_id)
         request.state.user = principal

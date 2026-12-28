@@ -42,11 +42,22 @@ async def list_objects(
     limit: int = 50,
     offset: int = 0,
     folder_id: str | None = None,
+    api: bool = False,
+    ids: str | None = Query(default=None, max_length=4000),
     _: Principal = Depends(definition_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    """``api=true``: tylko obiekty z włączonym API. ``ids``: wskazane obiekty (po przecinku), bez względu na ``api``."""
     limit, offset = page_params(limit, offset, 100)
-    rows, total = await service.search(s, q[:100], limit, offset, folder_id)
+    rows, total = await service.search(
+        s,
+        q[:100],
+        limit,
+        offset,
+        folder_id,
+        api_only=api and ids is None,
+        ids=None if ids is None else [x for x in ids.split(",") if x],
+    )
     return {"items": [service.summary(r) for r in rows], "total": total}
 
 
@@ -125,6 +136,23 @@ async def object_meta(
     await move_to_folder(s, p, item, body)
     await s.commit()
     return service.to_dict(item)
+
+
+class ApiIn(BaseModel):
+    enabled: bool
+
+
+@router.put("/{object_id}/api")
+async def object_api(
+    object_id: str,
+    body: ApiIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Czy rekordy obiektu można pobierać przez API zewnętrzne (działa od razu, bez publikacji)."""
+    obj = await service.set_api(s, p, object_id, body.enabled)
+    await s.commit()
+    return service.to_dict(obj)
 
 
 @router.put("/{object_id}")

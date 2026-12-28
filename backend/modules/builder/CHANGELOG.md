@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.69.0 — 2026-12-28
+- Nowe narzędzie `builder_set_object_api`: włącza albo wyłącza pobieranie rekordów obiektu przez API zewnętrzne. Klientów API i ich sekretów narzędzia nie tworzą.
+
 ## 0.68.1
 - Serwer MCP obsługiwany przez dodatek widać na liście i da się go dodać do skilla, ale nie zmienia go Budowniczy (odsyła do dodatku). Udostępnienie elementu dodatku agentom zostaje decyzją człowieka.
 

@@ -141,6 +141,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "name": obj.name,
         "description": obj.description,
         "folder_id": obj.folder_id,
+        "api_enabled": bool(obj.api_enabled),
         "fields": upgrade_fields([f for f in obj.fields if not f.get("hidden")]),
         "sections": obj.sections,
         "layouts": _pruned(obj.layouts, [f for f in obj.fields if not f.get("hidden")]),
@@ -181,7 +182,14 @@ async def get(s: AsyncSession, object_id: str) -> ObjectDef:
 
 
 async def search(
-    s: AsyncSession, q: str = "", limit: int = 50, offset: int = 0, folder_id: str | None = None
+    s: AsyncSession,
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    folder_id: str | None = None,
+    *,
+    api_only: bool = False,
+    ids: list[str] | None = None,
 ) -> tuple[list[ObjectDef], int]:
     """Obiekty po nazwie, opcjonalnie z jednego folderu (``root`` to poziom główny)."""
     stmt = select(ObjectDef).order_by(func.lower(ObjectDef.name))
@@ -191,6 +199,10 @@ async def search(
         stmt = stmt.where(ObjectDef.folder_id == folder_id)
     if q.strip():
         stmt = stmt.where(or_(contains(ObjectDef.name, q), contains(ObjectDef.key, q)))
+    if api_only:
+        stmt = stmt.where(ObjectDef.api_enabled.is_(True))
+    if ids is not None:
+        stmt = stmt.where(ObjectDef.id.in_(ids))
     rows = list(await s.scalars(stmt))
     return rows[offset : offset + limit], len(rows)
 
@@ -281,6 +293,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         key=obj.key,
         name=obj.name,
         description=obj.description,
+        api_enabled=obj.api_enabled,
         fields=upgrade_fields(obj.published_fields),
         sections=obj.sections,
         layouts=obj.layouts,
@@ -373,6 +386,15 @@ async def set_layouts(
     obj.layouts = _layouts(spec)
     await s.flush()
     _audit(s, actor, "object.update", obj, layouts=len(spec.layouts or []))
+    return obj
+
+
+async def set_api(s: AsyncSession, actor: Principal, object_id: str, enabled: bool) -> ObjectDef:
+    """Włącza albo wyłącza pobieranie rekordów obiektu przez API zewnętrzne."""
+    obj = await get(s, object_id)
+    if obj.api_enabled != enabled:
+        obj.api_enabled = enabled
+        _audit(s, actor, "object.api_on" if enabled else "object.api_off", obj)
     return obj
 
 

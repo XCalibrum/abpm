@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md)
 
-**wersja kontraktu:** 0.3.0 · **Źródło:** nowy (`todo/plugin-PLAN.md`, Etap 0).
+**wersja kontraktu:** 0.8.0 · **Źródło:** nowy (`todo/plugin-PLAN.md`, Etap 0).
 
 ## (a) Cel
 Aplikacje poza XBPM (ośmiornica na pulpicie, dodatki poczty, komponent Salesforce) uruchamiają procesy w imieniu
@@ -59,14 +59,20 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    `pilots.use`, uprawnienie `remote.view`, kanały desktop i mobile). `features.pilot` w `/me`. Trasę daje
    `router.client_api` dodatku, a reguły kanału („Dostępny w”, przełączniki) egzekwuje `Host` (`modules/addons/client.py`).
    Kształt odpowiedzi Pilota: README dodatku `xbpm-pilot`.
+5d. API danych (`data_api.py`, `data_router.py`, `data_clients.py`): rekordy obiektów z włączonym API
+   (`ObjectDef.api_enabled`, karta „API” obiektu) i opublikowaną definicją. Czyta klient API (client credentials na
+   `/api/ext/oauth/token`, Basic albo `client_id`+`client_secret`, token 1 h z `aud` `xbpm-data`, tylko wybrane
+   obiekty) albo osoba przez aplikację z zakresem `data.read` i prawem `record.view`. Pola poufne zamaskowane, bez
+   filtrowania i sortowania po nich, pola usunięte nie wychodzą. Każdy odczyt jest w historii dostępu rekordu
+   (`actor_type` `api`). Limit 600 żądań na minutę. Wymiana sekretu i usunięcie klienta odcinają tokeny od razu.
 6. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
 7. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
    `.cors_origins`, `.redirects.<klient>`.
 
 ## (d) Granice
-- Nie ma własnej logiki widoczności ani uprawnień. Nie wydaje tokenów bez zgody osoby (brak client credentials).
+- Nie ma własnej logiki widoczności ani uprawnień. Tokeny w imieniu osoby tylko za jej zgodą. Client credentials mają wyłącznie klienci API danych (tylko odczyt rekordów).
 - SSE nie działa przez most (most buforuje odpowiedź): aplikacje z chmury odpytują `GET /runs/{id}`.
-- Rekordy obiektów tylko do odczytu, z polami poufnymi zamaskowanymi.
+- Rekordy obiektów tylko do odczytu, z polami poufnymi zamaskowanymi, i tylko z obiektów z włączonym API.
 
 ## (e) Testy
 - `cd backend && .venv/Scripts/python -m pytest modules/external_api tests/test_security_ext_api.py`

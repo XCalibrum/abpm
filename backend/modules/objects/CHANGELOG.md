@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.28.0 — 2026-12-28
+- Pole `api_enabled` obiektu i `PUT /api/objects/{id}/api` (`set_api`, migracja 0126). `GET /api/objects?api=true&ids=`. `query_records(updated_after=)`, `audit_read(via='api')`.
+
 ## 0.27.0 — 2026-12-27
 - Filtr po polu bez flagi „filtrowalne” liczy baza na kolumnie JSON (`scan.py`), bez wczytywania wszystkich rekordów do pamięci. Python zostaje dla pól poufnych, plików i nietypowych wartości warunku.
 

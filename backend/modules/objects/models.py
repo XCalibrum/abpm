@@ -37,6 +37,10 @@ class ObjectDef(Audited, Owned, Foldered, Base):
     )
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    #: rekordy tego obiektu można pobierać przez API zewnętrzne (A35). Ustawienie obiektu, nie wersji pól
+    api_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     #: SZKIC pól (to edytuje człowiek). Rekordy i strony używają ``published_fields``
     fields: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
     #: numer ostatniej opublikowanej wersji (0 = nic nie opublikowano)

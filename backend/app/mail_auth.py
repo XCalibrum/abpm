@@ -13,11 +13,19 @@ from app.core.outbound import HttpFactory
 from modules import credentials, identity, mail, services
 
 #: „Login i hasło” to zwykłe logowanie SMTP, pozostałe dają token dla XOAUTH2
-KINDS = ("basic", "bearer", "oauth2_client_credentials", "oauth2_jwt")
+KINDS: tuple[str, ...] = (
+    "basic",
+    "bearer",
+    "oauth2_client_credentials",
+    "oauth2_jwt",
+    "oauth2_browser",
+)
 TOKEN_TIMEOUT = 15.0
 
 
 class CredentialMailAuth:
+    kinds: tuple[str, ...] = KINDS
+
     def __init__(self, store: credentials.CredentialStore, http: HttpFactory) -> None:
         self.store = store
         self.http = http
@@ -44,6 +52,8 @@ class CredentialMailAuth:
             return mail.MailAuth(cred.secret["username"], password=cred.secret["password"])
         if cred.kind == "bearer":
             return mail.MailAuth(mailbox, token=cred.secret["token"])
+        if cred.kind == "oauth2_browser":  # sejf sam odświeża token z logowania w przeglądarce
+            return mail.MailAuth(mailbox, token=cred.secret["access_token"])
         if cred.kind not in KINDS:
             raise DomainError("mail.credential", "To poświadczenie nie pasuje do skrzynki.")
         async with self.http.client(timeout=TOKEN_TIMEOUT) as client:

@@ -111,11 +111,14 @@ def to_dict(svc: TriggerService) -> dict[str, Any]:
 
 
 def listener_status(svc: TriggerService) -> dict[str, Any] | None:
-    """Stan słuchacza kolejki lub tematu: ``stopped`` (wyłączony), ``connecting``, ``connected`` albo ``error``."""
+    """Stan słuchacza kolejki lub tematu: ``stopped`` (wyłączony), ``connecting``, ``connected``, ``waiting`` (dodatek czeka,
+    powód w ``error``) albo ``error``."""
     if svc.kind not in LISTENERS:
         return None
     if not svc.enabled:
         state = "stopped"
+    elif svc.listener_state == "waiting":
+        state = "waiting"
     elif svc.listener_state == "error" or (svc.last_error and svc.listener_state != "connected"):
         state = "error"
     elif svc.listener_state == "connected":
@@ -123,7 +126,8 @@ def listener_status(svc: TriggerService) -> dict[str, Any] | None:
     else:  # ``retry`` to prośba o natychmiastową próbę, widoczna jak łączenie
         state = "connecting"
     since = svc.listener_since.isoformat() if svc.listener_since else None
-    return {"state": state, "since": since, "error": svc.last_error if state == "error" else None}
+    note = svc.last_error if state in ("error", "waiting") else None
+    return {"state": state, "since": since, "error": note}
 
 
 async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> TriggerService:
@@ -1773,7 +1777,19 @@ class Triggers:
                             await self._set_state(svc_id, "connected", None)
                             delay, failures = self.retry_delay, 0
                             continue
-                        await self.receive(svc_id, payload, None, addon_id.upper()[:16])
+                        #: dodatek czeka z nasłuchem i mówi na co (np. żaden proces nie używa zdarzenia)
+                        if "_waiting" in payload:
+                            note = str(payload["_waiting"])[:500]
+                            await self._set_state(svc_id, "waiting", note)
+                            continue
+                        #: stały identyfikator wiadomości u źródła: powtórzona dostawa nie uruchomi procesu drugi raz
+                        key = payload.pop("_dedupe", None)
+                        await self.receive(
+                            svc_id,
+                            payload,
+                            str(key)[:200] if key else None,
+                            addon_id.upper()[:16],
+                        )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:

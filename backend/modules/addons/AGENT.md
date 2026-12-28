@@ -20,6 +20,8 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - Wyłączenie (`POST /api/addons/{id}/disable`) niczego nie usuwa: znacznik `addons/.disabled-<id>` zatrzymuje trasy,
   interfejs, narzędzia agentów, słuchaczy wyzwalaczy i serwery MCP, których argumenty wskazują katalog dodatku.
 - Dane dodatku: `<data_dir>/addons-data/<id>` (przetrwają aktualizację i usunięcie).
+- Poczta: `Host.send_mail` i `mail_login` idą tym samym zabezpieczonym transportem co poczta systemowa (A28). Treść spoza firmy, którą narzędzie oddaje agentowi, dodatek zgłasza `Host.mark_foreign`, a przed własną drogą na zewnątrz woła `Host.ensure_real`.
+- Zdarzenia z dodatku mogą nieść `_dedupe` (stały klucz wiadomości u źródła), a `{"_waiting": "powód"}` pokazuje, na co słuchacz czeka.
 - Dodatek korzysta tylko z `Host` (`host.py`). Zmiana niezgodna = wyższe `API_VERSION`.
 - Instalacja to uruchomienie obcego kodu na serwerze, więc wymaga `server.execute` i jest audytowana.
 - UI: `frontend/src/modules/addons`. Testy: `pytest modules/addons`.

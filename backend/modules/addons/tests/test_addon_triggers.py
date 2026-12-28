@@ -129,3 +129,34 @@ async def test_removed_addon_shows_an_error(client, container, service_id):
         if svc["listener"]["state"] == "error":
             break
     assert svc["listener"]["state"] == "error" and svc["listener"]["error"]
+
+
+async def test_waiting_reason_is_shown_and_repeated_delivery_is_one_event(
+    client, container, service_id
+):
+    """``_waiting`` mówi, na co słuchacz czeka, a ``_dedupe`` nie pozwala uruchomić tego samego dwa razy."""
+    code = CODE.replace(
+        'yield {"klient": "VERSION", "device": source["device"]}',
+        'yield {"_waiting": "Czeka na proces."}\n        await asyncio.sleep(1)\n        yield None\n'
+        '        yield {"klient": "VERSION", "_dedupe": "m1"}\n        yield {"klient": "VERSION", "_dedupe": "m1"}',
+    )
+    # osobna nazwa modułu: wcześniejsze testy zostawiają na ``sys.path`` swoje ``demo_events``
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        manifest = {"id": "demo", "module": "demo_waiting", "api_version": 1, "version": "2"}
+        z.writestr("addon.json", json.dumps(manifest))
+        z.writestr("python/demo_waiting/__init__.py", code)
+    assert (await client.post("/api/addons/upload", content=out.getvalue())).status_code == 200
+    await container.triggers.reconcile_consumers()
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        svc = (await client.get(f"/api/trigger-services/{service_id}")).json()
+        if svc["listener"]["error"]:
+            break
+    assert (svc["listener"]["state"], svc["listener"]["error"]) == (
+        "waiting",
+        "Czeka na proces.",
+    )
+    await asyncio.sleep(1.5)
+    rows = await _payloads(container, 1)
+    assert [e.payload for e in rows] == [{"klient": "VERSION"}]

@@ -4,7 +4,7 @@
 
 **Cel:** XBPM wysyła wiadomości przez istniejące konto SMTP. Nie jest serwerem poczty i niczego nie odbiera.
 
-**provides:** `load`, `save`, `get_row`, `to_dict`, `MailConfig`, `send`, `normalize_address`, port `MailAuthPort`
+**provides:** `load`, `save`, `get_row`, `to_dict`, `MailConfig`, `send`, `deliver` (gotowa wiadomość albo sam test logowania), `resolve_host`, `normalize_address`, port `MailAuthPort`
 z `MailAuth`, encja `MailSettings`.
 **requires:** core (db, errors, outbound). Poświadczenia wchodzą portem (`app/mail_auth.py`), bo import dałby cykl.
 

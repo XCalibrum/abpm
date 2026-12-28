@@ -970,6 +970,7 @@ export const EN: Record<string, string> = {
   "trigger.state": "State",
   "trigger.state.connected": "Connected",
   "trigger.state.connecting": "Connecting",
+  "trigger.state.waiting": "Waiting",
   "trigger.state.stopped": "Stopped",
   "trigger.state.error": "Error",
   "trigger.state.since": "since {time}",

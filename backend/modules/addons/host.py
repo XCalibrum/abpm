@@ -9,17 +9,31 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Callable
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import world
 from app.core.errors import DomainError, NotFound
+from app.core.outbound import OutboundDenied
 from app.core.redaction import redact, redact_text
 from app.core.taint import CLEAN, foreign
 from app.deps import db_session
-from modules import agents, audit, engine, mcp_gateway, processes, runtime, triggers
+from modules import (
+    agents,
+    audit,
+    credentials,
+    engine,
+    identity,
+    mail,
+    mcp_gateway,
+    processes,
+    runtime,
+    triggers,
+)
 from modules.addons.agent_servers import PRESS, noted
 from modules.addons.client import CLIENT, ClientCall
 from modules.identity import Permission, Principal, access, library
@@ -103,6 +117,120 @@ class Host:
 
     def can_edit(self, actor: Principal, owner_id: str) -> bool:
         return access.can_edit(actor, owner_id)
+
+    # -------------------------------------------------------- błędy
+
+    def error(self, message: str, status: int = 422) -> DomainError:
+        """Błąd z komunikatem dla człowieka (PL): ``raise host.error("...")``. Inne wyjątki dodatku kończą się
+        ogólnym komunikatem, a szczegóły zostają w logu."""
+        return DomainError(f"{self.addon_id}.invalid", message, status_code=status)
+
+    # -------------------------------------------------------- bezpieczeństwo
+
+    def session(self) -> AsyncSession:
+        """Sesja dla pracy poza żądaniem, np. słuchacza zdarzeń: ``async with host.session() as s``."""
+        sessions: AsyncSession = self._container().db.sessionmaker()
+        return sessions
+
+    async def principal(self, s: AsyncSession, user_id: str) -> Principal | None:
+        """Bieżące uprawnienia osoby, np. właściciela usługi wyzwalającej. ``None`` dla nieaktywnej."""
+        user = await s.get(identity.User, user_id)
+        if user is None or not user.is_active:
+            return None
+        return await identity.principal_for(s, user)
+
+    def mark_foreign(self, kind: str, name: str = "") -> None:
+        """Wynik narzędzia dla agenta niesie treść spoza firmy (np. przychodzącą pocztę). Bariera (A46) traktuje
+        dalsze kroki przebiegu jak po przeczytaniu obcych danych."""
+        noted(foreign(kind, name))
+
+    def ensure_real(self, action: str, message: str) -> None:
+        """Wołaj przed każdą drogą na zewnątrz, której platforma nie widzi. Bliźniak jej nie przejdzie."""
+        world.forbid(action, message)
+
+    def record_audit(
+        self,
+        s: AsyncSession,
+        action: str,
+        target_id: str,
+        data: dict[str, Any],
+        *,
+        actor_id: str | None = None,
+        run_id: str | None = None,
+        success: bool = True,
+    ) -> None:
+        """Wpis w audycie z działaniem dodatku (``<dodatek>.<czynność>``). Bez ``actor_id`` = system."""
+        audit.record(
+            s,
+            action=f"{self.addon_id}.{action}"[:64],
+            actor_type=audit.ActorType.USER if actor_id else audit.ActorType.SYSTEM,
+            actor_id=actor_id,
+            run_id=run_id,
+            outcome="success" if success else "failure",
+            target_type="addon",
+            target_id=target_id[:64],
+            data=redact(data),
+        )
+
+    # -------------------------------------------------------- poczta
+    # Logowanie i wysyłka idą tym samym kodem co poczta systemowa (A28): sekret z sejfu tylko po zweryfikowanym TLS,
+    # adres serwera sprawdzony przed połączeniem.
+
+    async def mail_credentials(
+        self, s: AsyncSession, actor: Principal, q: str = "", limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
+        """Strona poświadczeń, którymi da się zalogować do skrzynki (bez sekretów)."""
+        actor.require(Permission.CREDENTIAL_MANAGE)
+        rows, _ = await credentials.search(s, q=q, limit=200, actor=actor)
+        found = [
+            {"id": r.id, "name": r.name, "kind": r.kind}
+            for r in rows
+            if r.kind in self._container().mail_auth.kinds
+        ]
+        return {"items": found[offset : offset + limit], "total": len(found)}
+
+    async def check_mail_credential(
+        self, s: AsyncSession, actor: Principal, credential_id: str
+    ) -> None:
+        """Czy ta osoba może wskazać to poświadczenie skrzynce (jego sekret poleci na wskazany serwer)."""
+        await self._container().mail_auth.check(s, actor, credential_id)
+
+    async def mail_credential(self, s: AsyncSession, credential_id: str) -> dict[str, str] | None:
+        found: dict[str, str] | None = await self._container().mail_auth.describe(s, credential_id)
+        return found
+
+    async def mail_login(self, credential_id: str, mailbox: str) -> dict[str, str]:
+        """``username`` oraz ``password`` albo ``token`` (XOAUTH2). Trzymaj tylko w pamięci, na czas połączenia."""
+        auth = await self._container().mail_auth.resolve(credential_id, mailbox)
+        return {"username": auth.username, "password": auth.password, "token": auth.token}
+
+    async def mail_address(self, host: str, port: int) -> str:
+        """Sprawdzony adres IP serwera pocztowego, np. dla IMAP. TLS weryfikuj nazwą ``host``."""
+        policy = self._container().http.policy
+        try:
+            return await mail.resolve_host(policy, host, port)
+        except OutboundDenied as exc:
+            raise DomainError("mail.host", exc.message, status_code=422) from exc
+
+    async def send_mail(
+        self,
+        server: dict[str, Any],
+        message: EmailMessage | None,
+        credential_id: str,
+        mailbox: str,
+    ) -> None:
+        """Wysyła gotową wiadomość przez ``server`` (``host``, ``port``, ``security``: ``starttls``, ``ssl`` albo
+        ``none`` tylko dla tej maszyny, ``ca_cert``). ``message=None`` sprawdza samo logowanie."""
+        cfg = mail.MailConfig(
+            host=str(server.get("host", "")),
+            port=int(server.get("port", 587)),
+            security=str(server.get("security", "starttls")),
+            ca_cert=str(server.get("ca_cert", "")),
+        )
+        auth = None
+        if credential_id:
+            auth = await self._container().mail_auth.resolve(credential_id, mailbox)
+        await mail.deliver(cfg, self._container().http.policy, message, auth)
 
     # -------------------------------------------------------- procesy
 
@@ -545,6 +673,16 @@ class Host:
     async def _own_trigger(self, s: AsyncSession, trigger_id: str) -> None:
         if trigger_id not in {v.id for v in await triggers.addon_services(s, self.addon_id)}:
             raise NotFound("usługa wyzwalająca", trigger_id)
+
+    async def trigger_listeners(self, s: AsyncSession, trigger_id: str) -> list[dict[str, str]]:
+        """Procesy, które ta usługa naprawdę uruchomi (opublikowana wersja czeka na jej zdarzenie)."""
+        await self._own_trigger(s, trigger_id)
+        svc = await triggers.get(s, trigger_id)
+        return [
+            {"id": p["id"], "name": p["name"]}
+            for p in await triggers.listening_processes(s, svc)
+            if not p["inactive"]
+        ]
 
     async def set_trigger_enabled(self, s: AsyncSession, trigger_id: str, enabled: bool) -> None:
         await self._own_trigger(s, trigger_id)

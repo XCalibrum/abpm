@@ -1005,6 +1005,7 @@ const PL: Record<string, string> = {
   "trigger.state": "Stan",
   "trigger.state.connected": "Połączony",
   "trigger.state.connecting": "Łączenie",
+  "trigger.state.waiting": "Czeka",
   "trigger.state.stopped": "Zatrzymany",
   "trigger.state.error": "Błąd",
   "trigger.state.since": "od {time}",

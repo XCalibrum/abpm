@@ -69,14 +69,14 @@ export interface TriggerService extends AuditInfo {
   events?: EventStats | null;
   schedule?: ScheduleInfo | null;
 }
-export type ListenerState = "stopped" | "connecting" | "connected" | "error";
+export type ListenerState = "stopped" | "connecting" | "connected" | "waiting" | "error";
 interface ListenerStatus {
   state: ListenerState;
   since: string | null;
   error: string | null;
 }
-const STATE_DOT: Record<ListenerState, string> = { connected: "bg-success", connecting: "bg-warning animate-pulse", stopped: "bg-warning", error: "bg-danger" };
-const STATE_TEXT: Record<ListenerState, string> = { connected: "text-success", connecting: "text-warning", stopped: "text-warning", error: "text-danger" };
+const STATE_DOT: Record<ListenerState, string> = { connected: "bg-success", connecting: "bg-warning animate-pulse", waiting: "bg-warning", stopped: "bg-warning", error: "bg-danger" };
+const STATE_TEXT: Record<ListenerState, string> = { connected: "text-success", connecting: "text-warning", waiting: "text-warning", stopped: "text-warning", error: "text-danger" };
 
 function StateBadge({ state, title }: { state: ListenerState; title?: string }) {
   const t = useT();
@@ -128,7 +128,7 @@ function ListenerPanel({ serviceId, onChange }: { serviceId: string; onChange: (
           {t(running ? "trigger.stop" : "trigger.start")}
         </Button>
       </div>
-      {status.error && <p className="break-words text-xs text-danger">{status.error}</p>}
+      {status.error && <p className={`break-words text-xs ${STATE_TEXT[status.state]}`}>{status.error}</p>}
       {error && <Alert>{error}</Alert>}
     </section>
   );

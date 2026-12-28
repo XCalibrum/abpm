@@ -77,6 +77,9 @@ class MailAuth:
 class MailAuthPort(Protocol):
     """Poświadczenia z sejfu. Implementacja w ``app/mail_auth.py``; ``principal`` to ``identity.Principal``."""
 
+    #: rodzaje poświadczeń, którymi da się zalogować do skrzynki
+    kinds: tuple[str, ...]
+
     async def check(self, s: AsyncSession, principal: Any, credential_id: str) -> None: ...
 
     async def describe(self, s: AsyncSession, credential_id: str) -> dict[str, str] | None: ...
@@ -273,7 +276,9 @@ def _authenticate(client: smtplib.SMTP, auth: MailAuth) -> None:
     client.auth("XOAUTH2", lambda challenge=None: "" if challenge else line)
 
 
-def _deliver(cfg: MailConfig, address: str, message: EmailMessage, auth: MailAuth | None) -> None:
+def _deliver(
+    cfg: MailConfig, address: str, message: EmailMessage | None, auth: MailAuth | None
+) -> None:
     context = _tls(cfg.ca_cert)
     client = (
         _Implicit(cfg.host, address, context)
@@ -290,7 +295,8 @@ def _deliver(cfg: MailConfig, address: str, message: EmailMessage, auth: MailAut
             )  # bez STARTTLS po stronie serwera: błąd, nie jawny tekst
         if auth:
             _authenticate(client, auth)
-        client.send_message(message)
+        if message is not None:
+            client.send_message(message)
     finally:
         client.close()
 
@@ -381,15 +387,32 @@ async def send(
     message["Message-ID"] = make_msgid(domain=cfg.from_address.rsplit("@", 1)[-1])
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(body, subtype="html" if html else "plain")
+    await deliver(cfg, policy, message, auth)
+    return len(recipients) + len(copies) + len(hidden)
+
+
+async def resolve_host(policy: OutboundPolicy, host: str, port: int) -> str:
+    """Sprawdzony adres serwera pocztowego (sieć firmowa i ta maszyna wolno, metadane chmury i link-local nie).
+    Połączenie ma iść pod ten adres, a nazwa ``host`` zostaje dla TLS."""
+    if not _HOST.fullmatch(host) or host.count(":") == 1:
+        raise _invalid("Podaj sam adres serwera, np. poczta.firma.pl (port jest w osobnym polu).")
+    netloc = f"[{host}]" if ":" in host else host
+    allowed = replace(policy, allow_private=True, allow_loopback=True)
+    addresses = await allowed.aresolve(f"https://{netloc}:{port}")
+    return addresses[0] if addresses else host
+
+
+async def deliver(
+    cfg: MailConfig, policy: OutboundPolicy, message: EmailMessage | None, auth: MailAuth | None
+) -> None:
+    """Gotowa wiadomość tym samym transportem co poczta systemowa: sekret tylko po zweryfikowanym TLS.
+    ``message=None`` sprawdza samo połączenie i logowanie."""
+    world.forbid("mail.send", "Bliźniak nie wysyła poczty.")
+    _validate(cfg)
     try:
-        allowed = replace(policy, allow_private=True, allow_loopback=True)
-        netloc = f"[{cfg.host}]" if ":" in cfg.host else cfg.host
-        addresses = await allowed.aresolve(f"https://{netloc}:{cfg.port}")
+        address = await resolve_host(policy, cfg.host, cfg.port)
         async with asyncio.timeout(TIMEOUT * 2):
-            await asyncio.to_thread(
-                _deliver, cfg, addresses[0] if addresses else cfg.host, message, auth
-            )
-        return len(recipients) + len(copies) + len(hidden)
+            await asyncio.to_thread(_deliver, cfg, address, message, auth)
     except OutboundDenied as exc:
         raise _failed(exc.message, exc, refused=True) from exc
     except smtplib.SMTPAuthenticationError as exc:

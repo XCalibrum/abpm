@@ -1,5 +1,11 @@
 # addons
 
+## 0.9.0
+- Poczta dla dodatków (pierwszy: Mail): `Host.mail_credentials`, `check_mail_credential`, `mail_credential`, `mail_login`, `mail_address`, `send_mail`.
+- `Host.trigger_listeners`, `principal`, `mark_foreign`, `ensure_real`, `record_audit`, `router.credential_usage`, `Host.session` (praca poza żądaniem) i `Host.error`.
+- Usługi wyzwalające z dodatku: ładunek może nieść `_dedupe` (klucz powtórzonej dostawy), a `{"_waiting": "powód"}` pokazuje, na co słuchacz czeka.
+- `CATALOG`: Mail. `API_VERSION` bez zmian (nowości dodane).
+
 ## 0.8.0
 - Serwery MCP obsługiwane przez dodatek wewnątrz XBPM (`router.mcp_servers`, `agent_servers.py`): `Host.save_agent_server`, `refresh_agent_server`, `remove_agent_servers`. Narzędzia działają w bramie MCP z prawami osoby, która uruchomiła agenta, z limitem głębokości i liczby uruchomień, barierą na dane spoza firmy i audytem `mcp_server.addon_call`. Uruchomienie przebiegu i procesu z takiego narzędzia zapisuje głębokość łańcucha. `Host.mcp_servers` i `mcp_tools` pomijają serwery dodatków. `API_VERSION` bez zmian (nowości dodane).
 

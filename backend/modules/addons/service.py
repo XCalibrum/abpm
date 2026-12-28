@@ -40,6 +40,17 @@ MAX_FILES = 2000
 
 #: dodatki wydawane przez Calibrum, instalowane jednym przyciskiem (plik z najnowszego wydania na GitHubie)
 CATALOG: dict[str, dict[str, Any]] = {
+    "mail": {
+        "name": "Mail",
+        "description": {
+            "pl": "Skrzynki pocztowe: nowe wiadomości uruchamiają procesy z całym wątkiem rozmowy, "
+            "a agenci czytają i wysyłają pocztę przez serwery MCP.",
+            "en": "Mailboxes: new messages start processes with the whole conversation thread, "
+            "and agents read and send mail through MCP servers.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-mailer/releases/latest/download/xbpm-mailer.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-mailer",
+    },
     "udm": {
         "name": "UDM",
         "description": {
@@ -361,6 +372,21 @@ class Addons:
                 continue  # uszkodzony dodatek nie zatrzymuje przebiegów agentów
             if declared := getattr(router, "agent_tools", None):
                 out.append((str(manifest["id"]), declared))
+        return out
+
+    # -------------------------------------------------------- poświadczenia
+
+    async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
+        """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
+        (blokuje usunięcie)."""
+        out: list[str] = []
+        for manifest in self.installed():
+            try:
+                router = self.load(str(manifest["id"])).router
+            except DomainError:
+                continue
+            if check := getattr(router, "credential_usage", None):
+                out += await check(s, credential_id)
         return out
 
     # -------------------------------------------------------- udostępnianie

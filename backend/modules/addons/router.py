@@ -42,6 +42,7 @@ def connect_servers(state: Any) -> None:
     servers = AgentServers(addons, state.container.db.sessionmaker)
     state.container.services.addon_mcp = servers
     state.container.mcp_dynamic.append(servers.load)
+    state.container.credential_usage.append(addons.credential_usage)
 
 
 def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

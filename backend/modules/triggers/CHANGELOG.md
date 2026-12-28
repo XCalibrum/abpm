@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.29.0
+- Zdarzenia z dodatku: `_dedupe` w ładunku jako klucz idempotencji i `_waiting` jako powód, dla którego słuchacz czeka (nowy stan słuchacza `waiting`).
+
 ## 0.28.0
 - `addon_enabled`: usługa z wyłączonego dodatku nie nasłuchuje i pokazuje to w stanie.
 

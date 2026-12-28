@@ -79,6 +79,24 @@ describe("powiązania wiedzy", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/knowledge/k1/relations/r1")).toBe(true));
   });
 
+  it("cudzy prywatny wpis agenta w tle można tylko usunąć", async () => {
+    const hidden = { ...RELATION, origin: "system", value: "", title: "", agent: "", author: "", limited_to: "Jan", hidden: true, can_release: false };
+    const calls = api({
+      "GET /knowledge/k1/relations": () => ({ json: { items: [hidden], total: 1 } }),
+      "DELETE /knowledge/k1/relations/r1": () => ({ status: 204 }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/knowledge/k1" });
+    const card = await screen.findByRole("region", { name: "Powiązania" });
+    const name = "Prywatny wpis agenta w tle z cudzej pracy";
+    const row = await within(card).findByRole("listitem", { name });
+    expect(within(row).queryByRole("link", { name: `Edytuj: ${name}` })).not.toBeInTheDocument();
+    expect(within(row).queryByText(/Jan/)).not.toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: `Usuń: ${name}` }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
   it("nowe powiązanie zapisuje wartość i wraca do źródła", async () => {
     const calls = api({ "POST /knowledge/k1/relations": () => ({ status: 201, json: RELATION }) });
     const user = userEvent.setup();

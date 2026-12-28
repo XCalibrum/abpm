@@ -16,7 +16,7 @@ export interface Relation {
   value: string;
   title: string;
   note: string;
-  origin: "human" | "agent";
+  origin: "human" | "agent" | "system";
   author: string;
   agent: string;
   /** nazwa osoby, która jako jedyna (z właścicielem) widzi wpis */
@@ -27,6 +27,8 @@ export interface Relation {
   match?: "exact" | "text" | "similar" | "";
   can_change: boolean;
   can_release: boolean;
+  /** cudzy wpis agenta w tle: bez treści, właściciel źródła może go tylko usunąć */
+  hidden?: boolean;
 }
 
 export const relationPath = (knowledgeId: string, relationId: string) => `/knowledge/${knowledgeId}/relations/${relationId}`;

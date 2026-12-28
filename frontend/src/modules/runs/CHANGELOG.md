@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.40.0 (2026-12-28)
+- Dziennik i zużycie: praca agenta powiązań wiedzy (filtr i etykiety).
+
 ## 0.39.2 — 2026-12-27
 - Kroki puli systemowej mają na osi czasu osobny tor „System”.
 

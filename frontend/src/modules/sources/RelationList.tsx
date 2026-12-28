@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, InputField, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, InputField, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { relationPath, relationRoute, type Relation } from "./relationsApi";
@@ -47,6 +47,12 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
     };
   }, [path, q, page, size, revision, onTotal]);
 
+  const author = (item: Relation) => {
+    if (item.hidden) return "";
+    if (item.origin === "system") return t("rel.by_background", { name: item.author });
+    return item.origin === "agent" ? t("rel.by_agent", { name: item.agent || item.author }) : item.author;
+  };
+
   return (
     <div className="space-y-3">
       {error && <Alert>{error}</Alert>}
@@ -63,7 +69,7 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
       {data && data.items.length > 0 && (
         <ul aria-label={t("rel.title")} className="divide-y divide-border">
           {data.items.map((item) => {
-            const name = item.title || item.value;
+            const name = item.hidden ? t("rel.hidden") : item.title || item.value;
             const url = safeUrl(item.value);
             return (
               <li key={item.id} aria-label={name} className="flex items-start gap-2 py-2">
@@ -92,13 +98,15 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
                       </Link>
                     )}
                     {item.document_missing && <span>{t("rel.document_missing")}</span>}
-                    <span>{[item.origin === "agent" ? t("rel.by_agent", { name: item.agent || item.author }) : item.author, when(item.created_at)].filter(Boolean).join(" · ")}</span>
-                    {item.limited_to !== null && <span>{t("rel.limited", { name: item.limited_to })}</span>}
+                    <span>{[author(item), when(item.created_at)].filter(Boolean).join(" · ")}</span>
+                    {item.limited_to !== null && !item.hidden && <span>{t("rel.limited", { name: item.limited_to })}</span>}
                   </p>
                 </div>
                 {item.can_change && (
                   <TileActions
                     editTo={relationRoute(item.knowledge_id, item.id)}
+                    readOnly={item.hidden}
+                    extra={item.hidden ? <DeleteHidden path={relationPath(item.knowledge_id, item.id)} name={name} onDeleted={reload} onError={setError} /> : undefined}
                     name={name}
                     deletePath={relationPath(item.knowledge_id, item.id)}
                     deleteTitle={t("rel.delete_title")}
@@ -114,5 +122,33 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
       )}
       {data && <Pagination kind="rows" page={page} size={size} total={data.total} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} label={t("rel.pages")} />}
     </div>
+  );
+}
+
+/** Cudzego prywatnego wpisu nie da się otworzyć do zmiany, zostaje samo usunięcie. */
+function DeleteHidden({ path, name, onDeleted, onError }: { path: string; name: string; onDeleted: () => void; onError: (message: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api(path, { method: "DELETE" });
+      onDeleted();
+    } catch (e) {
+      onError(humanMessage(e));
+    } finally {
+      setOpen(false);
+      setBusy(false);
+    }
+  };
+  const label = `${t("common.delete")}: ${name}`;
+  return (
+    <>
+      <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={label} onClick={() => setOpen(true)}>
+        <Trash2 size={14} aria-hidden />
+      </Button>
+      <ConfirmDialog open={open} onOpenChange={(next) => !next && setOpen(false)} title={t("rel.delete_title")} message={t("rel.delete_confirm", { name })} confirmLabel={t("common.delete")} busy={busy} onConfirm={remove} />
+    </>
   );
 }

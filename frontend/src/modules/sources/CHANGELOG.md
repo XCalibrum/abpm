@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.10.0 (2026-12-28)
+- Wpisy agenta w tle: pochodzenie przy wpisie, cudzy prywatny wpis bez treści, tylko do usunięcia.
+
 ## 0.9.0 (2026-12-28)
 - Powiązania wiedzy: sekcja przy źródle i przy dokumencie (szukanie, strony, edycja, usunięcie), podwidoki dodania i edycji, strona szukania we wszystkich źródłach.
 

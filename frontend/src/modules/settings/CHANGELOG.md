@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.23.0 (2026-12-28)
+- „Procesy / Przebiegi”: karta „Agent powiązań wiedzy” (włącznik, wykonawca i model, limity, historia zadań).
+
 ## 0.22.0 (2026-12-28)
 - Zakładka „Optymalizacja”: Doktor procesów, kompilator, praca równoległa (przeniesiona z Claude CLI), asystent napraw z jego agentem i Bliźniak (przeniesione z „Procesy / Przebiegi” albo nowe).
 

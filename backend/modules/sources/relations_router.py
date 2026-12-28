@@ -67,9 +67,7 @@ async def _out(s: AsyncSession, p: Principal, found: list[relations.Found]) -> l
         {
             **relations.to_dict(f, people),
             "can_change": relations.can_change(p, f),
-            "can_release": bool(f.row.limited_to)
-            and not f.hidden
-            and access.can_edit(p, f.scope.owner_id),
+            "can_release": relations.can_release(p, f),
         }
         for f in found
     ]

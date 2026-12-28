@@ -256,6 +256,16 @@ async def test_conversation_is_read_once_and_stays_private(client, container, pe
         "succeeded",
         2,
     )
+    # autor udostępnia swój wpis: od teraz widzą go wszyscy z dostępem do dokumentu
+    left = (await _list(client, kid, headers=head["jan"]))["items"][0]
+    assert left["can_release"] is True
+    body = {k: left[k] for k in ("kind", "value", "title", "note", "document_id")}
+    path = f"/api/knowledge/{kid}/relations/{left['id']}"
+    shared = await client.put(path, json={**body, "release": True}, headers=head["jan"])
+    assert shared.status_code == 200, shared.text
+    assert [x["value"] for x in (await _list(client, kid, headers=head["iza"]))["items"]] == [
+        left["value"]
+    ]
 
 
 async def test_active_conversation_waits(client, container, people):

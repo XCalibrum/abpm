@@ -327,6 +327,16 @@ def can_change(actor: Principal, found: Found) -> bool:
     return found.row.created_by == actor.user_id or access.can_edit(actor, found.scope.owner_id)
 
 
+def can_release(actor: Principal, found: Found) -> bool:
+    """Kto może udostępnić ograniczony wpis: edytujący źródło, a wpis agenta w tle także osoba, z której pracy
+    powstał."""
+    row = found.row
+    if not row.limited_to or found.hidden:
+        return False
+    author = row.origin == "system" and row.limited_to == actor.user_id
+    return author or access.can_edit(actor, found.scope.owner_id)
+
+
 async def update(
     s: AsyncSession,
     actor: Principal,
@@ -349,8 +359,10 @@ async def update(
     if twin is not None and twin.id != row.id:
         raise Conflict("sources.relation_exists", "Takie powiązanie już jest na liście.")
     if release:
-        if not access.can_edit(actor, found.scope.owner_id):
-            raise Forbidden("Udostępnić może tylko osoba, która może edytować źródło.")
+        if not can_release(actor, found):
+            raise Forbidden(
+                "Udostępnić może autor wpisu z tła albo osoba, która może edytować źródło."
+            )
         row.limited_to = None
     before = embedding_text(row)
     row.document_ref, row.kind, row.value, row.value_key = document_ref, kind, value, key

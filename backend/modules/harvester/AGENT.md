@@ -9,7 +9,7 @@ Czyta w tle zakończone prace, które użyły wiedzy, i dopisuje powiązania (`s
 - `knowledge_harvests`: jeden wiersz na jednostkę (dokąd przeczytano, co już dopisano). Usunięty wpis nie wraca. Po 3 nieudanych próbach materiał jest odpuszczany.
 
 ## Decyzje, których nie zmieniać bez właściciela
-- Każdy wpis ma `limited_to` = właściciel pracy i `origin=system`. Dostęp agenta do wszystkiego nie jest zgodą na rozgłaszanie.
+- Każdy wpis ma `limited_to` = właściciel pracy i `origin=system`. Dostęp agenta do wszystkiego nie jest zgodą na rozgłaszanie. Autor może sam udostępnić swój wpis (`relations.can_release`).
 - Historia zadań nie ma tytułów ani treści (widzi ją osoba z `settings.manage`).
 
 ## Ograniczenia

@@ -35,7 +35,7 @@ MAX_PAGE = 100
 MAX_DAYS = 365
 #: ile dokumentów wiedzy wymieniamy z nazwy jako źródła
 MAX_TITLES = 5
-_KNOWLEDGE = frozenset({"knowledge_search", "knowledge_read"})
+_KNOWLEDGE = frozenset({"knowledge_search", "knowledge_read", "knowledge_relation_search"})
 _RECORDS = frozenset({"objects_search", "objects_get"})
 #: wynik obcy dla przebiegu z narzędziami poza bramą nie jest mu przekazywany
 WITHHELD = (

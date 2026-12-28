@@ -34,6 +34,7 @@ from modules import (
     objects,
     traces,
 )
+from modules import runtime as runtime_module
 from modules import services as services_module
 from modules import sources as sources_module
 from modules import triggers as triggers_module
@@ -155,7 +156,11 @@ def build_container(settings: Settings) -> Container:
         mcp=sources_module.gateway_ports(db.sessionmaker, gateway),
         complete=source_agent,
     )
-    knowledge_tools = KnowledgeTools(db.sessionmaker, sources)
+
+    async def run_lineage(run_id: str) -> list[str]:
+        return await runtime_module.lineage(db.sessionmaker, run_id)
+
+    knowledge_tools = KnowledgeTools(db.sessionmaker, sources, lineage=run_lineage)
     remember = knowledge.collector(db.sessionmaker)
 
     async def remember_open(ctx: RunContext) -> None:

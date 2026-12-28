@@ -1,6 +1,7 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- 0.13.0: narzędzia agenta `knowledge_relation_add` i `knowledge_relation_search`, `knowledge_read` pokazuje powiązania dokumentu. Wpis z przebiegu, który czytał treść zawężoną, widzi tylko uruchamiający i właściciel źródła.
 - 0.13.0: powiązania wiedzy (zgłoszenie, MR, skrypt, plik, odpowiedź) przypięte do źródła albo dokumentu, z szukaniem w obie strony. Widoczność jak źródła i dokumentu. Migracja `0129`.
 - Limit tokenów przy kategoriach: treść zostaje w indeksie, pozycja pokazuje powód braku kategorii, a dokument czeka na następną próbę.
 - Komunikaty widoczne dla użytkownika: koncept „Pool” zastąpiony „Agent” (komunikat błędu ścieżki AI odsyła do ustawienia o nowej nazwie „AI ścieżki systemowej”).

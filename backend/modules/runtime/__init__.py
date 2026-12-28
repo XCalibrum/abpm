@@ -4,6 +4,7 @@
 from modules.runtime import delegation, limits, metrics, provenance, usage_stats, visibility
 from modules.runtime.cli import AgentRuntime, ClaudeCliRuntime, RunOutcome, RunSpec, build_argv
 from modules.runtime.limits import LimitExceeded
+from modules.runtime.lineage import lineage
 from modules.runtime.live import LiveEvent, LiveHub
 from modules.runtime.manager import (
     BuiltinProvider,
@@ -44,6 +45,7 @@ __all__ = [
     "build_argv",
     "delegation",
     "limits",
+    "lineage",
     "metrics",
     "parse",
     "parse_line",

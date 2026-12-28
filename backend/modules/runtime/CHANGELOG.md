@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.34.0
+- `lineage(sessionmaker, run_id)`: przebiegi, których treść zna dany przebieg (rodzice, wcześniejsze tury rozmowy).
+
 ## 0.33.0
 - Serwery MCP dodatków: przebieg dostaje ich narzędzia w bramie XBPM (przypięte na starcie). `RunManager.start(depth=...)` dla przebiegów zleconych przez narzędzie dodatku.
 

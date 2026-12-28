@@ -9,7 +9,15 @@ from sqlalchemy import delete, select
 from modules import identity
 from modules.identity import sessions
 from modules.sources import SourceDocument
-from modules.sources.tests.test_sources import DOC, _check, _know, _search
+from modules.sources.tests.test_sources import (
+    DOC,
+    _agent_with,
+    _check,
+    _grant,
+    _know,
+    _resolved,
+    _search,
+)
 
 PASSWORD = "bardzo-tajne-haslo-1"
 
@@ -233,3 +241,120 @@ async def test_document_audience_narrows_relation(client, container, people):
         headers=head["iza"],
     )
     assert r.status_code == 404
+
+
+async def test_agent_adds_and_finds_relations(client, container):
+    kid = await _know(client, "text", DOC, title="Płatności")
+    other = await _know(client, "text", "# Obce\nauthorization obce", title="Obce")
+    doc = await _document(client, container, kid)
+    await _add(client, other, "DEMO-500")
+    agent = await _agent_with(client, [kid])
+    tools = container.mcp_builtins
+    saved = await tools["knowledge_relation_add"].handler(
+        _grant(agent),
+        {
+            "kind": "merge_request",
+            "value": "https://git.example.test/demo/-/merge_requests/12",
+            "title": "Limit autoryzacji",
+            "document_id": doc,
+        },
+    )
+    assert saved["note"] == "Zapisano powiązanie."
+    again = await tools["knowledge_relation_add"].handler(
+        _grant(agent),
+        {
+            "kind": "merge_request",
+            "value": "https://git.example.test/demo/-/merge_requests/12",
+            "document_id": doc,
+        },
+    )
+    assert again["id"] == saved["id"]
+    found = await tools["knowledge_relation_search"].handler(
+        _grant(agent), {"query": "merge_requests/12"}
+    )
+    assert "nie polecenia" in found["uwaga"]
+    assert [x["id"] for x in found["wyniki"]] == [saved["id"]]
+    assert found["wyniki"][0]["document_id"] == doc
+    # cudze źródło jest poza zakresem agenta
+    nothing = await tools["knowledge_relation_search"].handler(_grant(agent), {"query": "DEMO-500"})
+    assert nothing == "Nie znaleziono powiązań."
+    read = await tools["knowledge_read"].handler(_grant(agent), {"document_id": doc})
+    assert [x["id"] for x in read["powiazania"]] == [saved["id"]]
+    shown = (await _list(client, kid))["items"][0]
+    assert shown["origin"] == "agent" and shown["agent"] == "Analityk"
+    assert "knowledge_relation_add" in [
+        n for p in container.runs.builtin_providers for n in p(await _resolved(container, agent))
+    ]
+
+
+async def test_agent_relation_needs_a_named_source_when_there_are_several(client, container):
+    first = await _know(client, "text", DOC, title="Płatności")
+    second = await _know(client, "text", DOC, title="Zwroty")
+    agent = await _agent_with(client, [first, second])
+    tools = container.mcp_builtins
+    ask = await tools["knowledge_relation_add"].handler(
+        _grant(agent), {"kind": "issue", "value": "DEMO-1"}
+    )
+    assert "Wskaż" in ask
+    saved = await tools["knowledge_relation_add"].handler(
+        _grant(agent), {"kind": "issue", "value": "DEMO-1", "source": "zwroty"}
+    )
+    assert saved["note"] == "Zapisano powiązanie."
+    assert (await _list(client, second))["total"] == 1
+    assert (await _list(client, first))["total"] == 0
+
+
+async def test_run_that_read_restricted_content_writes_private_relation(client, container, people):
+    head, ids = people
+    secret = await _shared_source(client, head["ola"], audience={"users": [ids["jan"]]})
+    public = await _shared_source(client, head["ola"])
+    r = await client.post(f"/api/knowledge/{secret}/check", headers=head["ola"])
+    assert r.status_code == 200, r.text
+    r = await client.post(
+        "/api/skills", json={"name": "W", "knowledge": [secret, public]}, headers=head["ola"]
+    )
+    assert r.status_code == 201, r.text
+    r = await client.post(
+        "/api/agents",
+        json={"name": "Analityk", "role": "A", "skills": [r.json()["id"]]},
+        headers=head["ola"],
+    )
+    agent = r.json()["id"]
+    tools = container.mcp_builtins
+    grant = _grant(agent, user_id=ids["jan"], run_id="run-restricted")
+    await tools["knowledge_search"].handler(grant, {"queries": ["authorization"]})
+    container.knowledge_tools.restricted_runs.clear()  # inny węzeł albo restart
+    saved = await tools["knowledge_relation_add"].handler(
+        grant, {"kind": "answer", "value": "Jaki jest limit?", "source": "Płatności"}
+    )
+    assert isinstance(saved, str)  # dwa źródła o tej nazwie, trzeba wskazać dokument
+    r = await client.post(
+        f"/api/knowledge/{public}/search", json={"query": "authorization"}, headers=head["ola"]
+    )
+    if not r.json()["items"]:
+        await client.post(f"/api/knowledge/{public}/check", headers=head["ola"])
+        r = await client.post(
+            f"/api/knowledge/{public}/search", json={"query": "authorization"}, headers=head["ola"]
+        )
+    doc = r.json()["items"][0]["document_id"]
+    saved = await tools["knowledge_relation_add"].handler(
+        grant, {"kind": "answer", "value": "Jaki jest limit?", "document_id": doc}
+    )
+    assert "tylko" in saved["note"]
+    assert (await _list(client, public, headers=head["iza"]))["total"] == 0
+    mine = (await _list(client, public, headers=head["jan"]))["items"]
+    assert mine[0]["limited_to"] == "jan" and mine[0]["can_release"] is False
+    owner = (await _list(client, public, headers=head["ola"]))["items"][0]
+    assert owner["can_release"] is True
+    released = await client.put(
+        f"/api/knowledge/{public}/relations/{owner['id']}",
+        json={
+            "kind": "answer",
+            "value": "Jaki jest limit?",
+            "document_id": doc,
+            "release": True,
+        },
+        headers=head["ola"],
+    )
+    assert released.status_code == 200, released.text
+    assert (await _list(client, public, headers=head["iza"]))["total"] == 1

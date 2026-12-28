@@ -26,6 +26,7 @@ Zobacz `manifest.json`. Definicja źródła należy do A10 (`LibraryKnowledge`, 
 - Przypięte do źródła albo dokumentu. Dokument pamiętany po identyfikatorze u źródła, więc przeżywa ponowne indeksowanie.
 - Jedna zasada dostępu (`relations.visible`): odbiorcy źródła i dokumentu, `limited_to`, a po zniknięciu dokumentu tylko właściciel źródła. Każda nowa droga do powiązań idzie przez `find` albo `get`.
 - Dodaje osoba z `agent.run`, która widzi źródło. Zmienia i usuwa autor albo edytujący źródło.
+- Agent tylko dodaje i szuka (do 50 wpisów na przebieg). Ślad „czytał treść zawężoną” jest w `knowledge_restricted_runs`, a `runtime.lineage` obejmuje rodziców i wcześniejsze tury rozmowy.
 - Eksport źródła (transfer) nie przenosi powiązań.
 
 ## Ograniczenia

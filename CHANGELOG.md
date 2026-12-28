@@ -5,6 +5,11 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+## 0.6.2 (2026-12-28)
+
+- Instalator Windows działa też uruchomiony z terminala PowerShell 7 na komputerze bez Node.js i Pythona (wcześniej przerywał się na sprawdzaniu pobranego pliku).
+- Paczka dla Maców z procesorem Intel powstaje razem z pozostałymi.
+
 ## 0.5.8 (2026-12-28)
 
 - Piloty z dodatku Pilot w XBPM Desktop i w przeglądarce (także przez most), z nowym zakresem uprawnień aplikacji. Aplikacja poprosi o ponowne logowanie.

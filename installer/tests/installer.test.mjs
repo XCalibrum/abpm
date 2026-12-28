@@ -247,3 +247,9 @@ test("autostart: włączenie i wyłączenie zapisuje wybór w xbpm.env", async (
   assert.equal(change(false, api, store).enabled, true);
   assert.equal(env.XBPM_AUTOSTART, "1");
 });
+
+test("install.cmd czyści PSModulePath przed Windows PowerShell (terminal PowerShell 7 gubi Get-FileHash)", () => {
+  const cmd = readFileSync(new URL("../../install.cmd", import.meta.url), "utf8");
+  assert.ok(cmd.indexOf('set "PSModulePath="') > 0);
+  assert.ok(cmd.indexOf('set "PSModulePath="') < cmd.indexOf("powershell -NoProfile"));
+});

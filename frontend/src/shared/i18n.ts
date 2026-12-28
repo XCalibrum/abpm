@@ -101,6 +101,7 @@ const PL: Record<string, string> = {
   "nav.close_menu": "Zamknij menu",
   "nav.collapse": "Zwiń menu",
   "nav.expand": "Rozwiń menu",
+  "nav.submenu": "Pozycje pod {name}",
   "nav.processes": "Procesy",
   "nav.agents": "Agenci",
   "nav.runs": "Przebiegi",

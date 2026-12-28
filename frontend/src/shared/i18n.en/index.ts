@@ -66,6 +66,7 @@ export const EN: Record<string, string> = {
   "nav.close_menu": "Close menu",
   "nav.collapse": "Collapse menu",
   "nav.expand": "Expand menu",
+  "nav.submenu": "Items under {name}",
   "nav.processes": "Processes",
   "nav.agents": "Agents",
   "nav.runs": "Runs",

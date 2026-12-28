@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.26.0 — 2026-12-28
+- Pozycja menu z pozycjami podrzędnymi (np. dodatki pod MCP) ma strzałkę, która płynnie je zwija i rozwija. Stan pamięta przeglądarka (`abpm.sidebar.folded`), a wejście na ekran podrzędny rozwija gałąź.
+
 ## 0.25.0 — 2026-12-27
 - Ekran logowania w stylu „drony” ma duży omiatający radar, taki jak na podglądzie walki (`shared/radar.ts`), oraz własną scenerię: miasteczko z oświetlonymi oknami, wzgórza, księżyc i reflektory (`shared/town.ts`).
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { GuideColumn } from "@/modules/guides";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -10,6 +10,7 @@ import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useAccess } from "./access";
 import { Logo, LogoMark } from "./Logo";
 import { NAV_GROUPS, withAddons } from "./nav";
+import { NavItems } from "./NavItems";
 import { useAddons } from "@/modules/addons/api";
 import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
@@ -157,30 +158,7 @@ export function AppShell() {
                     <h2 className={cn("px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted", narrow && "sr-only")}>{t(labelKey)}</h2>
                   )}
                   <ul className="space-y-0.5">
-                    {items.filter((item) => allows(item.permission)).map(({ to, labelKey: itemLabel, icon: Icon, nested }) => (
-                      <li key={to}>
-                        <NavLink
-                          to={to}
-                          title={narrow ? t(itemLabel) : undefined}
-                          className={({ isActive }) =>
-                            cn(
-                              "relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm",
-                              nested && !narrow && "ml-4",
-                              isActive ? "bg-accent/10 font-medium text-accent" : "text-muted hover:bg-raised hover:text-text",
-                            )
-                          }
-                        >
-                          <Icon size={16} aria-hidden className="shrink-0" />
-                          <span className={cn(narrow && "sr-only")}>{t(itemLabel)}</span>
-                          {to === "/tasks" && openTasks > 0 && (
-                            <span title={t("nav.tasks_open", { count: openTasks })} className={cn("ml-auto rounded-full bg-accent/15 px-1.5 text-[10px] font-semibold leading-4 text-accent", narrow && "absolute right-0.5 top-0.5 ml-0")}>
-                              <span className="sr-only">{t("nav.tasks_open", { count: openTasks })}</span>
-                              <span aria-hidden>{openTasks > 99 ? "99+" : openTasks}</span>
-                            </span>
-                          )}
-                        </NavLink>
-                      </li>
-                    ))}
+                    <NavItems items={items} narrow={narrow} pathname={pathname} allows={allows} openTasks={openTasks} />
                   </ul>
                 </li>
               ))}

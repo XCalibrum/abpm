@@ -26,7 +26,9 @@ zewnętrzne, Poświadczenia, MCP) · Ustawienia**, konto schowane na dole menu, 
    przez `<AdvancedOnly>` (ukryte, nie usunięte).
 3. Konto: znaczek z inicjałami; nazwa i „Wyloguj” (gdy `auth_enabled`) dopiero po kliknięciu.
 4. Ekrany nie powtarzają nazwy z menu — `PageHeader` daje tytuł tylko czytnikom ekranu.
-5. Wszystkie pozycje menu mają już swoje moduły (F02–F06); pusty ekran przejściowy usunięty.
+5. Pozycje podrzędne (`nested`, dodatki pod pozycją menu) zwija i rozwija strzałka przy nadrzędnej
+   (`NavItems.tsx`). W menu zwiniętym do ikon widać wszystkie.
+6. Wszystkie pozycje menu mają już swoje moduły (F02–F06); pusty ekran przejściowy usunięty.
 
 ## (d) Granice — czego moduł NIE robi
 - Nie zawiera logiki ekranów modułów ani własnych kontrolek (te są w `design_system`).

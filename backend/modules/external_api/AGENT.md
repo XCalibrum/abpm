@@ -5,12 +5,12 @@
 **wersja kontraktu:** 0.8.0 · **Źródło:** nowy (`todo/plugin-PLAN.md`, Etap 0).
 
 ## (a) Cel
-Aplikacje poza XBPM (ośmiornica na pulpicie, dodatki poczty, komponent Salesforce) uruchamiają procesy w imieniu
+Aplikacje poza XBPM (ośmiornica na pulpicie, rozszerzenie VS Code, dodatki poczty, komponent Salesforce) uruchamiają procesy w imieniu
 zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może później odebrać dostęp.
 
 ## (b) Kontrakt
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A05 `settings`, A14 `processes`, A15 `engine`
-(`visibility`, `detail`), A16 `human` (`list_tasks`, `can_decide`, `run_names`), A19 `triggers` (`sign_jwt`, `verify_jwt`, `AuthRejected`), A22 `objects`, A25 `files`, core.
+(`visibility`, `detail`), A17 `artifacts` (`file_path`), A16 `human` (`list_tasks`, `can_decide`, `run_names`), A19 `triggers` (`sign_jwt`, `verify_jwt`, `AuthRejected`), A22 `objects`, A25 `files`, core.
 
 ## (c) Jak działa
 1. Proces ma w specyfikacji `channels` („Dostępny w”: `desktop`, `mail`, `salesforce`), z parametrem na tekst,
@@ -65,6 +65,12 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    obiekty) albo osoba przez aplikację z zakresem `data.read` i prawem `record.view`. Pola poufne zamaskowane, bez
    filtrowania i sortowania po nich, pola usunięte nie wychodzą. Każdy odczyt jest w historii dostępu rekordu
    (`actor_type` `api`). Limit 600 żądań na minutę. Wymiana sekretu i usunięcie klienta odcinają tokeny od razu.
+5e. VS Code i wyniki przebiegu: klient `xbpm-vscode` działa jak pulpit (kanał `desktop`, loopback, te same
+   przełączniki i funkcje), różni się nazwą na ekranie zgody i w „Połączonych aplikacjach”. `GET /v1/runs/{id}` ma
+   `steps` (`id`, `title`, `kind`, `status`, `agent`, `branch`, `voided`, `output` i `note` bez sekretów do 4000 znaków,
+   `started_at`, `finished_at`, `duration_ms`, `files`) razem z gałęziami równoległymi, a `artifacts` mają `id` (linki
+   też `url`). `GET /v1/runs/{id}/artifacts/{artifact_id}` (`runs.read`, także przez most) oddaje plik tego przebiegu
+   jako załącznik `application/octet-stream`. Widoczność jak przebiegu (`engine.visibility`), cudzy to 404.
 6. Start: `Engine.start` ze źródłem `app` (etykieta = nazwa aplikacji), audyt `ext.run_start`.
 7. Ustawienia: `external_api.enabled` (domyślnie wyłączone, wtedy trasy zwracają 404), `.bridge`, `.web_url`,
    `.cors_origins`, `.redirects.<klient>`.

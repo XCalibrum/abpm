@@ -41,6 +41,8 @@ CLIENTS: dict[str, Client] = {
     c.id: c
     for c in (
         Client("xbpm-desktop", "XBPM na pulpicie", channel="desktop"),
+        # rozszerzenie VS Code: własna nazwa na ekranie zgody, reguły i przełączniki jak pulpit, adres loopback
+        Client("xbpm-vscode", "XBPM w VS Code", channel="desktop"),
         Client(
             "xbpm-mobile", "XBPM w telefonie", channel="mobile", fixed_redirects=(MOBILE_REDIRECT,)
         ),

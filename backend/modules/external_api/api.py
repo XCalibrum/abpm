@@ -9,6 +9,7 @@ przez silnik (``Engine.start``), który sam sprawdza widoczność i wersję.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -18,8 +19,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from app.core.errors import Conflict, DomainError
+from app.core.redaction import MASK, TOKEN_LITERAL, redact_text
 from app.core.taint import CLEAN, foreign
-from modules import audit, effects, engine, files, forms, human, processes, settings
+from modules import (
+    artifacts,
+    audit,
+    effects,
+    engine,
+    files,
+    forms,
+    human,
+    processes,
+    settings,
+)
 from modules.engine import ProcessRun
 from modules.external_api.clients import Client
 from modules.human import HumanTask
@@ -33,6 +45,8 @@ FILLABLE = frozenset(
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 MAX_TEXT = 20_000
 MAX_FILES = 10
+#: ile znaków wyniku i notatki kroku dostaje aplikacja (cały wynik przebiegu jest w ``result``)
+STEP_TEXT = 4_000
 #: rodzaje zadań, które osoba rozstrzyga w samej aplikacji (naprawy w XBPM); formularz tylko z polami, które
 #: aplikacja umie pokazać (``form_support``)
 INLINE_KINDS = frozenset(
@@ -236,14 +250,74 @@ def brief(run: ProcessRun, web: str) -> dict[str, Any]:
     }
 
 
-async def run_detail(s: AsyncSession, run: ProcessRun, web: str) -> dict[str, Any]:
+def _step_text(text: str | None) -> str:
+    """Wynik albo notatka kroku dla aplikacji: bez sekretów i najwyżej ``STEP_TEXT`` znaków."""
+    clean = TOKEN_LITERAL.sub(MASK, redact_text(text or ""))
+    return clean if len(clean) <= STEP_TEXT else clean[: STEP_TEXT - 1] + "…"
+
+
+async def _run_parts(
+    s: AsyncSession, run: ProcessRun
+) -> tuple[dict[str, Any], list[tuple[str | None, dict[str, Any]]]]:
+    """Szczegóły przebiegu i jego kroki razem z krokami gałęzi równoległych (nazwa gałęzi, krok), po kolei.
+    Gałąź to część tego samego przebiegu, więc widzi ją ten, kto widzi przebieg."""
     full = await engine.detail(s, run)
-    files = [
-        {"name": a["name"], "kind": a["kind"], "size": a["size"]}
-        for st in full["steps"]
-        for a in st["artifacts"]
-    ]
-    return {**brief(run, web), "result": full["result"], "artifacts": files}
+    steps: list[tuple[str | None, dict[str, Any]]] = [(None, st) for st in full["steps"]]
+    for b in full["branches"]:
+        branch = await s.get(ProcessRun, b["id"])
+        if branch is not None:
+            part = await engine.detail(s, branch)
+            steps += [(b["branch_name"] or b["name"], st) for st in part["steps"]]
+    steps.sort(key=lambda item: item[1]["started_at"])
+    return full, steps
+
+
+def _step(branch: str | None, st: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": st["id"],
+        "title": st["title"],
+        "kind": st["kind"],
+        "status": st["status"],
+        "agent": st["agent"]["name"] if st["agent"] else None,
+        "branch": branch,
+        #: krok unieważniony przez wznowienie przebiegu od wcześniejszego miejsca
+        "voided": st["voided"],
+        "output": _step_text(st["output"]),
+        "note": _step_text(st["note"]),
+        "started_at": st["started_at"],
+        "finished_at": st["finished_at"],
+        "duration_ms": st["metrics"].get("duration_ms"),
+        "files": [a["id"] for a in st["artifacts"] if a["kind"] == "file"],
+    }
+
+
+def _artifact(a: dict[str, Any]) -> dict[str, Any]:
+    out = {"id": a["id"], "name": a["name"], "kind": a["kind"], "size": a["size"]}
+    if a["kind"] == "link" and str(a["location"]).startswith(("https://", "http://")):
+        out["url"] = a["location"]
+    return out
+
+
+async def run_detail(s: AsyncSession, run: ProcessRun, web: str) -> dict[str, Any]:
+    full, steps = await _run_parts(s, run)
+    return {
+        **brief(run, web),
+        "result": full["result"],
+        "artifacts": [_artifact(a) for _, st in steps for a in st["artifacts"]],
+        "steps": [_step(branch, st) for branch, st in steps],
+    }
+
+
+async def run_file(
+    s: AsyncSession, run: ProcessRun, artifact_id: str, runs_dir: Path
+) -> tuple[Path, str]:
+    """Plik wyniku tego przebiegu (tylko taki, który pokazuje ``run_detail``), jako ścieżka i nazwa. Plik innego
+    przebiegu, link i plik spoza katalogu roboczego dają 404."""
+    _, steps = await _run_parts(s, run)
+    found = {a["id"] for _, st in steps for a in st["artifacts"] if a["kind"] == "file"}
+    if artifact_id not in found:
+        raise DomainError("not_found", "Nie znaleziono: plik wyniku.", status_code=404)
+    return await artifacts.file_path(s, runs_dir, artifact_id)
 
 
 def effect_brief(e: dict[str, Any], web: str) -> dict[str, Any]:

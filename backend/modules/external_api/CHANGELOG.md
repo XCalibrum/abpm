@@ -1,5 +1,10 @@
 # CHANGELOG A35 external_api
 
+## 0.9.0 (2026-12-28)
+- Klient `xbpm-vscode` („XBPM w VS Code”): logowanie z loopback jak pulpit, kanał `desktop`, więc procesy nie mają nowego przełącznika „Dostępny w”.
+- `GET /v1/runs/{id}` (i zdarzenie `done` strumienia) ma listę kroków `steps`, razem z gałęziami równoległymi. Pozycje `artifacts` mają `id`, linki też `url`, a lista obejmuje pliki z gałęzi.
+- `GET /v1/runs/{id}/artifacts/{artifact_id}` (`runs.read`): pobranie pliku wyniku, tylko dla przebiegu widocznego dla osoby. Trasa jest też w moście (wymaga wydania mostu). Wszystko zgodne wstecz.
+
 ## 0.8.0 — 2026-12-28
 - API danych: `GET /v1/objects`, `.../records` (filtry, sortowanie, strony, `updated_after`), `.../records/{id}`, `GET /v1/data/openapi.json` z typami pól. Klienci API (`/api/ext/api-clients`, `grant_type=client_credentials`) z wybranymi obiektami. Także przez most. Zmiana zachowania: rekordy czyta się tylko z obiektów z włączonym API (również token `data.read` aplikacji).
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A27 — indeks źródeł wiedzy: pozycje (linki), konektory, sekcje, wyszukiwanie, narzędzia agenta."""
 
-from modules.sources import extract, uploads
+from modules.sources import extract, relations, uploads
 from modules.sources.connectors import (
     Connector,
     DocRef,
@@ -15,6 +15,8 @@ from modules.sources.mcp import gateway_ports
 from modules.sources.models import (
     KnowledgeFile,
     KnowledgeFileVersion,
+    KnowledgeRelation,
+    KnowledgeRestrictedRun,
     SourceChunk,
     SourceDocument,
     SourceItem,
@@ -31,6 +33,8 @@ __all__ = [
     "Env",
     "KnowledgeFile",
     "KnowledgeFileVersion",
+    "KnowledgeRelation",
+    "KnowledgeRestrictedRun",
     "KnowledgeTools",
     "Source",
     "SourceChunk",
@@ -43,6 +47,7 @@ __all__ = [
     "extract",
     "gateway_ports",
     "prompt_for",
+    "relations",
     "tools_for",
     "uploads",
 ]

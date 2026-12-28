@@ -1,7 +1,7 @@
 {
   "id": "A27",
   "name": "sources",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -11,6 +11,7 @@
     "źródło rodzaju `files`: encje `KnowledgeFile`, `KnowledgeFileVersion` (bajty wersji), moduł `uploads` (add, replace, restore, update, remove, page, versions, content, limits, file_out) i `extract` (sniff po zawartości, tekst z PDF, DOCX, DOC, wymiary obrazów); konektor katalogu czyta też PDF, DOCX i DOC",
     "API plików: GET/POST /api/knowledge/{id}/files (multipart, wiele plików), GET/PATCH/DELETE …/files/{file}, GET …/files/{file}/content (?version, ?download), PUT …/content (nowa wersja), POST …/versions/{v}/restore",
     "`knowledge_read` dla zdjęcia z bazy wiedzy zwraca `mcp_gateway.RichResult` z obrazem",
+    "powiązania wiedzy: encja `KnowledgeRelation`, moduł `relations` (find, get, add, update, remove, visible), API GET/POST /api/knowledge/{id}/relations, GET/PUT/DELETE …/relations/{rid} i GET /api/knowledge-relations (wszystkie widoczne źródła)",
     "API: /api/knowledge/{id}/index, items (dodanie, usunięcie, check), check, documents, search; knowledge-options (role) i knowledge-options/users"
   ],
   "requires": ["A03", "A04", "A07", "A08", "A10", "A25", "core (db, errors, outbound)"],

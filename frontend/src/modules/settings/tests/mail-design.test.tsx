@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
+import { isTrackedSave } from "@/shared/saveStatus";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import type { MailDesignData } from "../MailDesignCards";
 
@@ -58,6 +59,37 @@ describe("Wygląd wiadomości", () => {
     await user.click(within(preview).getByRole("button", { name: "Wyślij próbę" }));
     expect(await within(preview).findByText(/Próba wysłana/)).toBeInTheDocument();
     expect(calls.find((c) => c.path === "/auth/mail/design/test")?.body).toEqual({ template: "password", locale: "pl", to: "jan@firma.test" });
+  });
+
+  it("podgląd i próba to nie zapis, więc nie ma po nich „Zapisane”", () => {
+    expect(isTrackedSave("POST", "/auth/mail/design/preview")).toBe(false);
+    expect(isTrackedSave("POST", "/auth/mail/design/test")).toBe(false);
+    expect(isTrackedSave("PUT", "/auth/mail/design")).toBe(true);
+  });
+
+  it("przywrócenie gotowego tekstu usuwa też odrzucony szkic z edytora", async () => {
+    const state: { data: MailDesignData } = { data: { ...DATA, design: { ...DATA.design, templates: { password: { subject: "Własny" } } } } };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /settings": () => ({ json: { items: [] } }),
+      "GET /auth/mail/design": () => ({ json: state.data }),
+      "PUT /auth/mail/design": (body) => {
+        const texts = (body as { templates: { password: { subject?: string; body?: string } } }).templates.password;
+        if (texts.body) return { status: 422, json: { error: { code: "mail.template", message: "W treści brakuje wstawki {link}." } } };
+        state.data = { ...DATA };
+        return { json: state.data };
+      },
+      "POST /auth/mail/design/preview": () => ({ json: { subject: "x", html: "<p>x</p>", text: "x" } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=mail" });
+    const templates = await screen.findByRole("region", { name: "Szablony" });
+    const body = within(templates).getByRole("textbox", { name: "Treść" });
+    await user.type(body, " szkic");
+    body.blur();
+    expect(await within(document.body).findAllByText(/brakuje wstawki/)).not.toHaveLength(0);
+    await user.click(within(templates).getByRole("button", { name: "Przywróć tekst gotowy" }));
+    await waitFor(() => expect(within(templates).getByRole("textbox", { name: "Treść" })).not.toHaveTextContent("szkic"));
   });
 
   it("stopkę z odnośnikiem da się poprawić w trybie tekstu i wstawić do treści", async () => {

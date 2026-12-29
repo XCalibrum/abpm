@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.34.0 (2026-12-29)
+- `DELETE_HOOKS` (co znika razem z usługą, także razem ze stroną) i `stored_token` w publicznym API.
+
 ## 0.33.0
 
 - Rodzaj usługi „Strona” (`kind = page`, jedna na stronę, `page_id`): link publiczny, zgoda, adresy ramki, paczka i urządzenia. Trasy pod `/api/trigger-services/{id}` wymagają `object.manage` i prawa edycji usługi (właściciel albo administrator). Usunięcie wyłącza link i odwołuje urządzenia. Nie da się jej włączyć ogólnymi przełącznikami ani narzędziem agenta.

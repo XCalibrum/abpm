@@ -50,6 +50,8 @@ function Templates({ data, template, onTemplate, save, onTranslated }: { data: M
   const info = data.templates.find((x) => x.key === template) ?? data.templates[0];
   const builtin = info?.defaults[main] ?? info?.defaults.en;
   const own = data.design.templates[template] ?? {};
+  // po „Przywróć” pola powstają od nowa: odrzucony przez serwer szkic nie może w nich zostać
+  const [resets, setResets] = useState(0);
   const subject = own.subject || builtin?.subject || "";
   const body = own.body || builtin?.body || "";
   // tekst równy gotowemu nie jest własnym: po aktualizacji XBPM dostanie nowszy
@@ -64,11 +66,11 @@ function Templates({ data, template, onTemplate, save, onTranslated }: { data: M
     <Card title={t("maildesign.templates")} icon={FileText} info={t("maildesign.templates.info")} collapseKey="mail-templates">
       <Segmented<Key> label={t("maildesign.template")} value={template} onChange={onTemplate} options={data.templates.map((x) => ({ value: x.key, label: t(`maildesign.template.${x.key}`) }))} />
       <div className="flex items-end gap-1">
-        <TextField className="min-w-0 flex-1" label={t("maildesign.subject")} value={subject} onCommit={(v) => commit("subject", v.trim())} />
+        <TextField key={`${template}:${resets}`} className="min-w-0 flex-1" label={t("maildesign.subject")} value={subject} onCommit={(v) => commit("subject", v.trim())} />
         {translations("subject", t("maildesign.subject"), subject)}
       </div>
       <RichTextField
-        key={template}
+        key={`${template}:${resets}`}
         minRows={8}
         label={t("maildesign.body")}
         value={body}
@@ -77,7 +79,7 @@ function Templates({ data, template, onTemplate, save, onTranslated }: { data: M
         tools={translations("body", t("maildesign.body"), body)}
       />
       {(own.subject || own.body) && (
-        <Button variant="ghost" onClick={() => void save({ templates: { [template]: { subject: "", body: "" } } })}>
+        <Button variant="ghost" onClick={() => void save({ templates: { [template]: { subject: "", body: "" } } }).then(() => setResets((n) => n + 1))}>
           <RotateCcw size={14} aria-hidden /> {t("maildesign.reset")}
         </Button>
       )}

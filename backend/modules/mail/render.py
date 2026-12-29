@@ -44,6 +44,7 @@ _DARK = (
     ".x-text a{color:#8ab4f8!important}"
     ".x-text a.x-btn{color:inherit!important}"
     ".x-muted,.x-muted p,.x-muted li,.x-muted a{color:#9aa4b2!important}"
+    ".x-muted{border-color:#2c333d!important}"
     ".x-code{background:#262d37!important}"
     ".x-logo{background:#ffffff!important;border-radius:8px;padding:6px 10px}"
 )

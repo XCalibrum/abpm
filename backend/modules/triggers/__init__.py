@@ -6,6 +6,7 @@ from modules.triggers.oauth import AuthRejected
 from modules.triggers.oauth_server import sign_jwt, verify_jwt
 from modules.triggers.service import (
     ADDON,
+    DELETE_HOOKS,
     KINDS,
     PAGE,
     Triggers,
@@ -29,12 +30,14 @@ from modules.triggers.service import (
     set_enabled,
     set_external,
     set_sample,
+    stored_token,
     to_dict,
     update_service,
 )
 
 __all__ = [
     "ADDON",
+    "DELETE_HOOKS",
     "KINDS",
     "PAGE",
     "AuthRejected",
@@ -64,6 +67,7 @@ __all__ = [
     "set_external",
     "set_sample",
     "sign_jwt",
+    "stored_token",
     "to_dict",
     "update_service",
     "verify_jwt",

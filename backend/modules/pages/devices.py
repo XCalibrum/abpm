@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.codes import CODE_LENGTH, digest, normalize_code, pretty
+from app.core.codes import new_code as new_code_value
 from app.core.db import utcnow
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from modules import audit
@@ -32,9 +34,6 @@ COOKIE = "xbpm_kiosk"
 #: przeglądarki skracają dłuższe ciasteczka do 400 dni, odnawiamy je przy każdym wejściu
 COOKIE_AGE = 400 * 24 * 3600
 CODE_TTL = timedelta(minutes=15)
-#: bez znaków mylących się przy przepisywaniu (0/O, 1/I/L)
-ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-CODE_LENGTH = 8
 MAX_DEVICES = 200
 MAX_ICON = 1_000_000
 ICON_SIZE = 512
@@ -55,18 +54,6 @@ class DeviceIn(BaseModel):
 class IconIn(BaseModel):
     #: PNG 512×512 w base64 (przygotowuje go przeglądarka)
     png: str = Field(min_length=1, max_length=MAX_ICON * 2)
-
-
-def digest(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def normalize_code(raw: str) -> str:
-    return "".join(ch for ch in raw.upper() if ch in ALPHABET)
-
-
-def pretty(code: str) -> str:
-    return f"{code[:4]}-{code[4:]}"
 
 
 async def kiosk_of(s: AsyncSession, page_id: str) -> PageKiosk:
@@ -115,7 +102,7 @@ async def authenticate(s: AsyncSession, slug: str, token: str) -> tuple[PageDevi
 
 
 async def _issue_code(s: AsyncSession, device: PageDevice) -> str:
-    code = "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
+    code = new_code_value()
     device.code_hash = digest(code)
     device.code_expires_at = utcnow() + CODE_TTL
     await s.flush()

@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.25.1 (2026-12-29)
+- Alfabet, skrót i zapis kodów jednorazowych przeniesione do `app/core/codes.py` (wspólne z gośćmi). Bez zmian w działaniu.
+
 ## 0.25.0 (2026-12-29)
 
 - Link publiczny, ramka, paczka i urządzenia są obsługiwane przez usługę wyzwalającą „Strona” (`triggers`), trasy zniknęły z `/api/pages/{id}`. Publikacja dalej jest jedynym źródłem prawdy, linki i tokeny urządzeń działają bez zmian.

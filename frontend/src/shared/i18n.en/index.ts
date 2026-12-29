@@ -1074,6 +1074,8 @@ export const EN: Record<string, string> = {
   "trigger.soap_url": "SOAP receiver address",
   "trigger.soap_usage": "Send a SOAP 1.1 or 1.2 envelope to this address (POST, text/xml). The operation content from the Body becomes event data in JSON. The response is an envelope with the event identifier or a SOAP Fault.",
   "trigger.rabbit.queue": "Queue",
+  "trigger.section.basics": "Basic information",
+  "trigger.section.config": "Configuration",
   "trigger.rabbit.binding": "Binding with exchange and messages at once",
   "trigger.rabbit.exchange": "Exchange",
   "trigger.rabbit.routing_key": "Routing key",

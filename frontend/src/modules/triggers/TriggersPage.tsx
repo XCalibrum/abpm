@@ -416,6 +416,15 @@ export function TriggerFormPage() {
     ) : (
       content
     );
+  /** Kolejka ma ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
+  const queueSection = (title: string, key: string, content: ReactNode) =>
+    kind === "rabbitmq" ? (
+      <Card title={title} collapseKey={`trigger.queue.${key}`}>
+        {content}
+      </Card>
+    ) : (
+      content
+    );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
   /** W formularzu przełączniki należą do „Udostępnianie”, w pozostałych rodzajach stoją na końcu. */
   const switches = !(editing && listens(kind)) && kind !== "page" && (
@@ -478,15 +487,27 @@ export function TriggerFormPage() {
           ) : undefined
         }
       >
-        {editing && listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
-        {editing && scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
-        {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
+        {editing && kind === "rabbitmq" ? (
+          // stan i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
+          <div className="flex flex-wrap items-stretch gap-3 *:min-w-72 *:flex-1">
+            <ListenerPanel serviceId={serviceId} onChange={setEnabled} />
+            <EventsPanel serviceId={serviceId} />
+          </div>
+        ) : (
+          <>
+            {editing && listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
+            {editing && scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
+            {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
+          </>
+        )}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
-        <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
-        {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
-        {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
-        {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
-        {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
+        {queueSection(t("trigger.section.basics"), "basics", <>
+          <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
+          {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
+          {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
+          {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
+          {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
+        </>)}
         {kind === "addon" && audit?.config.addon && (
           <p className="text-sm">
             {t("trigger.addon.source")}:{" "}
@@ -543,21 +564,18 @@ export function TriggerFormPage() {
             {sec.tls && <TextArea label={t("trigger.kafka.ca")} value={sec.ca_pem} onChange={(v) => setSec({ ...sec, ca_pem: v })} rows={4} mono placeholder="-----BEGIN CERTIFICATE-----" />}
           </>
         )}
-        {kind === "rabbitmq" && (
-          <>
-            <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
-            <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
-            <CredentialPicker label={t("trigger.broker.credential")} value={rabbit.credential_id || null} creds={chosen} kinds={BROKER_CREDENTIALS} onChange={(id) => setRabbit({ ...rabbit, credential_id: id ?? "" })} />
-            <details className="rounded-md border border-border" open={Boolean(rabbit.exchange || rabbit.routing_key)}>
-              <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("trigger.rabbit.binding")}</summary>
-              <div className="grid gap-3 p-3 sm:grid-cols-3">
-                <InputField label={t("trigger.rabbit.exchange")} value={rabbit.exchange} onChange={(v) => setRabbit({ ...rabbit, exchange: v })} />
-                <InputField label={t("trigger.rabbit.routing_key")} value={rabbit.routing_key} onChange={(v) => setRabbit({ ...rabbit, routing_key: v })} />
-                <InputField label={t("trigger.rabbit.prefetch")} type="number" value={rabbit.prefetch} onChange={(v) => setRabbit({ ...rabbit, prefetch: v })} />
-              </div>
-            </details>
-          </>
-        )}
+        {kind === "rabbitmq" && queueSection(t("trigger.section.config"), "config", <>
+          <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
+          <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
+          <CredentialPicker label={t("trigger.broker.credential")} value={rabbit.credential_id || null} creds={chosen} kinds={BROKER_CREDENTIALS} onChange={(id) => setRabbit({ ...rabbit, credential_id: id ?? "" })} />
+          <Card title={t("trigger.rabbit.binding")} collapseKey="trigger.queue.binding">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <InputField label={t("trigger.rabbit.exchange")} value={rabbit.exchange} onChange={(v) => setRabbit({ ...rabbit, exchange: v })} />
+              <InputField label={t("trigger.rabbit.routing_key")} value={rabbit.routing_key} onChange={(v) => setRabbit({ ...rabbit, routing_key: v })} />
+              <InputField label={t("trigger.rabbit.prefetch")} type="number" value={rabbit.prefetch} onChange={(v) => setRabbit({ ...rabbit, prefetch: v })} />
+            </div>
+          </Card>
+        </>)}
         {section(t("trigger.form.sharing"), "sharing", <>
           {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
           {withAuth && (

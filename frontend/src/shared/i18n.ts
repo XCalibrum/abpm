@@ -1108,6 +1108,8 @@ const PL: Record<string, string> = {
   "trigger.soap_url": "Adres odbiornika SOAP",
   "trigger.soap_usage": "Wyślij na ten adres kopertę SOAP 1.1 albo 1.2 (POST, text/xml). Zawartość operacji z Body staje się danymi zdarzenia w JSON. Odpowiedź to koperta z identyfikatorem zdarzenia albo SOAP Fault.",
   "trigger.rabbit.queue": "Kolejka",
+  "trigger.section.basics": "Podstawowe informacje",
+  "trigger.section.config": "Konfiguracja",
   "trigger.rabbit.binding": "Powiązanie z exchange i liczba wiadomości naraz",
   "trigger.rabbit.exchange": "Exchange",
   "trigger.rabbit.routing_key": "Routing key",

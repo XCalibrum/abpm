@@ -70,6 +70,26 @@ describe("Publiczny formularz", () => {
 });
 
 describe("Wyzwalacz Formularz", () => {
+  it("autoryzacja API pojawia się przy „Tylko zalogowani” i trzeba ją wybrać", async () => {
+    const user = userEvent.setup();
+    const service = { id: "f1", name: "Zgłoszenia", kind: "form", event_name: "formularz: Zgłoszenia", enabled: true, config: { channels: "both", form: FORM.form, process_id: "p1" }, last_error: null, processes: [] };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/f1": () => ({ json: service }),
+      "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/tok" } }),
+      "PUT /trigger-services/f1": () => ({ json: service }),
+    });
+    renderApp(<App />, { route: "/config/triggers/f1" });
+    await screen.findByRole("radio", { name: "Bez logowania" });
+    expect(screen.queryByRole("region", { name: "Autoryzacja API" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Tylko zalogowani" }));
+    const auth = screen.getByRole("region", { name: "Autoryzacja API" });
+    expect(within(auth).queryByRole("radio", { name: "Sam adres" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(await screen.findByText("Przy dostępie tylko dla zalogowanych wybierz autoryzację API.")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("zapisuje proces, mapowanie pól na parametry i wymóg logowania", async () => {
     const user = userEvent.setup();
     const service = {

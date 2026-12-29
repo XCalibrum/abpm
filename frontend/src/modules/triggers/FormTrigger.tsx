@@ -177,31 +177,40 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
   );
 }
 
-/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS i sposób uzupełniania z komunikatami. */
-export function FormTriggerFields({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** zapisana usługa: komunikat po wysłaniu można wpisać w innych językach */ serviceId?: string }) {
+/** Pod czym formularz jest wystawiony i kto ma do niego dostęp (na górze „Konfiguracji”). */
+export function FormAccessFields({ value, onChange, login, onLogin }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** „Tylko zalogowani”: strona wymaga logowania, a API autoryzacji */ login: boolean; onLogin: (login: boolean) => void }) {
   const t = useT();
-  const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-4">
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
       <Segmented<FormChannels>
         label={t("trigger.form.channels")}
         value={value.channels}
-        onChange={(channels) => set({ channels })}
+        onChange={(channels) => onChange({ ...value, channels })}
         options={[
           { value: "both", label: t("trigger.form.channels.both") },
           { value: "form", label: t("trigger.form.channels.form") },
           { value: "api", label: t("trigger.form.channels.api") },
         ]}
       />
-      {value.channels !== "api" && <Segmented<"open" | "login">
+      <Segmented<"open" | "login">
         label={t("trigger.form.access")}
-        value={value.login_required ? "login" : "open"}
-        onChange={(v) => set({ login_required: v === "login" })}
+        value={login ? "login" : "open"}
+        onChange={(v) => onLogin(v === "login")}
         options={[
           { value: "open", label: t("trigger.form.access.open") },
           { value: "login", label: t("trigger.form.access.login") },
         ]}
-      />}
+      />
+    </div>
+  );
+}
+
+/** Ustawienia strony i API formularza: strony CORS i sposób uzupełniania z komunikatami. */
+export function FormTriggerFields({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** zapisana usługa: komunikat po wysłaniu można wpisać w innych językach */ serviceId?: string }) {
+  const t = useT();
+  const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
+  return (
+    <div className="space-y-4">
       {value.channels !== "form" && (
         <Card title={t("trigger.form.origins")} collapseKey="trigger.form.origins">
           <Origins label={t("trigger.form.origins")} value={value.origins.split(/[\s,]+/).filter(Boolean)} onChange={(origins) => set({ origins: origins.join(", ") })} />

@@ -16,7 +16,7 @@ import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
 import { SoapContract, soapConfig, soapState, type SoapContractValue } from "./SoapContract";
-import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, FormThemeField, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
+import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, FormThemeField, FormAccessFields, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
@@ -369,6 +369,10 @@ export function TriggerFormPage() {
       setErrors([t("trigger.addon.incomplete")]);
       return;
     }
+    if (formApi && formTrigger.login_required && authMode === "token") {
+      setErrors([t("trigger.form.auth_required")]);
+      return;
+    }
     setBusy(true);
     try {
       if (kind === "addon" && draft) {
@@ -418,6 +422,12 @@ export function TriggerFormPage() {
     ) : (
       content
     );
+  /** „Tylko zalogowani” w formularzu. Samo API nie zapisuje flagi logowania, więc poznaje się je po autoryzacji. */
+  const formLogin = formTrigger.login_required || (formTrigger.channels === "api" && authMode !== "token");
+  const setFormLogin = (login: boolean) => {
+    setFormTrigger({ ...formTrigger, login_required: login });
+    if (!login) setAuthMode("token");
+  };
   /** Wybór autoryzacji nadawcy z ustawieniami. */
   const auth = (
     <>
@@ -429,7 +439,8 @@ export function TriggerFormPage() {
             value={authMode}
             onChange={setAuthMode}
             options={[
-              { value: "token", label: t("trigger.auth.token") },
+              // przy „Tylko zalogowani” sam adres nie wystarcza
+              ...(isForm(kind) && formLogin ? [] : [{ value: "token" as const, label: t("trigger.auth.token") }]),
               { value: "oauth_external", label: t("trigger.auth.oauth_external") },
               { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
             ]}
@@ -625,9 +636,10 @@ export function TriggerFormPage() {
           {switches}
         </>)}
         {isForm(kind) && kindSection(t("trigger.section.config"), "config", <>
+          <FormAccessFields value={formTrigger} onChange={setFormTrigger} login={formLogin} onLogin={setFormLogin} />
           {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={false} form channels={formTrigger.channels} external={outside} />}
           <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />
-          {formApi && (
+          {formApi && (formLogin || authMode !== "token") && (
             <Card title={t("trigger.form.api_auth")} collapseKey="trigger.sections.auth">
               {auth}
             </Card>

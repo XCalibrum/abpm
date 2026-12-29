@@ -75,6 +75,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A46 immunity ──── pochodzenie danych: obce wartości, które sterują narzędziem
 ├─ A45 presence ──── „X edytuje” i znacznik zmian dla zdarzeń na żywo
 │                   (konflikt zapisu edytorów: app/core/revision.py, `PUT ?base=`)
+ ├─ A52 guests ────── goście z kodem jednorazowym (formularz i strona bez konta XBPM)
  ├─ A43 twin ──────── bliźniak: próba procesu w zamkniętym świecie (blokada wyjść w `app/core/world.py`)
  ├─ A48 autonomy ──── ciche przewidywanie decyzji człowieka i raport zgodności, bez wpływu na procesy
  ├─ A47 links ─────── rozwiązywanie adresów stron (nazwa i skrót identyfikatora), bez zależnych

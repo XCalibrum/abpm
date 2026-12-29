@@ -15,6 +15,8 @@ from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
+from app.guest_ports import TRIGGER as GUEST_TRIGGER
+from app.guest_ports import GuestMail, TriggerSubjects
 from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
@@ -38,6 +40,7 @@ from modules import (
     traces,
     view_assistant,
 )
+from modules import guests as guests_module
 from modules import runtime as runtime_module
 from modules import services as services_module
 from modules import sources as sources_module
@@ -94,6 +97,8 @@ class Container:
     mail_auth: mail.MailAuthPort
     #: wiadomości systemowe z wyglądem i tłumaczeniami
     mail_content: MailContent
+    #: goście z kodem jednorazowym (A52)
+    guests: guests_module.Guests
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -109,6 +114,7 @@ class Container:
         await self.record_triggers.drain()
         await self.autonomy.drain()
         await self.compiler.drain()
+        await self.guests.drain()
         await self.waiting.shutdown()
         await self.services.close()
         await self.db.dispose()
@@ -220,6 +226,13 @@ def build_container(settings: Settings) -> Container:
         "service": effects.ServiceSender(gateway),
         "mail": mail_tools.MailSender(waiting, http, mail_auth, mail_content),
     }
+    # A52: goście usług z formularzem i stroną, usunięta usługa zabiera swoich gości
+    guests = guests_module.Guests(
+        db.sessionmaker, TriggerSubjects(), GuestMail(http, mail_auth, mail_content)
+    )
+    triggers_module.DELETE_HOOKS[:] = [
+        lambda s, service_id: guests_module.forget(s, GUEST_TRIGGER, service_id)
+    ]
     twins = Twins(db.sessionmaker, engine)  # A43: przebiegi próbne w zamkniętym świecie
     engine.worlds = twins
     objects.overlay.PROVIDER = RecordLayer()  # A43: zmiany rekordów z próby zostają w próbie
@@ -296,6 +309,7 @@ def build_container(settings: Settings) -> Container:
         http=http,
         mail_auth=mail_auth,
         mail_content=mail_content,
+        guests=guests,
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,

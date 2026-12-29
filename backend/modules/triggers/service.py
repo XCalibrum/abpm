@@ -186,8 +186,21 @@ async def describe_pages(s: AsyncSession, items: list[dict[str, Any]]) -> list[d
     return items
 
 
+#: co jeszcze znika razem z usługą (np. jej goście), wołane z jej id przed usunięciem, bez ``commit``
+DELETE_HOOKS: list[Callable[[AsyncSession, str], Awaitable[None]]] = []
+
+
+async def _forget(s: AsyncSession, service_id: str) -> None:
+    for hook in DELETE_HOOKS:
+        await hook(s, service_id)
+
+
 async def on_page_deleted(s: AsyncSession, page_id: str) -> None:
     """Strona znika razem ze swoją usługą (publikację i urządzenia usuwa moduł stron)."""
+    for service_id in await s.scalars(
+        select(TriggerService.id).where(TriggerService.page_id == page_id)
+    ):
+        await _forget(s, service_id)
     await s.execute(delete(TriggerService).where(TriggerService.page_id == page_id))
 
 
@@ -800,6 +813,7 @@ async def delete_service(s: AsyncSession, service_id: str, actor: Principal | No
             await pages.remove_publication(s, actor, str(svc.page_id))
     await s.execute(delete(TriggerEvent).where(TriggerEvent.service_id == svc.id))
     await s.execute(delete(ScheduleState).where(ScheduleState.service_id == svc.id))
+    await _forget(s, svc.id)
     await s.delete(svc)
     await s.flush()
 

@@ -68,6 +68,8 @@ async def start_background(app_state: Any) -> None:
     app_state.autonomy_ticker = asyncio.create_task(c.autonomy.loop())
     # poczekalnia skutków: wysyłka po czasie i porządki po awariach
     app_state.effect_ticker = asyncio.create_task(c.waiting.loop())
+    # ponowienia wysyłki kodów gości i wygasłe sesje (A52)
+    app_state.guest_ticker = asyncio.create_task(c.guests.loop())
 
 
 #: ile najwyżej ``demote`` czeka na przerwane pętle
@@ -92,6 +94,7 @@ def stop_background(app_state: Any) -> list[asyncio.Task[Any]]:
         "trace_ticker",
         "autonomy_ticker",
         "effect_ticker",
+        "guest_ticker",
     ):
         task = getattr(app_state, attr, None)
         if task is not None:

@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import crypto
-from modules import effects, objects, twin
+from modules import effects, guests, objects, twin
 from modules.credentials import Credential
 from modules.identity import IdentityProvider
 from modules.mcp_gateway import McpServer
@@ -105,6 +105,7 @@ async def rotate_all(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str
         out["object_records"] = await objects.reseal_confidential(s)
         out["twin_records"] = await twin.reseal(s)
         out["effects"] = await effects.reseal(s)
+        out["guests"] = await guests.reseal(s)
     return out
 
 

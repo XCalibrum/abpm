@@ -59,6 +59,7 @@ from modules.external_api.router import well_known as ext_well_known_router
 from modules.files.router import icons_router, images_router
 from modules.files.router import router as files_router
 from modules.form_library.router import router as form_library_router
+from modules.guests.router import router as guests_router
 from modules.guides.router import router as guides_router
 from modules.harvester.router import router as harvester_router
 from modules.human.router import results_router as human_results_router
@@ -324,6 +325,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         library_router,
         links_router,
         addons_router,
+        guests_router,
         guides_router,
         translations_router,
         transfer_router,

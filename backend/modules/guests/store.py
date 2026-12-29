@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Operacje na wierszach gości wspólne dla właściciela, logowania i wysyłki."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import codes, crypto
+from app.core.db import utcnow
+from modules.guests.models import Guest, GuestAccess, GuestSession
+
+
+class AccessConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: ważność każdego kodu (na prośbę i tworzonego ręcznie)
+    code_hours: int = Field(default=24, ge=1, le=8760)
+    session_hours: int = Field(default=12, ge=1, le=720)
+    #: nowy kod pocztą od razu po zalogowaniu
+    send_after_login: bool = False
+
+
+async def access_of(s: AsyncSession, kind: str, subject_id: str) -> AccessConfig:
+    row = await s.get(GuestAccess, (kind, subject_id))
+    return AccessConfig.model_validate(row.config) if row else AccessConfig()
+
+
+def code_digest(guest_id: str, code: str) -> str:
+    return codes.digest(f"{guest_id}:{code}")
+
+
+def _context(guest_id: str) -> str:
+    return f"guest:{guest_id}"
+
+
+def code_values(guest_id: str, hours: int, now: datetime) -> tuple[str, dict[str, object]]:
+    """Nowy kod i wartości kolumn, które go zapisują."""
+    code = codes.new_code()
+    return code, {
+        "code_hash": code_digest(guest_id, code),
+        "code_sealed": crypto.seal(code, _context(guest_id))[crypto.SEALED],
+        "code_expires_at": now + timedelta(hours=hours),
+    }
+
+
+async def issue_code(s: AsyncSession, guest: Guest, hours: int) -> str:
+    """Nowy kod. Licznika błędnych prób i blokady nie rusza: zdejmuje je tylko właściciel."""
+    code, values = code_values(guest.id, hours, utcnow())
+    for key, value in values.items():
+        setattr(guest, key, value)
+    await s.flush()
+    return code
+
+
+def current_code(guest: Guest) -> str | None:
+    """Ważny kod do pokazania albo wysłania (``None`` = brak, po terminie albo nie da się go odczytać)."""
+    if guest.code_sealed is None or guest.code_expires_at is None:
+        return None
+    if guest.code_expires_at <= utcnow():
+        return None
+    try:
+        return str(crypto.unseal({crypto.SEALED: guest.code_sealed}, _context(guest.id)))
+    except ValueError:
+        return None
+
+
+async def queue_send(s: AsyncSession, guest_id: str, *, throttle: timedelta | None) -> bool:
+    """Ustawia wysyłkę kodu. ``False`` = do tej osoby prosiliśmy przed chwilą (atomowo, także przy dwóch węzłach)."""
+    now = utcnow()
+    where = [Guest.id == guest_id]
+    if throttle is not None:
+        where.append(
+            (Guest.send_requested_at.is_(None)) | (Guest.send_requested_at <= now - throttle)
+        )
+    done = await s.execute(
+        update(Guest)
+        .where(*where)
+        .values(
+            send_state="queued",
+            send_due_at=now,
+            send_tries=0,
+            send_error="",
+            send_requested_at=now,
+        )
+    )
+    return bool(done.rowcount == 1)  # type: ignore[attr-defined]
+
+
+async def end_sessions(s: AsyncSession, guest_id: str) -> int:
+    done = await s.execute(delete(GuestSession).where(GuestSession.guest_id == guest_id))
+    return int(done.rowcount)  # type: ignore[attr-defined]
+
+
+async def forget(s: AsyncSession, kind: str, subject_id: str) -> None:
+    """Element z gośćmi znika: razem z nim goście, ich sesje i ustawienia. Bez ``commit``."""
+    mine = select(Guest.id).where(Guest.kind == kind, Guest.subject_id == subject_id)
+    await s.execute(delete(GuestSession).where(GuestSession.guest_id.in_(mine)))
+    await s.execute(delete(Guest).where(Guest.kind == kind, Guest.subject_id == subject_id))
+    await s.execute(
+        delete(GuestAccess).where(GuestAccess.kind == kind, GuestAccess.subject_id == subject_id)
+    )
+
+
+async def reseal(s: AsyncSession, batch: int = 500) -> int:
+    """Rotacja klucza: kody zaszyfrowane starym kluczem przechodzą na bieżący."""
+    changed, last = 0, ""
+    while True:
+        rows = list(
+            await s.scalars(
+                select(Guest)
+                .where(Guest.id > last, Guest.code_sealed.is_not(None))
+                .order_by(Guest.id)
+                .limit(batch)
+            )
+        )
+        if not rows:
+            return changed
+        for row in rows:
+            wrapped = {crypto.SEALED: row.code_sealed}
+            if crypto.needs_rotation(wrapped):
+                row.code_sealed = crypto.rotate(wrapped, _context(row.id))[crypto.SEALED]
+                changed += 1
+        last = rows[-1].id
+        await s.commit()

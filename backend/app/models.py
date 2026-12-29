@@ -21,6 +21,7 @@ import modules.external_api
 import modules.files
 import modules.form_library
 import modules.forms
+import modules.guests
 import modules.guides
 import modules.harvester
 import modules.human
@@ -89,4 +90,5 @@ REGISTERED = (
     modules.presence,
     modules.twin,
     modules.view_assistant,
+    modules.guests,
 )

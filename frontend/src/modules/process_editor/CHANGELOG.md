@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.60.0 (2026-12-29)
+- Układ poziomy z ustawienia `ui.canvas_direction`: pule jako pasy, kroki w prawo, paski przewijania w kolorach stylu.
+
 ## 0.59.0 (2026-12-29)
 - Style schematu procesu z ustawienia `ui.canvas_style`: standard, neutral, neurolink.
 

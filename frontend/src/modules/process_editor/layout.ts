@@ -3,6 +3,9 @@
  * Układ automatyczny procesu — adaptacja xbpm `editor/canvas/layout.ts` (M64): czysta funkcja
  * `spec → poole, tory, prostokąty kroków, trasy przejść, punkty „+”`. Ten sam graf daje zawsze ten sam układ.
  *
+ * Układ poziomy (`horizontal`) to ten sam algorytm na zamienionych osiach (`HORIZONTAL`) i transpozycja wyniku:
+ * poole są pasami jeden pod drugim, kroki idą w prawo. Opis niżej mówi o układzie pionowym.
+ *
  * Pool = pionowa kolumna (kolejność jak w definicji, także pusty). Kroki idą w dół wg rangi (najdłuższa ścieżka
  * od startu w grafie bez powrotów); rozgałęzienia w poolu zajmują sąsiednie tory, scalenie wraca na tor
  * poprzednika. Zwroty do poprawki i inne powroty biegną kanałem na marginesie poola.
@@ -45,6 +48,9 @@ export const LAYOUT = {
   /** dodatkowe miejsce w szczelinie na linię punktu kontrolnego */
   lineGap: 56,
 } as const;
+
+/** Układ poziomy w liczeniu „pionowym”: szerokość to wysokość karty na ekranie i na odwrót. */
+const HORIZONTAL = { ...LAYOUT, nodeW: 64, nodeH: 216, headerH: 200, rowGap: 128, emptyPoolW: 64 + 40 } as const;
 
 export interface Rect {
   x: number;
@@ -114,7 +120,8 @@ export interface LoopPlace {
   folded: boolean;
 }
 
-/** Linia punktu kontrolnego: pozioma, przez wszystkie poole, z miejscami przecięcia z przewodami. */
+/** Linia punktu kontrolnego przez wszystkie poole, z miejscami przecięcia z przewodami. `y` to położenie wzdłuż
+ * procesu, `x1`, `x2` i `crossings` w poprzek (w układzie poziomym linia stoi więc pionowo). */
 export interface LinePlace {
   id: string;
   y: number;
@@ -133,6 +140,7 @@ export interface Layout {
   points: InsertPoint[];
   width: number;
   height: number;
+  horizontal: boolean;
 }
 
 // ---------------------------------------------------------------- graf
@@ -267,7 +275,7 @@ function dedupe(points: Pt[]): Pt[] {
 const offsetFor = (k: number) => (k === 0 ? 0 : k % 2 ? Math.ceil(k / 2) : -k / 2) * LAYOUT.laneStep;
 
 /** Wysokość szczeliny, w której zmieści się `n` równoległych odcinków rozłożonych wg `offsetFor`. */
-export const gapHeight = (n: number) => Math.max(LAYOUT.rowGap, 2 * (Math.ceil(Math.max(0, n - 1) / 2) * LAYOUT.laneStep + LAYOUT.laneMargin));
+export const gapHeight = (n: number, min: number = LAYOUT.rowGap) => Math.max(min, 2 * (Math.ceil(Math.max(0, n - 1) / 2) * LAYOUT.laneStep + LAYOUT.laneMargin));
 
 // ---------------------------------------------------------------- układ
 
@@ -277,7 +285,10 @@ const NONE: ReadonlySet<string> = new Set();
  * `folded`: pule zwinięte w widoku (wąski pasek, kroki w pasku tylko jako cele przewodów). `foldedLoops`: pętle zwinięte
  * w widoku (definicja przychodzi już bez ich środka, zob. `foldLoops`), tu tylko znacznik na pasie.
  */
-export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = NONE, foldedLoops: ReadonlySet<string> = NONE): Layout {
+export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = NONE, foldedLoops: ReadonlySet<string> = NONE, horizontal = false): Layout {
+  const D = horizontal ? HORIZONTAL : LAYOUT;
+  const swap = (p: Pt): Pt => (horizontal ? { x: p.y, y: p.x } : p);
+  const turn = (r: Rect): Rect => (horizontal ? { x: r.y, y: r.x, w: r.h, h: r.w } : r);
   const g = analyze(spec);
   // ---- linie punktów kontrolnych: wszystko pod linią stoi w rzędach niżej niż wszystko nad nią
   const lines = (spec.checkpoints ?? [])
@@ -345,49 +356,49 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     lane(tr - 1, e.id);
   }
   const lineRanks = new Map(lines.map((l) => [l.id, Math.max(...[...l.over].map((id) => rankOf(id)))]));
-  const wireGap = Array.from({ length: Math.max(0, maxRank) }, (_, r) => gapHeight(lanes.get(r)?.size ?? 0));
-  const gapH = wireGap.map((h, r) => ([...lineRanks.values()].includes(r) ? h + LAYOUT.lineGap : h));
-  const tops = [LAYOUT.headerH + LAYOUT.topPad];
-  for (let r = 1; r <= maxRank; r += 1) tops.push((tops[r - 1] as number) + LAYOUT.nodeH + (gapH[r - 1] as number));
-  const rowTop = (r: number) => (r <= maxRank ? (tops[Math.max(0, r)] as number) : (tops[maxRank] as number) + (r - maxRank) * (LAYOUT.nodeH + LAYOUT.rowGap));
-  const totalH = rowTop(maxRank) + LAYOUT.nodeH + LAYOUT.bottomPad + LAYOUT.nodeH / 2;
+  const wireGap = Array.from({ length: Math.max(0, maxRank) }, (_, r) => gapHeight(lanes.get(r)?.size ?? 0, D.rowGap));
+  const gapH = wireGap.map((h, r) => ([...lineRanks.values()].includes(r) ? h + D.lineGap : h));
+  const tops = [D.headerH + D.topPad];
+  for (let r = 1; r <= maxRank; r += 1) tops.push((tops[r - 1] as number) + D.nodeH + (gapH[r - 1] as number));
+  const rowTop = (r: number) => (r <= maxRank ? (tops[Math.max(0, r)] as number) : (tops[maxRank] as number) + (r - maxRank) * (D.nodeH + D.rowGap));
+  const totalH = rowTop(maxRank) + D.nodeH + D.bottomPad + D.nodeH / 2;
 
   // ---- poole i kroki
   const pools: PoolPlace[] = [];
   const steps = new Map<string, StepPlace>();
-  let x = LAYOUT.margin;
+  let x = D.margin;
   for (const pid of poolIds) {
     const members = sorted.filter((s) => poolOf(s) === pid);
     const tracks = trackCount.get(pid) ?? 1;
     const fold = folded.has(pid);
-    const w = fold ? LAYOUT.foldedW : members.length ? tracks * LAYOUT.nodeW + (tracks - 1) * LAYOUT.trackGap + 2 * LAYOUT.poolPadX : LAYOUT.emptyPoolW;
+    const w = fold ? D.foldedW : members.length ? tracks * D.nodeW + (tracks - 1) * D.trackGap + 2 * D.poolPadX : D.emptyPoolW;
     pools.push({ id: pid, stepIds: members.map((s) => s.id), tracks, rect: { x, y: 0, w, h: totalH }, ...(fold ? { folded: true } : {}) });
     if (fold) {
       // krok zwiniętej puli = wąski prostokąt w pasku na wysokości swojego rzędu (tylko cel i źródło przewodów)
-      for (const s of members) steps.set(s.id, { id: s.id, pool: pid, track: 0, rank: rankOf(s.id), rect: { x: x + 8, y: rowTop(rankOf(s.id)), w: LAYOUT.foldedW - 16, h: LAYOUT.nodeH } });
-      x += w + LAYOUT.poolGap;
+      for (const s of members) steps.set(s.id, { id: s.id, pool: pid, track: 0, rank: rankOf(s.id), rect: { x: x + 8, y: rowTop(rankOf(s.id)), w: D.foldedW - 16, h: D.nodeH } });
+      x += w + D.poolGap;
       continue;
     }
     for (const s of members) {
       const t = track.get(s.id) ?? 0;
       const rank = rankOf(s.id);
-      steps.set(s.id, { id: s.id, pool: pid, track: t, rank, rect: { x: x + LAYOUT.poolPadX + t * (LAYOUT.nodeW + LAYOUT.trackGap), y: rowTop(rank), w: LAYOUT.nodeW, h: LAYOUT.nodeH } });
+      steps.set(s.id, { id: s.id, pool: pid, track: t, rank, rect: { x: x + D.poolPadX + t * (D.nodeW + D.trackGap), y: rowTop(rank), w: D.nodeW, h: D.nodeH } });
     }
-    x += w + LAYOUT.poolGap;
+    x += w + D.poolGap;
   }
-  const width = x - LAYOUT.poolGap + LAYOUT.margin;
+  const width = x - D.poolGap + D.margin;
   const poolById = new Map(pools.map((p) => [p.id, p]));
 
   // ---- trasy
   const places = [...steps.values()];
   // przewody biegną w górnej części szczeliny, linia punktu pod nimi
-  const gapY = (afterRank: number) => rowTop(afterRank) + LAYOUT.nodeH + (wireGap[afterRank] ?? LAYOUT.rowGap) / 2;
-  const lineY = (id: string) => rowTop(lineRanks.get(id) as number) + LAYOUT.nodeH + (wireGap[lineRanks.get(id) as number] ?? 0) + LAYOUT.lineGap / 2 - 10;
+  const gapY = (afterRank: number) => rowTop(afterRank) + D.nodeH + (wireGap[afterRank] ?? D.rowGap) / 2;
+  const lineY = (id: string) => rowTop(lineRanks.get(id) as number) + D.nodeH + (wireGap[lineRanks.get(id) as number] ?? 0) + D.lineGap / 2 - 10;
   const crossed = new Map<string, number[]>(lines.map((l) => [l.id, []]));
   const gapUse = new Map<number, number>();
   const gutterUse = new Map<string, number>();
   const portX = (rect: Rect, index: number, total: number) => {
-    const spread = total > 1 ? Math.min(LAYOUT.portSpread, (rect.w - 28) / (total - 1)) : 0;
+    const spread = total > 1 ? Math.min(D.portSpread, (rect.w - 28) / (total - 1)) : 0;
     const raw = rect.x + rect.w / 2 + (index - (total - 1) / 2) * spread;
     return Math.max(rect.x + 14, Math.min(right(rect) - 14, raw));
   };
@@ -422,7 +433,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     const k = gutterUse.get(id) ?? 0;
     if (take) gutterUse.set(id, k + 1);
     const pool = poolById.get(key) as PoolPlace;
-    const step = 12 + (k % 4) * LAYOUT.gutterStep;
+    const step = 12 + (k % 4) * D.gutterStep;
     return side === "r" ? right(pool.rect) + step : pool.rect.x - step;
   };
 
@@ -447,7 +458,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
       } else {
         const ya = peekGap(s.rank);
         const yb = peekGap(t.rank - 1);
-        const cx = right(s.rect) + LAYOUT.trackGap / 2;
+        const cx = right(s.rect) + D.trackGap / 2;
         const options: { pts: Pt[]; ranks: number[] }[] = [];
         if (S.x !== T.x) {
           options.push({ pts: [S, { x: S.x, y: ya }, { x: T.x, y: ya }, T], ranks: [s.rank] });
@@ -485,7 +496,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
       } else {
         const exit = side === "r" ? right(s.rect) : s.rect.x;
         const tx = inPorts.get(edge.id) ?? t.rect.x + t.rect.w / 2;
-        const yy = t.rank > 0 ? peekGap(t.rank - 1) : LAYOUT.headerH + 14;
+        const yy = t.rank > 0 ? peekGap(t.rank - 1) : D.headerH + 14;
         direct = [{ x: exit, y: sy }, { x: cx, y: sy }, { x: cx, y: yy }, { x: tx, y: yy }, { x: tx, y: t.rect.y }];
       }
       if (collisions(direct, rects) === 0) {
@@ -496,7 +507,7 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
         const scx = s.rect.x + s.rect.w / 2 + 10;
         const tcx = samePool ? t.rect.x + t.rect.w / 2 - 10 : (inPorts.get(edge.id) ?? t.rect.x + t.rect.w / 2);
         const ya = peekGap(s.rank);
-        const yb = t.rank > 0 ? peekGap(t.rank - 1) : LAYOUT.headerH + 14;
+        const yb = t.rank > 0 ? peekGap(t.rank - 1) : D.headerH + 14;
         gutter(s.pool, side, true);
         takeGap(s.rank);
         if (t.rank > 0) takeGap(t.rank - 1);
@@ -529,13 +540,14 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
       const [lo, hi] = [Math.min(s.rank, t.rank), Math.max(s.rank, t.rank)];
       let best = Infinity;
       for (let r = lo + 1; r < hi; r += 1) {
-        const y = rowTop(r) + LAYOUT.nodeH / 2;
+        const y = rowTop(r) + D.nodeH / 2;
         if (Math.abs(y - plus.y) < best && Math.abs(y - plus.y) < bestV / 2) [best, label] = [Math.abs(y - plus.y), { x: plus.x, y }];
       }
     }
-    if (!label && plus) label = { x: plus.x, y: plus.y - 22 };
-    if (!isBack && label && plus && Math.abs(label.x - plus.x) < 40 && Math.abs(label.y - plus.y) < 22) label = { x: label.x, y: label.y - 22 };
-    routes.push({ id: edge.id, path: roundedPath(pts), back: isBack, label });
+    const aside = (p: Pt): Pt => (horizontal ? { x: p.x - 18, y: p.y } : { x: p.x, y: p.y - 22 });
+    if (!label && plus) label = aside(plus);
+    if (!isBack && label && plus && Math.abs(label.x - plus.x) < (horizontal ? 18 : 40) && Math.abs(label.y - plus.y) < (horizontal ? 60 : 22)) label = aside(label);
+    routes.push({ id: edge.id, path: roundedPath(pts.map(swap)), back: isBack, label });
     if (!isBack && plus && bestV >= 24 && !isFolded(s.pool) && !isFolded(t.pool) && !isFoldEdge(edge.id)) points.push({ key: `edge:${edge.id}`, ...plus, pool: s.pool === t.pool ? s.pool : t.pool, edge: edge.id });
   }
 
@@ -550,14 +562,15 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
     points.push({ key: `after:${step.id}`, x: place.rect.x + place.rect.w / 2 + dx, y: bottom(place.rect) + 30, pool: place.pool, after: step.id });
   }
   const start = spec.start ? steps.get(spec.start) : undefined;
-  if (start && !isFolded(start.pool)) points.push({ key: `before:${start.id}`, x: start.rect.x + start.rect.w / 2, y: start.rect.y - LAYOUT.startGap / 2, pool: start.pool, before: start.id });
+  if (start && !isFolded(start.pool)) points.push({ key: `before:${start.id}`, x: start.rect.x + start.rect.w / 2, y: start.rect.y - D.startGap / 2, pool: start.pool, before: start.id });
   const firstPool = pools[0];
-  const anchor = start?.rect ?? (firstPool ? { x: firstPool.rect.x + firstPool.rect.w / 2 - LAYOUT.nodeW / 2, y: rowTop(0), w: LAYOUT.nodeW, h: LAYOUT.nodeH } : null);
+  const anchor = start?.rect ?? (firstPool ? { x: firstPool.rect.x + firstPool.rect.w / 2 - D.nodeW / 2, y: rowTop(0), w: D.nodeW, h: D.nodeH } : null);
   let startPlace: StartPlace | null = null;
   if (anchor) {
     const cx = anchor.x + anchor.w / 2;
-    const rect = { x: cx - LAYOUT.startW / 2, y: rowTop(0) - LAYOUT.startGap - LAYOUT.startH, w: LAYOUT.startW, h: LAYOUT.startH };
-    startPlace = { rect, wire: start ? `M ${cx} ${bottom(rect)} L ${cx} ${start.rect.y}` : null };
+    const rect = { x: cx - D.startW / 2, y: rowTop(0) - D.startGap - D.startH, w: D.startW, h: D.startH };
+    const [from, to] = [swap({ x: cx, y: bottom(rect) }), swap({ x: cx, y: start?.rect.y ?? 0 })];
+    startPlace = { rect, wire: start ? `M ${from.x} ${from.y} L ${to.x} ${to.y}` : null };
   }
   // ---- „zmień tor”: w innych poolach agentów, na wysokości kroku — przeniesienie bez zmiany kolejności
   const kindOf = new Map(spec.steps.map((s) => [s.id, s.kind]));
@@ -570,41 +583,53 @@ export function computeLayout(spec: ProcessSpec, folded: ReadonlySet<string> = N
       // zadanie manualne wraca też do poola systemowego (bez asystenta)
       if (pool.id === place.pool || (systemPools.has(pool.id) && kind !== "manual") || pool.folded) continue;
       const busy = pool.stepIds.some((sid) => steps.get(sid)?.rank === place.rank);
-      const x = busy ? pool.rect.x + LAYOUT.poolPadX / 2 : pool.rect.x + pool.rect.w / 2;
+      const x = busy ? pool.rect.x + D.poolPadX / 2 : pool.rect.x + pool.rect.w / 2;
       points.push({ key: `lane:${id}:${pool.id}`, x, y: place.rect.y + place.rect.h / 2, pool: pool.id, move: id });
     }
   }
   for (const pool of pools) {
     if (pool.stepIds.length || pool.folded) continue;
-    points.push({ key: `pool:${pool.id}`, x: pool.rect.x + pool.rect.w / 2, y: rowTop(0) + LAYOUT.nodeH / 2, pool: pool.id });
+    points.push({ key: `pool:${pool.id}`, x: pool.rect.x + pool.rect.w / 2, y: rowTop(0) + D.nodeH / 2, pool: pool.id });
   }
 
   // ---- pasy pętli: od górnej krawędzi „Pętli” do dolnej krawędzi jej końca, przez wszystkie poole
   const pairs = loopPairs(spec);
   const bodies = new Map(pairs.map((p) => [p.loop.id, loopBody(spec, p.loop.id)]));
   const loops: LoopPlace[] = [];
-  const left = (pools[0]?.rect.x ?? LAYOUT.margin) - LAYOUT.loopPad;
-  const rightEdge = (pools.at(-1) ? right((pools.at(-1) as PoolPlace).rect) : width - LAYOUT.margin) + LAYOUT.loopPad;
+  const left = (pools[0]?.rect.x ?? D.margin) - D.loopPad;
+  const rightEdge = (pools.at(-1) ? right((pools.at(-1) as PoolPlace).rect) : width - D.margin) + D.loopPad;
   for (const { loop, end } of pairs) {
     const a = steps.get(loop.id);
     const b = steps.get(end.id);
     if (!a || !b) continue;
     const depth = pairs.filter((o) => o.loop.id !== loop.id && bodies.get(o.loop.id)?.has(loop.id)).length;
-    const inset = depth * LAYOUT.loopInset;
-    const top = a.rect.y - LAYOUT.loopPad + inset / 2;
-    const low = bottom(b.rect) + LAYOUT.loopPad - inset / 2;
+    const inset = depth * D.loopInset;
+    const top = a.rect.y - D.loopPad + inset / 2;
+    const low = bottom(b.rect) + D.loopPad - inset / 2;
     loops.push({ id: loop.id, endId: end.id, depth, folded: foldedLoops.has(loop.id), rect: { x: left + inset, y: top, w: rightEdge - left - 2 * inset, h: low - top } });
   }
 
   const placed: LinePlace[] = lines.map((l) => ({
     id: l.id,
     y: lineY(l.id),
-    x1: (pools[0]?.rect.x ?? LAYOUT.margin) - 20,
-    x2: (pools.at(-1) ? right((pools.at(-1) as PoolPlace).rect) : width - LAYOUT.margin) + 20,
+    x1: (pools[0]?.rect.x ?? D.margin) - 20,
+    x2: (pools.at(-1) ? right((pools.at(-1) as PoolPlace).rect) : width - D.margin) + 20,
     crossings: [...new Set(crossed.get(l.id))].sort((a, b) => a - b),
   }));
 
-  return { start: startPlace, lines: placed, loops, steps, pools, routes, points, width: Math.max(width, LAYOUT.margin * 2), height: totalH };
+  const size = { w: Math.max(width, D.margin * 2), h: totalH };
+  return {
+    start: startPlace && { ...startPlace, rect: turn(startPlace.rect) },
+    lines: placed,
+    loops: loops.map((l) => ({ ...l, rect: turn(l.rect) })),
+    steps: new Map([...steps].map(([id, s]) => [id, { ...s, rect: turn(s.rect) }])),
+    pools: pools.map((p) => ({ ...p, rect: turn(p.rect) })),
+    routes: routes.map((r) => ({ ...r, label: r.label && swap(r.label) })),
+    points: points.map((p) => ({ ...p, ...swap(p) })),
+    width: horizontal ? size.h : size.w,
+    height: horizontal ? size.w : size.h,
+    horizontal,
+  };
 }
 
 /** Czy dwa prostokąty się nakładają — testy układu. */

@@ -72,6 +72,7 @@ async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.get("/api/settings/public")).json() == {
         "look": "sea",
         "canvas": "standard",
+        "direction": "vertical",
         "logo": "",
         "season": "none",
         "theme": "light",
@@ -80,6 +81,7 @@ async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.get("/api/settings/public")).json() == {
         "look": "neuro",
         "canvas": "standard",
+        "direction": "vertical",
         "logo": "",
         "season": "none",
         "theme": "light",
@@ -88,9 +90,21 @@ async def test_look_is_a_system_setting_visible_without_login(client):
 
 
 async def test_canvas_style_is_public_and_validated(client):
-    assert (await client.put("/api/settings/ui.canvas_style", json={"value": "neurolink"})).status_code == 200
+    assert (
+        await client.put("/api/settings/ui.canvas_style", json={"value": "neurolink"})
+    ).status_code == 200
     assert (await client.get("/api/settings/public")).json()["canvas"] == "neurolink"
-    assert (await client.put("/api/settings/ui.canvas_style", json={"value": "disco"})).status_code == 422
+    assert (
+        await client.put("/api/settings/ui.canvas_style", json={"value": "disco"})
+    ).status_code == 422
+
+
+async def test_canvas_direction_is_public_and_validated(client):
+    ok = await client.put("/api/settings/ui.canvas_direction", json={"value": "horizontal"})
+    assert ok.status_code == 200
+    assert (await client.get("/api/settings/public")).json()["direction"] == "horizontal"
+    bad = await client.put("/api/settings/ui.canvas_direction", json={"value": "diagonal"})
+    assert bad.status_code == 422
 
 
 async def test_logo_is_public_setting(client):

@@ -130,6 +130,9 @@ LOOKS = ("sea", "neuro", "drones")
 #: styl schematu procesu (kanwy) dla wszystkich użytkowników
 CANVAS_STYLE = "ui.canvas_style"
 CANVAS_STYLES = ("standard", "neutral", "neurolink")
+#: kierunek schematu procesu: kroki w dół albo w prawo
+CANVAS_DIRECTION = "ui.canvas_direction"
+CANVAS_DIRECTIONS = ("vertical", "horizontal")
 #: motyw sezonowy (dodatki do ośmiornicy i delikatna warstwa na ekranie), widoczny też przed zalogowaniem
 SEASON = "ui.season"
 SEASONS = ("none", "easter", "christmas", "spring", "summer", "autumn", "winter")
@@ -279,6 +282,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIVE_AGENT_LOG, "bool", True),
         SettingDef(LOOK, "choice", "sea", choices=LOOKS),
         SettingDef(CANVAS_STYLE, "choice", "standard", choices=CANVAS_STYLES),
+        SettingDef(CANVAS_DIRECTION, "choice", "vertical", choices=CANVAS_DIRECTIONS),
         SettingDef(SEASON, "choice", "none", choices=SEASONS),
         SettingDef(THEME, "choice", "light", choices=THEMES),
         SettingDef(LOGO, "text", ""),

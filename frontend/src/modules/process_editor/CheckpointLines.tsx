@@ -35,6 +35,8 @@ export interface LinesData extends Record<string, unknown> {
   /** linia przeciągana (przygaszona na starym miejscu) */
   moving: string | null;
   editable: boolean;
+  /** układ poziomy: linie stoją pionowo */
+  horizontal?: boolean;
   handlers: LineHandlers;
 }
 
@@ -68,7 +70,13 @@ export function pillSpot(line: Pick<LinePlace, "x1" | "x2" | "crossings">, width
 
 function LinesNodeImpl({ data }: NodeProps<LinesCanvasNode>) {
   const t = useT();
-  const { lines, ghost, moving, editable, handlers } = data;
+  const { lines, ghost, moving, editable, handlers, horizontal } = data;
+  // geometria w układzie (wzdłuż, w poprzek); w poziomym osie zamieniają się miejscami
+  const turn = (along: number, across: number) => (horizontal ? { x: along, y: across } : { x: across, y: along });
+  const seg = (a1: number, c1: number, a2: number, c2: number) => {
+    const [p, q] = [turn(a1, c1), turn(a2, c2)];
+    return { x1: p.x, y1: p.y, x2: q.x, y2: q.y };
+  };
   return (
     <div style={{ width: data.width, height: data.height }} className="relative">
       <svg aria-hidden width={data.width} height={data.height} className="pointer-events-none absolute inset-0 overflow-visible">
@@ -77,18 +85,18 @@ function LinesNodeImpl({ data }: NodeProps<LinesCanvasNode>) {
           const live = l.state && LIVE.has(l.state);
           return (
             <g key={l.id} data-line={l.id} data-state={l.state} className="abpm-anim" opacity={moving === l.id ? 0.3 : 1}>
-              <rect x={l.x1} y={l.y - 9} width={l.x2 - l.x1} height={18} rx={9} fill={color} opacity={live ? 0.18 : 0.09} />
-              <line x1={l.x1} x2={l.x2} y1={l.y} y2={l.y} stroke={color} strokeWidth={2.5} strokeDasharray="9 6" strokeLinecap="round" className={live ? "abpm-line-flow" : undefined} />
+              <rect {...turn(l.y - 9, l.x1)} width={horizontal ? 18 : l.x2 - l.x1} height={horizontal ? l.x2 - l.x1 : 18} rx={9} fill={color} opacity={live ? 0.18 : 0.09} />
+              <line {...seg(l.y, l.x1, l.y, l.x2)} stroke={color} strokeWidth={2.5} strokeDasharray="9 6" strokeLinecap="round" className={live ? "abpm-line-flow" : undefined} />
               {[l.x1, l.x2].map((x) => (
-                <line key={x} x1={x} x2={x} y1={l.y - 10} y2={l.y + 10} stroke={color} strokeWidth={3} strokeLinecap="round" />
+                <line key={x} {...seg(l.y - 10, x, l.y + 10, x)} stroke={color} strokeWidth={3} strokeLinecap="round" />
               ))}
               {l.crossings.map((x) => (
-                <circle key={x} cx={x} cy={l.y} r={5.5} fill="rgb(var(--surface))" stroke={color} strokeWidth={2.5} />
+                <circle key={x} cx={turn(l.y, x).x} cy={turn(l.y, x).y} r={5.5} fill="rgb(var(--surface))" stroke={color} strokeWidth={2.5} />
               ))}
             </g>
           );
         })}
-        {ghost && <line x1={ghost.x1} x2={ghost.x2} y1={ghost.y} y2={ghost.y} stroke="rgb(var(--lvl2))" strokeWidth={4} strokeDasharray="4 6" strokeLinecap="round" data-testid="checkpoint-ghost" />}
+        {ghost && <line {...seg(ghost.y, ghost.x1, ghost.y, ghost.x2)} stroke="rgb(var(--lvl2))" strokeWidth={4} strokeDasharray="4 6" strokeLinecap="round" data-testid="checkpoint-ghost" />}
       </svg>
       {lines.map((l) => {
         const name = l.title || t("checkpoint.name");
@@ -97,9 +105,10 @@ function LinesNodeImpl({ data }: NodeProps<LinesCanvasNode>) {
         const Icon = l.state === "passed" || l.state === "corrected" ? Check : l.state === "rejected" || l.state === "failed" || l.state === "human" ? ShieldAlert : ShieldCheck;
         const keys = (e: KeyboardEvent) => {
           if (!editable) return;
-          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          const [back, forth] = horizontal ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+          if (e.key === back || e.key === forth) {
             e.preventDefault();
-            handlers.nudge?.(l.id, e.key === "ArrowUp" ? -1 : 1);
+            handlers.nudge?.(l.id, e.key === back ? -1 : 1);
           } else if (e.key === "Delete" || e.key === "Backspace") {
             e.preventDefault();
             handlers.remove?.(l.id);
@@ -108,8 +117,8 @@ function LinesNodeImpl({ data }: NodeProps<LinesCanvasNode>) {
         return (
           <div
             key={l.id}
-            className={cn("abpm-anim nopan group absolute flex -translate-y-1/2 items-center rounded-full border-2 bg-surface shadow-sm hover:shadow-glow focus-within:shadow-glow", moving === l.id && "opacity-40")}
-            style={{ left: pillSpot(l), top: l.y, borderColor: `rgb(var(${color}))`, pointerEvents: "auto", maxWidth: PILL + 40 }}
+            className={cn("abpm-anim nopan group absolute flex -translate-y-1/2 items-center rounded-full border-2 bg-surface shadow-sm hover:shadow-glow focus-within:shadow-glow", horizontal && "-translate-x-1/2", moving === l.id && "opacity-40")}
+            style={{ ...(horizontal ? { left: l.y, top: pillSpot(l, 34) + 17, maxWidth: 180 } : { left: pillSpot(l), top: l.y, maxWidth: PILL + 40 }), borderColor: `rgb(var(${color}))`, pointerEvents: "auto" }}
           >
             <button
               type="button"

@@ -7,7 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { CANVAS_KEY, CANVAS_STYLES, isCanvasStyle, LOOK_KEY, setCanvasStyle, setLook, type CanvasStyle, type Look } from "@/shared/look";
+import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -80,6 +80,8 @@ export function SettingsPage() {
   const look: Look = lookValue === "neuro" || lookValue === "drones" ? lookValue : "sea";
   const canvasValue = items[CANVAS_KEY]?.value;
   const canvasStyle: CanvasStyle = isCanvasStyle(canvasValue) ? canvasValue : "standard";
+  const directionValue = items[DIRECTION_KEY]?.value;
+  const direction: CanvasDirection = isCanvasDirection(directionValue) ? directionValue : "vertical";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -128,13 +130,23 @@ export function SettingsPage() {
       {tab === "processes" && (
         <>
           <Card title={t("settings.canvas")} icon={Palette} collapseKey="settings-canvas">
-            <Segmented<CanvasStyle>
-              label={t("settings.canvas")}
-              value={canvasStyle}
-              onChange={(v) => void save(CANVAS_KEY, v).then((ok) => ok && setCanvasStyle(v))}
-              options={CANVAS_STYLES.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
-            />
-            {errors[CANVAS_KEY] && <p className="text-xs text-danger">{errors[CANVAS_KEY]}</p>}
+            <Row label={t("settings.canvas.style")}>
+              <Segmented<CanvasStyle>
+                label={t("settings.canvas.style")}
+                value={canvasStyle}
+                onChange={(v) => void save(CANVAS_KEY, v).then((ok) => ok && setCanvasStyle(v))}
+                options={CANVAS_STYLES.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
+              />
+            </Row>
+            <Row label={t("settings.canvas.direction")}>
+              <Segmented<CanvasDirection>
+                label={t("settings.canvas.direction")}
+                value={direction}
+                onChange={(v) => void save(DIRECTION_KEY, v).then((ok) => ok && setCanvasDirection(v))}
+                options={CANVAS_DIRECTIONS.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
+              />
+            </Row>
+            {(errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]) && <p className="text-xs text-danger">{errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]}</p>}
           </Card>
           <Card title={t("settings.agents")} icon={Bot}>
             <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />

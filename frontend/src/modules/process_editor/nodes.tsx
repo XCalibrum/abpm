@@ -70,6 +70,8 @@ export const HUMAN_ICONS: Record<HumanOption, LucideIcon> = { ask_human: Message
 export interface CanvasApi {
   /** styl schematu (ustawienie systemowe) */
   style: CanvasStyle;
+  /** układ poziomy: pule jako pasy jeden pod drugim, kroki w prawo */
+  horizontal?: boolean;
   /** podgląd wersji: bez przeciągania, usuwania, łączenia i punktów „+” */
   readOnly?: boolean;
   openStep: (id: string) => void;
@@ -136,11 +138,11 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
         data-pool={pool.error ? "error" : ""}
         aria-label={[t("process.pool.aria", { name, n: count }), t("process.pool.folded")].join(" · ")}
         title={pool.description || undefined}
-        className={cn("flex h-full w-full flex-col items-center gap-0.5 rounded-2xl border border-dashed py-1", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
+        className={cn("flex h-full w-full items-center gap-0.5 rounded-2xl border border-dashed", canvas.horizontal ? "flex-row gap-2 px-2" : "flex-col py-1", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
         style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}1f` } : undefined}
       >
         <button type="button" aria-label={t("process.pool.unfold", { name })} title={t("process.pool.unfold", { name })} onClick={() => canvas.foldPool(pool.id, false)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-          <ChevronsLeftRight size={15} aria-hidden />
+          {canvas.horizontal ? <ChevronsUpDown size={15} aria-hidden /> : <ChevronsLeftRight size={15} aria-hidden />}
         </button>
         {/* kroki zostają jako ikony na pasku (podpowiedź po najechaniu), w nagłówku tylko awatar agenta */}
         <span title={[name, pool.description].filter(Boolean).join(" · ")} className="grid h-6 w-6 shrink-0 place-items-center">
@@ -164,14 +166,14 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       title={pool.description || undefined}
       className={cn(
         "relative h-full w-full rounded-2xl border border-dashed",
-        others && "rounded-tr-none",
+        others && !canvas.horizontal && "rounded-tr-none",
         pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && (pool.missing ? "border-warning/60 bg-warning/5" : "border-accent/40 bg-accent/5"),
       )}
       style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
     >
       <div
         data-pool-head={pool.error ? "error" : ""}
-        className={cn("flex h-14 items-center gap-2.5 rounded-t-2xl px-3", others && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
+        className={cn("flex items-center gap-2.5 px-3", canvas.horizontal ? "h-full w-[200px] flex-wrap content-center gap-y-1 rounded-l-2xl" : "h-14 rounded-t-2xl", others && !canvas.horizontal && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
         style={hex ? { backgroundColor: `${hex}1f` } : undefined}
       >
         {pool.system ? (
@@ -192,7 +194,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
             <AlertTriangle size={16} aria-hidden />
           </span>
         )}
-        <span className="min-w-0 flex-1">
+        <span className={cn("min-w-0 flex-1", canvas.horizontal && "basis-[120px]")}>
           <span className="block truncate text-sm font-semibold text-text">{name}</span>
           <span className={cn("block truncate text-[11px]", pool.error ? "font-semibold text-danger" : "text-muted")}>{subtitle}</span>
         </span>
@@ -205,12 +207,17 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
           </button>
         )}
         <button type="button" aria-label={t("process.pool.fold", { name })} title={t("process.pool.fold", { name })} onClick={() => canvas.foldPool(pool.id, true)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-          <ChevronsRightLeft size={15} aria-hidden />
+          {canvas.horizontal ? <ChevronsDownUp size={15} aria-hidden /> : <ChevronsRightLeft size={15} aria-hidden />}
         </button>
+        {others && canvas.horizontal && (
+          <button type="button" aria-label={t("process.pool.fold_others", { name })} title={t("process.pool.fold_others", { name })} onClick={() => canvas.foldOthers(pool.id)} style={{ pointerEvents: "auto" }} className={foldBtn}>
+            <Shrink size={14} aria-hidden />
+          </button>
+        )}
       </div>
       {/* „Zwiń pozostałe” jako zakładka notesu: na zewnątrz poola i zrośnięta z jego ramką (ten sam kolor i linia,
           górna krawędź w jednej linii, bez przerwy, a róg poola w miejscu styku jest prosty) */}
-      {others && (
+      {others && !canvas.horizontal && (
         <button
           type="button"
           data-pool-tab={pool.error ? "error" : ""}
@@ -478,7 +485,7 @@ function LoopNodeImpl({ data, width, height }: NodeProps<LoopCanvasNode>) {
             <path d="M0 0 L10 5 L0 10 z" className="fill-kind-gate" />
           </marker>
         </defs>
-        <path d={`M ${x - 14} ${h - 22} Q ${x} ${h - 22} ${x} ${h - 36} L ${x} 36 Q ${x} 22 ${x - 14} 22`} fill="none" strokeWidth={2} className="stroke-kind-gate" markerEnd={`url(#${arrowId})`} />
+        <path d={canvas.horizontal ? `M ${w - 22} ${h - 24} Q ${w - 22} ${h - 10} ${w - 36} ${h - 10} L 36 ${h - 10} Q 22 ${h - 10} 22 ${h - 24}` : `M ${x - 14} ${h - 22} Q ${x} ${h - 22} ${x} ${h - 36} L ${x} 36 Q ${x} 22 ${x - 14} 22`} fill="none" strokeWidth={2} className="stroke-kind-gate" markerEnd={`url(#${arrowId})`} />
       </svg>
       {/* zwinięcie na lewej krawędzi pasa (poza kartami i przewodami), nazwa pętli jest na jej karcie */}
       <div className="absolute -left-3 top-3 flex flex-col items-center gap-1">

@@ -2,16 +2,17 @@
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, ShieldCheck, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSubprocessStarts } from "./subprocessStart";
 import { collapsedOf, collapseGroups, GROUP_ZOOM, useGroups } from "./grouping";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
-import { useCanvasStyle } from "@/shared/look";
+import { useCanvasDirection, useCanvasStyle } from "@/shared/look";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useTheme } from "@/shared/theme";
 import "./canvas.css";
 import "./canvasStyles.css";
+import { CanvasScrollbars } from "./CanvasScrollbars";
 import { useFoldedPools } from "./useFoldedPools";
 import { computeLayout, type InsertPoint } from "./layout";
 import { foldLoops, loopSizes } from "./loops";
@@ -341,6 +342,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const t = useT();
   const { resolved } = useTheme();
   const style = useCanvasStyle();
+  const horizontal = useCanvasDirection() === "horizontal";
   // neurolink jest zawsze ciemny, także przy jasnym motywie aplikacji
   const theme = style === "neurolink" ? "dark" : resolved;
   const wide = useMediaQuery("(min-width: 1024px)");
@@ -354,6 +356,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     return () => window.clearTimeout(timer);
   }, [undo]);
   const box = useRef<HTMLDivElement>(null);
+  const boxId = useId();
   // grupy jednakowych kroków: tylko widok (definicja bez zmian), od progu powiększenia rozwijają się same
   const grouping = useGroups(processId, spec);
   const autoOpen = useStore((s) => s.transform[2] >= GROUP_ZOOM);
@@ -371,7 +374,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     });
     return { ...shown, checkpoints };
   }, [spec, collapsed, loopFold.folded, mapping]);
-  const layout = useMemo(() => computeLayout(view, fold.folded, loopFold.folded), [view, fold.folded, loopFold.folded]);
+  const layout = useMemo(() => computeLayout(view, fold.folded, loopFold.folded, horizontal), [view, fold.folded, loopFold.folded, horizontal]);
   const starts = useSubprocessStarts(spec);
   // łączenie strzałką: źródło, rodzaj kotwicy, początek i koniec linii (współrzędne kanwy na ekranie)
   const [link, setLink] = useState<{ source: string; mode: LinkMode; sx: number; sy: number; x: number; y: number } | null>(null);
@@ -503,9 +506,11 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       // sprawdza punkt kontrolny: widok idzie do etykiety jego linii
       const line = latest.current.layout.lines.find((l) => watched.split(",").includes(l.id));
       if (line) {
-        const left = pillSpot(line);
-        const inside = left * zoom + x >= 0 && (left + 160) * zoom + x <= el.clientWidth && line.y * zoom + y >= 0 && line.y * zoom + y <= el.clientHeight;
-        if (!inside) void rf.setCenter(left + 140, line.y, { zoom: Math.min(1, zoom), duration: 300 });
+        const flat = latest.current.layout.horizontal;
+        const left = flat ? line.y - 80 : pillSpot(line);
+        const top = flat ? pillSpot(line, 34) + 17 : line.y;
+        const inside = left * zoom + x >= 0 && (left + 160) * zoom + x <= el.clientWidth && top * zoom + y >= 0 && top * zoom + y <= el.clientHeight;
+        if (!inside) void rf.setCenter(left + (flat ? 80 : 140), top, { zoom: Math.min(1, zoom), duration: 300 });
         return;
       }
       if (!nodes.length) return;
@@ -562,6 +567,22 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
   }, [drag.phase, rf]);
+  // układ poziomy: samo kółko przesuwa w bok, dopóki proces mieści się w wysokości
+  useEffect(() => {
+    const el = box.current;
+    if (!horizontal || !el) return;
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || !(e.target as Element).closest(".react-flow") || (e.target as Element).closest(".nowheel")) return;
+      const vp = rf.getViewport();
+      if (latest.current.layout.height * vp.zoom > el.clientHeight) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPicked(null);
+      void rf.setViewport({ ...vp, x: vp.x - e.deltaY * (e.deltaMode === 1 ? 20 : 1) });
+    };
+    el.addEventListener("wheel", wheel, { capture: true, passive: false });
+    return () => el.removeEventListener("wheel", wheel, { capture: true });
+  }, [horizontal, rf]);
   const point = layout.points.find((p) => p.key === picked);
   const menuAt = point && box.current ? (() => {
     const at = rf.flowToScreenPosition({ x: point.x, y: point.y });
@@ -641,6 +662,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
 
   const api: CanvasApi = {
     style,
+    horizontal,
     readOnly,
     openStep: (id) => (!pick || pick.selectable.has(id) ? onOpenStep(id) : undefined),
     removeStep: removeOnCanvas,
@@ -798,7 +820,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       : [];
     const sizes = loopSizes(spec);
     const loopNodes: LoopCanvasNode[] = layout.loops.map((l) => ({ id: `loop:${l.id}`, type: "loop", position: { x: l.rect.x, y: l.rect.y }, width: l.rect.w, height: l.rect.h, data: { loopId: l.id, title: title(l.id), folded: l.folded, size: sizes.get(l.id) ?? 0, depth: l.depth, dim: hidden("loop") }, draggable: false, selectable: false, focusable: false, zIndex: 1 + l.depth }));
-    const ghost = lineEdit.drag?.y != null ? { y: lineEdit.drag.y, x1: (layout.pools[0]?.rect.x ?? 0) - 20, x2: layout.width } : null;
+    const ghost = lineEdit.drag?.y != null ? { y: lineEdit.drag.y, x1: ((horizontal ? layout.pools[0]?.rect.y : layout.pools[0]?.rect.x) ?? 0) - 20, x2: horizontal ? layout.height : layout.width } : null;
     const lineNodes: LinesCanvasNode[] =
       layout.lines.length || ghost
         ? [
@@ -815,6 +837,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
                 ghost,
                 moving: lineEdit.drag?.id ?? null,
                 editable: !readOnly,
+                horizontal,
                 handlers: lineHandlers,
               },
               draggable: false,
@@ -830,7 +853,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
 
   return (
     <CanvasContext.Provider value={api}>
-      <div data-canvas-style={style} className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
+      <div data-canvas-style={style} data-direction={horizontal ? "horizontal" : "vertical"} className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
         {(!readOnly || busy) && (
           <div className={cn("flex transition-opacity motion-reduce:transition-none", busy && "opacity-50")} {...(busy ? { inert: "" } : {})}>
             <Palette
@@ -850,7 +873,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             />
           </div>
         )}
-        <div ref={box} className="abpm-canvas relative min-w-0 flex-1 overflow-hidden" role="group" aria-label={t("process.flow")}>
+        <div ref={box} id={boxId} className="abpm-canvas relative min-w-0 flex-1 overflow-hidden" role="group" aria-label={t("process.flow")}>
           <ReactFlow<CanvasNode>
             nodes={nodes}
             edges={[]}
@@ -860,6 +883,12 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
               // start czytelny: szerokość dopasowana (najwyżej 100%), widok od góry procesu
               const w = box.current?.clientWidth ?? 0;
               if (!w) return;
+              if (horizontal) {
+                // poziomo: wysokość dopasowana, widok od początku procesu
+                const h = box.current?.clientHeight ?? 0;
+                const fit = Math.max(0.5, Math.min(1, (h - 40) / layout.height));
+                return void rf.setViewport({ x: 8, y: Math.max(12, (h - layout.height * fit) / 2), zoom: fit });
+              }
               const zoom = Math.max(0.5, Math.min(1, (w - 24) / layout.width));
               void rf.setViewport({ x: Math.max(12, (w - layout.width * zoom) / 2), y: 8, zoom });
             }}
@@ -885,6 +914,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
             {wide && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
+            {horizontal && <CanvasScrollbars controls={boxId} width={layout.width} height={layout.height} />}
             <ViewControls spec={spec} view={mute} focused={focusKinds.length > 0} onClearFocus={() => setFocus(null)}
               onNotice={setNotice}
               onUnfoldAll={
@@ -946,8 +976,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
  * albo z menu „+”. Bez poziomego paska — przesuwanie i powiększanie widoku jak w React Flow.
  */
 export function ProcessCanvas(props: Props) {
+  const direction = useCanvasDirection();
   return (
-    <ReactFlowProvider>
+    // zmiana układu zaczyna widok od nowa (początek procesu)
+    <ReactFlowProvider key={direction}>
       <Canvas {...props} />
     </ReactFlowProvider>
   );

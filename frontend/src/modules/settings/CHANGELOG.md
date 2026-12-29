@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.25.0 (2026-12-29)
+- Karta „Schemat procesu”: obok stylu wybór układu, pionowego albo poziomego.
+
 ## 0.24.0 (2026-12-29)
 - „Procesy / Przebiegi”: karta „Styl schematu procesu”, wspólna dla wszystkich użytkowników.
 

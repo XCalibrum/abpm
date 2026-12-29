@@ -131,14 +131,50 @@ export function useCanvasStyle(): CanvasStyle {
   return useSyncExternalStore(subscribe, () => canvas, () => "standard");
 }
 
+/** Kierunek schematu procesu: ustawienie systemowe `ui.canvas_direction` (Ustawienia, Procesy). */
+export type CanvasDirection = "vertical" | "horizontal";
+export const DIRECTION_KEY = "ui.canvas_direction";
+export const CANVAS_DIRECTIONS: readonly CanvasDirection[] = ["vertical", "horizontal"];
+const DIRECTION_CACHE = "abpm.canvas.direction.cache";
+
+export const isCanvasDirection = (v: unknown): v is CanvasDirection => CANVAS_DIRECTIONS.includes(v as CanvasDirection);
+
+let direction: CanvasDirection = (() => {
+  try {
+    const v = localStorage.getItem(DIRECTION_CACHE);
+    return isCanvasDirection(v) ? v : "vertical";
+  } catch {
+    return "vertical";
+  }
+})();
+
+export function setCanvasDirection(next: CanvasDirection): void {
+  if (next === direction) return;
+  direction = next;
+  try {
+    localStorage.setItem(DIRECTION_CACHE, next);
+  } catch {
+    /* tylko na tę sesję */
+  }
+  listeners.forEach((cb) => cb());
+}
+
+export function useCanvasDirection(): CanvasDirection {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, () => direction, () => "vertical");
+}
+
 /** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ look?: string; canvas?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
+  loading = api<{ look?: string; canvas?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);
       if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
+      if (isCanvasDirection(r.direction)) setCanvasDirection(r.direction);
       if (isSeason(r.season)) setSeason(r.season);
       setThemeDefault(r.theme);
       setLogo(typeof r.logo === "string" ? r.logo : "");

@@ -38,7 +38,12 @@ export function useLineEditing(options: Options) {
   useEffect(() => () => cancel.current(), []);
 
   const nameOf = (id: string) => latest.current.spec.checkpoints?.find((c) => c.id === id)?.title || t("checkpoint.name");
-  const positions = (id: string | null) => linePositions(latest.current.view, latest.current.layout.steps, id);
+  const positions = (id: string | null) => {
+    const { view, layout } = latest.current;
+    // `linePositions` liczy wzdłuż procesu jako `y`, w układzie poziomym to `x` kroków
+    const rects = layout.horizontal ? new Map([...layout.steps].map(([step, p]) => [step, { rect: { y: p.rect.x, h: p.rect.w } }])) : layout.steps;
+    return linePositions(view, rects, id);
+  };
 
   const place = (id: string | null, at: LinePosition) => {
     const { spec, onChange, onNotice, toReal } = latest.current;
@@ -97,7 +102,7 @@ export function useLineEditing(options: Options) {
       const rect = latest.current.box.current?.getBoundingClientRect();
       const inside = !!rect && last.x >= rect.left && last.x <= rect.right && last.y >= rect.top && last.y <= rect.bottom;
       const list = inside ? positions(id) : [];
-      chosen = list.length ? (list[nearest(list, rf.screenToFlowPosition(last).y)] ?? null) : null;
+      chosen = list.length ? (list[nearest(list, rf.screenToFlowPosition(last)[latest.current.layout.horizontal ? "x" : "y"])] ?? null) : null;
       setDrag({ id, y: chosen?.y ?? null });
     };
     const pan = () => {

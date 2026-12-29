@@ -14,6 +14,7 @@ from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.settings import claude_cli, copilot_cli, cursor_cli, openhands, service
 from modules.settings.registry import (
+    CANVAS_DIRECTION,
     CANVAS_STYLE,
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
@@ -46,6 +47,7 @@ async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, An
     return {
         "look": str(await service.get_value(s, LOOK)),
         "canvas": str(await service.get_value(s, CANVAS_STYLE)),
+        "direction": str(await service.get_value(s, CANVAS_DIRECTION)),
         "logo": str(await service.get_value(s, LOGO) or ""),
         "season": str(await service.get_value(s, SEASON)),
         "theme": str(await service.get_value(s, THEME)),

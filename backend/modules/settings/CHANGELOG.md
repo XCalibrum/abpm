@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.22.0 (2026-12-29)
+- Ustawienie `ui.canvas_direction` (vertical, horizontal), także w `GET /settings/public` (`direction`).
+
 ## 0.21.0 (2026-12-29)
 - Ustawienie `ui.canvas_style` (standard, neutral, neurolink), także w `GET /settings/public` (`canvas`).
 

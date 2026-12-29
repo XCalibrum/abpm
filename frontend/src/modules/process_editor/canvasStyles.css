@@ -124,6 +124,47 @@
 [data-canvas-style="neurolink"] [data-strip] {
   box-shadow: 0 0 10px 1px rgb(var(--accent) / 0.5);
 }
+/* ---------------------------------------------------------------- paski przewijania (w kolorach stylu) */
+[data-canvas-style] * {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--muted) / 0.5) transparent;
+}
+.abpm-canvas .abpm-scroll {
+  border-radius: 9999px;
+  background: rgb(var(--raised) / 0.9);
+  border: 1px solid rgb(var(--border));
+  cursor: pointer;
+}
+.abpm-canvas .abpm-scroll-thumb {
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 9999px;
+  background: rgb(var(--muted) / 0.55);
+  cursor: grab;
+  touch-action: none;
+}
+.abpm-canvas .abpm-scroll[data-scrollbar="x"] .abpm-scroll-thumb {
+  min-height: 0;
+}
+.abpm-canvas .abpm-scroll[data-scrollbar="y"] .abpm-scroll-thumb {
+  min-width: 0;
+}
+.abpm-canvas .abpm-scroll-thumb:hover,
+.abpm-canvas .abpm-scroll-thumb:focus-visible {
+  background: rgb(var(--accent) / 0.8);
+}
+[data-canvas-style="neutral"] .abpm-scroll-thumb {
+  background: rgb(var(--muted) / 0.75);
+}
+[data-canvas-style="neurolink"] .abpm-scroll-thumb {
+  background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--lvl2)));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.7) !important;
+}
+/* panele nie zasłaniają poziomego paska */
+[data-direction="horizontal"] .react-flow__panel.bottom {
+  margin-bottom: 22px !important;
+}
+
 .abpm-canvas .abpm-wire-spark {
   stroke-dasharray: 3 25;
   stroke-linecap: round;

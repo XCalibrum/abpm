@@ -91,9 +91,11 @@ describe("Wyzwalacz Formularz", () => {
       "PUT /trigger-services/f1": () => ({ json: service }),
     });
     renderApp(<App />, { route: "/config/triggers/f1" });
-    const group = await screen.findByRole("radiogroup", { name: "Pole dla parametru: Zgłaszający" });
+    const choose = await screen.findByRole("button", { name: "Wybierz: Pole dla parametru: Zgłaszający" });
+    expect(screen.getByRole("table", { name: "Parametry procesu" })).toHaveTextContent("Zgłaszający");
     expect(await screen.findByLabelText("Adres formularza")).toHaveValue(`${window.location.origin}/public/form/tok`);
-    await user.click(within(group).getByRole("radio", { name: "Imię i nazwisko" }));
+    await user.click(choose);
+    await user.click(await screen.findByRole("radio", { name: "Imię i nazwisko" }));
     await user.click(screen.getByRole("radio", { name: "Tylko zalogowani" }));
     await user.click(screen.getByRole("radio", { name: "Zwykły" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

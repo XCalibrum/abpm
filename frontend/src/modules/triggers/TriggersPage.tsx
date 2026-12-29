@@ -408,19 +408,10 @@ export function TriggerFormPage() {
     }
   };
   const field = (path: string) => issues.find((i) => i.path === path)?.message;
-  /** Formularz ma długie ustawienia nad kreatorem, więc dostają zwijane karty. Inne rodzaje bez zmian. */
-  const section = (title: string, key: string, content: ReactNode) =>
-    isForm(kind) ? (
-      <Card title={title} collapseKey={`trigger.form.${key}`}>
-        {content}
-      </Card>
-    ) : (
-      content
-    );
-  /** Kolejka, temat, webhook, SOAP i harmonogram mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
+  /** Usługi mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Bez nich zostają usługi z dodatków i „Strona”. */
   const broker = kind === "rabbitmq" || kind === "kafka";
   const kindSection = (title: string, key: string, content: ReactNode) =>
-    broker || hasAddress(kind) || scheduled(kind) ? (
+    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) ? (
       <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
@@ -463,11 +454,11 @@ export function TriggerFormPage() {
     </>
   );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
-  /** Przy edycji webhooka, SOAP i harmonogramu „Włączona” stoi w pierwszym wierszu obok dziennika. */
-  const enabledOnTop = editing && (hasAddress(kind) || scheduled(kind));
+  /** Przy edycji webhooka, SOAP, formularza i harmonogramu „Włączona” stoi w pierwszym wierszu obok dziennika. */
+  const enabledOnTop = editing && (hasAddress(kind) || scheduled(kind) || isForm(kind));
   const enabledSwitch = <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />;
   const showExternal = (hasAddress(kind) || isForm(kind)) && bridge.enabled;
-  /** W formularzu przełączniki należą do „Udostępnianie”, w pozostałych rodzajach stoją na końcu. */
+  /** W usługach z sekcjami przełączniki należą do „Konfiguracji”, w pozostałych stoją na końcu. */
   const switches = !(editing && listens(kind)) && kind !== "page" && (!enabledOnTop || showExternal) && (
     <div className="flex flex-wrap gap-x-8 gap-y-2">
       {!enabledOnTop && enabledSwitch}
@@ -632,12 +623,16 @@ export function TriggerFormPage() {
           {kind === "soap" && <SoapContract value={soap} onChange={setSoap} />}
           {switches}
         </>)}
-        {!hasAddress(kind) && section(t("trigger.form.sharing"), "sharing", <>
-          {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
-          {auth}
-          {isForm(kind) && switches}
+        {isForm(kind) && kindSection(t("trigger.section.config"), "config", <>
+          {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={false} form channels={formTrigger.channels} external={outside} />}
+          <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />
+          {formApi && (
+            <Card title={t("trigger.form.api_auth")} collapseKey="trigger.sections.auth">
+              {auth}
+            </Card>
+          )}
+          {switches}
         </>)}
-        {isForm(kind) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
         {!isForm(kind) && !hasAddress(kind) && !scheduled(kind) && switches}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />

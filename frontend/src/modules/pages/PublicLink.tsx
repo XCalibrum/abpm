@@ -111,7 +111,7 @@ export const staleCount = (state: Publication) => (state.path ? state.pages.filt
 const ORIGIN = /^https?:\/\/[a-z0-9][a-z0-9.-]{0,250}(:\d{1,5})?$/i;
 
 /** Lista adresów stron z ramką albo paczką: dodanie jednego w oknie, usunięcie pojedynczego. */
-function Origins({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+export function Origins({ value, onChange, label }: { value: string[]; onChange: (next: string[]) => void; /** nazwa listy, gdy to nie adresy ramki strony */ label?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -127,7 +127,7 @@ function Origins({ value, onChange }: { value: string[]; onChange: (next: string
       {value.length === 0 ? (
         <p className="text-sm text-muted">{t("pages.public.origins_empty")}</p>
       ) : (
-        <ul aria-label={t("pages.public.origins")} className="divide-y divide-border">
+        <ul aria-label={label ?? t("pages.public.origins")} className="divide-y divide-border">
           {value.map((origin) => (
             <li key={origin} className="flex items-center gap-2 py-1.5 text-sm">
               <span className="min-w-0 flex-1 break-all">{origin}</span>

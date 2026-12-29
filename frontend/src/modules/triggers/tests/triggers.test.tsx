@@ -570,7 +570,7 @@ describe("Harmonogram", () => {
 });
 
 describe("Formularz", () => {
-  it("sekcja „Proces do uruchomienia” bez zwijania, z odnośnikiem i stanem; sekcje ustawień zwijane, bez listy procesów ze zdarzeniem", async () => {
+  it("sekcja „Proces do uruchomienia” z odnośnikiem i stanem; wszystkie sekcje zwijane, bez listy procesów ze zdarzeniem", async () => {
     const user = userEvent.setup();
     const form = { id: "f1", name: "Zgłoszenie", kind: "form", event_name: "formularz: Zgłoszenie", enabled: true, last_error: null, config: { channels: "form", process_id: "p1", mapping: {}, form: INPUTS } };
     mockApi({
@@ -581,16 +581,16 @@ describe("Formularz", () => {
       "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/T", channels: "form" } }),
     });
     renderApp(<App />, { route: "/config/triggers/f1" });
-    // sekcja procesu jest zwykłą sekcją: zawsze widoczna, bez przycisku zwijania
     const section = await screen.findByRole("region", { name: "Proces do uruchomienia" });
-    expect(within(section).queryByRole("button", { name: /Zwiń/ })).not.toBeInTheDocument();
     expect(await within(section).findByRole("link", { name: "Otwórz proces" })).toHaveAttribute("href", "/processes/p1");
     expect(screen.getByText("Nie uruchomi się: proces nie jest opublikowany")).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Procesy ze zdarzeniem" })).not.toBeInTheDocument();
-    for (const title of ["Parametry procesu", "Udostępnianie", "Adresy"]) {
+    expect(within(section).getByRole("region", { name: "Parametry procesu" })).toBeInTheDocument();
+    for (const title of ["Parametry procesu", "Proces do uruchomienia", "Podstawowe informacje", "Konfiguracja"]) {
       const toggle = screen.getByRole("button", { name: `Zwiń: ${title}` });
       await user.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await user.click(toggle); // stan zwinięcia pamięta ciasteczko, więc wraca dla następnych testów
     }
   });
 });

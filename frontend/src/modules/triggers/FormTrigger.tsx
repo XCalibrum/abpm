@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Card, ChoiceField, InputField, PickerChoiceField, RichTextField, Segmented, type PickerSource } from "@/modules/design_system";
+import { Card, ChoiceField, InputField, LinkButton, PickerChoiceField, RichTextField, Segmented, type PickerSource } from "@/modules/design_system";
 import { allFields, cleanForm, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
+import { Origins } from "@/modules/pages/PublicLink";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -109,7 +110,7 @@ function useProcessInputs(processId: string) {
   return state?.id === processId ? state : null;
 }
 
-/** Proces, który uruchamia formularz (osobna sekcja bez zwijania, z odnośnikiem), i mapowanie pól na jego parametry. `warning` mówi,
+/** Proces, który uruchamia formularz (osobna sekcja z odnośnikiem), a w niej podsekcje z mapowaniem pól na jego parametry. `warning` mówi,
  *  dlaczego zapisany proces teraz nie wystartuje. */
 export function FormTriggerProcess({ value, onChange, error, warning }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; error?: string; warning?: string }) {
   const t = useT();
@@ -117,17 +118,16 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
   const fields = allFields(value.form).filter(isInput);
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
   return (
-    <>
-      <Card title={t("trigger.form.process")}>
+    <Card title={t("trigger.form.process")} collapseKey="trigger.form.process" invalid={error ? [error] : undefined}>
+      <div className="flex items-center gap-1">
         <PickerChoiceField label={t("trigger.form.process")} labelHidden source={PROCESS_SOURCE} value={value.process_id || null} currentLabel={process?.name} onChange={(id) => set({ process_id: id, mapping: {} })} modalOnly />
         {process && (
-          <Link className="link inline-block text-sm" to={`/processes/${process.id}`}>
-            {t("trigger.form.open_process")}
-          </Link>
+          <LinkButton to={`/processes/${process.id}`} variant="ghost" aria-label={t("trigger.form.open_process")} title={t("trigger.form.open_process")}>
+            <ExternalLink size={14} aria-hidden />
+          </LinkButton>
         )}
-        {warning && <p className="text-sm text-warning">{warning}</p>}
-        {error && <p className="text-xs text-danger">{error}</p>}
-      </Card>
+      </div>
+      {warning && <p className="text-sm text-warning">{warning}</p>}
       {process && value.conversation.enabled && value.channels !== "api" && (
         <Card title={t("trigger.form.chat_history")} collapseKey="trigger.form.chat_history">
           <ChoiceField
@@ -140,25 +140,40 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
       )}
       {process && process.inputs.length > 0 && (
         <Card title={t("trigger.form.mapping")} info={t("trigger.form.mapping_hint")} collapseKey="trigger.form.mapping">
-          {process.inputs.map((param) => {
-            const same = fields.find((f) => f.key === param.key)?.label;
-            const choices = [{ value: "", label: same ? t("trigger.form.same_key", { name: same }) : t("trigger.form.not_filled") }, ...fields.map((f) => ({ value: f.key, label: f.label }))];
-            return (
-              <ChoiceField
-                key={param.key}
-                label={t("trigger.form.param_field", { name: param.label || param.key })}
-                choices={choices}
-                value={value.mapping[param.key] ?? ""}
-                onChange={(field) => {
-                  const rest = Object.fromEntries(Object.entries(value.mapping).filter(([key]) => key !== param.key));
-                  set({ mapping: field ? { ...rest, [param.key]: field } : rest });
-                }}
-              />
-            );
-          })}
+          <table aria-label={t("trigger.form.mapping")} className="w-full table-fixed text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs text-muted">
+                <th scope="col" className="py-1.5 pr-3 font-medium">{t("trigger.form.col_param")}</th>
+                <th scope="col" className="py-1.5 font-medium">{t("trigger.form.col_field")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {process.inputs.map((param) => {
+                const same = fields.find((f) => f.key === param.key)?.label;
+                const choices = [{ value: "", label: same ? t("trigger.form.same_key", { name: same }) : t("trigger.form.not_filled") }, ...fields.map((f) => ({ value: f.key, label: f.label }))];
+                return (
+                  <tr key={param.key}>
+                    <th scope="row" className="break-words py-2 pr-3 text-left font-normal">{param.label || param.key}</th>
+                    <td className="py-2">
+                      <ChoiceField
+                        label={t("trigger.form.param_field", { name: param.label || param.key })}
+                        modal
+                        choices={choices}
+                        value={value.mapping[param.key] ?? ""}
+                        onChange={(field) => {
+                          const rest = Object.fromEntries(Object.entries(value.mapping).filter(([key]) => key !== param.key));
+                          set({ mapping: field ? { ...rest, [param.key]: field } : rest });
+                        }}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </Card>
       )}
-    </>
+    </Card>
   );
 }
 
@@ -188,7 +203,9 @@ export function FormTriggerFields({ value, onChange, serviceId }: { value: FormT
         ]}
       />}
       {value.channels !== "form" && (
-        <InputField label={t("trigger.form.origins")} value={value.origins} onChange={(origins) => set({ origins })} placeholder="https://portal.firma.pl, https://sklep.firma.pl" />
+        <Card title={t("trigger.form.origins")} collapseKey="trigger.form.origins">
+          <Origins label={t("trigger.form.origins")} value={value.origins.split(/[\s,]+/).filter(Boolean)} onChange={(origins) => set({ origins: origins.join(", ") })} />
+        </Card>
       )}
       {value.channels !== "api" && (
         <Segmented<FormTheme>
@@ -224,7 +241,11 @@ export function FormTriggerBuilder({ value, onChange, serviceId }: { value: Form
       />
     );
   };
-  return <FormBuilder translateScope={serviceId ? `trigger:${serviceId}` : undefined} form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} extra={value.channels === "form" ? undefined : jsonKey} />;
+  return (
+    <Card title={t("trigger.kind.form")} collapseKey="trigger.form.builder">
+      <FormBuilder translateScope={serviceId ? `trigger:${serviceId}` : undefined} form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} extra={value.channels === "form" ? undefined : jsonKey} />
+    </Card>
+  );
 }
 
 

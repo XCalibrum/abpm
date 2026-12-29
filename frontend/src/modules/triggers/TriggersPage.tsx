@@ -16,7 +16,7 @@ import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
 import { SoapContract, soapConfig, soapState, type SoapContractValue } from "./SoapContract";
-import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
+import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, FormThemeField, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
@@ -539,6 +539,7 @@ export function TriggerFormPage() {
           {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
           {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
           {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
+          {isForm(kind) && formTrigger.channels !== "api" && <FormThemeField value={formTrigger} onChange={setFormTrigger} />}
           {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
         </>)}
         {kind === "addon" && audit?.config.addon && (

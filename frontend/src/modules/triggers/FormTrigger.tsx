@@ -177,7 +177,7 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
   );
 }
 
-/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS, wygląd strony i komunikat po wysłaniu. */
+/** Udostępnienie formularza: strona, API albo oba, logowanie, strony CORS i sposób uzupełniania z komunikatami. */
 export function FormTriggerFields({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** zapisana usługa: komunikat po wysłaniu można wpisać w innych językach */ serviceId?: string }) {
   const t = useT();
   const set = (patch: Partial<FormTriggerState>) => onChange({ ...value, ...patch });
@@ -208,19 +208,31 @@ export function FormTriggerFields({ value, onChange, serviceId }: { value: FormT
         </Card>
       )}
       {value.channels !== "api" && (
-        <Segmented<FormTheme>
-          label={t("trigger.form.theme")}
-          value={value.theme}
-          onChange={(theme) => set({ theme })}
-          options={[
-            { value: "ocean", label: t("trigger.form.theme.ocean") },
-            { value: "plain", label: t("trigger.form.theme.plain") },
-          ]}
-        />
+        <Card title={t("trigger.form.chat")} collapseKey="trigger.form.chat">
+          <FormConversationFields value={value} onChange={onChange} />
+          {!value.conversation.enabled && <RichTextField label={t("trigger.form.intro")} translateRef={serviceId ? `trigger:${serviceId}:intro` : undefined} value={value.intro} onChange={(intro) => set({ intro })} minRows={2} />}
+          {!value.conversation.enabled && <InputField label={t("trigger.form.done")} translateRef={serviceId ? `trigger:${serviceId}:done` : undefined} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
+        </Card>
       )}
-      {value.channels !== "api" && <FormConversationFields value={value} onChange={onChange} />}
-      {value.channels !== "api" && !value.conversation.enabled && <RichTextField label={t("trigger.form.intro")} translateRef={serviceId ? `trigger:${serviceId}:intro` : undefined} value={value.intro} onChange={(intro) => set({ intro })} minRows={2} />}
-      {value.channels !== "api" && !value.conversation.enabled && <InputField label={t("trigger.form.done")} translateRef={serviceId ? `trigger:${serviceId}:done` : undefined} value={value.done_message} onChange={(done_message) => set({ done_message })} placeholder={t("trigger.form.done_placeholder")} />}
+    </div>
+  );
+}
+
+/** Wygląd strony publicznej z podpisem (w „Podstawowych informacjach”). */
+export function FormThemeField({ value, onChange }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void }) {
+  const t = useT();
+  return (
+    <div className="space-y-1">
+      <span className="block text-sm text-muted">{t("trigger.form.theme")}</span>
+      <Segmented<FormTheme>
+        label={t("trigger.form.theme")}
+        value={value.theme}
+        onChange={(theme) => onChange({ ...value, theme })}
+        options={[
+          { value: "ocean", label: t("trigger.form.theme.ocean") },
+          { value: "plain", label: t("trigger.form.theme.plain") },
+        ]}
+      />
     </div>
   );
 }

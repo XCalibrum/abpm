@@ -2,8 +2,9 @@
 import { Lock, ShieldCheck, ShieldPlus, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, AlphaBar, EmptyState, FilterBar, LinkButton, Page, Pagination, SavedViewsMenu, Tabs, Tile, TileGrid, TileIcon, usePageSize, useSavedViews, type SavedView, type TabItem } from "@/modules/design_system";
+import { Alert, AlphaBar, EmptyState, FilterBar, LinkButton, Page, Pagination, SavedViewsMenu, Tabs, Tile, TileGrid, TileIcon, usePageSize, useSavedViews, PAGE_SIZES, type SavedView, type TabItem } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { letterParam, pageParams, savedViewParams, searchParam, useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { GROUPS_BASE, GroupsTab } from "./GroupPages";
 import { ROLES_BASE, RolesTab } from "./RolePages";
@@ -26,6 +27,8 @@ export function UsersPage() {
     groups: { to: `${GROUPS_BASE}/new`, icon: UsersRound, label: t("group.new") },
     roles: { to: `${ROLES_BASE}/new`, icon: ShieldPlus, label: t("role.new") },
   }[tab];
+  const changeTab = (next: string) => setParams(next === "users" ? {} : { tab: next }, { replace: true });
+  const tabParam: ListParam = { key: "tab", label: t("view.param.tab"), value: tab, set: changeTab, options: tabs.map(({ value, label }) => ({ value, label: String(label) })) };
   return (
     <Page
       title={t("nav.users_groups")}
@@ -36,8 +39,8 @@ export function UsersPage() {
         </LinkButton>
       }
     >
-      <Tabs label={t("nav.users_groups")} value={tab} items={tabs} onChange={(next) => setParams(next === "users" ? {} : { tab: next }, { replace: true })} />
-      {tab === "groups" ? <GroupsTab /> : tab === "roles" ? <RolesTab /> : <UsersTab />}
+      <Tabs label={t("nav.users_groups")} value={tab} items={tabs} onChange={changeTab} />
+      {tab === "groups" ? <GroupsTab tab={tabParam} /> : tab === "roles" ? <RolesTab tab={tabParam} /> : <UsersTab tab={tabParam} />}
     </Page>
   );
 }
@@ -54,7 +57,7 @@ interface UsersReply {
 }
 
 /** Kont mogą być tysiące, więc szukanie, litery i strony robi serwer. */
-function UsersTab() {
+function UsersTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const roleLabel = useRoleLabels();
   const [data, setData] = useState<UsersReply | null>(null);
@@ -87,6 +90,19 @@ function UsersTab() {
     setLetter(view?.state.letter ?? "");
     setViewId(view?.id ?? "");
   };
+  useAssistantList({
+    params: [
+      tab,
+      searchParam(t, query, search),
+      letterParam(t, letter, data?.letters ?? [], (l) => (setLetter(l), setPage(1))),
+      ...pageParams(t, page, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.tiles),
+      ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, { query, letter }, id).id)),
+    ],
+    total: data?.total,
+    items: (items ?? []).map((u) => ({ id: u.id, name: u.display_name })),
+    open: `${BASE}/{id}`,
+    ready: items !== null,
+  });
   const views = (
     <SavedViewsMenu
       views={saved.views}

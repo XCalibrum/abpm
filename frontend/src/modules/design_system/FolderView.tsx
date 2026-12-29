@@ -4,19 +4,20 @@ import { Folder, FolderUp, Pencil, Plus, SearchX, Trash2, type LucideIcon } from
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, humanMessage } from "@/shared/api";
+import { letterParam, pageParams, savedViewParams, searchParam, useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { FilterBar } from "./FilterBar";
-import { folderChain, useFolders, type FolderItem } from "./folders";
+import { folderChain, folderPath, useFolders, type FolderItem } from "./folders";
 import { FormPage } from "./FormPage";
 import { InputField } from "./InputField";
 import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
 import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
-import { letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
+import { PAGE_SIZES, letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsMenu } from "./ListControls";
 import { Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
 
@@ -60,6 +61,8 @@ export interface ListFilter<M = unknown> {
   summary: (value: string) => string;
   /** kontrolka w panelu filtrów; `meta` to odpowiedź serwera (np. modele w użyciu) */
   control: (value: string, onChange: (value: string) => void, meta: M | null) => ReactNode;
+  /** jak agent na ekranie ustawia ten filtr (bez tego: dowolny tekst) */
+  assistant?: Pick<ListParam, "options" | "resolve" | "hint">;
 }
 
 /** Strona listy z serwera (`GET …?in_folder&q&letter&sort&dir&limit&offset` i filtry). */
@@ -170,6 +173,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   /** którego folderu dotyczą pobrane pozycje: po przejściu dalej nie pokazujemy cudzej zawartości */
   const [dataFolder, setDataFolder] = useState<string | null>(null);
   const sequence = useRef(0);
+  /** zapytanie, dla którego serwer już odpowiedział (czat na ekranie czeka na wczytanie po zmianie) */
+  const [loadedKey, setLoadedKey] = useState("");
 
   const chain = useMemo(() => folderChain(folders, current), [folders, current]);
   const here = chain.at(-1) ?? null;
@@ -234,9 +239,11 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         setData({ ...r, total: r.total ?? r.items.length, letters: r.letters ?? [], folder_counts: r.folder_counts ?? {}, all_total: r.all_total ?? r.total ?? r.items.length });
         setDataFolder(new URLSearchParams(requestKey).get("in_folder"));
         setItems(r.items);
+        setLoadedKey(requestKey);
       } else if (fetchItems) setItems(await fetchItems(scope));
     } catch (e) {
       setError(humanMessage(e));
+      setLoadedKey(requestKey);
     }
   };
   /** Ponowny odczyt tego samego widoku bez komunikatu o błędzie (stan słuchaczy, terminy). */
@@ -337,6 +344,33 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       setFolderToDelete(null);
     }
   };
+
+  const sortNames: Record<SortKey, string> = { name: t("sort.name"), updated: t("sort.updated"), created: t("audit.created") };
+  useAssistantList({
+    params: [
+      searchParam(t, query, changed(setQuery)),
+      folders.length > 0 && {
+        key: "folder",
+        label: t("view.param.folder"),
+        value: hereId ?? "",
+        set: (id: string) => navigate(folderUrl(base, id || null)),
+        options: [{ value: "", label: title }, ...folders.map((f) => ({ value: f.id, label: folderPath(folders, f.id) }))],
+      },
+      letterParam(t, letter, letters, changed(setLetter)),
+      kinds !== undefined && { key: "kind", label: t("filters.kind"), value: kind, set: changed(setKind), options: [{ value: "", label: t("filters.kind.all") }, ...kinds.options] },
+      visibility && { key: "scope", label: t("visibility.scope"), value: scope, set: changed(setScope), options: (["all", "mine", "public"] as const).map((v) => ({ value: v as string, label: t(`visibility.scope.${v}`) })) },
+      { key: "sort", label: t("view.param.sort"), value: sort, set: (v: SortKey) => pickSort(v), options: SORT_KEYS.map((v) => ({ value: v as string, label: sortNames[v] })) },
+      { key: "dir", label: t("view.param.dir"), value: dir, set: (v: SortDir) => (setSorting({ key: sort, dir: v }), setPage(1)), options: (["asc", "desc"] as const).map((v) => ({ value: v as string, label: t(`view.param.${v}`) })) },
+      ...(toggles ?? []).map((x) => ({ key: x.id, label: x.label, value: Boolean(toggleState[x.id]), set: (on: boolean) => (setToggleState((prev) => ({ ...prev, [x.id]: on })), setPage(1)) })),
+      ...(filters ?? []).map((f) => ({ key: f.id, label: f.label, value: filterValues[f.id] ?? "", set: changed((v: string) => setFilterValues((prev) => ({ ...prev, [f.id]: v }))), ...f.assistant })),
+      ...pageParams(t, here_page, setPage, size, changed(setSize), PAGE_SIZES.tiles),
+      ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, state, id).id)),
+    ],
+    total,
+    items: pageEntries.flatMap((e) => ("item" in e ? [{ id: idOf(e.item), name: nameOf(e.item) }] : [])),
+    open: `${base}/{id}`,
+    ready: items !== null && (!server || (needle === query.trim() && loadedKey === requestKey)),
+  });
 
   const withFolder = (to: string) => (here && mine(here) ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
   const actions = (

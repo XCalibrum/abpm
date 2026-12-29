@@ -2,9 +2,10 @@
 import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, EmptyState, EntityFilter, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, EntityFilter, entityResolver, LinkButton, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, savedViewParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { RepairCaseList, useRepairCases } from "./RepairCases";
@@ -160,6 +161,21 @@ export function RunsPage() {
       clearInterval(timer);
     };
   }, [anyOpen, fetchPage, live]);
+
+  useAssistantList({
+    params: [
+      { key: "status", label: t("run.filter"), value: filter, set: setFilter, options: (["all", "open", "waiting", "repair", "failed", "done"] as Filter[]).map((f) => ({ value: f, label: t(`run.filter.${f}`) })) },
+      searchParam(t, query, setQuery),
+      { key: "period", label: t("run.period"), value: period, set: setPeriod, options: (["all", "day", "week", "month"] as Period[]).map((p) => ({ value: p, label: t(`run.period.${p}`) })) },
+      { key: "process", label: t("run.filter_process"), value: processId, set: setProcess, resolve: entityResolver(PROCESS_SOURCE, (name) => t("view.param.no_match", { name })) },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+      ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, state, id).id)),
+    ],
+    total,
+    items: (items ?? []).map((r) => ({ id: r.id, name: `${r.name} (${t(statusKey(r))})` })),
+    open: "/runs/{id}",
+    ready: items !== null && search === query.trim(),
+  });
 
   const toggle = (id: string) =>
     setSelected((cur) => {

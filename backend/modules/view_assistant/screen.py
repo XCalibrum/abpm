@@ -12,16 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
 from modules import objects
+from modules.view_assistant.lists import ListState
 
 #: ekrany z rekordami jednego obiektu (lista i formularz)
 RECORD_KINDS = ("object_data", "record")
-MAX_STATE = 20_000
+MAX_STATE = 40_000
 
 
 class Screen(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["generic", "object_data", "record"] = "generic"
+    kind: Literal["generic", "object_data", "record", "list"] = "generic"
     #: ścieżka kanoniczna XBPM (z parametrami)
     path: str = Field(max_length=500)
     title: str = Field(default="", max_length=200)
@@ -59,6 +60,15 @@ def _without_fields(tree: Any, keys: set[str]) -> Any:
 async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
     """Ekran do zapisania i pokazania agentowi: bez wartości pól poufnych."""
     data = screen.model_dump()
+    if screen.kind == "list":
+        try:
+            state = ListState.model_validate(screen.state).model_dump()
+        except ValueError as exc:
+            raise DomainError(
+                "view_assistant.bad_list", "Ekran zgłosił listę w złym formacie.", status_code=422
+            ) from exc
+        data.update(object_id="", record_id="", selected=[], state=state)
+        return data
     if screen.kind not in RECORD_KINDS:
         data.update(object_id="", record_id="", selected=[], state={})
         return data
@@ -68,9 +78,16 @@ async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
         )
     obj = await objects.get_live(s, screen.object_id)
     secret = objects.records.confidential_keys(obj)
+    hidden = {f["key"] for f in obj.fields or [] if f.get("hidden")}
     state = dict(data["state"])
     if isinstance(state.get("values"), dict):
-        state["values"] = {k: v for k, v in state["values"].items() if k not in secret}
+        state["values"] = {
+            k: v for k, v in state["values"].items() if k not in secret and k not in hidden
+        }
+    if state.get("sort") in secret:
+        # człowiek może sortować po polu poufnym, agent nie: bez tego odmawiałby czytania listy
+        state.pop("sort", None)
+        state.pop("desc", None)
     if secret and state.get("filters"):
         state["filters"] = _without_fields(state["filters"], secret)
     data["state"] = state

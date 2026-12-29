@@ -6,6 +6,7 @@ import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormP
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
+import { useAssistantList } from "@/shared/assistantList";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { PageSummary } from "./pagesApi";
@@ -28,6 +29,8 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       (e: unknown) => setError(humanMessage(e)),
     );
   }, [config]);
+  // w konfiguracji listę zgłasza `FolderView`
+  useAssistantList(config ? null : { params: list.params, total: list.total, items: list.shown.map((p) => ({ id: p.id, name: p.name })), open: "/pages/{id}", ready: items !== null });
   const tileMeta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count })];
   if (config) {
     return (

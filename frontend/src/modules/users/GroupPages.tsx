@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, FormPage, PERSON_SOURCE, PickerField, Tile, TileGrid, TileIcon, TextField, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 
 export const GROUPS_BASE = "/config/users/groups";
@@ -19,7 +20,7 @@ interface GroupItem {
 }
 
 /** Zakładka „Grupy”: kafelki z szukaniem; grupa otwiera się w podwidoku z członkami. */
-export function GroupsTab() {
+export function GroupsTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const [items, setItems] = useState<GroupItem[] | null>(null);
   const [query, setQuery] = useState("");
@@ -35,6 +36,7 @@ export function GroupsTab() {
   }, [query]);
 
   const list = useClientList({ key: "groups", items: items ?? [], nameOf: (g) => g.name, query, onQuery: setQuery });
+  useAssistantList({ params: [tab, ...list.params], total: list.total, items: list.shown.map((g) => ({ id: g.id, name: g.name })), open: `${GROUPS_BASE}/{id}`, ready: items !== null });
   return (
     <>
       {error && <Alert>{error}</Alert>}

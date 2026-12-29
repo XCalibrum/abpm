@@ -2,10 +2,11 @@
 import { CircleAlert, CircleCheck, CircleOff, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, EmptyState, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
+import { Alert, Button, EmptyState, Page, PAGE_SIZES, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { LiveBoard } from "@/modules/live";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { formatWait } from "./runsFormat";
@@ -269,6 +270,20 @@ export function ActivityPage() {
       document.removeEventListener("visibilitychange", load);
     };
   }, [live, needList, fetchFeed]);
+
+  useAssistantList({
+    params: [
+      { key: "tab", label: t("log.view"), value: view, set: changeView, options: [{ value: "list", label: t("log.view.list") }, { value: "sea", label: t("nav.live") }] },
+      { key: "kind", label: t("log.filter.kind"), value: group, set: setGroup, options: (Object.keys(GROUPS) as Group[]).map((g) => ({ value: g, label: t(`log.group.${g}`) })) },
+      { key: "outcome", label: t("log.filter.outcome"), value: outcome, set: setOutcome, options: (["all", "succeeded", "failed", "cancelled"] as Outcome[]).map((o) => ({ value: o, label: t(`log.outcome.${o}`) })) },
+      { key: "runtime", label: t("log.filter.runtime"), value: runtime, set: setRuntime, options: [{ value: "", label: t("log.runtime.all") }, ...RUNTIMES.map((r) => ({ value: r as string, label: t(`agent.runtime.${r}`) }))] },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+    ],
+    total,
+    // same nazwy agentów: treść błędów i kontekstów zostaje na ekranie
+    items: (items ?? []).map((i) => ({ id: i.id, name: `${i.agent_name ?? t(`log.kind.${i.kind}`)} (${t(`queue.status.${i.status}`)})` })),
+    ready: items !== null,
+  });
 
   return (
     <Page title={t("nav.log")}>

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, EmptyState, FilterBar, Page } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { useElementLive } from "@/shared/live";
 import { TasksTabs } from "./ResultsPages";
@@ -232,6 +233,31 @@ export function TasksPage() {
       (e: unknown) => setError(humanMessage(e)),
     );
   };
+
+  useAssistantList({
+    params: followRun
+      ? []
+      : [
+          searchParam(t, query, setQuery),
+          {
+            key: "order",
+            label: t("tasks.queue.order"),
+            value: order,
+            set: (v: Order) => {
+              localStorage.setItem(ORDER_KEY, v);
+              savedLocally();
+              setOrder(v);
+            },
+            options: (["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) })),
+          },
+          !!data?.processes.length && { key: "process", label: t("run.filter_process"), value: process ?? "*", set: (v: string) => setProcess(v === "*" ? null : v), options: [{ value: "*", label: t("run.filter_process_all") }, ...data.processes.map((p) => ({ value: p.name, label: p.name || t("results.no_process") }))] },
+          filtered.length > 0 && { key: "task", label: t("view.param.task"), value: current?.id ?? "", set: select, options: filtered.map((i) => ({ value: i.id, label: i.title })) },
+        ],
+    total: data?.total,
+    items: filtered.map((i) => ({ id: i.id, name: i.title })),
+    open: "/tasks?task={id}",
+    ready: items !== null && needle === query.trim(),
+  });
 
   if (followRun) {
     const others = data ? Math.max(data.totalAll - data.total, 0) : 0;

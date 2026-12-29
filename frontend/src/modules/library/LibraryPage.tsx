@@ -9,6 +9,8 @@ import {
   EmptyState,
   FilterBar,
   folderChain,
+  folderPath,
+  PAGE_SIZES,
   InputField,
   LinkButton,
   Page,
@@ -27,6 +29,7 @@ import {
 } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { downloadHref, formatSize, iconOf, listUrl, SOURCES, type LibraryFile, type LibraryQuery, type Source } from "./model";
 
@@ -157,6 +160,24 @@ export function LibraryPage() {
       setPage(1);
     },
   };
+
+  useAssistantList({
+    params: [
+      searchParam(t, query, changed(setQuery)),
+      folders.length > 0 && { key: "folder", label: t("view.param.folder"), value: hereId ?? "", set: (id: string) => navigate(folderUrl(id || null)), options: [{ value: "", label: t("nav.library") }, ...folders.map((f) => ({ value: f.id, label: folderPath(folders, f.id) }))] },
+      { key: "scope", label: t("library.scope"), value: scope, set: changed(setScope), options: (["mine", "shared"] as const).map((v) => ({ value: v as string, label: t(`library.scope.${v}`) })) },
+      { key: "source", label: t("library.source"), value: source, set: (v: Source | "") => changed(setSource)(v), options: [{ value: "", label: t("library.source.all") }, ...SOURCES.map((s) => ({ value: s as string, label: t(`library.source.${s}`) }))] },
+      { key: "from", label: t("library.from"), value: from, type: "date", set: changed(setFrom) },
+      { key: "to", label: t("library.to"), value: to, type: "date", set: changed(setTo) },
+      { key: "sort", label: t("view.param.sort"), value: sort, set: (v: "name" | "created") => (setSorting({ key: v, dir: v === "name" ? "asc" : "desc" }), setPage(1)), options: [{ value: "name", label: t("sort.name") }, { value: "created", label: t("audit.created") }] },
+      { key: "dir", label: t("view.param.dir"), value: dir, set: (v: "asc" | "desc") => (setSorting({ key: sort, dir: v }), setPage(1)), options: (["asc", "desc"] as const).map((v) => ({ value: v as string, label: t(`view.param.${v}`) })) },
+      ...pageParams(t, page, setPage, size, changed(setSize), PAGE_SIZES.tiles),
+    ],
+    total: data?.total,
+    items: (data?.items ?? []).map((f) => ({ id: f.id, name: f.name })),
+    open: "/library/{id}",
+    ready: data !== null && debounced === query,
+  });
 
   const actions = canManage && scope === "mine" && (
     <>

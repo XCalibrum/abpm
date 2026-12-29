@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Bookmark, BookmarkPlus, ChevronLeft, ChevronRight, Save, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { letterParam, pageParams, savedViewParams, searchParam, type ListParam } from "@/shared/assistantList";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
@@ -155,7 +156,8 @@ interface SimpleState {
  * Szukaniem zarządza wywołujący (`query`), bo bywa po stronie serwera. Zwraca pozycje bieżącej strony, menu widoków
  * (`views`, do `FilterBar extra`), pasek liter (`bar`, pod polem szukania) i stronicowanie (`pager`, pod listą).
  */
-export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode } {
+export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode; /** ustawienia listy dla czatu na ekranie (`useAssistantList`) */ params: (ListParam | false)[] } {
+  const t = useT();
   const [letter, setLetter] = useState("");
   const [page, setPage] = useState(1);
   const [viewId, setViewId] = useState("");
@@ -190,5 +192,11 @@ export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: 
     />
   );
   const pager = <Pagination page={here} size={size} total={filtered.length} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />;
-  return { shown: pageSlice(filtered, here, size), total: filtered.length, views, bar, pager };
+  const params = [
+    searchParam(t, query, (q) => (onQuery(q), setPage(1))),
+    letterParam(t, letter, letters, (l) => (setLetter(l), setPage(1))),
+    ...pageParams(t, here, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.tiles),
+    ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, state, id).id)),
+  ];
+  return { shown: pageSlice(filtered, here, size), total: filtered.length, views, bar, pager, params };
 }

@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.11.1 (2026-12-29)
+- Globalna lista powiązań zgłasza stan czatowi na ekranie (`useAssistantList`).
+
 ## 0.11.0 (2026-12-28)
 - Powiązanie z przebiegiem, rozmową, plikiem z Biblioteki albo rekordem: wybór w oknie z szukaniem, na liście odnośnik do elementu. `ResultKnowledgeCard`: wiedza przy wyniku.
 

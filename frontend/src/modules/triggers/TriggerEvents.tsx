@@ -2,8 +2,9 @@
 import { AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Hourglass, ListOrdered, RotateCcw, SearchX, ShieldCheck, Wrench } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, EmptyState, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
+import { Alert, Button, EmptyState, Page, PAGE_SIZES, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 
 const BASE = "/config/triggers";
@@ -202,6 +203,16 @@ export function TriggerEventsPage() {
       () => undefined,
     );
   }, [serviceId]);
+
+  // treść zdarzeń zostaje na ekranie: czat dostaje same filtry i liczbę
+  useAssistantList({
+    params: [
+      { key: "status", label: t("trigger.events.filter"), value: filter, set: (f: Filter) => (setFilter(f), setOffset(0)), options: FILTERS.map((f) => ({ value: f, label: t(`trigger.events.filter.${f}`) })) },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+    ],
+    total,
+    ready: items !== null,
+  });
 
   const shown = items?.length ?? 0;
   const replayAll = async () => {

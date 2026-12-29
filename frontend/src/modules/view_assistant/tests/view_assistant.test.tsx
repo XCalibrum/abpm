@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
 import { mockApi, renderApp } from "@/test/utils";
@@ -99,6 +99,33 @@ describe("czat na ekranie", () => {
     expect(screen.getByText("Sortowanie: Nazwa ↓")).toBeInTheDocument();
   });
 
+  it("spóźniona starsza rozmowa nie przejmuje odbierania działań", async () => {
+    rememberAgent("object_data", "a1");
+    let release = () => undefined as void;
+    let starts = 0;
+    const calls = api({
+      "POST /view-assistant/conversations": () => {
+        starts += 1;
+        if (starts !== 2) return { json: CONV };
+        return new Promise<{ json: unknown }>((done) => {
+          release = () => done({ json: { ...CONV, id: "c9" } });
+        });
+      },
+      "GET /view-assistant/conversations/c9/actions": () => ({ json: { pending: [], changes: [] } }),
+    });
+    const user = userEvent.setup();
+    app("/config/objects/o1/data");
+    await user.click(await screen.findByRole("button", { name: "Czat z agentem na tym ekranie" }));
+    await waitFor(() => expect(starts).toBe(1));
+    await user.click(await screen.findByRole("button", { name: "Nowa rozmowa" }));
+    await waitFor(() => expect(starts).toBe(2));
+    await user.click(await screen.findByRole("button", { name: "Nowa rozmowa" }));
+    await waitFor(() => expect(starts).toBe(3));
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.some((c) => c.path.startsWith("/view-assistant/conversations/c9/"))).toBe(false);
+  });
+
   it("nie wykonuje działania, gdy człowiek przeszedł na inny ekran", async () => {
     rememberAgent("object_data", "a1");
     let served = false;
@@ -162,6 +189,23 @@ describe("czat na ekranie", () => {
     app("/tasks", <Own />);
     await screen.findByRole("heading", { name: "Start" });
     expect(screen.queryByRole("button", { name: "Czat z agentem na tym ekranie" })).not.toBeInTheDocument();
+  });
+
+  it("po przejściu człowieka na ekran z innym wybranym agentem przechodzi do niego", async () => {
+    rememberAgent("home", "a2");
+    rememberAgent("tasks", "a1");
+    api({
+      "GET /view-assistant/agents": (_b, _i, url) => {
+        const id = url.searchParams.get("ids") ?? "a1";
+        return { json: { items: [id === "a2" ? { agent_id: "a2", name: "Drugi", color: "blue" } : AGENT], total: 2 } };
+      },
+    });
+    const user = userEvent.setup();
+    app("/", <Link to="/tasks">do zadań</Link>);
+    await user.click(await screen.findByRole("button", { name: "Czat z agentem na tym ekranie" }));
+    await screen.findByRole("complementary", { name: /Drugi/ });
+    await user.click(screen.getByRole("link", { name: "do zadań" }));
+    expect(await screen.findByRole("complementary", { name: /Pomocnik/ })).toBeInTheDocument();
   });
 
   it("pamięta agenta dla rodzaju ekranu, nie dla rekordu, najwyżej 50 wyborów", () => {

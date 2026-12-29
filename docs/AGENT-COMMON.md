@@ -122,6 +122,8 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   prop `assist` w `TextField`, `TextArea`, `RichTextField`) otwiera małe okno z jednym polem polecenia, Enter wysyła.
 - **Bez górnego paska:** logo w menu, konto i wylogowanie schowane na dole menu; przełączniki
   (motyw, widok zaawansowany) wyłącznie w Ustawieniach.
+- **Każda lista zgłasza stan czatowi na ekranie** (`useAssistantList`, `FolderView` robi to sam). Pilnuje tego
+  `view_assistant/tests/lists.test.tsx`.
 - **Listy rosną, więc każda ma strony, filtr alfabetyczny i własne widoki** (2026-12-15): kafelki w `FolderView` i `useClientList`
   (strony 12/24/48/96, pasek liter z „Ł” jako „L”, „#” dla cyfr), listy wierszy i dane z serwera w `Pagination kind="rows"`
   (25/50/100). Własny widok listy (`SavedViewsMenu` przy filtrach, `useSavedViews`) zapisuje szukanie, filtry, sortowanie, literę i kolumny tabeli

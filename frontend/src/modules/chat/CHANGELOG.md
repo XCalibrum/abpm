@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.10.1 (2026-12-29)
+- Historia rozmów zgłasza stan czatowi na ekranie (`useAssistantList`).
+
 ## 0.10.0 (2026-12-29)
 - `AssistantPanel`: własne wysyłanie wiadomości (`send`) i cały ekran na telefonie. `CornerOctopus`: znacznik ośmiornicy ekranu.
 

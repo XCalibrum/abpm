@@ -1,5 +1,8 @@
 # CHANGELOG — F37 library
 
+## 0.2.1 (2026-12-29)
+- Biblioteka zgłasza stan czatowi na ekranie (`useAssistantList`).
+
 ## 0.2.0 — 2026-12-24
 - Udostępnianie folderów biblioteki, cudze foldery bez akcji zmiany.
 

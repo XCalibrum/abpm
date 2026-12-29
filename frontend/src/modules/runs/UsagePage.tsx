@@ -2,9 +2,10 @@
 import { BarChart3, Bot, Clock, Coins, Hash, SlidersHorizontal, Timer, Users, Workflow, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Card, ChoiceField, EmptyState, Page, Pagination, PERSON_SOURCE, PickerChoiceField, Segmented, Tabs, usePageSize, type PickerSource } from "@/modules/design_system";
+import { PAGE_SIZES, entityResolver, Alert, Card, ChoiceField, EmptyState, Page, Pagination, PERSON_SOURCE, PickerChoiceField, Segmented, Tabs, usePageSize, type PickerSource } from "@/modules/design_system";
 import { Chart, type ChartLook } from "@/modules/pages/charts";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useLocale, useT } from "@/shared/i18n";
 import { formatDuration } from "./RunMetrics";
 import { formatTime } from "./runsFormat";
@@ -74,6 +75,8 @@ interface Filters {
   source: string | null;
 }
 const NO_FILTERS: Filters = { process_id: null, agent_id: null, user_id: null, model: null, source: null };
+
+const PERIOD_KEYS = (t: ReturnType<typeof useT>) => (Object.keys(PERIODS) as Period[]).map((p) => ({ value: p as string, label: t(`usage.period.${p}`) }));
 
 const PROCESSES: PickerSource<{ id: string; name: string; folder_id?: string | null }> = { path: "/processes", folderScope: "processes", toItem: (p) => ({ id: p.id, label: p.name, folder_id: p.folder_id }) };
 const AGENTS: PickerSource<{ id: string; name: string; role?: string; folder_id?: string | null }> = { path: "/agents", folderScope: "agents", toItem: (a) => ({ id: a.id, label: a.name, detail: a.role, folder_id: a.folder_id }) };
@@ -172,6 +175,26 @@ export function UsagePage() {
   const look: ChartLook = { kind: (summary?.series.length ?? 0) > 40 ? "area" : "column", stack: "none", palette: "default", legend: "none", show_values: false, grid: true, x_title: "", y_title: "", target: null, target_label: "" };
   const chartFmt = metric === "cost" ? (n: number) => formatCost(n) : num.compact;
 
+  // ustawienia całego ekranu: listę i stronę zgłasza razem z nimi widok zakładki
+  const noMatch = (name: string) => t("view.param.no_match", { name });
+  const entity = <S,>(key: "process_id" | "agent_id" | "user_id", source: PickerSource<S>): ListParam => ({
+    key,
+    label: t(`usage.filter.${FILTER_LABEL[key]}`),
+    value: filters[key] ?? "",
+    set: (id: string) => setFilter(key, id || null),
+    resolve: entityResolver(source, noMatch),
+  });
+  const screenParams: ListParam[] = [
+    { key: "tab", label: t("usage.tabs"), value: tab, set: setTab, options: TABS.map((v) => ({ value: v, label: t(`usage.tab.${v}`) })) },
+    { key: "period", label: t("usage.period"), value: period, set: setPeriod, options: PERIOD_KEYS(t) },
+    { key: "metric", label: t("usage.chart.metric"), value: metric, set: setMetric, options: METRICS.map((m) => ({ value: m, label: t(`usage.metric.${m}`) })) },
+    entity("process_id", PROCESSES),
+    entity("agent_id", AGENTS),
+    entity("user_id", PERSON_SOURCE),
+    { key: "model", label: t("usage.filter.model"), value: filters.model ?? "", set: (v: string) => setFilter("model", v || null, v), options: [{ value: "", label: t("usage.filter.all") }, ...models.map((m) => ({ value: m, label: m }))] },
+    { key: "source", label: t("usage.filter.source"), value: filters.source ?? "", set: (v: string) => setFilter("source", v || null), options: [{ value: "", label: t("usage.filter.all") }, ...SOURCES.map((s) => ({ value: s as string, label: sourceName(s) }))] },
+  ];
+
   return (
     <Page title={t("nav.usage")}>
       <div className="flex flex-wrap items-center gap-2">
@@ -240,11 +263,12 @@ export function UsagePage() {
       {summary && summary.calls === 0 && <EmptyState icon={BarChart3} text={t("usage.empty")} />}
       <Tabs<Tab> label={t("usage.tabs")} value={tab} onChange={setTab} items={TABS.map((v) => ({ value: v, label: t(`usage.tab.${v}`), icon: TAB_ICONS[v] }))} />
       {tab === "calls" ? (
-        <CallsView filterQuery={filterQuery} />
+        <CallsView filterQuery={filterQuery} screenParams={screenParams} />
       ) : (
         <GroupsView
           by={tab}
           filterQuery={filterQuery}
+          screenParams={screenParams}
           onPick={(key, name) => {
             setFilter(FILTER_OF[tab], key, name);
             setTab("calls");
@@ -319,11 +343,21 @@ const ENTITY_LINK: Partial<Record<GroupBy, (id: string) => string>> = {
   user: (id) => `/config/users/${id}`,
 };
 
-function GroupsView({ by, filterQuery, onPick }: { by: GroupBy; filterQuery: string; onPick: (key: string, name: string) => void }) {
+function GroupsView({ by, filterQuery, screenParams, onPick }: { by: GroupBy; filterQuery: string; screenParams: ListParam[]; onPick: (key: string, name: string) => void }) {
   const t = useT();
   const [sort, setSort] = useState<GroupSort>("cost");
   const { data, error, size, offset, setOffset, setSize } = useRows<Group>(`/usage/groups?${filterQuery}&by=${by}&sort=${sort}`, `${filterQuery}|${by}|${sort}`);
   const nameOf = (g: Group) => (by === "source" ? t(`usage.source.${g.key ?? ""}`) : by === "model" ? (g.key ?? "—") : g.key ? (g.name ?? t("usage.no_name")) : t("usage.system"));
+  useAssistantList({
+    params: [
+      ...screenParams,
+      { key: "sort", label: t("usage.sort"), value: sort, set: setSort, hint: t("view.param.largest_first"), options: GROUP_SORTS.map((o) => ({ value: o, label: t(`usage.sort.${o}`) })) },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+    ],
+    total: data?.total,
+    items: (data?.items ?? []).map((g) => ({ id: g.key ?? "", name: `${nameOf(g)}: ${formatCost(g.cost_usd)}` })),
+    ready: data !== null,
+  });
   return (
     <div className="space-y-3">
       <SortBar value={sort} options={GROUP_SORTS} onChange={setSort} />
@@ -367,10 +401,20 @@ function GroupsView({ by, filterQuery, onPick }: { by: GroupBy; filterQuery: str
   );
 }
 
-function CallsView({ filterQuery }: { filterQuery: string }) {
+function CallsView({ filterQuery, screenParams }: { filterQuery: string; screenParams: ListParam[] }) {
   const t = useT();
   const [sort, setSort] = useState<CallSort>("created");
   const { data, error, size, offset, setOffset, setSize } = useRows<UsageCall>(`/usage/calls?${filterQuery}&sort=${sort}`, `${filterQuery}|${sort}`);
+  useAssistantList({
+    params: [
+      ...screenParams,
+      { key: "sort", label: t("usage.sort"), value: sort, set: setSort, hint: t("view.param.largest_first"), options: CALL_SORTS.map((o) => ({ value: o, label: t(`usage.sort.${o}`) })) },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+    ],
+    total: data?.total,
+    items: (data?.items ?? []).map((c) => ({ id: c.id, name: `${c.agent_name ?? c.process_name ?? t(`usage.source.${c.source}`)}: ${formatCost(c.cost_usd)}` })),
+    ready: data !== null,
+  });
   return (
     <div className="space-y-3">
       <SortBar value={sort} options={CALL_SORTS} onChange={setSort} />

@@ -2,8 +2,9 @@
 import { ExternalLink, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, InputField, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, InputField, PAGE_SIZES, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { isElement, relationPath, relationRoute, type Relation } from "./relationsApi";
 import { safeUrl, when } from "./sourcesApi";
@@ -70,6 +71,18 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
       live = false;
     };
   }, [path, q, page, size, revision, onTotal]);
+
+  // na karcie elementu to część ekranu szczegółów, listę zgłasza tylko przeszukiwanie wszystkich powiązań
+  useAssistantList(
+    global
+      ? {
+          params: [searchParam(t, q, (v) => (setQ(v), setPage(1))), ...pageParams(t, page, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.rows)],
+          total: data?.total,
+          items: (data?.items ?? []).filter((i) => !i.hidden).map((i) => ({ id: i.id, name: i.title || i.element?.title || i.value })),
+          ready: data !== null && !busy,
+        }
+      : null,
+  );
 
   const author = (item: Relation) => {
     if (item.hidden) return "";

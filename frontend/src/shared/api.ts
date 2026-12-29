@@ -55,6 +55,10 @@ export function humanMessage(err: unknown): string {
   return t("errors.generic");
 }
 
+let reads = 0;
+/** Ile odczytów czeka na odpowiedź. Czat na ekranie czeka na zero, zanim odczyta listę po jej przestawieniu. */
+export const pendingReads = () => reads;
+
 /** Każde żądanie zmieniające dane jest zgłaszane do ośmiornicy zapisu (róg ekranu). */
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   if (!isTrackedSave(opts.method ?? "GET", path)) return request<T>(path, opts);
@@ -85,11 +89,15 @@ async function request<T>(path: string, opts: RequestOptions): Promise<T> {
     body = JSON.stringify(opts.body);
   }
   let res: Response;
+  const read = (opts.method ?? "GET") === "GET";
+  if (read) reads += 1;
   try {
     res = await fetch(apiUrl(path), { method: opts.method ?? "GET", headers, body, signal: opts.signal });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     throw unreachable(0, opts.method);
+  } finally {
+    if (read) reads -= 1;
   }
   if (res.status === 204) return undefined as T;
   const data: unknown = await res.json().catch(() => null);

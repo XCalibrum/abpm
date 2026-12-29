@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.25.1 (2026-12-29)
+- Opis grupy narzędzi „Obsługa ekranu” obejmuje wszystkie listy.
+
 ## 0.25.0 (2026-12-29)
 - Grupa narzędzi wbudowanych `view` („Obsługa ekranu”): agent w czacie na ekranie dostaje narzędzia `view_*` (A51).
 

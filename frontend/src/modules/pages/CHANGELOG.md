@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.26.1 (2026-12-29)
+- Lista stron i urządzeń zgłasza stan czatowi na ekranie (`useAssistantList`).
+
 ## 0.26.0 (2026-12-29)
 
 - Ekran linku publicznego przeniesiony do usługi wyzwalającej „Strona”. W edytorze jest tylko odnośnik „Link i urządzenia”.

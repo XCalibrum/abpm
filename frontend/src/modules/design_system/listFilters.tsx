@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { X } from "lucide-react";
 import { useCallback } from "react";
+import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
 import type { ListFilter } from "./FolderView";
@@ -13,6 +14,7 @@ export function yesNoFilter(t: ReturnType<typeof useT>, id: string, label: strin
     id,
     label,
     summary: (v) => `${label}: ${t(v === "true" ? "list.filter.yes" : "list.filter.no")}`,
+    assistant: { options: [{ value: "", label: t("list.filter.all") }, { value: "true", label: t("list.filter.yes") }, { value: "false", label: t("list.filter.no") }] },
     control: (value, onChange) => (
       <Segmented<string>
         label={label}
@@ -25,6 +27,21 @@ export function yesNoFilter(t: ReturnType<typeof useT>, id: string, label: strin
         ]}
       />
     ),
+  };
+}
+
+/** Dla czatu na ekranie: nazwa albo id elementu biblioteki → id. Szuka z prawami człowieka, jak okno wyboru. */
+export function entityResolver<T>(source: PickerSource<T>, failed: (name: string) => string): (text: string) => Promise<string> {
+  return async (text) => {
+    if (!text) return "";
+    const sep = source.path.includes("?") ? "&" : "?";
+    const find = async (query: string) => (await api<{ items: T[] }>(`${source.path}${sep}${query}`)).items.map(source.toItem);
+    const found = await find(`q=${encodeURIComponent(text)}&limit=20`);
+    const needle = text.toLocaleLowerCase("pl");
+    const exact = found.filter((x) => x.label.toLocaleLowerCase("pl") === needle);
+    const one = exact.length === 1 ? exact[0] : found.length === 1 ? found[0] : (await find(`ids=${encodeURIComponent(text)}&limit=1`)).find((x) => x.id === text);
+    if (!one) throw new Error(failed(text));
+    return one.id;
   };
 }
 

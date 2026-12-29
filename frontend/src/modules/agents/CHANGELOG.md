@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.29.1 (2026-12-29)
+- Filtry listy agentów opisane dla czatu na ekranie.
+
 ## 0.29.0 (2026-12-29)
 - Grupa narzędzi „Sterowanie widokiem” w skillu.
 

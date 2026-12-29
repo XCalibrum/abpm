@@ -125,7 +125,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
               {pick(t("pages.c.key_field"), c.key_field, (v) => onChange({ key_field: v }))}
             </>
           )}
-          {c.type !== "filter" && c.type !== "record" && <Filters c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type !== "filter" && c.type !== "record" && !(c.type === "form" && (c.form_mode ?? "create") === "create") && <Filters c={c} fields={fields} params={params} onChange={onChange} />}
         </>
       )}
     </div>

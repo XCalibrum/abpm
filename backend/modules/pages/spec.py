@@ -229,6 +229,8 @@ class Component(_Strict):
             raise ValueError("Pole końca musi być inne niż pole początku.")
         if t == "chart" and self.series_by and self.series_by == self.group_by:
             raise ValueError("Pole serii musi być inne niż pole grupujące.")
+        if t == "form" and self.form_mode == "create":
+            self.filters = FilterGroup()  # nowy rekord nie ma czego filtrować
         if t != "image":
             self.image_id, self.crop, self.width = "", None, 0
         return self

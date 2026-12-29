@@ -897,6 +897,25 @@ async def test_form_edits_only_records_matching_filter(client, container, world)
     ).status_code == 422
 
 
+async def test_form_record_search_is_paged_and_create_has_no_filters(client, world):
+    either = {
+        "op": "or",
+        "items": [
+            {"field": "segment", "op": "eq", "value": "A"},
+            {"field": "nazwa_firmy", "op": "eq", "value": "Gamma"},
+        ],
+    }
+    pid = await _form_page(client, world, form_mode="edit", filters=either)
+    url = f"/api/pages/{pid}/components/f/form/records"
+    second = (await client.get(f"{url}?limit=1&offset=1")).json()
+    assert [x["name"] for x in second["items"]] == ["Beta"] and second["total"] == 3
+    found = (await client.get(f"{url}?q=GAM")).json()
+    assert [x["name"] for x in found["items"]] == ["Gamma"] and found["total"] == 1
+    created = await _form_page(client, world, filters=either)
+    spec = (await client.get(f"/api/pages/{created}")).json()
+    assert spec["components"][0]["filters"]["items"] == []
+
+
 async def test_form_edit_from_page_filter_param(client, world):
     spec = {
         "name": "Edycja z filtra",

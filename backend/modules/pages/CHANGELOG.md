@@ -5,6 +5,8 @@
 
 ## Niewydane
 
+- Okno wyboru rekordu w formularzu szuka i stronicuje w bazie (bez czytania wszystkich rekordów).
+- Formularz w trybie nowego rekordu nie ma filtrów: zapis strony je usuwa.
 - Komponenty rekordu, osi czasu i formularz edycji bez wskazanego układu biorą układ obiektu pasujący warunkiem do rekordu.
 
 ## 0.14.0 — 2026-12-21

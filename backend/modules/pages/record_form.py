@@ -13,12 +13,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
+from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
 from modules.pages.data import Params, _filters, laid_out
 from modules.pages.spec import Component, PageSpec
 
 REF_OPTIONS = 200
-SCAN = 100_000
 
 
 def component(spec: PageSpec, component_id: str) -> Component:
@@ -154,20 +154,20 @@ async def pick(
     """Rekordy do wyboru w oknie (tryb edycji bez filtra strony): spełniające filtr komponentu, szukanie po nazwie."""
     c = component(spec, component_id)
     obj = await _object(s, c)
-    rows, _ = await objects.records.query_records(
-        s, obj, filters=_filters(c.filters, params), limit=SCAN
-    )
     key = objects.records.title_key(obj)
-
-    def name(r: Any) -> str:
-        return str((key and r.data.get(key)) or r.id)
-
-    needle = q.strip().lower()
-    if needle:
-        rows = [r for r in rows if needle in name(r).lower()]
-    rows.sort(key=lambda r: name(r).lower())
-    page = rows[offset : offset + limit]
-    return {"items": [{"id": r.id, "name": name(r)} for r in page], "total": len(rows)}
+    tree = _filters(c.filters, params)
+    needle = q.strip()
+    if needle and key:
+        own = tree.items if tree.op == "and" else [tree] if tree.items else []
+        # bez walidacji: dopisane szukanie nie może przekroczyć limitów filtra z konfiguracji
+        tree = FilterGroup.model_construct(
+            op="and", items=[*own, Condition(field=key, op="contains", value=needle)]
+        )
+    rows, total = await objects.records.query_records(
+        s, obj, filters=tree, sort=key, limit=limit, offset=offset
+    )
+    items = [{"id": r.id, "name": str((key and r.data.get(key)) or r.id)} for r in rows]
+    return {"items": items, "total": total}
 
 
 async def save(

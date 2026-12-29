@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## Niewydane
+- Formularz w trybie nowego rekordu nie pokazuje filtrów.
+- Opis automatycznego układu rekordu mówi o warunkach układów (wskazany układ jest pokazywany zawsze).
+
 ## 0.16.0 — 2026-12-26
 - Edytor strony: wybór przy konflikcie zapisu, znacznik „X edytuje” i odświeżanie.
 

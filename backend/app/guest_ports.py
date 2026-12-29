@@ -182,6 +182,19 @@ def _readable(obj: Any) -> set[str]:
     }
 
 
+class GuestSourcePort:
+    """Źródło gości dla narzędzi Budowniczego: te same prawa co na ekranie gości."""
+
+    def __init__(self, service: guests.Guests) -> None:
+        self.guests = service
+
+    async def __call__(
+        self, s: AsyncSession, p: identity.Principal, service_id: str, changes: dict[str, Any]
+    ) -> dict[str, Any]:
+        subject = await self.guests.subjects.owned(s, p, TRIGGER, service_id)
+        return await guests.set_source(s, p, subject, self.guests.records, changes)
+
+
 class PageGuestsPort:
     """Goście strony publicznej (port ``pages.PageGuests``): lista należy do usługi „Strona”."""
 

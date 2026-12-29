@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -17,10 +18,16 @@ TRIGGER_TOOLS = (
     "builder_set_trigger_sample",
     "builder_set_trigger_running",
     "builder_set_trigger_external",
+    "builder_set_guest_source",
     "builder_list_trigger_events",
     "builder_replay_trigger_events",
 )
 PERMISSION = identity.Permission.TRIGGER_MANAGE
+#: ustawia źródło gości z rekordów (A52), wpinane w ``app/wiring.py``
+GuestSource = Callable[
+    [AsyncSession, identity.Principal, str, dict[str, Any]], Awaitable[dict[str, Any]]
+]
+GUEST_SOURCE: list[GuestSource] = []
 #: najwyżej tyle usług w jednej odpowiedzi listy (reszta przez ``offset``)
 LIST_LIMIT = 50
 
@@ -197,7 +204,50 @@ def trigger_tools(
             await s.commit()
             return {"queued": count}
 
+    async def set_guest_source(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id = args.get("id")
+        if not isinstance(service_id, str) or not service_id:
+            raise DomainError("builder.bad_args", "Podaj id usługi.")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                await _owned(s, actor, service_id)
+                changes = {k: v for k, v in args.items() if k != "id"}
+                saved = await GUEST_SOURCE[0](s, actor, service_id, changes)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.guest_source", "trigger_service", service_id)
+            await s.commit()
+            return {**saved, "link": link_for("trigger", service_id)}
+
     return {
+        "builder_set_guest_source": mcp_gateway.BuiltinTool(
+            name="builder_set_guest_source",
+            description=(
+                "Goście z rekordów obiektu dla usługi z dostępem „Gość z kodem” (formularz albo strona): kto ma "
+                "rekord w obiekcie, może wejść z kodem jednorazowym. Ustawiaj tylko na wyraźną prośbę człowieka, bo "
+                "daje to dostęp wielu osobom. object_id (pusty odłącza obiekt), email_field (klucz jawnego pola z "
+                "adresem), name_field, language_field, filters (drzewo filtra rekordów, np. tylko aktywni), prefill "
+                "{klucz pola formularza: klucz pola obiektu} wypełnia formularz z rekordu gościa. Podane pola "
+                "zastępują dotychczasowe. Listy gości, kodów i wysyłki zaproszeń narzędzia nie mają."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "object_id": {"type": "string"},
+                    "email_field": {"type": "string"},
+                    "name_field": {"type": "string"},
+                    "language_field": {"type": "string"},
+                    "filters": {"type": "object"},
+                    "prefill": {"type": "object"},
+                },
+                "required": ["id"],
+            },
+            handler=set_guest_source,
+        ),
         "builder_list_trigger_events": mcp_gateway.BuiltinTool(
             name="builder_list_trigger_events",
             description=(

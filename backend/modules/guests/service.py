@@ -84,7 +84,8 @@ class Guests:
 
     def request_code(self, kind: str, subject_id: str, email: str, ip: str) -> None:
         """„Wyślij mi kod”. Wszystko dzieje się po odpowiedzi, więc jest ona taka sama dla każdego adresu."""
-        if not self._request_limit.allow(ip):
+        # limit na adres i element: za mostem goście mogą mieć jeden adres, a jeden element nie blokuje innych
+        if not self._request_limit.allow(f"{subject_id}:{ip}"):
             raise DomainError("guests.rate_limited", TOO_MANY, status_code=429)
         if len(self._tasks) < MAX_PENDING:
             self._spawn(self._request(kind, subject_id, email.strip().lower()[:254]))
@@ -167,7 +168,7 @@ class Guests:
         """Wymienia kod na sesję: ``(token, gość)``. Kod działa raz i od razu powstaje następny. Robi ``commit``.
 
         Każda odmowa wygląda tak samo: zły adres, zły albo zużyty kod, blokada i wyłączony gość."""
-        if not self._login_limit.allow(ip):
+        if not self._login_limit.allow(f"{subject_id}:{ip}"):
             raise DomainError("guests.rate_limited", TOO_MANY, status_code=429)
         bad = DomainError("guests.bad_login", BAD_LOGIN, status_code=401)
         guest = await self._find(s, kind, subject_id, email.strip().lower()[:254])

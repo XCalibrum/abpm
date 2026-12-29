@@ -1,5 +1,9 @@
 # CHANGELOG A52 guests
 
+## 0.5.0 (2026-12-29)
+- `set_source`: źródło gości z obiektu ustawiane narzędziem agenta, bez zmiany pozostałych ustawień i bez danych gości.
+- Limit prób logowania liczony osobno dla każdej usługi i adresu IP.
+
 ## 0.4.0 (2026-12-29)
 - Goście usługi „Strona”.
 

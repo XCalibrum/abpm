@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from modules import builder, identity
 from modules.guests.tests.test_guests import FakeMailer
 from modules.triggers.tests.test_form_trigger import _form, _token
 from modules.triggers.tests.test_triggers import INPUTS, _setup
@@ -173,3 +174,25 @@ async def test_source_rules(client, patients, service):
     leak = await _settings(client, service["id"], _source(patients, prefill={"osoba": "pesel"}))
     assert leak.status_code == 422
     assert (await _settings(client, service["id"], _source(patients))).status_code == 200
+
+
+async def test_builder_source_keeps_other_settings_and_returns_no_guests(
+    client, container, patients, service
+):
+    body = {"code_hours": 48}
+    assert (await _settings(client, service["id"], body)).status_code == 200
+    me = (await client.get("/api/me")).json()
+    async with container.db.sessionmaker() as s:
+        actor = await identity.principal_for(s, await s.get(identity.User, me["id"]))
+        changes = {"object_id": patients, "email_field": "poczta", "code_hours": 1}
+        saved = await builder.GUEST_SOURCE[0](s, actor, service["id"], changes)
+        await s.commit()
+    assert saved["object_id"] == patients and set(saved) == {
+        "object_id",
+        "email_field",
+        "name_field",
+        "language_field",
+        "filters",
+        "prefill",
+    }
+    assert (await _list(client, service["id"]))["config"]["code_hours"] == 48

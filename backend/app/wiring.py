@@ -16,7 +16,13 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
 from app.guest_ports import TRIGGER as GUEST_TRIGGER
-from app.guest_ports import GuestMail, GuestRecords, PageGuestsPort, TriggerSubjects
+from app.guest_ports import (
+    GuestMail,
+    GuestRecords,
+    GuestSourcePort,
+    PageGuestsPort,
+    TriggerSubjects,
+)
 from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
@@ -234,6 +240,7 @@ def build_container(settings: Settings) -> Container:
         GuestMail(http, mail_auth, mail_content),
         GuestRecords(),
     )
+    builder.GUEST_SOURCE[:] = [GuestSourcePort(guests)]
     triggers_module.DELETE_HOOKS[:] = [
         lambda s, service_id: guests_module.forget(s, GUEST_TRIGGER, service_id)
     ]

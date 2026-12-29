@@ -82,9 +82,18 @@ export function GuestSource({ serviceId, value, onChange }: { serviceId: string;
       {object && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <ChoiceField modal label={t("trigger.guests.email_field")} choices={choices} value={value.email_field || null} onChange={(email_field) => onChange({ ...value, email_field })} />
-            <ChoiceField modal label={t("trigger.guests.name_field")} choices={optional} value={value.name_field} onChange={(name_field) => onChange({ ...value, name_field })} />
-            <ChoiceField modal label={t("trigger.guests.language_field")} choices={optional} value={value.language_field} onChange={(language_field) => onChange({ ...value, language_field })} />
+            <div>
+              <p className="pb-1 text-xs text-muted" aria-hidden>{t("trigger.guests.email_field")}</p>
+              <ChoiceField modal label={t("trigger.guests.email_field")} choices={choices} value={value.email_field || null} onChange={(email_field) => onChange({ ...value, email_field })} />
+            </div>
+            <div>
+              <p className="pb-1 text-xs text-muted" aria-hidden>{t("trigger.guests.name_field")}</p>
+              <ChoiceField modal label={t("trigger.guests.name_field")} choices={optional} value={value.name_field} onChange={(name_field) => onChange({ ...value, name_field })} />
+            </div>
+            <div>
+              <p className="pb-1 text-xs text-muted" aria-hidden>{t("trigger.guests.language_field")}</p>
+              <ChoiceField modal label={t("trigger.guests.language_field")} choices={optional} value={value.language_field} onChange={(language_field) => onChange({ ...value, language_field })} />
+            </div>
           </div>
           <FilterBuilder label={t("trigger.guests.filter")} fields={fields} value={value.filters} onChange={(filters) => onChange({ ...value, filters })} renderValue={renderValue} recentKey={value.object_id} />
           {formFields.length > 0 && (

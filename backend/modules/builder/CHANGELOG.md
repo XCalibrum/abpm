@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.83.0 (2026-12-29)
+- `builder_set_guest_source`: goście usługi z rekordów obiektu. Agent nie widzi gości ani kodów i nie wysyła zaproszeń.
+
 ## 0.82.0 (2026-12-29)
 - Skill z grupą `view` („Obsługa ekranu”, czat na ekranie): opis narzędzi skilla ją wymienia, `builder_create_skill` i `builder_update_skill` ją przyjmują.
 

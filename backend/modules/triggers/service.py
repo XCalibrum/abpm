@@ -1438,13 +1438,13 @@ class Triggers:
             source: dict[str, Any]
             if form_cfg is not None:
                 text = f"Formularz „{svc_name}”:\n{forms.summarize(Form.model_validate(form_cfg['form']), payload)}"
-                if form_cfg.get("login_required") is not True:
-                    text = f"{conversation.UNTRUSTED}\n\n{text}"
                 guest = payload.get(formtrigger.GUEST_KEY)
                 if isinstance(guest, dict):
-                    # kto pisze, wiemy z kodu, ale treści nadal nie ufamy (ostrzeżenie wyżej zostaje)
+                    # kto pisze, wiemy z kodu, ale nazwa bywa z pola rekordu: stoi pod ostrzeżeniem, jak dane
                     who = " ".join(filter(None, [guest.get("name"), f"<{guest.get('email')}>"]))
-                    text = f"Gość zalogowany kodem: {who}\n\n{text}"
+                    text = f"Gość zalogowany kodem (dane): {who}\n\n{text}"
+                if form_cfg.get("login_required") is not True:
+                    text = f"{conversation.UNTRUSTED}\n\n{text}"
                 chat = conversation.transcript(conversation.history_of(payload))
                 if chat:
                     text = f"{chat}\n\nNowe pytanie. {text}"

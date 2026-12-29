@@ -80,16 +80,27 @@ export function PublicFormPage() {
   // to samo wysłanie ponowione (np. po błędzie sieci) nie uruchomi procesu drugi raz
   const submission = useRef(newId());
 
+  // koniec sesji gościa: na wspólnym komputerze następna osoba nie może zobaczyć pól ani rozmowy poprzedniej
+  const forget = useCallback(() => {
+    submission.current = newId();
+    setValues({});
+    setTurns([]);
+    setErrors({});
+    setMessage(null);
+    setDone(false);
+  }, []);
+
   const fetchForm = useCallback(() => {
     api<PublicForm>(`/public-forms/${token}?lang=${encodeURIComponent(locale)}`, { headers: guestHeaders(token) }).then(
       (def) => {
+        if (def.needs_guest) forget();
         setLoad({ state: "ready", def });
         // gość z rekordu dostaje wskazane pola już wypełnione
         if (def.form) setValues((v) => (Object.keys(v).length ? v : { ...initialValues(formOf(def.form as Form)), ...def.values }));
       },
       () => setLoad({ state: "missing" }),
     );
-  }, [token, locale]);
+  }, [token, locale, forget]);
   // po zalogowaniu definicja jest pobierana jeszcze raz
   useEffect(fetchForm, [fetchForm, user?.id]);
 
@@ -108,7 +119,11 @@ export function PublicFormPage() {
           setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer } : x)));
           if (answer.status === "working") timer = setTimeout(tick, POLL_MS);
         },
-        () => live && setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer: { status: "failed", answer: "", files: [], turns_left: null } } : x))),
+        (e: unknown) => {
+          if (!live) return;
+          if (e instanceof ApiError && e.code === "guests.required") fetchForm();
+          else setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer: { status: "failed", answer: "", files: [], turns_left: null } } : x)));
+        },
       );
     };
     timer = setTimeout(tick, POLL_MS / 3);
@@ -116,7 +131,7 @@ export function PublicFormPage() {
       live = false;
       clearTimeout(timer);
     };
-  }, [waitingFor, token]);
+  }, [waitingFor, token, fetchForm]);
 
   if (load.state === "loading") return null;
   if (load.state === "missing") {
@@ -185,7 +200,7 @@ export function PublicFormPage() {
   const logout = async () => {
     await api(`/public-forms/${token}/guest/logout`, { method: "POST", headers: guestHeaders(token) }).catch(() => undefined);
     forgetGuest(token);
-    again();
+    forget();
     fetchForm();
   };
 

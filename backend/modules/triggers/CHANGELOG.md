@@ -1,5 +1,9 @@
 # CHANGELOG — A19 triggers
 
+## 0.37.0 (2026-12-29)
+- Dane zalogowanego gościa w wiadomości dla agenta stoją pod ostrzeżeniem o treści niezaufanej.
+- Formularz po wylogowaniu i po wygaśnięciu sesji gościa czyści wpisane wartości i rozmowę (wspólny komputer).
+
 ## 0.36.0 (2026-12-29)
 - Formularz gościa z rekordu: pola wskazane przez właściciela są wypełnione, proces dostaje `_guest.record_id`.
 

@@ -300,6 +300,31 @@ async def set_config(
     return body.model_dump()
 
 
+#: ustawienia mówiące, skąd są goście (resztę, np. ważność kodu, zmienia tylko człowiek na ekranie)
+SOURCE_KEYS = ("object_id", "email_field", "name_field", "language_field", "filters", "prefill")
+
+
+async def set_source(
+    s: AsyncSession,
+    actor: Principal,
+    subject: Subject,
+    records: Records,
+    changes: dict[str, Any],
+) -> dict[str, Any]:
+    """Zmienia samo źródło gości z rekordów, reszta ustawień zostaje. Zwraca źródło, bez listy gości i kodów."""
+    now = (await store.access_of(s, subject.kind, subject.id)).model_dump()
+    wanted = {k: v for k, v in changes.items() if k in SOURCE_KEYS}
+    try:
+        body = store.AccessConfig.model_validate({**now, **wanted})
+    except ValueError:
+        raise ValidationFailed(
+            "Popraw źródło gości.",
+            [Issue("guests.source", "Niepoprawne pole, filtr albo mapowanie.", "config")],
+        ) from None
+    saved = await set_config(s, actor, subject, records, body)
+    return {k: saved[k] for k in SOURCE_KEYS}
+
+
 async def _exists(s: AsyncSession, subject: Subject, emails: Sequence[str]) -> set[str]:
     rows = await s.scalars(
         select(Guest.email).where(

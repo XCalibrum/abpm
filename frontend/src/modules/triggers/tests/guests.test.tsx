@@ -104,3 +104,31 @@ describe("Goście z rekordów", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/guests/trigger/s1/invite")).toBe(true));
   });
 });
+
+describe("Wspólny komputer", () => {
+  it("po wylogowaniu następny gość widzi tylko swoje pola", async () => {
+    const user = userEvent.setup();
+    const views: Record<string, object> = { a: { ...FORM, values: { opis: "dane Anny" } }, b: { ...FORM, values: { opis: "dane Ewy" }, guest: { email: "ewa@firma.test", name: "Ewa" } } };
+    let next = "a";
+    mockApi({
+      "GET /me": NOBODY,
+      "GET /public-forms/tok": () => ({ json: views[sessionStorage.getItem("xbpm.guest.tok") ?? ""] ?? GATE }),
+      "POST /public-forms/tok/guest/login": () => ({ json: { token: next } }),
+      "POST /public-forms/tok/guest/logout": () => ({ status: 204, json: null }),
+    });
+    renderApp(<App />, { route: "/public/form/tok" });
+    const enter = async (email: string) => {
+      await user.clear(await screen.findByLabelText(/Adres e-mail/));
+      await user.type(screen.getByLabelText(/Adres e-mail/), email);
+      await user.type(screen.getByLabelText(/Kod dostępu/), "ABCD-EFGH");
+      await user.click(screen.getByRole("button", { name: "Wejdź" }));
+    };
+    await enter("anna@firma.test");
+    expect(await screen.findByDisplayValue("dane Anny")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyloguj" }));
+    next = "b";
+    await enter("ewa@firma.test");
+    expect(await screen.findByDisplayValue("dane Ewy")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("dane Anny")).not.toBeInTheDocument();
+  });
+});

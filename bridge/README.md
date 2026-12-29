@@ -54,5 +54,8 @@ mostu, a przy usługach nie ma opcji „Dostępna z zewnątrz”. Przed mostem p
 | `ABPM_BRIDGE_RATE_LIMIT` | `600` | żądania na minutę z jednego adresu IP |
 | `ABPM_BRIDGE_FORWARDED_ALLOW_IPS` | `127.0.0.1` | serwer przed mostem, którego `X-Forwarded-For` jest wiarygodny |
 
+Po stronie XBPM ustaw `FORWARDED_ALLOW_IPS` na adres mostu (gdy stoi na innej maszynie). Bez tego XBPM widzi
+wszystkich z internetu pod jednym adresem i limity logowania gości są dla nich wspólne.
+
 Gdy XBPM nie odpowiada, most zwraca 502 albo 504 i niczego nie kolejkuje: ponowienie należy do nadawcy. Powtórzone
 dostawy XBPM rozpoznaje po `Idempotency-Key`, `X-Event-Id` albo polu wskazanym w usłudze.

@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.74.0 (2026-12-29)
+- Schemat i opisy stron: galeria (`gallery`), kalendarz (`calendar`), kanban (`kanban`), przekazywanie wartości do formularza (`prefill`). Obiekty: `date_format` pól daty i rezerwacje bez nakładania (`booking`).
+
 ## 0.73.0 (2026-12-29)
 - Schemat i opisy stron: przycisk, `open_page_id`, podstrony (`parent_id`, `in_menu`). Usuwanie strony i procesu sprawdza, czy strony z nich korzystają.
 

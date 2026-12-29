@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +18,7 @@ from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.pages import actions, data, page_chat, portable, record_form, service
+from modules.pages import actions, apps, data, page_chat, portable, record_form, service
 from modules.pages.models import Page
 from modules.pages.spec import PageSpec
 
@@ -175,6 +176,7 @@ async def component_data(
     draft: bool = False,
     window_from: str = "",
     window_to: str = "",
+    column: str | None = Query(default=None, max_length=80),
     me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
@@ -189,6 +191,7 @@ async def component_data(
         _params(params),
         max(0, offset),
         (_moment(window_from, "window_from"), _moment(window_to, "window_to")),
+        column,
     )
 
 
@@ -433,6 +436,64 @@ async def form_update(
     )
     await s.commit()
     return out
+
+
+# ---------------------------------------------------------------- kanban i galeria
+
+
+class MoveIn(BaseModel):
+    to: str = Field(min_length=1, max_length=80)
+
+
+@router.put("/{page_id}/components/{component_id}/cards/{record_id}")
+async def card_move(
+    page_id: str,
+    component_id: str,
+    record_id: str,
+    body: MoveIn,
+    params: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Przeniesienie karty kanbana: zapis statusu rekordu z walidacją i audytem jak w module obiektów."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    out = await apps.move(
+        s, spec, component_id, _params(params), record_id[:36], body.to, actor_id=me.user_id
+    )
+    await s.commit()
+    return out
+
+
+@router.get("/{page_id}/components/{component_id}/media/{record_id}")
+async def card_media(
+    page_id: str,
+    component_id: str,
+    record_id: str,
+    request: Request,
+    params: str = "",
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    """Zdjęcie albo film kafelka galerii. Dostęp daje strona: rekord musi spełniać filtr komponentu, a plik być
+    w polu wskazanym w komponencie. Obsługuje zakresy (przewijanie filmu)."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    file, content = await apps.media(s, spec, component_id, _params(params), record_id[:36])
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'",
+        "Cache-Control": "private, max-age=3600",
+        "Accept-Ranges": "bytes",
+    }
+    part = apps.byte_range(request.headers.get("range", ""), len(content))
+    if part is None:
+        return Response(content, media_type=file.content_type, headers=headers)
+    start, end = part
+    headers["Content-Range"] = f"bytes {start}-{end}/{len(content)}"
+    return Response(
+        content[start : end + 1], status_code=206, media_type=file.content_type, headers=headers
+    )
 
 
 # ---------------------------------------------------------------- przycisk „Uruchom proces”

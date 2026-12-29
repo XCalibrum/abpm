@@ -43,6 +43,8 @@ export interface ObjectField {
   key: string;
   label: string;
   type: ObjectFieldType;
+  /** pole daty: sama data (domyślnie), data z godziną albo godzina */
+  date_format?: "date" | "datetime" | "time";
   required: boolean;
   unique: boolean;
   filterable: boolean;

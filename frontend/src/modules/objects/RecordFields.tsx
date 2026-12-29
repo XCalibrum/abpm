@@ -17,6 +17,7 @@ export function formFor(fields: ObjectField[], refOptions: Record<string, Object
       required: f.required,
       help: (f as { help?: string }).help ?? "",
       options: f.type === "reference" ? (refOptions[f.key] ?? []) : f.options,
+      ...(f.date_format ? { date_format: f.date_format } : {}),
       source: "manual",
       step: "",
       part: "summary",

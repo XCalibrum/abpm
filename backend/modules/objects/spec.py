@@ -52,6 +52,8 @@ class ObjectField(_Strict):
     section: str = Field(default="", max_length=80)
     #: pole usunięte z definicji: ukryte, a dane w rekordach zostają (ADR-002 pkt 7)
     hidden: bool = False
+    #: pole daty: sama data, data z godziną (rezerwacje, terminy) albo sama godzina. Domyślnego nie zapisujemy
+    date_format: forms.DateFormat = Field(default="date", exclude_if=lambda v: v == "date")
     #: wartość szyfrowana w bazie (klucz jak dla poświadczeń), poza indeksem i wektorami, agent widzi maskę
     confidential: bool = Field(
         default=False,
@@ -72,6 +74,8 @@ class ObjectField(_Strict):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        if self.type != "date":
+            self.date_format = "date"
         if self.type in forms.OPTION_TYPES:
             self._normalize_options()
         elif self.options:
@@ -175,6 +179,46 @@ class RecordLayout(_Strict):
     when: FilterGroup = Field(default_factory=FilterGroup)
 
 
+MAX_FREE_VALUES = 20
+
+
+class Booking(_Strict):
+    """Rezerwacje: dwa rekordy tego samego zasobu nie mogą zajmować tego samego czasu. Pilnuje tego serwer przy
+    każdym zapisie (formularz, strona, proces, agent, API). Pusty ``start_field`` = wyłączone."""
+
+    start_field: str = Field(default="", max_length=40)
+    #: pusty = liczy się sam początek (ten sam termin to konflikt)
+    end_field: str = Field(default="", max_length=40)
+    #: czego dotyczy rezerwacja (lekarz, salka). Pusty = jeden zasób na cały obiekt
+    resource_field: str = Field(default="", max_length=40)
+    #: rekordy z takimi wartościami tego pola nie zajmują terminu (np. status „odwołana”)
+    free_field: str = Field(default="", max_length=40)
+    free_values: list[str] = Field(default_factory=list, max_length=MAX_FREE_VALUES)
+
+
+def booking_problem(rule: Booking, fields: list[dict[str, Any]]) -> str | None:
+    """Dlaczego reguła nie pasuje do pól (``None`` = pasuje)."""
+    by_key = {f["key"]: f for f in fields if not f.get("hidden")}
+    used = [rule.start_field, rule.end_field, rule.resource_field, rule.free_field]
+    for key in filter(None, used):
+        field = by_key.get(key)
+        if field is None:
+            return f"Rezerwacje: nie ma pola „{key}”."
+        if field.get("confidential") or field.get("type") in ("file", "multi", "textarea"):
+            return f"Rezerwacje: pole „{field['label']}” nie może być użyte."
+    start = by_key[rule.start_field]
+    end = by_key.get(rule.end_field)
+    if start["type"] != "date" or start.get("date_format", "date") == "time":
+        return "Rezerwacje: początek musi być polem daty albo daty z godziną."
+    if end is not None and (
+        end["type"] != "date" or end.get("date_format", "date") != start.get("date_format", "date")
+    ):
+        return "Rezerwacje: koniec musi być polem tego samego rodzaju co początek."
+    if end is not None and rule.end_field == rule.start_field:
+        return "Rezerwacje: koniec musi być innym polem niż początek."
+    return None
+
+
 class ObjectSpec(_Strict):
     #: ApiName obiektu: puste = z nazwy (przy tworzeniu) albo bez zmiany (przy zapisie); dawny klucz trafia do historii
     key: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
@@ -205,6 +249,23 @@ class ObjectSpec(_Strict):
             "(record, form, timeline) mogą wskazać układ kluczem w polu layout. Pominięte = bez zmiany, [] = bez układów."
         ),
     )
+
+    booking: Booking | None = Field(
+        default=None,
+        description=(
+            "Rezerwacje bez nakładania: {start_field (pole daty albo daty z godziną), end_field, resource_field (np. "
+            "lekarz, salka), free_field i free_values (np. status odwołana)}. Serwer odrzuca zapis na zajęty termin, "
+            "także przy równoczesnych zapisach. Pominięte = bez zmiany, {start_field: ''} = wyłączone."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _booking(self) -> Self:
+        if self.booking and self.booking.start_field and all(f.key for f in self.fields):
+            problem = booking_problem(self.booking, [f.model_dump() for f in self.fields])
+            if problem:
+                raise ValueError(problem)
+        return self
 
     @model_validator(mode="after")
     def _layouts(self) -> Self:

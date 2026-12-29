@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -12,6 +12,7 @@ import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, pl
 import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, RECORD_PARAM, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ButtonSettings, PageField } from "./NavSettings";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
+import { CalendarSettings, GallerySettings, KanbanSettings, PrefillSettings } from "./AppSettings";
 import { FieldsField } from "./FieldsField";
 import { FormDesigner } from "./FormDesigner";
 import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
@@ -22,6 +23,7 @@ interface ObjField {
   key: string;
   label: string;
   type: string;
+  date_format?: string;
 }
 interface ObjItem {
   id: string;
@@ -81,7 +83,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", sections: [], param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", prefill: [], title_field: "", media_field: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", sections: [], param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}
@@ -97,6 +99,10 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
           {c.type === "chart" && <ChartSettings c={c} fields={fields} onChange={onChange} />}
           {c.type === "timeline" && <TimelineSettings c={c} fields={fields} onChange={onChange} />}
           {c.type === "form" && <FormSettings pageId={pageId} c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type === "form" && (c.form_mode ?? "create") === "create" && <PrefillSettings c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type === "gallery" && <GallerySettings c={c} fields={fields} onChange={onChange} />}
+          {c.type === "calendar" && <CalendarSettings c={c} fields={fields} onChange={onChange} />}
+          {c.type === "kanban" && <KanbanSettings c={c} fields={fields} onChange={onChange} />}
           {c.type === "record" && <LayoutField objectId={c.object_id} value={c.layout ?? ""} onChange={(layout) => onChange({ layout })} />}
           {(c.type === "table" || (c.type === "record" && !c.layout)) && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
           {c.type === "table" && (
@@ -125,7 +131,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             </>
           )}
           {c.type !== "filter" && c.type !== "record" && !(c.type === "form" && (c.form_mode ?? "create") === "create") && <Filters c={c} fields={fields} params={params} onChange={onChange} />}
-          {c.type !== "button" && LINKING.includes(c.type) && <PageField label={t(c.type === "table" ? "pages.c.open_row" : c.type === "timeline" ? "pages.c.open_box" : "pages.c.open_card")} value={c.open_page_id ?? ""} onChange={(open_page_id) => onChange({ open_page_id })} />}
+          {c.type !== "button" && LINKING.includes(c.type) && <PageField label={t(c.type === "table" ? "pages.c.open_row" : c.type === "timeline" ? "pages.c.open_box" : c.type === "calendar" ? "pages.c.open_slot" : "pages.c.open_card")} value={c.open_page_id ?? ""} onChange={(open_page_id) => onChange({ open_page_id })} />}
         </>
       )}
     </div>
@@ -176,6 +182,9 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   chat: MessagesSquare,
   form: ClipboardPen,
   button: MousePointerClick,
+  gallery: GalleryHorizontal,
+  calendar: CalendarDays,
+  kanban: SquareKanban,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -192,6 +201,12 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return `${c.param} · ${c.field || "?"} · ${obj}`;
     case "record":
       return c.param === RECORD_PARAM ? `${t("pages.c.record_link")} · ${obj}` : `${c.key_field || "?"} = ${c.param} · ${obj}`;
+    case "gallery":
+      return `${t(`pages.gallery.view.${c.gallery_view ?? "grid"}`)} · ${obj}`;
+    case "calendar":
+      return `${t(`pages.calendar.${c.calendar_view ?? "week"}`)} · ${c.day_from ?? 8}:00 – ${c.day_to ?? 18}:00 · ${obj}`;
+    case "kanban":
+      return `${c.group_by || "?"} · ${obj}`;
     case "button":
       return `${t(`pages.action.${c.action ?? "page"}`)}${c.action === "url" && c.url ? `: ${c.url}` : ""}`;
     case "section":
@@ -341,6 +356,16 @@ function Sketch({ c }: { c: Component }) {
         <span className="absolute inset-y-0 left-[62%] border-l-2 border-danger/60" />
       </div>
     );
+  if (c.type === "gallery" || c.type === "calendar" || c.type === "kanban") {
+    const [cols, cells, look] = c.type === "gallery" ? ["grid-cols-4", 4, "aspect-video"] : c.type === "calendar" ? ["grid-cols-5", 15, "h-2.5"] : ["grid-cols-3", 6, "h-6"];
+    return (
+      <div aria-hidden className={cn("grid gap-1.5", cols)}>
+        {Array.from({ length: cells }, (_, i) => (
+          <span key={i} className={cn(bar, look)} />
+        ))}
+      </div>
+    );
+  }
   if (c.type === "table")
     return (
       <div aria-hidden className="space-y-1.5">

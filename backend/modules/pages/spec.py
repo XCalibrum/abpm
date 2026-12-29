@@ -30,6 +30,9 @@ ComponentType = Literal[
     "chat",
     "form",
     "button",
+    "gallery",
+    "calendar",
+    "kanban",
 ]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
@@ -46,6 +49,11 @@ ClockStyle = Literal["digital", "analog", "text"]
 #: oś czasu: zakres widoku (``auto`` = dopasowany do rekordów) i kierunek osi
 TimelineScale = Literal["auto", "day", "week", "month", "quarter", "year"]
 Orientation = Literal["horizontal", "vertical"]
+#: galeria: kafelki w siatce, rzędy według kategorii (jak w serwisie z filmami) albo pokaz slajdów
+GalleryView = Literal["grid", "rows", "slides"]
+CalendarView = Literal["week", "day"]
+Weekdays = Literal["workdays", "all"]
+SlotMinutes = Literal[15, 30, 45, 60, 90, 120]
 MAX_BOX_FIELDS = 12
 MAX_DETAIL_FIELDS = 100
 #: strefa czasowa IANA (np. ``Europe/Warsaw``), pusta = strefa przeglądarki oglądającego
@@ -61,8 +69,14 @@ FormMode = Literal["create", "edit"]
 #: parametr strony z identyfikatorem rekordu, z którym ją otwarto (wiersz tabeli, box osi czasu, przycisk).
 #: Nazwa z podkreśleniem nie może się zderzyć z parametrem filtra strony
 RECORD_PARAM = "_record"
+#: termin wybrany w kalendarzu (początek i koniec), przekazywany formularzowi
+START_PARAM = "_start"
+END_PARAM = "_end"
+SLOT_PARAMS = (START_PARAM, END_PARAM)
 #: komponenty, które mogą otwierać inną stronę (``open_page_id``)
-LINKING = frozenset({"button", "table", "timeline", "record", "kpi"})
+LINKING = frozenset(
+    {"button", "table", "timeline", "record", "kpi", "gallery", "calendar", "kanban"}
+)
 ButtonAction = Literal["page", "url", "process"]
 MAX_URL = 2000
 
@@ -146,6 +160,14 @@ class SectionImage(_Strict):
     crop: ImageCrop | None = None
     width: int = Field(default=0, ge=0, le=4000)
     alt: str = Field(default="", max_length=160)
+
+
+class Prefill(_Strict):
+    """Pole formularza wypełniane z parametru strony (np. lekarz z linku, termin z kalendarza). Oglądający widzi
+    wartość, ale jej nie zmienia."""
+
+    field: str = Field(min_length=1, max_length=40)
+    param: str = Field(pattern=r"^([a-z][a-z0-9_]{0,39}|_record|_start|_end)$")
 
 
 class FormItem(_Strict):
@@ -270,6 +292,24 @@ class Component(_Strict):
     #: przycisk „uruchom proces”: proces i parametry wypełniane z parametrów strony (pozostałe wpisuje oglądający)
     process_id: str = Field(default="", max_length=36)
     process_inputs: list[ProcessInput] = Field(default_factory=list, max_length=100)
+    #: formularz: pola o wartościach przekazanych ze strony (tylko nowy rekord)
+    prefill: list[Prefill] = Field(default_factory=list, max_length=20)
+    #: galeria i kanban: pole tytułu kafelka (puste = nazwa rekordu), pozostałe pola kafelka z ``columns``
+    title_field: str = Field(default="", max_length=40)
+    #: galeria: pole „Plik” ze zdjęciem albo filmem, układ i automatyczna zmiana slajdów co tyle sekund
+    media_field: str = Field(default="", max_length=40)
+    gallery_view: GalleryView = "grid"
+    autoplay: int = Field(default=0, ge=0, le=60)
+    #: kalendarz: tydzień albo dzień, godziny pracy, długość terminu, dni tygodnia i czy można wybierać terminy.
+    #: Początek i koniec rekordu w ``start_field`` i ``end_field``, pola pokazywane na zajętym terminie w ``box``
+    calendar_view: CalendarView = "week"
+    day_from: int = Field(default=8, ge=0, le=23)
+    day_to: int = Field(default=18, ge=1, le=24)
+    slot_minutes: SlotMinutes = 30
+    weekdays: Weekdays = "workdays"
+    bookable: bool = True
+    #: kanban: kolumny z pola wyboru ``group_by``, czy karty można przenosić (zapis rekordu)
+    movable: bool = True
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -284,6 +324,19 @@ class Component(_Strict):
             raise ValueError("Filtr strony potrzebuje nazwy parametru i pola.")
         if t == "record" and self.param != RECORD_PARAM and not (self.param and self.key_field):
             raise ValueError("Rekord potrzebuje parametru strony i pola klucza.")
+        if t == "kanban" and not self.group_by:
+            raise ValueError("Wybierz pole statusu dla kolumn.")
+        if t == "calendar":
+            if not self.start_field:
+                raise ValueError("Wybierz pole z datą początku.")
+            if self.end_field and self.end_field == self.start_field:
+                raise ValueError("Pole końca musi być inne niż pole początku.")
+            if self.day_to <= self.day_from:
+                raise ValueError("Godzina końca dnia musi być późniejsza niż początku.")
+        if t != "form" or self.form_mode != "create":
+            self.prefill = []
+        if len({p.field for p in self.prefill}) != len(self.prefill):
+            raise ValueError("Pole jest wypełniane dwa razy.")
         if self.param == RECORD_PARAM:
             if t not in ("record", "form"):
                 raise ValueError("Ten komponent nie może brać rekordu z linku.")

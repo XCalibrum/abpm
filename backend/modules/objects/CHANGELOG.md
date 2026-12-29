@@ -1,5 +1,9 @@
 # Changelog: objects (A22)
 
+## 0.29.0 (2026-12-29)
+- Pole daty: `date_format` (data, data z godziną, godzina).
+- Rezerwacje bez nakładania (`booking`, `PUT /api/objects/{id}/booking`): sprawdzane przy każdym zapisie, także równoczesnym (migracja 0133).
+
 ## 0.28.0 — 2026-12-28
 - Pole `api_enabled` obiektu i `PUT /api/objects/{id}/api` (`set_api`, migracja 0126). `GET /api/objects?api=true&ids=`. `query_records(updated_after=)`, `audit_read(via='api')`.
 

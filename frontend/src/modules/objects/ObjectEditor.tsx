@@ -3,7 +3,7 @@ import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, Download, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon } from "@/modules/design_system";
+import { Button, Card, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -13,6 +13,7 @@ import { ObjectApiCard } from "./ObjectApiCard";
 import { QuickActionsCard } from "./QuickActionsCard";
 import { RecordTriggersCard } from "./RecordTriggersCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
+import { BookingRule } from "./BookingRule";
 import { fromForm, toForm } from "./builder";
 import type { ObjectSection } from "./layout";
 import { RecordLayoutsCard } from "./RecordLayoutsCard";
@@ -73,6 +74,9 @@ function FieldSettings({ field, onChange }: { field: FormField; onChange: (patch
         <ApiName value={field.saved ? field.key : (field.api_key ?? slugify(field.label, "pole"))} locked={!!field.saved} onChange={(api_key) => onChange({ api_key })} />
       </AdvancedOnly>
       <Segmented<ObjectFieldType> label={t("obj.field_type")} value={type} onChange={setType} options={FIELD_TYPES.map((v) => ({ value: v, label: t(`obj.type.${v}`) }))} />
+      {type === "date" && (
+        <Segmented<"date" | "datetime" | "time"> label={t("form.date.format")} value={field.date_format ?? "date"} onChange={(date_format) => onChange({ date_format })} options={(["date", "datetime", "time"] as const).map((v) => ({ value: v, label: t(`form.date.format.${v}`) }))} />
+      )}
       {type === "reference" && (
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm text-muted">{t("obj.field.ref_object")}</legend>
@@ -241,6 +245,11 @@ export function ObjectFormPage() {
                 record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
+              {editing && audit?.published_version != null && (
+                <Card title={t("obj.booking")} info={t("obj.booking.info")} collapseKey="object.booking">
+                  <BookingRule key={audit.published_version} objectId={objectId} />
+                </Card>
+              )}
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && <RecordTriggersCard objectId={objectId} />}

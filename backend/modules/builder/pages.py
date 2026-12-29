@@ -137,7 +137,7 @@ def page_tools(
                 name="builder_create_page",
                 description=(
                     "Tworzy stronę jako SZKIC z pełnej definicji (nazwa, komponenty: table, kpi, chart, record, filter, "
-                    "markdown, image, clock, timeline, chat, form, button). Przycisk (button) otwiera stronę, adres http(s) albo "
+                    "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban). Przycisk (button) otwiera stronę, adres http(s) albo "
                     "uruchamia proces, tabela, oś czasu, karta rekordu i wartości mogą otwierać podstronę (open_page_id), "
                     "a parent_id robi z niej podstronę. Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
                 ),

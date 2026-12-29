@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Button, ChoiceList, PickerDialog, type PickerSource } from "@/modules/design_system";
+import { Alert, Button, ChoiceList, PickerDialog, ProgressIndicator, type PickerSource } from "@/modules/design_system";
 import type { CustomInput, Values } from "@/modules/forms";
 import type { ObjectSection } from "@/modules/objects/layout";
 import { RecordFields } from "@/modules/objects/RecordFields";
@@ -23,6 +23,9 @@ interface FormView {
   record_id?: string | null;
   title?: string;
   values?: Values;
+  /** pola przekazane ze strony: pokazane, nie do zmiany */
+  fixed?: { key: string; label: string; value: string }[];
+  need?: "slot";
 }
 interface PickItem {
   id: string;
@@ -42,7 +45,7 @@ const query = (params: Record<string, string>, extra: Record<string, string> = {
  * Komponent „Formularz”: nowy rekord albo zmiana rekordu obiektu (wybranego w oknie z szukaniem albo wskazanego filtrem
  * strony). Pola, sekcje i opcje odwołań przychodzą z API strony, więc działa bez dostępu do obiektu.
  */
-export function PageForm({ pageId, c, params, label }: { pageId: string; c: Component; params: Record<string, string>; label: string }) {
+export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string; c: Component; params: Record<string, string>; label: string; onSaved?: () => void }) {
   const t = useT();
   const cfg = { ...EMBED_DEFAULTS, ...c };
   const base = `/pages/${pageId}/components/${c.id}/form`;
@@ -55,6 +58,11 @@ export function PageForm({ pageId, c, params, label }: { pageId: string; c: Comp
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  /** zapisana rezerwacja: potwierdzenie zostaje, choć formularz czeka już na następny termin */
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (params._start) setDone(false);
+  }, [params._start]);
 
   const load = useCallback(
     async (id: string) => {
@@ -111,20 +119,35 @@ export function PageForm({ pageId, c, params, label }: { pageId: string; c: Comp
       if (view.mode === "create") {
         await api(`${base}${q}`, { method: "POST", body: { data } });
         setValues({});
+        setDone(true);
       } else if (target) {
         await api(`${base}/${target}${q}`, { method: "PUT", body: { data } });
       }
       setSaved(true);
+      onSaved?.();
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues : [];
       setErrors(Object.fromEntries(issues.map((i) => [(i.path ?? "").replace(/^data\./, ""), i.message])));
-      setError(humanMessage(e));
+      // uwaga do pola, którego nie ma w formularzu (np. zajęty termin z kalendarza), trafia do komunikatu
+      const hidden = issues.filter((i) => !view.fields?.some((f) => `data.${f.key}` === i.path)).map((i) => i.message);
+      setError(hidden.length ? hidden.join(" ") : humanMessage(e));
     } finally {
       setBusy(false);
     }
   };
 
-  if (!view) return error ? <Alert>{error}</Alert> : <p className="text-sm text-muted">{t("pages.loading")}</p>;
+  if (!view) return error ? <Alert>{error}</Alert> : <ProgressIndicator active step={t("pages.loading")} />;
+  if (view.need === "slot")
+    return (
+      <div className="space-y-2">
+        {done && (
+          <p role="status" className="text-sm text-success">
+            {texts.success || cfg.success_text || t("pages.form.booked")}
+          </p>
+        )}
+        <p className="text-sm text-muted">{t("pages.form.need_slot")}</p>
+      </div>
+    );
   if (view.empty) return <p className="text-sm text-muted">{t(view.missing ? "pages.record_missing" : "pages.record_pick")}</p>;
   const editing = view.mode === "edit";
   return (
@@ -156,6 +179,16 @@ export function PageForm({ pageId, c, params, label }: { pageId: string; c: Comp
       )}
       {(!editing || target) && (
         <>
+          {!!view.fixed?.length && (
+            <dl className="grid gap-x-6 gap-y-2 rounded-md bg-raised px-3 py-2 sm:grid-cols-3">
+              {view.fixed.map((f) => (
+                <div key={f.key} className="min-w-0">
+                  <dt className="text-xs text-muted">{f.label}</dt>
+                  <dd className="break-words text-sm font-semibold">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <RecordFields fields={texts.fields} sections={texts.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={NO_OPTIONS} custom={custom} />
           {error && <Alert>{error}</Alert>}
           {saved && (

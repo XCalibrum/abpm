@@ -1,5 +1,11 @@
 # Changelog: pages (A23)
 
+## 0.18.0 (2026-12-29)
+
+- Komponenty `gallery` (siatka, rzędy kategorii, slajdy, zdjęcia i filmy), `calendar` (wolne terminy, tydzień i dzień) i `kanban` (przenoszenie kart zapisuje rekord).
+- Formularz: `prefill` wypełnia pola wartościami ze strony (`_record`, `_start`, `_end`, filtr) i nie pozwala ich zmienić.
+- API: `…/components/{cid}/data?column=`, `PUT …/cards/{rid}`, `GET …/media/{rid}` (z zakresami).
+
 ## 0.15.0 — 2026-12-26
 - Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 pages.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`).
 

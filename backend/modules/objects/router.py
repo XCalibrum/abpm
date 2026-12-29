@@ -20,7 +20,7 @@ from modules.identity import FolderMeta, Permission, Principal, audited_route, m
 from modules.identity.deps import current_user, require
 from modules.objects import portable, records, related, service, views
 from modules.objects.models import ObjectDef
-from modules.objects.spec import MAX_LAYOUTS, ObjectSpec, RecordLayout
+from modules.objects.spec import MAX_LAYOUTS, Booking, ObjectSpec, RecordLayout
 
 router = APIRouter(prefix="/objects", tags=["objects"], route_class=audited_route(ObjectDef))
 manage = require(Permission.OBJECT_MANAGE)
@@ -151,6 +151,19 @@ async def object_api(
 ) -> dict[str, Any]:
     """Czy rekordy obiektu można pobierać przez API zewnętrzne (działa od razu, bez publikacji)."""
     obj = await service.set_api(s, p, object_id, body.enabled)
+    await s.commit()
+    return service.to_dict(obj)
+
+
+@router.put("/{object_id}/booking")
+async def update_booking(
+    object_id: str,
+    body: Booking,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rezerwacje bez nakładania (działa od razu, bez publikacji). Pusty ``start_field`` wyłącza."""
+    obj = await service.set_booking(s, p, object_id, body)
     await s.commit()
     return service.to_dict(obj)
 

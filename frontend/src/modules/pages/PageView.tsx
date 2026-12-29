@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, Button, Card, ConfirmDialog, ImageView, InputField, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
@@ -16,8 +16,12 @@ import { PageForm } from "./PageForm";
 import { PageButton } from "./PageButton";
 import { Timeline } from "./Timeline";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
+import { Calendar } from "./Calendar";
+import { Gallery } from "./Gallery";
+import { Kanban } from "./Kanban";
+import { useData } from "./useData";
 import { useLocalizedPage } from "./localize";
-import { CHART_DEFAULTS, pagePath, RECORD_PARAM, type Component, type PageDetail, type PageNav } from "./pagesApi";
+import { CHART_DEFAULTS, END_PARAM, pagePath, RECORD_PARAM, START_PARAM, type Component, type PageDetail, type PageNav } from "./pagesApi";
 
 type Params = Record<string, string>;
 interface Column {
@@ -32,33 +36,10 @@ interface TableData {
 }
 
 
-function useData<T>(pageId: string, componentId: string, params: Params, enabled: boolean, offset = 0) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const key = JSON.stringify(params);
-  useEffect(() => {
-    if (!enabled) return;
-    const ctrl = new AbortController();
-    const parts = [key === "{}" ? "" : `params=${encodeURIComponent(key)}`, offset > 0 ? `offset=${offset}` : ""].filter(Boolean);
-    const q = parts.length ? `?${parts.join("&")}` : "";
-    api<T>(`/pages/${pageId}/components/${componentId}/data${q}`, { signal: ctrl.signal }).then(
-      (d) => {
-        setData(d);
-        setError(null);
-      },
-      (e: unknown) => {
-        if ((e as Error).name !== "AbortError") setError(humanMessage(e));
-      },
-    );
-    return () => ctrl.abort();
-  }, [pageId, componentId, key, enabled, offset]);
-  return { data, error };
-}
-
 /** komponenty bez danych z serwera */
 const STATIC = new Set<Component["type"]>(["markdown", "image", "clock", "button"]);
 /** komponenty z własnym API (bez ``…/data``) */
-const OWN_API = new Set<Component["type"]>(["timeline", "chat", "form"]);
+const OWN_API = new Set<Component["type"]>(["timeline", "chat", "form", "gallery", "calendar", "kanban"]);
 
 const hasActions = (r: Record<string, unknown>) => typeof r._result === "string" || typeof r._run === "string";
 
@@ -169,13 +150,26 @@ function DataTable({ columns, rows, label, open }: { columns: Column[]; rows: Re
   );
 }
 
-function Body({ pageId, c, params, setParam, targets }: { pageId: string; c: Component; params: Params; setParam: (name: string, value: string) => void; targets: Record<string, string> }) {
+interface BodyProps {
+  pageId: string;
+  c: Component;
+  params: Params;
+  setParam: (name: string, value: string) => void;
+  /** kilka parametrów naraz (termin wybrany w kalendarzu), pusta wartość usuwa parametr */
+  setParams: (values: Params) => void;
+  targets: Record<string, string>;
+  /** rośnie po każdym zapisie na stronie, żeby inne komponenty odczytały dane od nowa */
+  version: number;
+  changed: () => void;
+}
+
+function Body({ pageId, c, params, setParam, setParams, targets, version, changed }: BodyProps) {
   const t = useT();
   const locale = useLocale();
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && !OWN_API.has(c.type), c.type === "table" && c.paginate ? offset : 0);
+  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && !OWN_API.has(c.type), c.type === "table" && c.paginate ? offset : 0, "", version);
   const title = c.title || t(`pages.type.${c.type}`);
   // przejście tylko na stronę, którą oglądający może zobaczyć
   const target = c.open_page_id && c.open_page_id in targets ? c.open_page_id : undefined;
@@ -190,7 +184,23 @@ function Body({ pageId, c, params, setParam, targets }: { pageId: string; c: Com
   if (c.type === "clock") return <Clock cfg={c} />;
   if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} target={target} />;
   if (c.type === "chat") return <PageChat pageId={pageId} c={c} label={title} />;
-  if (c.type === "form") return <PageForm pageId={pageId} c={c} params={params} label={title} />;
+  if (c.type === "form")
+    return (
+      <PageForm
+        pageId={pageId}
+        c={c}
+        params={params}
+        label={title}
+        onSaved={() => {
+          changed();
+          // zajęty już termin znika z parametrów, kalendarz pokazuje go jako zajęty
+          if (params[START_PARAM] && c.prefill?.some((p) => p.param === START_PARAM || p.param === END_PARAM)) setParams({ [START_PARAM]: "", [END_PARAM]: "" });
+        }}
+      />
+    );
+  if (c.type === "gallery") return <Gallery pageId={pageId} c={c} params={params} target={target} version={version} label={title} />;
+  if (c.type === "calendar") return <Calendar pageId={pageId} c={c} params={params} target={target} version={version} label={title} onPick={setParams} />;
+  if (c.type === "kanban") return <Kanban pageId={pageId} c={c} params={params} target={target} version={version} onChanged={changed} />;
   if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <ProgressIndicator active step={t("pages.loading")} />;
@@ -311,10 +321,10 @@ export function PageViewPage() {
     api<PageDetail>(`/pages/${pageId}`).then(setPage, (e: unknown) => setError(humanMessage(e)));
   }, [pageId]);
   // wybór w filtrze strony zostaje w adresie (bez nowego wpisu w historii), więc „Wstecz” go przywraca
-  const setParam = (name: string, value: string) =>
+  const setParams = (values: Params) =>
     setSearch(
       (p) => {
-        const next = { ...readParams(p.get("params")), [name]: value };
+        const next: Params = { ...readParams(p.get("params")), ...values };
         const used = Object.fromEntries(Object.entries(next).filter(([, v]) => v));
         if (Object.keys(used).length) p.set("params", JSON.stringify(used));
         else p.delete("params");
@@ -322,6 +332,10 @@ export function PageViewPage() {
       },
       { replace: true },
     );
+  const setParam = (name: string, value: string) => setParams({ [name]: value });
+  const [version, setVersion] = useState(0);
+  const changed = useCallback(() => setVersion((v) => v + 1), []);
+  const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };
   const groups = useMemo(() => groupsOf(page?.components ?? []), [page]);
   return (
     <Page
@@ -354,10 +368,10 @@ export function PageViewPage() {
                   <div key={k} className={cn("min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
                     {column.map(({ c }) =>
                       c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
-                        <Body key={c.id} pageId={pageId} c={c} params={params} setParam={setParam} targets={nav.targets} />
+                        <Body key={c.id} c={c} {...shared} />
                       ) : (
                         <Card key={c.id} title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${page.id}.${c.id}`}>
-                          <Body pageId={pageId} c={c} params={params} setParam={setParam} targets={nav.targets} />
+                          <Body c={c} {...shared} />
                         </Card>
                       ),
                     )}

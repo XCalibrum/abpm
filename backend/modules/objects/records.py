@@ -72,6 +72,7 @@ def _form_field(f: ObjectField | dict[str, Any]) -> forms.FormField:
         type="text" if d["type"] == "reference" else d["type"],
         required=d["required"],
         options=d.get("options", []),
+        date_format=d.get("date_format", "date"),
     )
 
 
@@ -518,6 +519,10 @@ async def create_record(
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, None)
     layer = overlay.active()
+    if layer is None:
+        from modules.objects import booking  # lokalnie: booking czyta rekordy tym modułem
+
+        await booking.check(s, obj, clean, None, None)
     if layer is not None:  # bliźniak: bez bazy, blokad, audytu zapisu i wyzwalaczy
         return await overlay.save_new(s, layer, obj, new_id(), clean, created_by)
     rec = ObjectRecord(object_id=obj.id, def_version=obj.version, data={}, created_by=created_by)
@@ -550,6 +555,9 @@ async def update_record(
     await _check_unique(s, obj, clean, rec.id)
     if layer is not None:
         return await overlay.save_change(s, layer, obj, rec, clean)
+    from modules.objects import booking  # lokalnie: booking czyta rekordy tym modułem
+
+    await booking.check(s, obj, clean, rec.id, before)
     await locks.claim(s, obj, rec, created=False, before=seal_values(obj, before, rec.id))
     rec.def_version, rec.updated_at = obj.version, utcnow()
     await _persist(s, obj, rec, clean)

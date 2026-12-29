@@ -18,7 +18,14 @@ from modules import audit, forms
 from modules.identity import Principal
 from modules.objects import indexing, records
 from modules.objects.models import ObjectDef, ObjectDefVersion
-from modules.objects.spec import COMPATIBLE, MAX_OBJECTS, ObjectSpec, RecordLayout
+from modules.objects.spec import (
+    COMPATIBLE,
+    MAX_OBJECTS,
+    Booking,
+    ObjectSpec,
+    RecordLayout,
+    booking_problem,
+)
 
 
 def to_spec(obj: ObjectDef) -> ObjectSpec:
@@ -31,8 +38,21 @@ def to_spec(obj: ObjectDef) -> ObjectSpec:
             "fields": fields,
             "sections": obj.sections,
             "layouts": _pruned(obj.layouts, fields),
+            "booking": booking_of(obj, fields),
         }
     )
+
+
+def booking_of(obj: ObjectDef, fields: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Reguła rezerwacji pasująca do tych pól (po usunięciu albo zmianie pola przestaje obowiązywać)."""
+    if not obj.booking or not obj.booking.get("start_field"):
+        return None
+    rule = Booking.model_validate(obj.booking)
+    return None if booking_problem(rule, fields) else rule.model_dump()
+
+
+def _booking(rule: Booking | None) -> dict[str, Any] | None:
+    return rule.model_dump() if rule is not None and rule.start_field else None
 
 
 def _pruned(
@@ -145,6 +165,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "fields": upgrade_fields([f for f in obj.fields if not f.get("hidden")]),
         "sections": obj.sections,
         "layouts": _pruned(obj.layouts, [f for f in obj.fields if not f.get("hidden")]),
+        "booking": booking_of(obj, [f for f in obj.fields if not f.get("hidden")]),
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
@@ -238,6 +259,17 @@ def _check_type_changes(before: list[dict[str, Any]], spec: ObjectSpec) -> None:
         and f.type != old[f.key]["type"]
         and f.type not in COMPATIBLE.get(old[f.key]["type"], frozenset())
     ]
+    issues += [
+        Issue(
+            "objects.type_change",
+            f"Pola „{f.label}” nie można zmienić z daty na datę z godziną ani odwrotnie. Dodaj nowe pole.",
+            f"fields.{i}.date_format",
+        )
+        for i, f in enumerate(spec.fields)
+        if f.key in old
+        and f.type == old[f.key]["type"] == "date"
+        and f.date_format != old[f.key].get("date_format", "date")
+    ]
     if issues:
         raise ValidationFailed("Popraw pola obiektu.", issues)
 
@@ -297,6 +329,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         fields=upgrade_fields(obj.published_fields),
         sections=obj.sections,
         layouts=obj.layouts,
+        booking=obj.booking,
         version=obj.published_version or obj.version,
         owner_id=obj.owner_id,
         created_at=obj.created_at,
@@ -325,6 +358,7 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
         fields=[f.model_dump() for f in spec.fields],
         sections=_sections(spec),
         layouts=_layouts(spec),
+        booking=_booking(spec.booking),
         owner_id=actor.user_id,
         version=0,
     )
@@ -364,6 +398,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
         obj.sections = _sections(spec)
     if spec.layouts is not None:
         obj.layouts = _layouts(spec)
+    if spec.booking is not None:
+        obj.booking = _booking(spec.booking)
     await s.flush()
     moved = {"key_from": old_key, "key_to": obj.key} if obj.key != old_key else {}
     _audit(s, actor, "object.update", obj, changed_fields=changed, **moved)
@@ -386,6 +422,23 @@ async def set_layouts(
     obj.layouts = _layouts(spec)
     await s.flush()
     _audit(s, actor, "object.update", obj, layouts=len(spec.layouts or []))
+    return obj
+
+
+async def set_booking(
+    s: AsyncSession, actor: Principal, object_id: str, rule: Booking
+) -> ObjectDef:
+    """Włącza, zmienia albo wyłącza regułę rezerwacji. Działa od razu, więc pola muszą być opublikowane."""
+    obj = await get(s, object_id)
+    if rule.start_field:
+        problem = booking_problem(rule, upgrade_fields(live(obj).fields))
+        if problem:
+            raise ValidationFailed(
+                "Popraw rezerwacje.", [Issue("objects.bad_booking", problem, "booking")]
+            )
+    obj.booking = _booking(rule)
+    await s.flush()
+    _audit(s, actor, "object.update", obj, booking=obj.booking)
     return obj
 
 

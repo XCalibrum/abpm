@@ -153,6 +153,11 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'opis pliku z wyniku usługi {"$file": {"id": …}} albo samo id pliku, w kroku zapisu wskaż pole body wyniku usługi). '
         'Usługa zwracająca obraz, PDF lub inny plik daje w wyniku body = {"$file": {id, name, content_type, size}}. Klucz pola powstaje z etykiety '
         "i jest stały. Opcje wyboru podajesz jako etykiety, a klucz opcji (zapisywana wartość) powstaje z etykiety. Przy aktualizacji zachowaj klucze istniejących pól.",
+        "daty_i_rezerwacje": "Pole date może mieć date_format: date (domyślnie), datetime (data z godziną, wartość "
+        "RRRR-MM-DDTGG:MM, np. początek wizyty) albo time. Rodzaju daty istniejącego pola nie zmienisz. Rezerwacje bez "
+        'nakładania: spec.booking = {start_field: "od", end_field: "do", resource_field: "lekarz", free_field: '
+        '"status", free_values: ["odwołana"]}. Serwer odrzuca wtedy zapis na zajęty termin z każdego źródła. Pominięte '
+        "booking = bez zmiany, {start_field: ''} wyłącza. Reguła działa po publikacji obiektu z tymi polami.",
         "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "
         '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
         '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '
@@ -311,7 +316,18 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "form (edytowalny rekord obiektu: form_mode create = nowy rekord, edit = zmiana rekordu wybranego przez oglądającego w oknie albo wskazanego filtrem strony przez param i key_field, pola z columns albo layout, puste = wszystkie poza poufnymi, przy tworzeniu dochodzą pola wymagane, filters zawęża rekordy do edycji, submit_label, success_text, zapis z walidacją i audytem, "
         "sections = własny układ pól jak w kreatorze: lista {title, columns 1 do 4, halign, valign, fields: [{key, label, help}]}, label pusta = nazwa pola obiektu, wtedy layout i columns są pomijane), "
         "layout (record, form, timeline) = klucz nazwanego układu rekordu obiektu (layouts w builder_get_object), pusty = domyślny układ, gdy columns puste, "
-        "clock (zegar bez obiektu: clock_style digital|analog|text, timezone IANA np. Europe/Warsaw albo pusta = strefa oglądającego, hour12, seconds, show_date), record (Customer 360, related), filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
+        "clock (zegar bez obiektu: clock_style digital|analog|text, timezone IANA np. Europe/Warsaw albo pusta = strefa oglądającego, hour12, seconds, show_date), record (Customer 360, related), "
+        "gallery (kafelki rekordów: media_field = pole plik ze zdjęciem albo filmem, title_field, columns = dodatkowe pola kafelka, "
+        "gallery_view grid|rows|slides, przy rows group_by = pole wyboru albo odwołania (rzędy kategorii), autoplay = sekundy zmiany "
+        "slajdu, limit = kafelki na stronę albo rząd, open_page_id = strona rekordu po kliknięciu), "
+        "calendar (wolne terminy: start_field i end_field = pola dat, najlepiej datetime, calendar_view week|day, day_from, day_to, "
+        "slot_minutes 15|30|45|60|90|120, weekdays workdays|all, bookable, box = pola widoczne na zajętym terminie (puste = tylko "
+        "„Zajęte”), filters np. lekarz eq param:_record. Wybór terminu ustawia parametry _start i _end na tej stronie albo otwiera "
+        "open_page_id. Obiekt powinien mieć booking), "
+        "kanban (group_by = pole wyboru ze statusem, title_field, columns = pola karty, movable, limit = karty w kolumnie, open_page_id), "
+        "form z prefill = [{field, param}] w trybie create: pola wypełniane z linku (_record), kalendarza (_start, _end) albo "
+        "filtra strony i pokazane bez edycji. Rezerwacja: calendar i form z prefill na jednej stronie. "
+        "Dalej: filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI.",
     },
     "process": {
         "uwaga": "Kroki object_save i object_read stoją w poolu systemowym. object_save: object_id, record_mode "

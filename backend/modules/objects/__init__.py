@@ -25,16 +25,18 @@ from modules.objects.service import (
     publish,
     search,
     set_api,
+    set_booking,
     summary,
     to_dict,
     to_spec,
     update,
 )
-from modules.objects.spec import ObjectField, ObjectSpec, RecordLayout
+from modules.objects.spec import Booking, ObjectField, ObjectSpec, RecordLayout
 from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
 __all__ = [
+    "Booking",
     "Filter",
     "FilterGroup",
     "ListViewSpec",
@@ -68,6 +70,7 @@ __all__ = [
     "reseal_confidential",
     "search",
     "set_api",
+    "set_booking",
     "summary",
     "to_dict",
     "to_spec",

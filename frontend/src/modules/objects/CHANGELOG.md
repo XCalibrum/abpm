@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.23.0 (2026-12-29)
+- Edytor obiektu: karta „Rezerwacje” (terminy bez nakładania) i zapis daty z godziną w polu „Data”.
+
 ## 0.22.0 — 2026-12-28
 - Karta „API” w edytorze obiektu: przełącznik pobierania rekordów, adres i klienci z dostępem (odpięcie).
 

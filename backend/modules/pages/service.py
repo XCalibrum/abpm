@@ -182,6 +182,8 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
                         f"components.{i}.layout",
                     )
                 )
+        if c.object_id and (problem := await _field_kind_problem(s, c)):
+            issues.append(Issue("pages.field_kind", problem[1], f"components.{i}.{problem[0]}"))
         await check(
             c,
             i,
@@ -201,6 +203,9 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
                 ("start_field", c.start_field),
                 ("end_field", c.end_field),
                 ("color_field", c.color_field),
+                ("title_field", c.title_field),
+                ("media_field", c.media_field),
+                *((f"prefill.{n}.field", p.field) for n, p in enumerate(c.prefill)),
                 *((f"box.{n}.key", b.key) for n, b in enumerate(c.box)),
                 *((f"detail_columns.{n}", k) for n, k in enumerate(c.detail_columns)),
             ],
@@ -217,6 +222,38 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
             )
     if issues:
         raise ValidationFailed("Popraw komponenty strony.", issues)
+
+
+async def _field_kind_problem(s: AsyncSession, c: Component) -> tuple[str, str] | None:
+    """Galeria, kalendarz i kanban potrzebują pól właściwego rodzaju (zdjęcie, data, wybór)."""
+    wanted: list[tuple[str, str, tuple[str, ...], str]] = []
+    if c.type == "calendar":
+        wanted = [
+            ("start_field", c.start_field, ("date",), "Początek musi być polem daty."),
+            ("end_field", c.end_field, ("date",), "Koniec musi być polem daty."),
+        ]
+    elif c.type == "kanban":
+        wanted = [("group_by", c.group_by, ("choice",), "Kolumny robi się z pola wyboru.")]
+    elif c.type == "gallery":
+        wanted = [
+            ("media_field", c.media_field, ("file",), "Zdjęcie albo film to pole typu plik."),
+            (
+                "group_by",
+                c.group_by if c.gallery_view == "rows" else "",
+                ("choice", "reference"),
+                "Rzędy robi się z pola wyboru albo odwołania.",
+            ),
+        ]
+    if not wanted:
+        return None
+    obj = await s.get(objects.ObjectDef, c.object_id)
+    if obj is None:
+        return None
+    types = {f["key"]: f["type"] for f in objects.to_dict(obj)["fields"]}
+    for path, key, kinds, message in wanted:
+        if key and key in types and types[key] not in kinds:
+            return path, message
+    return None
 
 
 async def _process_problem(

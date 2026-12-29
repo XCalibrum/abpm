@@ -551,7 +551,10 @@ async def component_data(
     params: Params,
     offset: int = 0,
     window: Window = (None, None),
+    column: str | None = None,
 ) -> dict[str, Any]:
+    from modules.pages import apps  # lokalnie: ``apps`` korzysta z funkcji tego modułu
+
     c = next((x for x in spec.components if x.id == component_id), None)
     if c is None:
         raise NotFound("komponent", component_id)
@@ -568,6 +571,12 @@ async def component_data(
             return await _filter(s, c)
         if c.type == "record":
             return await _record(s, c, params)
+        if c.type == "gallery":
+            return await apps.gallery(s, c, params, offset, column)
+        if c.type == "kanban":
+            return await apps.kanban(s, c, params, offset, column)
+        if c.type == "calendar":
+            return await apps.calendar(s, c, params, window)
     except NotFound:
         raise DomainError(
             "pages.object_missing",

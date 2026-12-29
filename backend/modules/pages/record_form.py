@@ -16,7 +16,7 @@ from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
 from modules.pages.data import Params, _filters, laid_out, pinned_record
-from modules.pages.spec import RECORD_PARAM, Component, PageSpec
+from modules.pages.spec import RECORD_PARAM, SLOT_PARAMS, Component, PageSpec
 
 
 def component(spec: PageSpec, component_id: str) -> Component:
@@ -93,6 +93,47 @@ def _shown(
             }
         )
     return fields, out
+
+
+def fixed_values(obj: Any, c: Component, params: Params) -> dict[str, Any]:
+    """Wartości pól przekazane ze strony (``prefill``): tylko te, dla których parametr ma wartość. Termin z godziną
+    dla pola z samą datą zostaje datą."""
+    fields = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
+    out: dict[str, Any] = {}
+    for p in c.prefill:
+        value = params.get(p.param, "")
+        field = fields.get(p.field)
+        if not value or field is None or field["type"] == "file":
+            continue
+        if field["type"] == "date" and field.get("date_format", "date") == "date":
+            value = value[:10]
+        out[p.field] = [value] if field["type"] == "multi" else value
+    return out
+
+
+def slot_missing(c: Component, params: Params) -> bool:
+    """Formularz rezerwacji bez wybranego terminu nie ma czego zapisać."""
+    return any(p.param in SLOT_PARAMS and not params.get(p.param) for p in c.prefill)
+
+
+async def _fixed_view(s: AsyncSession, obj: Any, values: dict[str, Any]) -> list[dict[str, Any]]:
+    """Przekazane wartości do pokazania: nazwa rekordu i etykieta opcji zamiast identyfikatorów."""
+    if not values:
+        return []
+    fields = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
+    refs = await objects.records.labels_for(
+        s, obj, [objects.ObjectRecord(object_id=obj.id, data=values)]
+    )
+    out = []
+    for key, value in values.items():
+        field = fields[key]
+        names = {o["key"]: o["label"] for o in field.get("options", [])}
+        items = value if isinstance(value, list) else [value]
+        shown = ", ".join(str(refs.get(key, {}).get(v, names.get(v, v))) for v in items)
+        if field["type"] == "date":
+            shown = shown.replace("T", " ")
+        out.append({"key": key, "label": field["label"], "value": shown})
+    return out
 
 
 def _title(row: Any, key: str | None) -> str:
@@ -192,7 +233,12 @@ async def view(
             return {"object": obj.name, "mode": c.form_mode, "empty": True, "missing": missing}
     # układ z warunkiem zależy od wartości rekordu, więc rekord czytamy przed układem
     rec = await _editable(s, obj, c, params, record_id) if editing and record_id else None
+    if not editing and slot_missing(c, params):
+        return {"object": obj.name, "mode": c.form_mode, "empty": True, "need": "slot"}
     keys, sections = form_layout(obj, c, creating=not editing, data=rec.data if rec else None)
+    fixed = fixed_values(obj, c, params) if not editing else {}
+    keys = [k for k in keys if k not in fixed]
+    sections = [{**sec, "keys": [k for k in sec["keys"] if k not in fixed]} for sec in sections]
     fields, shown = _shown(obj, c, keys, sections)
     out: dict[str, Any] = {
         "object": obj.name,
@@ -202,6 +248,7 @@ async def view(
         "sections": shown,
         "record_id": None,
         "values": {},
+        "fixed": await _fixed_view(s, obj, fixed),
     }
     if rec is not None:
         objects.records.audit_read(s, obj, [rec.id], actor_id=actor_id, via="page")
@@ -264,6 +311,12 @@ async def save(
         )
     current = None if record_id is None else await _editable(s, obj, c, params, record_id)
     keys, _ = form_layout(obj, c, creating=creating, data=current.data if current else None)
+    if creating:
+        if slot_missing(c, params):
+            raise DomainError("pages.no_slot", "Najpierw wybierz termin w kalendarzu.")
+        fixed = fixed_values(obj, c, params)
+        data = {**data, **fixed}
+        keys = [*keys, *(k for k in fixed if k not in keys)]
     unknown = sorted(set(data) - set(keys))
     if unknown:
         raise ValidationFailed(

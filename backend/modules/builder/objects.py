@@ -603,7 +603,8 @@ def object_tools(
                 name="builder_create_object",
                 description=(
                     "Tworzy obiekt jako SZKIC (nazwa, pola). Klucze pól powstają z etykiet. Rekordy i strony "
-                    "zaczną go używać dopiero po builder_publish_object."
+                    "zaczną go używać dopiero po builder_publish_object. Pole daty może mieć date_format datetime, a "
+                    "booking pilnuje, żeby rezerwacje się nie nakładały."
                 ),
                 input_schema={
                     "type": "object",

@@ -1,5 +1,8 @@
 # CHANGELOG — forms
 
+## 0.16.1 (2026-12-29)
+- Eksport typu `DateFormat` (pola dat obiektów).
+
 ## 0.16.0 — 2026-12-27
 - Komórki tabeli i wartości `data`/`json` w podsumowaniu nie są ucinane do 2000 znaków. Komórka ponad 100 tys. znaków to błąd formularza.
 - Typ pola `file` (Plik) dla parametrów wejściowych procesu.

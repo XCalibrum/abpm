@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.19.0 (2026-12-29)
+- Nowe komponenty: „Galeria” (siatka, rzędy kategorii, slajdy ze zdjęć i filmów), „Wolne terminy” (tydzień i dzień, wybór terminu albo zakresu) i „Kanban” (przeciąganie, na dotyk przycisk „Przenieś”).
+- Formularz: pola wypełniane automatycznie (z linku, kalendarza albo filtra), po rezerwacji kalendarz się odświeża.
+
 ## 0.18.0 (2026-12-29)
 - Przycisk na stronie (otwórz stronę, adres, uruchom proces z formularzem startu), kliknięcie wiersza i boxa otwiera podstronę z rekordem.
 - Strona nadrzędna, menu podstron, ścieżka powrotu. Filtry strony zostają w adresie. Układ rekordu: nazwane układy opisane jako widok wymuszony.

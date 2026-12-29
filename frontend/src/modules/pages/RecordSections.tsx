@@ -16,7 +16,7 @@ export interface RecordField {
 }
 
 /** Wartość pola do pokazania: lista po przecinku, tak albo nie, liczba w formacie polskim. */
-export const show = (v: unknown): string => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "tak" : "nie") : Array.isArray(v) ? v.join(", ") : typeof v === "number" ? new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(v) : String(v));
+export const show = (v: unknown): string => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "tak" : "nie") : Array.isArray(v) ? v.join(", ") : typeof v === "number" ? new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(v) : String(v).replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/, "$1 $2"));
 
 /** Pola rekordu tylko do odczytu w układzie obiektu: sekcje i kolumny z definicji. */
 export function RecordSections({ fields, sections, wrap = false }: { fields: RecordField[]; sections?: RecordSection[]; wrap?: boolean }) {

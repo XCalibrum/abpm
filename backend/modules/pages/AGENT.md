@@ -35,6 +35,10 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
   własnego udostępnienia (nie dziedziczy się).
 - Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.
 
+- Komponenty aplikacyjne (`apps.py`): `gallery` (strony, rzędy kategorii po 8, pliki przez `…/media/{rid}` z zakresami),
+  `calendar` (okno najwyżej 42 dni i 500 wpisów, kolizje pilnuje `objects/booking.py`), `kanban` (kolumny z opcji pola,
+  `PUT …/cards/{rid}` zapisuje przez `objects.update_record`). Dostęp do plików i kart tylko przez stronę i filtr komponentu.
+
 ## (d) Granice
 - Rekordy zapisuje tylko komponent `form` przez API A22 (walidacja i audyt modułu obiektów). Edycja stron wymaga `object.manage`.
 

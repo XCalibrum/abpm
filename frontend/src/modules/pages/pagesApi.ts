@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "form", "button", "timeline", "chat", "markdown", "image", "clock"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock"];
 export const FORM_MODES = ["create", "edit"] as const;
 export type FormMode = (typeof FORM_MODES)[number];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
@@ -70,10 +70,22 @@ export interface FormSectionCfg {
 }
 /** parametr strony z id rekordu, z którym ją otwarto (wiersz tabeli, box osi czasu, przycisk) */
 export const RECORD_PARAM = "_record";
+/** termin wybrany w kalendarzu, przekazywany formularzowi na tej albo wskazanej stronie */
+export const START_PARAM = "_start";
+export const END_PARAM = "_end";
+export const GALLERY_VIEWS = ["grid", "rows", "slides"] as const;
+export type GalleryView = (typeof GALLERY_VIEWS)[number];
+export const CALENDAR_VIEWS = ["week", "day"] as const;
+export type CalendarViewKind = (typeof CALENDAR_VIEWS)[number];
+export const SLOT_MINUTES = [15, 30, 45, 60, 90, 120] as const;
+export interface Prefill {
+  field: string;
+  param: string;
+}
 export const BUTTON_ACTIONS = ["page", "url", "process"] as const;
 export type ButtonAction = (typeof BUTTON_ACTIONS)[number];
 /** komponenty, które mogą otwierać inną stronę */
-export const LINKING: ComponentType[] = ["button", "table", "timeline", "record", "kpi"];
+export const LINKING: ComponentType[] = ["button", "table", "timeline", "record", "kpi", "gallery", "calendar", "kanban"];
 export interface ProcessInput {
   key: string;
   param: string;
@@ -170,6 +182,23 @@ export interface Component {
   pass_params?: boolean;
   process_id?: string;
   process_inputs?: ProcessInput[];
+  /** formularz: pola wypełniane ze strony */
+  prefill?: Prefill[];
+  /** galeria i kanban: pole tytułu kafelka */
+  title_field?: string;
+  /** galeria: zdjęcie albo film, układ i co ile sekund zmienia się slajd */
+  media_field?: string;
+  gallery_view?: GalleryView;
+  autoplay?: number;
+  /** kalendarz */
+  calendar_view?: CalendarViewKind;
+  day_from?: number;
+  day_to?: number;
+  slot_minutes?: number;
+  weekdays?: "workdays" | "all";
+  bookable?: boolean;
+  /** kanban: karty można przenosić */
+  movable?: boolean;
 }
 export interface PageSpec {
   name: string;
@@ -207,6 +236,8 @@ export const EMBED_DEFAULTS = { layout: "", agent_id: "", greeting: "", height: 
 
 export const BUTTON_DEFAULTS = { open_page_id: "", action: "page", url: "", new_tab: true, pass_params: true, process_id: "", process_inputs: [] } satisfies Partial<Component>;
 
+export const APP_DEFAULTS = { prefill: [], title_field: "", media_field: "", gallery_view: "grid", autoplay: 0, calendar_view: "week", day_from: 8, day_to: 18, slot_minutes: 30, weekdays: "workdays", bookable: true, movable: true } satisfies Partial<Component>;
+
 /** Tylko pełne adresy http i https (tę samą regułę ma serwer). */
 export function webUrl(value: string): boolean {
   const odd = [...value].some((ch) => ch <= " " || ch === "\\");
@@ -227,7 +258,7 @@ export function pagePath(pageId: string, params: Record<string, string>): string
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -249,8 +280,10 @@ export function problem(c: Component): string | null {
   if (c.type === "filter" && (!c.param || !c.field)) return "param";
   if (c.type === "record" && c.param !== RECORD_PARAM && (!c.param || !c.key_field)) return "key_field";
   if (c.type === "form" && c.form_mode === "edit" && c.param !== RECORD_PARAM && !!c.param !== !!c.key_field) return "key_field";
-  if (c.type === "timeline" && !c.start_field) return "start_field";
-  if (c.type === "timeline" && c.end_field && c.end_field === c.start_field) return "end_field";
+  if (c.type === "kanban" && !c.group_by) return "status_field";
+  if ((c.type === "timeline" || c.type === "calendar") && !c.start_field) return "start_field";
+  if ((c.type === "timeline" || c.type === "calendar") && c.end_field && c.end_field === c.start_field) return "end_field";
+  if (c.type === "calendar" && (c.day_to ?? 18) <= (c.day_from ?? 8)) return "hours";
   return null;
 }
 

@@ -128,7 +128,10 @@ export function useSettings() {
 
 /** Które integracje aplikacji są włączone (Ustawienia → System → „Aplikacje zewnętrzne”): wyłączony kanał nie jest wybierany w procesie. */
 export function useChannelKinds(): Record<"desktop" | "mail" | "salesforce" | "mobile", boolean> {
-  const { items } = useSettings();
+  return channelKinds(useSettings().items);
+}
+
+export function channelKinds(items: Record<string, SettingItem>): Record<"desktop" | "mail" | "salesforce" | "mobile", boolean> {
   return {
     desktop: items[KEYS.extChannelsDesktop]?.value === true,
     mail: items[KEYS.extChannelsMail]?.value === true,

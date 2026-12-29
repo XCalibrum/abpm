@@ -3,7 +3,7 @@ import { AppWindow, Cpu, Gauge, History, Pencil, Play, Plus, Rocket, Trash2, Und
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
-import { useChannelKinds } from "@/modules/settings/api";
+import { channelKinds, KEYS, useSettings } from "@/modules/settings/api";
 import { PresenceMark, SyncNotice } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { AdvancedOnly } from "@/modules/shell";
@@ -34,7 +34,8 @@ export function ProcessEditorPage() {
     setBefore(null);
     return save(next);
   };
-  const kinds = useChannelKinds();
+  const { items: settings } = useSettings();
+  const kinds = channelKinds(settings);
   const base = `/processes/${processId}`;
 
   const remove = async () => {
@@ -93,9 +94,11 @@ export function ProcessEditorPage() {
               <LinkButton to={`${base}/autonomy`} variant="ghost" aria-label={t("autonomy.title")} title={t("autonomy.title")}>
                 <Gauge size={14} className="text-advanced" aria-hidden />
               </LinkButton>
-              <LinkButton to={`${base}/compiler`} variant="ghost" aria-label={t("compiler.title")} title={t("compiler.title")}>
-                <Cpu size={14} className="text-advanced" aria-hidden />
-              </LinkButton>
+              {settings[KEYS.compilerEnabled]?.value === true && (
+                <LinkButton to={`${base}/compiler`} variant="ghost" aria-label={t("compiler.title")} title={t("compiler.title")}>
+                  <Cpu size={14} className="text-advanced" aria-hidden />
+                </LinkButton>
+              )}
             </AdvancedOnly>
           )}
           {published && process.has_unpublished_changes && (

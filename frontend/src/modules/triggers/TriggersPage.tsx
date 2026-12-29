@@ -463,11 +463,15 @@ export function TriggerFormPage() {
     </>
   );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
+  /** Przy edycji webhooka, SOAP i harmonogramu „Włączona” stoi w pierwszym wierszu obok dziennika. */
+  const enabledOnTop = editing && (hasAddress(kind) || scheduled(kind));
+  const enabledSwitch = <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />;
+  const showExternal = (hasAddress(kind) || isForm(kind)) && bridge.enabled;
   /** W formularzu przełączniki należą do „Udostępnianie”, w pozostałych rodzajach stoją na końcu. */
-  const switches = !(editing && listens(kind)) && kind !== "page" && (
+  const switches = !(editing && listens(kind)) && kind !== "page" && (!enabledOnTop || showExternal) && (
     <div className="flex flex-wrap gap-x-8 gap-y-2">
-      <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
-      {(hasAddress(kind) || isForm(kind)) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+      {!enabledOnTop && enabledSwitch}
+      {showExternal && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
     </div>
   );
 
@@ -524,10 +528,12 @@ export function TriggerFormPage() {
           ) : undefined
         }
       >
-        {editing && (broker || scheduled(kind)) ? (
-          // stan i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
+        {editing && (broker || enabledOnTop) ? (
+          // stan (albo „Włączona”) i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
           <div className="flex flex-wrap items-stretch gap-3 *:min-w-72 *:flex-1">
-            {scheduled(kind) ? <SchedulePanel serviceId={serviceId} /> : <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
+            {enabledOnTop && <div className="flex !min-w-0 !flex-none items-center rounded-lg border border-border px-3 py-2">{enabledSwitch}</div>}
+            {scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
+            {broker && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
             <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />
           </div>
         ) : (

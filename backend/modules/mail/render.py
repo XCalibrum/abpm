@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
@@ -364,6 +364,9 @@ def compose(
     template = TEMPLATES[key]
     locale, text = pick(template, design, locales, main, translations)
     holder = _Values({name: values.get(name, "") for name in template.variables})
+    if "nazwa" in template.variables and not values.get("nazwa"):
+        # bez nazwy zostaje samo powitanie: „Dzień dobry!” zamiast „Dzień dobry, !”
+        text = replace(text, body=re.sub(r",[ \t]*\{(nazwa|name)\}(?=!)", "", text.body, flags=re.I))
     footer = footer_for(design, locale, main, translations)
     body_text = _plain(text.body, holder)
     footer_text = _plain(footer, holder) if footer else ""

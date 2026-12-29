@@ -47,6 +47,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Klucz i18n opisujący, co robi żądanie (np. `save.read`); ośmiornica zapisu pokaże go zamiast ogólnego „Zapisane!”. */
   note?: string;
+  /** dodatkowe nagłówki (np. sesja gościa publicznego formularza) */
+  headers?: Record<string, string>;
 }
 
 /** Komunikat dla człowieka: z serwera albo z klucza i18n (np. `errors.network`). */
@@ -81,7 +83,7 @@ function unreachable(status: number, method: string | undefined): ApiError {
 
 async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
   let body: BodyInit | undefined;
   if (opts.body instanceof FormData) body = opts.body;
   else if (opts.body !== undefined) {

@@ -21,7 +21,7 @@ from app.core import listing
 from app.core.errors import DomainError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session, get_container, page_params
-from modules import files, forms, settings, translations
+from modules import files, forms, guests, settings, translations
 from modules.identity import (
     Permission,
     Principal,
@@ -1009,6 +1009,41 @@ async def _public_form_api(request: Request, s: AsyncSession, token: str) -> Tri
     return svc
 
 
+#: sesja gościa idzie w nagłówku, nie w ciasteczku (most je usuwa, a w ramce przeglądarki je blokują)
+GUEST_HEADER = "x-xbpm-guest"
+#: rodzaj elementu z gośćmi (``modules.guests``)
+GUEST_KIND = "trigger"
+
+
+async def _form_guest(
+    request: Request, s: AsyncSession, svc: TriggerService
+) -> guests.Visitor | None:
+    """Gość z ważną sesją tej usługi. Sprawdzane przy każdym żądaniu (wyłączony gość wypada od razu)."""
+    token = request.headers.get(GUEST_HEADER, "")[:200]
+    return await get_container(request).guests.authenticate(s, GUEST_KIND, svc.id, token)
+
+
+async def _form_identity(
+    request: Request, s: AsyncSession, svc: TriggerService
+) -> tuple[str | None, guests.Visitor | None]:
+    """Właściciel rozmowy i gość. Przy dostępie dla zalogowanych albo gości brak sesji to 401."""
+    access = formtrigger.access_of(svc.config)
+    if access == "guest":
+        guest = await _form_guest(request, s, svc)
+        if guest is None:
+            raise DomainError(
+                "guests.required", "Zaloguj się kodem, żeby kontynuować.", status_code=401
+            )
+        # przedrostek: nazwa gościa nie pomyli się z nazwą użytkownika XBPM
+        return f"guest:{guest.id}", guest
+    if access != "login":
+        return None, None
+    user = await _form_user(request, s, svc)
+    if user is None:
+        raise DomainError("auth.required", "Zaloguj się, żeby kontynuować.", status_code=401)
+    return user.username, None
+
+
 async def _form_user(request: Request, s: AsyncSession, svc: TriggerService) -> Principal | None:
     """Formularz z logowaniem wymaga sesji (``None`` = brak sesji). Bez logowania nikt nie jest identyfikowany."""
     if svc.config.get("login_required") is not True:
@@ -1025,19 +1060,83 @@ async def _form_user(request: Request, s: AsyncSession, svc: TriggerService) -> 
 async def get_public_form(
     token: str, request: Request, lang: str = "", s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Definicja formularza dla osoby, która go wypełnia. Bez sesji, gdy formularz wymaga logowania, odpowiedź ma tylko
-    nazwę i ``needs_login``."""
+    """Definicja formularza dla osoby, która go wypełnia. Bez sesji, gdy formularz wymaga logowania albo kodu, odpowiedź
+    ma tylko nazwę i ``needs_login`` albo ``needs_guest``."""
     svc = await _public_form_page(request, s, token)
-    login = svc.config.get("login_required") is True
-    if login and await _form_user(request, s, svc) is None:
+    access = formtrigger.access_of(svc.config)
+    guest = None
+    if access == "login" and await _form_user(request, s, svc) is None:
         return {"name": svc.name, "login_required": True, "needs_login": True}
+    if access == "guest" and (guest := await _form_guest(request, s, svc)) is None:
+        return {
+            "name": svc.name,
+            "needs_login": False,
+            "needs_guest": True,
+            "theme": formtrigger.theme_of(svc.config),
+            "can_send": await get_container(request).guests.can_request(s, GUEST_KIND, svc.id),
+        }
     view = formtrigger.public_view(svc.name, svc.config)
     if lang and lang.replace("-", "").replace("_", "").isalnum() and len(lang) <= 20:
         scope = f"trigger:{svc.id}"
         view = formtrigger.localize_view(
             view, scope, await translations.prefix_values(s, scope, lang)
         )
-    return {**view, "needs_login": False}
+    out = {**view, "needs_login": False}
+    if guest is not None:
+        out["guest"] = {"email": guest.email, "name": guest.name}
+    return out
+
+
+class GuestCodeRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+
+
+class GuestLogin(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+    code: str = Field(min_length=1, max_length=40)
+
+
+async def _guest_form(request: Request, s: AsyncSession, token: str) -> TriggerService:
+    svc = await _public_form_page(request, s, token)
+    if formtrigger.access_of(svc.config) != "guest":
+        raise NotFound("formularz", "-")
+    return svc
+
+
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+@public.post("/public-forms/{token}/guest/code", status_code=202)
+async def request_guest_code(
+    token: str, body: GuestCodeRequest, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """„Wyślij mi kod”. Odpowiedź jest zawsze taka sama, więc nie zdradza, kto jest gościem."""
+    svc = await _guest_form(request, s, token)
+    get_container(request).guests.request_code(GUEST_KIND, svc.id, body.email, _ip(request))
+    return {"ok": True}
+
+
+@public.post("/public-forms/{token}/guest/login")
+async def login_guest(
+    token: str, body: GuestLogin, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Wymiana kodu na sesję gościa (kod działa raz)."""
+    svc = await _guest_form(request, s, token)
+    session, _ = await get_container(request).guests.login(
+        s, GUEST_KIND, svc.id, body.email, body.code, _ip(request)
+    )
+    return {"token": session}
+
+
+@public.post("/public-forms/{token}/guest/logout", status_code=204)
+async def logout_guest(
+    token: str, request: Request, s: AsyncSession = Depends(db_session)
+) -> None:
+    await _guest_form(request, s, token)
+    session = request.headers.get(GUEST_HEADER, "")[:200]
+    if session:
+        await get_container(request).guests.logout(s, session)
 
 
 @public.post("/public-forms/{token}", status_code=202)
@@ -1061,17 +1160,13 @@ async def submit_public_form(
         raise DomainError(
             "triggers.rate_limited", "Zbyt wiele wysłań. Spróbuj za chwilę.", status_code=429
         )
-    user = await _form_user(request, s, svc)
-    if svc.config.get("login_required") is True and user is None:
-        raise DomainError("auth.required", "Zaloguj się, żeby wysłać formularz.", status_code=401)
+    owner, guest = await _form_identity(request, s, svc)
     form = forms.Form.model_validate(svc.config["form"])
     given = body.values
     chat: dict[str, Any] | None = None
     if conversation.enabled(svc.config):
         if body.continue_from:
-            chat, carried = await conversation.continue_from(
-                s, svc, body.continue_from, user.username if user else None
-            )
+            chat, carried = await conversation.continue_from(s, svc, body.continue_from, owner)
             if svc.config["conversation"].get("followup_field"):
                 # pozostałe pola zostają z pierwszego pytania, przeglądarka podaje tylko pole kolejnych pytań
                 given = {**carried, **given}
@@ -1083,8 +1178,10 @@ async def submit_public_form(
             "forms.invalid", "Formularz zawiera błędy.", issues=issues, status_code=422
         )
     payload: dict[str, Any] = dict(values)
-    if user is not None:
-        payload["_submitted_by"] = user.username
+    if owner is not None:
+        payload["_submitted_by"] = owner
+    if guest is not None:
+        payload[formtrigger.GUEST_KEY] = {"email": guest.email, "name": guest.name}
     if chat is not None:
         payload[conversation.KEY] = chat
     key = (body.submission_id or "").strip() or None
@@ -1102,17 +1199,15 @@ _answer_limiter = RateLimiter(limit=240, window=60.0)
 async def _answer_access(
     request: Request, s: AsyncSession, token: str
 ) -> tuple[TriggerService, str | None]:
-    """Strona z rozmową: usługa z włączoną rozmową i nazwa użytkownika (przy logowaniu, inaczej ``None``)."""
+    """Strona z rozmową: usługa z włączoną rozmową i właściciel rozmowy (przy logowaniu albo kodzie, inaczej ``None``)."""
     svc = await _public_form_page(request, s, token)
     if not conversation.enabled(svc.config):
         raise NotFound("rozmowa", "-")
     who = request.client.host if request.client else "?"
     if not _answer_limiter.allow(f"{svc.id}:{who}"):
         raise DomainError("triggers.rate_limited", "Zbyt wiele zapytań. Zwolnij.", status_code=429)
-    user = await _form_user(request, s, svc)
-    if svc.config.get("login_required") is True and user is None:
-        raise DomainError("auth.required", "Zaloguj się, żeby zobaczyć odpowiedź.", status_code=401)
-    return svc, user.username if user else None
+    owner, _ = await _form_identity(request, s, svc)
+    return svc, owner
 
 
 @public.get("/public-forms/{token}/answers/{event_id}")

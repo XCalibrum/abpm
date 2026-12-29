@@ -77,3 +77,13 @@ def test_form_script_has_the_conversation_view():
         encoding="utf-8"
     )
     assert "/answers/" in script and "continue_from" in script and "def.conversation" in script
+
+
+async def test_guest_sign_in_goes_through_with_its_header():
+    up = Upstream()
+    for path in ("code", "login", "logout"):
+        url = f"/api/public-forms/abc/guest/{path}"
+        r = await _call(up, "POST", url, headers={"X-XBPM-Guest": "sesja"})
+        assert r.status_code == 202
+        assert up.seen[-1].url.path == f"/api/bridge/public-forms/abc/guest/{path}"
+        assert up.seen[-1].headers["x-xbpm-guest"] == "sesja"

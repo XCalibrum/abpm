@@ -89,12 +89,17 @@ class Guests:
     async def _request(self, kind: str, subject_id: str, email: str) -> None:
         async with self.sessionmaker() as s:
             guest = await self._find(s, kind, subject_id, email)
-            if guest is None or not guest.active or not await self.mailer.ready(s):
+            if guest is None or not guest.active or not await self.can_request(s, kind, subject_id):
                 return
             queued = await store.queue_send(s, guest.id, throttle=SEND_EVERY)
             await s.commit()
         if queued:
             self.kick()
+
+    async def can_request(self, s: AsyncSession, kind: str, subject_id: str) -> bool:
+        """Czy ekran logowania pokazuje „Wyślij mi kod” (poczta działa i właściciel tego nie wyłączył)."""
+        config = await store.access_of(s, kind, subject_id)
+        return config.code_request and await self.mailer.ready(s)
 
     # --- logowanie i sesje --------------------------------------------------------------------------------------
 

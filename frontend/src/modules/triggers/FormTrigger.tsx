@@ -27,11 +27,17 @@ export interface FormConversation {
   manual_message: string;
 }
 
+/** Kto może wypełnić formularz: każdy z linkiem, zalogowany w XBPM albo gość z kodem jednorazowym. */
+export type FormAccess = "open" | "login" | "guest";
+/** Pola zalogowanego gościa, które można przypisać do parametrów procesu. */
+const GUEST_FIELDS = ["_guest.email", "_guest.name"] as const;
+
 export interface FormTriggerState {
   channels: FormChannels;
   form: Form;
   process_id: string;
   mapping: Record<string, string>;
+  access: FormAccess;
   login_required: boolean;
   /** strony (schemat://host), których skrypty mogą wołać API formularza z przeglądarki (CORS) */
   origins: string;
@@ -50,6 +56,7 @@ export const formState = (config?: Partial<Omit<FormTriggerState, "origins" | "c
   process_id: config?.process_id ?? "",
   mapping: config?.mapping ?? {},
   json_keys: config?.json_keys ?? {},
+  access: config?.access ?? (config?.login_required ? "login" : "open"),
   login_required: config?.login_required ?? false,
   origins: Array.isArray(config?.origins) ? config.origins.join(", ") : (config?.origins ?? ""),
   intro: config?.intro ?? "",
@@ -71,12 +78,16 @@ export function formConfig(state: FormTriggerState, savedKeys?: ReadonlySet<stri
   const after = allFields(form);
   const renamed = new Map(allFields(state.form).map((f, i) => [f.key, after[i]?.key ?? f.key]));
   const keys = new Set(after.filter(isInput).map((f) => f.key));
-  const now = (key: string) => (keys.has(renamed.get(key) ?? "") ? (renamed.get(key) as string) : "");
+  const access: FormAccess = state.channels === "api" ? "open" : state.access;
+  const now = (key: string) => {
+    if (access === "guest" && (GUEST_FIELDS as readonly string[]).includes(key)) return key;
+    return keys.has(renamed.get(key) ?? "") ? (renamed.get(key) as string) : "";
+  };
   const chat = state.conversation;
   const conversation = { ...chat, enabled: chat.enabled && state.channels !== "api", followup_field: now(chat.followup_field) };
   const mapping = Object.fromEntries(Object.entries(state.mapping).flatMap(([param, field]) => (now(field) ? [[param, now(field)]] : [])));
   const json_keys = Object.fromEntries(Object.entries(state.json_keys).flatMap(([field, name]) => (now(field) && name.trim() ? [[now(field), name.trim()]] : [])));
-  return { ...state, form, conversation, mapping, json_keys, login_required: state.channels !== "api" && state.login_required };
+  return { ...state, form, conversation, mapping, json_keys, access, login_required: access === "login" };
 }
 
 interface ProcessItem {
@@ -150,7 +161,8 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
             <tbody className="divide-y divide-border">
               {process.inputs.map((param) => {
                 const same = fields.find((f) => f.key === param.key)?.label;
-                const choices = [{ value: "", label: same ? t("trigger.form.same_key", { name: same }) : t("trigger.form.not_filled") }, ...fields.map((f) => ({ value: f.key, label: f.label }))];
+                const guest = value.access === "guest" && value.channels !== "api" ? GUEST_FIELDS.map((key) => ({ value: key, label: t(`trigger.form.${key.replace("_guest.", "guest_")}`) })) : [];
+                const choices = [{ value: "", label: same ? t("trigger.form.same_key", { name: same }) : t("trigger.form.not_filled") }, ...fields.map((f) => ({ value: f.key, label: f.label })), ...guest];
                 return (
                   <tr key={param.key}>
                     <th scope="row" className="break-words py-2 pr-3 text-left font-normal">{param.label || param.key}</th>
@@ -178,7 +190,7 @@ export function FormTriggerProcess({ value, onChange, error, warning }: { value:
 }
 
 /** Pod czym formularz jest wystawiony i kto ma do niego dostęp (na górze „Konfiguracji”). */
-export function FormAccessFields({ value, onChange, login, onLogin }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** „Tylko zalogowani”: strona wymaga logowania, a API autoryzacji */ login: boolean; onLogin: (login: boolean) => void }) {
+export function FormAccessFields({ value, onChange, access, onAccess }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; /** ograniczony dostęp: strona wymaga logowania albo kodu, a API autoryzacji */ access: FormAccess; onAccess: (access: FormAccess) => void }) {
   const t = useT();
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -192,13 +204,15 @@ export function FormAccessFields({ value, onChange, login, onLogin }: { value: F
           { value: "api", label: t("trigger.form.channels.api") },
         ]}
       />
-      <Segmented<"open" | "login">
+      <Segmented<FormAccess>
         label={t("trigger.form.access")}
-        value={login ? "login" : "open"}
-        onChange={(v) => onLogin(v === "login")}
+        value={access}
+        onChange={onAccess}
         options={[
           { value: "open", label: t("trigger.form.access.open") },
           { value: "login", label: t("trigger.form.access.login") },
+          // gość loguje się na stronie, więc samo API go nie ma
+          ...(value.channels !== "api" ? [{ value: "guest" as const, label: t("trigger.form.access.guest") }] : []),
         ]}
       />
     </div>

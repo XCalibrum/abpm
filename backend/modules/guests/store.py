@@ -22,6 +22,8 @@ class AccessConfig(BaseModel):
     session_hours: int = Field(default=12, ge=1, le=720)
     #: nowy kod pocztą od razu po zalogowaniu
     send_after_login: bool = False
+    #: „Wyślij mi kod” na ekranie logowania
+    code_request: bool = True
 
 
 async def access_of(s: AsyncSession, kind: str, subject_id: str) -> AccessConfig:

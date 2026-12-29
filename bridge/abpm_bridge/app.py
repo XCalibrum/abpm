@@ -38,6 +38,10 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
     ("/api/public-forms/{token}", ("GET", "POST")),
+    # gość z kodem: prośba o kod, logowanie i wylogowanie (sesja idzie w nagłówku X-XBPM-Guest)
+    ("/api/public-forms/{token}/guest/code", ("POST",)),
+    ("/api/public-forms/{token}/guest/login", ("POST",)),
+    ("/api/public-forms/{token}/guest/logout", ("POST",)),
     # rozmowa w formularzu: odpowiedź na pytanie (odpytywanie) i plik z wyniku procesu
     ("/api/public-forms/{token}/answers/{event_id}", ("GET",)),
     ("/api/public-forms/{token}/answers/{event_id}/files/{artifact_id}", ("GET",)),

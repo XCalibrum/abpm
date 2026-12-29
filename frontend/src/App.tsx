@@ -60,6 +60,7 @@ import { QuickActionFormPage } from "@/modules/objects/QuickActionFormPage";
 import { RecordTriggerFormPage } from "@/modules/objects/RecordTriggerFormPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
+import { GuestsPage } from "@/modules/triggers/GuestsPage";
 import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
@@ -242,6 +243,7 @@ export function App() {
           <Route path="config/objects/:objectId/record-triggers/:triggerId" element={<RecordTriggerFormPage />} />
           <Route path="config/triggers" element={<TriggersPage />} />
           <Route path="config/triggers/:serviceId" element={<TriggerFormPage />} />
+          <Route path="config/triggers/:serviceId/guests" element={<GuestsPage />} />
           <Route path="config/triggers/:serviceId/devices" element={<PageDevicesPage />} />
           <Route path="config/triggers/:serviceId/devices/new" element={<PageDevicePage />} />
           <Route path="config/triggers/:serviceId/devices/:deviceId" element={<PageDevicePage />} />

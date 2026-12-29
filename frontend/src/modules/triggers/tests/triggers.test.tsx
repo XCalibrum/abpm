@@ -85,7 +85,7 @@ describe("Usługi wyzwalające", () => {
     });
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Jira");
-    await user.type(screen.getByLabelText(/Zdarzenie/), "nowe_zgloszenie");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "nowe_zgloszenie");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     const url = await screen.findByLabelText("Adres webhooka");
     expect(url).toHaveValue(`${window.location.origin}/api/hooks/SEKRET`);
@@ -102,7 +102,7 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/Nazwa/), "Jira");
-    await user.type(screen.getByLabelText(/Zdarzenie/), "nowe_zgloszenie");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "nowe_zgloszenie");
     await user.click(screen.getByRole("switch", { name: "Dostępna z zewnątrz (przez most)" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(await screen.findByLabelText("Adres z zewnątrz")).toHaveValue("https://hooks.firma.pl/api/hooks/X");
@@ -181,7 +181,7 @@ describe("Usługi wyzwalające", () => {
     });
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Leady");
-    await user.type(screen.getByLabelText(/Zdarzenie/), "lead");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "lead");
     await user.click(screen.getByText("Ustawienia dostawcy zdarzeń"));
     expect(screen.queryByLabelText("Parametr do odesłania")).toBeNull();
     expect(screen.queryByLabelText("Nagłówek z podpisem")).toBeNull();
@@ -211,7 +211,7 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Kafka");
     await user.click(screen.getByRole("radio", { name: "Temat" }));
-    await user.type(screen.getByLabelText(/Zdarzenie/), "z_kafki");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "z_kafki");
     await user.type(screen.getByLabelText(/Serwery/), "k:9092");
     await user.type(screen.getByLabelText(/Temat/), "t");
     await user.type(screen.getByLabelText(/Grupa konsumentów/), "g");
@@ -229,7 +229,7 @@ describe("Usługi wyzwalające", () => {
     });
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Czat");
-    await user.type(screen.getByLabelText(/Zdarzenie/), "czat");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "czat");
     await user.click(screen.getByRole("radio", { name: "OAuth (zewnętrzny IdP)" }));
     await user.type(screen.getByLabelText(/Wystawca tokenów/), "https://idp.pl");
     await user.type(screen.getByLabelText(/Odbiorca tokenów/), "abpm");
@@ -272,7 +272,7 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Kafka");
     await user.click(screen.getByRole("radio", { name: "Temat" }));
-    await user.type(screen.getByLabelText(/Zdarzenie/), "z_kafki");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "z_kafki");
     await user.type(screen.getByLabelText(/Serwery/), "k:9093");
     await user.type(screen.getByLabelText(/Temat/), "t");
     await user.type(screen.getByLabelText(/Grupa konsumentów/), "g");
@@ -432,7 +432,7 @@ describe("Wyzwalacz kolejki", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Rabbit");
     await user.click(screen.getByRole("radio", { name: "Kolejka" }));
-    await user.type(screen.getByLabelText(/Zdarzenie/), "z_kolejki");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "z_kolejki");
     await user.type(screen.getByLabelText(/Adres/), "amqps://rabbit:5671/abpm");
     await user.type(screen.getByLabelText(/^Kolejka/), "zamowienia");
     await user.click(screen.getByRole("button", { name: "Wybierz: Poświadczenie" }));
@@ -477,7 +477,7 @@ describe("Odbiornik SOAP", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Wnioski SOAP");
     await user.click(screen.getByRole("radio", { name: /SOAP/ }));
-    await user.type(screen.getByLabelText(/Zdarzenie/), "zgloszenie");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "zgloszenie");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(await screen.findByLabelText("Adres odbiornika SOAP")).toHaveValue(`${window.location.origin}/api/soap/S`);
     expect(screen.getByText(/kopertę SOAP 1.1 albo 1.2/)).toBeInTheDocument();
@@ -518,7 +518,7 @@ describe("Harmonogram", () => {
     });
     renderApp(<App />, { route: "/config/triggers/new?kind=schedule" });
     await user.type(await screen.findByLabelText(/Nazwa/, { selector: "input" }), "Raport co rano");
-    await user.type(screen.getByLabelText(/^Zdarzenie/), "raport_rano");
+    await user.type(screen.getByRole("textbox", { name: /^Zdarzenie/ }), "raport_rano");
     await user.click(screen.getByRole("button", { name: "Poniedziałki 8:00" }));
     expect(screen.getByLabelText(/Harmonogram \(cron\)/)).toHaveValue("0 8 * * 1");
     expect(await screen.findByText(/Najbliższe terminy \(Europe\/Warsaw\)/)).toBeInTheDocument();
@@ -606,7 +606,7 @@ describe("Kontrakt odbiornika SOAP", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Zamówienia");
     await user.click(screen.getByRole("radio", { name: /SOAP/ }));
-    await user.type(screen.getByLabelText(/Zdarzenie/), "zamowienie");
+    await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "zamowienie");
     await user.click(screen.getByRole("radio", { name: "Operacje" }));
     await user.type(screen.getByLabelText("Nazwa operacji"), "Zloz");
     await user.type(screen.getByLabelText("Nazwa pola"), "numer");

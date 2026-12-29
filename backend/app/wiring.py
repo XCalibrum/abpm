@@ -228,7 +228,7 @@ def build_container(settings: Settings) -> Container:
     }
     # A52: goście usług z formularzem i stroną, usunięta usługa zabiera swoich gości
     guests = guests_module.Guests(
-        db.sessionmaker, TriggerSubjects(), GuestMail(http, mail_auth, mail_content)
+        db.sessionmaker, TriggerSubjects(settings.bridge_public_url or ""), GuestMail(http, mail_auth, mail_content)
     )
     triggers_module.DELETE_HOOKS[:] = [
         lambda s, service_id: guests_module.forget(s, GUEST_TRIGGER, service_id)

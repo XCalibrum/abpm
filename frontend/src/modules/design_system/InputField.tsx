@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { forwardRef, useId } from "react";
 import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
 import { FieldTranslations } from "./FieldTranslations";
+import { InfoTip } from "./InfoTip";
 
 export interface InputFieldProps {
   label: string;
@@ -20,13 +22,16 @@ export interface InputFieldProps {
   maxLength?: number;
   /** odnośnik pola dla wartości w innych językach (np. `skill:<id>:name`), pokazuje ikonę języków */
   translateRef?: string;
+  /** podpowiedź przy etykiecie (ikona informacji zamiast przypisu pod polem) */
+  info?: string;
 }
 
 /** Pole formularza (kontrolowane) z etykietą i błędem pod polem — do okien i kreatorów. */
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
-  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength, translateRef },
+  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength, translateRef, info },
   ref,
 ) {
+  const t = useT();
   const id = useId();
   const errId = `${id}-err`;
   return (
@@ -36,6 +41,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
           {label}
           {required && <span aria-hidden> *</span>}
         </label>
+        {info && <InfoTip text={info} label={`${t("info.more")}: ${label}`} />}
         {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} />}
       </span>
       <input

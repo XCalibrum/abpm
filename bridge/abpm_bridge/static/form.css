@@ -55,3 +55,10 @@ body.ocean::after { content: ""; position: fixed; inset: 19% 0 0; pointer-events
 @media (prefers-reduced-motion: reduce) { .wait::after { animation: none; } }
 .turn.a ul { margin: .25rem 0 0; padding-left: 1.2rem; }
 .turn.a a { color: var(--accent); }
+
+/* Gość z kodem: przyciski ekranu logowania, pasek zalogowanego i pliki pobierane skryptem */
+form .field + .field { margin-top: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.guest { max-width: 42rem; margin: 0 auto; padding: 0 1rem; display: flex; justify-content: flex-end; align-items: center; gap: .6rem; font-size: .85rem; position: relative; z-index: 1; }
+.guest span { background: var(--card); border-radius: 999px; padding: .2rem .7rem; }
+.linklike { margin: 0; padding: .2rem .5rem; background: var(--card); color: var(--accent); text-decoration: underline; }

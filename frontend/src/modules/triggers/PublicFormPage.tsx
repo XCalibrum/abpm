@@ -10,9 +10,10 @@ import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
 import { useLogo, useLook } from "@/shared/look";
 import { LoginOctopus, StyledBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
-import { api, ApiError, humanMessage } from "@/shared/api";
+import { api, apiUrl, ApiError, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { forgetGuest, GuestGate, guestHeaders } from "./GuestGate";
 
 interface PublicForm {
   name: string;
@@ -20,6 +21,10 @@ interface PublicForm {
   form?: Form;
   done_message?: string;
   needs_login: boolean;
+  /** dostęp „Gość z kodem” bez sesji: najpierw ekran z adresem i kodem */
+  needs_guest?: boolean;
+  can_send?: boolean;
+  guest?: { email: string; name: string };
   theme?: "ocean" | "plain";
   /** tryb rozmowy: kolejne pytania w tym samym formularzu */
   conversation?: { max_turns: number; followup_field: string } | null;
@@ -75,7 +80,7 @@ export function PublicFormPage() {
   const submission = useRef(newId());
 
   const fetchForm = useCallback(() => {
-    api<PublicForm>(`/public-forms/${token}?lang=${encodeURIComponent(locale)}`).then(
+    api<PublicForm>(`/public-forms/${token}?lang=${encodeURIComponent(locale)}`, { headers: guestHeaders(token) }).then(
       (def) => {
         setLoad({ state: "ready", def });
         if (def.form) setValues((v) => (Object.keys(v).length ? v : initialValues(formOf(def.form as Form))));
@@ -95,7 +100,7 @@ export function PublicFormPage() {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
-      api<Answer>(`/public-forms/${token}/answers/${waitingFor}`).then(
+      api<Answer>(`/public-forms/${token}/answers/${waitingFor}`, { headers: guestHeaders(token) }).then(
         (answer) => {
           if (!live) return;
           setTurns((all) => all.map((x) => (x.eventId === waitingFor ? { ...x, answer } : x)));
@@ -124,6 +129,15 @@ export function PublicFormPage() {
   }
   const { def } = load;
   if (def.needs_login) return user ? null : <LoginPage />;
+  if (def.needs_guest) {
+    return (
+      <Shell theme={def.theme ?? "ocean"} mood={"idle"}>
+        <Card title={def.name}>
+          <GuestGate token={token} canSend={def.can_send === true} onLogin={fetchForm} />
+        </Card>
+      </Shell>
+    );
+  }
   const form = formOf(def.form ?? { sections: [] });
   const chat = def.conversation;
   // w kolejnych pytaniach rozmowy osoba wypełnia tylko pole rozmowy (gdy autor je wskazał), reszta zostaje z pierwszego
@@ -139,6 +153,7 @@ export function PublicFormPage() {
       const only = last && chat ? chat.followup_field : "";
       const sent = await api<{ event_id: string }>(`/public-forms/${token}`, {
         method: "POST",
+        headers: guestHeaders(token),
         body: { values: toPayload(shown, values), submission_id: submission.current, ...(last ? { continue_from: last.eventId } : {}) },
       });
       if (chat) {
@@ -151,6 +166,8 @@ export function PublicFormPage() {
         setErrors(Object.fromEntries(e.issues.filter((i) => i.path.startsWith("values.")).map((i) => [i.path.slice("values.".length), i.message])));
       }
       setMessage(humanMessage(e));
+      // sesja gościa wygasła albo właściciel ją zakończył: wracamy do ekranu z kodem
+      if (e instanceof ApiError && e.code === "guests.required") fetchForm();
     } finally {
       setBusy(false);
     }
@@ -163,6 +180,13 @@ export function PublicFormPage() {
     setDone(false);
   };
 
+  const logout = async () => {
+    await api(`/public-forms/${token}/guest/logout`, { method: "POST", headers: guestHeaders(token) }).catch(() => undefined);
+    forgetGuest(token);
+    again();
+    fetchForm();
+  };
+
   const answerState = last?.answer?.status;
   const mood: OctoMood = done || answerState === "done" ? "happy" : busy || answerState === "working" ? "busy" : message || answerState === "failed" ? "oops" : "idle";
   const left = last?.answer?.turns_left ?? null;
@@ -171,6 +195,14 @@ export function PublicFormPage() {
   return (
     <Shell theme={def.theme ?? "ocean"} mood={mood}>
       <Card title={def.name}>
+        {def.guest && (
+          <p className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted">
+            <span>{def.guest.name || def.guest.email}</span>
+            <Button variant="ghost" onClick={() => void logout()}>
+              {t("pubform.guest.logout")}
+            </Button>
+          </p>
+        )}
         {turns.length > 0 ? (
           <div className="space-y-5" data-testid="pubform-thread">
             {turns.map((turn) => (
@@ -233,6 +265,15 @@ function TurnsLeft({ left, total }: { left: number; total: number }) {
   );
 }
 
+/** Plik za sesją gościa: pobranie z nagłówkiem i zapis z pamięci przeglądarki. */
+async function download(href: string, name: string, headers: Record<string, string>) {
+  const res = await fetch(href, { headers });
+  if (!res.ok) return;
+  const url = URL.createObjectURL(await res.blob());
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Jedno pytanie rozmowy (tylko do odczytu) i odpowiedź pod nim. */
 function TurnView({ turn, form, token, label }: { turn: Turn; form: Form; token: string; label: string }) {
   const t = useT();
@@ -262,7 +303,16 @@ function TurnView({ turn, form, token, label }: { turn: Turn; form: Form; token:
               <p className="text-xs text-muted">{t("pubform.files")}</p>
               <ul className="list-disc pl-5 text-sm">
                 {answer.files.map((f) => {
-                  const href = f.id ? `/api/public-forms/${token}/answers/${turn.eventId}/files/${f.id}` : f.url;
+                  const href = f.id ? apiUrl(`/public-forms/${token}/answers/${turn.eventId}/files/${f.id}`) : f.url;
+                  if (href && f.id && guestHeaders(token)["X-XBPM-Guest"]) {
+                    return (
+                      <li key={f.id}>
+                        <button type="button" className="link" onClick={() => void download(href, f.name, guestHeaders(token))}>
+                          {f.name}
+                        </button>
+                      </li>
+                    );
+                  }
                   return href ? (
                     <li key={f.id ?? f.url}>
                       <a className="link" href={href} target="_blank" rel="noopener noreferrer">

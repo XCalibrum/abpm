@@ -1,5 +1,8 @@
 # CHANGELOG A28 mail
 
+## 0.5.2 (2026-12-29)
+- Szablony: bez nazwy odbiorcy powitanie nie zostawia przecinka (samo „Dzień dobry!”).
+
 ## 0.5.1 (2026-12-29)
 - Ciemny motyw wiadomości: linia nad stopką nie świeci już jasnym kolorem.
 

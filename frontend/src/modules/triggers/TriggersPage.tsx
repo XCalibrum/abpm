@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Webhook, Zap } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
@@ -16,7 +16,7 @@ import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
 import { TriggerSample, type TriggerSampleValue } from "./TriggerSample";
 import { SoapContract, soapConfig, soapState, type SoapContractValue } from "./SoapContract";
-import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, FormThemeField, FormAccessFields, formState, type FormChannels, type FormTriggerState } from "./FormTrigger";
+import { formConfig, FormTriggerBuilder, FormTriggerFields, FormTriggerProcess, FormThemeField, FormAccessFields, formState, type FormAccess, type FormChannels, type FormTriggerState } from "./FormTrigger";
 import { CronField, ScheduleCountdown, SchedulePanel, type ScheduleInfo } from "./ScheduleTrigger";
 import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from "./WebhookOptions";
 
@@ -370,7 +370,7 @@ export function TriggerFormPage() {
       setErrors([t("trigger.addon.incomplete")]);
       return;
     }
-    if (formApi && formTrigger.login_required && authMode === "token") {
+    if (formApi && formTrigger.access !== "open" && authMode === "token") {
       setErrors([t("trigger.form.auth_required")]);
       return;
     }
@@ -423,12 +423,22 @@ export function TriggerFormPage() {
     ) : (
       content
     );
-  /** „Tylko zalogowani” w formularzu. Samo API nie zapisuje flagi logowania, więc poznaje się je po autoryzacji. */
-  const formLogin = formTrigger.login_required || (formTrigger.channels === "api" && authMode !== "token");
-  const setFormLogin = (login: boolean) => {
-    setFormTrigger({ ...formTrigger, login_required: login });
-    if (!login) setAuthMode("token");
+  /** Dostęp do formularza. Samo API nie zapisuje logowania, więc „Tylko zalogowani” poznaje się po autoryzacji. */
+  const formAccess: FormAccess = formTrigger.channels === "api" ? (formTrigger.access !== "open" || authMode !== "token" ? "login" : "open") : formTrigger.access;
+  const formRestricted = formAccess !== "open";
+  const setFormAccess = (access: FormAccess) => {
+    setFormTrigger({ ...formTrigger, access, login_required: access === "login" });
+    if (access === "open") setAuthMode("token");
   };
+  /** Nowa usługa ma „Podstawowe informacje” przy każdym rodzaju, więc wybór rodzaju nie skacze przy zmianie. */
+  const basicsSection = (content: ReactNode) =>
+    editing ? (
+      kindSection(t("trigger.section.basics"), "basics", content)
+    ) : (
+      <Card title={t("trigger.section.basics")} collapseKey="trigger.sections.basics">
+        {content}
+      </Card>
+    );
   /** Wybór autoryzacji nadawcy z ustawieniami. */
   const auth = (
     <>
@@ -441,7 +451,7 @@ export function TriggerFormPage() {
             onChange={setAuthMode}
             options={[
               // przy „Tylko zalogowani” sam adres nie wystarcza
-              ...(isForm(kind) && formLogin ? [] : [{ value: "token" as const, label: t("trigger.auth.token") }]),
+              ...(isForm(kind) && formRestricted ? [] : [{ value: "token" as const, label: t("trigger.auth.token") }]),
               { value: "oauth_external", label: t("trigger.auth.oauth_external") },
               { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
             ]}
@@ -466,17 +476,15 @@ export function TriggerFormPage() {
     </>
   );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
-  /** Przy edycji webhooka, SOAP, formularza i harmonogramu „Włączona” stoi w pierwszym wierszu obok dziennika. */
-  const enabledOnTop = editing && (hasAddress(kind) || scheduled(kind) || isForm(kind));
-  const enabledSwitch = <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />;
-  const showExternal = (hasAddress(kind) || isForm(kind)) && bridge.enabled;
-  /** W usługach z sekcjami przełączniki należą do „Konfiguracji”, w pozostałych stoją na końcu. */
-  const switches = !(editing && listens(kind)) && kind !== "page" && (!enabledOnTop || showExternal) && (
-    <div className="flex flex-wrap gap-x-8 gap-y-2">
-      {!enabledOnTop && enabledSwitch}
-      {showExternal && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
+  /** „Włączona” stoi w pierwszym wierszu. Edytowaną kolejkę i temat włącza Start w polu „Stan”, „Strona” nie ma wyłącznika. */
+  const enabledOnTop = kind !== "page" && !(editing && listens(kind));
+  const enabledBox = enabledOnTop && (
+    <div className="flex !min-w-0 !flex-none items-center rounded-lg border border-border px-3 py-2">
+      <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
     </div>
   );
+  /** Dostęp z zewnątrz: w „Konfiguracji”, a w usługach bez sekcji na końcu. */
+  const switches = (hasAddress(kind) || isForm(kind)) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />;
 
   if (editing && !audit && !errors.length) return <ProgressIndicator active step={t("common.loading")} />;
   if (audit?.kind === "page") return <PageServicePage service={audit} back={back} />;
@@ -531,28 +539,29 @@ export function TriggerFormPage() {
           ) : undefined
         }
       >
-        {editing && (broker || enabledOnTop) ? (
+        {!editing ? (
+          enabledBox && <div className="flex">{enabledBox}</div>
+        ) : broker || enabledOnTop ? (
           // stan (albo „Włączona”) i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
           <div className="flex flex-wrap items-stretch gap-3 *:min-w-72 *:flex-1">
-            {enabledOnTop && <div className="flex !min-w-0 !flex-none items-center rounded-lg border border-border px-3 py-2">{enabledSwitch}</div>}
+            {enabledBox}
             {scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
             {broker && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
             <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />
           </div>
         ) : (
           <>
-            {editing && listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
-            {editing && <EventsPanel serviceId={serviceId} />}
+            {listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
+            <EventsPanel serviceId={serviceId} />
           </>
         )}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
-        {kindSection(t("trigger.section.basics"), "basics", <>
+        {basicsSection(<>
+          {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
           <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
-          {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
-          {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
+          {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} info={scheduled(kind) ? undefined : t("trigger.event_hint")} />}
           {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
           {isForm(kind) && formTrigger.channels !== "api" && <FormThemeField value={formTrigger} onChange={setFormTrigger} />}
-          {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
         </>)}
         {kind === "addon" && audit?.config.addon && (
           <p className="text-sm">
@@ -637,17 +646,27 @@ export function TriggerFormPage() {
           {switches}
         </>)}
         {isForm(kind) && kindSection(t("trigger.section.config"), "config", <>
-          <FormAccessFields value={formTrigger} onChange={setFormTrigger} login={formLogin} onLogin={setFormLogin} />
+          <FormAccessFields value={formTrigger} onChange={setFormTrigger} access={formAccess} onAccess={setFormAccess} />
+          {formAccess === "guest" &&
+            (editing ? (
+              <div>
+                <LinkButton to={`${BASE}/${serviceId}/guests`}>
+                  <Users size={14} aria-hidden />
+                  {t("trigger.guests")}
+                </LinkButton>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">{t("trigger.guests.after_save")}</p>
+            ))}
           {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={false} form channels={formTrigger.channels} external={outside} />}
           <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />
-          {formApi && (formLogin || authMode !== "token") && (
+          {formApi && (formRestricted || authMode !== "token") && (
             <Card title={t("trigger.form.api_auth")} collapseKey="trigger.sections.auth">
               {auth}
             </Card>
           )}
           {switches}
         </>)}
-        {!isForm(kind) && !hasAddress(kind) && !scheduled(kind) && switches}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

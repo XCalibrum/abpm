@@ -25,6 +25,19 @@ MAX_INTRO = 2000
 CHANNELS = ("form", "api", "both")
 #: wygląd strony publicznej: morze z ośmiornicą (domyślny) albo zwykła strona
 THEMES = ("ocean", "plain")
+#: kto może wypełnić: każdy z linkiem, zalogowany w XBPM albo gość z kodem jednorazowym
+ACCESS = ("open", "login", "guest")
+#: dane zalogowanego gościa w treści zdarzenia (wstawia je serwer) i pola, które można przypisać do parametrów
+GUEST_KEY = "_guest"
+GUEST_FIELDS = ("_guest.email", "_guest.name")
+
+
+def access_of(config: dict[str, Any]) -> str:
+    """Zapis sprzed pola ``access`` ma tylko ``login_required``."""
+    value = str(config.get("access") or "")
+    if value in ACCESS:
+        return value
+    return "login" if config.get("login_required") is True else "open"
 
 
 def theme_of(config: dict[str, Any]) -> str:
@@ -126,15 +139,16 @@ def from_api(config: dict[str, Any], form: Form, data: dict[str, Any]) -> dict[s
 
 
 def _access(config: dict[str, Any]) -> dict[str, Any]:
-    """Kanały, logowanie na stronie, autoryzacja API i dostępność z zewnątrz (sprzeczne ustawienia = błąd)."""
+    """Kanały, dostęp do strony, autoryzacja API i dostępność z zewnątrz (sprzeczne ustawienia = błąd)."""
     channels = str(config.get("channels") or "form")
     if channels not in CHANNELS:
         raise DomainError(
             "triggers.form_channels", "Wybierz formularz, API albo oba.", status_code=422
         )
-    login = channels != "api" and config.get("login_required") is True
+    access = access_of(config) if channels != "api" else "open"
+    login = access == "login"
     auth = clean_auth(config.get("auth") if channels != "form" else None)
-    if login and channels == "both" and auth["mode"] == "token":
+    if access != "open" and channels == "both" and auth["mode"] == "token":
         raise DomainError(
             "triggers.form_access",
             "Formularz wymaga logowania, więc API z samym adresem by to omijało. Wybierz dla API autoryzację OAuth.",
@@ -147,7 +161,12 @@ def _access(config: dict[str, Any]) -> dict[str, Any]:
             "Formularz z logowaniem działa tylko w sieci wewnętrznej. Wyłącz logowanie albo dostęp z zewnątrz.",
             status_code=422,
         )
-    out: dict[str, Any] = {"channels": channels, "login_required": login, "auth": auth}
+    out: dict[str, Any] = {
+        "channels": channels,
+        "access": access,
+        "login_required": login,
+        "auth": auth,
+    }
     origins = _origins(config.get("origins")) if channels != "form" else []
     if origins:
         out["origins"] = origins
@@ -182,7 +201,7 @@ def _form(raw: Any) -> Form:
 
 
 def clean(config: dict[str, Any]) -> dict[str, Any]:
-    """Konfiguracja usługi „formularz”: sam formularz, proces, mapowanie pól, wymóg logowania i komunikat po wysłaniu."""
+    """Konfiguracja usługi „formularz”: sam formularz, proces, mapowanie pól, dostęp i komunikat po wysłaniu."""
     form = _form(config.get("form"))
     keys = {f.key for f in form.input_fields()}
     process_id = str(config.get("process_id") or "").strip()
@@ -190,17 +209,18 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
         raise DomainError(
             "triggers.form_process", "Wybierz proces do uruchomienia.", status_code=422
         )
+    access = _access(config)
+    sources = keys | (set(GUEST_FIELDS) if access["access"] == "guest" else set())
     raw_map = config.get("mapping")
     mapping = (
         {
             str(param): str(field)
             for param, field in raw_map.items()
-            if isinstance(param, str) and field in keys
+            if isinstance(param, str) and field in sources
         }
         if isinstance(raw_map, dict)
         else {}
     )
-    access = _access(config)
     chat = conversation.clean(config.get("conversation"), {f.key for f in form.input_fields()})
     if chat is not None and access["channels"] == "api":
         raise DomainError(
@@ -229,7 +249,7 @@ def public_view(name: str, config: dict[str, Any]) -> dict[str, Any]:
         "intro": config.get("intro", ""),
         "form": config.get("form", {}),
         "done_message": config.get("done_message", ""),
-        "login_required": config.get("login_required") is True,
+        "login_required": access_of(config) == "login",
         "theme": theme_of(config),
         "conversation": conversation.public_view(config),
     }
@@ -277,6 +297,9 @@ def start_params(
     """Parametry startu procesu z odpowiedzi: pole wskazane w mapowaniu, a gdy nie ma mapowania, pole o tym samym
     kluczu co parametr. Pusta wartość nie nadpisuje parametru."""
     params = {f.key for f in spec.inputs.all_fields() if f.is_input}
+    guest = values.get(GUEST_KEY)
+    if isinstance(guest, dict):
+        values = {**values, **{f"{GUEST_KEY}.{k}": v for k, v in guest.items()}}
     out: dict[str, Any] = {}
     for param in params:
         field = mapping.get(param) or (param if param in values else "")

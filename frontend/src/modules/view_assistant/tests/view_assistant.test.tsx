@@ -99,6 +99,33 @@ describe("czat na ekranie", () => {
     expect(screen.getByText("Sortowanie: Nazwa ↓")).toBeInTheDocument();
   });
 
+  it("spóźniona starsza rozmowa nie przejmuje odbierania działań", async () => {
+    rememberAgent("object_data", "a1");
+    let release = () => undefined as void;
+    let starts = 0;
+    const calls = api({
+      "POST /view-assistant/conversations": () => {
+        starts += 1;
+        if (starts !== 2) return { json: CONV };
+        return new Promise<{ json: unknown }>((done) => {
+          release = () => done({ json: { ...CONV, id: "c9" } });
+        });
+      },
+      "GET /view-assistant/conversations/c9/actions": () => ({ json: { pending: [], changes: [] } }),
+    });
+    const user = userEvent.setup();
+    app("/config/objects/o1/data");
+    await user.click(await screen.findByRole("button", { name: "Czat z agentem na tym ekranie" }));
+    await waitFor(() => expect(starts).toBe(1));
+    await user.click(await screen.findByRole("button", { name: "Nowa rozmowa" }));
+    await waitFor(() => expect(starts).toBe(2));
+    await user.click(await screen.findByRole("button", { name: "Nowa rozmowa" }));
+    await waitFor(() => expect(starts).toBe(3));
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.some((c) => c.path.startsWith("/view-assistant/conversations/c9/"))).toBe(false);
+  });
+
   it("nie wykonuje działania, gdy człowiek przeszedł na inny ekran", async () => {
     rememberAgent("object_data", "a1");
     let served = false;

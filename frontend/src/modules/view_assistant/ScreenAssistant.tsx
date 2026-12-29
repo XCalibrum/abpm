@@ -104,6 +104,7 @@ export function ScreenAssistant() {
   const [changes, setChanges] = useState<Change[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fresh = useRef(false);
+  const starts = useRef(0);
   const handled = useRef(new Set<string>());
   const known = useRef<Set<string> | null>(null);
 
@@ -230,9 +231,11 @@ export function ScreenAssistant() {
           subtitle={subtitle}
           assistant={agent}
           start={async () => {
+            const turn = ++starts.current;
             const conv = await api<ConversationDetail>("/view-assistant/conversations", { method: "POST", body: { agent_id: agent.agent_id, fresh: fresh.current }, note: "save.conversation" });
             fresh.current = false;
-            setConvId(conv.id);
+            // panel pokazuje rozmowę z ostatniego wywołania: spóźniona starsza nie może przejąć odbierania działań
+            if (turn === starts.current) setConvId(conv.id);
             return conv;
           }}
           send={(conversation, text) => api(`/view-assistant/conversations/${conversation}/messages`, { method: "POST", body: { text, tab: TAB, screen: snapshot(pathRef.current) } })}

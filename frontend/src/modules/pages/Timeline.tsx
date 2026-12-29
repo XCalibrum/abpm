@@ -247,7 +247,7 @@ function BoxContent({ item, columns }: { item: TimelineItem; columns: TimelineCo
  * Oś czasu strony: rekordy jako boxy na osi (poziomej albo pionowej), wskaźnik bieżącej chwili, przewijanie
  * i przybliżanie okna. Kliknięcie boxa otwiera pełny rekord tylko do odczytu.
  */
-export function Timeline({ pageId, c, params, target }: { pageId: string; c: Component; params: Record<string, string>; /** podstrona otwierana zamiast podglądu rekordu */ target?: string }) {
+export function Timeline({ pageId, c, params, target, version = 0 }: { pageId: string; c: Component; params: Record<string, string>; /** podstrona otwierana zamiast podglądu rekordu */ target?: string; version?: number }) {
   const t = useT();
   const locale = useLocale();
   const pages = usePageApi();
@@ -274,7 +274,7 @@ export function Timeline({ pageId, c, params, target }: { pageId: string; c: Com
       },
     );
     return () => ctrl.abort();
-  }, [base, c.id, paramsKey, lo, hi]);
+  }, [base, c.id, paramsKey, lo, hi, version]);
 
   const view = useMemo(() => range ?? fitRange(data?.items ?? [], new Date()), [range, data]);
   const vertical = cfg.orientation === "vertical";

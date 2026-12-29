@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.78.0 (2026-12-29)
+
+- `builder_get_page` podaje tablety pokazujące stronę (nazwa, czy połączony). Opis stron wyjaśnia kiosk i urządzenia. Strona z tabletami jest chroniona jak ta z linkiem publicznym: wersję i nazwę zmienia człowiek.
+
 ## 0.77.1 (2026-12-29)
 - Strony z linkiem publicznym (i ich strony nadrzędne): `builder_publish_page` i zmiana nazwy albo strony nadrzędnej są odmawiane, robi to człowiek.
 

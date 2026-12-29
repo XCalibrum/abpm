@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.26.1 (2026-12-29)
+- Kiosk (`/kiosk/…`) działa bez logowania (dostęp daje token urządzenia) i ma własny komunikat o braku sieci zamiast „Przerwy technicznej”.
+
 ## 0.26.0 — 2026-12-28
 - Pozycja menu z pozycjami podrzędnymi (np. dodatki pod MCP) ma strzałkę, która płynnie je zwija i rozwija. Stan pamięta przeglądarka (`abpm.sidebar.folded`), a wejście na ekran podrzędny rozwija gałąź.
 

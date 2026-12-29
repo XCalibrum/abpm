@@ -14,6 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,8 +25,8 @@ from app.deps import db_session
 from modules import audit, objects, settings, translations
 from modules.identity import Principal
 from modules.identity.deps import current_user
-from modules.pages import apps, data, public, publication, record_form, service
-from modules.pages.models import Page, PagePublication
+from modules.pages import apps, data, devices, public, publication, record_form, service
+from modules.pages.models import Page, PageDevice, PagePublication
 from modules.pages.spec import (
     END_PARAM,
     RECORD_PARAM,
@@ -42,6 +43,10 @@ _reads_all = RateLimiter(limit=3000, window=60.0)
 #: zapisy gości: z jednego adresu i łącznie dla publikacji (każdy może uruchomić wyzwalacze rekordów)
 _writes_ip = RateLimiter(limit=10, window=60.0)
 _writes_all = (RateLimiter(limit=60, window=60.0), RateLimiter(limit=300, window=3600.0))
+
+#: parowanie: kod ma 8 znaków, więc zgadywanie musi być wolne
+_pair_ip = RateLimiter(limit=10, window=60.0)
+_pair_all = RateLimiter(limit=60, window=60.0)
 
 #: największe dane jednego zapisu gościa (znaki JSON)
 MAX_WRITE = 64_000
@@ -63,9 +68,31 @@ def _who(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
+def _device(request: Request) -> PageDevice | None:
+    return getattr(request.state, "device", None)
+
+
+async def _device_publication(request: Request, s: AsyncSession, slug: str) -> PagePublication:
+    """Urządzenie z ciasteczkiem tokenu: ta sama zgoda co dla gości, także przy wyłączonym linku dla wszystkich."""
+    device, page = await devices.authenticate(s, slug, request.cookies.get(devices.COOKIE, ""))
+    pub = await publication.find(s, page.id)
+    if pub is None:
+        raise DomainError(
+            "kiosk.no_consent",
+            "Właściciel strony nie wybrał jeszcze, co pokazywać na urządzeniach.",
+            status_code=404,
+        )
+    request.state.device = device
+    if not _reads.allow(f"device:{device.id}") or not _reads_all.allow(pub.page_id):
+        raise _too_many()
+    return pub
+
+
 async def _publication(request: Request, s: AsyncSession, token: str) -> PagePublication:
     if not _ip_guard.allow(_who(request)):
         raise _too_many()
+    if getattr(request.state, "kiosk", False):
+        return await _device_publication(request, s, token)
     pub = await publication.by_token(s, token)
     if getattr(request.state, "via_bridge", False) and not pub.external:
         raise NotFound("strona", "-")
@@ -85,7 +112,7 @@ async def _user(request: Request, s: AsyncSession) -> Principal | None:
 
 @dataclass
 class Door:
-    """Sprawdzone wejście gościa na jedną stronę publikacji."""
+    """Sprawdzone wejście gościa (albo urządzenia) na jedną stronę publikacji."""
 
     pub: PagePublication
     page: Page
@@ -120,7 +147,8 @@ def _params(raw: str) -> dict[str, str]:
 async def _enter(request: Request, s: AsyncSession, token: str, page_id: str) -> Door:
     pub = await _publication(request, s, token)
     actor = "public"
-    if pub.login_required:
+    # token urządzenia zastępuje logowanie
+    if pub.login_required and _device(request) is None:
         user = await _user(request, s)
         if user is None:
             raise DomainError(
@@ -187,9 +215,26 @@ async def open_publication(
     page = await s.get(Page, pub.page_id) if pub.page_id in pages else None
     if page is None:
         raise NotFound("strona", "-")
-    if pub.login_required and await _user(request, s) is None:
+    device = _device(request)
+    if device is None and pub.login_required and await _user(request, s) is None:
         return {"name": page.name, "needs_login": True}
-    return await _view(s, pub, page, pages, lang)
+    out = await _view(s, pub, page, pages, lang)
+    if device is not None:
+        _kiosk_only(out)
+        out["device"] = {
+            "name": device.name,
+            "idle_seconds": device.idle_seconds,
+            "refresh_seconds": device.refresh_seconds,
+        }
+    return out
+
+
+def _kiosk_only(view: dict[str, Any]) -> None:
+    """Na tablecie nie ma przycisków prowadzących pod zewnętrzny adres: nie byłoby z niego powrotu."""
+    page = view["page"]
+    page["components"] = [
+        c for c in page["components"] if not (c["type"] == "button" and c["action"] == "url")
+    ]
 
 
 @public_router.get("/{token}/frame")
@@ -218,7 +263,10 @@ async def open_page(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     door = await _enter(request, s, token, page_id)
-    return await _view(s, door.pub, door.page, door.visit.pages, lang)
+    out = await _view(s, door.pub, door.page, door.visit.pages, lang)
+    if _device(request) is not None:
+        _kiosk_only(out)
+    return out
 
 
 _BASE = "/{token}/pages/{page_id}/components/{component_id}"
@@ -323,7 +371,8 @@ async def component_media(
     file, content = await apps.media(s, spec, component_id, given, record_id[:36])
     headers = {
         "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; media-src 'self'",
-        "Cache-Control": "private, max-age=300",
+        # po odwołaniu urządzenia nic nie zostaje w jego pamięci podręcznej
+        "Cache-Control": "private, no-store" if _device(request) else "private, max-age=300",
         "Accept-Ranges": "bytes",
     }
     part = apps.byte_range(request.headers.get("range", ""), len(content))
@@ -356,14 +405,18 @@ def _limit_write(request: Request, door: Door) -> None:
 def _audit_write(
     s: AsyncSession, request: Request, door: Door, component_id: str, action: str, record_id: str
 ) -> None:
+    device = _device(request)
+    data_ = {"component": component_id, "action": action, "record": record_id}
+    if device is not None:
+        data_["device"] = device.name
     audit.record(
         s,
         action="page.public_write",
         actor_type=audit.ActorType.API if door.actor == "public" else audit.ActorType.USER,
-        actor_id=door.actor,
+        actor_id=f"device:{device.id}" if device else door.actor,
         target_type="page",
         target_id=door.page.id,
-        data={"component": component_id, "action": action, "record": record_id},
+        data=data_,
         ip=_who(request),
     )
 
@@ -588,3 +641,109 @@ async def _mark_bridge(request: Request, s: AsyncSession = Depends(db_session)) 
 
 bridge_router = APIRouter(prefix="/bridge", dependencies=[Depends(_mark_bridge)])
 bridge_router.include_router(public_router)
+
+
+# ------------------------------------------------------------------------------------------------ urządzenia (kiosk)
+
+
+async def _mark_kiosk(request: Request) -> None:
+    request.state.kiosk = True
+
+
+class PairIn(BaseModel):
+    code: str = Field(min_length=1, max_length=20)
+
+
+#: własne trasy urządzeń: bez sesji, z tokenem w ciasteczku (ochrona CSRF jak dla sesji)
+kiosk_router = APIRouter(prefix="/kiosk", tags=["kiosk"])
+
+
+def _cookie(request: Request, response: Response, slug: str, token: str) -> None:
+    response.set_cookie(
+        devices.COOKIE,
+        token,
+        max_age=devices.COOKIE_AGE,
+        httponly=True,
+        samesite="strict",
+        secure=request.app.state.container.settings.secure_cookies,
+        path=f"/api/kiosk/{slug}",
+    )
+
+
+@kiosk_router.post("/pair")
+async def pair(
+    body: PairIn, request: Request, response: Response, s: AsyncSession = Depends(db_session)
+) -> dict[str, str]:
+    """Jednorazowy kod z XBPM za token urządzenia. Token trafia tylko do ciasteczka ``HttpOnly``."""
+    if not _pair_ip.allow(_who(request)) or not _pair_all.allow("all"):
+        raise _too_many()
+    slug, token = await devices.pair(s, body.code, _who(request))
+    await s.commit()
+    _cookie(request, response, slug, token)
+    return {"slug": slug}
+
+
+@kiosk_router.get("/{slug}/manifest.webmanifest")
+async def manifest(slug: str, request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    """Manifest aplikacji jednej strony: nazwa i ikona, zakres tylko ``/kiosk/<slug>/``. Bez danych strony."""
+    if not _ip_guard.allow(_who(request)):
+        raise _too_many()
+    kiosk, page = await devices.by_slug(s, slug)
+    scope = f"/kiosk/{kiosk.slug}/"
+    version = devices.icon_version(kiosk)
+    if version:
+        src = f"/api/kiosk/{kiosk.slug}/icon.png?v={version}"
+        icons = [{"src": src, "sizes": "512x512", "type": "image/png", "purpose": "any"}]
+    else:
+        icons = [
+            {"src": f"/icons/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"}
+            for n in (192, 512)
+        ]
+    body = {
+        "id": scope,
+        "name": page.name,
+        "short_name": page.name[:30],
+        "start_url": scope,
+        "scope": scope,
+        "display": "fullscreen",
+        "display_override": ["fullscreen", "standalone"],
+        "orientation": "any",
+        "background_color": "#ffffff",
+        "theme_color": "#ffffff",
+        "icons": icons,
+    }
+    return Response(json.dumps(body, ensure_ascii=False), media_type="application/manifest+json")
+
+
+@kiosk_router.get("/{slug}/icon.png")
+async def icon(slug: str, request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    if not _ip_guard.allow(_who(request)):
+        raise _too_many()
+    kiosk, _ = await devices.by_slug(s, slug)
+    if not kiosk.icon:
+        raise NotFound("ikona", "-")
+    return Response(
+        kiosk.icon, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"}
+    )
+
+
+@kiosk_router.get("/{slug}/session", status_code=204)
+async def session(slug: str, request: Request, s: AsyncSession = Depends(db_session)) -> Response:
+    """Odnawia ciasteczko urządzenia (przeglądarki kasują stare po 400 dniach). 401 = odwołane."""
+    token = request.cookies.get(devices.COOKIE, "")
+    await devices.authenticate(s, slug, token)
+    response = Response(status_code=204)
+    _cookie(request, response, slug[:32], token)
+    return response
+
+
+# te same trasy i te same granice co dla gości, pod ``/kiosk/<slug>``
+for _route in public_router.routes:
+    if isinstance(_route, APIRoute) and not _route.path.endswith("/frame"):
+        kiosk_router.add_api_route(
+            _route.path.removeprefix(public_router.prefix),
+            _route.endpoint,
+            methods=sorted(_route.methods or ()),
+            status_code=_route.status_code,
+            dependencies=[Depends(_mark_kiosk)],
+        )

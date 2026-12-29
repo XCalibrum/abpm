@@ -1,5 +1,10 @@
 # Changelog: pages (F12)
 
+## 0.23.0 (2026-12-29)
+- Urządzenia strony: lista ze stronami i szukaniem, dodawanie, jednorazowy kod z linkiem i kodem QR, zmiana nazwy i czasów, odwołanie, ikona aplikacji, instrukcja przypięcia iPada i Androida w (i).
+- Kiosk `/kiosk/<slug>/`: instalowalna aplikacja jednej strony (pełny ekran), bez menu i wyjścia z aplikacji, powrót na start po bezczynności, odświeżanie danych, komunikat o braku sieci i samoczynny powrót (także przy starcie, `kiosk-sw.js`).
+- Formularz i oś czasu: spóźniona odpowiedź nie nadpisuje nowszej, oś czasu odświeża się po zapisie na stronie.
+
 ## 0.22.1 (2026-12-29)
 - Link publiczny: teksty, grafiki i przyciski są częścią zgody, nowe lub zmienione są oznaczone do ponownego zapisania.
 

@@ -13,7 +13,7 @@ import secrets
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto
@@ -21,7 +21,7 @@ from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from modules import audit
 from modules.identity import Principal
 from modules.pages import public, service
-from modules.pages.models import Page, PagePublication
+from modules.pages.models import Page, PageDevice, PagePublication
 from modules.pages.spec import Component
 
 #: najwięcej stron w jednej publikacji i najwięcej stron, które mogą ją osadzić
@@ -116,9 +116,11 @@ def published(page: Page) -> list[Component]:
 
 
 async def is_public(s: AsyncSession, page_id: str) -> bool:
-    """Czy zmiana tej strony może trafić do gości: jest w włączonej publikacji albo jest nadrzędną takiej strony
-    (podstrona dziedziczy jej styl)."""
-    for pub in await s.scalars(select(PagePublication).where(PagePublication.enabled.is_(True))):
+    """Czy zmiana tej strony może trafić do gości: jest w włączonej publikacji (albo na tabletach) lub jest nadrzędną
+    takiej strony (podstrona dziedziczy jej styl)."""
+    tablets = select(PageDevice.page_id)
+    shared = or_(PagePublication.enabled.is_(True), PagePublication.page_id.in_(tablets))
+    for pub in await s.scalars(select(PagePublication).where(shared)):
         for granted in pub.grants or {}:
             current: str | None = granted
             seen: set[str] = set()

@@ -6,7 +6,16 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -90,3 +99,39 @@ class PagePublication(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class PageKiosk(Base):
+    """Strona jako aplikacja (``/kiosk/<slug>/``): stały, niesekretny adres i własna ikona."""
+
+    __tablename__ = "page_kiosks"
+
+    page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("pages.id", ondelete="CASCADE"), primary_key=True
+    )
+    slug: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    #: PNG 512×512 albo brak (wtedy ikona XBPM)
+    icon: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    icon_hash: Mapped[str | None] = mapped_column(String(12), nullable=True)
+
+
+class PageDevice(Base):
+    """Urządzenie (tablet) z dostępem do jednej strony. Odwołanie to usunięcie wiersza (``pages.devices``)."""
+
+    __tablename__ = "page_devices"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("pages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    idle_seconds: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
+    refresh_seconds: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    #: jednorazowy kod parowania (skrót) i koniec jego ważności
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    code_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    paired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

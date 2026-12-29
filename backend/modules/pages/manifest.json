@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
@@ -11,7 +11,9 @@
     "API: GET /api/pages (strony widoczne), GET /api/pages/{id}, GET …/components/{cid}/data, GET …/components/{cid}/records/{rid} (autor, object.manage albo udostępnienie); POST/PUT/DELETE /api/pages, GET/PUT …/shares, GET …/versions (object.manage)",
     "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)",
     "API: GET /api/pages/{id}/nav (ścieżka powrotu, menu, cele przejść), GET/POST …/components/{cid}/process (przycisk „Uruchom proces”, audyt page.run_process)",
-    "`link_imported`, `linked_processes`, `clean_css`, `find_publication`, `frame_ancestors`",
+    "`link_imported`, `linked_processes`, `clean_css`, `find_publication`, `frame_ancestors`, `device_names`, `KIOSK_COOKIE`",
+    "API: GET/POST /api/pages/{id}/devices, GET/PUT/DELETE …/devices/{did}, POST …/code, PUT/DELETE …/app-icon (object.manage): tablety strony i ikona jej aplikacji",
+    "API urządzeń (bez sesji, token w ciasteczku HttpOnly): POST /api/kiosk/pair, GET /api/kiosk/{slug}/manifest.webmanifest, /icon.png, /session i trasy stron jak dla gości pod /api/kiosk/{slug}",
     "API: GET/PUT /api/pages/{id}/public, POST …/public/rotate (object.manage): link publiczny, zgoda na to, co widzi gość, lista stron do ramki",
     "API publiczne: /api/public-pages/{token}… i /api/bridge/public-pages/… (bez sesji, tylko zatwierdzone komponenty, limity, audyt page.public_write)",
     "API: GET /api/pages/{id}/style (CSS opublikowanej strony), POST /api/pages/style/preview i /style/generate (object.manage)"

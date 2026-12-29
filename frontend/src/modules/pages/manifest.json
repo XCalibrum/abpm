@@ -1,11 +1,12 @@
 {
   "id": "F12",
   "name": "pages",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "status": "DONE",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
     "Chat z agentem (PageChat), Formularz (PageForm), LayoutField",
+    "KioskPage (/kiosk/:kid, tablety), PageDevicesPage i PageDevicePage (/config/pages/:pageId/devices)",
     "PublicPagePage (/public/page/:token, goście), PagePublicPage (/config/pages/:pageId/public)",
     "PagesPage (lista: podgląd w „Pracy”, edycja w Konfiguracji), PageViewPage, PageEditorPage, PageSharePage",
     "wykresy SVG: BarChart, LineChart, PieChart"

@@ -5,10 +5,13 @@ import { App } from "./App";
 import "./index.css";
 import { SentenceRouter } from "./modules/links";
 import { AdvancedViewProvider, CurrentUserProvider } from "./modules/shell";
+import { applyKioskHead, kioskSlug } from "./shared/kioskHead";
 import { registerServiceWorker } from "./shared/pwa";
 import { initTheme } from "./shared/theme";
 
 initTheme();
+const kiosk = kioskSlug(window.location.pathname);
+if (kiosk) applyKioskHead(kiosk);
 registerServiceWorker();
 
 const root = document.getElementById("root");

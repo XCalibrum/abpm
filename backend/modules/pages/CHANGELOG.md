@@ -1,5 +1,10 @@
 # Changelog: pages (A23)
 
+## 0.22.0 (2026-12-29)
+
+- Kiosk i urządzenia (tabele `page_kiosks`, `page_devices`, migracja 0136): tablet łączy się jednorazowym kodem (15 minut, limit prób) wymienianym na token w ciasteczku `HttpOnly`, widzi dokładnie zgodę publiczną strony (także przy wyłączonym linku), odwołanie działa od następnego żądania, audyt `page.device_*` i `page.public_write` z nazwą urządzenia.
+- Aplikacja strony `/kiosk/<slug>/`: manifest i ikona na stronę.
+
 ## 0.21.1 (2026-12-29)
 
 - Przegląd bezpieczeństwa stron publicznych: nowy tekst, grafika i przycisk też wymagają zgody (istniejące udostępnienie trzeba zapisać jeszcze raz), przestawienie pól obiektu z odwołania cofa zgodę, gość nie dostaje opisu strony, nazw przebiegów z blokad ani błędów pól spoza formularza.

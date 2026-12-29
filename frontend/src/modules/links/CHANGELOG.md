@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.5.0 (2026-12-29)
+- Urządzenia strony (`config/pages/:pageId/devices…`) mają adresy zdaniami. Kiosk `kiosk/:kid` i `kiosk/:kid/:pageId` nie jest tłumaczony, bo musi zostać w zakresie zainstalowanej aplikacji.
+
 ## 0.4.0 (2026-12-29)
 - Adres linku publicznego strony (`config/pages/:pageId/public`) i trasy gości `public/page/:token`, które nie są tłumaczone.
 

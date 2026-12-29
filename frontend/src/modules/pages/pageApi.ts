@@ -37,5 +37,20 @@ export function publicPages(token: string): PageApi {
   };
 }
 
+/** Kiosk (`/kiosk/<slug>/`): te same trasy co dla gości, z tokenem urządzenia w ciasteczku. */
+export function kioskPages(slug: string): PageApi {
+  const link = (pageId: string, params: Record<string, string>, extra: Record<string, string> = {}) => {
+    const used = Object.fromEntries(Object.entries(params).filter(([, v]) => v));
+    const q = new URLSearchParams({ ...(Object.keys(used).length ? { params: JSON.stringify(used) } : {}), ...extra }).toString();
+    return `/kiosk/${slug}/${pageId}${q ? `?${q}` : ""}`;
+  };
+  return {
+    isPublic: true,
+    base: (pageId) => `/kiosk/${slug}/pages/${pageId}`,
+    link,
+    record: (pageId, componentId, recordId, params) => link(pageId, params, { record: `${componentId}:${recordId}` }),
+  };
+}
+
 export const PageApiContext = createContext<PageApi>(APP_PAGES);
 export const usePageApi = () => useContext(PageApiContext);

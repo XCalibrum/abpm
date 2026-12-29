@@ -36,7 +36,7 @@ def _id(args: dict[str, Any]) -> str:
 
 #: to, co widzi anonimowy gość, zmienia wyłącznie człowiek
 PUBLIC_PAGE = (
-    "Ta strona (albo jej podstrona) ma włączony link publiczny. Nową wersję, nazwę i stronę nadrzędną zmienia tu "
+    "Ta strona (albo jej podstrona) ma włączony link publiczny albo pokazują ją tablety. Nową wersję, nazwę i stronę nadrzędną zmienia tu "
     "tylko człowiek w edytorze strony. Szkic możesz dalej przygotowywać."
 )
 
@@ -74,6 +74,8 @@ def page_tools(
             pub = await pages.find_publication(s, page_id)
             # tylko informacja: link publiczny włącza, zmienia i wyłącza wyłącznie człowiek
             out["public_link"] = {"enabled": bool(pub and pub.enabled)}
+            # tablety dodaje, łączy i odwołuje wyłącznie człowiek (podwidok „Urządzenia” strony)
+            out["devices"] = await pages.device_names(s, page_id)
             return out
 
     async def save(grant: mcp_gateway.Grant, args: dict[str, Any], page_id: str | None) -> Any:
@@ -190,7 +192,7 @@ def page_tools(
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_get_page",
-                description="Strona z komponentami (pełna definicja) i informacją, czy ma włączony link publiczny.",
+                description="Strona z komponentami (pełna definicja), informacją, czy ma włączony link publiczny, i listą tabletów (kiosk), które ją pokazują. Tablety dodaje, łączy i odwołuje tylko człowiek.",
                 input_schema=_ID,
                 handler=get_page,
                 read_only=True,

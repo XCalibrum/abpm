@@ -2,6 +2,8 @@
 """A23 — strony użytkownika (komponenty na danych obiektów, udostępnianie). Publiczne API modułu."""
 
 from modules.pages.data import component_data
+from modules.pages.devices import COOKIE as KIOSK_COOKIE
+from modules.pages.devices import list_names as device_names
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.portable import export_page, import_page, link_imported
 from modules.pages.public_api import frame_ancestors
@@ -28,6 +30,7 @@ from modules.pages.spec import Component, PageSpec
 from modules.pages.style import clean as clean_css
 
 __all__ = [
+    "KIOSK_COOKIE",
     "Component",
     "Page",
     "PageShare",
@@ -38,6 +41,7 @@ __all__ = [
     "component_data",
     "create",
     "delete",
+    "device_names",
     "export_page",
     "find_publication",
     "frame_ancestors",

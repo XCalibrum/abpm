@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Search } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, ChoiceList, PickerDialog, ProgressIndicator, type PickerSource } from "@/modules/design_system";
 import type { CustomInput, Values } from "@/modules/forms";
 import type { ObjectSection } from "@/modules/objects/layout";
@@ -65,16 +65,20 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
     if (params._start) setDone(false);
   }, [params._start]);
 
+  /** liczy się tylko ostatnie wczytanie: spóźniona odpowiedź dla starych parametrów nic nie zmienia */
+  const wanted = useRef(0);
   const load = useCallback(
     async (id: string) => {
+      const turn = ++wanted.current;
       try {
         const v = await api<FormView>(`${base}${query(JSON.parse(paramsKey) as Record<string, string>, id ? { record_id: id } : {})}`);
+        if (turn !== wanted.current) return;
         setView(v);
         setValues(v.values ?? {});
         setErrors({});
         setError(null);
       } catch (e) {
-        setError(humanMessage(e));
+        if (turn === wanted.current) setError(humanMessage(e));
       }
     },
     [base, paramsKey],

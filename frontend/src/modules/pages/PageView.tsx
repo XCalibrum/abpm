@@ -185,7 +185,7 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   if (c.type === "button") return <PageButton pageId={pageId} c={c} params={params} targets={targets} />;
   if (c.type === "markdown") return <Markdown text={c.text} />;
   if (c.type === "clock") return <Clock cfg={c} />;
-  if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} target={target} />;
+  if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} target={target} version={version} />;
   if (c.type === "chat") return <PageChat pageId={pageId} c={c} label={title} />;
   if (c.type === "form")
     return (

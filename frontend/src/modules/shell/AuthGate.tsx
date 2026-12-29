@@ -6,8 +6,8 @@ import { useCurrentUser } from "./CurrentUser";
 import { ForcedPasswordPage } from "./ForcedPasswordPage";
 import { LoginPage } from "./LoginPage";
 
-/** Ścieżki dostępne bez logowania (formularz publiczny procesu). */
-const isPublicPath = (path: string) => path.startsWith("/public/");
+/** Ścieżki dostępne bez logowania (formularz i strona publiczna, kiosk z tokenem urządzenia). */
+const isPublicPath = (path: string) => path.startsWith("/public/") || path.startsWith("/kiosk/");
 
 /**
  * Bramka autoryzacji aplikacji (ADR-001 D9): decyduje, co wyświetlić, zanim `App` nie wie o sesji.

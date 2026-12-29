@@ -72,7 +72,9 @@ from modules.links.router import router as links_router
 from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
+from modules.pages import KIOSK_COOKIE
 from modules.pages.router import bridge_router as pages_bridge_router
+from modules.pages.router import kiosk_router as pages_kiosk_router
 from modules.pages.router import public_router as pages_public_router
 from modules.pages.router import router as pages_router
 from modules.presence.router import router as presence_router
@@ -228,6 +230,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.add_middleware(
         CsrfGuardMiddleware,
         cookie=COOKIE,
+        also=(KIOSK_COOKIE,),
         trusted_origins=settings.cors_origins,
         open_mode=lambda scope: not _settings_of(scope, settings).auth_enabled,
         public_prefixes=tuple(f"{API_PREFIX}{p}" for p in PUBLIC_PATHS),
@@ -311,6 +314,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         pages_router,
         pages_public_router,
         pages_bridge_router,
+        pages_kiosk_router,
         form_library_router,
         library_router,
         links_router,

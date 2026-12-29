@@ -5,6 +5,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Strony: kiosk i urządzenia. Wybraną stronę instaluje się na tablecie jako osobną aplikację (nazwa i ikona strony, pełny ekran). Tablet łączy się jednorazowym kodem albo kodem QR, widzi tylko to, co w linku publicznym, wraca na start po bezczynności, sam odświeża dane i wraca po przerwie w sieci. Urządzenie można odwołać w każdej chwili.
 - Strony: link publiczny dla gości i w ramce. Właściciel wybiera, co gość zobaczy i zrobi, a nowe lub zmienione elementy wymagają ponownego zapisania udostępnienia. Agent nie publikuje strony, która ma taki link.
 - Strony: przycisk „Pomocnik” w edytorze. Piszesz, co ma być na stronie i jak ma działać, a agent ją składa (także dane i podstrony). Zmiany widać na płótnie i można je cofnąć, publikujesz sam. Model ustawia się w Ustawieniach, Modele AI.
 - Strony: element „Style”. Wygląd strony opisujesz słowami, AI układa style z podglądem i cofaniem, podstrony przejmują go same. Model ustawia się w Ustawieniach, Modele AI.

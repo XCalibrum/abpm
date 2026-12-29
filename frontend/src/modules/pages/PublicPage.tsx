@@ -17,7 +17,7 @@ import { PageBody, readParams } from "./PageView";
 import { StyledFrame } from "./PageStyle";
 import { RecordSections, type RecordField, type RecordSection } from "./RecordSections";
 
-interface PublicView {
+export interface PublicView {
   name: string;
   needs_login: boolean;
   page?: { id: string; name: string; description: string; components: Component[] };
@@ -62,7 +62,8 @@ function RecordDetails({ pageId, at, params, back }: { pageId: string; at: strin
   );
 }
 
-function PublicContent({ token, view }: { token: string; view: PublicView & { page: NonNullable<PublicView["page"]> } }) {
+/** Treść strony gościa. `refresh` rośnie, gdy z zewnątrz trzeba odczytać dane od nowa (kiosk). */
+export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page: NonNullable<PublicView["page"]> }; refresh?: number }) {
   const t = useT();
   const pages = usePageApi();
   const [search, setSearch] = useSearchParams();
@@ -110,9 +111,9 @@ function PublicContent({ token, view }: { token: string; view: PublicView & { pa
         </nav>
       )}
       {record ? (
-        <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={`/public/page/${token}/${page.id}${raw ? `?params=${encodeURIComponent(raw)}` : ""}`} />
+        <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={pages.link(page.id, params)} />
       ) : (
-        <PageBody key={page.id} components={page.components} pageId={page.id} params={params} setParam={(name, value) => setParams({ [name]: value })} setParams={setParams} targets={nav.targets} version={version} changed={changed} />
+        <PageBody key={page.id} components={page.components} pageId={page.id} params={params} setParam={(name, value) => setParams({ [name]: value })} setParams={setParams} targets={nav.targets} version={version + refresh} changed={changed} />
       )}
     </StyledFrame>
   );
@@ -159,7 +160,7 @@ export function PublicPagePage() {
           {!missing && view?.page && (
             <PageApiContext.Provider value={pages}>
               <NoAiAssist>
-                <PublicContent token={token} view={{ ...view, page: view.page }} />
+                <PublicContent view={{ ...view, page: view.page }} />
               </NoAiAssist>
             </PageApiContext.Provider>
           )}

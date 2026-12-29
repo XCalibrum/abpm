@@ -47,12 +47,14 @@ class CsrfGuardMiddleware:
         cookie: str,
         trusted_origins: Iterable[str] = (),
         *,
+        also: Iterable[str] = (),
         open_mode: Callable[[Scope], bool] | None = None,
         public_prefixes: Iterable[str] = (),
         allowed_hosts: Iterable[str] | None = None,
     ) -> None:
         self.app = app
-        self.cookie = cookie
+        #: ciasteczko sesji i inne, którymi się logujemy (urządzenia w kiosku)
+        self.cookies = (cookie, *also)
         self.trusted = {_origin(o) for o in trusted_origins} - {""}
         self.open_mode = open_mode
         self.public = tuple(public_prefixes)
@@ -66,7 +68,7 @@ class CsrfGuardMiddleware:
         if self.open_mode is not None and self.open_mode(scope):
             if scope["path"].startswith(self.public):
                 return True
-        elif f"{self.cookie}=" not in headers.get("cookie", ""):
+        elif not any(f"{name}=" in headers.get("cookie", "") for name in self.cookies):
             return True
         site = headers.get("sec-fetch-site")
         if site is not None:

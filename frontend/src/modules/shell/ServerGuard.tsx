@@ -35,6 +35,9 @@ export function ServerGuard({ children }: { children: ReactNode }) {
   /** na tym ekranie jest coś, czego przebudowa by nie odtworzyła */
   const touched = useRef(false);
   const checking = useRef(false);
+  /** kiosk ma własny komunikat o braku sieci i sam wraca */
+  const kiosk = useRef(false);
+  kiosk.current = pathname.startsWith("/kiosk/");
   const timer = useRef<number>();
 
   useEffect(() => {
@@ -62,7 +65,7 @@ export function ServerGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onUnreachable = (e: Event) => {
       if ((e as CustomEvent<{ write: boolean }>).detail.write) touched.current = true;
-      if (checking.current) return;
+      if (checking.current || kiosk.current) return;
       checking.current = true;
       void probe(0);
     };

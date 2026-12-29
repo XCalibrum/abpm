@@ -31,6 +31,8 @@ from modules.pages.spec import (
 
 #: bez danych z obiektów: tekst autora strony, więc nie wymaga osobnej zgody
 STATIC = frozenset({"markdown", "image", "clock", "section", "button"})
+#: układ bez treści z danych: pokazywany bez zgody. Wszystko inne gość widzi dopiero po zatwierdzeniu
+FREE = frozenset({"section", "clock"})
 #: komponenty, których kliknięcie w rekord przekazuje jego identyfikator dalej
 LISTING = frozenset({"table", "gallery", "kanban", "timeline", "record"})
 _MAX_DEPTH = 6
@@ -65,16 +67,21 @@ class Exposure:
     #: etykiety pól ze strony, których gość nie dostanie
     dropped: list[str] = field(default_factory=list)
     object_name: str = ""
+    #: pola „Odwołanie” pokazywane przez element i pole nazywające rekord obiektu docelowego
+    refs: dict[str, str] = field(default_factory=dict)
 
     @property
     def fingerprint(self) -> str:
-        return "" if self.component is None else fingerprint(self.component)
+        return "" if self.component is None else fingerprint(self.component, self.refs)
 
 
-def fingerprint(c: Component) -> str:
-    """Skrót tego, co ze strony wynika dla danych. Zgoda dotyczy dokładnie tej postaci komponentu."""
+def fingerprint(c: Component, refs: dict[str, str] | None = None) -> str:
+    """Skrót tego, co ze strony wynika dla danych. Zgoda dotyczy dokładnie tej postaci komponentu, a przy odwołaniach
+    także tego, którym polem obiektu docelowego nazywa się jego rekordy (po przestawieniu pól byłoby inne)."""
     raw = {k: v for k, v in c.model_dump().items() if k not in _COSMETIC}
     raw["sections"] = [f["key"] for sec in raw.get("sections") or [] for f in sec["fields"]]
+    if refs:
+        raw["refs"] = refs
     return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()[:24]
 
 
@@ -181,7 +188,22 @@ async def expose(s: AsyncSession, components: list[Component], c: Component) -> 
         return Exposure(blocked=problem, object_name=name)
     e = _BUILDERS[c.type](c, o, params)
     e.object_name = name
+    if e.component is not None:
+        e.refs = _ref_titles(e.component, o)
     return e
+
+
+def _ref_titles(c: Component, o: _Object) -> dict[str, str]:
+    used = {c.title_field, c.group_by, c.color_field, *c.columns, *c.detail_columns}
+    used |= {b.key for b in c.box} | {p.field for p in c.prefill}
+    used |= {f.key for sec in c.sections for f in sec.fields}
+    out = {}
+    for key in used & set(o.fields):
+        f = o.fields[key]
+        target = o.targets.get(f.get("ref_object") or "") if f["type"] == "reference" else None
+        if target is not None:
+            out[key] = objects.records.title_key(target) or ""
+    return out
 
 
 def _split(o: _Object, keys: list[str]) -> tuple[list[str], list[str]]:

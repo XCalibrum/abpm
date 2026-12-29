@@ -67,7 +67,7 @@ export function grantsOf(state: Publication, choice: Choice) {
   return Object.fromEntries(
     state.pages
       .filter((p) => choice.pages[p.id])
-      .map((p) => [p.id, Object.fromEntries(p.components.filter((c) => readable(c) && choice.shown[`${p.id}/${c.id}`] && p.published).map((c) => [c.id, { fp: c.fp, actions: choice.actions[`${p.id}/${c.id}`] ?? [] }]))]),
+      .map((p) => [p.id, Object.fromEntries(p.components.filter((c) => (c.static ? !c.blocked : readable(c) && choice.shown[`${p.id}/${c.id}`]) && p.published).map((c) => [c.id, { fp: c.fp, actions: choice.actions[`${p.id}/${c.id}`] ?? [] }]))]),
   );
 }
 
@@ -230,7 +230,10 @@ export function PagePublicPage() {
                               {t("pages.public.hidden")} {c.blocked}
                             </p>
                           ) : c.static ? (
-                            <p className="text-sm text-muted">{t("pages.public.static")}</p>
+                            <>
+                              {!!state.path && !c.on && <p className="text-sm text-warning">{t("pages.public.static_new")}</p>}
+                              <p className="text-sm text-muted">{t("pages.public.static")}</p>
+                            </>
                           ) : (
                             <>
                               {c.changed && <p className="text-sm text-warning">{t("pages.public.changed")}</p>}

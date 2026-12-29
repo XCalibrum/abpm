@@ -173,7 +173,7 @@ async def _enable(client, root: str, pages: list[str] | None = None, **extra) ->
         p["id"]: {
             c["id"]: {"fp": c["fp"], "actions": c["actions"]}
             for c in p["components"]
-            if not c["blocked"] and not c["static"]
+            if not c["blocked"]
         }
         for p in state["pages"]
         if pages is None or p["id"] in pages
@@ -332,9 +332,7 @@ async def test_write_actions_are_separate_consents(client, clinic):
     state = await _preview(client, clinic["root"])
     wanted = {
         p["id"]: {
-            c["id"]: {"fp": c["fp"], "actions": []}
-            for c in p["components"]
-            if not c["blocked"] and not c["static"]
+            c["id"]: {"fp": c["fp"], "actions": []} for c in p["components"] if not c["blocked"]
         }
         for p in state["pages"]
     }

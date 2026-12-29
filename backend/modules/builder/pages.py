@@ -34,6 +34,18 @@ def _id(args: dict[str, Any]) -> str:
     return value
 
 
+#: to, co widzi anonimowy gość, zmienia wyłącznie człowiek
+PUBLIC_PAGE = (
+    "Ta strona (albo jej podstrona) ma włączony link publiczny. Nową wersję, nazwę i stronę nadrzędną zmienia tu "
+    "tylko człowiek w edytorze strony. Szkic możesz dalej przygotowywać."
+)
+
+
+async def _keep_private(s: AsyncSession, page_id: str) -> None:
+    if await pages.is_public(s, page_id):
+        raise DomainError("builder.public_page", PUBLIC_PAGE)
+
+
 def page_tools(
     sessionmaker: async_sessionmaker[AsyncSession],
 ) -> dict[str, mcp_gateway.BuiltinTool]:
@@ -69,6 +81,10 @@ def page_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
+            if page_id:
+                now = await pages.get(s, page_id)
+                if (spec.name, spec.parent_id or None) != (now.name, now.parent_id):
+                    await _keep_private(s, page_id)
             try:
                 page = (
                     await pages.update(s, actor, page_id, spec)
@@ -113,6 +129,7 @@ def page_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
+            await _keep_private(s, page_id)
             try:
                 page = await pages.publish(s, actor, page_id, str(args.get("note", "")))
             except DomainError as exc:

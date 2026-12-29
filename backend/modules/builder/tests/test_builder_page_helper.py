@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Pomocnik w edytorze strony: agent systemowy, dostęp, narzędzia tylko dla jego rozmowy i granice zmian."""
 
 from __future__ import annotations

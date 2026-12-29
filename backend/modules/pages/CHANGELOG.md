@@ -1,5 +1,9 @@
 # Changelog: pages (A23)
 
+## 0.21.1 (2026-12-29)
+
+- Przegląd bezpieczeństwa stron publicznych: nowy tekst, grafika i przycisk też wymagają zgody (istniejące udostępnienie trzeba zapisać jeszcze raz), przestawienie pól obiektu z odwołania cofa zgodę, gość nie dostaje opisu strony, nazw przebiegów z blokad ani błędów pól spoza formularza.
+
 ## 0.21.0 (2026-12-29)
 
 - Strony publiczne: `/public/page/<token>` (tabela `page_publications`, migracja 0135). Właściciel zatwierdza, co widzi gość (strony, elementy w obecnej postaci, osobno dodawanie, zmiana, przenoszenie, szczegóły).

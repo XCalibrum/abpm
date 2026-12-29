@@ -143,11 +143,11 @@ async def _view(
     shown = pages[page.id]
     components = [publication.view_component(c) for c in shown.components]
     nav = await service.navigation(s, None, page, only=set(pages))
-    title, description = page.name, page.description
+    #: opis strony jest dla zespołu, gość go nie dostaje
+    title = page.name
     if lang and lang.replace("-", "").replace("_", "").isalnum() and len(lang) <= 20:
         found = await translations.prefix_values(s, f"page:{page.id}", lang)
         title = found.get(f"page:{page.id}:name", title)
-        description = found.get(f"page:{page.id}:description", description)
         for c in components:
             _localize(c, f"page:{page.id}:c:{c['id']}", found)
         for item in [*nav["crumbs"], *nav["menu"]]:
@@ -159,7 +159,7 @@ async def _view(
         "page": {
             "id": page.id,
             "name": title,
-            "description": description,
+            "description": "",
             "components": components,
         },
         "nav": nav,
@@ -409,13 +409,22 @@ _HIDDEN_ISSUE = "Nie udało się zapisać tej wartości. Sprawdź ją albo skont
 
 
 def _safe_errors(exc: ValidationFailed, keys: set[str]) -> ValidationFailed:
-    issues = [
-        i
-        if i.code.startswith(_SAFE_ISSUES)
-        else Issue("pages.not_saved", _HIDDEN_ISSUE, i.path if i.path[5:] in keys else "data")
-        for i in exc.issues
-    ]
+    issues = []
+    for i in exc.issues:
+        known = i.path.rsplit(".", 1)[-1] in keys
+        # błąd wartości pola spoza formularza nazwałby to pole
+        if i.code.startswith(_SAFE_ISSUES) and (known or not i.code.startswith("forms.")):
+            issues.append(i)
+        else:
+            issues.append(Issue("pages.not_saved", _HIDDEN_ISSUE, i.path if known else "data"))
     return ValidationFailed("Popraw dane.", issues)
+
+
+def _safe_refusal(exc: DomainError) -> DomainError:
+    """Inne odmowy zapisu (np. blokada rekordu) niosą nazwy przebiegów i limity: gość dostaje ogólny komunikat."""
+    if isinstance(exc, NotFound) or exc.code.startswith("pages."):
+        return exc
+    return DomainError("pages.not_saved", _HIDDEN_ISSUE, status_code=exc.status_code)
 
 
 def _check_slot(obj: Any, c: Component, shown: public.Shown, given: dict[str, str]) -> None:
@@ -496,6 +505,8 @@ async def _save(
     except ValidationFailed as exc:
         keys = {f.key for sec in c.sections for f in sec.fields} | set(c.columns)
         raise _safe_errors(exc, keys) from None
+    except DomainError as exc:
+        raise _safe_refusal(exc) from None
     # dane z internetu są obce dla agentów, które je później przeczytają
     rec = await objects.records.get_record(s, obj, out["id"])
     await objects.records.mark_origin(s, rec, taint.FOREIGN)
@@ -559,6 +570,8 @@ async def card_move(
         )
     except ValidationFailed as exc:
         raise _safe_errors(exc, set()) from None
+    except DomainError as exc:
+        raise _safe_refusal(exc) from None
     _audit_write(s, request, door, component_id, "move", out["id"])
     await s.commit()
     return out

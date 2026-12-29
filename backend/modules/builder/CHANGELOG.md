@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.77.1 (2026-12-29)
+- Strony z linkiem publicznym (i ich strony nadrzędne): `builder_publish_page` i zmiana nazwy albo strony nadrzędnej są odmawiane, robi to człowiek.
+
 ## 0.77.0 (2026-12-29)
 - Strony publiczne: `builder_get_page` mówi, czy link publiczny jest włączony (`public_link`), schemat strony opisuje zasady dla gości. Włączenia linku żadne narzędzie nie ma.
 

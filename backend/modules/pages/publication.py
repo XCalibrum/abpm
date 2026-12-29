@@ -115,6 +115,22 @@ def published(page: Page) -> list[Component]:
     return list(service.to_spec(page).components)
 
 
+async def is_public(s: AsyncSession, page_id: str) -> bool:
+    """Czy zmiana tej strony może trafić do gości: jest w włączonej publikacji albo jest nadrzędną takiej strony
+    (podstrona dziedziczy jej styl)."""
+    for pub in await s.scalars(select(PagePublication).where(PagePublication.enabled.is_(True))):
+        for granted in pub.grants or {}:
+            current: str | None = granted
+            seen: set[str] = set()
+            while current and current not in seen:
+                if current == page_id:
+                    return True
+                seen.add(current)
+                page = await s.get(Page, current)
+                current = page.parent_id if page else None
+    return False
+
+
 async def shown_pages(s: AsyncSession, pub: PagePublication) -> dict[str, public.Shown]:
     """Strony publikacji tak, jak widzi je gość: tylko komponenty w postaci zatwierdzonej przez właściciela."""
     out: dict[str, public.Shown] = {}
@@ -137,14 +153,14 @@ async def shown(
         safe = e.component
         if safe is None:
             continue
+        grant = grants.get(c.id)
+        if c.type not in public.FREE and (not grant or grant.get("fp") != e.fingerprint):
+            continue
         if c.type in public.STATIC:
             if c.type == "button" and c.action == "page" and c.open_page_id not in included:
                 continue
         else:
-            grant = grants.get(c.id)
-            if not grant or grant.get("fp") != e.fingerprint:
-                continue
-            on = {a for a in grant.get("actions") or [] if a in e.actions}
+            on = {a for a in (grant or {}).get("actions") or [] if a in e.actions}
             if c.type == "form" and not on:
                 continue
             actions[c.id] = on
@@ -187,7 +203,7 @@ async def _page_preview(
     components = published(page)
     rows = []
     for c in components:
-        if c.type in ("style", "section", "clock"):
+        if c.type == "style" or c.type in public.FREE:
             continue
         e = await public.expose(s, components, c)
         static = c.type in public.STATIC and not e.blocked
@@ -264,7 +280,7 @@ async def save(s: AsyncSession, actor: Principal, page_id: str, body: Publicatio
         for component_id, grant in wanted.items():
             c = next((x for x in components if x.id == component_id), None)
             e = await public.expose(s, components, c) if c else None
-            if e is None or e.component is None or c is None or c.type in public.STATIC:
+            if e is None or e.component is None or c is None:
                 raise ValidationFailed(
                     "Popraw listę elementów.",
                     [

@@ -6,6 +6,7 @@ from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.portable import export_page, import_page, link_imported
 from modules.pages.public_api import frame_ancestors
 from modules.pages.publication import find as find_publication
+from modules.pages.publication import is_public
 from modules.pages.service import (
     can_view,
     create,
@@ -42,6 +43,7 @@ __all__ = [
     "frame_ancestors",
     "get",
     "import_page",
+    "is_public",
     "link_imported",
     "linked_processes",
     "list_visible",

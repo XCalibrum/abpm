@@ -68,8 +68,9 @@ async def _create(client, **body):
 
 
 def _token(message) -> str:
-    found = re.search(r"https://xbpm\.firma\.test/public/password#(\S+)", message.get_content())
-    assert found, message.get_content()
+    text = message.get_body(("plain",)).get_content()
+    found = re.search(r"https://xbpm\.firma\.test/public/password#(\S+)", text)
+    assert found, text
     return found.group(1)
 
 

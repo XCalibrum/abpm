@@ -1,5 +1,10 @@
 # CHANGELOG A28 mail
 
+## 0.5.0 — 2026-12-29
+- Wygląd wiadomości (`config["design"]`, bez migracji): logo, grafika w nagłówku, kolor, stopka, ramka także dla wiadomości agentów (domyślnie wyłączona).
+- Szablony `password` i `guest_code` z tekstami PL i EN, wstawki `{nazwa}`, `{login}`, `{kod}`, `{link}`, `{usługa}`, `{ważny do}` (i angielskie odpowiedniki). Wartości wstawek nie są interpretowane jako Markdown ani HTML.
+- `compose`, `wrap`, `merge`, `save_design`; `send(..., rich=...)` wysyła tekst, HTML i grafiki w wiadomości. Nowa zależność `markdown-it-py`.
+
 ## 0.4.0 — 2026-12-26
 - `hold_minutes` w konfiguracji poczty (poczekalnia wiadomości agentów, domyślnie 0), `check_message` i `maybe_sent`.
 

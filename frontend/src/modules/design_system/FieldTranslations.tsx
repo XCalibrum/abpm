@@ -13,10 +13,10 @@ import { ModalLayer } from "./modalLayer";
  * Ikona obok pola (jak asystent AI): okno do wpisania wartości w innym języku niż ten, w którym patrzy użytkownik.
  * `fieldRef` wskazuje pole (np. `agent:<id>:name`), `value` to oryginał, z którego liczy się tłumaczenie na żądanie.
  */
-export function FieldTranslations({ fieldRef, label, value, format = "plain" }: { fieldRef: string; label: string; value: string; format?: "plain" | "markdown" }) {
+export function FieldTranslations({ fieldRef, label, value, format = "plain", original }: { fieldRef: string; label: string; value: string; format?: "plain" | "markdown"; /** język, w którym jest `value`, gdy to nie język interfejsu */ original?: string }) {
   const t = useT();
   const locale = useLocale();
-  const languages = useLanguages().filter((l) => l.code !== locale);
+  const languages = useLanguages().filter((l) => l.code !== (original ?? locale));
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState("");
   const [saved, setSaved] = useState<Record<string, string>>({});

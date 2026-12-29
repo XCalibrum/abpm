@@ -7,6 +7,7 @@ export { ChoiceList, type Choice } from "./ChoiceList";
 export { ChoiceField } from "./ChoiceField";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { FileImportButton } from "./FileImportButton";
+export { FieldTranslations } from "./FieldTranslations";
 export { DEFAULT_CROP, iconUrl, loadIcons, setIconVersion, useElementIcon, type IconBackground, type IconCrop, type IconOwner } from "./elementIcons";
 export { HtmlEditor, HtmlView, MAX_IMAGE_BYTES } from "./HtmlEditor";
 export { IconField } from "./IconField";

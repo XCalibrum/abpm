@@ -148,7 +148,10 @@ function RichTextFieldBase({
   extra,
   tools,
   translateRef,
+  inserts,
 }: {
+  /** wstawki (np. `{link}`) do wybrania z listy, trafiają w miejsce kursora */
+  inserts?: string[];
   /** odnośnik pola dla wartości w innych językach, pokazuje ikonę języków w wierszu etykiety */
   translateRef?: string;
   /** dodatkowy przycisk w wierszu etykiety, obok przełącznika (np. asystent AI) */
@@ -213,6 +216,27 @@ function RichTextFieldBase({
     editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
   }, [editor, value]);
 
+  const area = useRef<HTMLTextAreaElement>(null);
+  // tryb tekstu przy samym `onCommit` musi trzymać wpisywane znaki u siebie, inaczej `value` je cofa
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const typed = (next: string) => {
+    known.current = next;
+    setDraft(next);
+    handlers.current.onChange?.(next);
+  };
+  const insert = (text: string) => {
+    if (!source) {
+      editor?.chain().focus().insertContent({ type: "text", text }).run();
+      return;
+    }
+    const el = area.current;
+    if (!el) return;
+    el.focus();
+    el.setRangeText(text, el.selectionStart, el.selectionEnd, "end");
+    typed(el.value);
+  };
+
   const toSource = (next: boolean) => {
     if (!next && editor) {
       known.current = value;
@@ -255,16 +279,14 @@ function RichTextFieldBase({
       >
         {source ? (
           <textarea
+            ref={area}
             aria-labelledby={labelId}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? errId : undefined}
-            value={value}
+            value={onChange ? value : draft}
             spellCheck={false}
             rows={Math.max(minRows, Math.min(30, value.split("\n").length + 1))}
-            onChange={(e) => {
-              known.current = e.target.value;
-              handlers.current.onChange?.(e.target.value);
-            }}
+            onChange={(e) => typed(e.target.value)}
             onBlur={(e) => {
               if (e.target.value !== committed.current) {
                 committed.current = e.target.value;
@@ -280,6 +302,17 @@ function RichTextFieldBase({
           </>
         )}
       </div>
+      {inserts && inserts.length > 0 && (
+        <div role="group" aria-label={`${t("rich.inserts")}: ${label}`} className="flex flex-wrap items-center gap-1 text-xs">
+          <span className="text-muted">{t("rich.inserts")}</span>
+          {inserts.map((text) => (
+            // klik nie zabiera kursora z pola
+            <button key={text} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(text)} className="rounded-md border border-border px-2 py-0.5 font-mono text-muted hover:border-accent hover:text-text">
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
       {error && (
         <p id={errId} className="text-xs text-danger">
           {error}

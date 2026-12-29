@@ -85,10 +85,13 @@ class TranslateBody(BaseModel):
 
 def _author(p: Principal = Depends(current_user)) -> Principal:
     """Wartości pól w innych językach zapisuje ten, kto buduje agentów, procesy albo strony."""
-    if not any(
-        p.can(x)
-        for x in (Permission.AGENT_MANAGE, Permission.PROCESS_MANAGE, Permission.OBJECT_MANAGE)
-    ):
+    allowed = (
+        Permission.AGENT_MANAGE,
+        Permission.PROCESS_MANAGE,
+        Permission.OBJECT_MANAGE,
+        Permission.USER_MANAGE,
+    )
+    if not any(p.can(x) for x in allowed):
         raise DomainError(
             "identity.forbidden", "Nie masz uprawnień do tej operacji.", status_code=403
         )
@@ -120,6 +123,7 @@ async def translate_field(
     name = await service.language_name(s, body.locale)
     instruction = (
         f"Przetłumacz ten tekst na język: {name} (kod {body.locale}). Zachowaj sens, ton i formatowanie. "
+        "Wstawek w nawiasach klamrowych, np. {link}, nie tłumacz i nie zmieniaj. "
         "Zwróć wyłącznie tłumaczenie."
     )
     return {"text": await c.runs.assist_text(instruction, body.text, body.format, p.user_id)}
@@ -130,9 +134,14 @@ async def put_field_value(
     locale: str,
     ref: str,
     body: FieldValueBody,
-    _: Principal = Depends(_author),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
+    # teksty poczty systemowej trafiają do wiadomości z linkami do haseł: tylko zarządzający kontami
+    if ref.startswith("mail:"):
+        p.require(Permission.USER_MANAGE)
+    else:
+        _author(p)
     await service.set_field_value(s, ref, locale, body.value)
     await s.commit()
     return Response(status_code=204)

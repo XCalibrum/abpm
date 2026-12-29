@@ -8,6 +8,10 @@
 z `MailAuth`, encja `MailSettings`.
 **requires:** core (db, errors, outbound). Poświadczenia wchodzą portem (`app/mail_auth.py`), bo import dałby cykl.
 
+**Wygląd wiadomości:** `design.py`, `templates.py`, `render.py`. Logo, zdjęcia, języki i tłumaczenia (`mail:<szablon>:subject|body`,
+`mail:footer`) dokłada `app/mail_content.py`, bo moduł ich nie widzi. Nowa wiadomość systemowa = wpis w `templates.py`, `compose` z
+`locales` od najważniejszego (odbiorca, usługa). Wartości wstawek nigdy nie przechodzą przez Markdown.
+
 **Reguły:** sekret tylko po zweryfikowanym TLS (`none` wyłącznie dla loopback). Zmiana serwera, portu, szyfrowania
 albo certyfikatu odłącza poświadczenie. Wskazać je może tylko ktoś z `credential.manage`, kto je widzi. Adres aplikacji do linków pochodzi z konfiguracji, nigdy z żądania.
 

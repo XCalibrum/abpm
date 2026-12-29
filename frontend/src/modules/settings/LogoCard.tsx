@@ -10,8 +10,8 @@ import { setLogo } from "@/shared/look";
 /** Najdłuższy bok zapisanego logo w px (dwa razy większy niż największe miejsce, ostre na ekranach HiDPI). */
 const MAX_SIDE = 400;
 
-/** Wycina zaznaczony fragment zdjęcia do PNG z przezroczystym tłem i stałym największym rozmiarem. */
-async function cropToPng(imageId: string, setup: ImageSetup): Promise<Blob> {
+/** Wycina zaznaczony fragment zdjęcia do PNG (przezroczyste tło) albo JPEG (białe tło) o ograniczonym rozmiarze. */
+export async function cropToPng(imageId: string, setup: ImageSetup, maxSide = MAX_SIDE, type: "image/png" | "image/jpeg" = "image/png"): Promise<Blob> {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = imageUrl(imageId);
@@ -19,12 +19,17 @@ async function cropToPng(imageId: string, setup: ImageSetup): Promise<Blob> {
   const c = setup.crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const sw = Math.max(1, Math.round(c.w * img.naturalWidth));
   const sh = Math.max(1, Math.round(c.h * img.naturalHeight));
-  const scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+  const scale = Math.min(1, maxSide / Math.max(sw, sh));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(sw * scale));
   canvas.height = Math.max(1, Math.round(sh * scale));
-  canvas.getContext("2d")?.drawImage(img, c.x * img.naturalWidth, c.y * img.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("png"))), "image/png"));
+  const context = canvas.getContext("2d");
+  if (context && type === "image/jpeg") {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  context?.drawImage(img, c.x * img.naturalWidth, c.y * img.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("image"))), type, 0.86));
 }
 
 /** Logo firmy: wybór zdjęcia, kadr, zapis jako PNG. Pokazuje się na logowaniu, formularzach publicznych i w menu. */

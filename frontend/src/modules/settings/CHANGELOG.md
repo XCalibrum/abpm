@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.28.0 — 2026-12-29
+- Zakładka Poczta: karty „Wygląd wiadomości”, „Szablony” i „Podgląd” (jasny, ciemny, telefon, wysłanie próby).
+
 ## 0.27.0 (2026-12-29)
 - „Modele AI”: sekcja „Pomocnik stron” (wykonawca, model, wysiłek).
 

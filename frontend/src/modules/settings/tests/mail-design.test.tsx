@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import type { MailDesignData } from "../MailDesignCards";
+
+const DATA: MailDesignData = {
+  design: { logo_id: "", header_id: "", color: "#2563eb", footer: "", agent_frame: false, templates: {} },
+  default_color: "#2563eb",
+  company_logo_id: "",
+  main_language: "pl",
+  templates: [
+    { key: "password", variables: ["nazwa", "login", "link", "ważny do"], required: ["link"], defaults: { pl: { subject: "XBPM: ustaw hasło", body: "Cześć {nazwa}\n\n{link}" }, en: { subject: "Set your password", body: "{link}" } } },
+    { key: "guest_code", variables: ["nazwa", "usługa", "kod", "link", "ważny do"], required: ["kod"], defaults: { pl: { subject: "Twój kod", body: "{kod}" }, en: { subject: "Your code", body: "{code}" } } },
+  ],
+};
+
+function routes(state: { data: MailDesignData }) {
+  return mockApi({
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /settings": () => ({ json: { items: [] } }),
+    "GET /auth/mail/design": () => ({ json: state.data }),
+    "PUT /auth/mail/design": (body) => {
+      const change = body as { templates?: Record<string, Record<string, string>> } & Partial<MailDesignData["design"]>;
+      const templates = change.templates ? Object.fromEntries(Object.entries(change.templates).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).filter(([, x]) => x))])) : state.data.design.templates;
+      state.data = { ...state.data, design: { ...state.data.design, ...change, templates } };
+      return { json: state.data };
+    },
+    "POST /auth/mail/design/preview": (body) => ({ json: { subject: `Podgląd ${(body as { template: string }).template}`, html: "<p>x</p>", text: "x" } }),
+    "POST /auth/mail/design/test": () => ({ status: 204 }),
+  });
+}
+
+describe("Wygląd wiadomości", () => {
+  it("zapisuje własny temat, przywraca gotowy i wysyła próbę", async () => {
+    const calls = routes({ data: DATA });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=mail" });
+    const templates = await screen.findByRole("region", { name: "Szablony" });
+    const subject = within(templates).getByLabelText("Temat");
+    expect(subject).toHaveValue("XBPM: ustaw hasło");
+    await user.clear(subject);
+    await user.type(subject, "Witaj{Enter}");
+    subject.blur();
+    const puts = () => calls.filter((c) => c.method === "PUT").map((c) => c.body);
+    await waitFor(() => expect(puts().at(-1)).toEqual({ templates: { password: { subject: "Witaj" } } }));
+    await user.click(await within(templates).findByRole("button", { name: "Przywróć tekst gotowy" }));
+    await waitFor(() => expect(puts().at(-1)).toEqual({ templates: { password: { subject: "", body: "" } } }));
+    expect(within(templates).getByRole("button", { name: "{ważny do}" })).toBeInTheDocument();
+
+    const preview = screen.getByRole("region", { name: "Podgląd" });
+    expect(await within(preview).findByText("Podgląd password")).toBeInTheDocument();
+    await user.click(within(preview).getByRole("radio", { name: "Ciemny" }));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/auth/mail/design/preview").at(-1)?.body).toEqual({ template: "password", locale: "pl", theme: "dark" }));
+    await user.type(within(preview).getByLabelText("Adres do próby"), "jan@firma.test");
+    await user.click(within(preview).getByRole("button", { name: "Wyślij próbę" }));
+    expect(await within(preview).findByText(/Próba wysłana/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/auth/mail/design/test")?.body).toEqual({ template: "password", locale: "pl", to: "jan@firma.test" });
+  });
+
+  it("stopkę z odnośnikiem da się poprawić w trybie tekstu i wstawić do treści", async () => {
+    const calls = routes({ data: { ...DATA, design: { ...DATA.design, footer: "[Strona](https://firma.test)" } } });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=mail" });
+    const look = await screen.findByRole("region", { name: "Wygląd wiadomości" });
+    const footer = within(look).getByRole("textbox", { name: "Stopka" });
+    await user.type(footer, " Firma");
+    footer.blur();
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ footer: "[Strona](https://firma.test) Firma" }));
+  });
+
+  it("zapisuje kolor i przełącznik dla wiadomości agentów", async () => {
+    const calls = routes({ data: DATA });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=mail" });
+    const look = await screen.findByRole("region", { name: "Wygląd wiadomości" });
+    const color = within(look).getByLabelText("Kolor");
+    await user.clear(color);
+    await user.type(color, "#aa0000{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ color: "#aa0000" }));
+    await user.click(within(look).getByRole("switch", { name: /od agentów/ }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ agent_frame: true }));
+  });
+});

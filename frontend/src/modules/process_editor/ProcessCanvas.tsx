@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { stepTime, type CanvasTiming } from "./canvasTiming";
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, ShieldCheck, X } from "lucide-react";
@@ -54,6 +55,8 @@ interface Props {
   onOpenCheckpoint?: (id: string) => void;
   /** stany linii punktów kontrolnych w podglądzie przebiegu */
   marks?: Readonly<Record<string, LineState>>;
+  /** czasy kroków i modele pul w podglądzie przebiegu */
+  timing?: CanvasTiming;
   /** podgląd wersji: bez palety, „+”, przeciągania i usuwania */
   readOnly?: boolean;
   /** chwilowa blokada (agent pracuje): paleta zostaje na miejscu, żeby schemat nie zmieniał szerokości */
@@ -338,7 +341,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks, timing }: Props) {
   const t = useT();
   const { resolved } = useTheme();
   const style = useCanvasStyle();
@@ -759,6 +762,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       return { ...common, color: "rgb(var(--muted))", label: "", labelPos: null, outlined: false };
     });
     if (layout.start?.wire) wires.unshift({ id: "start", path: layout.start.wire, color: "rgb(var(--success))", label: "", labelPos: null, outlined: false });
+    for (const w of wires) {
+      const gap = timing?.edges[w.id];
+      if (gap) w.time = timing.waited(gap);
+    }
     if (style === "neutral") for (const w of wires) w.path = sharpen(w.path);
     const points = layout.points.map((p) => ({
       ...p,
@@ -777,7 +784,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       const def = spec.pools.find((p) => p.id === pl.id);
       const out = pools.find((p) => p.id === pl.id) ?? { id: pl.id, name: "", agent_id: def?.agent_id ?? null, agent_name: null, avatar: null, missing: !def?.system };
       const pool = { ...out, system: !!def?.system, error: !!def?.error, missing: def?.system ? false : out.missing };
-      return { id: `pool:${pl.id}`, type: "pool", position: { x: pl.rect.x, y: pl.rect.y }, width: pl.rect.w, height: pl.rect.h, data: { pool, count: pl.stepIds.length, folded: !!pl.folded, others: layout.pools.some((x) => x.id !== pl.id && !x.folded) }, draggable: false, selectable: false, focusable: false, zIndex: 0 };
+      return { id: `pool:${pl.id}`, type: "pool", position: { x: pl.rect.x, y: pl.rect.y }, width: pl.rect.w, height: pl.rect.h, data: { pool, models: timing?.pools[pl.id], count: pl.stepIds.length, folded: !!pl.folded, others: layout.pools.some((x) => x.id !== pl.id && !x.folded) }, draggable: false, selectable: false, focusable: false, zIndex: 0 };
     });
     const wireNode: WiresCanvasNode = { id: "wires", type: "wires", position: { x: 0, y: 0 }, width: layout.width, height: layout.height, data: { width: layout.width, height: layout.height, wires, points: readOnly ? [] : points }, draggable: false, selectable: false, focusable: false, zIndex: 5 };
     const foldedPools = new Set(layout.pools.filter((p) => p.folded).map((p) => p.id));
@@ -788,13 +795,15 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     const stepNodes: StepCanvasNode[] = [...layout.steps.values()].map((place) => {
       const step = byId.get(place.id)!;
       const mini = foldedPools.has(place.pool);
+      const group = groupOf(step.id);
+      const time = timing && stepTime(timing, group && !group.expanded ? group.items.map((x) => x.id) : [step.id]);
       return {
         id: `step:${step.id}`,
         type: "step",
         position: { x: place.rect.x, y: place.rect.y },
         width: place.rect.w,
         height: place.rect.h,
-        data: { mini, step, group: groupOf(step.id), issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => x === trail.current || trail.active?.has(x)) ? "current" : changed && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => changed.has(x)) ? "selected" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
+        data: { mini, time, step, group, issues: issues.filter((i) => [step.id, ...(groupOf(step.id)?.items.map((x) => x.id) ?? [])].includes(String(i.params.step)) && !isStartIssue(i)).map((i) => i.message), dim: (trail ? !(groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => trail.steps.has(x)) : mute.muted.steps.has(step.id)) || hidden(step.kind) || (!!pick && !pick.selectable.has(step.id) && step.id !== pick.current), mark: pick ? (step.id === pick.current ? "current" : step.id === pick.selected ? "selected" : undefined) : trail && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => x === trail.current || trail.active?.has(x)) ? "current" : changed && (groupOf(step.id)?.items.map((x) => x.id) ?? [step.id]).some((x) => changed.has(x)) ? "selected" : undefined, assistant: assistantOf(step), startAgent: step.kind === "subprocess" && step.process_id && starts[step.process_id] ? { name: starts[step.process_id]!.name, avatar: starts[step.process_id]!.avatar ?? null } : null },
         draggable: false,
         selectable: false,
         focusable: false,
@@ -849,7 +858,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         : [];
     return [...poolNodes, ...loopNodes, wireNode, ...lineNodes, ...stepNodes, ...startNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` i nazwy są stabilne dla tej samej definicji
-  }, [layout, spec, pools, issues, theme, style, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed, marks, readOnly, lineEdit.drag, lineHandlers]);
+  }, [layout, spec, pools, issues, theme, style, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed, marks, timing, readOnly, lineEdit.drag, lineHandlers]);
 
   return (
     <CanvasContext.Provider value={api}>

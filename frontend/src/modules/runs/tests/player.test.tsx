@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RunPlayer, formatDuration, summarize, type TimelineEvent } from "../RunPlayer";
-import { buildAxis, buildLanes, SYSTEM_LANE, windowSize } from "../timelineAxis";
+import { runTiming } from "../runTiming";
+import { buildAxis } from "../timelineAxis";
 import { mergeTimeline } from "../timelineMerge";
+import { installFlowPolyfills } from "@/modules/process_editor/tests/flow-polyfills";
 import { mockApi } from "@/test/utils";
 
 const at = (seconds: number) => new Date(Date.parse("2026-11-24T10:00:00Z") + seconds * 1000).toISOString();
@@ -28,6 +30,7 @@ const PARALLEL = [
 const slider = () => screen.findByRole("slider", { name: "Oś czasu przebiegu" });
 const panel = () => screen.getByRole("region", { name: "Szczegóły kroku" });
 
+beforeAll(installFlowPolyfills);
 afterEach(() => vi.useRealTimers());
 
 describe("Przebieg w czasie", () => {
@@ -51,14 +54,11 @@ describe("Przebieg w czasie", () => {
     expect(axis).toHaveAttribute("aria-valuenow", "4");
   });
 
-  it("kliknięcie paska na torze ustawia chwilę, a lista pokazuje drogę z rundami i przewodami", async () => {
+  it("lista pokazuje drogę z rundami i przewodami i pozwala wybrać krok", async () => {
     const user = userEvent.setup();
     mockApi({ "GET /process-runs/r1/timeline": () => ({ json: TIMELINE }) });
     render(<RunPlayer runId="r1" />);
     await slider();
-    fireEvent.pointerDown(screen.getByTitle("Recenzja · 5,0 s"), { button: 0 });
-    expect(screen.getByText("Krok 2 z 4")).toBeInTheDocument();
-    expect(panel()).toHaveTextContent("5,0 s");
     await user.click(screen.getByText("Droga przebiegu"));
     const path = await screen.findByRole("list", { name: "Droga przebiegu" });
     expect(path.querySelectorAll("li")).toHaveLength(4);
@@ -68,13 +68,29 @@ describe("Przebieg w czasie", () => {
     expect(screen.getByText("Krok 3 z 4")).toBeInTheDocument();
   });
 
-  it("gałęzie równoległe mają własne tory i widać wszystko, co trwa jednocześnie", async () => {
+  it("na schemacie są czasy kroków i model, który pracował w puli, narastające z wybraną chwilą", async () => {
+    const spec = {
+      name: "P", description: "", start: "kod", pools: [{ id: "p1", agent_id: "a1" }],
+      steps: [{ id: "kod", title: "Kod", kind: "task", pool: "p1" }, { id: "rec", title: "Recenzja", kind: "task", pool: "p1" }],
+      edges: [{ id: "e1", source: "kod", target: "rec", kind: "next" }, { id: "e3", source: "rec", target: "kod", kind: "rework" }],
+    };
+    const events = EVENTS.map((e) => ({ ...e, model: "sonnet", runtime: "claude-cli" }));
+    mockApi({ "GET /process-runs/r1/timeline": () => ({ json: { ...TIMELINE, spec, events } }) });
+    render(<RunPlayer runId="r1" />);
+    const axis = await slider();
+    const view = screen.getByTestId("run-process-view");
+    const times = () => within(view).queryAllByTestId("step-time").map((x) => x.textContent);
+    expect(times()).toEqual(["4,0 s · ×2", "6,0 s · ×2"]);
+    expect(within(view).getByTestId("pool-model")).toHaveTextContent("sonnet");
+    fireEvent.keyDown(axis, { key: "Home" });
+    expect(times()).toEqual(["0 ms"]);
+  });
+
+  it("przy gałęziach równoległych widać wszystko, co trwa jednocześnie", async () => {
     const user = userEvent.setup();
     mockApi({ "GET /process-runs/r1/timeline": () => ({ json: { ...TIMELINE, status: "waiting_human", finished_at: null, events: PARALLEL } }) });
     render(<RunPlayer runId="r1" />);
     await slider();
-    const lanes = screen.getByRole("group", { name: "Równoległe pasy" });
-    expect([...lanes.querySelectorAll("[data-lane]")].map((l) => l.getAttribute("data-lane"))).toEqual(["", "Prawny", "Finanse"]);
     const together = screen.getByRole("group", { name: "Jednocześnie" });
     expect(within(together).getAllByRole("button").map((b) => b.textContent)).toEqual(["Prawny: Umowa", "Finanse: Kontrola"]);
     await user.click(within(together).getByRole("button", { name: "Prawny: Umowa" }));
@@ -138,15 +154,12 @@ describe("Przebieg w czasie", () => {
     expect(screen.getByRole("button", { name: "Odtwórz przebieg" })).toBeInTheDocument();
   });
 
-  it("600 kroków: miniatura całości i tylko część pasków w oknie", async () => {
-    const events = Array.from({ length: 600 }, (_, i) => ev(i + 1, `s${i}`, `Krok nr ${i}`, i * 10, i * 10 + 9));
+  it("600 kroków: suwak bez kresek, z wyjątkiem błędów", async () => {
+    const events = Array.from({ length: 600 }, (_, i) => ev(i + 1, `s${i}`, `Krok nr ${i}`, i * 10, i * 10 + 9, i === 7 ? { status: "failed" } : {}));
     mockApi({ "GET /process-runs/r1/timeline": () => ({ json: { ...TIMELINE, finished_at: at(6000), events } }) });
     render(<RunPlayer runId="r1" />);
     const axis = await slider();
-    expect(screen.getByTestId("run-overview")).toBeInTheDocument();
-    expect(axis.querySelectorAll("[data-bar]").length).toBeLessThan(60);
-    fireEvent.keyDown(axis, { key: "Home" });
-    expect(axis.querySelector('[data-bar="0"]')).toHaveAttribute("data-selected");
+    expect(axis.querySelectorAll("[title]")).toHaveLength(1);
   });
 });
 
@@ -183,24 +196,20 @@ describe("pomocniki osi czasu", () => {
     expect(axis.toTime(axis.toUnit(12_345))).toBeCloseTo(12_345, 0);
   });
 
-  it("układa tory po gałęziach i dokłada wiersz, gdy kroki jednego toru nachodzą na siebie", () => {
-    const lanes = buildLanes([
-      { branch: "", start: 0, end: 10 },
-      { branch: "A", start: 1, end: 5 },
-      { branch: "A", start: 2, end: 6 },
-      { branch: "A", start: 7, end: 8 },
-    ]);
-    expect(lanes.map((l) => [l.name, l.rows, l.items.map((x) => x.row)])).toEqual([["", 1, [0]], ["A", 2, [0, 1, 0]]]);
-    const pooled = buildLanes([
-      { branch: "", start: 0, end: 1 },
-      { branch: "", start: 1, end: 9, system: true },
-      { branch: "A", start: 2, end: 3 },
-      { branch: "A", start: 9, end: 10, system: true },
-    ]);
-    expect(pooled.map((l) => [l.name, l.items.map((x) => x.index)])).toEqual([["", [0]], [SYSTEM_LANE, [1, 3]], ["A", [2]]]);
-    const spans = Array.from({ length: 200 }, (_, i) => ({ start: i * 1000, end: i * 1000 + 900 }));
-    const axis = buildAxis(spans, 0, 199_900);
-    expect(windowSize(axis, spans, 800, 40)).toBeLessThan(axis.total);
-    expect(windowSize(axis, spans.slice(0, 10), 800, 40)).toBe(axis.total);
+  it("liczy czasy kroków, przerwy i modele pul do wybranej chwili", () => {
+    const events = [
+      ev(1, "a", "A", 0, 2, { model: "sonnet", edge: { id: "e1", kind: "next", source: "a", target: "b" } }),
+      ev(2, "b", "B", 7, 10, { runtime: "openai" }),
+    ];
+    const bars = events.map((e) => ({ key: e.step_id, title: e.title, status: e.status, kind: e.kind, start: Date.parse(e.started_at), end: Date.parse(e.finished_at!), human: false }));
+    const spec = { steps: [{ id: "a", pool: "p" }, { id: "b", pool: "q" }] } as Parameters<typeof runTiming>[0];
+    const all = runTiming(spec, events, bars, bars[1]!.end);
+    expect([all.steps.a?.ms, all.steps.b?.ms, all.longest]).toEqual([2000, 3000, 3000]);
+    expect(all.edges).toEqual({ e1: 5000 });
+    expect(all.pools).toEqual({ p: ["sonnet"], q: ["openai"] });
+    const early = runTiming(spec, events, bars, bars[0]!.start + 1000);
+    expect(early.steps).toMatchObject({ a: { ms: 1000 } });
+    expect(early.steps.b).toBeUndefined();
+    expect(early.edges).toEqual({});
   });
 });

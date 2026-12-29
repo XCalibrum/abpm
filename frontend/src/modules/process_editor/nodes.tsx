@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
+import { AlertTriangle, Cpu, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
 import { createContext, memo, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -8,6 +8,7 @@ import { inputCount, formOf } from "@/modules/forms";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useCanvasStyle, type CanvasStyle } from "@/shared/look";
+import type { StepTimeView } from "./canvasTiming";
 import type { InsertPoint } from "./layout";
 import { dragStore, useDragPos, useDragState } from "./pointerDnd";
 import { formatMinutes, type LinkMode, type PoolOut, type Step, type StepKind, type Trigger } from "./processApi";
@@ -115,7 +116,7 @@ const useCanvas = () => useContext(CanvasContext) as CanvasApi;
 
 // ---------------------------------------------------------------- pool
 
-export type PoolNodeData = { pool: PoolOut; count: number; folded?: boolean; /** czy są inne pule do zwinięcia */ others?: boolean };
+export type PoolNodeData = { pool: PoolOut; /** podgląd przebiegu: modele AI, które pracowały w puli */ models?: string[]; count: number; folded?: boolean; /** czy są inne pule do zwinięcia */ others?: boolean };
 export type PoolCanvasNode = Node<PoolNodeData, "pool">;
 
 /**
@@ -125,7 +126,8 @@ export type PoolCanvasNode = Node<PoolNodeData, "pool">;
 function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
   const t = useT();
   const canvas = useCanvas();
-  const { pool, count, folded, others } = data;
+  const { pool, models, count, folded, others } = data;
+  const used = models?.join(", ");
   const name = pool.system ? t("process.pool.system") : pool.name || pool.agent_name || t("process.pool.agent");
   const hex = canvas.style === "standard" && pool.avatar && !pool.system && !pool.error ? AVATAR_HEX[pool.avatar.color] : null;
   const label = t("process.pool.edit", { name });
@@ -145,7 +147,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
           {canvas.horizontal ? <ChevronsUpDown size={15} aria-hidden /> : <ChevronsLeftRight size={15} aria-hidden />}
         </button>
         {/* kroki zostają jako ikony na pasku (podpowiedź po najechaniu), w nagłówku tylko awatar agenta */}
-        <span title={[name, pool.description].filter(Boolean).join(" · ")} className="grid h-6 w-6 shrink-0 place-items-center">
+        <span title={[name, used, pool.description].filter(Boolean).join(" · ")} className="grid h-6 w-6 shrink-0 place-items-center">
           {pool.system ? (
             <Cog size={16} aria-hidden className="text-muted" />
           ) : pool.avatar ? (
@@ -196,7 +198,14 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
         )}
         <span className={cn("min-w-0 flex-1", canvas.horizontal && "basis-[120px]")}>
           <span className="block truncate text-sm font-semibold text-text">{name}</span>
-          <span className={cn("block truncate text-[11px]", pool.error ? "font-semibold text-danger" : "text-muted")}>{subtitle}</span>
+          {used ? (
+            <span data-testid="pool-model" title={t("process.pool.models", { models: used })} className="flex items-center gap-1 text-[11px] text-muted">
+              <Cpu size={11} aria-hidden className="shrink-0" />
+              <span className="truncate">{used}</span>
+            </span>
+          ) : (
+            <span className={cn("block truncate text-[11px]", pool.error ? "font-semibold text-danger" : "text-muted")}>{subtitle}</span>
+          )}
         </span>
         <span aria-hidden className="shrink-0 rounded-full bg-surface/80 px-1.5 text-[11px] font-semibold text-muted">
           {count}
@@ -242,7 +251,7 @@ export const PoolNode = memo(PoolNodeImpl);
 // ---------------------------------------------------------------- krok
 
 export type StepGroupView = { expanded: boolean; items: { id: string; title: string }[] };
-export type StepNodeData = { /** krok w zwiniętym poolu: sama ikona z podpowiedzią */ mini?: boolean; step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null; /** zadanie manualne w torze agenta: agent pomaga człowiekowi */ assistant?: { name: string; avatar: PoolOut["avatar"] } | null };
+export type StepNodeData = { /** krok w zwiniętym poolu: sama ikona z podpowiedzią */ mini?: boolean; /** podgląd przebiegu: czas kroku */ time?: StepTimeView; step: Step; issues: string[]; dim?: boolean; /** wybór źródła: edytowany krok albo wybrany krok */ mark?: "current" | "selected"; /** pierwszy krok grupy jednakowych kroków */ group?: StepGroupView; /** „Uruchom proces”: agent, który zaczyna podproces */ startAgent?: { name: string; avatar: PoolOut["avatar"] } | null; /** zadanie manualne w torze agenta: agent pomaga człowiekowi */ assistant?: { name: string; avatar: PoolOut["avatar"] } | null };
 export type StepCanvasNode = Node<StepNodeData, "step">;
 
 /**
@@ -255,7 +264,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
   const t = useT();
   const canvas = useCanvas();
   const drag = useDragState();
-  const { step, issues, dim, startAgent, assistant, group, mark } = data;
+  const { step, issues, dim, startAgent, assistant, group, mark, time } = data;
   const folded = !!group && !group.expanded;
   // lista zwiniętej grupy: stan w kanwie, bo węzeł z otwartą listą musi leżeć nad kolejnymi krokami
   const listOpen = canvas.openList === step.id;
@@ -268,7 +277,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
   // kotwice: „dalej” (każdy krok poza końcem), „gdy odrzucone” (zadanie z akceptacją człowieka)
   const anchors: LinkMode[] = step.kind === "end" ? [] : (step.kind === "task" && step.approval) || (step.kind === "review" && step.allow_reject !== false) ? ["next", "rework", "error"] : ["next", "error"];
   if (data.mini) {
-    const tip = [step.title, t(`process.kind.${step.kind}`)].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
+    const tip = [step.title, t(`process.kind.${step.kind}`), time?.text ?? ""].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
     return (
       <div data-dim={dim ? "" : undefined} className="h-full w-full" style={dim ? { opacity: canvas.dimLevel } : undefined}>
         <button
@@ -291,7 +300,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
       <button
         type="button"
         data-step-id={step.id}
-        aria-label={[t(`process.kind.${step.kind}`), folded ? t("process.group.count", { count: group.items.length }) : "", step.title, human.map((h) => t(`process.human.${h}`)).join(", "), assistant ? t("process.assistant.node", { name: assistant.name }) : "", issues.length ? t("process.step.issues", { count: issues.length }) : ""].filter(Boolean).join(" · ")}
+        aria-label={[t(`process.kind.${step.kind}`), folded ? t("process.group.count", { count: group.items.length }) : "", step.title, human.map((h) => t(`process.human.${h}`)).join(", "), assistant ? t("process.assistant.node", { name: assistant.name }) : "", issues.length ? t("process.step.issues", { count: issues.length }) : "", time?.text ?? ""].filter(Boolean).join(" · ")}
         title={canvas.readOnly ? undefined : issues.join("\n") || t(step.kind === "gate" ? "process.step.hint_gate" : "process.step.hint")}
         aria-expanded={folded ? listOpen : undefined}
         onClick={() => (canvas.linking ? canvas.finishLink(step.id) : folded ? setListOpen(!listOpen) : canvas.openStep(step.id))}
@@ -351,6 +360,20 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
           </span>
         )}
       </button>
+      {time && (
+        <>
+          {time.share !== null && (
+            // udział w czasie najdłuższego kroku: wąskie gardło widać bez czytania liczb
+            <span aria-hidden className="pointer-events-none absolute bottom-0.5 left-3 right-3 h-1 overflow-hidden rounded-full">
+              <span data-testid="step-share" className={cn("block h-full rounded-full", time.share >= 1 ? "bg-warning" : "bg-accent/70")} style={{ width: `${Math.max(3, time.share * 100)}%` }} />
+            </span>
+          )}
+          <span data-testid="step-time" className={cn("pointer-events-none absolute -bottom-2.5 right-3 z-10 flex items-center gap-1 whitespace-nowrap rounded-full border bg-surface px-1.5 text-[11px] font-semibold leading-4 tabular-nums shadow-sm", time.share !== null && time.share >= 1 ? "border-warning text-warning" : "border-field text-text")}>
+            {time.waiting ? <Hourglass size={10} aria-hidden /> : time.human ? <UserRound size={10} aria-hidden /> : null}
+            {time.text}
+          </span>
+        </>
+      )}
       {step.kind === "join" && (
         // dynamiczny element przed „Połącz”: kiedy proces idzie dalej (to widok pola kroku, nie osobny krok)
         <div role="radiogroup" aria-label={t("process.join.mode")} data-testid="join-mode" style={{ pointerEvents: "auto" }} className="nopan absolute -top-3 left-3 flex items-center gap-0.5 rounded-full border border-field bg-surface p-0.5 shadow-sm">
@@ -564,6 +587,8 @@ export interface Wire {
   eye?: boolean;
   /** opis przewodu „A → B” do nazw przycisków */
   between?: string;
+  /** podgląd przebiegu: przerwa między krokami („czekanie …”) */
+  time?: string;
 }
 export type WiresNodeData = { width: number; height: number; wires: Wire[]; points: (InsertPoint & { aria: string })[] };
 export type WiresCanvasNode = Node<WiresNodeData, "wires">;
@@ -652,7 +677,7 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
       {data.wires.map((w) => {
         if (canvas.pickedWire === w.id && w.mid) return null;
         const eye = w.eye && w.mutable && !dragging;
-        if (!(w.label || eye) || !(w.labelPos ?? w.mid)) return null;
+        if (!(w.label || w.time || eye) || !(w.labelPos ?? w.mid)) return null;
         const at = (w.labelPos ?? w.mid)!;
         return (
           <span
@@ -668,6 +693,12 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
                 style={{ borderColor: w.outlined ? w.color : "rgb(var(--border))", borderWidth: w.outlined ? 2 : 1, opacity: w.dim ? canvas.dimLevel : undefined }}
               >
                 {w.label}
+              </span>
+            )}
+            {w.time && (
+              <span data-testid="wire-time" className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-dashed border-muted bg-surface px-1.5 text-[11px] leading-4 tabular-nums text-muted">
+                <Hourglass size={10} aria-hidden />
+                {w.time}
               </span>
             )}
             {eye && <EyeButton wire={w} />}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Card } from "@/modules/design_system";
 import { ProcessCanvas } from "@/modules/process_editor/ProcessCanvas";
 import type { LineState } from "@/modules/process_editor/checkpoints";
-import { SYSTEM_POOL, type PoolOut, type ProcessDetail, type ProcessSpec } from "@/modules/process_editor/processApi";
+import { type PoolOut, type ProcessDetail, type ProcessSpec } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -13,6 +13,7 @@ import { formatDuration } from "./duration";
 import { formatTime } from "./runsFormat";
 import { OPEN, POLL_MS, type RunStatus } from "./runsApi";
 import { RunTimeline, type Bar } from "./RunTimeline";
+import { runTiming } from "./runTiming";
 import { buildAxis } from "./timelineAxis";
 import { mergeTimeline } from "./timelineMerge";
 
@@ -38,6 +39,9 @@ export interface TimelineEvent {
   branch?: string | null;
   /** ustalone: następna odpowiedź z samymi zmianami go nie powtórzy */
   final?: boolean;
+  /** model i wykonawca kroku agenta */
+  model?: string | null;
+  runtime?: string | null;
 }
 interface Timeline {
   run_id: string;
@@ -137,8 +141,8 @@ function PathList({ events, selected, onPick }: { events: TimelineEvent[]; selec
 }
 
 /**
- * Przebieg w czasie: oś z torem na każdą równoległą gałąź ustawia chwilę, a schemat procesu pokazuje stan w tej chwili
- * (wszystkie trwające kroki naraz). Trwający przebieg dopisuje się sam, dopóki nie cofnie się chwili.
+ * Przebieg w czasie: suwak ustawia chwilę, a schemat procesu pokazuje stan w tej chwili (wszystkie trwające kroki
+ * naraz), czasy kroków i przerw oraz modele pul. Trwający przebieg dopisuje się sam, dopóki nie cofnie się chwili.
  */
 export function RunPlayer({ runId, processId, status }: { runId: string; processId?: string | null; status?: string }) {
   const t = useT();
@@ -198,17 +202,13 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     const latest = Math.max(...stamps, 0);
     // trwający krok sięga „teraz” (zegar przeglądarki może się spóźniać), przerwany do końca przebiegu
     const edge = open ? Math.max(now, latest) : Math.max(Date.parse(data?.finished_at ?? "") || 0, latest);
-    const system = new Set((data?.spec?.steps ?? []).filter((s) => s.pool === SYSTEM_POOL).map((s) => s.id));
     const list: Bar[] = events.map((e) => ({
       key: eventKey(e),
       title: e.title,
-      branch: e.branch ?? "",
       status: e.status,
       kind: e.kind,
-      round: e.round,
       start: Date.parse(e.started_at),
       end: e.finished_at ? Date.parse(e.finished_at) : edge,
-      system: system.has(e.step_id),
       human: e.kind === "manual" || e.status === "waiting" && e.kind !== "fork" || approvals.has(e.step_id),
     }));
     return { bars: list, start: Math.min(...list.map((b) => b.start)), end: edge };
@@ -253,6 +253,13 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     ...reached.filter((i) => events[i]!.kind === "checkpoint").map((i) => [events[i]!.step_id, lineState(events[i]!, running.includes(i))]),
   ]);
   const marks = useMemo(() => Object.fromEntries(JSON.parse(marksKey) as [string, LineState][]), [marksKey]);
+
+  // czasy narastają razem z wybraną chwilą, a schemat przelicza się tylko, gdy zmienił się któryś podpis
+  const timingKey = JSON.stringify(runTiming(data?.spec, events, bars, time));
+  const timing = useMemo(
+    () => ({ ...(JSON.parse(timingKey) as ReturnType<typeof runTiming>), format: formatDuration, waited: (ms: number) => t("run.player.waited", { time: formatDuration(ms) }) }),
+    [timingKey, t],
+  );
 
   const goTo = useCallback((i: number) => {
     setPlaying(false);
@@ -314,35 +321,37 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const position = t("run.player.position", { n: index + 1, total: events.length });
   const together = running.filter((i) => events[i]!.kind !== "fork");
   const took = current.duration_ms ?? bars[index]!.end - bars[index]!.start;
-  const branches = Object.fromEntries((data.spec?.steps ?? []).flatMap((s) => (s.kind === "fork" ? (s.branch_names ?? []).map((name, i) => [name, i] as const) : [])));
 
   return (
     <Card title={t("run.player.title")} collapseKey="run.player">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <div className="flex items-center gap-3">
           <button type="button" aria-label={t(playing ? "run.player.pause" : "run.player.play")} title={t(playing ? "run.player.pause" : "run.player.play")} onClick={toggle} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-surface shadow hover:opacity-90">
             {playing ? <Pause size={18} aria-hidden fill="currentColor" /> : <Play size={18} aria-hidden fill="currentColor" className="ml-0.5" />}
           </button>
-          <span className="text-sm font-medium tabular-nums">{formatTime(new Date(time).toISOString())}</span>
-          <span className="tabular-nums text-muted">{t("run.player.since_start", { time: formatDuration(Math.max(0, time - start)) })}</span>
-          <span className="text-muted">{position}</span>
-          {open && (
-            <span className="ml-auto">
-              {live ? (
-                <span className="flex items-center gap-1.5 font-medium text-accent">
-                  <span aria-hidden className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
-                  {t("run.player.live")}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="text-sm font-medium tabular-nums">{formatTime(new Date(time).toISOString())}</span>
+              <span className="tabular-nums text-muted">{t("run.player.since_start", { time: formatDuration(Math.max(0, time - start)) })}</span>
+              <span className="text-muted">{position}</span>
+              {open && (
+                <span className="ml-auto">
+                  {live ? (
+                    <span className="flex items-center gap-1.5 font-medium text-accent">
+                      <span aria-hidden className="h-2 w-2 rounded-full bg-accent motion-safe:animate-pulse" />
+                      {t("run.player.live")}
+                    </span>
+                  ) : (
+                    <button type="button" className="link" onClick={() => { setPlaying(false); setMoment(null); }}>
+                      {t("run.player.go_live")}
+                    </button>
+                  )}
                 </span>
-              ) : (
-                <button type="button" className="link" onClick={() => { setPlaying(false); setMoment(null); }}>
-                  {t("run.player.go_live")}
-                </button>
               )}
-            </span>
-          )}
+            </div>
+            <RunTimeline bars={bars} start={start} end={end} time={time} selected={index} onToggle={toggle} onMoment={onMoment} onStep={onStep} valueText={`${position}: ${current.title}`} />
+          </div>
         </div>
-
-        <RunTimeline bars={bars} start={start} end={end} time={time} selected={index} branches={branches} onToggle={toggle} onMoment={onMoment} onStep={onStep} valueText={`${position}: ${current.title}`} />
 
         {together.length > 1 && (
           <div role="group" aria-label={t("run.player.together")} className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -357,8 +366,8 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
         )}
 
         {data.spec && (
-          <div className="h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
-            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} marks={marks} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+          <div className="h-[70dvh] min-h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
+            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} marks={marks} timing={timing} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
           </div>
         )}
 

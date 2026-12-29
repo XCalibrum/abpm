@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.61.0 (2026-12-29)
+- `ProcessCanvas` przyjmuje `timing`: czas i udział na karcie kroku, czekanie na przewodzie, modele w nagłówku puli.
+
 ## 0.60.0 (2026-12-29)
 - Układ poziomy z ustawienia `ui.canvas_direction`: pule jako pasy, kroki w prawo, paski przewijania w kolorach stylu.
 

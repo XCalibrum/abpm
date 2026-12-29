@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.63.0 — 2026-12-29
+- Oś czasu przebiegu podaje przy kroku model i wykonawcę, którzy go zrobili (`model`, `runtime`).
+
 ## 0.62.0 — 2026-12-28
 - Port `step_program`: włączony program kompilatora wykonuje krok zamiast agenta.
 

@@ -4405,7 +4405,11 @@ def _edge_between(
 
 
 def _events(
-    spec: ProcessSpec, run: ProcessRun, records: list[StepRun], branch: str | None
+    spec: ProcessSpec,
+    run: ProcessRun,
+    records: list[StepRun],
+    branch: str | None,
+    agents: dict[str, tuple[str | None, str]],
 ) -> list[dict[str, Any]]:
     """Zdarzenia jednego przebiegu (``records``: jego kroki po kolei, bez unieważnionych przy wznowieniu)."""
     seen: dict[str, int] = {}
@@ -4422,6 +4426,7 @@ def _events(
             if rec.finished_at
             else None
         )
+        model, runtime = agents.get(rec.agent_run_id or "", (None, None))
         events.append(
             {
                 "seq": rec.seq,
@@ -4440,6 +4445,9 @@ def _events(
                 "run_id": run.id,
                 #: nazwa gałęzi, ``None`` = sam przebieg
                 "branch": branch,
+                #: model i wykonawca, którzy zrobili krok agenta (nie obecne ustawienie agenta)
+                "model": model,
+                "runtime": runtime,
                 #: punkt kontrolny, po którym zmieniły się dane
                 **(
                     {"corrected": True}
@@ -4463,10 +4471,15 @@ async def timeline(s: AsyncSession, run: ProcessRun) -> dict[str, Any]:
         .order_by(StepRun.seq)
     ):
         records[rec.run_id].append(rec)
+    used = [r.agent_run_id for recs in records.values() for r in recs if r.agent_run_id]
+    found = await s.execute(
+        select(AgentRun.id, AgentRun.model, AgentRun.runtime).where(AgentRun.id.in_(used))
+    )
+    agents = {i: (model, runtime) for i, model, runtime in found}
     events: list[dict[str, Any]] = []
     for row in rows:
         branch = row.branch_name if row.id != run.id else None
-        events += _events(spec, row, records[row.id], branch)
+        events += _events(spec, row, records[row.id], branch, agents)
     events.sort(key=lambda e: e["started_at"])
     return {
         "run_id": run.id,

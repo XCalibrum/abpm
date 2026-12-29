@@ -62,6 +62,9 @@ async def test_timeline_orders_events_with_rounds_and_rework_edge(client, contai
     assert events[-1]["edge"] is None and tl["status"] == "succeeded"
     assert all(e["duration_ms"] is not None for e in events)
     assert "SEKRET" not in " ".join(e["output"] for e in events)
+    # krok agenta mówi, który wykonawca i model go zrobił, koniec procesu nie
+    assert events[0]["runtime"] == "scripted" and events[0]["model"]
+    assert events[-1]["runtime"] is None and events[-1]["model"] is None
 
 
 async def test_timeline_marks_error_edge_and_failed_step(client, container, agent_reply):

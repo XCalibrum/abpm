@@ -1,5 +1,11 @@
 # Changelog: pages (A23)
 
+## 0.20.0 (2026-12-29)
+
+- Komponent `style` (tylko w edytorze): `css` i `style_inherit`. Serwer czyści CSS parserem (`style.py`, tinycss2) przy zapisie i przy oddawaniu, selektory zawęża do kontenera strony. Podstrona dziedziczy opublikowane style rodzica.
+- Agent od stylów (`style_ai.py`): wykonawca, model i wysiłek w Ustawieniach (Modele AI). API `GET …/{id}/style`, `POST /style/preview`, `POST /style/generate`.
+- Zależność `tinycss2`.
+
 ## 0.18.0 (2026-12-29)
 
 - Komponenty `gallery` (siatka, rzędy kategorii, slajdy, zdjęcia i filmy), `calendar` (wolne terminy, tydzień i dzień) i `kanban` (przenoszenie kart zapisuje rekord).

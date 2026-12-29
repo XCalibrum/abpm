@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -18,6 +18,7 @@ import { FormDesigner } from "./FormDesigner";
 import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
 import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
+import { StyleDesigner, type StyleStep } from "./StyleDesigner";
 
 interface ObjField {
   key: string;
@@ -185,6 +186,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   gallery: GalleryHorizontal,
   calendar: CalendarDays,
   kanban: SquareKanban,
+  style: Wand2,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -207,6 +209,8 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return `${t(`pages.calendar.${c.calendar_view ?? "week"}`)} · ${c.day_from ?? 8}:00 – ${c.day_to ?? 18}:00 · ${obj}`;
     case "kanban":
       return `${c.group_by || "?"} · ${obj}`;
+    case "style":
+      return t(c.css ? "pages.style.set" : c.style_inherit === false ? "pages.style.off" : "pages.style.none");
     case "button":
       return `${t(`pages.action.${c.action ?? "page"}`)}${c.action === "url" && c.url ? `: ${c.url}` : ""}`;
     case "section":
@@ -341,6 +345,14 @@ function Sketch({ c }: { c: Component }) {
       <div className={cn("font-semibold tabular-nums text-muted/60", c.clock_style === "text" ? "text-base" : "text-3xl")}>{c.hour12 ? "2:30 PM" : "14:30"}</div>
     );
   if (c.type === "button") return <div aria-hidden className="h-8 w-32 rounded-md bg-accent/40" />;
+  if (c.type === "style")
+    return (
+      <div aria-hidden className="flex gap-1.5">
+        {["bg-accent", "bg-success", "bg-warning", "bg-danger"].map((color) => (
+          <span key={color} className={cn("h-6 w-6 rounded-full opacity-60", color)} />
+        ))}
+      </div>
+    );
   if (c.type === "chart") return <ChartSketch c={c} />;
   if (c.type === "timeline")
     return (
@@ -416,6 +428,8 @@ export function PageEditorPage() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  /** cofanie poleceń dla agenta od stylów: zostaje po wyjściu z podwidoku, do zamknięcia edytora */
+  const [styleSteps, setStyleSteps] = useState<StyleStep[]>([]);
   const [pickAt, setPickAt] = useState<{ index: number; column: number } | null>(null);
   /** miejsce upuszczenia pod kursorem: przed/za komponentem albo pole kolumny */
   const [over, setOver] = useState<{ kind: "item"; index: number; after: boolean } | { kind: "cell"; key: string } | { kind: "section" } | { kind: "group"; index: number; after: boolean } | null>(null);
@@ -438,6 +452,7 @@ export function PageEditorPage() {
     setPast([]);
     setFuture([]);
     setOpenId(null);
+    setStyleSteps([]);
     setIssues([]);
     setErrors([]);
     touched.reset();
@@ -519,11 +534,15 @@ export function PageEditorPage() {
   };
   const closeDesign = () => ((location.state as { fromCanvas?: boolean } | null)?.fromCanvas ? navigate(-1) : navigate(canvasUrl(), { replace: true }));
   const designing = components.find((c) => c.id === urlParams.get("element") && c.type === "form") ?? null;
+  const styling = components.find((c) => c.id === urlParams.get("element") && c.type === "style") ?? null;
   /** Wstawia nowy komponent na pozycję listy, w kolumnie sekcji, i od razu otwiera jego właściwości. */
   const insertAt = (target: number, column: number, type: ComponentType) => {
+    // strona ma jeden element „Style”: drugi raz otwiera istniejący
+    const styled = type === "style" ? components.find((c) => c.type === "style") : undefined;
+    if (styled) return design(styled.id);
     const made = newComponent(type, components);
     apply((all) => place(all, made, null, target, column));
-    if (made.type === "form") design(made.id);
+    if (made.type === "form" || made.type === "style") design(made.id);
     else setOpenId(made.id);
   };
   /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
@@ -577,13 +596,14 @@ export function PageEditorPage() {
   const issueFor = (i: number) => issues.filter((x) => (x.path ?? "").startsWith(`components.${i}`)).map((x) => x.message);
   const openSettings = (id: string | null) => {
     if (id !== null && id !== openId) snapshot();
-    if (id !== null && components.find((c) => c.id === id)?.type === "form") return design(id);
+    const kind = components.find((c) => c.id === id)?.type;
+    if (id !== null && (kind === "form" || kind === "style")) return design(id);
     setOpenId(id);
   };
   const open = components.find((c) => c.id === openId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (openId !== null || pickAt !== null || designing || !(e.ctrlKey || e.metaKey)) return;
+      if (openId !== null || pickAt !== null || designing || styling || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();
@@ -597,7 +617,7 @@ export function PageEditorPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, pickAt, designing, undo, redo]);
+  }, [openId, pickAt, designing, styling, undo, redo]);
 
   const itemCard = ({ c, i }: Cell, column: number) => {
     const Icon = TYPE_ICONS[c.type];
@@ -644,9 +664,11 @@ export function PageEditorPage() {
             <button type="button" onClick={() => openSettings(c.id)} aria-label={`${t("pages.settings")}: ${c.title || t(`pages.type.${c.type}`)}`} className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent">
               {c.title || t(`pages.type.${c.type}`)}
             </button>
-            <Button variant="ghost" aria-label={`${t("pages.duplicate")}: ${c.id}`} title={t("pages.duplicate")} onClick={() => apply((all) => duplicate(all, i))}>
-              <Copy size={14} aria-hidden />
-            </Button>
+            {c.type !== "style" && (
+              <Button variant="ghost" aria-label={`${t("pages.duplicate")}: ${c.id}`} title={t("pages.duplicate")} onClick={() => apply((all) => duplicate(all, i))}>
+                <Copy size={14} aria-hidden />
+              </Button>
+            )}
             <Button variant="ghost" aria-label={`${t("pages.settings")}: ${c.id}`} onClick={() => openSettings(c.id)}>
               <Pencil size={14} aria-hidden />
             </Button>
@@ -727,6 +749,29 @@ export function PageEditorPage() {
               <ComponentSettings pageId={editing ? pageId : undefined} c={designing} objects={objects} params={params} onChange={(change) => patch(designing.id, change)} />
             </Card>
             {designing.object_id && <FormDesigner key={`${sync.epoch}:${designing.id}:${designing.object_id}`} pageId={editing ? pageId : undefined} c={designing} onChange={(change) => patch(designing.id, change)} />}
+          </div>
+        </Page>
+      </div>
+    );
+
+  if (styling)
+    return (
+      <div {...touched.props}>
+        <Page
+          title={t("pages.type.style")}
+          crumbs={[
+            { label: t("nav.pages_config"), to: CONFIG },
+            { label: name || t("pages.new"), to: canvasUrl() },
+          ]}
+          actions={
+            <Button variant="primary" onClick={closeDesign}>
+              {t("obj.field.done")}
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
+            <StyleDesigner pageId={editing ? pageId : undefined} c={styling} components={components} parentId={parentId} history={styleSteps} onHistory={setStyleSteps} onChange={(change) => patch(styling.id, change)} />
           </div>
         </Page>
       </div>

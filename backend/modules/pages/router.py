@@ -18,7 +18,17 @@ from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.pages import actions, apps, data, page_chat, portable, record_form, service
+from modules.pages import (
+    actions,
+    apps,
+    data,
+    page_chat,
+    portable,
+    record_form,
+    service,
+    style,
+    style_ai,
+)
 from modules.pages.models import Page
 from modules.pages.spec import PageSpec
 
@@ -74,6 +84,42 @@ async def create_page(
     page = await service.create(s, p, body)
     await s.commit()
     return service.to_dict(page)
+
+
+class StylePreviewIn(BaseModel):
+    css: str = Field(default="", max_length=style.MAX_CSS)
+    parent_id: str | None = Field(default=None, max_length=36)
+    inherit: bool = True
+    page_id: str = Field(default="", max_length=36)
+
+
+@router.post("/style/preview")
+async def style_preview(
+    body: StylePreviewIn, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Podgląd w edytorze: CSS (z dziedziczonym) oczyszczony i zawężony do kontenera ``preview``."""
+    own = style.clean(body.css)
+    above = ""
+    if body.inherit and body.parent_id:
+        above = await service.inherited_css(s, body.parent_id, body.page_id)
+    css = service.scoped_css("\n".join(x for x in (above, own.css) if x), "preview")
+    return {"css": css, "dropped": own.dropped}
+
+
+@router.post("/style/generate")
+async def style_generate(
+    body: style_ai.GenerateIn, request: Request, me: Principal = Depends(manage)
+) -> dict[str, Any]:
+    """Agent od stylów (Ustawienia, Modele AI) zwraca cały CSS strony po zmianie. Nic nie zapisuje."""
+    return await style_ai.generate(get_container(request).runs, me.user_id, body)
+
+
+@router.get("/{page_id}/style")
+async def page_style(
+    page_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, str]:
+    """Style opublikowanej strony (z dziedziczonymi), zawężone do jej kontenera."""
+    return {"css": await service.page_css(s, await service.view_for(s, me, page_id))}
 
 
 @router.get("/{page_id}/export")

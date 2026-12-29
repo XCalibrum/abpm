@@ -21,7 +21,7 @@ export const processPath = (pageId: string, componentId: string, params: Record<
   return `/pages/${pageId}/components/${componentId}/process${q}`;
 };
 
-const LOOK = "inline-flex max-w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg shadow-glow hover:bg-accent/90";
+const LOOK = "xp-button inline-flex max-w-full items-center justify-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg shadow-glow hover:bg-accent/90";
 
 /** Wynik uruchomienia: komunikat i, gdy klikający może, odnośnik do przebiegu. */
 export function Started({ name, runId }: { name: string; runId: string | null }) {
@@ -77,7 +77,7 @@ function RunButton({ pageId, c, params }: { pageId: string; c: Component; params
   };
   return (
     <div className="space-y-2">
-      <Button variant="primary" busy={busy} onClick={() => void click()} className="h-auto max-w-full whitespace-normal">
+      <Button variant="primary" busy={busy} onClick={() => void click()} className="xp-button h-auto max-w-full whitespace-normal">
         <Play size={14} aria-hidden className="shrink-0" />
         {c.title || t("pages.button.process")}
       </Button>

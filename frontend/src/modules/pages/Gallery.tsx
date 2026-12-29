@@ -92,7 +92,7 @@ function Tile(props: AppProps & { item: CardItem; big?: boolean }) {
   const t = useT();
   const to = target ? pagePath(target, { ...params, [RECORD_PARAM]: item.id }) : undefined;
   return (
-    <div className="min-w-0 space-y-1.5 rounded-lg border border-border bg-surface p-2">
+    <div className="xp-tile min-w-0 space-y-1.5 rounded-lg border border-border bg-surface p-2">
       {item.media &&
         (to && item.media.type === "image" ? (
           <Link to={to} aria-label={`${t("pages.open_record")}: ${item.title}`} className="block">

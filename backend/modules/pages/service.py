@@ -15,6 +15,7 @@ from app.core.revision import revision
 from app.core.text import contains
 from modules import agents, audit, identity, objects, processes
 from modules.identity import Principal
+from modules.pages import style
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.spec import Component, PageSpec
 
@@ -42,8 +43,10 @@ def to_spec(page: Page, *, draft: bool = False) -> PageSpec:
 
 
 def to_view(page: Page) -> dict[str, Any]:
-    """Strona tak, jak widzą ją oglądający: z opublikowanymi komponentami."""
-    return {**to_dict(page), "components": page.published_components or []}
+    """Strona tak, jak widzą ją oglądający: z opublikowanymi komponentami. Element „Style” jest tylko dla edytora,
+    CSS oglądający dostaje wyłącznie z ``page_css``."""
+    shown = [c for c in page.published_components or [] if c.get("type") != "style"]
+    return {**to_dict(page), "components": shown}
 
 
 def content(page: Page) -> dict[str, Any]:
@@ -78,7 +81,7 @@ def to_dict(page: Page) -> dict[str, Any]:
 
 def summary(page: Page) -> dict[str, Any]:
     d = to_dict(page)
-    d["component_count"] = len(page.published_components or [])
+    d["component_count"] = sum(c.get("type") != "style" for c in page.published_components or [])
     del d["components"]
     return d
 
@@ -453,6 +456,47 @@ async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
     for child in await s.scalars(select(Page).where(Page.parent_id == page.id)):
         child.parent_id = None
     await s.delete(page)
+
+
+# ---------------------------------------------------------------------------- style
+
+
+def _own_style(components: list[dict[str, Any]] | None) -> tuple[str, bool]:
+    """CSS i dziedziczenie z elementu „Style”. Bez elementu strona dziedziczy po nadrzędnej."""
+    for c in components or []:
+        if c.get("type") == "style":
+            return str(c.get("css") or ""), c.get("style_inherit") is not False
+    return "", True
+
+
+async def inherited_css(s: AsyncSession, parent_id: str | None, skip: str = "") -> str:
+    """Opublikowane style strony nadrzędnej i jej przodków (od najdalszego), dopóki dziedziczą."""
+    chain: list[str] = []
+    seen = {skip}
+    while parent_id and parent_id not in seen and len(seen) <= MAX_DEPTH:
+        seen.add(parent_id)
+        parent = await s.get(Page, parent_id)
+        if parent is None:
+            break
+        css, inherit = _own_style(parent.published_components)
+        chain.insert(0, css)
+        parent_id = parent.parent_id if inherit else None
+    return "\n".join(x for x in chain if x)
+
+
+def scoped_css(css: str, scope: str) -> str:
+    """CSS gotowy do wstawienia w stronę: oczyszczony jeszcze raz i zawężony do jej kontenera."""
+    try:
+        return style.clean(css, scope, max_length=style.MAX_CSS * (MAX_DEPTH + 1)).css
+    except ValueError:
+        return ""
+
+
+async def page_css(s: AsyncSession, page: Page) -> str:
+    """Style opublikowanej strony razem z dziedziczonymi."""
+    own, inherit = _own_style(page.published_components)
+    above = await inherited_css(s, page.parent_id, page.id) if inherit else ""
+    return scoped_css("\n".join(x for x in (above, own) if x), page.id)
 
 
 # ---------------------------------------------------------------------------- dostęp (faza D)

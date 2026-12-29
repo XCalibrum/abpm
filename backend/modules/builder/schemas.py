@@ -238,6 +238,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 "suffix": " zł",
             },
             {
+                "id": "wyglad",
+                "type": "style",
+                "css": ".xp-card { border-radius: 16px; }",
+                "style_inherit": True,
+            },
+            {
                 "id": "zegar",
                 "type": "clock",
                 "title": "Warszawa",

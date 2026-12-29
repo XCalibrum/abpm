@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.75.0 (2026-12-29)
+- `builder_set_page_style`: wygląd strony (element `style`, dziedziczenie po stronie nadrzędnej), w odpowiedzi liczba usuniętych fragmentów.
+
 ## 0.74.0 (2026-12-29)
 - Schemat i opisy stron: galeria (`gallery`), kalendarz (`calendar`), kanban (`kanban`), przekazywanie wartości do formularza (`prefill`). Obiekty: `date_format` pól daty i rezerwacje bez nakładania (`booking`).
 

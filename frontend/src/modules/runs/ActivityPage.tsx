@@ -75,7 +75,7 @@ const GROUPS = {
   process: "process,process_ai",
   chat: "chat",
   repair: "repair",
-  assist: "text_assist,designer",
+  assist: "text_assist,designer,page_style",
   relations: "relations",
   other: "agent,delegation",
 } as const;

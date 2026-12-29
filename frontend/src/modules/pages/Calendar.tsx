@@ -72,7 +72,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
           aria-label={`${slot.start.replace("T", " ")}: ${state}${info ? `, ${info}` : ""}`}
           onClick={() => choose(target && target !== pageId ? slot : pick(all, free, selected, slot))}
           className={cn(
-            "flex min-h-9 w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-sm",
+            "xp-slot flex min-h-9 w-full items-center gap-2 rounded-md border px-2 py-1 text-left text-sm",
             taken ? "border-border bg-raised text-muted" : past ? "border-transparent text-muted/50" : chosen ? "border-accent bg-accent text-bg font-semibold" : "border-success/50 bg-success/5",
             bookable && !taken && !past && !chosen && "hover:border-accent hover:bg-accent/10",
           )}
@@ -123,7 +123,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
                       disabled={!bookable || !!whole || key < today}
                       aria-pressed={chosen}
                       onClick={() => choose(chosen ? null : { start: key, end: key })}
-                      className={cn("min-h-16 w-full rounded-md border px-2 py-1 text-xs", whole ? "border-border bg-raised text-muted" : chosen ? "border-accent bg-accent font-semibold text-bg" : "border-success/50 bg-success/5 hover:border-accent")}
+                      className={cn("xp-slot min-h-16 w-full rounded-md border px-2 py-1 text-xs", whole ? "border-border bg-raised text-muted" : chosen ? "border-accent bg-accent font-semibold text-bg" : "border-success/50 bg-success/5 hover:border-accent")}
                     >
                       {whole ? lineText(whole) || t("pages.calendar.busy") : chosen ? t("pages.calendar.chosen") : t("pages.calendar.free")}
                     </button>

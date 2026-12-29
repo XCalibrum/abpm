@@ -30,6 +30,7 @@ KINDS = (
     "text_assist",
     "process_ai",
     "designer",
+    "page_style",
 )
 USAGE_GROUPS = ("process", "agent", "user", "model", "source")
 USAGE_SORTS = ("cost", "tokens", "calls", "avg_ms", "max_ms")

@@ -72,7 +72,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
           <section
             key={col.key}
             aria-label={name(col)}
-            className={cn("min-w-0 space-y-2 rounded-lg border-2 border-dashed p-2", over === col.key ? "border-accent bg-accent/10" : "border-border bg-raised/40")}
+            className={cn("xp-kanban-column min-w-0 space-y-2 rounded-lg border-2 border-dashed p-2", over === col.key ? "border-accent bg-accent/10" : "border-border bg-raised/40")}
             onDragOver={(e) => {
               if (!dragged.current || col.key === NONE) return;
               e.preventDefault();
@@ -107,7 +107,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
                     dragged.current = null;
                     setOver(null);
                   }}
-                  className={cn("flex items-start gap-1 rounded-md border border-border bg-surface p-2 shadow-sm", data.movable && "cursor-grab")}
+                  className={cn("xp-tile flex items-start gap-1 rounded-md border border-border bg-surface p-2 shadow-sm", data.movable && "cursor-grab")}
                 >
                   <div className="min-w-0 flex-1">
                     <CardTitle item={item} to={target ? pagePath(target, { ...params, [RECORD_PARAM]: item.id }) : undefined} />

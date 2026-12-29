@@ -195,6 +195,10 @@ ASSIST_MODEL = "runtime.assist_model"
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
 PROCESS_MODEL = "processes.system_model"
+#: agent od stylów stron (systemowy): pusty wykonawca = jak „Asystent AI”, pusty model = domyślny wykonawcy
+STYLE_RUNTIME = "pages.style_runtime"
+STYLE_MODEL = "pages.style_model"
+STYLE_EFFORT = "pages.style_effort"
 #: agent w tle dopisujący powiązania wiedzy (A50): domyślnie wyłączony, pusty wykonawca = jak „Asystent AI”
 RELATIONS_AGENT_ENABLED = "relations.agent_enabled"
 RELATIONS_AGENT_RUNTIME = "relations.agent_runtime"
@@ -317,6 +321,9 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(ASSIST_MODEL, "text", "haiku"),
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
+        SettingDef(STYLE_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
+        SettingDef(STYLE_MODEL, "text", ""),
+        SettingDef(STYLE_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(EMBEDDING_MODEL, "text", ""),
         SettingDef(RELATIONS_AGENT_ENABLED, "bool", False),
         SettingDef(RELATIONS_AGENT_RUNTIME, "choice", "", choices=("", *RUNTIMES)),

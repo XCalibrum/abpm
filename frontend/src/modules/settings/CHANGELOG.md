@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.26.0 (2026-12-29)
+- „Modele AI”: sekcja „Agent od stylów” (wykonawca, model, wysiłek).
+
 ## 0.25.0 (2026-12-29)
 - Karta „Schemat procesu”: obok stylu wybór układu, pionowego albo poziomego.
 

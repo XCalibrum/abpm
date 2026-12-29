@@ -29,6 +29,7 @@ dependencies = [
   "pypdf>=5",
   "olefile>=0.47",
   "starlark-pyo3>=2025.2",
+  "tinycss2>=1.4",
 ]
 
 [project.optional-dependencies]

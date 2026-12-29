@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.20.0 (2026-12-29)
+- Element „Style” (tylko w edytorze): wygląd opisany słowami, agent układa style, podgląd w jasnym i ciemnym motywie, poprawki i cofanie, dziedziczenie po stronie nadrzędnej. Kod stylów w widoku zaawansowanym.
+- Gotowa strona: stabilne klasy `xp-*` i atrybuty `data-*`, style zamknięte w kontenerze strony.
+
 ## 0.19.0 (2026-12-29)
 - Nowe komponenty: „Galeria” (siatka, rzędy kategorii, slajdy ze zdjęć i filmów), „Wolne terminy” (tydzień i dzień, wybór terminu albo zakresu) i „Kanban” (przeciąganie, na dotyk przycisk „Przenieś”).
 - Formularz: pola wypełniane automatycznie (z linku, kalendarza albo filtra), po rezerwacji kalendarz się odświeża.

@@ -78,6 +78,9 @@
   }
 }
 
+/* Strona z własnym stylem (element „Style”): nic ze stylów nie maluje się poza treścią strony ani nie zakrywa aplikacji. */
+.xp-frame { position: relative; isolation: isolate; contain: layout paint; margin: -12px; padding: 12px; }
+
 /* Kafelek niedokończony (Tile `version`): ukośne kreskowanie na całości (nieopublikowany) albo w górnym pasie (szkic ze zmianami). */
 .tile-unpublished, .tile-draft { background-image: repeating-linear-gradient(135deg, rgb(var(--warning) / 0.045) 0 8px, transparent 8px 20px); }
 .tile-draft { background-size: 100% 2.75rem; background-repeat: no-repeat; }

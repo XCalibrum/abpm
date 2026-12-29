@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.filter_expr import Condition, FilterGroup
+from modules.pages import style
 
 MAX_COMPONENTS = 30
 MAX_COLUMNS = 20
@@ -33,6 +34,7 @@ ComponentType = Literal[
     "gallery",
     "calendar",
     "kanban",
+    "style",
 ]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
@@ -310,10 +312,18 @@ class Component(_Strict):
     bookable: bool = True
     #: kanban: kolumny z pola wyboru ``group_by``, czy karty można przenosić (zapis rekordu)
     movable: bool = True
+    #: „style” (widoczny tylko w edytorze): dodatkowy CSS strony, zawsze oczyszczony (``pages.style``). Dotyczy
+    #: kontenera strony, klasy ``xp-*``. ``style_inherit``: najpierw style stron nadrzędnych
+    css: str = Field(default="", max_length=style.MAX_CSS)
+    style_inherit: bool = True
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         t = self.type
+        if t == "style":
+            self.css = style.clean(self.css).css
+        else:
+            self.css, self.style_inherit = "", True
         if t in OBJECT_TYPES and not self.object_id:
             raise ValueError("Wybierz obiekt dla komponentu.")
         if t in ("kpi", "chart") and self.metric != "count" and not self.field:
@@ -414,6 +424,8 @@ class PageSpec(_Strict):
         params = [c.param for c in self.components if c.type == "filter"]
         if len(params) != len(set(params)):
             raise ValueError("Nazwa parametru filtra strony występuje dwa razy.")
+        if sum(c.type == "style" for c in self.components) > 1:
+            raise ValueError("Strona ma jeden element „Style”.")
         if RECORD_PARAM in params:
             raise ValueError("Ta nazwa parametru jest zarezerwowana.")
         return self

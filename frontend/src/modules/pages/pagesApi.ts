@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban" | "style";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock", "style"];
 export const FORM_MODES = ["create", "edit"] as const;
 export type FormMode = (typeof FORM_MODES)[number];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
@@ -199,6 +199,9 @@ export interface Component {
   bookable?: boolean;
   /** kanban: karty można przenosić */
   movable?: boolean;
+  /** „style” (tylko w edytorze): CSS strony i dziedziczenie po stronie nadrzędnej */
+  css?: string;
+  style_inherit?: boolean;
 }
 export interface PageSpec {
   name: string;
@@ -258,7 +261,7 @@ export function pagePath(pageId: string, params: Record<string, string>): string
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0, css: "", style_inherit: true };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -266,7 +269,7 @@ export function problem(c: Component): string | null {
   if (c.type === "section") return c.title.trim() ? null : "title";
   if (c.type === "markdown") return c.text.trim() ? null : "text";
   if (c.type === "image") return c.image_id ? null : "image";
-  if (c.type === "clock") return null;
+  if (c.type === "clock" || c.type === "style") return null;
   if (c.type === "chat") return c.agent_id ? null : "agent";
   if (c.type === "button") {
     if (c.action === "url") return webUrl(c.url ?? "") ? null : "url";

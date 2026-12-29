@@ -14,6 +14,7 @@ import { RecordSections, show, type RecordField, type RecordSection } from "./Re
 import { PageChat } from "./PageChat";
 import { PageForm } from "./PageForm";
 import { PageButton } from "./PageButton";
+import { StyledFrame, usePageCss } from "./PageStyle";
 import { Timeline } from "./Timeline";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
 import { Calendar } from "./Calendar";
@@ -102,7 +103,7 @@ function DataTable({ columns, rows, label, open }: { columns: Column[]; rows: Re
   };
   if (rows.length === 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
   return (
-    <div className="overflow-hidden rounded-md border border-border">
+    <div className="xp-table overflow-hidden rounded-md border border-border">
       <ul className="divide-y divide-border sm:hidden" aria-label={label}>
         {rows.map((r, i) => (
           // klawiatura i czytnik mają link w pierwszym polu, kliknięcie wiersza to tylko skrót dla myszy
@@ -209,7 +210,7 @@ function Body({ pageId, c, params, setParam, setParams, targets, version, change
     const text = value === null ? "—" : makeFormat(c, locale)(value);
     return (
       <>
-        <p className="text-3xl font-semibold tabular-nums" aria-label={`${title}: ${text}`}>{text}</p>
+        <p className="xp-kpi-value text-3xl font-semibold tabular-nums" aria-label={`${title}: ${text}`}>{text}</p>
         {openLink({})}
       </>
     );
@@ -316,6 +317,7 @@ export function PageViewPage() {
   const raw = search.get("params");
   const params = useMemo(() => readParams(raw), [raw]);
   const nav = useNav(pageId);
+  const css = usePageCss(pageId);
   useEffect(() => {
     setError(null);
     api<PageDetail>(`/pages/${pageId}`).then(setPage, (e: unknown) => setError(humanMessage(e)));
@@ -336,7 +338,8 @@ export function PageViewPage() {
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };
-  const groups = useMemo(() => groupsOf(page?.components ?? []), [page]);
+  // element „Style” jest tylko dla edytora
+  const groups = useMemo(() => groupsOf((page?.components ?? []).filter((c) => c.type !== "style")), [page]);
   return (
     <Page
       title={page?.name ?? t("nav.pages")}
@@ -344,44 +347,48 @@ export function PageViewPage() {
     >
       {error && <Alert>{error}</Alert>}
       {!page && !error && <ProgressIndicator active step={t("pages.loading")} />}
-      {nav.menu.length > 0 && (
-        <nav aria-label={t("pages.menu")} className="mb-4">
-          <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
-            {nav.menu.map((m) => (
-              <li key={m.id} className="min-w-0">
-                <Link to={`/pages/${m.id}`} aria-current={m.current ? "page" : undefined} className={cn("block break-words rounded-md px-3 py-1.5 text-sm", m.current ? "bg-accent/15 font-semibold text-accent" : "text-muted hover:bg-raised hover:text-text")}>
-                  {m.name}
-                </Link>
-              </li>
+      <StyledFrame scope={pageId} css={css}>
+        {nav.menu.length > 0 && (
+          <nav aria-label={t("pages.menu")} className="xp-menu">
+            <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
+              {nav.menu.map((m) => (
+                <li key={m.id} className="min-w-0">
+                  <Link to={`/pages/${m.id}`} aria-current={m.current ? "page" : undefined} className={cn("xp-menu-link block break-words rounded-md px-3 py-1.5 text-sm", m.current ? "bg-accent/15 font-semibold text-accent" : "text-muted hover:bg-raised hover:text-text")}>
+                    {m.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        {page && (
+          <div key={page.id} className="space-y-6">
+            {groups.map((g) => (
+              <section key={g.headerIndex} aria-label={g.header?.title || undefined} className="xp-section space-y-3">
+                {g.header && <h2 className="xp-section-title border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
+                <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
+                  {g.columns.map((column, k) => (
+                    // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
+                    <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
+                      {column.map(({ c }) => (
+                        <div key={c.id} className="xp-block" data-type={c.type} data-id={c.id}>
+                          {c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
+                            <Body c={c} {...shared} />
+                          ) : (
+                            <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${page.id}.${c.id}`}>
+                              <Body c={c} {...shared} />
+                            </Card>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </section>
             ))}
-          </ul>
-        </nav>
-      )}
-      {page && (
-        <div key={page.id} className="space-y-6">
-          {groups.map((g) => (
-            <section key={g.headerIndex} aria-label={g.header?.title || undefined} className="space-y-3">
-              {g.header && <h2 className="border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
-              <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
-                {g.columns.map((column, k) => (
-                  // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
-                  <div key={k} className={cn("min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
-                    {column.map(({ c }) =>
-                      c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
-                        <Body key={c.id} c={c} {...shared} />
-                      ) : (
-                        <Card key={c.id} title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${page.id}.${c.id}`}>
-                          <Body c={c} {...shared} />
-                        </Card>
-                      ),
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </StyledFrame>
     </Page>
   );
 }

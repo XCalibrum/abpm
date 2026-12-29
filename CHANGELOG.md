@@ -5,6 +5,8 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Strony: element „Style”. Wygląd strony opisujesz słowami, AI układa style z podglądem i cofaniem, podstrony przejmują go same. Model ustawia się w Ustawieniach, Modele AI.
+
 ## 0.6.2 (2026-12-28)
 
 - Instalator Windows działa też uruchomiony z terminala PowerShell 7 na komputerze bez Node.js i Pythona (wcześniej przerywał się na sprawdzaniu pobranego pliku).

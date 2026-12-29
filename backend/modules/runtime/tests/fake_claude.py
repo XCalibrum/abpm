@@ -80,6 +80,18 @@ if "FAIL" in prompt:
         }
     )
     sys.exit(1)
+if "agentem od stylów" in (system_prompt or ""):
+    # agent od stylów stron: stała odpowiedź, a przy ``ATAK`` w poleceniu także rzeczy do usunięcia
+    css = ".xp-card { border-radius: 16px; }"
+    if "ATAK" in prompt:
+        css += (
+            '\n@import url("http://zly.example/a.css");'
+            "\n.xp-card { position: fixed; background: u\\72l(http://zly.example/x) }"
+            "\n</style><script>alert(1)</script>"
+        )
+    text = "To zwykły tekst bez stylów." if "BEZ_STYLU" in prompt else f"```css\n{css}\n```"
+    emit({"type": "result", "subtype": "success", "result": text, "session_id": session})
+    sys.exit(0)
 if "FILE" in prompt:
     (cwd / "raport.md").write_text("# Raport\nhttps://example.com/wynik\n", encoding="utf-8")
 for line in (FIXTURES / "tool_call.jsonl").read_text(encoding="utf-8").splitlines():

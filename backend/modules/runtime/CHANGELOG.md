@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.35.0
+- Krótkie zapytania: cel `style` (agent od stylów stron) z własnym wykonawcą, modelem i wysiłkiem, źródło zużycia `page_style`.
+
 ## 0.34.1
 - Źródło zużycia `relations` (agent powiązań wiedzy).
 

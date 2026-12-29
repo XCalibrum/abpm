@@ -18,6 +18,7 @@ PAGE_TOOLS = (
     "builder_create_page",
     "builder_update_page",
     "builder_publish_page",
+    "builder_set_page_style",
 )
 PERMISSION = identity.Permission.OBJECT_MANAGE
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -108,6 +109,33 @@ def page_tools(
                 "published_version": page.published_version,
             }
 
+    async def set_page_style(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        page_id = _id(args)
+        css, inherit = args.get("css", ""), args.get("inherit", True)
+        if not isinstance(css, str) or not isinstance(inherit, bool):
+            raise DomainError("builder.bad_args", "css to tekst, a inherit to tak albo nie.")
+        try:
+            cleaned = pages.clean_css(css)
+        except ValueError as exc:
+            raise DomainError("builder.bad_args", str(exc)) from None
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            spec = pages.to_spec(await pages.get(s, page_id), draft=True).model_dump()
+        others = [c for c in spec["components"] if c["type"] != "style"]
+        if cleaned.css or not inherit:
+            old = next((c for c in spec["components"] if c["type"] == "style"), None)
+            used = {c["id"] for c in others}
+            free = next(f"style_{n}" for n in range(1, 100) if f"style_{n}" not in used)
+            others.append(
+                {
+                    **(old or {"id": free, "type": "style"}),
+                    "css": cleaned.css,
+                    "style_inherit": inherit,
+                }
+            )
+        out = await save(grant, {"spec": {**spec, "components": others}}, page_id)
+        return {**out, "css": cleaned.css, "dropped": cleaned.dropped}
+
     page = {
         "type": "object",
         "properties": {
@@ -137,7 +165,7 @@ def page_tools(
                 name="builder_create_page",
                 description=(
                     "Tworzy stronę jako SZKIC z pełnej definicji (nazwa, komponenty: table, kpi, chart, record, filter, "
-                    "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban). Przycisk (button) otwiera stronę, adres http(s) albo "
+                    "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban, style (wygląd, zob. builder_set_page_style)). Przycisk (button) otwiera stronę, adres http(s) albo "
                     "uruchamia proces, tabela, oś czasu, karta rekordu i wartości mogą otwierać podstronę (open_page_id), "
                     "a parent_id robi z niej podstronę. Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
                 ),
@@ -160,6 +188,28 @@ def page_tools(
                     "required": ["id"],
                 },
                 handler=publish_page,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_set_page_style",
+                description=(
+                    "Ustawia wygląd strony (element „Style”, niewidoczny na gotowej stronie) w SZKICU: css to CAŁY "
+                    "arkusz (pusty z inherit=true usuwa własne style). inherit: najpierw style stron nadrzędnych. "
+                    "Selektory działają tylko w kontenerze strony: body, .xp-menu, .xp-menu-link, .xp-section, "
+                    '.xp-section-title, .xp-block[data-type="kpi"], .xp-card, .xp-card header, .xp-card h2, '
+                    ".xp-button, .xp-kpi-value, .xp-table, .xp-tile, .xp-kanban-column, .xp-slot, .xp-form. Kolory "
+                    "motywu rgb(var(--surface)), rgb(var(--text)), rgb(var(--accent)), wariant ciemny regułą od .dark. "
+                    "@import, url(), position fixed i sticky są usuwane (liczba w polu dropped)."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "css": {"type": "string"},
+                        "inherit": {"type": "boolean"},
+                    },
+                    "required": ["id"],
+                },
+                handler=set_page_style,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_update_page",

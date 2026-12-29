@@ -50,10 +50,12 @@ eksport ONNX: istupakov) oraz bibliotekę onnx-asr (MIT) z zależnościami (ONNX
 | pyyaml | 6.0.4 | MIT |
 | sqlalchemy | 2.1.9 | MIT |
 | starlette | 1.10.0 | BSD-3-Clause |
+| tinycss2 | 1.5.1 | BSD-3-Clause |
 | typing-extensions | 4.16.0 | PSF-2.0 |
 | typing-inspection | 0.4.5 | MIT |
 | tzdata | 2026.6 | Apache-2.0 |
 | uvicorn | 0.54.0 | BSD-3-Clause |
+| webencodings | 0.6.1 | BSD-3-Clause |
 | yarl | 1.25.1 | Apache-2.0 |
 
 ## Frontend (npm)

@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.18.0",
+  "version": "0.20.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
@@ -11,7 +11,8 @@
     "API: GET /api/pages (strony widoczne), GET /api/pages/{id}, GET …/components/{cid}/data, GET …/components/{cid}/records/{rid} (autor, object.manage albo udostępnienie); POST/PUT/DELETE /api/pages, GET/PUT …/shares, GET …/versions (object.manage)",
     "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)",
     "API: GET /api/pages/{id}/nav (ścieżka powrotu, menu, cele przejść), GET/POST …/components/{cid}/process (przycisk „Uruchom proces”, audyt page.run_process)",
-    "`link_imported`, `linked_processes`"
+    "`link_imported`, `linked_processes`, `clean_css`",
+    "API: GET /api/pages/{id}/style (CSS opublikowanej strony), POST /api/pages/style/preview i /style/generate (object.manage)"
   ],
   "requires": [
     "A03",

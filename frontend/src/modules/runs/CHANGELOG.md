@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.41.1 (2026-12-29)
+- Aktywność AI: wywołania agenta od stylów stron w grupie asystenta.
+
 ## 0.41.0 (2026-12-28)
 - Sekcja „Wiedza” przy zakończonym przebiegu: przeczytane dokumenty i powiązania.
 

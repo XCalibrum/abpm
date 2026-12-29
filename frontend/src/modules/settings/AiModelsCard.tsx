@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, Sparkles, Workflow, type LucideIcon } from "lucide-react";
+import { Bot, Sparkles, Wand2, Workflow, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, ModelField, Segmented } from "@/modules/design_system";
 import { EFFORTS } from "@/modules/agents/agentsApi";
@@ -59,7 +59,7 @@ function Use({ id, children, icon: Icon, title, hint, runtime, model }: { id: st
 }
 
 /**
- * Modele AI: kto i jakim modelem pracuje w trzech miejscach. Nowi agenci (wykonawca i jego model domyślny),
+ * Modele AI: kto i jakim modelem pracuje w czterech miejscach (czwarte: agent od stylów stron). Nowi agenci (wykonawca i jego model domyślny),
  * Asystent AI (pola tekstowe, podpowiedzi) i AI poola systemowego (praca AI w przebiegu procesu).
  * Przy każdym miejscu widać wykonawcę i model, których XBPM faktycznie użyje.
  */
@@ -78,6 +78,10 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
   const processRuntime = str(items, KEYS.processRuntime);
   const processModel = str(items, KEYS.processModel);
   const processUses = processRuntime ? effectiveModel(items, processRuntime, processModel) : assistUses;
+
+  const styleRuntime = str(items, KEYS.styleRuntime);
+  const styleModel = str(items, KEYS.styleModel);
+  const styleUses = styleRuntime ? effectiveModel(items, styleRuntime, styleModel) : assistUses;
 
   const runtimeDefault = (runtime: string) => {
     const model = str(items, DEFAULT_MODEL_KEY[runtime] ?? KEYS.defaultModel);
@@ -136,6 +140,25 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
             </>
           )}
           {!processRuntime && err(KEYS.processRuntime) && <p className="text-xs text-danger">{err(KEYS.processRuntime)}</p>}
+        </Use>
+
+        <Use id="ai-style" icon={Wand2} title={t("settings.ai.style")} hint={t("settings.ai.style.hint")} runtime={styleRuntime || assistRuntime} model={styleUses}>
+          <Labeled label={t("settings.ai.style.runtime")}>
+            <Segmented
+              label={t("settings.ai.style.runtime")}
+              tone="accent"
+              value={styleRuntime || "__assist"}
+              onChange={(v) => void pickRuntime(KEYS.styleRuntime, KEYS.styleModel)(v === "__assist" ? "" : v)}
+              options={[{ value: "__assist", label: t("settings.ai.same_as_assist") }, ...runtimeOptions]}
+            />
+          </Labeled>
+          {styleRuntime && (
+            <>
+              <ModelField label={t("settings.ai.style.model")} runtime={styleRuntime} value={styleModel || null} defaultLabel={runtimeDefault(styleRuntime)} onChange={(m) => void save(KEYS.styleModel, m ?? "")} error={err(KEYS.styleRuntime, KEYS.styleModel)} />
+              {effortField(KEYS.styleEffort, t("settings.ai.style.effort"))}
+            </>
+          )}
+          {!styleRuntime && err(KEYS.styleRuntime) && <p className="text-xs text-danger">{err(KEYS.styleRuntime)}</p>}
         </Use>
       </div>
     </Card>

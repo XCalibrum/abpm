@@ -139,7 +139,7 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
   if (!view) return error ? <Alert>{error}</Alert> : <ProgressIndicator active step={t("pages.loading")} />;
   if (view.need === "slot")
     return (
-      <div className="space-y-2">
+      <div className="xp-form space-y-2">
         {done && (
           <p role="status" className="text-sm text-success">
             {texts.success || cfg.success_text || t("pages.form.booked")}
@@ -151,7 +151,7 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
   if (view.empty) return <p className="text-sm text-muted">{t(view.missing ? "pages.record_missing" : "pages.record_pick")}</p>;
   const editing = view.mode === "edit";
   return (
-    <div className="space-y-3">
+    <div className="xp-form space-y-3">
       {view.pick && (
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => setPicking(true)} aria-label={`${t("pages.form.pick")}: ${label}`}>

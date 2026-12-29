@@ -237,6 +237,13 @@ def bounded_event(data: dict[str, Any]) -> dict[str, Any]:
     return {"truncated": True, "size": size}
 
 
+#: prace AI z własnym ustawieniem (wykonawca, model, wysiłek), a bez niego jak „Asystent AI”
+_OWN_AI = {
+    "process": (settings.PROCESS_RUNTIME, settings.PROCESS_MODEL, settings.PROCESS_EFFORT),
+    "style": (settings.STYLE_RUNTIME, settings.STYLE_MODEL, settings.STYLE_EFFORT),
+}
+
+
 class RunManager:
     def __init__(
         self,
@@ -400,7 +407,7 @@ class RunManager:
         prompt: str,
         system: str = "",
         timeout: float = 90.0,
-        purpose: Literal["assist", "process"] = "assist",
+        purpose: Literal["assist", "process", "style"] = "assist",
         *,
         kind: str = "process_ai",
         owner_id: str | None = None,
@@ -411,7 +418,7 @@ class RunManager:
         Pusty tekst przy porażce. Po przekroczeniu limitu tokenów zgłasza ``limits.LimitExceeded`` i nie pyta modelu,
         żeby wołający pokazał powód zamiast pracować na pustej odpowiedzi. Bez ``owner_id`` obowiązuje limit systemowy.
         ``process``: praca poola systemowego w przebiegu, wykonawca i model z ustawienia „AI poola systemowego”,
-        a gdy wykonawca jest pusty, z „Asystenta AI”."""
+        a gdy wykonawca jest pusty, z „Asystenta AI”. ``style``: agent od stylów stron, tak samo z zapasem na Asystenta."""
         world.forbid("runtime.complete", "Bliźniak nie pyta modelu AI.")
         started = time.monotonic()
         runtime, model = "", None
@@ -461,7 +468,11 @@ class RunManager:
         return text
 
     async def ensure_can_ask(
-        self, *, kind: str, owner_id: str | None, purpose: Literal["assist", "process"] = "assist"
+        self,
+        *,
+        kind: str,
+        owner_id: str | None,
+        purpose: Literal["assist", "process", "style"] = "assist",
     ) -> None:
         """Czy krótkie zapytanie zmieści się w limitach tokenów. Dla zleceń w tle: odmowa trafia od razu do człowieka."""
         async with self.sessionmaker() as s:
@@ -522,13 +533,13 @@ class RunManager:
 
     @staticmethod
     async def assist_choice(
-        s: AsyncSession, purpose: Literal["assist", "process"] = "assist"
+        s: AsyncSession, purpose: Literal["assist", "process", "style"] = "assist"
     ) -> tuple[str, str | None]:
         """Wykonawca i model krótkich zapytań do AI według Ustawień. Pusty model = domyślny model wykonawcy."""
         runtime, model = "", ""
-        if purpose == "process":
-            runtime = str(await settings.get_value(s, settings.PROCESS_RUNTIME))
-            model = str(await settings.get_value(s, settings.PROCESS_MODEL)).strip()
+        if own := _OWN_AI.get(purpose):
+            runtime = str(await settings.get_value(s, own[0]))
+            model = str(await settings.get_value(s, own[1])).strip()
         if not runtime:
             runtime = str(await settings.get_value(s, settings.ASSIST_RUNTIME))
             model = str(await settings.get_value(s, settings.ASSIST_MODEL)).strip()
@@ -546,11 +557,14 @@ class RunManager:
         return str(await settings.get_value(s, key)).strip() or None
 
     @staticmethod
-    async def assist_effort(s: AsyncSession, purpose: Literal["assist", "process"]) -> str | None:
+    async def assist_effort(
+        s: AsyncSession, purpose: Literal["assist", "process", "style"]
+    ) -> str | None:
         """Wysiłek krótkich zapytań według Ustawień. Poola systemowego bez własnego wykonawcy dziedziczy po Asystencie."""
         effort = ""
-        if purpose == "process" and str(await settings.get_value(s, settings.PROCESS_RUNTIME)):
-            effort = str(await settings.get_value(s, settings.PROCESS_EFFORT))
+        own = _OWN_AI.get(purpose)
+        if own and str(await settings.get_value(s, own[0])):
+            effort = str(await settings.get_value(s, own[2]))
         else:
             effort = str(await settings.get_value(s, settings.ASSIST_EFFORT))
         return effort or None

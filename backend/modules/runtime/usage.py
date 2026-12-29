@@ -34,6 +34,7 @@ RUN_SOURCE = {"chat": "chat", "process": "process", "repair": "repair", "agent":
 CALL_SOURCE = {
     "text_assist": "assist",
     "designer": "assist",
+    "page_style": "assist",
     "repair": "repair",
     "relations": "relations",
 }

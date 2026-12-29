@@ -22,6 +22,7 @@ from modules.pages.service import (
     view_for,
 )
 from modules.pages.spec import Component, PageSpec
+from modules.pages.style import clean as clean_css
 
 __all__ = [
     "Component",
@@ -30,6 +31,7 @@ __all__ = [
     "PageSpec",
     "PageVersion",
     "can_view",
+    "clean_css",
     "component_data",
     "create",
     "delete",

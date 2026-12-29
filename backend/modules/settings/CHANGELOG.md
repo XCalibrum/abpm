@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.23.0 (2026-12-29)
+- Ustawienia `pages.style_runtime`, `pages.style_model`, `pages.style_effort` (agent od stylów stron, puste = jak Asystent AI).
+
 ## 0.22.0 (2026-12-29)
 - Ustawienie `ui.canvas_direction` (vertical, horizontal), także w `GET /settings/public` (`direction`).
 

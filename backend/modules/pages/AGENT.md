@@ -11,7 +11,7 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A22, core.
 
 ## (c) Jak działa
-1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`, `chat`, `form`, `button`.
+1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `style` (wygląd, niżej), `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`, `chat`, `form`, `button`.
    Wykres: serie z `series_by`, stos, top N z grupą `__other__`, suma narastająca, grupowanie dat (`date_unit`).
 2. Filtr strony ustawia parametr, a filtry komponentów odwołują się do niego wartością `param:<nazwa>`.
 3. `component_data` liczy agregacje (liczba, suma, średnia, min, max) na serwerze i zwraca tylko pola wskazane w konfiguracji.
@@ -38,6 +38,11 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 - Komponenty aplikacyjne (`apps.py`): `gallery` (strony, rzędy kategorii po 8, pliki przez `…/media/{rid}` z zakresami),
   `calendar` (okno najwyżej 42 dni i 500 wpisów, kolizje pilnuje `objects/booking.py`), `kanban` (kolumny z opcji pola,
   `PUT …/cards/{rid}` zapisuje przez `objects.update_record`). Dostęp do plików i kart tylko przez stronę i filtr komponentu.
+
+- Komponent `style` (`style.py`, `style_ai.py`): najwyżej jeden na stronie, niewidoczny na gotowej stronie (`to_view` go nie
+  oddaje). CSS wyłącznie przez `style.clean` (lista dozwolonych reguł, właściwości i funkcji), oddawany przez
+  `service.page_css` z zawężeniem do `[data-xpage="<id>"]` i stylami rodziców. Nowe klasy `xp-*` na elementach strony
+  dopisz też w `style_ai.SYSTEM` i w opisie `builder_set_page_style`.
 
 ## (d) Granice
 - Rekordy zapisuje tylko komponent `form` przez API A22 (walidacja i audyt modułu obiektów). Edycja stron wymaga `object.manage`.

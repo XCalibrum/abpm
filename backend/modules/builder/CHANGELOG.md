@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.80.0 (2026-12-29)
+- Skill z grupą `view` („Obsługa ekranu”, czat na ekranie): opis narzędzi skilla ją wymienia, `builder_create_skill` i `builder_update_skill` ją przyjmują.
+
 ## 0.79.0 (2026-12-29)
 
 - Opis stron mówi o paczce na własny serwer (pobiera ją człowiek na ekranie linku publicznego).

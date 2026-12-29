@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.27.0 (2026-12-29)
+- Ośmiornica i czat z agentem na każdym ekranie (moduł `view_assistant`).
+
 ## 0.26.1 (2026-12-29)
 - Kiosk (`/kiosk/…`) działa bez logowania (dostęp daje token urządzenia) i ma własny komunikat o braku sieci zamiast „Przerwy technicznej”.
 

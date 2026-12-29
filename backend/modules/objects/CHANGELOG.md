@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.30.0 (2026-12-29)
+- `records.restore_record`: przywraca usunięty rekord (audyt `object_record.restore`), używa go „Cofnij” w czacie na ekranie.
+
 ## 0.29.0 (2026-12-29)
 - Pole daty: `date_format` (data, data z godziną, godzina).
 - Rezerwacje bez nakładania (`booking`, `PUT /api/objects/{id}/booking`): sprawdzane przy każdym zapisie, także równoczesnym (migracja 0133).

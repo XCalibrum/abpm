@@ -96,3 +96,14 @@ async def test_user_without_permission_cannot_move_into_folders(client, containe
     weak = await _headers(container, client, role="executor")
     err, text = await _call(client, weak, FOLDER_TOOL, kind="skill", id=skill, folder="A")
     assert err and "uprawnienia" in text
+
+
+async def test_skill_with_screen_control_group(client, container):
+    """„Obsługa ekranu” (grupa ``view``) jest do włączenia na skillu także przez Budowniczego."""
+    h = await _headers(container, client)
+    err, text = await _call(
+        client, h, "builder_create_skill", name="Ekran", instructions="x", builtin_tools=["view"]
+    )
+    assert not err, text
+    skills = (await client.get("/api/skills")).json()["items"]
+    assert next(k for k in skills if k["name"] == "Ekran")["builtin_tools"] == ["view"]

@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.25.0 (2026-12-29)
+- Grupa narzędzi wbudowanych `view` („Obsługa ekranu”): agent w czacie na ekranie dostaje narzędzia `view_*` (A51).
+
 ## 0.24.0 (2026-12-29)
 - Agent systemowy (`system_key`, `ensure_system_agent`): nie ma go na listach, nie da się go otworzyć, zmienić ani wskazać jako sub-agenta. Migracja 0134.
 

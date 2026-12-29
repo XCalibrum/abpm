@@ -25,8 +25,12 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "graphics": ("Write",),
     #: bez narzędzi CLI, daje wbudowane narzędzia XBPM ``library_save``, ``library_search``, ``library_read``
     "library": (),
+    #: „Obsługa ekranu”: czat z agentem na ekranie dostaje narzędzia ``view_*`` (moduł view_assistant)
+    "view": (),
 }
-BuiltinGroup = Literal["files_read", "files_write", "shell", "web", "mail", "graphics", "library"]
+BuiltinGroup = Literal[
+    "files_read", "files_write", "shell", "web", "mail", "graphics", "library", "view"
+]
 #: wpis ``cmd:<id>`` w narzędziach wbudowanych skilla: komenda lokalna z listy administratora (moduł local_commands)
 COMMAND_REF = re.compile(r"^cmd:[a-z][a-z0-9_]{0,39}$")
 BuiltinEntry = Annotated[
@@ -89,8 +93,9 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "packages": "agent.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
-    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy."
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics, library, view oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
+    "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy. "
+    "Grupa view (Obsługa ekranu) pozwala agentowi w czacie na ekranie XBPM czytać i filtrować listę rekordów, wypełniać formularz oraz dodawać, zmieniać i usuwać rekordy z prawami rozmawiającej osoby. Poza czatem na ekranie nic nie daje."
 )
 BUILDER_DESCRIPTION = (
     "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages, guides, packages. Agent z tym skillem tworzy "

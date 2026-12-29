@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.41.2 (2026-12-29)
+- Ekran zadania z własnym asystentem chowa ośmiornicę ekranu.
+
 ## 0.41.1 (2026-12-29)
 - Aktywność AI: wywołania agenta od stylów stron w grupie asystenta.
 

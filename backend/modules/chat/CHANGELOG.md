@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.12.0 (2026-12-29)
+- `send` przyjmuje `context_ref` i `extra_taint` wywołującego (czat na ekranie, A51).
+
 ## 0.11.0 (2026-12-29)
 - Rozmowa z pomocnikiem w edytorze strony (`page_component = PAGE_HELPER`): wysłanie wymaga prawa edycji stron.
 

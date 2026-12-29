@@ -34,6 +34,7 @@ from modules import (
     mcp_gateway,
     objects,
     traces,
+    view_assistant,
 )
 from modules import runtime as runtime_module
 from modules import services as services_module
@@ -190,6 +191,8 @@ def build_container(settings: Settings) -> Container:
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
     runs.run_tool_providers.append(engine_excerpts.tools_for_run)  # A15: step_read
     runs.prompt_providers.append(task_assistant.prompt_for)
+    runs.run_tool_providers.append(view_assistant.tools_for_run)  # A51: czat na ekranie
+    runs.prompt_providers.append(view_assistant.prompt_for)
     runs.builtin_providers.append(delegation.tools_for)  # A09: delegacja do sub-agentów
     runs.run_tool_providers.append(delegation.fork_tools_for_run)  # A09: fork_self
     runs.prompt_providers.append(delegation.fork_hint)
@@ -263,6 +266,7 @@ def build_container(settings: Settings) -> Container:
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
         engine_excerpts.builtins(db.sessionmaker),
+        view_assistant.builtins(db.sessionmaker),
     )
     return Container(
         settings=settings,

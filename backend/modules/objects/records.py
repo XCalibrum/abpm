@@ -670,6 +670,26 @@ async def delete_record(s: AsyncSession, obj: ObjectDef, record_id: str, *, acto
     _audit(s, actor_id, "object_record.delete", rec, None)
 
 
+async def restore_record(
+    s: AsyncSession, obj: ObjectDef, record_id: str, *, actor_id: str
+) -> ObjectRecord:
+    """Przywraca usunięty rekord (usunięcie tylko go oznacza). Unikalność i terminy sprawdzane jak przy zapisie."""
+    rec = await s.get(ObjectRecord, record_id)
+    if rec is None or rec.object_id != obj.id or rec.deleted_at is None:
+        raise NotFound("rekord", record_id)
+    await locks.ensure_free(s, rec.id)
+    data = dict(rec.data or {})
+    await _check_unique(s, obj, data, rec.id)
+    from modules.objects import booking  # lokalnie: booking czyta rekordy tym modułem
+
+    await booking.check(s, obj, data, rec.id, None)
+    rec.deleted_at = None
+    await s.flush()
+    await indexing.index_record(s, obj, rec)
+    _audit(s, actor_id, "object_record.restore", rec, None)
+    return rec
+
+
 def as_tree(filters: list[Filter] | FilterGroup | None) -> FilterGroup:
     """Filtry jako drzewo (dawna lista z ``group`` też), bez warunków bez pola."""
     if filters is None:

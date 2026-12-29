@@ -1,0 +1,15 @@
+{
+  "id": "A51",
+  "name": "view_assistant",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy (plan: todo/agenteverywhere-PLAN.md)",
+  "provides": [
+    "API (agent.run): GET /api/view-assistant/agents, POST /api/view-assistant/conversations {agent_id, fresh}, POST …/conversations/{id}/messages {text, tab, screen}, GET …/conversations/{id}/actions?tab=, POST …/actions/{id}/result, POST …/actions/{id}/undo",
+    "narzędzia MCP `view_get|view_query|view_set|view_open|view_fill|view_save|view_delete` tylko dla wiadomości z panelu (`tools_for_run`, `prompt_for`)",
+    "encje `ViewChat`, `ViewMessage`, `ViewAction`"
+  ],
+  "requires": ["A03", "A04", "A08", "A09", "A10", "A11", "A20", "A22", "core (db, errors, filter_expr, taint)"],
+  "api_requires": ["A03 (deps: require)"],
+  "tests": "pytest modules/view_assistant"
+}

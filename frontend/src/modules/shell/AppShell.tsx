@@ -16,6 +16,7 @@ import { NoAccess } from "./NoAccess";
 import { PresentOctopus } from "./PresentOctopus";
 import { SaveOctopus } from "./SaveOctopus";
 import { AddonLayers } from "@/modules/addons/AddonLayers";
+import { ScreenAssistant } from "@/modules/view_assistant";
 import { UserMenu } from "./UserMenu";
 
 /** Od tej szerokości menu stoi obok treści; poniżej jest szufladą (wtedy jedyny pasek u góry: menu + logo). */
@@ -186,6 +187,7 @@ export function AppShell() {
       <PresentOctopus lifted={wide} />
       <SaveOctopus lifted={wide} />
       <AddonLayers />
+      <ScreenAssistant />
     </div>
   );
 }

@@ -27,7 +27,8 @@ const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq" |
 
 /** `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Pola źródła w formularzu daje dodatek. */
 export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon" | "page";
-const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, addon: Cable, page: Globe };
+// kolejność kluczy to kolejność w filtrze „Rodzaj”, dodatek zostaje na końcu
+const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, page: Globe, addon: Cable };
 /** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
 type ServiceProcess = { id: string; name: string; inactive?: "unpublished" | "draft" | null };
 /** Harmonogram nie publikuje zdarzenia: uruchamia wskazane procesy z zapisanymi parametrami. */

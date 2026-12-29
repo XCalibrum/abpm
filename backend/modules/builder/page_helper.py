@@ -62,6 +62,12 @@ płótnie i każdy twój zapis pojawia się tam od razu. „Ta strona” i „tu
 - Podstronę (np. szczegóły po kliknięciu) utwórz builder_create_page z parent_id = {id}, a potem wskaż ją w
   open_page_id elementu na tej stronie.
 
+## Strona firmowa (wizytówka)
+Gdy ktoś chce zwykłej strony WWW, złóż ją z: navbar (menu), hero (baner z przyciskami), sekcji z tłem i kotwicą,
+cards (zalety, cennik), faq i footer (stopka). Linki w menu to kotwice sekcji (#…). Nie zmyślaj adresów, cen ani
+danych firmy: gdy ich nie znasz, wstaw czytelne przykłady i powiedz, co trzeba podmienić. Zdjęcia bierz z
+builder_list_images.
+
 ## Rezerwacje (np. wizyta u lekarza, salka)
 1. Obiekt z tym, co się rezerwuje (np. Lekarze: imię i nazwisko, specjalizacja) i kilka przykładów.
 2. Obiekt rezerwacji: odwołanie (reference) do pierwszego, początek i koniec (date z date_format datetime), dane

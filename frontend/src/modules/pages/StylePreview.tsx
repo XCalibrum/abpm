@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Podgląd stylów w edytorze: prawdziwy układ strony i te same klasy co na gotowej stronie, z przykładowymi danymi. */
-import type { ReactNode } from "react";
-import { Button, Card } from "@/modules/design_system";
-import { cn } from "@/shared/cn";
+import { Button } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
-import { COLUMNS_CLASS, groupsOf } from "./layout";
+import { PageBody } from "./PageView";
 import { StyledFrame } from "./PageStyle";
-import type { Component } from "./pagesApi";
+import { SITE_TYPES, type Component } from "./pagesApi";
 
 function Sample({ c }: { c: Component }) {
   const t = useT();
@@ -72,45 +70,20 @@ function Sample({ c }: { c: Component }) {
   );
 }
 
-/** Jeden element w tej samej budowie co na gotowej stronie. */
-function Block({ c }: { c: Component }) {
-  const t = useT();
-  const bare = c.type === "button" || (["markdown", "image", "clock"].includes(c.type) && !c.title);
-  const body: ReactNode = <Sample c={c} />;
-  return (
-    <div className="xp-block" data-type={c.type} data-id={c.id}>
-      {bare ? (
-        body
-      ) : (
-        <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)}>
-          {body}
-        </Card>
-      )}
-    </div>
-  );
-}
+/** Elementy z danymi dostają przykład, reszta (teksty, klocki wizytówki) wygląda jak naprawdę. */
+export const sampleOf = (c: Component) => (c.type === "markdown" || c.type === "image" || c.type === "clock" || SITE_TYPES.includes(c.type) ? undefined : <Sample c={c} />);
+
+const nothing = () => undefined;
+/** Parametry `PageBody` w podglądzie: bez danych i bez zapisów. */
+export const PREVIEW = { params: {}, setParam: nothing, setParams: nothing, targets: {}, version: 0, changed: nothing, sample: sampleOf };
 
 export function StylePreview({ css, components }: { css: string; components: Component[] }) {
   const t = useT();
-  const groups = groupsOf(components.filter((c) => c.type !== "style"));
   return (
     <div role="group" aria-label={t("pages.style.preview")} className="min-w-0 rounded-lg border border-dashed border-border p-2">
       <StyledFrame scope="preview" css={css}>
-        {groups.length === 0 && <p className="text-sm text-muted">{t("pages.canvas_empty")}</p>}
-        {groups.map((g) => (
-          <section key={g.headerIndex} className="xp-section space-y-3">
-            {g.header && <h2 className="xp-section-title border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
-            <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
-              {g.columns.map((column, k) => (
-                <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
-                  {column.map(({ c }) => (
-                    <Block key={c.id} c={c} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
+        {components.every((c) => c.type === "style") && <p className="text-sm text-muted">{t("pages.canvas_empty")}</p>}
+        <PageBody components={components} pageId="preview" {...PREVIEW} />
       </StyledFrame>
     </div>
   );

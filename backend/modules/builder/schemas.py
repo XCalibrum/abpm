@@ -333,6 +333,18 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "kanban (group_by = pole wyboru ze statusem, title_field, columns = pola karty, movable, limit = karty w kolumnie, open_page_id), "
         "form z prefill = [{field, param}] w trybie create: pola wypełniane z linku (_record), kalendarza (_start, _end) albo "
         "filtra strony i pokazane bez edycji. Rezerwacja: calendar i form z prefill na jednej stronie. "
+        "Zwykła strona WWW (wizytówka): gdy strona ma navbar, hero albo footer, gość widzi ją bez ramki XBPM, na całą "
+        "szerokość i bez kart wokół elementów. Klocki wizytówki (bez obiektu, treść w polu items, najwyżej 40 pozycji; "
+        "zmiana components[].items zastępuje całą listę): navbar (title = nazwa, image_id = logo, items = {title, link, "
+        "primary = przycisk}), hero (baner: eyebrow = nadtytuł, title = nagłówek, accent = druga linia w kolorze akcentu, "
+        "text = wstęp, items = przyciski {title, link, primary}, points = lista punktów z ptaszkiem, image_id = obraz obok, "
+        "align left|center), cards (kafle: items {title, text (opis), points = lista punktów z ptaszkiem, badge = etykietka, value = duża "
+        "liczba np. cena, unit, image_id, link, link_label, primary = wyróżniony}, layout_columns = kafle w rzędzie), faq "
+        "(items {title = pytanie, text = odpowiedź}), footer (title, image_id, text = hasło, items {title, link, group = "
+        "nagłówek kolumny}, note = dopisek na dole, np. prawa autorskie). link to tylko: #kotwica sekcji, page:<id strony>, adres http(s), "
+        "mailto: albo tel:. Sekcja ma też: eyebrow, text = wstęp pod nagłówkiem, background "
+        "none|soft|accent|dark|gradient|image (przy image ustaw image_id), spacing s|m|l, align left|center, content_width "
+        "normal|narrow|full, anchor (małe litery, cel linków #…) i hide_title. "
         "section (nagłówek układu: title i layout_columns 1 do 4, dzieli następne elementy na kolumny aż do kolejnej sekcji, element stoi w kolumnie column od 0), button (title = napis, action page = open_page_id i pass_params, action url = url http lub https i new_tab, action process = process_id z builder_list_processes i process_inputs [{key, param}]), record (param = _record bierze rekord, z którym otwarto stronę, key_field wtedy pomijany), open_page_id działa też w table, timeline, record i kpi (kliknięcie otwiera tę stronę z rekordem). Dalej: filter (param, field, columns = kolejne pola z wartościami do wyboru), markdown (text), image (zdjęcie z biblioteki: image_id z builder_add_image albo builder_list_images, crop {x, y, w, h} jako ułamki oryginału od 0 do 1, width w px, 0 = pełna szerokość). Stronę udostępnia człowiek w UI. Link publiczny dla gości (i ramkę na obcej stronie) włącza tylko człowiek w UI, żadne narzędzie tego nie robi. Na stronie publicznej element bez wybranych pól (columns, sections, box, detail_columns) jest ukryty, więc zawsze je wskazuj, rekord i edycja działają tylko z param = _record, filtr z parametrem tylko jako warunek eq poza grupą LUB, a chat i przycisk z procesem nie działają. Nowej wersji, nazwy ani strony nadrzędnej strony z linkiem publicznym agent nie zmienia, robi to człowiek. Tak samo przy stronie pokazywanej na tabletach (kiosk, zakładka Urządzenia strony): urządzenia dodaje, łączy kodem i odwołuje tylko człowiek w UI, żadne narzędzie nie wydaje kodów ani tokenów. Tablet widzi to samo co gość linku publicznego, bez przycisków otwierających zewnętrzny adres. Nowy element i po zmianie pól albo filtrów zatwierdzonego elementu goście nie widzą go, dopóki człowiek nie zatwierdzi ponownie.",
     },
     "process": {

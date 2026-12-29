@@ -24,13 +24,14 @@ from modules.pages.spec import (
     END_PARAM,
     PARAM_PREFIX,
     RECORD_PARAM,
+    SITE_TYPES,
     SLOT_PARAMS,
     START_PARAM,
     Component,
 )
 
 #: bez danych z obiektów: tekst autora strony, więc nie wymaga osobnej zgody
-STATIC = frozenset({"markdown", "image", "clock", "section", "button"})
+STATIC = frozenset({"markdown", "image", "clock", "section", "button"}) | SITE_TYPES
 #: układ bez treści z danych: pokazywany bez zgody. Wszystko inne gość widzi dopiero po zatwierdzeniu
 FREE = frozenset({"section", "clock"})
 #: komponenty, których kliknięcie w rekord przekazuje jego identyfikator dalej
@@ -41,7 +42,8 @@ _MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 _COSMETIC = (
     "title size column layout_columns text greeting success_text submit_label palette legend show_values grid x_title "
     "y_title target target_label number_format prefix suffix chart stack css style_inherit clock_style timezone "
-    "hour12 seconds show_date height crop width image_id scale orientation show_now autoplay calendar_view"
+    "hour12 seconds show_date height crop width image_id scale orientation show_now autoplay calendar_view "
+    "eyebrow accent note points background spacing align content_width hide_title"
 ).split()
 
 BLOCKED_CHAT = (
@@ -80,6 +82,8 @@ def fingerprint(c: Component, refs: dict[str, str] | None = None) -> str:
     także tego, którym polem obiektu docelowego nazywa się jego rekordy (po przestawieniu pól byłoby inne)."""
     raw = {k: v for k, v in c.model_dump().items() if k not in _COSMETIC}
     raw["sections"] = [f["key"] for sec in raw.get("sections") or [] for f in sec["fields"]]
+    #: w pozycjach klocków liczy się tylko to, dokąd prowadzą i jakie zdjęcie pokazują (teksty jak gdzie indziej)
+    raw["items"] = [[i["link"], i["image_id"]] for i in raw.get("items") or []]
     if refs:
         raw["refs"] = refs
     return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()[:24]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, Button, Card, ChoiceList, ConfirmDialog, ImageView, InputField, Modal, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
@@ -23,7 +23,8 @@ import { Kanban } from "./Kanban";
 import { useData } from "./useData";
 import { usePageApi } from "./pageApi";
 import { useLocalizedPage } from "./localize";
-import { CHART_DEFAULTS, END_PARAM, RECORD_PARAM, START_PARAM, type Component, type PageDetail, type PageNav } from "./pagesApi";
+import { SiteBlock } from "./site";
+import { CHART_DEFAULTS, END_PARAM, RECORD_PARAM, START_PARAM, SITE_TYPES, isSite, type Component, type PageDetail, type PageNav } from "./pagesApi";
 
 type Params = Record<string, string>;
 interface Column {
@@ -39,7 +40,7 @@ interface TableData {
 
 
 /** komponenty bez danych z serwera */
-const STATIC = new Set<Component["type"]>(["markdown", "image", "clock", "button"]);
+const STATIC = new Set<Component["type"]>(["markdown", "image", "clock", "button", ...SITE_TYPES]);
 /** komponenty z własnym API (bez ``…/data``) */
 const OWN_API = new Set<Component["type"]>(["timeline", "chat", "form", "gallery", "calendar", "kanban"]);
 
@@ -182,6 +183,7 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
         {t("pages.open_page", { name: targets[target] ?? "" })}
       </Link>
     ) : null;
+  if (SITE_TYPES.includes(c.type)) return <SiteBlock c={c} pageId={pageId} targets={targets} />;
   if (c.type === "button") return <PageButton pageId={pageId} c={c} params={params} targets={targets} />;
   if (c.type === "markdown") return <Markdown text={c.text} />;
   if (c.type === "clock") return <Clock cfg={c} />;
@@ -204,7 +206,7 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   if (c.type === "gallery") return <Gallery pageId={pageId} c={c} params={params} target={target} version={version} label={title} />;
   if (c.type === "calendar") return <Calendar pageId={pageId} c={c} params={params} target={target} version={version} label={title} onPick={setParams} />;
   if (c.type === "kanban") return <Kanban pageId={pageId} c={c} params={params} target={target} version={version} onChanged={changed} />;
-  if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} />;
+  if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} src={pages.image(pageId, c.image_id)} />;
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <ProgressIndicator active step={t("pages.loading")} />;
   if (c.type === "kpi") {
@@ -276,35 +278,124 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   );
 }
 
-/** Układ strony: sekcje, kolumny i komponenty w zwijanych kartach. Element „Style” jest tylko dla edytora. */
-export function PageBody({ components, ...shared }: { components: Component[] } & Omit<BodyProps, "c">) {
+type Shared = Omit<BodyProps, "c"> & {
+  /** zamiast treści elementu (podgląd w edytorze z przykładowymi danymi) */
+  sample?: (c: Component) => ReactNode | undefined;
+};
+
+/** Jeden element: na zwykłej stronie aplikacji w zwijanej karcie, na stronie WWW i dla klocków wizytówki bez karty. */
+function Block({ c, site, sample, ...shared }: { c: Component; site: boolean } & Shared) {
   const t = useT();
-  const groups = useMemo(() => groupsOf(components.filter((c) => c.type !== "style")), [components]);
+  const body = sample?.(c) ?? <Body c={c} {...shared} />;
+  const bare = c.type === "button" || SITE_TYPES.includes(c.type) || (STATIC.has(c.type) && !c.title);
   return (
-    <div key={shared.pageId} className="space-y-6">
-      {groups.map((g) => (
-        <section key={g.headerIndex} aria-label={g.header?.title || undefined} className="xp-section space-y-3">
-          {g.header && <h2 className="xp-section-title border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
-          <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
-            {g.columns.map((column, k) => (
-              // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
-              <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
-                {column.map(({ c }) => (
-                  <div key={c.id} className="xp-block" data-type={c.type} data-id={c.id}>
-                    {c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
-                      <Body c={c} {...shared} />
-                    ) : (
-                      <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${shared.pageId}.${c.id}`}>
-                        <Body c={c} {...shared} />
-                      </Card>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
+    <div className="xp-block" data-type={c.type} data-id={c.id}>
+      {site && c.type === "button" ? (
+        <div className="flex justify-center">{body}</div>
+      ) : bare ? (
+        body
+      ) : site ? (
+        // formularz na stronie WWW stoi w ramce, jak na zwykłych stronach
+        <div className={cn("space-y-3", c.type === "form" && "rounded-2xl border border-border bg-surface p-4 sm:p-6")}>
+          {c.title && <h3 className="text-lg font-bold">{c.title}</h3>}
+          {body}
+        </div>
+      ) : (
+        <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${shared.pageId}.${c.id}`}>
+          {body}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+const SPACING = { s: "py-4", m: "py-10", l: "py-16 sm:py-24" };
+const WIDTH = { normal: "max-w-6xl", narrow: "max-w-3xl", full: "max-w-none" };
+
+function SectionHead({ header, site }: { header: Component; site: boolean }) {
+  const centered = header.align === "center";
+  const plain = !site && !header.eyebrow && !header.text;
+  if (header.hide_title) return null;
+  if (plain) return <h2 className={cn("xp-section-title border-b border-border pb-1 text-base font-semibold", centered && "text-center")}>{header.title}</h2>;
+  return (
+    <div className={cn("flex flex-col gap-3", centered ? "items-center text-center" : "lg:flex-row lg:items-end lg:justify-between lg:gap-10")}>
+      <div className="min-w-0 space-y-1">
+        {header.eyebrow && <p className="xp-eyebrow text-xs font-bold uppercase tracking-widest text-muted">{header.eyebrow}</p>}
+        <h2 className="xp-section-title break-words text-2xl font-bold tracking-tight sm:text-3xl">{header.title}</h2>
+      </div>
+      {header.text && (
+        <div className={cn("min-w-0 max-w-xl text-muted", !centered && "lg:pb-1")}>
+          <Markdown text={header.text} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Układ strony: sekcje, kolumny i komponenty. Element „Style” jest tylko dla edytora. Menu i stopka wizytówki stoją
+ *  poza sekcjami, na całą szerokość. */
+export function PageBody({ components, site: forced, ...shared }: { components: Component[]; site?: boolean } & Shared) {
+  const site = forced ?? isSite(components);
+  const pages = usePageApi();
+  const parts = useMemo(() => {
+    const visible = components.filter((c) => c.type !== "style");
+    const out: ({ edge: Component } | { groups: ReturnType<typeof groupsOf> })[] = [];
+    let run: Component[] = [];
+    const flush = () => {
+      if (run.length) out.push({ groups: groupsOf(run) });
+      run = [];
+    };
+    for (const c of visible) {
+      if (site && (c.type === "navbar" || c.type === "footer")) {
+        flush();
+        out.push({ edge: c });
+      } else run.push(c);
+    }
+    flush();
+    return out;
+  }, [components, site]);
+  return (
+    <div key={shared.pageId} className={site ? "xp-site" : "space-y-6"}>
+      {parts.map((part, n) =>
+        "edge" in part ? (
+          <div key={part.edge.id} className={cn("px-4 sm:px-6", part.edge.type === "navbar" ? "border-b border-border py-3" : "border-t border-border py-10")}>
+            <div className="mx-auto max-w-6xl">
+              <Block c={part.edge} site={site} {...shared} />
+            </div>
           </div>
-        </section>
-      ))}
+        ) : (
+          part.groups.map((g) => {
+            const h = g.header;
+            const background = h?.background ?? "none";
+            const inner = (
+              <>
+                {h && <SectionHead header={h} site={site} />}
+                <div className={cn("grid", site ? "gap-6" : "gap-3", COLUMNS_CLASS[g.cols])}>
+                  {g.columns.map((column, k) => (
+                    // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
+                    <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
+                      {column.map(({ c }) => (
+                        <Block key={c.id} c={c} site={site} {...shared} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+            return (
+              <section
+                key={`${n}.${g.headerIndex}`}
+                id={h?.anchor ? `xp-${h.anchor}` : undefined}
+                aria-label={h?.title || undefined}
+                className={cn("xp-section scroll-mt-4", background !== "none" && `xp-bg-${background}`, !site && "space-y-3", !site && background !== "none" && "rounded-xl p-4", site && "px-4 sm:px-6", site && SPACING[h?.spacing ?? "m"], site && h && !h.hide_title && background === "none" && "border-t border-border")}
+                style={background === "image" && h?.image_id ? { backgroundImage: `linear-gradient(rgb(13 15 21 / 0.72), rgb(13 15 21 / 0.72)), url("${pages.image(shared.pageId, h.image_id)}")` } : undefined}
+              >
+                {site ? <div className={cn("mx-auto space-y-8", WIDTH[h?.content_width ?? "normal"])}>{inner}</div> : inner}
+              </section>
+            );
+          })
+        ),
+      )}
     </div>
   );
 }
@@ -436,7 +527,7 @@ export function PageViewPage() {
       {error && <Alert>{error}</Alert>}
       {!page && !error && <ProgressIndicator active step={t("pages.loading")} />}
       <StyledFrame scope={pageId} css={css}>
-        {nav.menu.length > 0 && (
+        {nav.menu.length > 0 && !page?.components.some((c) => c.type === "navbar") && (
           <nav aria-label={t("pages.menu")} className="xp-menu">
             <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
               {nav.menu.map((m) => (

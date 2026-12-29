@@ -22,13 +22,14 @@ from app.core import taint
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.ratelimit import RateLimiter
 from app.deps import db_session
-from modules import audit, objects, settings, translations
+from modules import audit, files, objects, settings, translations
 from modules.identity import Principal
 from modules.identity.deps import current_user
 from modules.pages import apps, data, devices, public, publication, record_form, service
 from modules.pages.models import Page, PageDevice, PagePublication
 from modules.pages.spec import (
     END_PARAM,
+    PAGE_PREFIX,
     RECORD_PARAM,
     SLOT_PARAMS,
     START_PARAM,
@@ -198,6 +199,20 @@ async def _view(
 def _localize(c: dict[str, Any], scope: str, found: dict[str, str]) -> None:
     for key, ref in (("title", "title"), ("submit_label", "submit"), ("success_text", "success")):
         c[key] = found.get(f"{scope}:{ref}", c[key])
+    for key in ("eyebrow", "accent", "note"):
+        if c.get(key):
+            c[key] = found.get(f"{scope}:{key}", c[key])
+    if c.get("text"):
+        c["text"] = found.get(f"{scope}:text", c["text"])
+    for item in c.get("items") or []:
+        for key in ("title", "text", "badge", "value", "unit", "link_label", "group"):
+            if item[key]:
+                item[key] = found.get(f"{scope}:i:{item['id']}:{key}", item[key])
+        item["points"] = [
+            found.get(f"{scope}:i:{item['id']}:p:{n}", p) for n, p in enumerate(item["points"])
+        ]
+    if c.get("points"):
+        c["points"] = [found.get(f"{scope}:p:{n}", p) for n, p in enumerate(c["points"])]
     for i, sec in enumerate(c.get("sections") or []):
         sec["title"] = found.get(f"{scope}:s:{i}:title", sec["title"])
         for f in sec["fields"]:
@@ -235,6 +250,10 @@ def _kiosk_only(view: dict[str, Any]) -> None:
     page["components"] = [
         c for c in page["components"] if not (c["type"] == "button" and c["action"] == "url")
     ]
+    for c in page["components"]:
+        for item in c.get("items") or []:
+            if item["link"] and not item["link"].startswith(("#", PAGE_PREFIX)):
+                item["link"] = ""
 
 
 @public_router.get("/{token}/frame")
@@ -267,6 +286,32 @@ async def open_page(
     if _device(request) is not None:
         _kiosk_only(out)
     return out
+
+
+@public_router.get("/{token}/pages/{page_id}/images/{image_id}")
+async def page_image(
+    token: str,
+    page_id: str,
+    image_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db_session),
+) -> Response:
+    """Zdjęcie pokazywane przez udostępniony element strony. Tą trasą działa też przez most i w paczce."""
+    door = await _enter(request, s, token, page_id)
+    used: set[str] = set()
+    for c in door.shown.components:
+        used |= c.image_ids() | {i.image_id for sec in c.sections for i in sec.images}
+    if image_id not in used:
+        raise NotFound("zdjęcie", image_id[:36])
+    row = await files.images.get(s, image_id)
+    await s.refresh(row, ["data"])
+    headers = {
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Cache-Control": "private, no-store" if _device(request) else "private, max-age=300",
+    }
+    if door.pub.origins and not _device(request):
+        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    return Response(row.data, media_type=row.content_type, headers=headers)
 
 
 _BASE = "/{token}/pages/{page_id}/components/{component_id}"

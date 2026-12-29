@@ -1,7 +1,32 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban" | "style";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock", "style"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban" | "style" | "navbar" | "hero" | "cards" | "faq" | "footer";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock", "navbar", "hero", "cards", "faq", "footer", "style"];
+/** klocki wizytówki: sama treść autora w `items`, bez obiektu */
+export const SITE_TYPES: ComponentType[] = ["navbar", "hero", "cards", "faq", "footer"];
+/** strona z menu, banerem albo stopką wygląda dla oglądającego jak zwykła strona WWW */
+export const isSite = (components: { type: ComponentType }[]) => components.some((c) => c.type === "navbar" || c.type === "hero" || c.type === "footer");
+export const PAGE_LINK = "page:";
+export type Background = "none" | "soft" | "accent" | "dark" | "gradient" | "image";
+export interface SiteItem {
+  id: string;
+  title: string;
+  text: string;
+  badge: string;
+  value: string;
+  unit: string;
+  image_id: string;
+  link: string;
+  link_label: string;
+  group: string;
+  primary: boolean;
+  points: string[];
+}
+export const newItem = (items: SiteItem[]): SiteItem => {
+  let n = items.length + 1;
+  while (items.some((i) => i.id === `i${n}`)) n += 1;
+  return { id: `i${n}`, title: "", text: "", badge: "", value: "", unit: "", image_id: "", link: "", link_label: "", group: "", primary: false, points: [] };
+};
 export const FORM_MODES = ["create", "edit"] as const;
 export type FormMode = (typeof FORM_MODES)[number];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
@@ -202,6 +227,19 @@ export interface Component {
   /** „style” (tylko w edytorze): CSS strony i dziedziczenie po stronie nadrzędnej */
   css?: string;
   style_inherit?: boolean;
+  /** klocki wizytówki */
+  items?: SiteItem[];
+  eyebrow?: string;
+  accent?: string;
+  note?: string;
+  points?: string[];
+  /** sekcja (i baner: `align`) */
+  background?: Background;
+  spacing?: "s" | "m" | "l";
+  align?: "left" | "center";
+  content_width?: "normal" | "narrow" | "full";
+  anchor?: string;
+  hide_title?: boolean;
 }
 export interface PageSpec {
   name: string;
@@ -261,7 +299,7 @@ export function pagePath(pageId: string, params: Record<string, string>): string
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0, css: "", style_inherit: true };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0, css: "", style_inherit: true, ...(SITE_TYPES.includes(type) ? { items: [], ...(type === "cards" ? { layout_columns: 3 } : {}) } : {}) };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -269,7 +307,7 @@ export function problem(c: Component): string | null {
   if (c.type === "section") return c.title.trim() ? null : "title";
   if (c.type === "markdown") return c.text.trim() ? null : "text";
   if (c.type === "image") return c.image_id ? null : "image";
-  if (c.type === "clock" || c.type === "style") return null;
+  if (c.type === "clock" || c.type === "style" || SITE_TYPES.includes(c.type)) return null;
   if (c.type === "chat") return c.agent_id ? null : "agent";
   if (c.type === "button") {
     if (c.action === "url") return webUrl(c.url ?? "") ? null : "url";

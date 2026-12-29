@@ -285,3 +285,25 @@ async def test_agent_saves_record_trigger(client, container):
     assert saved["enabled"] is False and saved["problems"]
     err, text = await _call(client, h, "builder_list_record_triggers", id=oid)
     assert not err and [t["label"] for t in json.loads(text)["items"]] == ["Powitanie"]
+
+
+async def test_agent_builds_a_website_page(client, container):
+    h = await _headers(container, client)
+    cards = {"id": "kafle", "type": "cards", "items": [{"title": "Szybko"}]}
+    components = [
+        {"id": "menu", "type": "navbar", "items": [{"title": "O nas", "link": "#o-nas"}]},
+        {"id": "s", "type": "section", "title": "O nas", "anchor": "o-nas", "background": "soft"},
+        cards,
+        {"id": "faq", "type": "faq", "items": [{"title": "Ile?", "text": "Tyle."}]},
+        {"id": "stopka", "type": "footer", "note": "© Firma"},
+    ]
+    spec = {"name": "Wizytówka", "components": components}
+    err, text = await _call(client, h, "builder_create_page", spec=spec)
+    assert not err, text
+    pid = json.loads(text)["id"]
+    cards["items"] = [{"title": "x", "link": "javascript:1"}]
+    err, text = await _call(client, h, "builder_update_page", id=pid, spec=spec)
+    assert err and "Link" in text
+    schema = json.dumps(builder.schema_for("page"), ensure_ascii=False)
+    for key in ("navbar", "hero", "cards", "faq", "footer", "background", "anchor"):
+        assert key in schema

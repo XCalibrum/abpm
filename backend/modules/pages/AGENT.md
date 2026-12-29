@@ -33,6 +33,8 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
   `process_inputs` idą z opublikowanej wersji strony. Udostępnienie strony daje prawo uruchomienia, audyt `page.run_process`.
 - Nawigacja: `open_page_id`, parametr `_record`, `parent_id`/`in_menu`, `service.navigation`. Dostęp do podstrony wymaga jej
   własnego udostępnienia (nie dziedziczy się).
+- Klocki strony WWW (`navbar`, `hero`, `cards`, `faq`, `footer`): treść w `items` i `points`, linki sprawdza `safe_link`.
+  Strona z menu, banerem albo stopką jest wyświetlana bez ramki aplikacji. Ogólne: żadnych treści konkretnej strony w kodzie.
 - Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.
 
 - Komponenty aplikacyjne (`apps.py`): `gallery` (strony, rzędy kategorii po 8, pliki przez `…/media/{rid}` z zakresami),

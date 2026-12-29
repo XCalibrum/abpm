@@ -34,6 +34,8 @@ Za co można chwycić (tylko to, co jest w kontenerze strony):
 - .xp-table, .xp-table th, .xp-table td: tabela
 - .xp-tile: kafelek galerii i karta tablicy kanban, .xp-kanban-column: kolumna tablicy
 - .xp-slot: wolny termin kalendarza, .xp-form: formularz
+- wizytówka: .xp-nav (menu), .xp-hero i .xp-hero-title (baner), .xp-eyebrow (nadtytuł), .xp-feature (kafel),
+  .xp-faq (pytania), .xp-footer (stopka), .xp-bg-soft, .xp-bg-accent, .xp-bg-dark, .xp-bg-gradient (tła sekcji)
 
 Zasady:
 1. Strona musi być czytelna w jasnym i ciemnym motywie. Używaj kolorów motywu: rgb(var(--bg)), rgb(var(--surface)),

@@ -45,7 +45,11 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # ``OPTIONS`` to pytanie CORS paczki strony wgranej na serwer właściciela, o zgodzie decyduje XBPM
     ("/api/public-pages/{token}", ("GET", "OPTIONS")),
     ("/api/public-pages/{token}/pages/{page_id}", ("GET", "OPTIONS")),
-    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/data", ("GET", "OPTIONS")),
+    ("/api/public-pages/{token}/pages/{page_id}/images/{image_id}", ("GET", "OPTIONS")),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/data",
+        ("GET", "OPTIONS"),
+    ),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/records/{record_id}",
         ("GET", "OPTIONS"),
@@ -54,7 +58,10 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/media/{record_id}",
         ("GET", "OPTIONS"),
     ),
-    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form", ("GET", "POST", "OPTIONS")),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form",
+        ("GET", "POST", "OPTIONS"),
+    ),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form/{record_id}",
         ("PUT", "OPTIONS"),

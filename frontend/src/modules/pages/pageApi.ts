@@ -2,6 +2,7 @@
 /** Adresy, których używają komponenty strony. W aplikacji to `/api/pages/…`, na stronie publicznej
  *  `/api/public-pages/<token>/…` i linki `/public/page/<token>`. */
 import { createContext, useContext } from "react";
+import { apiUrl } from "@/shared/api";
 import { pagePath } from "./pagesApi";
 
 export interface PageApi {
@@ -10,6 +11,8 @@ export interface PageApi {
   base: (pageId: string) => string;
   /** adres otwarcia strony z parametrami */
   link: (pageId: string, params: Record<string, string>) => string;
+  /** adres zdjęcia z biblioteki pokazywanego przez element strony */
+  image: (pageId: string, imageId: string) => string;
   /** adres podglądu rekordu z osi czasu */
   record: (pageId: string, componentId: string, recordId: string, params: Record<string, string>) => string;
 }
@@ -20,6 +23,7 @@ export const APP_PAGES: PageApi = {
   isPublic: false,
   base: (pageId) => `/pages/${pageId}`,
   link: pagePath,
+  image: (_pageId, imageId) => apiUrl(`/images/${encodeURIComponent(imageId)}/file`),
   record: (pageId, componentId, recordId, params) => `/pages/${pageId}/records/${componentId}/${recordId}${query(params)}`,
 };
 
@@ -33,6 +37,7 @@ export function publicPages(token: string, at = `/public/page/${token}`): PageAp
   return {
     isPublic: true,
     base: (pageId) => `/public-pages/${token}/pages/${pageId}`,
+    image: (pageId, imageId) => apiUrl(`/public-pages/${token}/pages/${pageId}/images/${encodeURIComponent(imageId)}`),
     link,
     record: (pageId, componentId, recordId, params) => link(pageId, params, { record: `${componentId}:${recordId}` }),
   };
@@ -48,6 +53,7 @@ export function kioskPages(slug: string): PageApi {
   return {
     isPublic: true,
     base: (pageId) => `/kiosk/${slug}/pages/${pageId}`,
+    image: (pageId, imageId) => apiUrl(`/kiosk/${slug}/pages/${pageId}/images/${encodeURIComponent(imageId)}`),
     link,
     record: (pageId, componentId, recordId, params) => link(pageId, params, { record: `${componentId}:${recordId}` }),
   };

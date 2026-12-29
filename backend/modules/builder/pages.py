@@ -201,7 +201,7 @@ def page_tools(
                 name="builder_create_page",
                 description=(
                     "Tworzy stronę jako SZKIC z pełnej definicji (nazwa, komponenty: table, kpi, chart, record, filter, "
-                    "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban, style (wygląd, zob. builder_set_page_style)). Przycisk (button) otwiera stronę, adres http(s) albo "
+                    "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban, style (wygląd, zob. builder_set_page_style), klocki wizytówki navbar, hero, cards, faq, footer). Przycisk (button) otwiera stronę, adres http(s) albo "
                     "uruchamia proces, tabela, oś czasu, karta rekordu i wartości mogą otwierać podstronę (open_page_id), "
                     "a parent_id robi z niej podstronę. Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
                 ),
@@ -232,7 +232,9 @@ def page_tools(
                     "arkusz (pusty z inherit=true usuwa własne style). inherit: najpierw style stron nadrzędnych. "
                     "Selektory działają tylko w kontenerze strony: body, .xp-menu, .xp-menu-link, .xp-section, "
                     '.xp-section-title, .xp-block[data-type="kpi"], .xp-card, .xp-card header, .xp-card h2, '
-                    ".xp-button, .xp-kpi-value, .xp-table, .xp-tile, .xp-kanban-column, .xp-slot, .xp-form. Kolory "
+                    ".xp-button, .xp-kpi-value, .xp-table, .xp-tile, .xp-kanban-column, .xp-slot, .xp-form, wizytówka: "
+                    ".xp-nav, .xp-hero, .xp-hero-title, .xp-eyebrow, .xp-feature, .xp-faq, .xp-footer, .xp-bg-soft, "
+                    ".xp-bg-accent, .xp-bg-dark, .xp-bg-gradient. Kolory "
                     "motywu rgb(var(--surface)), rgb(var(--text)), rgb(var(--accent)), wariant ciemny regułą od .dark. "
                     "@import, url(), position fixed i sticky są usuwane (liczba w polu dropped)."
                 ),

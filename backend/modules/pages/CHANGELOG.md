@@ -1,5 +1,12 @@
 # Changelog: pages (A23)
 
+## 0.24.0 (2026-12-29)
+
+- Klocki strony WWW: `navbar`, `hero`, `cards`, `faq`, `footer` z pozycjami (`items`) i punktami (`points`). Sekcja i klocki mają tło, odstępy, wyrównanie, szerokość treści i kotwicę. Limit komponentów 60.
+- Linki tylko: kotwica, `page:<id>`, `http(s)`, `mailto:`, `tel:`. Link do strony nieudostępnionej gościom jest usuwany, na kiosku usuwane są też linki zewnętrzne.
+- Gość: nowe klocki są częścią zgody (adresy i zdjęcia, teksty jako kosmetyka), zdjęcia przez `/{token}/pages/{page_id}/images/{image_id}` (tylko użyte w pokazanych komponentach), most przepuszcza tę trasę.
+- Eksport niesie zdjęcia (base64) i linki do stron po nazwie, import je odtwarza.
+
 ## 0.23.0 (2026-12-29)
 
 - Paczka na zewnętrzny serwer: CORS tylko dla publicznych tras stron (także `/api/bridge/…`), tylko dla adresów z listy włączonej publikacji, bez ciasteczek (`cors.py`). Zdjęcia i filmy takiej strony mają `Cross-Origin-Resource-Policy: cross-origin`.

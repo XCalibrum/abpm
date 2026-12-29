@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, Globe, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Tablet, Trash2, Type, UserSquare, Wand2, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, Globe, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Tablet, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -9,7 +9,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
-import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, RECORD_PARAM, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, RECORD_PARAM, SITE_TYPES, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ButtonSettings, PageField } from "./NavSettings";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { CalendarSettings, GallerySettings, KanbanSettings, PrefillSettings } from "./AppSettings";
@@ -20,6 +20,10 @@ import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
 import { StyleDesigner, type StyleStep } from "./StyleDesigner";
 import { PageHelper } from "./PageHelper";
+import { DevicePreview } from "./DevicePreview";
+import { SectionSettings, SiteSettings } from "./SiteSettings";
+import { PageBody } from "./PageView";
+import { PREVIEW } from "./StylePreview";
 
 interface ObjField {
   key: string;
@@ -68,7 +72,7 @@ export function paramFor(field: string, taken: string[]): string {
 function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat" && c.type !== "button";
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat" && c.type !== "button" && !SITE_TYPES.includes(c.type);
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
@@ -80,6 +84,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
   return (
     <div className="space-y-3">
       <InputField label={t(c.type === "button" ? "pages.c.button_label" : "pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
+      {c.type === "section" && <SectionSettings pageId={pageId} c={c} onChange={onChange} />}
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "clock" && <ClockSettings c={c} onChange={onChange} />}
       {c.type === "chat" && <ChatSettings c={c} onChange={onChange} />}
@@ -194,6 +199,11 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   calendar: CalendarDays,
   kanban: SquareKanban,
   style: Wand2,
+  navbar: PanelTop,
+  hero: Megaphone,
+  cards: LayoutGrid,
+  faq: CircleHelp,
+  footer: PanelBottom,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -232,6 +242,12 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return `${t(`pages.form_mode.${c.form_mode ?? "create"}`)} · ${obj}`;
     case "clock":
       return `${t(`pages.clock.${c.clock_style ?? "digital"}`)}${c.timezone ? ` · ${c.timezone}` : ""}`;
+    case "navbar":
+    case "hero":
+    case "cards":
+    case "faq":
+    case "footer":
+      return (c.items ?? []).map((i) => i.title).filter(Boolean).join(", ").slice(0, 80);
     default:
       return c.text.replace(/[#*_`>]/g, "").slice(0, 80);
   }
@@ -351,6 +367,33 @@ function Sketch({ c }: { c: Component }) {
     ) : (
       <div className={cn("font-semibold tabular-nums text-muted/60", c.clock_style === "text" ? "text-base" : "text-3xl")}>{c.hour12 ? "2:30 PM" : "14:30"}</div>
     );
+  if (c.type === "navbar" || c.type === "footer")
+    return (
+      <div aria-hidden className="flex items-center gap-2">
+        <span className="h-3.5 w-12 rounded bg-accent/60" />
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={cn("h-2.5 w-8", bar, i === 0 && "ml-auto")} />
+        ))}
+      </div>
+    );
+  if (c.type === "hero")
+    return (
+      <div aria-hidden className="space-y-1.5">
+        <span className="block h-4 w-3/4 rounded bg-accent/50" />
+        <span className={cn("block h-2.5 w-2/3", bar)} />
+        <span className="block h-6 w-24 rounded-md bg-accent/40" />
+      </div>
+    );
+  if (c.type === "cards" || c.type === "faq") {
+    const cards = c.type === "cards";
+    return (
+      <div aria-hidden className={cn("grid gap-1.5", cards ? "grid-cols-3" : "grid-cols-1")}>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={cn(bar, cards ? "h-10" : "h-3")} />
+        ))}
+      </div>
+    );
+  }
   if (c.type === "button") return <div aria-hidden className="h-8 w-32 rounded-md bg-accent/40" />;
   if (c.type === "style")
     return (
@@ -539,11 +582,22 @@ export function PageEditorPage() {
   const canvasUrl = () => {
     const p = new URLSearchParams(urlParams);
     p.delete("element");
+    p.delete("preview");
     return p.size ? `${location.pathname}?${p}` : location.pathname;
   };
   const closeDesign = () => ((location.state as { fromCanvas?: boolean } | null)?.fromCanvas ? navigate(-1) : navigate(canvasUrl(), { replace: true }));
   const designing = components.find((c) => c.id === urlParams.get("element") && c.type === "form") ?? null;
   const styling = components.find((c) => c.id === urlParams.get("element") && c.type === "style") ?? null;
+  const siting = components.find((c) => c.id === urlParams.get("element") && SITE_TYPES.includes(c.type)) ?? null;
+  const previewing = urlParams.get("preview") === "1";
+  const openPreview = () =>
+    setUrlParams(
+      (p) => {
+        p.set("preview", "1");
+        return p;
+      },
+      { state: { fromCanvas: true } },
+    );
   /** Wstawia nowy komponent na pozycję listy, w kolumnie sekcji, i od razu otwiera jego właściwości. */
   const insertAt = (target: number, column: number, type: ComponentType) => {
     // strona ma jeden element „Style”: drugi raz otwiera istniejący
@@ -551,7 +605,7 @@ export function PageEditorPage() {
     if (styled) return design(styled.id);
     const made = newComponent(type, components);
     apply((all) => place(all, made, null, target, column));
-    if (made.type === "form" || made.type === "style") design(made.id);
+    if (made.type === "form" || made.type === "style" || SITE_TYPES.includes(made.type)) design(made.id);
     else setOpenId(made.id);
   };
   /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
@@ -723,13 +777,13 @@ export function PageEditorPage() {
   const openSettings = (id: string | null) => {
     if (id !== null && id !== openId) snapshot();
     const kind = components.find((c) => c.id === id)?.type;
-    if (id !== null && (kind === "form" || kind === "style")) return design(id);
+    if (id !== null && kind && (kind === "form" || kind === "style" || SITE_TYPES.includes(kind))) return design(id);
     setOpenId(id);
   };
   const open = components.find((c) => c.id === openId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (working || openId !== null || pickAt !== null || designing || styling || !(e.ctrlKey || e.metaKey)) return;
+      if (working || openId !== null || pickAt !== null || designing || styling || previewing || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();
@@ -743,7 +797,7 @@ export function PageEditorPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [working, openId, pickAt, designing, styling, undo, redo]);
+  }, [working, openId, pickAt, designing, styling, previewing, undo, redo]);
 
   const itemCard = ({ c, i }: Cell, column: number) => {
     const Icon = TYPE_ICONS[c.type];
@@ -917,6 +971,41 @@ export function PageEditorPage() {
       </div>
     );
 
+  if (siting || previewing)
+    return withHelper(
+      <div {...touched.props} {...locked}>
+        <Page
+          title={siting ? siting.title || t(`pages.type.${siting.type}`) : t("pages.site.preview")}
+          crumbs={[
+            { label: t("nav.pages_config"), to: CONFIG },
+            { label: name || t("pages.new"), to: canvasUrl() },
+          ]}
+          actions={
+            <>
+              {helperButton}
+              <Button variant="primary" onClick={closeDesign}>
+                {t("obj.field.done")}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
+            {siting ? (
+              <>
+                <SiteSettings pageId={editing ? pageId : undefined} c={siting} components={components} onChange={(change) => patch(siting.id, change)} onSection={patch} />
+                <Card title={t("pages.site.preview")} collapseKey="page.site.preview">
+                  <PageBody components={[siting]} pageId="preview" site {...PREVIEW} />
+                </Card>
+              </>
+            ) : (
+              <DevicePreview components={components} pageId={editing ? pageId : undefined} parentId={parentId} />
+            )}
+          </div>
+        </Page>
+      </div>
+    );
+
   return withHelper(
     <>
       <div {...touched.props}>
@@ -932,6 +1021,10 @@ export function PageEditorPage() {
         extraActions={
           <>
             {helperButton}
+            <Button variant="ghost" onClick={openPreview}>
+              <Eye size={14} aria-hidden />
+              {t("pages.site.preview")}
+            </Button>
             {editing && !working ? (
             <>
               <PresenceMark kind="page" id={pageId} />

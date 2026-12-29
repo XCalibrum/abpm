@@ -81,6 +81,25 @@
 /* Strona z własnym stylem (element „Style”): nic ze stylów nie maluje się poza treścią strony ani nie zakrywa aplikacji. */
 .xp-frame { position: relative; isolation: isolate; contain: layout paint; margin: -12px; padding: 12px; }
 
+.xp-frame-flush { margin: 0; padding: 0; }
+
+/* Tła sekcji stron (ustawiane klikaniem). Ciemne i w kolorze akcentu podmieniają tokeny, więc wszystko w środku
+   (teksty, kafle, przyciski) zostaje czytelne w obu motywach. */
+.xp-bg-soft { background-color: rgb(var(--raised)); }
+.xp-bg-gradient { background-image: linear-gradient(180deg, rgb(var(--accent) / 0.12), rgb(var(--accent) / 0.02)); }
+.xp-bg-accent {
+  --bg: 22 88 180; --surface: 30 96 188; --raised: 36 104 194; --border: 116 160 224; --field: 200 218 245;
+  --text: 255 255 255; --muted: 232 240 254; --accent: 255 255 255; --success: 255 255 255;
+  background-color: rgb(var(--bg)); color: rgb(var(--text));
+}
+.xp-bg-dark, .xp-bg-image {
+  --bg: 13 15 21; --surface: 21 24 33; --raised: 30 34 46; --border: 52 58 76; --field: 116 125 153;
+  --text: 230 232 239; --muted: 182 189 204; --accent: 104 160 255; --success: 84 214 151;
+  color: rgb(var(--text)); color-scheme: dark;
+}
+.xp-bg-dark { background-color: rgb(var(--bg)); }
+.xp-bg-image { background-size: cover; background-position: center; }
+
 /* Kafelek niedokończony (Tile `version`): ukośne kreskowanie na całości (nieopublikowany) albo w górnym pasie (szkic ze zmianami). */
 .tile-unpublished, .tile-draft { background-image: repeating-linear-gradient(135deg, rgb(var(--warning) / 0.045) 0 8px, transparent 8px 20px); }
 .tile-draft { background-size: 100% 2.75rem; background-repeat: no-repeat; }

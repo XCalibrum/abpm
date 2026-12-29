@@ -17,7 +17,7 @@ from modules import agents, audit, identity, objects, processes
 from modules.identity import Principal
 from modules.pages import style
 from modules.pages.models import Page, PagePublication, PageShare, PageVersion
-from modules.pages.spec import Component, PageSpec
+from modules.pages.spec import PAGE_PREFIX, Component, PageSpec
 
 MAX_PAGES = 200
 #: ile poziomów podstron (menu i ścieżka powrotu muszą zostać czytelne)
@@ -162,6 +162,17 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
                     f"components.{i}.open_page_id",
                 )
             )
+        for n, item in enumerate(c.items):
+            if item.link.startswith(PAGE_PREFIX) and not await s.get(
+                Page, item.link.removeprefix(PAGE_PREFIX)
+            ):
+                issues.append(
+                    Issue(
+                        "pages.page_missing",
+                        "Strona, do której prowadzi link, już nie istnieje.",
+                        f"components.{i}.items.{n}.link",
+                    )
+                )
         if c.process_id and (problem := await _process_problem(s, actor, c)):
             issues.append(Issue(problem[0], problem[1], f"components.{i}.process_id"))
         if c.type == "chat" and c.agent_id:
@@ -360,9 +371,14 @@ async def navigation(
     menu = [item(root), *map(item, under)] if root is not None and under else []
     targets = {}
     for c in page.published_components or []:
-        target = str(c.get("open_page_id") or "")
-        if target and await shown(target):
-            targets[target] = rows[target].name
+        linked = [str(c.get("open_page_id") or "")] + [
+            str(i.get("link", "")).removeprefix(PAGE_PREFIX)
+            for i in c.get("items") or []
+            if str(i.get("link", "")).startswith(PAGE_PREFIX)
+        ]
+        for target in linked:
+            if target and await shown(target):
+                targets[target] = rows[target].name
     return {"crumbs": crumbs, "menu": menu, "targets": targets}
 
 

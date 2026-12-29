@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from typing import Literal, Self
+import re
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,7 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.core.filter_expr import Condition, FilterGroup
 from modules.pages import style
 
-MAX_COMPONENTS = 30
+MAX_COMPONENTS = 60
+MAX_ITEMS = 40
+MAX_POINTS = 20
+Point = Annotated[str, Field(max_length=200)]
 MAX_COLUMNS = 20
 MAX_ROWS = 200
 MAX_GROUPS = 50
@@ -35,7 +39,19 @@ ComponentType = Literal[
     "calendar",
     "kanban",
     "style",
+    "navbar",
+    "hero",
+    "cards",
+    "faq",
+    "footer",
 ]
+#: klocki wizytówki (zwykłej strony WWW): tylko treść wpisana przez autora, bez danych z obiektów
+SITE_TYPES = frozenset({"navbar", "hero", "cards", "faq", "footer"})
+#: sekcja: tło pod całą szerokością, odstępy i wyrównanie treści
+Background = Literal["none", "soft", "accent", "dark", "gradient", "image"]
+Spacing = Literal["s", "m", "l"]
+Align = Literal["left", "center"]
+ContentWidth = Literal["normal", "narrow", "full"]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
 ChartKind = Literal["bar", "column", "line", "area", "pie", "donut"]
@@ -93,6 +109,26 @@ def web_url(value: str) -> bool:
     except ValueError:
         return False
     return parts.scheme in ("http", "https") and bool(parts.hostname)
+
+
+_MAIL = re.compile(r"^mailto:[^\s<>\"'@?]+@[^\s<>\"'@?]+\.[^\s<>\"'@?]+(\?[^\s<>\"']*)?$")
+_TEL = re.compile(r"^tel:\+?[0-9()\-.]{3,30}$")
+_ANCHOR = re.compile(r"^#[a-z0-9][a-z0-9-]{0,39}$")
+_PAGE_LINK = re.compile(r"^page:([A-Za-z0-9-]{1,36})$")
+PAGE_PREFIX = "page:"
+ANCHOR = r"^([a-z0-9][a-z0-9-]{0,39})?$"
+
+
+def safe_link(value: str) -> bool:
+    """Cel linku w klockach wizytówki: kotwica (``#sekcja``), strona XBPM (``page:<id>``), adres http(s),
+    ``mailto:`` albo ``tel:``. Pusty = bez linku."""
+    if not value or _ANCHOR.match(value) or _PAGE_LINK.match(value):
+        return True
+    if value.startswith("mailto:"):
+        return len(value) <= MAX_URL and bool(_MAIL.match(value))
+    if value.startswith("tel:"):
+        return bool(_TEL.match(value))
+    return web_url(value)
 
 
 #: klucz nazwanego układu rekordu obiektu (pusty = układ domyślny obiektu)
@@ -187,6 +223,39 @@ class FormSection(_Strict):
     valign: Literal["top", "middle", "bottom"] = "top"
     images: list[SectionImage] = Field(default_factory=list, max_length=10)
     fields: list[FormItem] = Field(default_factory=list, max_length=100)
+
+
+class Item(_Strict):
+    """Jedna pozycja klocka wizytówki: przycisk banera, kafel, pytanie z odpowiedzią, pozycja menu albo link stopki."""
+
+    #: stały identyfikator (tłumaczenia i kolejność), nadawany przez edytor albo serwer
+    id: str = Field(default="", max_length=40, pattern=r"^([a-z][a-z0-9_]{0,39})?$")
+    title: str = Field(default="", max_length=160)
+    #: treść (Markdown): opis kafla, odpowiedź na pytanie
+    text: str = Field(default="", max_length=4000)
+    #: kafel: etykietka (np. „Polecana”) i duża wartość (np. cena) z dopiskiem
+    badge: str = Field(default="", max_length=40)
+    value: str = Field(default="", max_length=24)
+    unit: str = Field(default="", max_length=40)
+    image_id: str = Field(default="", max_length=36)
+    #: cel linku, zob. ``safe_link``
+    link: str = Field(default="", max_length=MAX_URL)
+    link_label: str = Field(default="", max_length=80)
+    #: stopka: nagłówek kolumny, w której stoi link
+    group: str = Field(default="", max_length=60)
+    #: wyróżniony przycisk albo kafel
+    primary: bool = False
+    #: kafel: punkty z „ptaszkiem” (np. co zawiera oferta), każdy osobno
+    points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
+
+    @model_validator(mode="after")
+    def _safe(self) -> Self:
+        self.points = [p for p in self.points if p]
+        if not safe_link(self.link):
+            raise ValueError(
+                "Link to sekcja na stronie, strona w XBPM, adres http(s), e-mail albo telefon."
+            )
+        return self
 
 
 class Component(_Strict):
@@ -316,6 +385,30 @@ class Component(_Strict):
     #: kontenera strony, klasy ``xp-*``. ``style_inherit``: najpierw style stron nadrzędnych
     css: str = Field(default="", max_length=style.MAX_CSS)
     style_inherit: bool = True
+    #: klocki wizytówki: pozycje (przyciski, kafle, pytania, linki), mały nadtytuł (sekcja, baner), druga linia
+    #: nagłówka banera w kolorze akcentu, punkty pod banerem i dopisek na dole stopki (np. prawa autorskie)
+    points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
+    items: list[Item] = Field(default_factory=list, max_length=MAX_ITEMS)
+    eyebrow: str = Field(default="", max_length=80)
+    accent: str = Field(default="", max_length=160)
+    note: str = Field(default="", max_length=600)
+    #: sekcja: tło, odstępy, szerokość treści i kotwica (cel linków ``#…``), bez nagłówka na gotowej stronie.
+    #: ``align`` działa też w banerze
+    background: Background = "none"
+    spacing: Spacing = "m"
+    align: Align = "left"
+    content_width: ContentWidth = "normal"
+    anchor: str = Field(default="", max_length=40, pattern=ANCHOR)
+    hide_title: bool = False
+
+    def page_links(self) -> set[str]:
+        """Strony, do których prowadzą pozycje klocka."""
+        return {m.group(1) for i in self.items if (m := _PAGE_LINK.match(i.link))}
+
+    def image_ids(self) -> set[str]:
+        """Zdjęcia z biblioteki pokazywane przez komponent (poza grafikami sekcji formularza)."""
+        own = {i.image_id for i in self.items} | {self.image_id}
+        return {i for i in own if i}
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -386,9 +479,39 @@ class Component(_Strict):
             raise ValueError("Pole występuje w formularzu dwa razy.")
         if self.sections:
             self.layout, self.columns = "", []
+        if t not in ("image", "hero", "navbar", "footer", "section"):
+            self.image_id = ""
         if t != "image":
-            self.image_id, self.crop, self.width = "", None, 0
+            self.crop, self.width = None, 0
+        self._check_site()
         return self
+
+    def _check_site(self) -> None:
+        """Ustawienia klocków wizytówki i sekcji zostają tylko tam, gdzie działają."""
+        t = self.type
+        if t != "section":
+            self.background, self.spacing, self.content_width = "none", "m", "normal"
+            self.anchor, self.hide_title = "", False
+        if t not in ("section", "hero"):
+            self.eyebrow, self.align = "", "left"
+        if t != "hero":
+            self.accent = ""
+        if t != "footer":
+            self.note = ""
+        self.points = [p for p in self.points if p] if t == "hero" else []
+        if t not in SITE_TYPES:
+            self.items = []
+        taken = {i.id for i in self.items if i.id}
+        if len(taken) != sum(1 for i in self.items if i.id):
+            raise ValueError("Identyfikator pozycji występuje dwa razy.")
+        n = 0
+        for item in self.items:
+            if not item.id:
+                n += 1
+                while f"i{n}" in taken:
+                    n += 1
+                item.id = f"i{n}"
+                taken.add(item.id)
 
     def _check_button(self) -> None:
         """Zostają tylko ustawienia wybranego działania. Przycisk bez wskazanej strony (np. po imporcie) jest

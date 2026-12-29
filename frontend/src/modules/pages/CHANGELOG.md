@@ -1,5 +1,10 @@
 # Changelog: pages (F12)
 
+## 0.25.0 (2026-12-29)
+- Klocki strony WWW w palecie (menu, baner, kafle, pytania, stopka), ustawienia bez kodu: pozycje i punkty dodawane po jednej, przeciągane i usuwane, wybór celu linku, tło i szerokość sekcji.
+- Strona z menu, banerem albo stopką wyświetla się jak zwykła strona WWW (bez ramki XBPM, pełna szerokość, menu zwijane na telefonie).
+- Podgląd w edytorze: komputer i telefon. Podgląd klocka obok jego ustawień.
+
 ## 0.24.0 (2026-12-29)
 - Link publiczny: karta „Paczka na własny serwer” (ZIP składany w przeglądarce z `/page-package/`, adres XBPM albo mostu w `config.js`, instrukcja PL/EN).
 - Osobny build `vite.package.config.ts` (wejście `pagePackage.tsx`, adresy względne, linki po `#`).

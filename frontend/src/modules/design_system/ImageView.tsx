@@ -12,7 +12,7 @@ export const imageUrl = (id: string, version?: number | string): string => `/api
  * Zdjęcie z biblioteki z kadrem (część oryginału) i szerokością w px (0 = pełna szerokość miejsca).
  * Kadr jest nieniszczący: obraz jest skalowany i przesuwany w kontenerze z `overflow: hidden`.
  */
-export function ImageView({ imageId, crop, width = 0, alt = "", version, className }: { imageId: string; crop?: ImageCrop | null; width?: number; alt?: string; version?: number | string; className?: string }) {
+export function ImageView({ imageId, crop, width = 0, alt = "", version, className, src: given }: { imageId: string; crop?: ImageCrop | null; width?: number; alt?: string; version?: number | string; className?: string; /** inny adres obrazu (strona publiczna, paczka) */ src?: string }) {
   const t = useT();
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -25,7 +25,7 @@ export function ImageView({ imageId, crop, width = 0, alt = "", version, classNa
       </div>
     );
   }
-  const src = imageUrl(imageId, version);
+  const src = given ?? imageUrl(imageId, version);
   if (isFull(crop)) return <img src={src} alt={alt} style={style} loading="lazy" onError={() => setFailed(true)} className={cn("block h-auto", className)} />;
   const c = crop as ImageCrop;
   // proporcje kontenera = proporcje kadru w pikselach oryginału; do czasu wczytania obraz jest ukryty

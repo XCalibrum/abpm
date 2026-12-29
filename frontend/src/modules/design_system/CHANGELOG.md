@@ -5,6 +5,7 @@
 - `PickerSource` może dać dymek pozycji (`title`), `EntityFilter` ma własny napis braku wyboru (`noneLabel`).
 
 ## Niewydane
+- `ImageView`: opcjonalne `src` dla zdjęć spoza API aplikacji (strony publiczne).
 - `TileGrid` i `FilterBar`: `without` ukrywa kolumny tabeli, które dla listy nic nie znaczą.
 - Ikona `mail` w `menu.icon` dodatku (moduł shell).
 - `HtmlEditor` i `HtmlView`: WYSIWYG z wartością HTML (link, cytat, zdjęcia z pliku, schowka i upuszczenia) dla treści czytanych poza XBPM, np. e-maili z dodatku Mail.

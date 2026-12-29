@@ -12,9 +12,10 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageApiContext, publicPages, usePageApi } from "./pageApi";
-import type { Component, PageNav } from "./pagesApi";
+import { isSite, type Component, type PageNav } from "./pagesApi";
 import { PageBody, readParams } from "./PageView";
 import { StyledFrame } from "./PageStyle";
+import { SiteExtras } from "./site";
 import { RecordSections, type RecordField, type RecordSection } from "./RecordSections";
 
 export interface PublicView {
@@ -85,10 +86,14 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
   const page = view.page;
   const nav = view.nav ?? { crumbs: [], menu: [], targets: {} };
   const record = search.get("record");
+  const site = isSite(page.components);
+  const ownMenu = site && page.components.some((c) => c.type === "navbar");
+  // na stronie WWW menu, ścieżka i szczegóły rekordu mają ten sam margines co sekcje
+  const inset = site ? "mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6" : undefined;
   return (
-    <StyledFrame scope={page.id} css={view.css ?? ""}>
-      {nav.crumbs.length > 0 && (
-        <nav aria-label={t("pages.public.crumbs")} className="flex flex-wrap gap-x-2 text-sm">
+    <StyledFrame scope={page.id} css={view.css ?? ""} flush={site}>
+      {nav.crumbs.length > 0 && !ownMenu && (
+        <nav aria-label={t("pages.public.crumbs")} className={cn("flex flex-wrap gap-x-2 text-sm", inset)}>
           {nav.crumbs.map((c) => (
             <Link key={c.id} to={pages.link(c.id, {})} className="link">
               {c.name}
@@ -96,9 +101,9 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
           ))}
         </nav>
       )}
-      <h1 className="xp-title break-words text-xl font-semibold">{page.name}</h1>
-      {nav.menu.length > 0 && (
-        <nav aria-label={t("pages.menu")} className="xp-menu">
+      {!site && <h1 className="xp-title break-words text-xl font-semibold">{page.name}</h1>}
+      {nav.menu.length > 0 && !ownMenu && (
+        <nav aria-label={t("pages.menu")} className={cn("xp-menu", inset)}>
           <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
             {nav.menu.map((m) => (
               <li key={m.id} className="min-w-0">
@@ -111,7 +116,9 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
         </nav>
       )}
       {record ? (
-        <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={pages.link(page.id, params)} />
+        <div className={inset}>
+          <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={pages.link(page.id, params)} />
+        </div>
       ) : (
         <PageBody key={page.id} components={page.components} pageId={page.id} params={params} setParam={(name, value) => setParams({ [name]: value })} setParams={setParams} targets={nav.targets} version={version + refresh} changed={changed} />
       )}
@@ -143,10 +150,13 @@ export function PublicPagePage() {
   }, [view?.name]);
   if (view?.needs_login) return <LoginPage />;
   const embedded = framed();
+  const site = !!view?.page && isSite(view.page.components);
+  const switcher = <LocaleSwitcher inline />;
+  const hasNav = !!view?.page?.components.some((c) => c.type === "navbar");
   return (
-    <div className={cn("min-h-screen bg-bg", embedded ? "p-2" : "p-3 sm:p-6")}>
-      <div className="mx-auto w-full max-w-6xl space-y-4">
-        {!embedded && (
+    <div className={cn("min-h-screen bg-bg", !site && (embedded ? "p-2" : "p-3 sm:p-6"))}>
+      <div className={site ? "w-full" : "mx-auto w-full max-w-6xl space-y-4"}>
+        {!embedded && !site && (
           <header className="flex items-center justify-between gap-3">
             <CompanyLogo height={36} />
             <span className="ml-auto">
@@ -154,13 +164,16 @@ export function PublicPagePage() {
             </span>
           </header>
         )}
+        {site && !hasNav && !embedded && <div className="flex justify-end px-4 pt-2">{switcher}</div>}
         <main className="space-y-4">
           {missing && <Alert>{t("pages.public.missing")}</Alert>}
           {!view && !missing && <ProgressIndicator active step={t("pages.loading")} />}
           {!missing && view?.page && (
             <PageApiContext.Provider value={pages}>
               <NoAiAssist>
-                <PublicContent view={{ ...view, page: view.page }} />
+                <SiteExtras.Provider value={{ extra: embedded ? undefined : switcher }}>
+                  <PublicContent view={{ ...view, page: view.page }} />
+                </SiteExtras.Provider>
               </NoAiAssist>
             </PageApiContext.Provider>
           )}

@@ -22,7 +22,7 @@ from modules import audit
 from modules.identity import Principal
 from modules.pages import public, service
 from modules.pages.models import Page, PageDevice, PagePublication
-from modules.pages.spec import Component
+from modules.pages.spec import PAGE_PREFIX, Component
 
 #: najwięcej stron w jednej publikacji i najwięcej stron, które mogą ją osadzić
 MAX_PAGES = 30
@@ -172,6 +172,11 @@ async def shown(
                 safe = safe.model_copy(update={"detail_columns": []})
         if safe.open_page_id not in included:
             safe = safe.model_copy(update={"open_page_id": ""})
+        if safe.page_links() - included:
+            # link do strony, której gość nie dostanie, znika razem z celem
+            gone = {f"page:{p}" for p in safe.page_links() - included}
+            items = [i.model_copy(update={"link": ""}) if i.link in gone else i for i in safe.items]
+            safe = safe.model_copy(update={"items": items})
         kept.append(safe)
     return public.Shown(page_id=page.id, components=kept, actions=actions)
 
@@ -188,6 +193,12 @@ async def _candidates(s: AsyncSession, root: Page) -> list[tuple[Page, int]]:
         targets = [
             c.get("open_page_id")
             for c in [*(page.published_components or []), *(page.components or [])]
+        ]
+        targets += [
+            item["link"].removeprefix(PAGE_PREFIX)
+            for c in [*(page.published_components or []), *(page.components or [])]
+            for item in c.get("items") or []
+            if str(item.get("link", "")).startswith(PAGE_PREFIX)
         ]
         children = [p.id for p in rows.values() if p.parent_id == page.id]
         for page_id in [*(str(t) for t in targets if t), *children]:

@@ -184,6 +184,7 @@ def build_container(settings: Settings) -> Container:
     runs.builtin_providers.append(knowledge.tools_for)  # A12: memory_search / memory_save
     runs.builtin_providers.append(builder.tools_for)  # A21: Budowniczy XBPM (opt-in agenta)
     runs.prompt_providers.append(builder.guide_prompt_for)  # A21: tryb przewodnika
+    runs.run_tool_providers.append(builder.page_helper_tools)  # A21: pomocnik w edytorze strony
     runs.scope_providers.append(engine_scope.scope_for_run)  # zawężenie narzędzi kroku procesu
     runs.restriction_providers.append(engine_checkpoints.restriction_for_run)  # punkt kontrolny
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania

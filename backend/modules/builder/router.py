@@ -7,12 +7,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.deps import db_session
 from modules import chat
-from modules.builder import process_chat
+from modules.builder import page_helper, process_chat
 from modules.builder.session import items_of
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
@@ -70,4 +71,38 @@ async def open_process_assistant(
     p.require(Permission.AGENT_RUN)
     conv = await process_chat.open_conversation(s, p, process_id, body.agent_id, fresh=body.fresh)
     await s.commit()
+    return await chat.detail(s, conv)
+
+
+class PageHelperIn(BaseModel):
+    #: nowa rozmowa zamiast ostatniej
+    fresh: bool = False
+
+
+@router.get("/page-helper")
+async def page_helper_info(
+    page_id: str = Query(default="", max_length=36),
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Pomocnik w edytorze strony (``agent = null`` = bez przycisku) i czy właśnie pracuje nad tą stroną."""
+    return await page_helper.overview(s, p, page_id)
+
+
+@router.post("/page-helper/{page_id}")
+async def open_page_helper(
+    page_id: str,
+    body: PageHelperIn,
+    p: Principal = Depends(require(Permission.OBJECT_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rozmowa o otwartej stronie (ostatnia albo nowa). Wiadomości idą zwykłym API rozmów."""
+    p.require(Permission.AGENT_RUN)
+    try:
+        conv = await page_helper.open_conversation(s, p, page_id, fresh=body.fresh)
+        await s.commit()
+    except IntegrityError:  # dwa otwarcia naraz zakładają tego samego agenta systemowego
+        await s.rollback()
+        conv = await page_helper.open_conversation(s, p, page_id, fresh=body.fresh)
+        await s.commit()
     return await chat.detail(s, conv)

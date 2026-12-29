@@ -29,6 +29,8 @@ Agent tworzy z opisu usługi zewnętrzne (REST i serwery MCP), skille, agentów 
    - Poza zakresem: elementy z innych rozmów, usuwanie masowe, wyzwalacze, nadawanie uprawnień. Zależności od wyzwalaczy (`triggers`) nie są sprawdzane.
    - **Foldery** (`folders.py`): każde narzędzie tworzące ma opcjonalny `folder` („A/B/C”, brakujące foldery powstają, każdy rodzaj zasobów ma własne drzewo), a `builder_move_to_folder` (`kind`, `id`, `folder`; pusty = katalog główny) przenosi własny element. Uprawnienie jak do zmiany zasobu, w trybie przewodnika tylko elementy rozmowy. Błąd folderu nie cofa utworzenia (`folder_error`).
 
+9. **Pomocnik w edytorze strony** (`page_helper.py`): agent systemowy bez skilli (`system_key = page_helper`, ustawienia `pages.helper_*`), narzędzia z listy `TOOLS` dostaje tylko przebieg rozmowy z `page_component = PAGE_HELPER` człowieka z `object.manage` i `agent.run`. Granice w `restrict` i strażniku własności. Nowe narzędzie dla stron dopisz do `TOOLS` i oceń, czy nie wychodzi poza otwartą stronę.
+
 ## (d) Granice
 Usuwanie tylko w trybie przewodnika (elementy rozmowy). Bez startu nowych przebiegów (stan i wznowienie istniejącego: `builder_get_run`, `builder_resume_run`), poświadczeń, serwerów MCP i wyzwalaczy (v2).
 

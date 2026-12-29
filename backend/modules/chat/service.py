@@ -26,13 +26,16 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.taint import Mark, foreign, join
 from modules import agents, audit, files, human, objects, settings
 from modules.chat.models import Attachment, Conversation, ConversationTag
-from modules.identity import Principal
+from modules.identity import Permission, Principal
 from modules.runtime import ACTIVE, AgentRun, RunEvent, RunManager, metrics, to_dict
 
 log = logging.getLogger(__name__)
 
 DEFAULT_TITLE = "Nowa rozmowa"
 TITLE_FROM_MESSAGE = 60
+#: ``page_component`` rozmowy z pomocnikiem w edytorze strony. Identyfikator komponentu zaczyna się od litery,
+#: więc nie zderzy się z chatem osadzonym na stronie
+PAGE_HELPER = "_helper"
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 MAX_ATTACHMENTS = 50
 ATTACHMENTS_DIR = "attachments"
@@ -569,7 +572,10 @@ async def send(
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
     if via_page and conv.page_id is None:
         raise NotFound("rozmowa", conv.id)
-    if not via_page:
+    if conv.page_component == PAGE_HELPER:
+        # pomocnik w edytorze strony (agent systemowy): tylko dla kogoś, kto może edytować strony
+        actor.require(Permission.OBJECT_MANAGE)
+    elif not via_page:
         # agent mógł od założenia rozmowy stać się prywatny. Asystenta z kroku procesu wybiera autor procesu
         task = await s.get(human.HumanTask, conv.task_id) if conv.task_id else None
         if task is None or (task.assistant or {}).get("agent_id") != conv.agent_id:

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import DomainError
 from modules import identity, mcp_gateway, pages
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for, parse
+from modules.builder.page_edit import EDIT_TOOL, apply_changes
 
 MAX_LIMIT = 50
 PAGE_TOOLS = (
@@ -17,6 +18,7 @@ PAGE_TOOLS = (
     "builder_get_page",
     "builder_create_page",
     "builder_update_page",
+    EDIT_TOOL,
     "builder_publish_page",
     "builder_set_page_style",
 )
@@ -83,6 +85,10 @@ def page_tools(
                 "published_version": page.published_version,
                 "has_unpublished_changes": pages.to_dict(page)["has_unpublished_changes"],
                 "components": [c["id"] for c in page.components],
+                "layout": [
+                    {k: c.get(k) for k in ("id", "type", "title", "column")}
+                    for c in page.components
+                ],
             }
 
     async def create_page(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
@@ -90,6 +96,13 @@ def page_tools(
 
     async def update_page(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         return await save(grant, args, _id(args))
+
+    async def edit_page(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        page_id = _id(args)
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            spec = pages.to_spec(await pages.get(s, page_id), draft=True).model_dump()
+        return await save(grant, {"spec": apply_changes(spec, args)}, page_id)
 
     async def publish_page(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         page_id = _id(args)
@@ -210,6 +223,31 @@ def page_tools(
                     "required": ["id"],
                 },
                 handler=set_page_style,
+            ),
+            mcp_gateway.BuiltinTool(
+                name=EDIT_TOOL,
+                description=(
+                    "Zmienia części SZKICU strony, najlepszy sposób budowania krok po kroku. components: element o nowym "
+                    "id dopisuje (wymagane type), o istniejącym id zmienia tylko podane pola. after (id poprzedniego "
+                    "elementu, pusty = początek) albo before ustawiają miejsce. remove: lista id do usunięcia. name, "
+                    "description, parent_id, in_menu zmieniają stronę. Sekcja (type section, layout_columns 1 do 4) "
+                    "dzieli następne elementy na kolumny, element stoi w kolumnie column (od 0). Pola elementów: "
+                    "builder_get_schema(page). Wynik: aktualna lista elementów (layout)."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "components": {"type": "array", "items": {"type": "object"}},
+                        "remove": {"type": "array", "items": {"type": "string"}},
+                        "name": {"type": "string"},
+                        "description": {"type": "string"},
+                        "parent_id": {"type": ["string", "null"]},
+                        "in_menu": {"type": "boolean"},
+                    },
+                    "required": ["id"],
+                },
+                handler=edit_page,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_update_page",

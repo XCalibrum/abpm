@@ -3,6 +3,7 @@
 
 from modules.chat.models import Attachment, Conversation
 from modules.chat.service import (
+    PAGE_HELPER,
     RECORDS_HEADER,
     add_attachment,
     attachments,
@@ -30,6 +31,7 @@ from modules.chat.service import (
 )
 
 __all__ = [
+    "PAGE_HELPER",
     "RECORDS_HEADER",
     "Attachment",
     "Conversation",

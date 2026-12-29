@@ -44,6 +44,8 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
   `service.page_css` z zawężeniem do `[data-xpage="<id>"]` i stylami rodziców. Nowe klasy `xp-*` na elementach strony
   dopisz też w `style_ai.SYSTEM` i w opisie `builder_set_page_style`.
 
+- Pomocnik w edytorze strony mieszka w `builder/page_helper.py` (tam granice i prompt), edytor w `PageHelper.tsx`.
+
 ## (d) Granice
 - Rekordy zapisuje tylko komponent `form` przez API A22 (walidacja i audyt modułu obiektów). Edycja stron wymaga `object.manage`.
 

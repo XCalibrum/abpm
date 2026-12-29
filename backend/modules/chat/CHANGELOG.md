@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.11.0 (2026-12-29)
+- Rozmowa z pomocnikiem w edytorze strony (`page_component = PAGE_HELPER`): wysłanie wymaga prawa edycji stron.
+
 ## 0.10.0 — 2026-12-26
 - Narzędzie `task_read`: asystent zadania manualnego doczytuje dane wejściowe i wyniki kroków, gdy kontekst zadania jest skrócony (ta sama maska co `task_get`).
 

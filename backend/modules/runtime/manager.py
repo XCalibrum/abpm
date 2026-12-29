@@ -241,6 +241,11 @@ def bounded_event(data: dict[str, Any]) -> dict[str, Any]:
 _OWN_AI = {
     "process": (settings.PROCESS_RUNTIME, settings.PROCESS_MODEL, settings.PROCESS_EFFORT),
     "style": (settings.STYLE_RUNTIME, settings.STYLE_MODEL, settings.STYLE_EFFORT),
+    "page": (
+        settings.PAGE_HELPER_RUNTIME,
+        settings.PAGE_HELPER_MODEL,
+        settings.PAGE_HELPER_EFFORT,
+    ),
 }
 
 
@@ -407,7 +412,7 @@ class RunManager:
         prompt: str,
         system: str = "",
         timeout: float = 90.0,
-        purpose: Literal["assist", "process", "style"] = "assist",
+        purpose: Literal["assist", "process", "style", "page"] = "assist",
         *,
         kind: str = "process_ai",
         owner_id: str | None = None,
@@ -472,7 +477,7 @@ class RunManager:
         *,
         kind: str,
         owner_id: str | None,
-        purpose: Literal["assist", "process", "style"] = "assist",
+        purpose: Literal["assist", "process", "style", "page"] = "assist",
     ) -> None:
         """Czy krótkie zapytanie zmieści się w limitach tokenów. Dla zleceń w tle: odmowa trafia od razu do człowieka."""
         async with self.sessionmaker() as s:
@@ -533,7 +538,7 @@ class RunManager:
 
     @staticmethod
     async def assist_choice(
-        s: AsyncSession, purpose: Literal["assist", "process", "style"] = "assist"
+        s: AsyncSession, purpose: Literal["assist", "process", "style", "page"] = "assist"
     ) -> tuple[str, str | None]:
         """Wykonawca i model krótkich zapytań do AI według Ustawień. Pusty model = domyślny model wykonawcy."""
         runtime, model = "", ""
@@ -558,7 +563,7 @@ class RunManager:
 
     @staticmethod
     async def assist_effort(
-        s: AsyncSession, purpose: Literal["assist", "process", "style"]
+        s: AsyncSession, purpose: Literal["assist", "process", "style", "page"]
     ) -> str | None:
         """Wysiłek krótkich zapytań według Ustawień. Poola systemowego bez własnego wykonawcy dziedziczy po Asystencie."""
         effort = ""

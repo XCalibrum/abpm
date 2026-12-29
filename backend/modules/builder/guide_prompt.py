@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules import chat, processes
 from modules.agents import ResolvedAgentSpec
+from modules.builder import page_helper
 from modules.builder.service import is_guide
 from modules.builder.session import conversation_for_run
 
@@ -70,13 +71,16 @@ Zmieniasz szkic tego procesu, a użytkownik widzi każdy zapis od razu na schema
 
 
 async def guide_prompt_for(s: AsyncSession, spec: ResolvedAgentSpec, run_id: str) -> str:
-    """Fragment przewodnika albo pusty tekst (agent bez pełnego zakresu, przebieg poza rozmową)."""
-    if not is_guide(spec):
-        return ""
+    """Fragment przewodnika, pomocnika strony albo pusty tekst (zwykły agent, przebieg poza rozmową)."""
     conversation_id = await conversation_for_run(s, run_id)
     if conversation_id is None:
         return ""
-    process_id = (await chat.get(s, conversation_id)).process_id
+    conv = await chat.get(s, conversation_id)
+    if conv.page_component == chat.PAGE_HELPER:
+        return await page_helper.prompt_for(s, conv.page_id or "")
+    if not is_guide(spec):
+        return ""
+    process_id = conv.process_id
     process = await s.get(processes.Process, process_id) if process_id else None
     if process is not None:
         return PROCESS_PROMPT.format(name=process.name, id=process.id)

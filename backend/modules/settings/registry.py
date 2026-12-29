@@ -199,6 +199,10 @@ PROCESS_MODEL = "processes.system_model"
 STYLE_RUNTIME = "pages.style_runtime"
 STYLE_MODEL = "pages.style_model"
 STYLE_EFFORT = "pages.style_effort"
+#: agent pomocnik w edytorze strony (systemowy): te same zasady co agent od stylów
+PAGE_HELPER_RUNTIME = "pages.helper_runtime"
+PAGE_HELPER_MODEL = "pages.helper_model"
+PAGE_HELPER_EFFORT = "pages.helper_effort"
 #: agent w tle dopisujący powiązania wiedzy (A50): domyślnie wyłączony, pusty wykonawca = jak „Asystent AI”
 RELATIONS_AGENT_ENABLED = "relations.agent_enabled"
 RELATIONS_AGENT_RUNTIME = "relations.agent_runtime"
@@ -324,6 +328,9 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(STYLE_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(STYLE_MODEL, "text", ""),
         SettingDef(STYLE_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(PAGE_HELPER_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
+        SettingDef(PAGE_HELPER_MODEL, "text", ""),
+        SettingDef(PAGE_HELPER_EFFORT, "choice", "", choices=EFFORTS),
         SettingDef(EMBEDDING_MODEL, "text", ""),
         SettingDef(RELATIONS_AGENT_ENABLED, "bool", False),
         SettingDef(RELATIONS_AGENT_RUNTIME, "choice", "", choices=("", *RUNTIMES)),

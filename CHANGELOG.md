@@ -5,6 +5,7 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Strony: przycisk „Pomocnik” w edytorze. Piszesz, co ma być na stronie i jak ma działać, a agent ją składa (także dane i podstrony). Zmiany widać na płótnie i można je cofnąć, publikujesz sam. Model ustawia się w Ustawieniach, Modele AI.
 - Strony: element „Style”. Wygląd strony opisujesz słowami, AI układa style z podglądem i cofaniem, podstrony przejmują go same. Model ustawia się w Ustawieniach, Modele AI.
 
 ## 0.6.2 (2026-12-28)

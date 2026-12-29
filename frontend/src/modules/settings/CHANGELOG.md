@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.27.0 (2026-12-29)
+- „Modele AI”: sekcja „Pomocnik stron” (wykonawca, model, wysiłek).
+
 ## 0.26.0 (2026-12-29)
 - „Modele AI”: sekcja „Agent od stylów” (wykonawca, model, wysiłek).
 

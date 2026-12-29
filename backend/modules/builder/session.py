@@ -45,6 +45,13 @@ async def open_process(s: AsyncSession, grant: mcp_gateway.Grant) -> str | None:
     return conv.process_id if conv is not None else None
 
 
+async def helper_page(s: AsyncSession, grant: mcp_gateway.Grant) -> str | None:
+    """Strona, przy której toczy się rozmowa z pomocnikiem w edytorze strony, albo ``None``."""
+    conversation_id = await conversation_of(s, grant)
+    conv = await s.get(chat.Conversation, conversation_id) if conversation_id else None
+    return conv.page_id if conv is not None and conv.page_component == chat.PAGE_HELPER else None
+
+
 async def _live(
     s: AsyncSession, conversation_id: str, resource_type: str, resource_id: str
 ) -> BuilderSessionItem | None:

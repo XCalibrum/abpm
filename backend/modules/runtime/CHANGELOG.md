@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.36.0 (2026-12-29)
+- Cel `page` w wyborze wykonawcy, modelu i wysiłku (pomocnik stron).
+
 ## 0.35.0
 - Krótkie zapytania: cel `style` (agent od stylów stron) z własnym wykonawcą, modelem i wysiłkiem, źródło zużycia `page_style`.
 

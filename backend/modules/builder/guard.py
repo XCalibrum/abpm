@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
 from modules import mcp_gateway
-from modules.builder import folders, session
+from modules.builder import folders, page_helper, session
 from modules.builder.helpers import link_for
 
 #: narzędzie → (typ w rejestrze, argument z id elementu)
@@ -41,6 +41,7 @@ GUARDED: dict[str, tuple[str, str]] = {
     "builder_save_quick_action": ("object", "id"),
     "builder_save_record_trigger": ("object", "id"),
     "builder_update_page": ("page", "id"),
+    "builder_edit_page": ("page", "id"),
     "builder_set_page_style": ("page", "id"),
     "builder_set_trigger_sample": ("trigger", "id"),
     "builder_set_trigger_running": ("trigger", "id"),
@@ -111,8 +112,17 @@ def _wrap(
             item_id = args.get(key)
             if isinstance(item_id, str) and item_id:
                 async with sessionmaker() as s:
-                    if name not in DRAFT_TOOLS or await session.open_process(s, grant) != item_id:
+                    opened = (
+                        name in DRAFT_TOOLS and await session.open_process(s, grant) == item_id
+                    ) or (
+                        name in page_helper.DRAFT_TOOLS
+                        and await session.helper_page(s, grant) == item_id
+                    )
+                    if not opened:
                         await session.require_owned(s, grant, kind, item_id, _link(kind, item_id))
+        if guide:  # pomocnik strony ma dodatkowe granice
+            async with sessionmaker() as s:
+                args = await page_helper.restrict(s, grant, name, args)
         path = str(args.get("folder") or "").strip() if placed else ""
         result = await inner(
             grant, {k: v for k, v in args.items() if k != "folder"} if placed else args

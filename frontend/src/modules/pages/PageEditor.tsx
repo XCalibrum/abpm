@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, type LucideIcon } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
@@ -19,6 +19,7 @@ import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
 import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
 import { StyleDesigner, type StyleStep } from "./StyleDesigner";
+import { PageHelper } from "./PageHelper";
 
 interface ObjField {
   key: string;
@@ -49,6 +50,12 @@ function useFields(objectId: string | null): ObjField[] {
 }
 
 const fieldChoices = (fields: ObjField[], types?: string[]): Choice[] => fields.filter((f) => !types || types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }));
+
+/** Odcisk treści szkicu: porównuje to, co na ekranie, z tym, co w bazie (domyślne wartości się nie liczą). */
+function draftKey(p: { name: string; description: string; parent_id?: string | null; in_menu?: boolean; components: Component[] }): string {
+  const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sorted(x)])) : v);
+  return JSON.stringify(sorted([p.name, p.description, p.parent_id ?? null, p.in_menu ?? true, p.components.map((c) => ({ ...c, column: c.column ?? 0 }))]));
+}
 
 /** Unikalna nazwa parametru filtra strony z klucza pola (nazwa API nie jest pokazywana w formularzu). */
 export function paramFor(field: string, taken: string[]): string {
@@ -501,6 +508,8 @@ export function PageEditorPage() {
     setPast((p) => [...p, components]);
     setComponents(next);
   }, [future, components]);
+  /** pomocnik właśnie zmienia stronę: edytor jest tylko do oglądania */
+  const [working, setWorking] = useState(false);
   const dragGroup = useRef<number | null>(null);
   const groups = groupsOf(components);
   const patch = (id: string, change: Partial<Component>) => setComponents((all) => all.map((c) => (c.id === id ? { ...c, ...change } : c)));
@@ -563,9 +572,126 @@ export function PageEditorPage() {
     insertAt(last ? last.end : components.length, 0, type);
   };
 
+  // ---- pomocnik (agent zmienia szkic w rozmowie obok płótna)
+  const [helperSlot, setHelperSlot] = useState<HTMLElement | null>(null);
+  /** szkice sprzed kolejnych próśb do pomocnika, do cofnięcia jego zmian */
+  const [helperUndo, setHelperUndo] = useState<PageDetail[]>([]);
+  const changedLocally = !!audit && draftKey({ name, description, parent_id: parentId || null, in_menu: inMenu, components }) !== draftKey(audit);
+  const shownNow = useRef({ components, audit });
+  shownNow.current = { components, audit };
+  const asked = useRef(0);
+  /** pokazuje szkic zmieniony przez pomocnika, cofanie w edytorze dalej działa */
+  const take = (p: PageDetail) => {
+    const before = shownNow.current.components;
+    if (draftKey(p) !== draftKey({ ...shownNow.current.audit!, components: before })) {
+      setPast((all) => [...all.slice(-49), before]);
+      setFuture([]);
+    }
+    setAudit(p);
+    setName(p.name);
+    setDescription(p.description);
+    setParentId(p.parent_id ?? "");
+    setInMenu(p.in_menu ?? true);
+    setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
+    setStyleSteps([]);
+    setIssues([]);
+    setErrors([]);
+    sync.seen(p);
+    touched.reset();
+  };
+  const refreshDraft = async () => {
+    if (!editing || !shownNow.current.audit || touched.dirty()) return;
+    const mine = ++asked.current;
+    try {
+      const fresh = await api<PageDetail>(`/pages/${pageId}?draft=true`);
+      if (mine === asked.current) take(fresh);
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    }
+  };
+  /** Zapisuje to, co na ekranie, żeby pomocnik pracował na tym samym. Nowa strona dostaje nazwę i adres. */
+  const saveDraft = async (): Promise<string> => {
+    const body = { name: name.trim() || t("pages.helper.new_name"), description, parent_id: parentId || null, in_menu: inMenu, components };
+    try {
+      if (editing) {
+        const saved = await sync.write((query) => api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }));
+        if (!saved) throw new Error(t("pages.helper.stale"));
+        setAudit(saved);
+        setName(saved.name);
+        setComponents(saved.components.map((c) => ({ ...c, column: c.column ?? 0 })));
+        touched.reset();
+        return saved.id;
+      }
+      let saved: PageDetail | null = null;
+      for (let n = 1; !saved; n += 1) {
+        try {
+          saved = await api<PageDetail>("/pages", { method: "POST", body: { ...body, name: n > 1 ? `${body.name} ${n}` : body.name } });
+        } catch (e) {
+          // domyślna nazwa bywa zajęta: bierzemy następną, nazwę wpisaną przez człowieka zostawiamy jemu
+          if (name.trim() || n >= 50 || !(e instanceof ApiError && e.code === "pages.exists")) throw e;
+        }
+      }
+      if (folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+      navigate(`${CONFIG}/${saved.id}?helper=1`, { replace: true });
+      return saved.id;
+    } catch (e) {
+      if (e instanceof ApiError) {
+        setIssues(e.issues);
+        throw new Error(t("pages.helper.save_failed", { reason: [e.message, ...e.issues.map((i) => i.message)].join(" ") }));
+      }
+      throw e;
+    }
+  };
+  const beforeHelper = async () => {
+    await sync.settle();
+    if (changedLocally) await saveDraft();
+    const now = await api<PageDetail>(`/pages/${pageId}?draft=true`);
+    sync.seen(now);
+    take(now);
+    setHelperUndo((all) => [...all.slice(-19), now]);
+  };
+  const undoHelper = async () => {
+    const back = helperUndo[helperUndo.length - 1];
+    if (!back) return;
+    const body = { name: back.name, description: back.description, parent_id: back.parent_id, in_menu: back.in_menu, components: back.components };
+    try {
+      const saved = await sync.write((query) => api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }));
+      if (!saved) return;
+      take(saved);
+      setHelperUndo((all) => all.slice(0, -1));
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+    }
+  };
+  const lastBefore = helperUndo[helperUndo.length - 1];
+  const onHelperWorking = (now: boolean) => {
+    setWorking(now);
+    if (now) {
+      setOpenId(null);
+      setPickAt(null);
+    } else if (working) void refreshDraft();
+  };
+  const locked = working ? { inert: "" as const, "aria-disabled": true } : {};
+  const helper = (
+    <PageHelper
+      slot={helperSlot}
+      pageId={editing ? pageId : ""}
+      name={name || t("pages.new")}
+      needsSave={changedLocally}
+      canUndo={!!lastBefore && !changedLocally && !!audit && draftKey(audit) !== draftKey(lastBefore)}
+      save={saveDraft}
+      beforeSend={beforeHelper}
+      onActivity={() => void refreshDraft()}
+      onWorking={onHelperWorking}
+      onUndo={() => void undoHelper()}
+    />
+  );
+  const helperButton = <span ref={setHelperSlot} className="contents" />;
+
   const folder = urlParams.get("folder") ?? audit?.folder_id ?? null;
   const back = folder ? `${CONFIG}?folder=${folder}` : CONFIG;
   const submit = async () => {
+    if (working) return;
     setBusy(true);
     setIssues([]);
     try {
@@ -603,7 +729,7 @@ export function PageEditorPage() {
   const open = components.find((c) => c.id === openId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (openId !== null || pickAt !== null || designing || styling || !(e.ctrlKey || e.metaKey)) return;
+      if (working || openId !== null || pickAt !== null || designing || styling || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();
@@ -617,7 +743,7 @@ export function PageEditorPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, pickAt, designing, styling, undo, redo]);
+  }, [working, openId, pickAt, designing, styling, undo, redo]);
 
   const itemCard = ({ c, i }: Cell, column: number) => {
     const Icon = TYPE_ICONS[c.type];
@@ -728,9 +854,17 @@ export function PageEditorPage() {
     );
   };
 
+  /** Pomocnik stoi w tym samym miejscu drzewa w każdym widoku, więc rozmowa nie znika. */
+  const withHelper = (view: ReactNode) => (
+    <>
+      {view}
+      {helper}
+    </>
+  );
+
   if (designing)
-    return (
-      <div {...touched.props}>
+    return withHelper(
+      <div {...touched.props} {...locked}>
         <Page
           title={designing.title || t("pages.type.form")}
           crumbs={[
@@ -738,9 +872,12 @@ export function PageEditorPage() {
             { label: name || t("pages.new"), to: canvasUrl() },
           ]}
           actions={
-            <Button variant="primary" onClick={closeDesign}>
-              {t("obj.field.done")}
-            </Button>
+            <>
+              {helperButton}
+              <Button variant="primary" onClick={closeDesign}>
+                {t("obj.field.done")}
+              </Button>
+            </>
           }
         >
           <div className="space-y-4">
@@ -755,8 +892,8 @@ export function PageEditorPage() {
     );
 
   if (styling)
-    return (
-      <div {...touched.props}>
+    return withHelper(
+      <div {...touched.props} {...locked}>
         <Page
           title={t("pages.type.style")}
           crumbs={[
@@ -764,9 +901,12 @@ export function PageEditorPage() {
             { label: name || t("pages.new"), to: canvasUrl() },
           ]}
           actions={
-            <Button variant="primary" onClick={closeDesign}>
-              {t("obj.field.done")}
-            </Button>
+            <>
+              {helperButton}
+              <Button variant="primary" onClick={closeDesign}>
+                {t("obj.field.done")}
+              </Button>
+            </>
           }
         >
           <div className="space-y-4">
@@ -777,7 +917,7 @@ export function PageEditorPage() {
       </div>
     );
 
-  return (
+  return withHelper(
     <>
       <div {...touched.props}>
       <FormPage
@@ -790,7 +930,9 @@ export function PageEditorPage() {
         busy={busy}
         errors={errors}
         extraActions={
-          editing ? (
+          <>
+            {helperButton}
+            {editing && !working ? (
             <>
               <PresenceMark kind="page" id={pageId} />
               {audit && <VersionActions apiBase={`/pages/${pageId}`} uiBase={`${CONFIG}/${pageId}`} state={audit} onChanged={() => window.location.reload()} />}
@@ -801,9 +943,11 @@ export function PageEditorPage() {
                 <Trash2 size={14} aria-hidden />
               </Button>
             </>
-          ) : undefined
+            ) : null}
+          </>
         }
       >
+        <div {...locked} className="space-y-4">
         <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
         {audit && <VersionStatus state={audit} />}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -981,6 +1125,7 @@ export function PageEditorPage() {
               </div>
             )}
           </div>
+        </div>
         </div>
       </FormPage>
       </div>

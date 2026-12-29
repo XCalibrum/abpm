@@ -44,6 +44,9 @@ from modules.agents.service import (
 )
 from modules.agents.service import create as create_agent
 from modules.agents.service import delete as delete_agent
+from modules.agents.service import (
+    ensure_system as ensure_system_agent,
+)
 from modules.agents.service import update as update_agent
 from modules.agents.spec import (
     BUILDER_PERMISSIONS,
@@ -101,6 +104,7 @@ __all__ = [
     "effective_knowledge_info",
     "effective_mcp_servers",
     "effective_tools",
+    "ensure_system_agent",
     "get",
     "get_for",
     "get_knowledge",

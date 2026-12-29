@@ -30,6 +30,8 @@ class Agent(Audited, Owned, Classified, Base):
     overrides: Mapped[dict[str, Any]] = mapped_column(
         JSON, default=dict, server_default="{}", nullable=False
     )
+    #: agent systemowy (np. ``page_helper``): utrzymuje go XBPM, nie widać go w katalogu agentów
+    system_key: Mapped[str | None] = mapped_column(String(40), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

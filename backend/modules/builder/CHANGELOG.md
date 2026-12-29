@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.76.0 (2026-12-29)
+- Pomocnik w edytorze strony (`page_helper.py`): agent systemowy, narzędzia tylko w jego rozmowie, zmiany wyłącznie otwartej strony, nowych podstron i tego, co sam utworzył. API `GET /page-helper`, `POST /page-helper/{id}`.
+- Narzędzie `builder_edit_page` (części szkicu strony), wynik zapisu strony ma też `layout`. Schemat strony opisuje sekcje i przyciski.
+
 ## 0.75.0 (2026-12-29)
 - `builder_set_page_style`: wygląd strony (element `style`, dziedziczenie po stronie nadrzędnej), w odpowiedzi liczba usuniętych fragmentów.
 

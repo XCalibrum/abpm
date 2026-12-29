@@ -60,7 +60,11 @@ async def _check_sub_agents(s: AsyncSession, spec: AgentSpec, agent_id: str | No
     if not spec.sub_agents:
         return []
     existing = set(
-        await s.scalars(select(Agent.id).where(Agent.id.in_([r.agent_id for r in spec.sub_agents])))
+        await s.scalars(
+            select(Agent.id).where(
+                Agent.id.in_([r.agent_id for r in spec.sub_agents]), Agent.system_key.is_(None)
+            )
+        )
     )
     graph = await _sub_agent_graph(s)
     issues: list[Issue] = []
@@ -447,7 +451,7 @@ async def list_agents(
     s: AsyncSession, actor: Principal | None = None, **filters: Any
 ) -> list[Agent]:
     """Lista agentów; z ``actor`` — tylko widoczni dla niego (z filtrami scope/folder_id/tag/q)."""
-    stmt = select(Agent).order_by(func.lower(Agent.name))
+    stmt = select(Agent).where(Agent.system_key.is_(None)).order_by(func.lower(Agent.name))
     if actor is not None:
         stmt = shared.apply_filters(stmt, Agent, actor, **filters)
     return list(await s.scalars(stmt))
@@ -498,7 +502,7 @@ async def page_agents(
     if filters.active:
         columns.append(Agent.spec)
     stmt = shared.apply_filters(
-        select(*columns).order_by(func.lower(Agent.name)),
+        select(*columns).where(Agent.system_key.is_(None)).order_by(func.lower(Agent.name)),
         Agent,
         actor,
         scope=scope,
@@ -544,7 +548,40 @@ async def page_agents(
 async def get_for(s: AsyncSession, actor: Principal, agent_id: str, *, edit: bool = False) -> Agent:
     """Agent z kontrolą dostępu: cudzy prywatny = 404, cudzy publiczny do edycji = 403."""
     agent = await get(s, agent_id)
+    if agent.system_key:  # agenta systemowego nikt nie ogląda, nie zmienia i nie wybiera
+        raise NotFound("agent", agent_id)
     (access.ensure_edit if edit else access.ensure_view)(actor, agent, "agent")
+    return agent
+
+
+async def ensure_system(s: AsyncSession, actor: Principal, key: str, spec: AgentSpec) -> Agent:
+    """Agent systemowy o kluczu ``key`` z konfiguracją ``spec``: zakłada go przy pierwszym użyciu, a po zmianie
+    ustawień (np. modelu) dopisuje nową wersję. Właścicielem zostaje osoba, która użyła go pierwsza."""
+    agent = await s.scalar(select(Agent).where(Agent.system_key == key))
+    if agent is None:
+        name, n = spec.name, 2
+        while await s.scalar(select(Agent.id).where(func.lower(Agent.name) == name.lower())):
+            name, n = f"{spec.name} {n}", n + 1
+        agent = Agent(
+            name=name,
+            spec=spec.model_copy(update={"name": name}).model_dump(),
+            owner_id=actor.user_id,
+            system_key=key,
+        )
+        s.add(agent)
+        await s.flush()
+        s.add(AgentVersion(agent_id=agent.id, version=1, spec=agent.spec, created_by=actor.user_id))
+        _audit(s, actor, "agent.create", agent, system=key)
+        return agent
+    wanted = spec.model_copy(update={"name": agent.name}).model_dump()
+    if agent.spec != wanted:
+        agent.spec, agent.version = wanted, agent.version + 1
+        s.add(
+            AgentVersion(
+                agent_id=agent.id, version=agent.version, spec=wanted, created_by=actor.user_id
+            )
+        )
+        _audit(s, actor, "agent.update", agent, system=key)
     return agent
 
 

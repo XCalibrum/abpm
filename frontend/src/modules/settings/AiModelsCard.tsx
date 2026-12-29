@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Bot, Sparkles, Wand2, Workflow, type LucideIcon } from "lucide-react";
+import { Bot, LayoutDashboard, Sparkles, Wand2, Workflow, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, ModelField, Segmented } from "@/modules/design_system";
 import { EFFORTS } from "@/modules/agents/agentsApi";
@@ -59,7 +59,7 @@ function Use({ id, children, icon: Icon, title, hint, runtime, model }: { id: st
 }
 
 /**
- * Modele AI: kto i jakim modelem pracuje w czterech miejscach (czwarte: agent od stylów stron). Nowi agenci (wykonawca i jego model domyślny),
+ * Modele AI: kto i jakim modelem pracuje w pięciu miejscach (czwarte i piąte: agent od stylów i pomocnik w edytorze strony). Nowi agenci (wykonawca i jego model domyślny),
  * Asystent AI (pola tekstowe, podpowiedzi) i AI poola systemowego (praca AI w przebiegu procesu).
  * Przy każdym miejscu widać wykonawcę i model, których XBPM faktycznie użyje.
  */
@@ -82,6 +82,10 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
   const styleRuntime = str(items, KEYS.styleRuntime);
   const styleModel = str(items, KEYS.styleModel);
   const styleUses = styleRuntime ? effectiveModel(items, styleRuntime, styleModel) : assistUses;
+
+  const helperRuntime = str(items, KEYS.pageHelperRuntime);
+  const helperModel = str(items, KEYS.pageHelperModel);
+  const helperUses = helperRuntime ? effectiveModel(items, helperRuntime, helperModel) : assistUses;
 
   const runtimeDefault = (runtime: string) => {
     const model = str(items, DEFAULT_MODEL_KEY[runtime] ?? KEYS.defaultModel);
@@ -159,6 +163,25 @@ export function AiModelsCard({ items, errors, save }: PaneProps) {
             </>
           )}
           {!styleRuntime && err(KEYS.styleRuntime) && <p className="text-xs text-danger">{err(KEYS.styleRuntime)}</p>}
+        </Use>
+
+        <Use id="ai-helper" icon={LayoutDashboard} title={t("settings.ai.page_helper")} hint={t("settings.ai.page_helper.hint")} runtime={helperRuntime || assistRuntime} model={helperUses}>
+          <Labeled label={t("settings.ai.page_helper.runtime")}>
+            <Segmented
+              label={t("settings.ai.page_helper.runtime")}
+              tone="accent"
+              value={helperRuntime || "__assist"}
+              onChange={(v) => void pickRuntime(KEYS.pageHelperRuntime, KEYS.pageHelperModel)(v === "__assist" ? "" : v)}
+              options={[{ value: "__assist", label: t("settings.ai.same_as_assist") }, ...runtimeOptions]}
+            />
+          </Labeled>
+          {helperRuntime && (
+            <>
+              <ModelField label={t("settings.ai.page_helper.model")} runtime={helperRuntime} value={helperModel || null} defaultLabel={runtimeDefault(helperRuntime)} onChange={(m) => void save(KEYS.pageHelperModel, m ?? "")} error={err(KEYS.pageHelperRuntime, KEYS.pageHelperModel)} />
+              {effortField(KEYS.pageHelperEffort, t("settings.ai.page_helper.effort"))}
+            </>
+          )}
+          {!helperRuntime && err(KEYS.pageHelperRuntime) && <p className="text-xs text-danger">{err(KEYS.pageHelperRuntime)}</p>}
         </Use>
       </div>
     </Card>

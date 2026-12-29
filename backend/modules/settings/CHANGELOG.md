@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.24.0 (2026-12-29)
+- Ustawienia `pages.helper_runtime`, `pages.helper_model`, `pages.helper_effort` (pomocnik stron, puste = jak Asystent AI).
+
 ## 0.23.0 (2026-12-29)
 - Ustawienia `pages.style_runtime`, `pages.style_model`, `pages.style_effort` (agent od stylów stron, puste = jak Asystent AI).
 

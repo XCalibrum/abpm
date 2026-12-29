@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.21.0 (2026-12-29)
+- Przycisk „Pomocnik” w edytorze strony: rozmowa obok płótna, niezapisane zmiany i nowa strona są najpierw zapisywane jako szkic, w czasie pracy agenta edytor jest zablokowany, potem płótno się odświeża, a „Cofnij” przywraca stronę sprzed prośby.
+
 ## 0.20.0 (2026-12-29)
 - Element „Style” (tylko w edytorze): wygląd opisany słowami, agent układa style, podgląd w jasnym i ciemnym motywie, poprawki i cofanie, dziedziczenie po stronie nadrzędnej. Kod stylów w widoku zaawansowanym.
 - Gotowa strona: stabilne klasy `xp-*` i atrybuty `data-*`, style zamknięte w kontenerze strony.

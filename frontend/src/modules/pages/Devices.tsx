@@ -5,8 +5,9 @@ import { Plus, RefreshCw, Tablet, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { encode } from "uqr";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Page, Pagination, ProgressIndicator, TextField, Tile, TileActions, TileGrid, usePageSize } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Page, PAGE_SIZES, Pagination, ProgressIndicator, TextField, Tile, TileActions, TileGrid, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useLocale, useT } from "@/shared/i18n";
 import { letterIcon, pictureIcon } from "./appIcon";
 import { KioskHelp } from "./kioskHelp";
@@ -117,6 +118,13 @@ export function PageDevicesPage() {
     void load();
   }, [load]);
   const base = `${CONFIG}/${serviceId}/devices`;
+  useAssistantList({
+    params: [searchParam(t, q, (v) => (setQ(v), setPage(1))), ...pageParams(t, page, setPage, size, setSize, PAGE_SIZES.tiles)],
+    total: data?.total,
+    items: (data?.items ?? []).map((d) => ({ id: d.id, name: d.name })),
+    open: `${base}/{id}`,
+    ready: data !== null,
+  });
   return (
     <Page
       title={t("pages.devices.title")}

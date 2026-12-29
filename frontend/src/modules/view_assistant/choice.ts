@@ -10,7 +10,8 @@ const MAX = 50;
 
 /** Rodzaj ekranu: lista albo formularz rekordów, a poza nimi początek adresu bez identyfikatorów. */
 export function screenKey(screen: ScreenSnapshot): string {
-  if (screen.kind !== "generic") return screen.kind;
+  // listy rozróżnia adres, a rekordy (lista i formularz) rodzaj: inaczej każdy obiekt miałby osobny wybór
+  if (screen.kind === "object_data" || screen.kind === "record") return screen.kind;
   const parts = screen.path.split(/[?#]/)[0]!.split("/").filter(Boolean);
   return (parts.slice(0, parts[0] === "config" ? 2 : 1).join("/") || "home").slice(0, 30);
 }

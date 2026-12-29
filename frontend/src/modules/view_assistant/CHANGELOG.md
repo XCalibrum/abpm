@@ -1,5 +1,8 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.2.0 (2026-12-29)
+- Czat na ekranie, etap 2: agent czyta i przestawia każdą listę (szukanie, litera, rodzaj, filtry, sortowanie, folder, zapisany widok, strony) i otwiera jej elementy. Test pilnuje, że każda lista z tras zgłasza stan. Czat jest też na historii rozmów agenta.
+
 ## 0.1.2 (2026-12-29)
 - Przy szybkiej zmianie rozmowy panel odbiera działania agenta z tej rozmowy, którą pokazuje. Wcześniej mógł pytać o starszą i ekran „nie odpowiadał”.
 

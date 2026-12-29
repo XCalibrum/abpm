@@ -1,6 +1,7 @@
 # CHANGELOG — F23 sharing
 
 ## Niewydane
+- Lista paczek zgłasza stan czatowi na ekranie (`useAssistantList`).
 - Import: przycisk „Wybierz z gotowych paczek” otwiera listę paczek z portalu (każdy rodzaj, wyszukiwanie, alfabet, strony), wybór pobiera plik i przechodzi do zwykłego podglądu importu.
 - `AccessSummary` (sekcja „Dostęp do elementów” w szczegółach użytkownika): `KindPicker` w trybie tylko do odczytu, zakładki rodzajów, szukanie, strony i powód dostępu przy elemencie.
 

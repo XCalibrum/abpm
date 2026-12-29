@@ -2,8 +2,9 @@
 import { LayoutGrid, Rows3, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlphaBar, Alert, Button, ChoiceField, Page, Pagination, Segmented, Tile } from "@/modules/design_system";
+import { AlphaBar, Alert, Button, ChoiceField, Page, PAGE_SIZES, Pagination, Segmented, Tile } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 
 export interface PackageIcon {
@@ -125,6 +126,21 @@ export function McpCatalogPage() {
   const items = data?.items ?? [];
   const letters = Object.entries(data?.letters ?? {});
   const open = (p: PackageItem) => navigate(`${CATALOG_BASE}/${p.slug}`);
+  useAssistantList({
+    params: [
+      searchParam(t, q, filter(setQ)),
+      letterParam(t, letter, letters, filter(setLetter)),
+      { key: "readiness", label: t("mcpcat.filter.readiness"), value: readiness, set: filter(setReadiness), options: [{ value: "", label: all }, { value: "ready", label: t("mcpcat.ready") }, { value: "catalog", label: t("mcpcat.catalog_only") }] },
+      { key: "credential_kind", label: t("mcpcat.filter.kind"), value: kind, set: filter(setKind), options: [{ value: "", label: all }, ...Object.entries(data?.credential_kinds ?? {}).map(([k, label]) => ({ value: k, label }))] },
+      { key: "provider", label: t("mcpcat.filter.provider"), value: provider, set: filter(setProvider), options: [{ value: "", label: all }, ...(data?.providers ?? []).map((p) => ({ value: p, label: p }))] },
+      { key: "layout", label: t("mcpcat.view"), value: view, set: changeView, options: [{ value: "tiles", label: t("mcpcat.view.tiles") }, { value: "table", label: t("mcpcat.view.table") }] },
+      ...pageParams(t, page, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.tiles),
+    ],
+    total: data?.total,
+    items: items.map((p) => ({ id: p.slug, name: p.name })),
+    open: `${CATALOG_BASE}/{id}`,
+    ready: data !== null,
+  });
 
   return (
     <Page title={t("mcpcat.title")} crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]} actions={<Segmented<"tiles" | "table"> label={t("mcpcat.view")} iconOnly value={view} onChange={changeView} options={[{ value: "tiles", label: t("mcpcat.view.tiles"), icon: LayoutGrid }, { value: "table", label: t("mcpcat.view.table"), icon: Rows3 }]} />}>

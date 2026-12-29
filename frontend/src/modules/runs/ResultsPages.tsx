@@ -2,11 +2,12 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder, FolderUp, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
 import { DRAG_TYPE } from "@/modules/design_system/Tile";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, savedViewParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
 import { formatTime } from "./RunsPage";
@@ -113,6 +114,28 @@ export function ResultsPage() {
   };
   const folderUrl = (name: string) => `${RESULTS}?${new URLSearchParams({ process: name })}`;
   const customUrl = (id: string | null) => (id ? `${RESULTS}?${new URLSearchParams({ folder: id })}` : RESULTS);
+  useAssistantList({
+    params: [
+      searchParam(t, query, (v) => (setQuery(v), setOffset(0))),
+      statuses.length > 0 && { key: "status", label: t("results.status"), value: status, set: (v: string) => (setStatus(v), setOffset(0)), options: [{ value: "", label: t("results.all") }, ...statuses.map((s) => ({ value: s, label: s }))] },
+      { key: "only", label: t("filters.title"), value: only, set: (v: "all" | "unread") => (setOnly(v), setOffset(0)), options: [{ value: "all", label: t("results.all") }, { value: "unread", label: t("results.unread") }] },
+      (custom.length > 0 || folders.length > 0) && {
+        key: "folder",
+        label: t("view.param.folder"),
+        value: folderId ? `f:${folderId}` : process ? `p:${process}` : "",
+        set: (v: string) => navigate(v.startsWith("f:") ? customUrl(v.slice(2)) : v ? folderUrl(v.slice(2)) : RESULTS),
+        options: [{ value: "", label: t("tasks.tab.results") }, ...custom.map((f) => ({ value: `f:${f.id}`, label: f.name })), ...folders.map((f) => ({ value: `p:${f.name}`, label: f.label || f.name || t("results.no_process") }))],
+      },
+      ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
+      ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, state, id).id)),
+    ],
+    total,
+    // w katalogu głównym widać same foldery, wyniki dopiero po wejściu albo szukaniu
+    items: showFolders ? [] : (items ?? []).map((r) => ({ id: r.id, name: r.custom_name || r.headline || r.title })),
+    open: `${RESULTS}/{id}`,
+    ready: items !== null,
+  });
+
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
       try {

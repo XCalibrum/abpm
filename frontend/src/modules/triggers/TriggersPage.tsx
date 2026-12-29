@@ -164,6 +164,7 @@ export function TriggersPage() {
     id: "kind",
     label: kindLabel,
     summary: (v) => t(`trigger.kind.${v}`),
+    assistant: { options: [{ value: "", label: t("filters.kind.all") }, ...(Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))] },
     control: (value, onChange, meta) => {
       const present = (meta as { kinds?: TriggerKind[] } | null)?.kinds ?? [];
       const shown = (Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => k === value || present.includes(k));

@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.43.0 (2026-12-29)
+- `FolderView` zgłasza stan czatowi na ekranie (`useAssistantList`). Filtry mogą mieć opis dla agenta (`assistant`), nowe `entityResolver`, `useClientList` oddaje `params`.
+
 ## 0.42.0 — 2026-12-29
 - `RichTextField`: poprawka, w trybie tekstu dało się pisać tylko z `onChange` (sam `onCommit` cofał znaki).
 - `RichTextField`: `inserts` (wstawki w miejsce kursora). `FieldTranslations`: `original` (język wartości) i eksport z modułu.

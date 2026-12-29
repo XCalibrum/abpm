@@ -6,6 +6,7 @@ import { Alert, Button, ConfirmDialog, FilterBar, LinkButton, Modal, Page, Switc
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
 import type { AgentDetail } from "@/modules/agents/agentsApi";
 import { api, humanMessage } from "@/shared/api";
+import { searchParam, useAssistantList } from "@/shared/assistantList";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import type { ConversationPage, ConversationSummary, TagCount } from "./chatApi";
@@ -190,6 +191,18 @@ export function ConversationsPage({ agentId }: { agentId: string }) {
     }
   };
   const total = page?.total ?? 0;
+  useAssistantList({
+    params: [
+      searchParam(t, query, (v) => (setOffset(0), setQuery(v))),
+      { key: "favorite", label: t("chat.favorites"), value: onlyFavorites, set: (on: boolean) => (setOffset(0), setOnlyFavorites(on)) },
+      { key: "tags", label: t("view.param.tags"), value: tagFilter.join(", "), hint: agentTags.map((x) => x.tag).slice(0, 30).join(", "), set: (v: string) => filterTags(v.split(",").map((x) => x.trim()).filter(Boolean)) },
+      { key: "page", label: t("view.param.page"), value: Math.floor(offset / PAGE_SIZE) + 1, type: "number", set: (p: number) => setOffset((p - 1) * PAGE_SIZE) },
+    ],
+    total,
+    items: (page?.items ?? []).map((c) => ({ id: c.id, name: c.title })),
+    open: `/agents/${agentId}/chat/{id}`,
+    ready: page !== null,
+  });
   return (
     <Page
       title={t("chat.all")}

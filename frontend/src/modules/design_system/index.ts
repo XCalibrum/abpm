@@ -54,6 +54,6 @@ export { TileActions, type TileActionsProps } from "./TileActions";
 export { ToggleList, type ToggleItem } from "./ToggleList";
 export { AlphaBar, Pagination, SavedViewsMenu, useClientList } from "./ListControls";
 export { ColumnsMenu } from "./ColumnsMenu";
-export { EntityFilter, yesNoFilter } from "./listFilters";
+export { EntityFilter, entityResolver, yesNoFilter } from "./listFilters";
 export { Popover } from "./Popover";
 export { letterCounts, letterOf, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, useListSort, usePageSize, useSavedViews, type SavedView } from "./listState";

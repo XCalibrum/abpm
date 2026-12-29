@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, FormPage, InputField, Page, TextField, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { PermissionToggles } from "./PermissionToggles";
 import { useRoleName } from "./roles";
@@ -20,7 +21,7 @@ function usePermissionGroups() {
   return groups;
 }
 
-export function RolesTab() {
+export function RolesTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const roleName = useRoleName();
   const [items, setItems] = useState<RoleItem[] | null>(null);
@@ -34,6 +35,7 @@ export function RolesTab() {
   const needle = query.trim().toLowerCase();
   const found = (items ?? []).filter((r) => roleName(r.role, r.name).toLowerCase().includes(needle));
   const list = useClientList({ key: "roles", items: found, nameOf: (r) => roleName(r.role, r.name), query, onQuery: setQuery });
+  useAssistantList({ params: [tab, ...list.params], total: list.total, items: list.shown.map((r) => ({ id: r.role, name: roleName(r.role, r.name) })), open: `${ROLES_BASE}/{id}`, ready: items !== null });
   return (
     <>
       {error && <Alert>{error}</Alert>}

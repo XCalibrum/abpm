@@ -2,8 +2,9 @@
 import { BookOpen, Bot, Boxes, Compass, LayoutGrid, LayoutTemplate, Package, Plug, RefreshCw, Rows3, Search, Server, Sparkles, Workflow, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlphaBar, Alert, Button, Page, Pagination, RichTextView, Segmented, Tile, TileIcon } from "@/modules/design_system";
+import { AlphaBar, Alert, Button, Page, PAGE_SIZES, Pagination, RichTextView, Segmented, Tile, TileIcon } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { ImportPanel } from "@/modules/sharing/ImportPanel";
 
@@ -75,6 +76,18 @@ export function PortalCatalogPage() {
 
   const items = data?.items ?? [];
   const filter = <T,>(set: (v: T) => void) => (v: T) => (set(v), setPage(1));
+  useAssistantList({
+    params: [
+      searchParam(t, q, filter(setQ)),
+      letterParam(t, letter, Object.entries(data?.letters ?? {}), filter(setLetter)),
+      { key: "layout", label: t("mcpcat.view"), value: view, set: setView, options: [{ value: "tiles", label: t("mcpcat.view.tiles") }, { value: "table", label: t("mcpcat.view.table") }] },
+      ...pageParams(t, page, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.tiles),
+    ],
+    total: data?.total,
+    items: items.map((p) => ({ id: p.slug, name: p.name })),
+    open: `${SHARING_CATALOG_PATH}/{id}`,
+    ready: data !== null,
+  });
   const choose = (p: PortalItem) => (
     <Button variant="ghost" disabled={!p.supported} aria-label={`${t("portal.choose")}: ${p.name}`} onClick={() => navigate(`${SHARING_CATALOG_PATH}/${p.slug}`)}>
       {t("portal.choose")}

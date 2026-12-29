@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.6.1 (2026-12-29)
+- Lista użytkowników, grup i ról zgłasza stan czatowi na ekranie (`useAssistantList`).
+
 ## 0.6.0 — 2026-12-29
 - Prośba o nowe hasło wysyła język ekranu, w nim przychodzi wiadomość.
 

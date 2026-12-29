@@ -21,10 +21,12 @@ const AGENTS = "/view-assistant/agents";
 const POLL_MS = 500;
 /** jak długo po `view_open` czekamy, aż nowy ekran się zgłosi */
 const OPEN_WAIT_MS = 4000;
+/** tyle czekamy na zgłoszenie ekranu, który może go nie mieć */
+const VIEW_WAIT_MS = 1500;
 /** karta przeglądarki: działania agenta wracają tylko do tej, z której wyszła wiadomość */
 const TAB = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 /** ekrany z własnym czatem (edytor strony, rozmowa z agentem na całym ekranie) */
-const OWN_CHAT = [/^\/config\/pages\/(?!new$|folders\/)[^/]+$/, /^\/agents\/[^/]+\/(chat|chats)(\/|$)/];
+const OWN_CHAT = [/^\/config\/pages\/(?!new$|folders\/)[^/]+$/, /^\/agents\/[^/]+\/chat(\/|$)/];
 
 interface Change {
   id: string;
@@ -149,15 +151,21 @@ export function ScreenAssistant() {
     async (action: Pending): Promise<ApplyResult> => {
       const now = snapshot(pathRef.current);
       const same = now.kind === action.screen.kind && (now.object_id ?? "") === action.screen.object_id && (now.record_id ?? "") === action.screen.record_id;
-      if (!same || (now.kind === "generic" && now.path !== action.screen.path)) return { ok: false, message: t("view.moved") };
-      if (action.op !== "open") return currentView()?.apply(action.op, action.args) ?? { ok: false, message: t("view.cannot") };
+      // lista trzyma stronę i zakładkę w adresie: ta sama ścieżka to ten sam ekran
+      const bare = (p: string) => p.split("?")[0];
+      const moved = now.kind === "generic" ? now.path !== action.screen.path : now.kind === "list" && bare(now.path) !== bare(action.screen.path);
+      if (!same || moved) return { ok: false, message: t("view.moved") };
+      if (action.op !== "open") return (await currentView()?.apply(action.op, action.args)) ?? { ok: false, message: t("view.cannot") };
       const target = String(action.args.path);
       if (!canOpen(target)) return { ok: false, message: t("view.no_access") };
       navigate(target);
       const records = /^\/config\/objects\/[^/]+\/data(\/|\?|$)/.test(target);
+      // nowy ekran zgłasza się po narysowaniu, a lista jeszcze się wczytuje. Ekran bez zgłoszenia poznajemy po czasie
       for (let waited = 0; waited < OPEN_WAIT_MS; waited += 100) {
         await sleep(100);
-        if (pathRef.current.split("?")[0] === target.split("?")[0] && (!records || currentView())) break;
+        if (bare(pathRef.current) !== bare(target)) continue;
+        const view = currentView();
+        if (view ? view.ready !== false : !records && waited >= VIEW_WAIT_MS) break;
       }
       await sleep(100);
       return { ok: true };
@@ -183,7 +191,7 @@ export function ScreenAssistant() {
     // nowe zmiany danych: ekran wczytuje je od nowa (pierwsze wczytanie rozmowy tylko zapamiętuje)
     const added = known.current ? r.changes.filter((c) => !known.current!.has(c.id)) : [];
     known.current = new Set(r.changes.map((c) => c.id));
-    if (added.length) currentView()?.refresh(added.flatMap((c) => (c.record_id ? [c.record_id] : [])));
+    if (added.length) currentView()?.refresh?.(added.flatMap((c) => (c.record_id ? [c.record_id] : [])));
   }, [convId, perform]);
 
   useEffect(() => {
@@ -212,8 +220,8 @@ export function ScreenAssistant() {
     try {
       const done = await api<Change>(`/view-assistant/actions/${id}/undo`, { method: "POST" });
       setChanges((list) => list.map((c) => (c.id === id ? done : c)));
-      if (done.status === "undone" && done.record_id) currentView()?.refresh([done.record_id]);
-      else if (done.status === "undone") currentView()?.refresh([]);
+      if (done.status === "undone" && done.record_id) currentView()?.refresh?.([done.record_id]);
+      else if (done.status === "undone") currentView()?.refresh?.([]);
     } catch (e) {
       setError(humanMessage(e));
     }

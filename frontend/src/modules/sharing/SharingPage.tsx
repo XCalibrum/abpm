@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { ImportPanel } from "./ImportPanel";
 import { BASE, downloadUrl, type PackageSummary } from "./sharingApi";
@@ -16,6 +17,9 @@ export function SharingPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get("tab") === "import" ? "import" : "packages";
   const setTab = (next: Tab) => setParams(next === "import" ? { tab: "import" } : {}, { replace: true });
+  const tabParam: ListParam = { key: "tab", label: t("view.param.tab"), value: tab, set: setTab, options: [{ value: "packages", label: t("sharing.tab.packages") }, { value: "import", label: t("sharing.tab.import") }] };
+  // listę paczek zgłasza `PackageList` (razem z zakładką), tu tylko zakładka importu
+  useAssistantList(tab === "import" ? { params: [tabParam] } : null);
   return (
     <Page
       title={t("nav.sharing")}
@@ -41,12 +45,12 @@ export function SharingPage() {
           { value: "import", label: t("sharing.tab.import"), icon: Upload },
         ]}
       />
-      {tab === "packages" ? <PackageList /> : <ImportPanel />}
+      {tab === "packages" ? <PackageList tab={tabParam} /> : <ImportPanel />}
     </Page>
   );
 }
 
-function PackageList() {
+function PackageList({ tab }: { tab: ListParam }) {
   const t = useT();
   const [items, setItems] = useState<PackageSummary[] | null>(null);
   const [query, setQuery] = useState("");
@@ -59,6 +63,7 @@ function PackageList() {
   }, []);
   useEffect(load, [load]);
   const list = useClientList({ key: "sharing", items: items ?? [], nameOf: (p) => p.name, query, onQuery: setQuery });
+  useAssistantList({ params: [tab, ...list.params], total: list.total, items: list.shown.map((p) => ({ id: p.id, name: p.name })), open: `${BASE}/{id}`, ready: items !== null });
   return (
     <>
       {error && <Alert>{error}</Alert>}

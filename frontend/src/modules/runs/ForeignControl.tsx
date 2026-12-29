@@ -2,8 +2,9 @@
 import { ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, InfoTip, Page, Pagination, Segmented, usePageSize } from "@/modules/design_system";
+import { Alert, Button, Card, EmptyState, InfoTip, Page, PAGE_SIZES, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { pageParams, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { POLL_MS, type ForeignFinding, type ForeignGroup, type TaintHold } from "./runsApi";
 import { formatTime } from "./runsFormat";
@@ -157,6 +158,14 @@ export function ForeignControlPage() {
     );
     return () => void (alive = false);
   }, [days, page, size]);
+  useAssistantList({
+    params: [
+      { key: "period", label: t("foreign.period"), value: days, set: (d: Period) => (setDays(d), setPage(1)), options: PERIODS.map((d) => ({ value: d, label: t("foreign.period.days", { days: d }) })) },
+      ...pageParams(t, page, setPage, size, (s) => (setSize(s), setPage(1)), PAGE_SIZES.rows),
+    ],
+    total: data?.total,
+    ready: data !== null,
+  });
   return (
     <Page title={t("foreign.title")} crumbs={[{ label: t("nav.runs"), to: "/runs" }]}>
       {error && <Alert>{t("foreign.error", { message: error })}</Alert>}

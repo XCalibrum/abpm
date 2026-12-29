@@ -12,8 +12,10 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
   procesu (API ma dwa węzły).
 - Pola poufne: agent ich nie widzi, nie filtruje, nie sortuje i nie zapisuje. Stan ekranu jest z nich czyszczony.
 
+- Ekran `list`: agent ustawia tylko parametry zgłoszone przez ekran, wartości z listy sprawdza serwer (`lists.py`).
+
 ## Pliki
-`screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `data.py` (rekordy, widoki,
+`screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `lists.py` (stan i zmiany listy), `data.py` (rekordy, widoki,
 cofanie), `tools.py` (MCP), `router.py`.
 
 ## Testy

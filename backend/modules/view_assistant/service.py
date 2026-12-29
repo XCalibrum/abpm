@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from app.core.taint import Mark
+from app.core.taint import OWN_DATA, Mark
 from modules import agents, chat, objects, runtime
 from modules.identity import Permission, Principal, new_id
 from modules.view_assistant import data
@@ -142,6 +142,9 @@ async def send(
 async def limit(s: AsyncSession, actor: Principal, seen: dict[str, Any]) -> Mark | None:
     """Przycina ekran do praw człowieka i zwraca pochodzenie danych, które ekran niesie do agenta. Dla każdego ekranu,
     który trafia do agenta: z wiadomości i po przejściu przez ``view_open``."""
+    if seen["kind"] == "list":
+        # nazwy z listy to dane firmy widziane przez człowieka
+        return OWN_DATA if seen["state"].get("items") else None
     if seen["kind"] not in RECORD_KINDS:
         return None
     if not actor.can(Permission.RECORD_VIEW):

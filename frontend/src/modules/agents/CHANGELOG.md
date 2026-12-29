@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.29.0 (2026-12-29)
+- Grupa narzędzi „Sterowanie widokiem” w skillu.
+
 ## 0.28.0 — 2026-12-27
 - Wybór sub-agentów szuka i stronicuje na serwerze (wcześniej tylko pierwsze 200 agentów).
 

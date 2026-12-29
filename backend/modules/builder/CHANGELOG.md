@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.82.0 (2026-12-29)
+- Skill z grupą `view` („Obsługa ekranu”, czat na ekranie): opis narzędzi skilla ją wymienia, `builder_create_skill` i `builder_update_skill` ją przyjmują.
+
 ## 0.81.0 (2026-12-29)
 
 - Opisy narzędzi: link publiczny strony to usługa „Strona”, ustawia ją tylko człowiek.

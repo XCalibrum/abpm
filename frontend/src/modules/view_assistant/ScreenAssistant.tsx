@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/**
+ * Ośmiornica na każdym ekranie i jej czat. Jedna rozmowa idzie z człowiekiem przez ekrany, a każda wiadomość niesie
+ * stan bieżącego. Zmiany widoku wykonuje ta karta i potwierdza, zapisy robi serwer, a panel pozwala je cofnąć.
+ */
+import { ChevronDown, ChevronRight, Plus, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AgentPickerDialog } from "@/modules/chat/AgentControl";
+import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
+import type { ConversationDetail } from "@/modules/chat/chatApi";
+import { CornerOctopus } from "@/modules/chat/CornerOctopus";
+import { Button, Modal } from "@/modules/design_system";
+import { useAccess } from "@/modules/shell/access";
+import { api, humanMessage } from "@/shared/api";
+import { useT } from "@/shared/i18n";
+import { chosenAgent, rememberAgent, screenKey } from "./choice";
+import { currentView, snapshot, useHasOwnAssistant, type ApplyResult } from "./screen";
+
+const AGENTS = "/view-assistant/agents";
+const POLL_MS = 500;
+/** jak długo po `view_open` czekamy, aż nowy ekran się zgłosi */
+const OPEN_WAIT_MS = 4000;
+/** karta przeglądarki: działania agenta wracają tylko do tej, z której wyszła wiadomość */
+const TAB = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** ekrany z własnym czatem (edytor strony, rozmowa z agentem na całym ekranie) */
+const OWN_CHAT = [/^\/config\/pages\/(?!new$|folders\/)[^/]+$/, /^\/agents\/[^/]+\/(chat|chats)(\/|$)/];
+
+interface Change {
+  id: string;
+  op: string;
+  status: "applied" | "undone" | "conflict";
+  object: string;
+  record_id: string | null;
+  title: string;
+  fields: string[];
+  message: string;
+}
+
+interface Pending {
+  id: string;
+  op: "set" | "fill" | "open";
+  args: Record<string, unknown>;
+  screen: { kind: string; object_id: string; record_id: string; path: string };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function Changes({ items, onUndo }: { items: Change[]; onUndo: (id: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(true);
+  if (!items.length) return null;
+  return (
+    <section className="max-h-[40%] shrink-0 overflow-y-auto overflow-x-hidden border-t border-border px-3 py-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 text-left text-xs font-semibold text-muted">
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        {t("view.changes", { count: items.length })}
+      </button>
+      {open && (
+        <ul className="mt-1 divide-y divide-border">
+          {items.map((c) => {
+            const what = `${t(`view.op.${c.op}`)}: ${c.title}`;
+            return (
+              <li key={c.id} className="flex items-start gap-2 py-1.5 text-sm">
+                <div className="min-w-0 flex-1 break-words">
+                  <p>{what}</p>
+                  <p className="text-xs text-muted">{[c.object, c.fields.join(", ")].filter(Boolean).join(" · ")}</p>
+                  {c.status === "conflict" && <p className="text-xs text-danger">{c.message}</p>}
+                </div>
+                {c.status === "applied" && (
+                  <Button variant="ghost" aria-label={t("view.undo.named", { name: what })} onClick={() => onUndo(c.id)}>
+                    <Undo2 size={14} aria-hidden />
+                    {t("view.undo")}
+                  </Button>
+                )}
+                {c.status === "undone" && <span className="text-xs text-muted">{t("view.undone")}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function ScreenAssistant() {
+  const t = useT();
+  const { allows, canOpen } = useAccess();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const path = `${location.pathname}${location.search}`;
+  const pathRef = useRef(path);
+  pathRef.current = path;
+  const ownOnScreen = useHasOwnAssistant();
+  const hidden = ownOnScreen || OWN_CHAT.some((r) => r.test(location.pathname));
+
+  const [agent, setAgent] = useState<Assistant | null>(null);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [none, setNone] = useState(false);
+  const [round, setRound] = useState(0);
+  const [convId, setConvId] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const [changes, setChanges] = useState<Change[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const fresh = useRef(false);
+  const handled = useRef(new Set<string>());
+  const known = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (hidden) setOpen(false);
+  }, [hidden]);
+
+  const launch = async () => {
+    setError(null);
+    const key = screenKey(snapshot(pathRef.current));
+    const wanted = chosenAgent(key) ?? agent?.agent_id;
+    try {
+      const found = wanted ? (await api<{ items: Assistant[] }>(`${AGENTS}?ids=${wanted}`)).items[0] : undefined;
+      if (found) {
+        setAgent(found);
+        setOpen(true);
+        return;
+      }
+      const any = await api<{ total: number }>(`${AGENTS}?limit=1`);
+      if (any.total) setPicking(true);
+      else setNone(true);
+    } catch (e) {
+      setError(humanMessage(e));
+      setNone(true);
+    }
+  };
+
+  const perform = useCallback(
+    async (action: Pending): Promise<ApplyResult> => {
+      const now = snapshot(pathRef.current);
+      const same = now.kind === action.screen.kind && (now.object_id ?? "") === action.screen.object_id && (now.record_id ?? "") === action.screen.record_id;
+      if (!same || (now.kind === "generic" && now.path !== action.screen.path)) return { ok: false, message: t("view.moved") };
+      if (action.op !== "open") return currentView()?.apply(action.op, action.args) ?? { ok: false, message: t("view.cannot") };
+      const target = String(action.args.path);
+      if (!canOpen(target)) return { ok: false, message: t("view.no_access") };
+      navigate(target);
+      const records = /^\/config\/objects\/[^/]+\/data(\/|\?|$)/.test(target);
+      for (let waited = 0; waited < OPEN_WAIT_MS; waited += 100) {
+        await sleep(100);
+        if (pathRef.current.split("?")[0] === target.split("?")[0] && (!records || currentView())) break;
+      }
+      await sleep(100);
+      return { ok: true };
+    },
+    [canOpen, navigate, t],
+  );
+
+  const sync = useCallback(async () => {
+    if (!convId) return;
+    const r = await api<{ pending: Pending[]; changes: Change[] }>(`/view-assistant/conversations/${convId}/actions?tab=${TAB}`);
+    for (const action of r.pending) {
+      if (handled.current.has(action.id)) continue;
+      handled.current.add(action.id);
+      const result = await perform(action);
+      // stan ekranu po działaniu (np. nowy ekran po przejściu), po ponownym narysowaniu
+      await sleep(0);
+      await api(`/view-assistant/actions/${action.id}/result`, {
+        method: "POST",
+        body: { tab: TAB, ok: result.ok, message: result.message ?? "", screen: snapshot(pathRef.current) },
+      }).catch(() => undefined);
+    }
+    setChanges(r.changes);
+    // nowe zmiany danych: ekran wczytuje je od nowa (pierwsze wczytanie rozmowy tylko zapamiętuje)
+    const added = known.current ? r.changes.filter((c) => !known.current!.has(c.id)) : [];
+    known.current = new Set(r.changes.map((c) => c.id));
+    if (added.length) currentView()?.refresh(added.flatMap((c) => (c.record_id ? [c.record_id] : [])));
+  }, [convId, perform]);
+
+  useEffect(() => {
+    known.current = null;
+    setChanges([]);
+  }, [convId]);
+
+  useEffect(() => {
+    if (!convId) return;
+    void sync().catch(() => undefined);
+    if (!working) return;
+    let stop = false;
+    void (async () => {
+      while (!stop) {
+        await sleep(POLL_MS);
+        if (!stop) await sync().catch(() => undefined);
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [convId, working, sync]);
+
+  const undo = async (id: string) => {
+    setError(null);
+    try {
+      const done = await api<Change>(`/view-assistant/actions/${id}/undo`, { method: "POST" });
+      setChanges((list) => list.map((c) => (c.id === id ? done : c)));
+      if (done.status === "undone" && done.record_id) currentView()?.refresh([done.record_id]);
+      else if (done.status === "undone") currentView()?.refresh([]);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
+  if (!allows("agent.run")) return null;
+  const subtitle = snapshot(path).title;
+  return (
+    <>
+      {!hidden && !open && <CornerOctopus screen working={working} hint={t("view.octopus")} busyText={t("view.working")} onOpen={() => void launch()} />}
+      {agent && (
+        <AssistantPanel
+          key={`${agent.agent_id}-${round}`}
+          id={`view-${agent.agent_id}-${round}`}
+          subtitle={subtitle}
+          assistant={agent}
+          start={async () => {
+            const conv = await api<ConversationDetail>("/view-assistant/conversations", { method: "POST", body: { agent_id: agent.agent_id, fresh: fresh.current }, note: "save.conversation" });
+            fresh.current = false;
+            setConvId(conv.id);
+            return conv;
+          }}
+          send={(conversation, text) => api(`/view-assistant/conversations/${conversation}/messages`, { method: "POST", body: { text, tab: TAB, screen: snapshot(pathRef.current) } })}
+          labels={Object.fromEntries(["get", "query", "set", "open", "fill", "save", "delete"].map((x) => [`view_${x}`, t(`view.tool.${x}`)]))}
+          empty={t("view.empty")}
+          open={open && !hidden}
+          onClose={() => setOpen(false)}
+          beforeSend={() => Promise.resolve()}
+          onActivity={() => void sync().catch(() => undefined)}
+          onWorking={setWorking}
+          actions={(_, busy) => (
+            <>
+              <Button variant="ghost" disabled={busy} aria-label={t("assistant.pick")} title={t("assistant.pick")} onClick={() => setPicking(true)}>
+                <ChevronDown size={16} aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                aria-label={t("view.new")}
+                title={t("view.new")}
+                onClick={() => {
+                  fresh.current = true;
+                  setRound((n) => n + 1);
+                }}
+              >
+                <Plus size={16} aria-hidden />
+              </Button>
+            </>
+          )}
+          footer={
+            <>
+              <Changes items={changes} onUndo={(id) => void undo(id)} />
+              {error && (
+                <p role="alert" className="border-t border-border px-3 py-2 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </>
+          }
+        />
+      )}
+      {picking && (
+        <AgentPickerDialog
+          path={AGENTS}
+          value={agent?.agent_id ?? null}
+          onClose={() => setPicking(false)}
+          onPick={(next) => {
+            rememberAgent(screenKey(snapshot(pathRef.current)), next.agent_id);
+            setAgent(next);
+            setOpen(true);
+          }}
+        />
+      )}
+      <Modal open={none} onOpenChange={setNone} title={t("view.none.title")}>
+        <p className="text-sm">{error ?? t("view.none")}</p>
+      </Modal>
+    </>
+  );
+}

@@ -47,6 +47,7 @@ import modules.transfer
 import modules.translations
 import modules.triggers
 import modules.twin
+import modules.view_assistant
 
 REGISTERED = (
     modules.identity,
@@ -87,4 +88,5 @@ REGISTERED = (
     modules.harvester,
     modules.presence,
     modules.twin,
+    modules.view_assistant,
 )

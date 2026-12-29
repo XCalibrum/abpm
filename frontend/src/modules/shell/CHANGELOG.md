@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.27.0 (2026-12-29)
+- Ośmiornica i czat z agentem na każdym ekranie (moduł `view_assistant`).
+
 ## 0.26.2 (2026-12-29)
 
 - „Usługi wyzwalające” widzi też osoba z samym `object.manage` (usługi „Strona”).

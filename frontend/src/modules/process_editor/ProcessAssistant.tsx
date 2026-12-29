@@ -6,6 +6,7 @@ import { AgentWorking } from "@/modules/chat/AgentWorking";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { CornerOctopus } from "@/modules/chat/CornerOctopus";
+import { useOwnAssistant } from "@/modules/view_assistant/screen";
 import { Button } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -30,6 +31,7 @@ export function changedSteps(before: ProcessSpec, after: ProcessSpec): ReadonlyS
  */
 export function ProcessAssistant({ slot, process, changed, beforeSend, onActivity, onWorking, onOpen, onUndo }: { slot: HTMLElement | null; process: ProcessDetail; /** agent zmienił szkic od ostatniej wiadomości */ changed: boolean; beforeSend: () => Promise<void>; onActivity: () => void; onWorking: (working: boolean) => void; onOpen: (open: boolean) => void; onUndo: () => void }) {
   const t = useT();
+  useOwnAssistant();
   const [info, setInfo] = useState<Overview | null>(null);
   const [agent, setAgent] = useState<Assistant | null>(null);
   const [open, setOpenState] = useState(false);

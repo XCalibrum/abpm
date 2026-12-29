@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.24.0 (2026-12-29)
+- Lista rekordów i formularz zgłaszają stan czatowi na ekranie (`useAssistantView`): filtry, szukanie, widok, sortowanie, kolumny, strona i pola formularza.
+
 ## 0.23.0 (2026-12-29)
 - Edytor obiektu: karta „Rezerwacje” (terminy bez nakładania) i zapis daty z godziną w polu „Data”.
 

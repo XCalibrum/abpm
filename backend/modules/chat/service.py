@@ -565,8 +565,12 @@ async def send(
     *,
     via_page: bool = False,
     source: str | None = None,
+    context_ref: str | None = None,
+    extra_taint: Mark | None = None,
 ) -> AgentRun:
-    """``via_page``: wiadomość z komponentu strony, dostęp sprawdził wywołujący (udostępnienie strony).
+    """``context_ref`` i ``extra_taint``: kontekst wiadomości od wywołującego (czat na ekranie) i pochodzenie
+    danych, które do niego dołączył.
+    ``via_page``: wiadomość z komponentu strony, dostęp sprawdził wywołujący (udostępnienie strony).
     ``source``: źródło w zapisie zużycia AI (np. ``desktop``), domyślnie czat albo strona."""
     if not text.strip() and not attachment_ids and not record_refs:
         raise DomainError("chat.empty", "Napisz wiadomość.", status_code=422)
@@ -600,6 +604,8 @@ async def send(
     attached = [await objects.records.context_text(s, o, r) for o, r in record_refs or []]
     resume = await _session_started(s, conv.id)
     origin = await _origin(s, conv, pending, [r for _, r in record_refs or []])
+    if extra_taint is not None:
+        origin = join(origin, extra_taint)
     if conv.title == DEFAULT_TITLE and text.strip():
         conv.title = text.strip().splitlines()[0][:TITLE_FROM_MESSAGE]
     conv.updated_at = utcnow()
@@ -620,6 +626,7 @@ async def send(
         session_id=conv.session_id,
         resume=resume,
         taint=origin,
+        context_ref=context_ref,
     )
     for a in pending:
         a.run_id = run.id

@@ -3,12 +3,13 @@ import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, type FilterGroup } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
+import { useAssistantView } from "@/modules/view_assistant/screen";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
 import { QuickActionsMenu } from "./QuickActionsMenu";
@@ -95,6 +96,10 @@ export function ObjectDataPage() {
   const [filter, setFilter] = useState<FilterGroup>(emptyFilter);
   const [size, setSize] = useState(() => Number(pageSize()));
   const [error, setError] = useState<string | null>(null);
+  // sortowanie i kolumny zmienia agent z czatu na ekranie, człowiek przywraca je jednym przyciskiem
+  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "", desc: false });
+  const [shownColumns, setShownColumns] = useState<string[]>([]);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     api<{ items?: ListView[] }>(`/objects/${objectId}/views`).then(
@@ -104,7 +109,7 @@ export function ObjectDataPage() {
         setError(humanMessage(e));
       },
     );
-  }, [objectId]);
+  }, [objectId, reload]);
 
   // widok z adresu, a po powrocie bez parametru ten wybrany ostatnio
   const wanted = params.get("view") ?? lastView(objectId);
@@ -132,7 +137,8 @@ export function ObjectDataPage() {
 
   const all = useMemo(() => object?.fields ?? [], [object]);
   // kolumny widoku w jego kolejności, usunięte pola odpadają
-  const fields = view ? view.columns.map((k) => all.find((f) => f.key === k)).filter((f): f is ObjectField => !!f) : all;
+  const columnKeys = shownColumns.length ? shownColumns : view?.columns;
+  const fields = columnKeys ? columnKeys.map((k) => all.find((f) => f.key === k)).filter((f): f is ObjectField => !!f) : all;
   const runnable = view ? view.run_action : true;
   const linkAt = fields.findIndex((f) => f.type !== "file");
   const filterFields = useMemo(() => all.filter((f) => f.type !== "file").map((f) => ({ key: f.key, label: f.label, type: f.type })), [all]);
@@ -144,8 +150,12 @@ export function ObjectDataPage() {
     const out = new URLSearchParams();
     if (viewId) out.set("view", viewId);
     if (items.length) out.set("filters", JSON.stringify({ op: "and", items }));
+    if (sort.key) {
+      out.set("sort", sort.key);
+      if (sort.desc) out.set("desc", "true");
+    }
     return out.toString();
-  }, [filter, search, all, viewId]);
+  }, [filter, search, all, viewId, sort]);
 
   const ready = !!object && views !== null;
   useEffect(() => {
@@ -166,13 +176,52 @@ export function ObjectDataPage() {
       },
     );
     return () => void (stop = true);
-  }, [ready, objectId, size, page, query, setPage]);
+  }, [ready, objectId, size, page, query, setPage, reload]);
 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const refs = data?.refs ?? {};
   const summary = describeFilter(pruneFilter(filter), (k) => all.find((f) => f.key === k)?.label ?? k, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "" });
   const selection = useSelection(`${objectId}?${query}`);
+  useAssistantView(
+    ready
+      ? {
+          kind: "object_data",
+          objectId,
+          title: object.name,
+          state: { search, filters: pruneFilter(filter), sort: sort.key, desc: sort.desc, view: viewId, columns: shownColumns, page, page_size: size },
+          selected: [...selection.selected.keys()],
+          apply: (op, args) => {
+            if (op !== "set") return { ok: false };
+            if ("search" in args) setSearch(String(args.search));
+            if ("filters" in args) setFilter(toFilterTree(args.filters));
+            if ("sort" in args) setSort({ key: String(args.sort), desc: !!args.desc });
+            if ("columns" in args) setShownColumns(args.columns as string[]);
+            if ("page_size" in args) setSize(Number(args.page_size));
+            const next = "view" in args ? String(args.view) : null;
+            if (next !== null) rememberView(objectId, next);
+            const wanted = Number(args.page) || 1;
+            setParams(
+              (prev) => {
+                const out = new URLSearchParams(prev);
+                if (next !== null) {
+                  if (next) out.set("view", next);
+                  else out.delete("view");
+                }
+                if (wanted > 1) out.set("page", String(wanted));
+                else out.delete("page");
+                return out;
+              },
+              { replace: true },
+            );
+            // widok zapisany przez agenta przed chwilą może jeszcze nie być na liście
+            if (next && !views.some((v) => v.id === next)) setReload((n) => n + 1);
+            return { ok: true };
+          },
+          refresh: () => setReload((n) => n + 1),
+        }
+      : null,
+  );
   // pierwsza kolumna otwiera rekord, kolumny „Odwołanie” prowadzą do wskazanego rekordu
   const columns = fields.map((field, i) => {
     if (i === linkAt) return { field, to: (r: RecordItem) => recordPath(objectId, r.id) };
@@ -222,6 +271,22 @@ export function ObjectDataPage() {
           recentKey={objectId}
         />
       </FilterBar>
+      {(sort.key || shownColumns.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          {sort.key && <span>{t("view.sorted", { name: `${all.find((f) => f.key === sort.key)?.label ?? sort.key} ${sort.desc ? "↓" : "↑"}` })}</span>}
+          {shownColumns.length > 0 && <span>{t("view.columns_changed")}</span>}
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSort({ key: "", desc: false });
+              setShownColumns([]);
+              setPage(1);
+            }}
+          >
+            {t("view.restore_list")}
+          </Button>
+        </div>
+      )}
       {data && total === 0 && <EmptyState icon={Table2} text={t("empty.records")} />}
       {runnable && <BulkBar objectId={objectId} selected={selection.selected} onClear={selection.clear} />}
       {items.length > 0 && <RecordTable label={object?.name ?? ""} objectId={objectId} columns={columns} items={items} refs={refs} name={name} selection={selection} runnable={runnable} />}
@@ -302,6 +367,35 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   }, [editing, object, objectId, recordId]);
 
   const back = `${BASE}/${objectId}/data`;
+  const secret = useMemo(() => new Set((object?.fields ?? []).filter((f) => f.confidential).map((f) => f.key)), [object]);
+  useAssistantView(
+    object && loaded
+      ? {
+          kind: "record",
+          objectId,
+          recordId: editing ? recordId : "",
+          title: object.name,
+          // wartości poufne nie wychodzą poza formularz
+          state: { values: Object.fromEntries(Object.entries(values).filter(([k, v]) => !secret.has(k) && v !== "" && v !== undefined)) },
+          apply: (op, args) => {
+            if (op !== "fill") return { ok: false };
+            setValues((v) => ({ ...v, ...(args.values as Values) }));
+            return { ok: true };
+          },
+          refresh: (ids) => {
+            if (!editing || !ids.includes(recordId)) return;
+            api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(
+              (r) => {
+                setValues(r.data);
+                setErrors([]);
+              },
+              // usunięty rekord: z powrotem na listę
+              () => navigate(back, { replace: true }),
+            );
+          },
+        }
+      : null,
+  );
   const submit = async () => {
     setBusy(true);
     setFieldErrors({});

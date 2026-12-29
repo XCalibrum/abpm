@@ -37,6 +37,7 @@ export function AssistantPanel({
   beforeSend,
   onActivity,
   onWorking,
+  send: post,
 }: {
   id: string;
   subtitle: string;
@@ -51,6 +52,8 @@ export function AssistantPanel({
   beforeSend: () => Promise<void>;
   onActivity: () => void;
   onWorking?: (working: boolean) => void;
+  /** własne wysyłanie wiadomości (np. ze stanem ekranu), domyślnie zwykła wiadomość rozmowy */
+  send?: (conversationId: string, text: string) => Promise<unknown>;
 }) {
   const t = useT();
   const [conv, setConv] = useState<ConversationDetail | null>(null);
@@ -133,7 +136,8 @@ export function AssistantPanel({
     setError(null);
     try {
       await beforeSend(); // agent ma widzieć to, co człowiek właśnie zmienił
-      await api(`/conversations/${conv.id}/messages`, { method: "POST", body: { text, attachment_ids: [] } });
+      if (post) await post(conv.id, text);
+      else await api(`/conversations/${conv.id}/messages`, { method: "POST", body: { text, attachment_ids: [] } });
       setText("");
       await reload();
     } catch (e) {
@@ -148,7 +152,7 @@ export function AssistantPanel({
       aria-label={title}
       ref={panel}
       className={cn(
-        "fixed bottom-0 right-0 top-0 z-50 flex w-[26rem] max-w-full flex-col border-l border-border bg-surface shadow-2xl",
+        "fixed bottom-0 right-0 top-0 z-50 flex w-full flex-col sm:w-[26rem] border-l border-border bg-surface shadow-2xl",
         "transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none",
         open ? "visible translate-x-0" : "invisible translate-x-full",
       )}

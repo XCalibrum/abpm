@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.10.0 (2026-12-29)
+- `AssistantPanel`: własne wysyłanie wiadomości (`send`) i cały ekran na telefonie. `CornerOctopus`: znacznik ośmiornicy ekranu.
+
 ## 0.9.1
 - „Utworzone w tej rozmowie” nazywa elementy z dodatków (np. pilota) „Element dodatku”.
 

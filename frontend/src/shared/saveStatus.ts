@@ -31,7 +31,7 @@ function emit(next: SaveState) {
  * Żądania, które nie są zapisem danych użytkownika: logowanie, wylogowanie, linki do hasła i próby połączeń
  * (`/test`), a także pulsy obecności i przyjęcia zadania. Reszta `/auth/` (poczta, logowanie domenowe, zmiana hasła) to prawdziwe zapisy.
  */
-const NOT_A_SAVE = /^(\/auth\/(login|logout|forgot|password-link\/|provider\/test|mail\/test)|\/presence\/|\/tasks\/[^/]+\/claim\/renew)/;
+const NOT_A_SAVE = /^(\/auth\/(login|logout|forgot|password-link\/|provider\/test|mail\/test)|\/presence\/|\/tasks\/[^/]+\/claim\/renew|\/view-assistant\/actions\/[^/]+\/result)/;
 
 export function isTrackedSave(method: string, path: string): boolean {
   return method !== "GET" && method !== "HEAD" && !NOT_A_SAVE.test(path);

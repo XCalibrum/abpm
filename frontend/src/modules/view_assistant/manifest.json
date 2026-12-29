@@ -1,0 +1,10 @@
+{
+  "id": "F48",
+  "name": "view_assistant",
+  "version": "0.1.0",
+  "status": "IN PROGRESS",
+  "source": "nowy",
+  "provides": ["ScreenAssistant (ośmiornica i czat na każdym ekranie)", "useAssistantView (ekran zgłasza stan i działania)", "useOwnAssistant (ekran z własnym czatem chowa ośmiornicę)"],
+  "requires": ["design_system", "chat (AssistantPanel, CornerOctopus, AgentPickerDialog)", "shell (useAccess)", "A51 (API view-assistant)"],
+  "tests": "vitest run src/modules/view_assistant"
+}

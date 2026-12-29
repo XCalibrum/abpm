@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
+"""Ekran, który zgłasza przeglądarka. Serwer nie wierzy mu w sprawach praw: służy do wskazania obiektu i rekordu,
+a dostęp, pola poufne i zapisy sprawdzane są od nowa przy każdym narzędziu."""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import DomainError
+from modules import objects
+
+#: ekrany z rekordami jednego obiektu (lista i formularz)
+RECORD_KINDS = ("object_data", "record")
+MAX_STATE = 20_000
+
+
+class Screen(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["generic", "object_data", "record"] = "generic"
+    #: ścieżka kanoniczna XBPM (z parametrami)
+    path: str = Field(max_length=500)
+    title: str = Field(default="", max_length=200)
+    object_id: str = Field(default="", max_length=36)
+    #: pusty na formularzu nowego rekordu
+    record_id: str = Field(default="", max_length=36)
+    state: dict[str, Any] = Field(default_factory=dict)
+    selected: list[str] = Field(default_factory=list, max_length=200)
+
+    @field_validator("state")
+    @classmethod
+    def _small(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(json.dumps(value, ensure_ascii=False, default=str)) > MAX_STATE:
+            raise ValueError("Stan ekranu jest za duży")
+        return value
+
+    @field_validator("selected")
+    @classmethod
+    def _ids(cls, value: list[str]) -> list[str]:
+        if any(len(x) > 36 for x in value):
+            raise ValueError("Niepoprawny identyfikator")
+        return value
+
+
+def _without_fields(tree: Any, keys: set[str]) -> Any:
+    """Drzewo filtra bez warunków na podanych polach."""
+    if not isinstance(tree, dict):
+        return tree
+    if "items" in tree:
+        items = [_without_fields(i, keys) for i in tree.get("items") or []]
+        return {**tree, "items": [i for i in items if i is not None]}
+    return None if tree.get("field") in keys else tree
+
+
+async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
+    """Ekran do zapisania i pokazania agentowi: bez wartości pól poufnych."""
+    data = screen.model_dump()
+    if screen.kind not in RECORD_KINDS:
+        data.update(object_id="", record_id="", selected=[], state={})
+        return data
+    if not screen.object_id:
+        raise DomainError(
+            "view_assistant.no_object", "Ekran nie wskazuje obiektu.", status_code=422
+        )
+    obj = await objects.get_live(s, screen.object_id)
+    secret = objects.records.confidential_keys(obj)
+    state = dict(data["state"])
+    if isinstance(state.get("values"), dict):
+        state["values"] = {k: v for k, v in state["values"].items() if k not in secret}
+    if secret and state.get("filters"):
+        state["filters"] = _without_fields(state["filters"], secret)
+    data["state"] = state
+    return data

@@ -101,6 +101,7 @@ from modules.triggers.router import bridge as bridge_router
 from modules.triggers.router import public as hooks_router
 from modules.triggers.router import router as triggers_router
 from modules.twin.router import router as twin_router
+from modules.view_assistant.router import router as view_assistant_router
 
 API_PREFIX = "/api"
 #: trasy bez logowania, które same sprawdzają token (webhooki, formularze publiczne, OAuth, most)
@@ -290,6 +291,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         live_router,
         models_router,
         chat_router,
+        view_assistant_router,
         builder_router,
         artifacts_router,
         processes_router,

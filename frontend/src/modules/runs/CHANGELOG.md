@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.42.1 (2026-12-29)
+- Ekran zadania z własnym asystentem chowa ośmiornicę ekranu.
+
 ## 0.42.0 (2026-12-29)
 - „Przebieg w czasie”: zamiast torów osi czasu cienki suwak, a czasy kroków, przerwy między nimi i modele AI pul są na schemacie.
 

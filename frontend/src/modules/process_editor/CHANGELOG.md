@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.61.1 (2026-12-29)
+- Edytor procesu z własnym asystentem chowa ośmiornicę ekranu.
+
 ## 0.61.0 (2026-12-29)
 - `ProcessCanvas` przyjmuje `timing`: czas i udział na karcie kroku, czekanie na przewodzie, modele w nagłówku puli.
 

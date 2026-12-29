@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { AgentControl, AgentPickerDialog, InSlot } from "@/modules/chat/AgentControl";
 import { AgentWorking } from "@/modules/chat/AgentWorking";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
+import { useOwnAssistant } from "@/modules/view_assistant/screen";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
 import { CornerOctopus } from "@/modules/chat/CornerOctopus";
 import { Button } from "@/modules/design_system";
@@ -162,6 +163,7 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
     [task.id],
   );
   const assistant = picked ?? info?.agent ?? task.assistant ?? null;
+  useOwnAssistant(!!assistant || !!info?.total);
   // bez asystenta i bez agentów do wyboru (albo bez prawa ich uruchamiania) nie ma czego pokazać
   if (!assistant && !info?.total) return null;
   const waiting = (task.proposals ?? []).filter((p) => p.status === "pending");

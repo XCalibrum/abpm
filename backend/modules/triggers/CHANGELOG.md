@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.32.0
+- API formularza: własny „Klucz w JSON” dla pola (`config.json_keys`). Pola dodane w formularzu dostają przy zapisie klucz z etykiety.
+
 ## 0.31.1
 - Publiczny formularz w trybie rozmowy: licznik pytań widać dopiero przy 3 i mniej, jako kropki obok przycisku z podpisem.
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, ChoiceField, InputField, PickerChoiceField, RichTextField, Segmented, type PickerSource } from "@/modules/design_system";
-import { allFields, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
+import { allFields, cleanForm, emptyForm, FormBuilder, isInput, type Form, type FieldType } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 
@@ -38,6 +38,8 @@ export interface FormTriggerState {
   done_message: string;
   theme: FormTheme;
   conversation: FormConversation;
+  /** własne nazwy pól w JSON przyjmowanym przez API (klucz pola → nazwa) */
+  json_keys: Record<string, string>;
 }
 
 export const formState = (config?: Partial<Omit<FormTriggerState, "origins" | "conversation">> & { origins?: string | string[]; conversation?: Partial<FormConversation> } | null): FormTriggerState => ({
@@ -46,6 +48,7 @@ export const formState = (config?: Partial<Omit<FormTriggerState, "origins" | "c
   form: config?.form ?? emptyForm(),
   process_id: config?.process_id ?? "",
   mapping: config?.mapping ?? {},
+  json_keys: config?.json_keys ?? {},
   login_required: config?.login_required ?? false,
   origins: Array.isArray(config?.origins) ? config.origins.join(", ") : (config?.origins ?? ""),
   intro: config?.intro ?? "",
@@ -60,12 +63,19 @@ export const formState = (config?: Partial<Omit<FormTriggerState, "origins" | "c
   },
 });
 
-/** Konfiguracja do zapisu: mapowanie tylko dla pól, które nadal są w formularzu. */
-export function formConfig(state: FormTriggerState): FormTriggerState {
-  const keys = new Set(allFields(state.form).filter(isInput).map((f) => f.key));
+/** Konfiguracja do zapisu. Pola spoza `savedKeys` (dodane w tej sesji) dostają klucz z etykiety, a mapowanie,
+ *  pole rozmowy i nazwy w JSON idą za polem. Ustawienia usuniętych pól odpadają. */
+export function formConfig(state: FormTriggerState, savedKeys?: ReadonlySet<string>): FormTriggerState {
+  const form = cleanForm(state.form, savedKeys);
+  const after = allFields(form);
+  const renamed = new Map(allFields(state.form).map((f, i) => [f.key, after[i]?.key ?? f.key]));
+  const keys = new Set(after.filter(isInput).map((f) => f.key));
+  const now = (key: string) => (keys.has(renamed.get(key) ?? "") ? (renamed.get(key) as string) : "");
   const chat = state.conversation;
-  const conversation = { ...chat, enabled: chat.enabled && state.channels !== "api", followup_field: keys.has(chat.followup_field) ? chat.followup_field : "" };
-  return { ...state, conversation, login_required: state.channels !== "api" && state.login_required, mapping: Object.fromEntries(Object.entries(state.mapping).filter(([, field]) => keys.has(field))) };
+  const conversation = { ...chat, enabled: chat.enabled && state.channels !== "api", followup_field: now(chat.followup_field) };
+  const mapping = Object.fromEntries(Object.entries(state.mapping).flatMap(([param, field]) => (now(field) ? [[param, now(field)]] : [])));
+  const json_keys = Object.fromEntries(Object.entries(state.json_keys).flatMap(([field, name]) => (now(field) && name.trim() ? [[now(field), name.trim()]] : [])));
+  return { ...state, form, conversation, mapping, json_keys, login_required: state.channels !== "api" && state.login_required };
 }
 
 interface ProcessItem {
@@ -200,7 +210,21 @@ export function FormTriggerFields({ value, onChange, serviceId }: { value: FormT
 
 /** Pola formularza: kreator z paletą ograniczoną do tego, co da się wypełnić na stronie publicznej. */
 export function FormTriggerBuilder({ value, onChange, serviceId }: { value: FormTriggerState; onChange: (v: FormTriggerState) => void; serviceId?: string }) {
-  return <FormBuilder translateScope={serviceId ? `trigger:${serviceId}` : undefined} form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} />;
+  const t = useT();
+  const names = allFields(value.form).filter(isInput).map((f) => [f.key, value.json_keys[f.key]?.trim() || f.key] as const);
+  const jsonKey = (field: { key: string }) => {
+    const own = value.json_keys[field.key]?.trim() || field.key;
+    return (
+      <InputField
+        label={t("trigger.form.json_key")}
+        value={value.json_keys[field.key] ?? ""}
+        placeholder={field.key}
+        onChange={(name) => onChange({ ...value, json_keys: { ...value.json_keys, [field.key]: name } })}
+        error={names.some(([key, name]) => key !== field.key && name === own) ? t("trigger.form.json_key_taken") : undefined}
+      />
+    );
+  };
+  return <FormBuilder translateScope={serviceId ? `trigger:${serviceId}` : undefined} form={value.form} onChange={(form) => onChange({ ...value, form })} allowed={PUBLIC_FIELDS} extra={value.channels === "form" ? undefined : jsonKey} />;
 }
 
 

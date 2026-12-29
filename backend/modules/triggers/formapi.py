@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from modules.forms import Form
+from modules.triggers.formtrigger import json_name
 from modules.triggers.oauth import mode_of
 
 _DATE_HINT = {"date": "RRRR-MM-DD", "datetime": "RRRR-MM-DDTGG:MM", "time": "GG:MM"}
@@ -42,14 +43,15 @@ def _property(field: Any) -> dict[str, Any]:
     return out
 
 
-def _body(form: Form) -> dict[str, Any]:
+def _body(config: dict[str, Any]) -> dict[str, Any]:
+    form = Form.model_validate(config["form"])
     fields = form.input_fields()
     schema: dict[str, Any] = {
         "type": "object",
-        "properties": {f.key: _property(f) for f in fields},
+        "properties": {json_name(config, f.key): _property(f) for f in fields},
     }
     # pole tak/nie bez wartości to „nie”, więc nigdy nie jest wymagane w żądaniu
-    required = [f.key for f in fields if f.required and f.type != "boolean"]
+    required = [json_name(config, f.key) for f in fields if f.required and f.type != "boolean"]
     if required:
         schema["required"] = required
     return schema
@@ -71,7 +73,7 @@ def openapi(name: str, token: str, config: dict[str, Any]) -> dict[str, Any]:
         ],
         "requestBody": {
             "required": True,
-            "content": {"application/json": {"schema": _body(Form.model_validate(config["form"]))}},
+            "content": {"application/json": {"schema": _body(config)}},
         },
         "responses": {
             "202": {

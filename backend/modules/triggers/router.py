@@ -7,6 +7,7 @@ import base64
 import hmac
 import json
 import logging
+from dataclasses import replace
 from typing import Any, Literal
 from urllib.parse import unquote_plus
 
@@ -1151,7 +1152,15 @@ async def _submit_form_api(
         raise DomainError(
             "forms.invalid", "Body musi być obiektem JSON z polami formularza.", status_code=422
         )
-    values, issues = forms.validate_values(forms.Form.model_validate(svc.config["form"]), data)
+    form = forms.Form.model_validate(svc.config["form"])
+    values, issues = forms.validate_values(form, formtrigger.from_api(svc.config, form, data))
+    # błędy wskazują pole pod nazwą, której użył nadawca
+    issues = [
+        replace(
+            i, path=f"values.{formtrigger.json_name(svc.config, i.path.removeprefix('values.'))}"
+        )
+        for i in issues
+    ]
     if issues:
         raise DomainError(
             "forms.invalid", "Formularz zawiera błędy.", issues=issues, status_code=422

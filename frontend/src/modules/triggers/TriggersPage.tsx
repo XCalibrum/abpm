@@ -365,7 +365,7 @@ export function TriggerFormPage() {
         await submitAddon(draft);
         return;
       }
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
+      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger, new Set(formState(audit?.config).form.sections.flatMap((sec) => sec.fields.map((f) => f.key)))), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         navigate(back, { replace: true });

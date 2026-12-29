@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
+import { formConfig, formState } from "../FormTrigger";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
 const FORM = {
@@ -100,6 +101,30 @@ describe("Wyzwalacz Formularz", () => {
     const body = calls.find((c) => c.method === "PUT")?.body as { event_name: string; config: { mapping: unknown; login_required: boolean; process_id: string } };
     expect(body.config).toMatchObject({ process_id: "p1", mapping: { zglaszajacy: "osoba" }, login_required: true, theme: "plain" });
     expect(body.event_name).toBe("");
+  });
+
+  it("pozwala nadać polu klucz w JSON, a nowe pole dostaje klucz z etykiety", async () => {
+    const user = userEvent.setup();
+    const service = { id: "f1", name: "Zgłoszenia", kind: "form", event_name: "formularz: Zgłoszenia", enabled: true, config: { channels: "both", form: FORM.form, process_id: "p1", mapping: {} }, last_error: null, processes: [] };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/f1": () => ({ json: service }),
+      "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/tok", external: false } }),
+      "GET /trigger-services/bridge": () => ({ json: { enabled: false, public_url: null } }),
+      "GET /processes/p1": () => ({ json: { id: "p1", name: "Obsługa", spec: {} } }),
+      "PUT /trigger-services/f1": () => ({ json: service }),
+    });
+    renderApp(<App />, { route: "/config/triggers/f1" });
+    await user.click((await screen.findAllByRole("button", { name: "Edytuj pole" }))[0]!);
+    await user.type(screen.getByLabelText("Klucz w JSON (API)"), "customerName");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")?.body as { config: { json_keys: unknown } };
+    expect(body.config.json_keys).toEqual({ osoba: "customerName" });
+
+    const state = formState({ channels: "both", form: { sections: [{ title: "", fields: [{ key: "nowe_pole", label: "Numer NIP", type: "text", required: true, help: "", options: [] }] }] }, mapping: { nip: "nowe_pole" }, json_keys: { nowe_pole: "vatId" } });
+    expect(formConfig(state, new Set())).toMatchObject({ mapping: { nip: "numer_nip" }, json_keys: { numer_nip: "vatId" } });
   });
 
   it("włącza rozmowę z limitem pytań i polem kolejnych pytań", async () => {

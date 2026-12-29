@@ -85,6 +85,46 @@ def cors_headers(config: dict[str, Any], origin: str | None) -> dict[str, str]:
     }
 
 
+#: najdłuższa nazwa pola w JSON
+MAX_JSON_KEY = 64
+
+
+def json_name(config: dict[str, Any], key: str) -> str:
+    """Nazwa pola w JSON przyjmowanym przez API: własna albo klucz pola."""
+    return str((config.get("json_keys") or {}).get(key) or key)
+
+
+def _json_keys(raw: Any, form: Form) -> dict[str, str]:
+    """Własne nazwy pól w JSON (klucz pola → nazwa). Dwa pola nie mogą mieć tej samej nazwy."""
+    given = raw if isinstance(raw, dict) else {}
+    out: dict[str, str] = {}
+    taken: set[str] = set()
+    for field in form.input_fields():
+        name = str(given.get(field.key) or "").strip() or field.key
+        if len(name) > MAX_JSON_KEY or not name.isprintable():
+            raise DomainError(
+                "triggers.form_json_keys",
+                f"Pole „{field.label}”: klucz w JSON może mieć najwyżej {MAX_JSON_KEY} znaki.",
+                status_code=422,
+            )
+        if name in taken:
+            raise DomainError(
+                "triggers.form_json_keys",
+                f"Klucz w JSON „{name}” ma więcej niż jedno pole.",
+                status_code=422,
+            )
+        taken.add(name)
+        if name != field.key:
+            out[field.key] = name
+    return out
+
+
+def from_api(config: dict[str, Any], form: Form, data: dict[str, Any]) -> dict[str, Any]:
+    """Body żądania API (nazwy z JSON) na wartości pod kluczami pól. Obce nazwy odpadają."""
+    names = {f.key: json_name(config, f.key) for f in form.input_fields()}
+    return {key: data[name] for key, name in names.items() if name in data}
+
+
 def _access(config: dict[str, Any]) -> dict[str, Any]:
     """Kanały, logowanie na stronie, autoryzacja API i dostępność z zewnątrz (sprzeczne ustawienia = błąd)."""
     channels = str(config.get("channels") or "form")
@@ -168,12 +208,14 @@ def clean(config: dict[str, Any]) -> dict[str, Any]:
             "Rozmowa działa na stronie formularza. Wybierz formularz albo formularz i API.",
             status_code=422,
         )
+    json_keys = _json_keys(config.get("json_keys"), form) if access["channels"] != "form" else {}
     return {
         "form": form.model_dump(exclude_defaults=False),
         "process_id": process_id,
         "mapping": mapping,
         **access,
         **({"conversation": chat} if chat else {}),
+        **({"json_keys": json_keys} if json_keys else {}),
         "intro": str(config.get("intro") or "").strip()[:MAX_INTRO],
         "done_message": str(config.get("done_message") or "").strip()[:MAX_DONE],
         "theme": theme_of(config),

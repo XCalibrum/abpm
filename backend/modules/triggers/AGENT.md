@@ -68,6 +68,9 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
     Nieopublikowany proces = zdarzenie `unmatched`. Limit 20 wysłań na minutę z jednego adresu. Przez most formularz nie jest
     dostępny.
 
+    `config.json_keys` (klucz pola → nazwa, tylko gdy jest API) zmienia nazwy pól w body API, w OpenAPI i w ścieżkach
+    błędów. Zdarzenie i proces dostają klucze pól. Strona formularza zawsze wysyła klucze pól.
+
 14. **Rozmowa w formularzu** (`config.conversation`, `conversation.py`, tylko strona formularza, także przez most): po
     zatwierdzeniu strona odpytuje `GET /api/public-forms/{token}/answers/{event_id}` (stan `working` z loaderem, `manual`
     gdy proces stoi w zadaniu człowieka albo w naprawie i wtedy pokazuje `manual_message`, `done` z odpowiedzią, `failed`).

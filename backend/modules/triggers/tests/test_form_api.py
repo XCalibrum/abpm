@@ -142,3 +142,26 @@ async def test_listed_page_may_call_the_api_from_a_browser(client, container):
     assert wrong.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
     spec = await client.get(f"{api}/openapi.json", headers=head)
     assert spec.headers["access-control-allow-origin"] == "https://portal.przyklad.pl"
+
+
+async def test_api_uses_own_json_names(client, container):
+    pid = await _setup(client, container, {"kind": "manual"}, INPUTS)
+    names = {"osoba": "customerName", "brak": "x"}
+    created = await _form(client, pid, channels="both", json_keys=names)
+    assert created["config"]["json_keys"] == {"osoba": "customerName"}
+    api = f"/api/form-api/{_token(created)}"
+    spec = (await client.get(f"{api}/openapi.json")).json()
+    body = spec["paths"][api]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    assert body["required"] == ["customerName"]
+    assert set(body["properties"]) == {"customerName", "opis"}
+    bad = await client.post(api, json={"osoba": "Ewa"})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["issues"][0]["path"] == "values.customerName"
+    assert (await client.post(api, json={"customerName": "Ewa"})).status_code == 202
+    events = await _events(client, created)
+    assert events[0]["payload"]["osoba"] == "Ewa"
+    cfg = {**created["config"], "json_keys": {"osoba": "opis"}}
+    r = await client.put(
+        f"/api/trigger-services/{created['id']}", json={"name": "Z", "config": cfg}
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "triggers.form_json_keys"

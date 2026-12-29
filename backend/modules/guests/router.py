@@ -42,16 +42,42 @@ async def list_guests(
     offset: int = Query(default=0, ge=0),
     t: Target = Depends(target),
 ) -> dict[str, Any]:
-    out = await owner.overview(t.s, t.subject, q, limit, offset)
+    records = get_container(request).guests.records
+    out = await owner.overview(t.s, t.subject, records, q, limit, offset)
     out["mail_ready"] = await get_container(request).guests.mailer.ready(t.s)
     return out
 
 
 @router.put("/settings")
-async def save_settings(body: AccessConfig, t: Target = Depends(target)) -> dict[str, Any]:
-    out = await owner.set_config(t.s, t.actor, t.subject, body)
+async def save_settings(
+    body: AccessConfig, request: Request, t: Target = Depends(target)
+) -> dict[str, Any]:
+    records = get_container(request).guests.records
+    out = await owner.set_config(t.s, t.actor, t.subject, records, body)
     await t.s.commit()
     return out
+
+
+@router.post("/sync")
+async def sync_records(
+    request: Request, offset: int = Query(default=0, ge=0), t: Target = Depends(target)
+) -> dict[str, Any]:
+    records = get_container(request).guests.records
+    out = await owner.sync(t.s, t.actor, t.subject, records, offset)
+    await t.s.commit()
+    return out
+
+
+@router.post("/invite", status_code=202)
+async def invite_guests(
+    body: owner.InviteIn, request: Request, t: Target = Depends(target)
+) -> dict[str, Any]:
+    guests = get_container(request).guests
+    ready = await guests.mailer.ready(t.s)
+    count = await owner.invite(t.s, t.actor, t.subject, body, ready)
+    await t.s.commit()
+    guests.kick()
+    return {"queued": count}
 
 
 @router.post("", status_code=201)

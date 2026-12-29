@@ -29,7 +29,7 @@ THEMES = ("ocean", "plain")
 ACCESS = ("open", "login", "guest")
 #: dane zalogowanego gościa w treści zdarzenia (wstawia je serwer) i pola, które można przypisać do parametrów
 GUEST_KEY = "_guest"
-GUEST_FIELDS = ("_guest.email", "_guest.name")
+GUEST_FIELDS = ("_guest.email", "_guest.name", "_guest.record_id")
 
 
 def access_of(config: dict[str, Any]) -> str:

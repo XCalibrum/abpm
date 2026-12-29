@@ -1,14 +1,14 @@
 {
   "id": "A52",
   "name": "guests",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "IN PROGRESS",
   "source": "nowy (plan: todo/pseudouser-PLAN.md)",
   "provides": [
     "`Guests` (`container.guests`): `request_code`, `login`, `authenticate`, `logout`, `send_due`, `kick`, `loop`, `drain`; `Visitor`",
-    "porty `Subjects` i `Mailer` (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
+    "porty `Subjects`, `Mailer` i `Records` (rekordy obiektu jako goście) (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
     "`forget` (element z gośćmi znika), `reseal` (rotacja klucza), `AccessConfig`, encje `Guest`, `GuestAccess`, `GuestSession`",
-    "API właściciela: GET/POST /api/guests/{kind}/{subject_id}, PUT …/settings, POST …/import, PATCH/DELETE …/{guest_id}, POST …/{guest_id}/code|send|logout"
+    "API właściciela: GET/POST /api/guests/{kind}/{subject_id}, PUT …/settings, POST …/import, POST …/sync, POST …/invite, PATCH/DELETE …/{guest_id}, POST …/{guest_id}/code|send|logout"
   ],
   "requires": [
     "A03",

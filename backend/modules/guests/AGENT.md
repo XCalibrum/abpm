@@ -8,6 +8,9 @@ stron: dostaje parę `(kind, subject_id)`. Dla formularza i strony to `trigger` 
 **requires:** identity, audit, mail (tylko `normalize_address` i `maybe_sent`), core. Usługi i pocztę dokłada portami
 `app/guest_ports.py`.
 
+**Rekordy:** wiersz gościa z `record_id` to tylko kopia. O dostępie rozstrzyga rekord przy każdym żądaniu (istnieje,
+pasuje do filtra, jako jedyny ma ten adres). Do gościa wychodzą wyłącznie pola z `prefill`, nigdy poufne.
+
 **Zasady:** kod ma 8 znaków, działa raz i od razu powstaje następny. Każda odmowa logowania wygląda tak samo. Próba jest
 liczona przed sprawdzeniem (10 złych, potem 15 minut przerwy). Wysyłka to stan w wierszu gościa (`queued`, `sent`,
 `error`), przejmowany atomowo. Gość nie jest użytkownikiem i jego dane nie stają się zaufane. Kody i tokeny nie trafiają

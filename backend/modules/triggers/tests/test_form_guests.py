@@ -14,7 +14,9 @@ HEADER = "X-XBPM-Guest"
 
 async def _guest(client, service_id: str, email: str) -> str:
     """Dodaje gościa i zwraca jego kod."""
-    r = await client.post(f"/api/guests/trigger/{service_id}", json={"email": email, "name": "Anna"})
+    r = await client.post(
+        f"/api/guests/trigger/{service_id}", json={"email": email, "name": "Anna"}
+    )
     assert r.status_code == 201, r.text
     return r.json()["code"]
 
@@ -42,9 +44,7 @@ async def test_guest_sees_the_form_only_after_the_code(client, container):
     assert (await client.post(url, json={"values": {"osoba": "x"}})).status_code == 401
 
     code = await _guest(client, created["id"], "anna@firma.test")
-    bad = await client.post(
-        f"{url}/guest/login", json={"email": "obcy@firma.test", "code": code}
-    )
+    bad = await client.post(f"{url}/guest/login", json={"email": "obcy@firma.test", "code": code})
     assert bad.status_code == 401 and bad.json()["error"]["code"] == "guests.bad_login"
     head = await _login(client, token, "anna@firma.test", code)
     view = (await client.get(url, headers=head)).json()

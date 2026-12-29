@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import codes, crypto
 from app.core.db import utcnow
+from app.core.filter_expr import FilterGroup
 from modules.guests.models import Guest, GuestAccess, GuestSession
 
 
@@ -24,6 +26,25 @@ class AccessConfig(BaseModel):
     send_after_login: bool = False
     #: „Wyślij mi kod” na ekranie logowania
     code_request: bool = True
+    #: obiekt, którego rekordy są gośćmi (puste = tylko lista wpisana ręcznie)
+    object_id: str = Field(default="", max_length=36)
+    email_field: str = Field(default="", max_length=40)
+    name_field: str = Field(default="", max_length=40)
+    language_field: str = Field(default="", max_length=40)
+    #: tylko rekordy spełniające filtr
+    filters: FilterGroup = Field(default_factory=FilterGroup)
+    #: ``{klucz pola formularza: klucz pola obiektu}``, jedyne dane rekordu, które widzi gość
+    prefill: dict[str, str] = Field(default_factory=dict, max_length=50)
+
+
+@dataclass(frozen=True)
+class Person:
+    """Rekord obiektu widziany jako gość."""
+
+    record_id: str
+    email: str
+    name: str
+    language: str
 
 
 async def access_of(s: AsyncSession, kind: str, subject_id: str) -> AccessConfig:
@@ -90,6 +111,61 @@ async def queue_send(s: AsyncSession, guest_id: str, *, throttle: timedelta | No
         )
     )
     return bool(done.rowcount == 1)  # type: ignore[attr-defined]
+
+
+async def find_email(s: AsyncSession, kind: str, subject_id: str, email: str) -> Guest | None:
+    guest: Guest | None = await s.scalar(
+        select(Guest).where(
+            Guest.kind == kind, Guest.subject_id == subject_id, Guest.email == email
+        )
+    )
+    return guest
+
+
+async def adopt(
+    s: AsyncSession, kind: str, subject_id: str, person: Person, hours: int
+) -> tuple[Guest, bool]:
+    """Wiersz gościa dla jedynego rekordu z tym adresem: ``(gość, czy nowy)``. Wpis ręczny ma pierwszeństwo.
+
+    Wyłączenie idzie za rekordem, także po zmianie adresu, a stare sesje i kod przestają wtedy działać."""
+    mine = await find_email(s, kind, subject_id, person.email)
+    if mine is not None and mine.record_id is None:
+        return mine, False
+    before: Guest | None = await s.scalar(
+        select(Guest)
+        .where(
+            Guest.kind == kind,
+            Guest.subject_id == subject_id,
+            Guest.record_id == person.record_id,
+            Guest.email != person.email,
+        )
+        .limit(1)
+    )
+    created = False
+    if mine is None and before is not None:
+        mine, before = before, None
+        mine.email = person.email
+        await end_sessions(s, mine.id)
+        await issue_code(s, mine, hours)
+    elif mine is None:
+        mine = Guest(
+            kind=kind, subject_id=subject_id, email=person.email, record_id=person.record_id
+        )
+        s.add(mine)
+        await s.flush()
+        await issue_code(s, mine, hours)
+        created = True
+    elif mine.record_id != person.record_id:
+        await end_sessions(s, mine.id)
+        await issue_code(s, mine, hours)
+    if before is not None:
+        mine.active = mine.active and before.active
+        await end_sessions(s, before.id)
+        await s.delete(before)
+    mine.record_id = person.record_id
+    mine.name, mine.language = person.name, person.language
+    await s.flush()
+    return mine, created
 
 
 async def end_sessions(s: AsyncSession, guest_id: str) -> int:

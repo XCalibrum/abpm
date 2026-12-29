@@ -114,7 +114,18 @@ async def test_owner_adds_guest_with_code_and_searches_pages(client, service_id)
     await _add(client, service_id, "olek@firma.test", name="Olek")
     page = (await client.get(_url(service_id), params={"limit": 1, "offset": 1})).json()
     assert page["total"] == 2 and [g["name"] for g in page["items"]] == ["Olek"]
-    assert page["config"] == {"code_hours": 24, "session_hours": 12, "send_after_login": False, "code_request": True}
+    assert page["config"] == {
+        "code_hours": 24,
+        "session_hours": 12,
+        "send_after_login": False,
+        "code_request": True,
+        "object_id": "",
+        "email_field": "",
+        "name_field": "",
+        "language_field": "",
+        "filters": {"op": "and", "items": []},
+        "prefill": {},
+    }
     assert page["mail_ready"] is False
     found = (await client.get(_url(service_id), params={"q": "ole"})).json()
     assert [g["email"] for g in found["items"]] == ["olek@firma.test"]

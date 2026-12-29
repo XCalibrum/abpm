@@ -23,6 +23,7 @@ interface PublicForm {
   needs_login: boolean;
   /** dostęp „Gość z kodem” bez sesji: najpierw ekran z adresem i kodem */
   needs_guest?: boolean;
+  values?: Values;
   can_send?: boolean;
   guest?: { email: string; name: string };
   theme?: "ocean" | "plain";
@@ -83,7 +84,8 @@ export function PublicFormPage() {
     api<PublicForm>(`/public-forms/${token}?lang=${encodeURIComponent(locale)}`, { headers: guestHeaders(token) }).then(
       (def) => {
         setLoad({ state: "ready", def });
-        if (def.form) setValues((v) => (Object.keys(v).length ? v : initialValues(formOf(def.form as Form))));
+        // gość z rekordu dostaje wskazane pola już wypełnione
+        if (def.form) setValues((v) => (Object.keys(v).length ? v : { ...initialValues(formOf(def.form as Form)), ...def.values }));
       },
       () => setLoad({ state: "missing" }),
     );
@@ -174,7 +176,7 @@ export function PublicFormPage() {
   };
   const again = () => {
     submission.current = newId();
-    setValues(initialValues(form));
+    setValues({ ...initialValues(form), ...(load.state === "ready" ? load.def.values : undefined) });
     setTurns([]);
     setMessage(null);
     setDone(false);

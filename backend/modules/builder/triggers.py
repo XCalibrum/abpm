@@ -305,7 +305,7 @@ def trigger_tools(
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
                 "access open (bez logowania, domyślnie), login (tylko użytkownicy XBPM) albo guest (gość z kodem jednorazowym: "
                 "adres e-mail i kod, bez konta. Listę gości i wysyłkę kodów prowadzi właściciel na ekranie usługi, agent "
-                "nie dodaje gości ani nie zna kodów. Procesowi można podać w mapping _guest.email i _guest.name), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
+                "nie dodaje gości ani nie zna kodów. Gośćmi mogą też być rekordy obiektu (źródło, filtr i pola formularza z rekordu ustawia właściciel na ekranie gości). Procesowi można podać w mapping _guest.email, _guest.name i _guest.record_id), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
                 "maskotka w rogu) albo plain (zwykła strona), channels form (tylko strona), api (tylko REST) albo both (oba, "
                 "zwykle najlepszy wybór dla nowej usługi), auth jak w webhooku dla API (token albo OAuth, przy logowaniu na "
                 "stronie i channels both wymagany OAuth), origins: lista stron (https://portal.firma.pl, bez ścieżki), "

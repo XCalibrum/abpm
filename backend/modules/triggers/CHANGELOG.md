@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.36.0 (2026-12-29)
+- Formularz gościa z rekordu: pola wskazane przez właściciela są wypełnione, proces dostaje `_guest.record_id`.
+
 ## 0.35.0 (2026-12-29)
 - Formularz: dostęp `access` = `open`, `login` albo `guest` (gość z kodem, A52). Trasy `POST /api/public-forms/{token}/guest/code|login|logout`, sesja w nagłówku `X-XBPM-Guest`, własne rozmowy i pliki gościa, `_guest.email` i `_guest.name` w mapowaniu parametrów.
 

@@ -1,5 +1,9 @@
 # CHANGELOG A52 guests
 
+## 0.3.0 (2026-12-29)
+- Goście z rekordów obiektu (port `Records`): pole e-mail, nazwy i języka, filtr, dostęp sprawdzany na żywo, powtórzony adres nie wchodzi.
+- Wczytywanie rekordów na listę (`POST …/sync`), zaproszenia do wszystkich (`POST …/invite`) ze stanem wysyłki, pola formularza z rekordu (`prefill`).
+
 ## 0.2.0 (2026-12-29)
 - Formularz wyzwalacza z dostępem „Gość z kodem”: trasy publiczne logowania, ekran kodu, podwidok „Goście”, most.
 - Przełącznik „Wyślij mi kod” przy usłudze (`code_request`, domyślnie włączony).

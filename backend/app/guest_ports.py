@@ -4,15 +4,16 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import codes
-from app.core.errors import DomainError, NotFound
+from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory
 from app.mail_content import MailContent
-from modules import guests, identity, mail, pages, settings, triggers
+from modules import guests, identity, mail, objects, pages, settings, triggers
 
 #: rodzaj elementu z gośćmi: usługa wyzwalająca (formularz albo strona)
 TRIGGER = "trigger"
@@ -66,6 +67,117 @@ class TriggerSubjects:
             if path and svc.config.get("external") is True:
                 path = f"{await self._public_base(s)}{path}"
         return guests.Subject(kind, svc.id, svc.name, path)
+
+
+#: rekordów o jednym adresie czytanych przed filtrem
+_SAME_EMAIL = 20
+
+
+class GuestRecords:
+    """Rekordy obiektu jako goście (port ``guests.Records``)."""
+
+    async def _object(self, s: AsyncSession, config: guests.AccessConfig) -> Any:
+        """Opublikowany obiekt z jawnym polem e-mail albo ``None`` (wtedy nikt nie wchodzi z rekordu)."""
+        if not config.object_id:
+            return None
+        try:
+            obj = await objects.get_live(s, config.object_id)
+        except DomainError:
+            return None
+        return obj if config.email_field in _readable(obj) else None
+
+    async def check(
+        self, s: AsyncSession, p: identity.Principal, config: guests.AccessConfig
+    ) -> None:
+        # adresy i dane z rekordów trafiają na listę gości, więc potrzebne jest prawo do ich czytania
+        p.require(identity.Permission.RECORD_VIEW)
+        obj = await objects.get_live(s, config.object_id)
+        readable = _readable(obj)
+        wanted = {
+            "email_field": [config.email_field],
+            "name_field": [config.name_field] if config.name_field else [],
+            "language_field": [config.language_field] if config.language_field else [],
+            "prefill": list(config.prefill.values()),
+        }
+        issues = [
+            Issue("guests.field", "Wybierz jawne pole tekstowe, liczbę, datę albo wybór.", where)
+            for where, keys in wanted.items()
+            if any(k not in readable for k in keys)
+        ]
+        if issues:
+            raise ValidationFailed("Popraw źródło gości.", issues)
+        await objects.records.query_records(s, obj, filters=config.filters, limit=1)
+
+    @staticmethod
+    def _person(config: guests.AccessConfig, record: Any) -> guests.Person | None:
+        try:
+            email = mail.normalize_address(str(record.data.get(config.email_field) or "")).lower()
+        except DomainError:
+            return None
+        name = str(record.data.get(config.name_field) or "") if config.name_field else ""
+        language = (
+            str(record.data.get(config.language_field) or "").strip().lower()
+            if config.language_field
+            else ""
+        )
+        return guests.Person(
+            record.id,
+            email,
+            " ".join(name.split())[:200],
+            language if len(language) == 2 and language.isalpha() else "",
+        )
+
+    async def by_email(
+        self, s: AsyncSession, config: guests.AccessConfig, email: str
+    ) -> list[guests.Person]:
+        obj = await self._object(s, config)
+        if obj is None or not email:
+            return []
+        rows, _ = await objects.records.query_records(
+            s,
+            obj,
+            filters=[objects.Filter(field=config.email_field, op="eq", value=email)],
+            limit=_SAME_EMAIL,
+        )
+        tree = objects.records.as_tree(config.filters)
+        found = [self._person(config, r) for r in rows if objects.records.matches(tree, r.data)]
+        return [p for p in found if p is not None and p.email == email]
+
+    async def page(
+        self, s: AsyncSession, config: guests.AccessConfig, limit: int, offset: int
+    ) -> tuple[list[guests.Person], int]:
+        obj = await self._object(s, config)
+        if obj is None:
+            return [], 0
+        rows, total = await objects.records.query_records(
+            s, obj, filters=config.filters, sort="created_at", limit=limit, offset=offset
+        )
+        found = [self._person(config, r) for r in rows]
+        return [p for p in found if p is not None], total
+
+    async def values(
+        self, s: AsyncSession, config: guests.AccessConfig, record_id: str, keys: set[str]
+    ) -> dict[str, Any]:
+        obj = await self._object(s, config)
+        if obj is None:
+            return {}
+        try:
+            record = await objects.records.get_record(s, obj, record_id)
+        except NotFound:
+            return {}
+        readable = _readable(obj)
+        return {k: record.data.get(k) for k in keys if k in readable}
+
+
+def _readable(obj: Any) -> set[str]:
+    """Pola, które mogą wyjść do gościa: widoczne, niepoufne, bez plików i odwołań."""
+    return {
+        f["key"]
+        for f in obj.fields
+        if not f.get("hidden")
+        and not f.get("confidential")
+        and f["type"] not in ("file", "reference")
+    }
 
 
 class GuestMail:

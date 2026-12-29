@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import codes
@@ -21,12 +21,14 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFa
 from modules import audit, mail
 from modules.guests import store
 from modules.guests.models import Guest, GuestAccess, GuestSession
-from modules.guests.ports import Subject
+from modules.guests.ports import Records, Subject
 from modules.identity import Principal
 
 #: do jednej osoby nie częściej
 SEND_EVERY = timedelta(minutes=1)
 MAX_IMPORT = 1000
+#: rekordów wczytywanych na listę jednym żądaniem
+SYNC_BATCH = 500
 MAX_IMPORT_TEXT = 100_000
 _LANGUAGE = re.compile(r"([a-z]{2,3}([-_][A-Za-z]{2,4})?)?")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+")
@@ -70,6 +72,13 @@ def _language(raw: str) -> str:
     return value
 
 
+class InviteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: puste = wszyscy włączeni goście
+    ids: list[str] = Field(default_factory=list, max_length=100)
+
+
 def parse(text: str) -> tuple[list[tuple[str, str]], list[str]]:
     """``([(email, nazwa)], [niepoprawne fragmenty])`` z wklejonego tekstu, bez powtórzeń."""
     found: dict[str, str] = {}
@@ -90,7 +99,7 @@ def parse(text: str) -> tuple[list[tuple[str, str]], list[str]]:
     return list(found.items()), bad
 
 
-def to_dict(guest: Guest, sessions: int = 0) -> dict[str, Any]:
+def to_dict(guest: Guest, sessions: int = 0, problem: str = "") -> dict[str, Any]:
     code = store.current_code(guest)
     locked = guest.locked_until if guest.locked_until and guest.locked_until > utcnow() else None
     return {
@@ -99,6 +108,8 @@ def to_dict(guest: Guest, sessions: int = 0) -> dict[str, Any]:
         "name": guest.name,
         "language": guest.language,
         "record_id": guest.record_id,
+        #: "" (działa), "gone" (rekord nie istnieje albo nie pasuje), "duplicate" (adres w kilku rekordach)
+        "problem": problem,
         "active": guest.active,
         "code": codes.pretty(code) if code else None,
         "code_expires_at": guest.code_expires_at if code else None,
@@ -132,6 +143,15 @@ async def view(s: AsyncSession, subject: Subject, guest_id: str) -> dict[str, An
     return to_dict(guest, (await _sessions(s, [guest.id])).get(guest.id, 0))
 
 
+def _need_mail(ready: bool) -> None:
+    if not ready:
+        raise DomainError(
+            "guests.no_mail",
+            "Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.",
+            status_code=422,
+        )
+
+
 def _audit(
     s: AsyncSession, actor: Principal, action: str, subject: Subject, target: str, **data: Any
 ) -> None:
@@ -146,8 +166,19 @@ def _audit(
     )
 
 
+async def _problem(
+    s: AsyncSession, records: Records, config: store.AccessConfig, guest: Guest
+) -> str:
+    if guest.record_id is None:
+        return ""
+    people = await records.by_email(s, config, guest.email) if config.object_id else []
+    if len(people) > 1:
+        return "duplicate"
+    return "" if [p.record_id for p in people] == [guest.record_id] else "gone"
+
+
 async def overview(
-    s: AsyncSession, subject: Subject, q: str, limit: int, offset: int
+    s: AsyncSession, subject: Subject, records: Records, q: str, limit: int, offset: int
 ) -> dict[str, Any]:
     where = [Guest.kind == subject.kind, Guest.subject_id == subject.id]
     if needle := q.strip():
@@ -166,22 +197,105 @@ async def overview(
         )
     )
     sessions = await _sessions(s, [g.id for g in rows])
+    config = await store.access_of(s, subject.kind, subject.id)
+    sends = await s.execute(
+        select(Guest.send_state, func.count())
+        .where(Guest.kind == subject.kind, Guest.subject_id == subject.id, Guest.send_state != "")
+        .group_by(Guest.send_state)
+    )
     return {
-        "items": [to_dict(g, sessions.get(g.id, 0)) for g in rows],
+        "items": [
+            to_dict(g, sessions.get(g.id, 0), await _problem(s, records, config, g)) for g in rows
+        ],
         "total": total,
-        "config": (await store.access_of(s, subject.kind, subject.id)).model_dump(),
+        "config": config.model_dump(),
+        "sends": {"queued": 0, "sent": 0, "error": 0} | {str(k): int(v) for k, v in sends.all()},
     }
 
 
-async def set_config(
-    s: AsyncSession, actor: Principal, subject: Subject, body: store.AccessConfig
+async def sync(
+    s: AsyncSession, actor: Principal, subject: Subject, records: Records, offset: int
 ) -> dict[str, Any]:
+    """Dokłada na listę rekordy z obiektu (porcjami). Wejście i tak sprawdza rekord na żywo."""
+    config = await store.access_of(s, subject.kind, subject.id)
+    if not config.object_id:
+        return {"added": 0, "next": None}
+    await records.check(s, actor, config)
+    people, total = await records.page(s, config, SYNC_BATCH, offset)
+    rows = await s.scalars(
+        select(Guest).where(
+            Guest.kind == subject.kind,
+            Guest.subject_id == subject.id,
+            Guest.email.in_([p.email for p in people]),
+        )
+    )
+    known = {g.email: (g.record_id, g.name, g.language) for g in rows}
+    added = 0
+    for person in people:
+        have = known.get(person.email)
+        if have is not None and (
+            have[0] is None or have == (person.record_id, person.name, person.language)
+        ):
+            continue
+        same = await records.by_email(s, config, person.email)
+        # przy powtórzonym adresie jeden wiersz na liście pokazuje, co poprawić
+        if len(same) != 1 and have is not None:
+            continue
+        _, created = await store.adopt(s, subject.kind, subject.id, person, config.code_hours)
+        known[person.email] = (person.record_id, person.name, person.language)
+        added += int(created)
+    if added:
+        _audit(s, actor, "guest.sync", subject, subject.id, added=added)
+    following = offset + SYNC_BATCH
+    return {"added": added, "next": following if following < total else None}
+
+
+async def invite(
+    s: AsyncSession, actor: Principal, subject: Subject, body: InviteIn, mail_ready: bool
+) -> int:
+    """Ustawia wysyłkę kodu wielu gościom naraz. Pomija wyłączonych i tych, którym wysłano przed chwilą."""
+    _need_mail(mail_ready)
+    now = utcnow()
+    where = [
+        Guest.kind == subject.kind,
+        Guest.subject_id == subject.id,
+        Guest.active.is_(True),
+        (Guest.send_requested_at.is_(None)) | (Guest.send_requested_at <= now - SEND_EVERY),
+    ]
+    if body.ids:
+        where.append(Guest.id.in_(body.ids))
+    done = await s.execute(
+        update(Guest)
+        .where(*where)
+        .values(
+            send_state="queued",
+            send_due_at=now,
+            send_tries=0,
+            send_error="",
+            send_requested_at=now,
+        )
+    )
+    count = int(done.rowcount)  # type: ignore[attr-defined]
+    _audit(s, actor, "guest.invite", subject, subject.id, count=count)
+    return count
+
+
+async def set_config(
+    s: AsyncSession,
+    actor: Principal,
+    subject: Subject,
+    records: Records,
+    body: store.AccessConfig,
+) -> dict[str, Any]:
+    if body.object_id:
+        await records.check(s, actor, body)
     row = await s.get(GuestAccess, (subject.kind, subject.id))
     if row is None:
         row = GuestAccess(kind=subject.kind, subject_id=subject.id, config={})
         s.add(row)
     row.config = body.model_dump()
-    _audit(s, actor, "guest.settings", subject, subject.id, **row.config)
+    logged = {k: v for k, v in row.config.items() if k != "filters"}
+    _audit(s, actor, "guest.settings", subject, subject.id, **logged)
     await s.flush()
     return body.model_dump()
 
@@ -297,12 +411,7 @@ async def send(
 ) -> None:
     """Ustawia wysyłkę bieżącego kodu (nowy powstaje tylko, gdy obecny stracił ważność)."""
     guest = await _get(s, subject, guest_id)
-    if not mail_ready:
-        raise DomainError(
-            "guests.no_mail",
-            "Uzupełnij serwer SMTP i adres nadawcy w Ustawieniach, w zakładce Poczta.",
-            status_code=422,
-        )
+    _need_mail(mail_ready)
     if not guest.active:
         raise DomainError(
             "guests.inactive", "Ten gość jest wyłączony. Najpierw go włącz.", status_code=422

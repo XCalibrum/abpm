@@ -76,6 +76,13 @@ function control(f) {
   return { node: wrap(el("label", { htmlFor: id, textContent: label }), input), read: () => input.value, error };
 }
 
+/** Wartość z rekordu gościa wpisana w pole przed pokazaniem formularza. */
+function preset(node, f, value) {
+  if (f.type === "boolean") node.querySelector("input").checked = value === true;
+  else if (f.type === "multi") node.querySelectorAll("input").forEach((box) => (box.checked = [].concat(value).includes(box.value)));
+  else node.querySelector("input, textarea, select").value = String(value);
+}
+
 /** Pola formularza (``only``: tylko to pole, np. do kolejnych pytań rozmowy) i wysyłka. ``onSent(eventId, values)``. */
 function buildForm(def, { only = "", previous = "", label = t.send, onSent }) {
   const controls = {};
@@ -85,6 +92,7 @@ function buildForm(def, { only = "", previous = "", label = t.send, onSent }) {
       .map((f) => {
         const c = control(f);
         if (c.read) controls[f.key] = c;
+        if (c.read && !only && def.values && f.key in def.values) preset(c.node, f, def.values[f.key]);
         return c.node;
       });
     if (!cells.length) return null;

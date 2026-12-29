@@ -17,6 +17,7 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import codes
@@ -26,7 +27,7 @@ from app.core.ratelimit import RateLimiter
 from modules import audit, mail
 from modules.guests import store
 from modules.guests.models import Guest, GuestSession
-from modules.guests.ports import Letter, Mailer, Subjects
+from modules.guests.ports import Letter, Mailer, Records, Subjects
 
 log = logging.getLogger("abpm.guests")
 
@@ -67,7 +68,9 @@ class Guests:
         sessionmaker: async_sessionmaker[AsyncSession],
         subjects: Subjects,
         mailer: Mailer,
+        records: Records,
     ) -> None:
+        self.records = records
         self.sessionmaker = sessionmaker
         self.subjects = subjects
         self.mailer = mailer
@@ -88,13 +91,59 @@ class Guests:
 
     async def _request(self, kind: str, subject_id: str, email: str) -> None:
         async with self.sessionmaker() as s:
-            guest = await self._find(s, kind, subject_id, email)
-            if guest is None or not guest.active or not await self.can_request(s, kind, subject_id):
+            if not await self.can_request(s, kind, subject_id):
+                return
+            try:
+                guest = await self._resolve(s, kind, subject_id, email)
+            except IntegrityError:  # równoległa prośba założyła ten sam wiersz i ona wyśle
+                return
+            if guest is None or not guest.active:
+                await s.commit()
                 return
             queued = await store.queue_send(s, guest.id, throttle=SEND_EVERY)
             await s.commit()
         if queued:
             self.kick()
+
+    async def _resolve(
+        self, s: AsyncSession, kind: str, subject_id: str, email: str
+    ) -> Guest | None:
+        """Gość o tym adresie. Rekord dodany po ustawieniu źródła dostaje wiersz przy pierwszej prośbie."""
+        guest = await store.find_email(s, kind, subject_id, email)
+        if guest is not None and guest.record_id is None:
+            return guest
+        config = await store.access_of(s, kind, subject_id)
+        people = await self.records.by_email(s, config, email) if config.object_id else []
+        # dwa rekordy z tym samym adresem: nie wiadomo, kto wchodzi
+        if len(people) != 1:
+            return None
+        return (await store.adopt(s, kind, subject_id, people[0], config.code_hours))[0]
+
+    async def valid(self, s: AsyncSession, guest: Guest) -> bool:
+        """Gość z rekordu działa, dopóki rekord istnieje, pasuje do filtra i jako jedyny ma ten adres."""
+        if guest.record_id is None:
+            return True
+        config = await store.access_of(s, guest.kind, guest.subject_id)
+        if not config.object_id:
+            return False
+        people = await self.records.by_email(s, config, guest.email)
+        return [p.record_id for p in people] == [guest.record_id]
+
+    async def prefill(
+        self, s: AsyncSession, kind: str, subject_id: str, visitor: Visitor
+    ) -> dict[str, Any]:
+        """``{klucz pola formularza: wartość z rekordu gościa}``, tylko pola wskazane przez właściciela."""
+        config = await store.access_of(s, kind, subject_id)
+        if visitor.record_id is None or not config.object_id or not config.prefill:
+            return {}
+        values = await self.records.values(
+            s, config, visitor.record_id, set(config.prefill.values())
+        )
+        return {
+            field: values[source]
+            for field, source in config.prefill.items()
+            if values.get(source) not in (None, "")
+        }
 
     async def can_request(self, s: AsyncSession, kind: str, subject_id: str) -> bool:
         """Czy ekran logowania pokazuje „Wyślij mi kod” (poczta działa i właściciel tego nie wyłączył)."""
@@ -148,6 +197,7 @@ class Guests:
             and guest.code_expires_at > now
         )
         config = await store.access_of(s, kind, subject_id)
+        right = right and await self.valid(s, guest)
         if right:
             _, fresh = store.code_values(guest.id, config.code_hours, now)
             swapped = await s.execute(
@@ -231,7 +281,9 @@ class Guests:
                 Guest.subject_id == subject_id,
             )
         )
-        return _visitor(guest) if guest else None
+        if guest is None or not await self.valid(s, guest):
+            return None
+        return _visitor(guest)
 
     async def logout(self, s: AsyncSession, token: str) -> None:
         await s.execute(delete(GuestSession).where(GuestSession.token_hash == codes.digest(token)))
@@ -310,7 +362,7 @@ class Guests:
                     await self._finish(guest_id, requested, send_state="", send_due_at=None)
                     return 0
                 subject = await self.subjects.find(s, guest.kind, guest.subject_id)
-                if subject is None:
+                if subject is None or not await self.valid(s, guest):
                     await self._finish(guest_id, requested, send_state="", send_due_at=None)
                     return 0
                 code = store.current_code(guest)

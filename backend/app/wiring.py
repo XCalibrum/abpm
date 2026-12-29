@@ -16,7 +16,7 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
 from app.guest_ports import TRIGGER as GUEST_TRIGGER
-from app.guest_ports import GuestMail, TriggerSubjects
+from app.guest_ports import GuestMail, GuestRecords, TriggerSubjects
 from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
@@ -228,7 +228,10 @@ def build_container(settings: Settings) -> Container:
     }
     # A52: goście usług z formularzem i stroną, usunięta usługa zabiera swoich gości
     guests = guests_module.Guests(
-        db.sessionmaker, TriggerSubjects(settings.bridge_public_url or ""), GuestMail(http, mail_auth, mail_content)
+        db.sessionmaker,
+        TriggerSubjects(settings.bridge_public_url or ""),
+        GuestMail(http, mail_auth, mail_content),
+        GuestRecords(),
     )
     triggers_module.DELETE_HOOKS[:] = [
         lambda s, service_id: guests_module.forget(s, GUEST_TRIGGER, service_id)

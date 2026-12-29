@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, InputField, Page, Pagination, ProgressIndicator, Switch, TextArea, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
+import { GuestSource, type Source } from "./GuestSource";
 import { useLocale, useT } from "@/shared/i18n";
 
 const BASE = "/config/triggers";
 /** Lista odświeża się sama: stan wysyłki i ostatnie wejście zmieniają się w tle. */
 const REFRESH_MS = 5000;
 
-interface Config {
+interface Config extends Source {
   code_hours: number;
   session_hours: number;
   send_after_login: boolean;
@@ -28,12 +29,16 @@ export interface GuestRow {
   logged_in: boolean;
   send_state: "" | "queued" | "sent" | "error";
   send_error: string;
+  record_id?: string | null;
+  problem?: "" | "gone" | "duplicate";
 }
+type Draft = Omit<Config, "code_hours" | "session_hours"> & { code_hours: string; session_hours: string };
 interface Overview {
   items: GuestRow[];
   total: number;
   config: Config;
   mail_ready: boolean;
+  sends?: { queued: number; sent: number; error: number };
 }
 
 /** Goście usługi (`/config/triggers/:id/guests`): kto może wejść z kodem jednorazowym, ich kody i ustawienia. */
@@ -47,7 +52,9 @@ export function GuestsPage() {
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize();
   const [error, setError] = useState<string | null>(null);
-  const [config, setConfig] = useState<{ code_hours: string; session_hours: string; send_after_login: boolean; code_request: boolean } | null>(null);
+  const [config, setConfig] = useState<Draft | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [text, setText] = useState("");
   const [added, setAdded] = useState<{ added: number; existing: number; invalid: string[] } | null>(null);
@@ -73,6 +80,24 @@ export function GuestsPage() {
     return () => clearInterval(timer);
   }, [load]);
 
+  // rekordy z obiektu dochodzą na listę porcjami: przy wejściu na ekran i po zapisie źródła
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    try {
+      for (let offset: number | null = 0; offset !== null; ) offset = (await api<{ next: number | null }>(`${base}/sync?offset=${offset}`, { method: "POST" })).next;
+    } catch (e) {
+      setError(humanMessage(e));
+    } finally {
+      setSyncing(false);
+    }
+  }, [base]);
+  const hasObject = Boolean(data?.config.object_id);
+  useEffect(() => {
+    if (hasObject) void sync().then(load);
+    // tylko przy wejściu i zmianie źródła, nie przy każdym odświeżeniu listy
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasObject, sync]);
+
   const act = async (work: () => Promise<unknown>) => {
     setError(null);
     setBusy(true);
@@ -91,6 +116,7 @@ export function GuestsPage() {
       setSaved(false);
       await api(`${base}/settings`, { method: "PUT", body: { ...config, code_hours: Number(config.code_hours) || 24, session_hours: Number(config.session_hours) || 12 } });
       setSaved(true);
+      if (config.object_id) await sync();
     });
   const add = () =>
     act(async () => {
@@ -117,6 +143,15 @@ export function GuestsPage() {
         !error && <ProgressIndicator active step={t("common.loading")} />
       ) : (
         <>
+          <Card title={t("trigger.guests.source")} collapseKey="trigger.guests.source">
+            <GuestSource serviceId={serviceId} value={config} onChange={(source) => setConfig({ ...config, ...source })} />
+            <div className="flex items-center gap-3">
+              <Button variant="primary" aria-label={t("trigger.guests.source_save")} onClick={() => void saveConfig()} disabled={busy || (Boolean(config.object_id) && !config.email_field)}>
+                {t("common.save")}
+              </Button>
+              {syncing && <ProgressIndicator active step={t("trigger.guests.syncing")} />}
+            </div>
+          </Card>
           <Card title={t("trigger.guests.add")} collapseKey="trigger.guests.add">
             <TextArea mono label={t("trigger.guests.addresses")} value={text} onChange={setText} rows={3} placeholder={"anna@firma.pl\nJan Kowalski <jan@firma.pl>"} />
             <div className="flex flex-wrap items-center gap-3">
@@ -139,6 +174,20 @@ export function GuestsPage() {
                 setPage(1);
               }}
             />
+            {data.mail_ready && data.total > 0 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={() => setInviting(true)} disabled={busy}>
+                  <Send size={14} aria-hidden />
+                  {t("trigger.guests.invite")}
+                </Button>
+                {data.sends && data.sends.queued + data.sends.sent + data.sends.error > 0 && (
+                  <span role="status" className="text-xs text-muted">
+                    {t("trigger.guests.sends", data.sends)}
+                  </span>
+                )}
+                {Boolean(data.sends?.queued) && <ProgressIndicator active step={t("trigger.guests.send_queued")} />}
+              </div>
+            )}
             {data.items.length === 0 ? (
               <p className="text-sm text-muted">{t("trigger.guests.empty")}</p>
             ) : (
@@ -149,6 +198,8 @@ export function GuestsPage() {
                       <span className="block truncate">{g.name || g.email}</span>
                       {g.name && <span className="block truncate text-xs text-muted">{g.email}</span>}
                       <span className="flex flex-wrap gap-x-3 text-xs text-muted">
+                        {g.record_id && !g.problem && <span>{t("trigger.guests.from_record")}</span>}
+                        {g.problem && <span className="text-danger">{t(`trigger.guests.problem_${g.problem}`)}</span>}
                         {!g.active && <span className="text-warning">{t("trigger.guests.off")}</span>}
                         {g.locked_until && <span className="text-warning">{t("trigger.guests.locked", { time: when(g.locked_until) })}</span>}
                         {g.logged_in && <span className="text-success">{t("trigger.guests.logged_in")}</span>}
@@ -192,9 +243,12 @@ export function GuestsPage() {
                       <Button variant="ghost" aria-label={t(g.active ? "trigger.guests.disable" : "trigger.guests.enable", { email: g.email })} title={t(g.active ? "trigger.guests.disable" : "trigger.guests.enable", { email: g.email })} disabled={busy} onClick={() => void act(() => api(`${base}/${g.id}`, { method: "PATCH", body: { active: !g.active } }))}>
                         {g.active ? <UserX size={14} aria-hidden /> : <UserCheck size={14} aria-hidden />}
                       </Button>
-                      <Button variant="ghost" aria-label={t("trigger.guests.delete", { email: g.email })} title={t("trigger.guests.delete", { email: g.email })} disabled={busy} onClick={() => setRemoving(g)}>
-                        <Trash2 size={14} aria-hidden />
-                      </Button>
+                      {/* gościa z działającego rekordu się wyłącza, bo usunięty wróciłby z obiektu */}
+                      {(!g.record_id || g.problem) && (
+                        <Button variant="ghost" aria-label={t("trigger.guests.delete", { email: g.email })} title={t("trigger.guests.delete", { email: g.email })} disabled={busy} onClick={() => setRemoving(g)}>
+                          <Trash2 size={14} aria-hidden />
+                        </Button>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -223,6 +277,17 @@ export function GuestsPage() {
           </Card>
         </>
       )}
+      <ConfirmDialog
+        open={inviting}
+        onOpenChange={setInviting}
+        title={t("trigger.guests.invite")}
+        message={t("trigger.guests.invite_confirm", { count: data?.total ?? 0 })}
+        confirmLabel={t("trigger.guests.invite_do")}
+        onConfirm={async () => {
+          setInviting(false);
+          await act(() => api(`${base}/invite`, { method: "POST", body: {} }));
+        }}
+      />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

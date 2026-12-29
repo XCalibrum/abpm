@@ -14,6 +14,7 @@ from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.settings import claude_cli, copilot_cli, cursor_cli, openhands, service
 from modules.settings.registry import (
+    CANVAS_STYLE,
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
     CURSOR_CLI_PATH,
@@ -41,9 +42,10 @@ async def list_settings(
 
 @router.get("/public")
 async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, Any]:
-    """Bez logowania: ustawienia potrzebne ekranowi logowania (styl graficzny, logo firmy)."""
+    """Bez logowania: ustawienia potrzebne ekranowi logowania (styl graficzny, logo firmy) i schematowi procesu."""
     return {
         "look": str(await service.get_value(s, LOOK)),
+        "canvas": str(await service.get_value(s, CANVAS_STYLE)),
         "logo": str(await service.get_value(s, LOGO) or ""),
         "season": str(await service.get_value(s, SEASON)),
         "theme": str(await service.get_value(s, THEME)),

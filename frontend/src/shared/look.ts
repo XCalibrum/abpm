@@ -96,13 +96,49 @@ export function setLook(look: Look): void {
 
 let loading: Promise<void> | null = null;
 
+/** Styl schematu procesu: ustawienie systemowe `ui.canvas_style` (Ustawienia, Procesy), wspólne dla wszystkich. */
+export type CanvasStyle = "standard" | "neutral" | "neurolink";
+export const CANVAS_KEY = "ui.canvas_style";
+export const CANVAS_STYLES: readonly CanvasStyle[] = ["standard", "neutral", "neurolink"];
+const CANVAS_CACHE = "abpm.canvas.cache";
+
+export const isCanvasStyle = (v: unknown): v is CanvasStyle => CANVAS_STYLES.includes(v as CanvasStyle);
+
+let canvas: CanvasStyle = (() => {
+  try {
+    const v = localStorage.getItem(CANVAS_CACHE);
+    return isCanvasStyle(v) ? v : "standard";
+  } catch {
+    return "standard";
+  }
+})();
+
+export function setCanvasStyle(next: CanvasStyle): void {
+  if (next === canvas) return;
+  canvas = next;
+  try {
+    localStorage.setItem(CANVAS_CACHE, next);
+  } catch {
+    /* tylko na tę sesję */
+  }
+  listeners.forEach((cb) => cb());
+}
+
+export function useCanvasStyle(): CanvasStyle {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, () => canvas, () => "standard");
+}
+
 /** Pobiera styl z serwera (raz na wczytanie strony; błąd zostawia ostatnią znaną wartość). */
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ look?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
+  loading = api<{ look?: string; canvas?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (valid(r.look)) setLook(r.look);
+      if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
       if (isSeason(r.season)) setSeason(r.season);
       setThemeDefault(r.theme);
       setLogo(typeof r.logo === "string" ? r.logo : "");

@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.21.0 (2026-12-29)
+- Ustawienie `ui.canvas_style` (standard, neutral, neurolink), także w `GET /settings/public` (`canvas`).
+
 ## 0.20.0 (2026-12-28)
 - Ustawienia `relations.agent_enabled` (domyślnie wyłączone), `agent_runtime`, `agent_model`, `agent_per_round`, `agent_daily_limit`.
 

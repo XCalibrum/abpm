@@ -7,7 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { LOOK_KEY, setLook, type Look } from "@/shared/look";
+import { CANVAS_KEY, CANVAS_STYLES, isCanvasStyle, LOOK_KEY, setCanvasStyle, setLook, type CanvasStyle, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -78,6 +78,8 @@ export function SettingsPage() {
   const theme: ThemePreference = ["light", "dark", "system"].includes(String(items[THEME_KEY]?.value)) ? (items[THEME_KEY]?.value as ThemePreference) : "light";
   const lookValue = items[LOOK_KEY]?.value;
   const look: Look = lookValue === "neuro" || lookValue === "drones" ? lookValue : "sea";
+  const canvasValue = items[CANVAS_KEY]?.value;
+  const canvasStyle: CanvasStyle = isCanvasStyle(canvasValue) ? canvasValue : "standard";
   const [params, setParams] = useSearchParams();
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
@@ -125,6 +127,15 @@ export function SettingsPage() {
 
       {tab === "processes" && (
         <>
+          <Card title={t("settings.canvas")} icon={Palette} collapseKey="settings-canvas">
+            <Segmented<CanvasStyle>
+              label={t("settings.canvas")}
+              value={canvasStyle}
+              onChange={(v) => void save(CANVAS_KEY, v).then((ok) => ok && setCanvasStyle(v))}
+              options={CANVAS_STYLES.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
+            />
+            {errors[CANVAS_KEY] && <p className="text-xs text-danger">{errors[CANVAS_KEY]}</p>}
+          </Card>
           <Card title={t("settings.agents")} icon={Bot}>
             <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />
             <Switch checked={octopus === "ships"} onChange={(on) => { const v = on ? "ships" : "arms"; saveOctopusVariant(v); setOctopus(v); }} label={t("settings.octopus_ships")} />

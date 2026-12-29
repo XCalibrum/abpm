@@ -7,6 +7,7 @@ import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import { inputCount, formOf } from "@/modules/forms";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { useCanvasStyle, type CanvasStyle } from "@/shared/look";
 import type { InsertPoint } from "./layout";
 import { dragStore, useDragPos, useDragState } from "./pointerDnd";
 import { formatMinutes, type LinkMode, type PoolOut, type Step, type StepKind, type Trigger } from "./processApi";
@@ -67,6 +68,8 @@ export const HUMAN_ICONS: Record<HumanOption, LucideIcon> = { ask_human: Message
 
 /** Akcje kanwy dostępne w węzłach React Flow. */
 export interface CanvasApi {
+  /** styl schematu (ustawienie systemowe) */
+  style: CanvasStyle;
   /** podgląd wersji: bez przeciągania, usuwania, łączenia i punktów „+” */
   readOnly?: boolean;
   openStep: (id: string) => void;
@@ -122,7 +125,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
   const canvas = useCanvas();
   const { pool, count, folded, others } = data;
   const name = pool.system ? t("process.pool.system") : pool.name || pool.agent_name || t("process.pool.agent");
-  const hex = pool.avatar && !pool.system && !pool.error ? AVATAR_HEX[pool.avatar.color] : null;
+  const hex = canvas.style === "standard" && pool.avatar && !pool.system && !pool.error ? AVATAR_HEX[pool.avatar.color] : null;
   const label = t("process.pool.edit", { name });
   const foldBtn = "nopan grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-surface hover:text-accent";
   if (folded) {
@@ -130,6 +133,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
     return (
       <div
         role="group"
+        data-pool={pool.error ? "error" : ""}
         aria-label={[t("process.pool.aria", { name, n: count }), t("process.pool.folded")].join(" · ")}
         title={pool.description || undefined}
         className={cn("flex h-full w-full flex-col items-center gap-0.5 rounded-2xl border border-dashed py-1", pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && "border-accent/40 bg-accent/5")}
@@ -155,6 +159,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
   return (
     <div
       role="group"
+      data-pool={pool.error ? "error" : ""}
       aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
       title={pool.description || undefined}
       className={cn(
@@ -165,6 +170,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
     >
       <div
+        data-pool-head={pool.error ? "error" : ""}
         className={cn("flex h-14 items-center gap-2.5 rounded-t-2xl px-3", others && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
         style={hex ? { backgroundColor: `${hex}1f` } : undefined}
       >
@@ -207,6 +213,7 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       {others && (
         <button
           type="button"
+          data-pool-tab={pool.error ? "error" : ""}
           aria-label={t("process.pool.fold_others", { name })}
           title={t("process.pool.fold_others", { name })}
           onClick={() => canvas.foldOthers(pool.id)}
@@ -297,7 +304,7 @@ function StepNodeImpl({ data }: NodeProps<StepCanvasNode>) {
           issues.length ? "border-danger/60" : "border-field",
         )}
       >
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1.5", KIND_STRIP[step.kind])} />
+        <span aria-hidden data-strip="" className={cn("absolute inset-y-0 left-0 w-1.5", KIND_STRIP[step.kind])} />
         <Icon size={22} aria-hidden className={cn("shrink-0", KIND_TEXT[step.kind])} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold leading-tight text-text">{folded ? `${t(`process.kind.${step.kind}`)} ×${group.items.length}` : step.title}</span>
@@ -573,6 +580,9 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
             </marker>
           ))}
         </defs>
+        {/* neurolink: poświata pod przewodem */}
+        {canvas.style === "neurolink" &&
+          data.wires.map((w) => !w.dim && <path key={`glow-${w.id}`} d={w.path} fill="none" className="abpm-wire-line" stroke={w.color} strokeWidth={8} opacity={0.2} style={{ d: `path("${w.path}")` }} />)}
         {data.wires.map((w) => (
           <path
             key={w.id}
@@ -587,6 +597,9 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
             style={{ d: `path("${w.path}")`, opacity: w.dim ? canvas.dimLevel : undefined }}
           />
         ))}
+        {/* neurolink: impulsy płynące od źródła do celu */}
+        {canvas.style === "neurolink" &&
+          data.wires.map((w) => !w.dim && <path key={`spark-${w.id}`} d={w.path} fill="none" className="abpm-wire-line abpm-wire-spark" stroke="#e8fbff" strokeWidth={2.5} style={{ d: `path("${w.path}")` }} />)}
         {/* szeroki, niewidoczny pas do kliknięcia strzałki */}
         {!dragging &&
           data.wires
@@ -733,6 +746,7 @@ export function DragLayer() {
   const t = useT();
   const drag = useDragState();
   const pos = useDragPos();
+  const style = useCanvasStyle();
   if (drag.phase !== "active" || !drag.payload) return null;
   const Icon = KIND_ICONS[drag.payload.step];
   const denied = !!drag.target && !drag.verdict?.ok;
@@ -741,11 +755,12 @@ export function DragLayer() {
     <div
       aria-hidden
       data-testid="drag-ghost"
+      data-canvas-style={style}
       className="pointer-events-none fixed left-0 top-0 z-[2200] max-w-[18rem]"
       style={{ transform: `translate(${Math.round(pos.x)}px, ${Math.round(pos.y + 14)}px) translateX(${flip ? "calc(-100% - 14px)" : "14px"})` }}
     >
       <div className={cn("flex items-center gap-2 rounded-xl border bg-surface px-3 py-2 text-sm font-semibold shadow-glow motion-safe:animate-fade-in", denied ? "border-danger text-danger" : drag.target ? "border-accent text-text" : "border-field text-text")}>
-        <span aria-hidden className={cn("h-6 w-1 rounded-full", KIND_STRIP[drag.payload.step])} />
+        <span aria-hidden data-strip="" className={cn("h-6 w-1 rounded-full", KIND_STRIP[drag.payload.step])} />
         {denied ? <Ban size={16} className="shrink-0" /> : <Icon size={16} className={cn("shrink-0", KIND_TEXT[drag.payload.step])} />}
         <span className="min-w-0 truncate">{drag.payload.label}</span>
       </div>

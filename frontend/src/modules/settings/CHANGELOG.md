@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.24.0 (2026-12-29)
+- „Procesy / Przebiegi”: karta „Styl schematu procesu”, wspólna dla wszystkich użytkowników.
+
 ## 0.23.0 (2026-12-28)
 - „Procesy / Przebiegi”: karta „Agent powiązań wiedzy” (włącznik, wykonawca i model, limity, historia zadań).
 

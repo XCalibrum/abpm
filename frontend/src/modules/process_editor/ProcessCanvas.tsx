@@ -7,9 +7,11 @@ import { useSubprocessStarts } from "./subprocessStart";
 import { collapsedOf, collapseGroups, GROUP_ZOOM, useGroups } from "./grouping";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { useCanvasStyle } from "@/shared/look";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useTheme } from "@/shared/theme";
 import "./canvas.css";
+import "./canvasStyles.css";
 import { useFoldedPools } from "./useFoldedPools";
 import { computeLayout, type InsertPoint } from "./layout";
 import { foldLoops, loopSizes } from "./loops";
@@ -27,6 +29,10 @@ import { useLineEditing } from "./useLineEditing";
 
 const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode, lines: LinesNode };
 const KINDS = STEP_KINDS;
+/** Neurolink: neonowe gałęzie bramek. */
+const NEON_BRANCHES = ["#22d3ee", "#c084fc", "#4ade80", "#f472b6", "#818cf8", "#facc15"] as const;
+/** Neutral: załamania przewodów pod kątem prostym. */
+const sharpen = (path: string) => path.replace(/L [-\d.]+ [-\d.]+ Q ([-\d.]+ [-\d.]+) ([-\d.]+ [-\d.]+)/g, "L $1 L $2");
 const LINK_COLORS: Record<LinkMode, string> = { next: "rgb(var(--accent))", rework: "rgb(var(--reject))", error: "rgb(var(--danger))" };
 
 type CanvasNode = PoolCanvasNode | LoopCanvasNode | StepCanvasNode | StartCanvasNode | WiresCanvasNode | LinesCanvasNode;
@@ -123,7 +129,7 @@ function Palette({ spec, onAdd, focusKinds, onFocus, onAddLine, onPressLine }: {
               on ? "border-accent" : "border-field",
             )}
           >
-            <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", KIND_STRIP[kind])} />
+            <span aria-hidden data-strip="" className={cn("absolute inset-y-0 left-0 w-1", KIND_STRIP[kind])} />
             <Icon size={16} aria-hidden className={cn("shrink-0", KIND_TEXT[kind])} />
             {!collapsed && (
               <span className="min-w-0">
@@ -333,7 +339,10 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
 
 function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks }: Props) {
   const t = useT();
-  const { resolved: theme } = useTheme();
+  const { resolved } = useTheme();
+  const style = useCanvasStyle();
+  // neurolink jest zawsze ciemny, także przy jasnym motywie aplikacji
+  const theme = style === "neurolink" ? "dark" : resolved;
   const wide = useMediaQuery("(min-width: 1024px)");
   const [picked, setPicked] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -631,6 +640,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   }, [pickedWire, spec, onChange, readOnly]);
 
   const api: CanvasApi = {
+    style,
     readOnly,
     openStep: (id) => (!pick || pick.selectable.has(id) ? onOpenStep(id) : undefined),
     removeStep: removeOnCanvas,
@@ -687,7 +697,8 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   };
 
   const nodes = useMemo<CanvasNode[]>(() => {
-    const palette = BRANCH_COLORS[theme];
+    // neutral: gałęzie w jednym kolorze (rozróżniają je etykiety)
+    const palette: readonly string[] = style === "neurolink" ? NEON_BRANCHES : style === "neutral" ? ["rgb(var(--muted))"] : BRANCH_COLORS[theme];
     const byId = new Map(spec.steps.map((s) => [s.id, s]));
     const closed = new Set(collapsed.map((g) => g.id));
     const groupOf = (id: string) => {
@@ -714,7 +725,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       if (src && branches(src.kind)) {
         const ways = spec.edges.filter((x) => x.source === src.id && x.kind === "next");
         const at = ways.findIndex((x) => x.id === r.id);
-        const color = palette[at % palette.length] ?? palette[0];
+        const color = palette[at % palette.length] ?? palette[0]!;
         if (src.kind === "fork") {
           const when = e?.when ? describeRule(e.when, spec, t) : (e?.condition ?? "");
           const name = src.branch_names?.[at] ?? "";
@@ -726,6 +737,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       return { ...common, color: "rgb(var(--muted))", label: "", labelPos: null, outlined: false };
     });
     if (layout.start?.wire) wires.unshift({ id: "start", path: layout.start.wire, color: "rgb(var(--success))", label: "", labelPos: null, outlined: false });
+    if (style === "neutral") for (const w of wires) w.path = sharpen(w.path);
     const points = layout.points.map((p) => ({
       ...p,
       aria: p.move
@@ -814,11 +826,11 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
         : [];
     return [...poolNodes, ...loopNodes, wireNode, ...lineNodes, ...stepNodes, ...startNodes];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` i nazwy są stabilne dla tej samej definicji
-  }, [layout, spec, pools, issues, theme, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed, marks, readOnly, lineEdit.drag, lineHandlers]);
+  }, [layout, spec, pools, issues, theme, style, mute.muted, starts, collapsed, grouping.groups, focusKinds, openList, pick, trail, changed, marks, readOnly, lineEdit.drag, lineHandlers]);
 
   return (
     <CanvasContext.Provider value={api}>
-      <div className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
+      <div data-canvas-style={style} className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
         {(!readOnly || busy) && (
           <div className={cn("flex transition-opacity motion-reduce:transition-none", busy && "opacity-50")} {...(busy ? { inert: "" } : {})}>
             <Palette
@@ -872,7 +884,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             proOptions={{ hideAttribution: true }}
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
-            {wide && <MiniMap ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
+            {wide && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
             <ViewControls spec={spec} view={mute} focused={focusKinds.length > 0} onClearFocus={() => setFocus(null)}
               onNotice={setNotice}
               onUnfoldAll={

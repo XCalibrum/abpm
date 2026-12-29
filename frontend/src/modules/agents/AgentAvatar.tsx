@@ -23,10 +23,11 @@ export function initials(name: string): string {
 /** Znak agenta: własna ikona (`id`) albo kolorowy kafelek z inicjałami (ten sam rozmiar co ikony kafelków). */
 export function AgentAvatar({ id, name, color, size = 40, imageSize, className }: { id?: string; name: string; color: AvatarColor; size?: number; /** rozmiar własnej ikony, gdy ma być inny niż inicjałów (np. większa na kafelku) */ imageSize?: number; className?: string }) {
   const url = useElementIcon(id ? { kind: "agent", id } : null);
-  if (url) return <img src={url} alt="" aria-hidden className={cn("shrink-0 rounded-lg object-cover", className)} style={{ width: imageSize ?? size, height: imageSize ?? size }} />;
+  if (url) return <img src={url} alt="" aria-hidden data-avatar="" className={cn("shrink-0 rounded-lg object-cover", className)} style={{ width: imageSize ?? size, height: imageSize ?? size }} />;
   return (
     <span
       aria-hidden
+      data-avatar=""
       className={cn("grid shrink-0 select-none place-items-center rounded-lg font-semibold text-white", className)}
       style={{ width: size, height: size, backgroundColor: AVATAR_HEX[color], fontSize: Math.round(size * 0.38) }}
     >

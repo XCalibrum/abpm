@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.59.0 (2026-12-29)
+- Style schematu procesu z ustawienia `ui.canvas_style`: standard, neutral, neurolink.
+
 ## 0.58.0 (2026-12-28)
 - Podwidok „Kompilator”: programy liczące w cieniu i ich wyniki.
 

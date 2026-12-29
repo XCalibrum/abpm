@@ -416,10 +416,10 @@ export function TriggerFormPage() {
     ) : (
       content
     );
-  /** Kolejka, temat, webhook i harmonogram mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
+  /** Kolejka, temat, webhook, SOAP i harmonogram mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
   const broker = kind === "rabbitmq" || kind === "kafka";
   const kindSection = (title: string, key: string, content: ReactNode) =>
-    broker || kind === "webhook" || scheduled(kind) ? (
+    broker || hasAddress(kind) || scheduled(kind) ? (
       <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
@@ -612,24 +612,26 @@ export function TriggerFormPage() {
             </div>
           </Card>
         </>)}
-        {kind === "webhook" && kindSection(t("trigger.section.config"), "config", <>
-          {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={false} channels={formTrigger.channels} external={outside} />}
+        {hasAddress(kind) && kindSection(t("trigger.section.config"), "config", <>
+          {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} wsdl={Boolean(audit?.config.contract)} channels={formTrigger.channels} external={outside} />}
           <Card title={t("trigger.auth")} collapseKey="trigger.sections.auth">
             {auth}
           </Card>
-          <AdvancedOnly>
-            <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
-          </AdvancedOnly>
+          {kind === "webhook" && (
+            <AdvancedOnly>
+              <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
+            </AdvancedOnly>
+          )}
+          {kind === "soap" && <SoapContract value={soap} onChange={setSoap} />}
           {switches}
         </>)}
-        {kind !== "webhook" && section(t("trigger.form.sharing"), "sharing", <>
+        {!hasAddress(kind) && section(t("trigger.form.sharing"), "sharing", <>
           {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
           {auth}
           {isForm(kind) && switches}
         </>)}
-        {kind === "soap" && <SoapContract value={soap} onChange={setSoap} />}
-        {(kind === "soap" || isForm(kind)) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
-        {!isForm(kind) && kind !== "webhook" && !scheduled(kind) && switches}
+        {isForm(kind) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
+        {!isForm(kind) && !hasAddress(kind) && !scheduled(kind) && switches}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

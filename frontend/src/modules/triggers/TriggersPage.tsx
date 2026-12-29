@@ -416,16 +416,51 @@ export function TriggerFormPage() {
     ) : (
       content
     );
-  /** Kolejka i temat mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
+  /** Kolejka, temat, webhook i harmonogram mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
   const broker = kind === "rabbitmq" || kind === "kafka";
-  const brokerSection = (title: string, key: string, content: ReactNode) =>
-    broker ? (
-      <Card title={title} collapseKey={`trigger.broker.${key}`}>
+  const kindSection = (title: string, key: string, content: ReactNode) =>
+    broker || kind === "webhook" || scheduled(kind) ? (
+      <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
     ) : (
       content
     );
+  /** Wybór autoryzacji nadawcy z ustawieniami. */
+  const auth = (
+    <>
+    {withAuth && (
+      <>
+        <div>
+          <Segmented<AuthMode>
+            label={t(formApi ? "trigger.form.api_auth" : "trigger.auth")}
+            value={authMode}
+            onChange={setAuthMode}
+            options={[
+              { value: "token", label: t("trigger.auth.token") },
+              { value: "oauth_external", label: t("trigger.auth.oauth_external") },
+              { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
+            ]}
+          />
+        </div>
+        {authMode === "oauth_external" && (
+          <>
+            <InputField label={t("trigger.auth.issuer")} value={oauth.issuer} onChange={(v) => setOauth({ ...oauth, issuer: v })} required placeholder="https://idp.firma.pl/realms/abpm" />
+            <InputField label={t("trigger.auth.audience")} value={oauth.audience} onChange={(v) => setOauth({ ...oauth, audience: v })} required />
+            <InputField label={t("trigger.auth.jwks")} value={oauth.jwks_url} onChange={(v) => setOauth({ ...oauth, jwks_url: v })} placeholder={t("trigger.auth.jwks_placeholder")} />
+            <InputField label={t("trigger.auth.scopes")} value={oauth.scopes} onChange={(v) => setOauth({ ...oauth, scopes: v })} placeholder="events:write" />
+            <div className="flex items-center gap-3">
+              <Button onClick={() => void checkIdp()}>{t("trigger.auth.check")}</Button>
+              {checked && <span className="text-xs text-success">{checked}</span>}
+            </div>
+            <p className="text-xs text-muted">{t("trigger.auth.hint")}</p>
+          </>
+        )}
+      </>
+    )}
+    {withAuth && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
+    </>
+  );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
   /** W formularzu przełączniki należą do „Udostępnianie”, w pozostałych rodzajach stoją na końcu. */
   const switches = !(editing && listens(kind)) && kind !== "page" && (
@@ -488,21 +523,20 @@ export function TriggerFormPage() {
           ) : undefined
         }
       >
-        {editing && broker ? (
+        {editing && (broker || scheduled(kind)) ? (
           // stan i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
           <div className="flex flex-wrap items-stretch gap-3 *:min-w-72 *:flex-1">
-            <ListenerPanel serviceId={serviceId} onChange={setEnabled} />
-            <EventsPanel serviceId={serviceId} />
+            {scheduled(kind) ? <SchedulePanel serviceId={serviceId} /> : <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
+            <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />
           </div>
         ) : (
           <>
             {editing && listens(kind) && <ListenerPanel serviceId={serviceId} onChange={setEnabled} />}
-            {editing && scheduled(kind) && <SchedulePanel serviceId={serviceId} />}
-            {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
+            {editing && <EventsPanel serviceId={serviceId} />}
           </>
         )}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
-        {brokerSection(t("trigger.section.basics"), "basics", <>
+        {kindSection(t("trigger.section.basics"), "basics", <>
           <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
           {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
           {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
@@ -533,8 +567,11 @@ export function TriggerFormPage() {
         )}
         {kind === "page" && !editing && <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
-        {scheduled(kind) && <CronField value={cron} onChange={setCron} error={field("config.cron")} />}
-        {kind === "kafka" && brokerSection(t("trigger.section.config"), "config", <>
+        {scheduled(kind) && kindSection(t("trigger.section.config"), "config", <>
+          <CronField value={cron} onChange={setCron} error={field("config.cron")} />
+          {switches}
+        </>)}
+        {kind === "kafka" && kindSection(t("trigger.section.config"), "config", <>
           <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />
           <InputField label={t("trigger.kafka.topic")} value={cfg.topic} onChange={(v) => setCfg({ ...cfg, topic: v })} required />
           <InputField label={t("trigger.kafka.group")} value={cfg.group_id} onChange={(v) => setCfg({ ...cfg, group_id: v })} required />
@@ -563,11 +600,11 @@ export function TriggerFormPage() {
           <Switch label={t("trigger.kafka.tls")} checked={sec.tls} onChange={(v) => setSec({ ...sec, tls: v })} />
           {sec.tls && <TextArea label={t("trigger.kafka.ca")} value={sec.ca_pem} onChange={(v) => setSec({ ...sec, ca_pem: v })} rows={4} mono placeholder="-----BEGIN CERTIFICATE-----" />}
         </>)}
-        {kind === "rabbitmq" && brokerSection(t("trigger.section.config"), "config", <>
+        {kind === "rabbitmq" && kindSection(t("trigger.section.config"), "config", <>
           <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
           <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
           <CredentialPicker label={t("trigger.broker.credential")} value={rabbit.credential_id || null} creds={chosen} kinds={BROKER_CREDENTIALS} onChange={(id) => setRabbit({ ...rabbit, credential_id: id ?? "" })} />
-          <Card title={t("trigger.rabbit.binding")} collapseKey="trigger.broker.binding">
+          <Card title={t("trigger.rabbit.binding")} collapseKey="trigger.sections.binding">
             <div className="grid gap-3 sm:grid-cols-3">
               <InputField label={t("trigger.rabbit.exchange")} value={rabbit.exchange} onChange={(v) => setRabbit({ ...rabbit, exchange: v })} />
               <InputField label={t("trigger.rabbit.routing_key")} value={rabbit.routing_key} onChange={(v) => setRabbit({ ...rabbit, routing_key: v })} />
@@ -575,48 +612,24 @@ export function TriggerFormPage() {
             </div>
           </Card>
         </>)}
-        {section(t("trigger.form.sharing"), "sharing", <>
+        {kind === "webhook" && kindSection(t("trigger.section.config"), "config", <>
+          {editing && <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={false} wsdl={false} channels={formTrigger.channels} external={outside} />}
+          <Card title={t("trigger.auth")} collapseKey="trigger.sections.auth">
+            {auth}
+          </Card>
+          <AdvancedOnly>
+            <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
+          </AdvancedOnly>
+          {switches}
+        </>)}
+        {kind !== "webhook" && section(t("trigger.form.sharing"), "sharing", <>
           {isForm(kind) && <FormTriggerFields serviceId={editing ? serviceId : undefined} value={formTrigger} onChange={setFormTrigger} />}
-          {withAuth && (
-            <>
-              <div>
-                <Segmented<AuthMode>
-                  label={t(formApi ? "trigger.form.api_auth" : "trigger.auth")}
-                  value={authMode}
-                  onChange={setAuthMode}
-                  options={[
-                    { value: "token", label: t("trigger.auth.token") },
-                    { value: "oauth_external", label: t("trigger.auth.oauth_external") },
-                    { value: "oauth_internal", label: t("trigger.auth.oauth_internal") },
-                  ]}
-                />
-              </div>
-              {authMode === "oauth_external" && (
-                <>
-                  <InputField label={t("trigger.auth.issuer")} value={oauth.issuer} onChange={(v) => setOauth({ ...oauth, issuer: v })} required placeholder="https://idp.firma.pl/realms/abpm" />
-                  <InputField label={t("trigger.auth.audience")} value={oauth.audience} onChange={(v) => setOauth({ ...oauth, audience: v })} required />
-                  <InputField label={t("trigger.auth.jwks")} value={oauth.jwks_url} onChange={(v) => setOauth({ ...oauth, jwks_url: v })} placeholder={t("trigger.auth.jwks_placeholder")} />
-                  <InputField label={t("trigger.auth.scopes")} value={oauth.scopes} onChange={(v) => setOauth({ ...oauth, scopes: v })} placeholder="events:write" />
-                  <div className="flex items-center gap-3">
-                    <Button onClick={() => void checkIdp()}>{t("trigger.auth.check")}</Button>
-                    {checked && <span className="text-xs text-success">{checked}</span>}
-                  </div>
-                  <p className="text-xs text-muted">{t("trigger.auth.hint")}</p>
-                </>
-              )}
-            </>
-          )}
-          {withAuth && authMode === "oauth_internal" && (editing ? <OAuthClients serviceId={serviceId} base={(outside && bridge.public_url) || window.location.origin} /> : <p className="text-xs text-muted">{t("trigger.clients.after_save")}</p>)}
-          {kind === "webhook" && (
-            <AdvancedOnly>
-              <WebhookOptions value={webhook} onChange={setWebhook} error={field("config.credential_id")} />
-            </AdvancedOnly>
-          )}
+          {auth}
           {isForm(kind) && switches}
         </>)}
         {kind === "soap" && <SoapContract value={soap} onChange={setSoap} />}
-        {(hasAddress(kind) || isForm(kind)) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
-        {!isForm(kind) && switches}
+        {(kind === "soap" || isForm(kind)) && editing && section(t("trigger.form.addresses"), "addresses", <WebhookToken serviceId={serviceId} oauth={authMode !== "token"} soap={kind === "soap"} wsdl={Boolean(audit?.config.contract)} form={isForm(kind)} channels={formTrigger.channels} external={outside} />)}
+        {!isForm(kind) && kind !== "webhook" && !scheduled(kind) && switches}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

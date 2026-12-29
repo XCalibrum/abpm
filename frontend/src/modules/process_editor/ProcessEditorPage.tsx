@@ -6,6 +6,7 @@ import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page 
 import { useChannelKinds } from "@/modules/settings/api";
 import { PresenceMark, SyncNotice } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
+import { AdvancedOnly } from "@/modules/shell";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ProcessCanvas } from "./ProcessCanvas";
@@ -88,14 +89,14 @@ export function ProcessEditorPage() {
             <History size={14} aria-hidden />
           </LinkButton>
           {published && (
-            <LinkButton to={`${base}/autonomy`} variant="ghost" aria-label={t("autonomy.title")} title={t("autonomy.title")}>
-              <Gauge size={14} aria-hidden />
-            </LinkButton>
-          )}
-          {published && (
-            <LinkButton to={`${base}/compiler`} variant="ghost" aria-label={t("compiler.title")} title={t("compiler.title")}>
-              <Cpu size={14} aria-hidden />
-            </LinkButton>
+            <AdvancedOnly inline>
+              <LinkButton to={`${base}/autonomy`} variant="ghost" aria-label={t("autonomy.title")} title={t("autonomy.title")}>
+                <Gauge size={14} className="text-advanced" aria-hidden />
+              </LinkButton>
+              <LinkButton to={`${base}/compiler`} variant="ghost" aria-label={t("compiler.title")} title={t("compiler.title")}>
+                <Cpu size={14} className="text-advanced" aria-hidden />
+              </LinkButton>
+            </AdvancedOnly>
           )}
           {published && process.has_unpublished_changes && (
             <Button variant="ghost" aria-label={t("process.discard")} title={t("process.discard")} onClick={() => setDiscarding(true)}>

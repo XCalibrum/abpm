@@ -323,6 +323,12 @@
       "date": "2026-12-28",
       "pl": "Instalator Windows działa też z terminala PowerShell 7, paczka dla Maców z procesorem Intel.",
       "en": "The Windows installer also works from a PowerShell 7 terminal, package for Intel Macs."
+    },
+    {
+      "commits": 620,
+      "date": "2026-12-29",
+      "pl": "Formularze stron układane w kreatorze, odbiornik SOAP z kontraktem i plikami XSD, przyciski przewidywalnych decyzji i kompilatora tylko w widoku zaawansowanym.",
+      "en": "Page forms are laid out in a builder, SOAP receiver with a contract and XSD files, the predictable decisions and compiler buttons show only in the advanced view."
     }
   ]
 }

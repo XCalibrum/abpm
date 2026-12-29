@@ -9,7 +9,8 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      // tylko własne stare pamięci: worker XBPM Desktop (/desktop/) ma swoją i jej nie ruszamy
+      for (const key of await caches.keys()) if (key.startsWith("xbpm-shell-") && key !== CACHE) await caches.delete(key);
       await self.clients.claim();
     })(),
   );

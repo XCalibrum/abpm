@@ -57,6 +57,11 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 ## Działania wierszy
 `Related.result_field`, `run_field`, `retry_field`, `retry_value`: linki Wyniki i Przebieg oraz przycisk Ponów.
 
+## Link publiczny
+
+Ten moduł trzyma publikację i urządzenia (`publication.py`, `devices.py`), a trasy dla właściciela są w `triggers`
+(usługa „Strona”, `page_routes.py`). Drugiego źródła prawdy nie ma. Usunięcie strony woła `DELETE_HOOKS`.
+
 ## Paczka na zewnętrzny serwer
 
 - `cors.py`: zgoda CORS wyłącznie dla publicznych tras i adresów z `publication.origins`. Nowa trasa publiczna
@@ -69,4 +74,4 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 - `devices.py` + `public_api.kiosk_router`: trasy gościa powtórzone pod `/api/kiosk/<slug>` z tokenem urządzenia
   (ciasteczko `xbpm_kiosk`, `Path=/api/kiosk/<slug>`). Nowa trasa publiczna trafia tam sama, więc jej granice muszą
   być dobre także dla tabletu. Token daje tylko to, co `publication.shown_pages`. Dodawanie i odwoływanie tylko
-  z `object.manage` przez UI, nigdy przez narzędzia agentów.
+  w usłudze „Strona” (`object.manage` i prawo edycji usługi), nigdy przez narzędzia agentów.

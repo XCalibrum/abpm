@@ -5,6 +5,8 @@ zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
 ## Niewydane
 
+- Strony: link publiczny, ramka, paczka i urządzenia są teraz w Usługach wyzwalających, usługa „Strona”. Istniejące linki i tablety działają dalej. Uprawnienia do strony otwierasz z edytora i z listy, a adresy dodajesz po jednym. Poświadczenia w usługach wyzwalających wybierasz w oknie z szukaniem.
+- Aplikacja i Desktop w przeglądarce nie kasują sobie nawzajem pamięci podręcznej.
 - Strony: paczka na własny serwer. Na ekranie linku publicznego pobierasz ZIP z gotową stroną i instrukcją, wgrywasz go np. na hosting z PHP (także do podkatalogu), a dane idą z XBPM albo przez most. Działa tylko pod adresami z listy, a wyłączenie linku publicznego wyłącza też paczkę.
 - Strony: kiosk i urządzenia. Wybraną stronę instaluje się na tablecie jako osobną aplikację (nazwa i ikona strony, pełny ekran). Tablet łączy się jednorazowym kodem albo kodem QR, widzi tylko to, co w linku publicznym, wraca na start po bezczynności, sam odświeża dane i wraca po przerwie w sieci. Urządzenie można odwołać w każdej chwili.
 - Strony: link publiczny dla gości i w ramce. Właściciel wybiera, co gość zobaczy i zrobi, a nowe lub zmienione elementy wymagają ponownego zapisania udostępnienia. Agent nie publikuje strony, która ma taki link.

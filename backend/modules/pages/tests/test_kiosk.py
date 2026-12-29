@@ -13,7 +13,7 @@ from sqlalchemy import select
 from modules.audit import AuditLog
 from modules.pages import devices, public_api
 from modules.pages.tests.test_navigation import _page
-from modules.pages.tests.test_public import _fresh_limits, clinic  # noqa: F401
+from modules.pages.tests.test_public import _base, _fresh_limits, clinic  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,7 @@ def _png(size: int = 512) -> str:
 
 
 async def _publish_consent(client, page_id: str, enabled: bool = False) -> None:
-    state = (await client.get(f"/api/pages/{page_id}/public")).json()
+    state = (await client.get(f"{await _base(client, page_id)}/public")).json()
     pages = {
         p["id"]: {
             c["id"]: {"fp": c["fp"], "actions": c["actions"]}
@@ -46,7 +46,9 @@ async def _publish_consent(client, page_id: str, enabled: bool = False) -> None:
         }
         for p in state["pages"]
     }
-    r = await client.put(f"/api/pages/{page_id}/public", json={"enabled": enabled, "pages": pages})
+    r = await client.put(
+        f"{await _base(client, page_id)}/public", json={"enabled": enabled, "pages": pages}
+    )
     assert r.status_code == 200, r.text
 
 
@@ -67,7 +69,9 @@ async def _room(client, clinic) -> str:  # noqa: F811
 
 
 async def _pair(client, page_id: str, name: str = "Recepcja") -> tuple[dict, str]:
-    device = (await client.post(f"/api/pages/{page_id}/devices", json={"name": name})).json()
+    device = (
+        await client.post(f"{await _base(client, page_id)}/devices", json={"name": name})
+    ).json()
     client.cookies.clear()
     r = await client.post("/api/kiosk/pair", json={"code": device["code"].lower()})
     assert r.status_code == 200, r.text
@@ -105,7 +109,7 @@ async def test_code_works_once_and_expires(client, clinic, monkeypatch) -> None:
     assert again.json()["error"]["code"] == "kiosk.bad_code"
 
     monkeypatch.setattr(devices, "CODE_TTL", -devices.CODE_TTL)
-    late = (await client.post(f"/api/pages/{page}/devices", json={"name": "Inny"})).json()
+    late = (await client.post(f"{await _base(client, page)}/devices", json={"name": "Inny"})).json()
     r = await client.post("/api/kiosk/pair", json={"code": late["code"]})
     assert r.status_code == 404
 
@@ -125,7 +129,7 @@ async def test_revocation_works_at_once_and_is_audited(client, container, clinic
     url = f"/api/kiosk/{slug}/pages/{page}/components/lekarze/data"
     assert (await client.get(url)).status_code == 200
 
-    r = await client.delete(f"/api/pages/{page}/devices/{device['id']}")
+    r = await client.delete(f"{await _base(client, page)}/devices/{device['id']}")
     assert r.status_code == 204
     for path in (f"/api/kiosk/{slug}", url, f"/api/kiosk/{slug}/session"):
         gone = await client.get(path)
@@ -142,7 +146,7 @@ async def test_token_of_one_page_does_not_open_another(client, clinic) -> None: 
     other = (await _page(client, "Inna", [{"id": "t", "type": "markdown", "text": "x"}]))["id"]
     await _publish_consent(client, other)
     _, slug = await _pair(client, first)
-    theirs = (await client.get(f"/api/pages/{other}/devices")).json()["slug"]
+    theirs = (await client.get(f"{await _base(client, other)}/devices")).json()["slug"]
     assert (await client.get(f"/api/kiosk/{theirs}")).status_code == 401
     assert (await client.get(f"/api/kiosk/{slug}/pages/{other}")).status_code == 404
     assert (await client.get(f"/api/public-pages/{slug}")).status_code == 404
@@ -170,7 +174,7 @@ async def test_cross_site_write_with_device_cookie_is_rejected(client, clinic) -
 
 async def test_manifest_and_icon(client, clinic) -> None:  # noqa: F811
     page = await _room(client, clinic)
-    slug = (await client.get(f"/api/pages/{page}/devices")).json()["slug"]
+    slug = (await client.get(f"{await _base(client, page)}/devices")).json()["slug"]
     client.cookies.clear()
     r = await client.get(f"/api/kiosk/{slug}/manifest.webmanifest")
     assert r.headers["content-type"].startswith("application/manifest+json")
@@ -181,22 +185,22 @@ async def test_manifest_and_icon(client, clinic) -> None:  # noqa: F811
     assert body["icons"][0]["src"] == "/icons/icon-192.png"
 
     for bad in (_png(64), base64.b64encode(b"<svg/>").decode(), "!!"):
-        refused = await client.put(f"/api/pages/{page}/app-icon", json={"png": bad})
+        refused = await client.put(f"{await _base(client, page)}/app-icon", json={"png": bad})
         assert refused.status_code == 422, refused.text
-    ok = await client.put(f"/api/pages/{page}/app-icon", json={"png": _png()})
+    ok = await client.put(f"{await _base(client, page)}/app-icon", json={"png": _png()})
     assert ok.status_code == 200, ok.text
     body = (await client.get(f"/api/kiosk/{slug}/manifest.webmanifest")).json()
     assert body["icons"][0]["sizes"] == "512x512"
     icon = await client.get(body["icons"][0]["src"])
     assert icon.headers["content-type"] == "image/png"
-    assert (await client.delete(f"/api/pages/{page}/app-icon")).json() == {"icon": ""}
+    assert (await client.delete(f"{await _base(client, page)}/app-icon")).json() == {"icon": ""}
 
 
 async def test_device_list_is_paged_and_searchable(client) -> None:
     page = (await _page(client, "Lista", [{"id": "t", "type": "markdown", "text": "x"}]))["id"]
     for name in ("Salka A", "Salka B", "Recepcja"):
-        await client.post(f"/api/pages/{page}/devices", json={"name": name})
-    out = (await client.get(f"/api/pages/{page}/devices?q=salka&limit=1")).json()
+        await client.post(f"{await _base(client, page)}/devices", json={"name": name})
+    out = (await client.get(f"{await _base(client, page)}/devices?q=salka&limit=1")).json()
     assert out["total"] == 2
     assert [d["name"] for d in out["items"]] == ["Salka A"]
     assert "code" not in out["items"][0] and "token_hash" not in out["items"][0]

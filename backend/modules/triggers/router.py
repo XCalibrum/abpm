@@ -37,6 +37,7 @@ from modules.triggers import (
     formtrigger,
     inbound,
     oauth_server,
+    page_routes,
     service,
     soap,
 )
@@ -61,6 +62,8 @@ router = APIRouter(
     ],
 )
 public = APIRouter(tags=["triggers"])
+# trasy usługi „Strona” dziedziczą strażnika zasobu
+router.include_router(page_routes.router)
 manage = require(Permission.TRIGGER_MANAGE)
 view = require(Permission.TRIGGER_VIEW)
 #: najwyżej tyle zdarzeń na minutę na jeden odbiornik (ochrona przed zalaniem)
@@ -73,7 +76,8 @@ _token_limiter = RateLimiter(limit=30, window=60.0)
 
 class TriggerIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    kind: Literal["webhook", "soap", "kafka", "rabbitmq", "schedule", "form"]
+    #: ``page`` (Strona): ``config = {page_id}``, wymaga ``object.manage`` zamiast ``trigger.manage``
+    kind: Literal["webhook", "soap", "kafka", "rabbitmq", "schedule", "form", "page"]
     #: harmonogram nie publikuje zdarzenia (pusta nazwa), pozostałe rodzaje jej wymagają
     event_name: str = Field(default="", max_length=120)
     enabled: bool = True
@@ -118,6 +122,28 @@ def _closed_for_bridge(request: Request, svc: TriggerService | None) -> bool:
     return via_bridge and (svc is None or svc.config.get("external") is not True)
 
 
+def _need(p: Principal, kind: str, general: Permission = Permission.TRIGGER_MANAGE) -> None:
+    """Usługę „Strona” prowadzi ten, kto edytuje strony (``object.manage``), jak dotąd link publiczny w edytorze.
+    Pozostałe rodzaje: uprawnienia usług wyzwalających."""
+    p.require(Permission.OBJECT_MANAGE if kind == service.PAGE else general)
+
+
+def _any_of(general: Permission) -> Any:
+    """Odmowa jeszcze przed sprawdzeniem treści żądania dla kogoś bez obu uprawnień. Które z nich wystarcza
+    dla danej usługi, rozstrzyga ``_need`` po rodzaju."""
+
+    async def _dep(p: Principal = Depends(current_user)) -> Principal:
+        if not p.can(Permission.OBJECT_MANAGE):
+            p.require(general)
+        return p
+
+    return Depends(_dep)
+
+
+manage_or_pages = _any_of(Permission.TRIGGER_MANAGE)
+view_or_pages = _any_of(Permission.TRIGGER_VIEW)
+
+
 @router.get("")
 async def list_services(
     request: Request,
@@ -134,12 +160,17 @@ async def list_services(
     letter: str = "",
     sort: listing.SortKey = "name",
     direction: listing.SortDir | None = Query(default=None, alias="dir"),
-    p: Principal = Depends(view),
+    page: str = Query(default="", max_length=36),
+    p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Usługi widoczne dla użytkownika (``scope`` = all | mine | public). ``kind``, ``event`` (dokładna nazwa
     zdarzenia), ``has_event``, ``q``, ``ids``, foldery, litera, sortowanie, ``limit`` i ``offset`` jak na liście
     agentów. Bez ``limit`` wszystkie. ``kinds`` to rodzaje do filtra."""
+    #: bez podglądu usług wyzwalających edytor stron widzi tylko usługi „Strona”
+    only_pages = not p.can(Permission.TRIGGER_VIEW) and p.can(Permission.OBJECT_MANAGE)
+    if not only_pages:
+        p.require(Permission.TRIGGER_VIEW)
     if folder_id == "root" and limit is not None and in_folder is None:
         in_folder, folder_id = "root", None
     result = await service.page_services(
@@ -158,15 +189,20 @@ async def list_services(
         direction=direction,
         limit=limit,
         offset=offset,
+        only_kind=service.PAGE if only_pages else "",
+        page_id=page,
     )
     found = result.listed
     stats = await service.event_stats(s, [r.id for r in found.items])
     plans = await service.schedule_info(s, found.items, get_container(request).triggers.timezone)
     return {
-        "items": [
-            {**service.to_dict(r), "events": stats.get(r.id), "schedule": plans.get(r.id)}
-            for r in found.items
-        ],
+        "items": await service.describe_pages(
+            s,
+            [
+                {**service.to_dict(r), "events": stats.get(r.id), "schedule": plans.get(r.id)}
+                for r in found.items
+            ],
+        ),
         "total": found.total,
         "letters": found.letters,
         "folder_counts": found.folder_counts,
@@ -179,9 +215,16 @@ async def list_services(
 async def create_service(
     body: TriggerIn,
     request: Request,
-    p: Principal = Depends(manage),
+    p: Principal = manage_or_pages,
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    _need(p, body.kind)
+    if body.kind == service.PAGE:
+        page_svc = await service.create_page_service(
+            s, p, name=body.name.strip(), page_id=str(body.config.get("page_id") or "")
+        )
+        await s.commit()
+        return {**service.to_dict(page_svc), "token": None, "hook_path": None}
     await service.check_credentials(s, p, body.config)
     svc, token = await service.create(
         s,
@@ -300,13 +343,16 @@ async def bridge_status(
 async def get_service(
     service_id: str,
     request: Request,
-    _: Principal = Depends(view),
+    p: Principal = view_or_pages,
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     svc = await service.get(s, service_id)
+    if not (svc.kind == service.PAGE and p.can(Permission.OBJECT_MANAGE)):
+        p.require(Permission.TRIGGER_VIEW)
     plans = await service.schedule_info(s, [svc], get_container(request).triggers.timezone)
+    [out] = await service.describe_pages(s, [service.to_dict(svc, full=True)])
     return {
-        **service.to_dict(svc, full=True),
+        **out,
         "processes": await service.listening_processes(s, svc),
         "events": (await service.event_stats(s, [svc.id])).get(svc.id),
         "schedule": plans.get(svc.id),
@@ -317,11 +363,12 @@ async def get_service(
 async def trigger_meta(
     service_id: str,
     body: ResourceMeta,
-    p: Principal = Depends(manage),
+    p: Principal = manage_or_pages,
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Folder usługi wyzwalającej (przeciągnięcie kafelka) i widoczność."""
     item = await service.get(s, service_id)
+    _need(p, item.kind)
     await move_to_folder(s, p, item, body)
     await s.commit()
     return service.to_dict(item)
@@ -331,10 +378,11 @@ async def trigger_meta(
 async def update_service(
     service_id: str,
     body: TriggerUpdate,
-    p: Principal = Depends(manage),
+    p: Principal = manage_or_pages,
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     current = await service.get(s, service_id)
+    _need(p, current.kind)
     await service.check_credentials(s, p, body.config, current.config)
     svc = await service.update_service(
         s,
@@ -380,9 +428,12 @@ async def stop_service(
 
 @router.delete("/{service_id}", status_code=204)
 async def delete_service(
-    service_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    service_id: str,
+    p: Principal = manage_or_pages,
+    s: AsyncSession = Depends(db_session),
 ) -> None:
-    await service.delete_service(s, service_id)
+    _need(p, (await service.get(s, service_id)).kind)
+    await service.delete_service(s, service_id, p)
     await s.commit()
 
 

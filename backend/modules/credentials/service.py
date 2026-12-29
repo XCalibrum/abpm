@@ -486,8 +486,8 @@ async def search(
         stmt = shared.apply_filters(stmt, Credential, actor, scope=scope)
     if q.strip():
         stmt = stmt.where(contains(Credential.name, q))
-    if kind:
-        stmt = stmt.where(Credential.kind == kind)
+    if kind:  # kilka rodzajów po przecinku
+        stmt = stmt.where(Credential.kind.in_(kind.split(",")))
     total = await s.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = await s.scalars(stmt.order_by(func.lower(Credential.name)).limit(limit).offset(offset))
     return list(rows), int(total or 0)

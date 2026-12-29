@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { InputField, Segmented } from "@/modules/design_system";
-import { CredentialPicker } from "@/modules/services/CredentialPicker";
-import type { Credential } from "@/modules/services/credentialKinds";
-import { api } from "@/shared/api";
+import { CredentialPicker, useSelectedCredential } from "@/modules/services/CredentialPicker";
 import { useT } from "@/shared/i18n";
 
 /** Opcje webhooka, których wymagają dostawcy zdarzeń. Puste pole = opcja wyłączona. */
@@ -66,13 +64,8 @@ const CREDENTIAL_KINDS = ["api_key", "bearer"];
 
 export function WebhookOptions({ value, onChange, error }: { value: WebhookState; onChange: (v: WebhookState) => void; error?: string }) {
   const t = useT();
-  const [creds, setCreds] = useState<Credential[]>([]);
-  useEffect(() => {
-    api<{ items: Credential[] }>("/credentials?limit=100").then(
-      (r) => setCreds(r.items.filter((c) => CREDENTIAL_KINDS.includes(c.kind))),
-      () => setCreds([]),
-    );
-  }, []);
+  // tylko do nazwy już wybranego poświadczenia, wybór jest w oknie z szukaniem i stronami
+  const creds = useSelectedCredential(value.credential_id);
   const set = (patch: Partial<WebhookState>) => onChange({ ...value, ...patch });
   const used = Object.keys(webhookConfig(value)).length > 0;
   // Pola, które działają tylko razem: gdy wypełniono jedno, drugie staje się wymagane i dostaje podpowiedź.
@@ -149,7 +142,7 @@ export function WebhookOptions({ value, onChange, error }: { value: WebhookState
                 {value.timestamp_header.trim() && <p className="w-full text-xs text-muted">{t("trigger.webhook.timestamp_hint")}</p>}
                 {value.timestamp_header.trim() && <Segmented<string> label={t("trigger.webhook.timestamp_format")} value={value.timestamp_format} onChange={(v) => set({ timestamp_format: v })} options={[{ value: "dot", label: "{czas}.{treść}" }, { value: "slack", label: "v0:{czas}:{treść}" }]} />}
               </div>
-              <CredentialPicker label={t("trigger.webhook.secret")} value={value.credential_id || null} creds={creds} onChange={(id) => set({ credential_id: id ?? "" })} error={error ?? missingSecret} />
+              <CredentialPicker label={t("trigger.webhook.secret")} value={value.credential_id || null} creds={creds} kinds={CREDENTIAL_KINDS} onChange={(id) => set({ credential_id: id ?? "" })} error={error ?? missingSecret} />
             </>
           )}
         </fieldset>

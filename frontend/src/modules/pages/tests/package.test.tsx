@@ -33,9 +33,12 @@ describe("Strony: paczka na własny serwer", () => {
     expect(button()).toBeDisabled();
   });
 
-  it("gdy strona jest dostępna przez most, podpowiada jego adres", () => {
-    render(<PackageCard state={state({ external: true, bridge: true, bridge_url: "https://hooks.firma.pl/" })} name="Oferta" />);
-    expect(screen.getByRole("textbox", { name: "Adres XBPM, z którym połączy się paczka" })).toHaveValue("https://hooks.firma.pl");
+  it("adresu nie wybiera się: serwer podaje go sam, inaczej jest z przeglądarki", () => {
+    const { rerender } = render(<PackageCard state={state({ origins: ["http://firma.pl"] })} name="Oferta" />);
+    expect(screen.getByText(`Paczka połączy się z: ${window.location.origin}`)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    rerender(<PackageCard state={state({ package_address: "https://hooks.firma.pl/" })} name="Oferta" />);
+    expect(screen.getByText("Paczka połączy się z: https://hooks.firma.pl")).toBeInTheDocument();
     expect(button()).toBeEnabled();
   });
 });

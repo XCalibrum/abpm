@@ -1,5 +1,10 @@
 # CHANGELOG — A19 triggers
 
+## 0.33.0
+
+- Rodzaj usługi „Strona” (`kind = page`, jedna na stronę, `page_id`): link publiczny, zgoda, adresy ramki, paczka i urządzenia. Trasy pod `/api/trigger-services/{id}` wymagają `object.manage` i prawa edycji usługi (właściciel albo administrator). Usunięcie wyłącza link i odwołuje urządzenia. Nie da się jej włączyć ogólnymi przełącznikami ani narzędziem agenta.
+- Migracja `0137` zakłada usługi dla stron, które miały link albo urządzenia.
+
 ## 0.32.0
 - API formularza: własny „Klucz w JSON” dla pola (`config.json_keys`). Pola dodane w formularzu dostają przy zapisie klucz z etykiety.
 

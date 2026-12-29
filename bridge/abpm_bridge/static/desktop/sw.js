@@ -9,7 +9,8 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      // only our own old caches: the XBPM worker on the same origin keeps its "xbpm-shell-" one
+      for (const key of await caches.keys()) if (key.startsWith("xbpm-desktop-shell-") && key !== CACHE) await caches.delete(key);
       await self.clients.claim();
     })(),
   );

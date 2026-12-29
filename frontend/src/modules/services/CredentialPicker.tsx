@@ -1,17 +1,33 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { KeyRound, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, ChoiceList, PickerDialog, type PickerSource } from "@/modules/design_system";
+import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { Credential } from "./credentialKinds";
 
-const CRED_SOURCE: PickerSource<Credential> = { path: "/credentials", toItem: (c) => ({ id: c.id, label: c.name }) };
+const toItem = (c: Credential) => ({ id: c.id, label: c.name });
+
+/** Wskazane poświadczenie (lista z jednym albo pusta), żeby pokazać jego nazwę i rodzaj. */
+export function useSelectedCredential(id: string): Credential[] {
+  const [found, setFound] = useState<Credential[]>([]);
+  useEffect(() => {
+    if (!id) return;
+    api<Credential>(`/credentials/${id}`).then(
+      (c) => setFound([c]),
+      () => setFound([]),
+    );
+  }, [id]);
+  return found;
+}
 
 /** Wybór poświadczenia: przycisk z bieżącą nazwą, wybór zawsze w oknie z szukaniem. */
-export function CredentialPicker({ label, value, creds, onChange, error }: { label: string; value: string | null; creds: Credential[]; onChange: (id: string | null) => void; error?: string | null }) {
+export function CredentialPicker({ label, value, creds = [], kinds, onChange, error }: { label: string; value: string | null; /** znane poświadczenia (do nazwy bieżącego) */ creds?: Credential[]; /** tylko te rodzaje do wyboru */ kinds?: readonly string[]; onChange: (id: string | null, picked?: Credential) => void; error?: string | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const current = creds.find((c) => c.id === value);
+  const [picked, setPicked] = useState<Credential | null>(null);
+  const current = creds.find((c) => c.id === value) ?? (picked?.id === value ? picked : undefined);
+  const source: PickerSource<Credential> = { path: kinds ? `/credentials?kind=${kinds.join(",")}` : "/credentials", toItem };
   return (
     <div className="space-y-1">
       <p className="text-sm font-medium">{label}</p>
@@ -31,14 +47,16 @@ export function CredentialPicker({ label, value, creds, onChange, error }: { lab
         open={open}
         onOpenChange={setOpen}
         title={label}
-        source={CRED_SOURCE}
+        source={source}
         render={(rows) => (
           <ChoiceList
             label={label}
             value={value ?? ""}
             choices={rows.map((c) => ({ value: c.id, label: c.name, detail: t(`cred.kind.${c.kind}`) }))}
             onChange={(id) => {
-              onChange(id || null);
+              const found = rows.find((c) => c.id === id);
+              setPicked(found ?? null);
+              onChange(id || null, found);
               setOpen(false);
             }}
           />

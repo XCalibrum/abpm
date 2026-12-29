@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, PickerField, Tile, TileActions, TileGrid, TileIcon, ToggleList, useClientList } from "@/modules/design_system";
+import { useNavigate, useParams } from "react-router-dom";
+import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, LinkButton, PERSON_SOURCE, PickerField, Tile, TileActions, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
@@ -60,7 +60,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
             </FileImportButton>
           ) : undefined
         }
-        renderTile={(p, { dnd, reload, fail }) => <Tile subtitleRef={`page:${p.id}:description`} to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} />} />}
+        renderTile={(p, { dnd, reload, fail }) => <Tile subtitleRef={`page:${p.id}:description`} to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} extra={can("object.manage") ? <LinkButton to={`/config/pages/${p.id}/share`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("pages.share")}: ${p.name}`} title={`${t("pages.share")}: ${p.name}`}><Users size={14} aria-hidden /></LinkButton> : undefined} />} />}
       />
     );
   }
@@ -82,9 +82,6 @@ export function PagesPage({ config = false }: { config?: boolean }) {
   );
 }
 
-interface Targets {
-  users: { id: string; username: string; display_name: string }[];
-}
 interface Shares {
   users: string[];
   roles: string[];
@@ -96,25 +93,19 @@ export function PageSharePage() {
   const { pageId = "" } = useParams();
   const roleSource = useRoleSource();
   const [name, setName] = useState("…");
-  const [targets, setTargets] = useState<Targets | null>(null);
   const [shares, setShares] = useState<Shares>({ users: [], roles: [] });
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    Promise.all([api<{ name: string }>(`/pages/${pageId}`), api<Targets>("/pages/share-targets"), api<Shares>(`/pages/${pageId}/shares`)]).then(
-      ([p, tg, sh]) => {
+    Promise.all([api<{ name: string }>(`/pages/${pageId}`), api<Shares>(`/pages/${pageId}/shares`)]).then(
+      ([p, sh]) => {
         setName(p.name);
-        setTargets(tg);
         setShares(sh);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
   }, [pageId]);
-  const toggle = (kind: "users", id: string, on: boolean) => {
-    setSaved(false);
-    setShares((s) => ({ ...s, [kind]: on ? [...s[kind], id] : s[kind].filter((x) => x !== id) }));
-  };
   const submit = async () => {
     setBusy(true);
     try {
@@ -130,16 +121,13 @@ export function PageSharePage() {
   return (
     <FormPage title={t("pages.share")} crumbs={[{ label: t("nav.pages_config"), to: "/config/pages" }, { label: name, to: `/config/pages/${pageId}` }]} cancelTo="/config/pages" onSubmit={submit} busy={busy} errors={errors}>
       {saved && <p role="status" className="text-sm text-success">{t("pages.share_saved")}</p>}
-      <Card title={t("pages.share_users")}>
-        <ToggleList label={t("pages.share_users")} items={(targets?.users ?? []).map((u) => ({ key: u.id, label: u.display_name || u.username, detail: u.username, checked: shares.users.includes(u.id) }))} onToggle={(k, on) => toggle("users", k, on)} />
+      <Card title={t("pages.share_users")} collapseKey="page.share.users">
+        <PickerField modalOnly label={t("pages.share_users")} source={PERSON_SOURCE} value={shares.users} onChange={(users) => (setSaved(false), setShares((s) => ({ ...s, users })))} empty={<p className="text-sm text-muted">{t("pages.share_no_users")}</p>} addLabel={t("picker.add")} />
       </Card>
-      <Card title={t("pages.share_roles")}>
+      <Card title={t("pages.share_roles")} collapseKey="page.share.roles">
         <PickerField modalOnly label={t("pages.share_roles")} source={roleSource} value={shares.roles} onChange={(roles) => (setSaved(false), setShares((s) => ({ ...s, roles })))} empty={null} addLabel={t("picker.add")} />
       </Card>
       <p className="text-xs text-muted">{t("pages.share_hint")}</p>
-      <Link to={`/config/pages/${pageId}/public`} className="link inline-block text-sm">
-        {t("pages.public.title")}
-      </Link>
     </FormPage>
   );
 }

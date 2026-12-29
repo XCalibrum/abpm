@@ -74,7 +74,7 @@ def page_tools(
             pub = await pages.find_publication(s, page_id)
             # tylko informacja: link publiczny włącza, zmienia i wyłącza wyłącznie człowiek
             out["public_link"] = {"enabled": bool(pub and pub.enabled)}
-            # tablety dodaje, łączy i odwołuje wyłącznie człowiek (podwidok „Urządzenia” strony)
+            # tablety dodaje, łączy i odwołuje wyłącznie człowiek („Urządzenia” w usłudze „Strona”)
             out["devices"] = await pages.device_names(s, page_id)
             return out
 
@@ -192,7 +192,7 @@ def page_tools(
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_get_page",
-                description="Strona z komponentami (pełna definicja), informacją, czy ma włączony link publiczny, i listą tabletów (kiosk), które ją pokazują. Tablety dodaje, łączy i odwołuje tylko człowiek. Paczkę strony na własny serwer (ZIP) człowiek pobiera na ekranie linku publicznego.",
+                description="Strona z komponentami (pełna definicja), informacją, czy ma włączony link publiczny, i listą tabletów (kiosk), które ją pokazują. Tablety dodaje, łączy i odwołuje tylko człowiek. Link publiczny, paczkę strony na własny serwer (ZIP) i tablety człowiek prowadzi w Usługach wyzwalających (usługa „Strona”).",
                 input_schema=_ID,
                 handler=get_page,
                 read_only=True,

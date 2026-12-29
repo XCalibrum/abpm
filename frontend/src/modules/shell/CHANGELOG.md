@@ -1,5 +1,9 @@
 # CHANGELOG — F01 shell
 
+## 0.26.2 (2026-12-29)
+
+- „Usługi wyzwalające” widzi też osoba z samym `object.manage` (usługi „Strona”).
+
 ## 0.26.1 (2026-12-29)
 - Kiosk (`/kiosk/…`) działa bez logowania (dostęp daje token urządzenia) i ma własny komunikat o braku sieci zamiast „Przerwy technicznej”.
 

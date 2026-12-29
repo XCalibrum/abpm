@@ -34,8 +34,8 @@ _SAMPLE = {
 }
 
 
-def _summary(svc: Any) -> dict[str, Any]:
-    out = triggers.to_dict(svc)
+def _summary(svc: Any, shown: dict[str, Any] | None = None) -> dict[str, Any]:
+    out = shown or triggers.to_dict(svc)
     return {
         "id": out["id"],
         "name": out["name"],
@@ -44,6 +44,7 @@ def _summary(svc: Any) -> dict[str, Any]:
         "enabled": out["enabled"],
         **({"external": True} if out["config"].get("external") else {}),
         "listener": out["listener"],
+        **({"page": out["page"]["name"]} if out.get("page") else {}),
         **({"cron": out["config"].get("cron")} if out["kind"] == "schedule" else {}),
         "has_sample": bool(out["config"].get("sample")),
         "link": link_for("trigger", out["id"]),
@@ -74,8 +75,9 @@ def trigger_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             found = (await triggers.page_services(s, actor, q=q, limit=limit, offset=offset)).listed
+            shown = await triggers.describe_pages(s, [triggers.to_dict(v) for v in found.items])
             return {
-                "items": [_summary(svc) for svc in found.items],
+                "items": [_summary(v, d) for v, d in zip(found.items, shown, strict=True)],
                 "total": found.total,
                 "offset": offset,
             }
@@ -254,7 +256,7 @@ def trigger_tools(
                 "(schedule, z cron w config). Procesy czekają na zdarzenie w bloczku startowym. "
                 "Rodzaj addon to zdarzenia z dodatku, np. z urządzenia w UDM (źródło zakłada i zmienia administrator w "
                 "dodatku). Kafka, rabbitmq i addon mają listener.state: connected, connecting, "
-                "stopped albo error (z listener.error). Odpowiedź ma total: dalsze pozycje przez offset, szukanie po nazwie przez q."
+                "stopped albo error (z listener.error). Rodzaj page (Strona) to link publiczny i tablety strony (page = nazwa strony, enabled = link działa): zakłada, włącza i usuwa go tylko człowiek. Odpowiedź ma total: dalsze pozycje przez offset, szukanie po nazwie przez q."
             ),
             input_schema={
                 "type": "object",

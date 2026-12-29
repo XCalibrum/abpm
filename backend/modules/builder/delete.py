@@ -243,6 +243,7 @@ def delete_tools(
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
             svc = await triggers.get(s, item_id)
             identity.access.ensure_edit(actor, svc, "usługa wyzwalająca")
+            # bez ``actor``: usługi „Strona” agent nie usuwa (link i urządzenia prowadzi człowiek)
             await triggers.delete_service(s, item_id)
 
         return await remove(grant, P.TRIGGER_MANAGE, "trigger", item_id, work, use_check="trigger")

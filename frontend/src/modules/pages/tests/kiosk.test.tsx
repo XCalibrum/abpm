@@ -87,11 +87,11 @@ describe("Urządzenia strony", () => {
     const device = { id: "d1", name: "Recepcja", idle_seconds: 60, refresh_seconds: 60, paired: false, paired_at: null, last_seen_at: null, code_expires_at: "2999-01-01T10:00:00Z" };
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "POST /pages/p1/devices": () => ({ json: { ...device, slug: "s1", code: "ABCD-EFGH" } }),
-      "GET /pages/p1/devices?limit=1": () => ({ json: { page: "Salka", published: true, consent: true, slug: "s1", icon: "x", items: [], total: 1 } }),
-      "GET /pages/p1/devices/d1": () => ({ json: { ...device, slug: "s1" } }),
+      "POST /trigger-services/p1/devices": () => ({ json: { ...device, slug: "s1", code: "ABCD-EFGH" } }),
+      "GET /trigger-services/p1/devices?limit=1": () => ({ json: { page: "Salka", published: true, consent: true, slug: "s1", icon: "x", items: [], total: 1 } }),
+      "GET /trigger-services/p1/devices/d1": () => ({ json: { ...device, slug: "s1" } }),
     });
-    renderApp(<App />, { route: "/config/pages/p1/devices/new" });
+    renderApp(<App />, { route: "/config/triggers/p1/devices/new" });
     await user.type(await screen.findByRole("textbox", { name: /Nazwa urządzenia/ }), "Recepcja");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(await screen.findByText("ABCD-EFGH")).toBeInTheDocument();

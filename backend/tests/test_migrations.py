@@ -528,3 +528,57 @@ def test_0063_moves_schedule_binding_from_service_config_into_process_spec(tmp_p
     assert event == "Co rano"
     expected = {"kind": "event", "event": "Co rano", "params": {"klient": "ACME"}}
     assert json.loads(draft)["trigger"] == expected == json.loads(published)["trigger"]
+
+
+def test_0137_gives_existing_links_and_devices_a_page_service(tmp_path: Path):
+    """Link i tablety włączone w edytorze strony dostają usługę „Strona”, a ich tokeny zostają bez zmian."""
+    from sqlalchemy import text
+
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'data.db').as_posix()}"
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+    cfg.cmd_opts = type("Opts", (), {"x": [f"url={url}"]})()  # type: ignore[assignment]
+    command.upgrade(cfg, "0136")
+    engine = create_engine(url.replace("+aiosqlite", ""))
+    now = "2026-12-29 10:00:00"
+    with engine.begin() as db:
+        db.execute(
+            text(
+                "INSERT INTO users (id, username, display_name, is_technical, is_active, created_at) "
+                "VALUES ('u1', 'ola', 'Ola', 0, 1, :now)"
+            ),
+            {"now": now},
+        )
+        for page_id, name in (("p1", "Oferta"), ("p2", "Salka"), ("p3", "Bez linku")):
+            db.execute(
+                text(
+                    "INSERT INTO pages (id, name, description, components, version, in_menu, owner_id, created_at, updated_at) "
+                    "VALUES (:id, :name, '', '[]', 0, 1, 'u1', :now, :now)"
+                ),
+                {"id": page_id, "name": name, "now": now},
+            )
+        db.execute(
+            text(
+                "INSERT INTO page_publications (page_id, enabled, login_required, external, origins, token_hash, "
+                "token_sealed, grants, updated_by, updated_at) VALUES ('p1', 1, 0, 0, '[]', 'h1', 's1', '{}', 'u1', :now)"
+            ),
+            {"now": now},
+        )
+        db.execute(
+            text(
+                "INSERT INTO page_devices (id, page_id, name, idle_seconds, refresh_seconds, token_hash, created_by, "
+                "created_at) VALUES ('d1', 'p2', 'Recepcja', 60, 60, 'h2', 'u1', :now)"
+            ),
+            {"now": now},
+        )
+    command.upgrade(cfg, "head")
+    with engine.connect() as db:
+        rows = db.execute(
+            text("SELECT name, page_id, kind, owner_id FROM trigger_services ORDER BY name")
+        ).all()
+        assert [tuple(r) for r in rows] == [
+            ("Oferta", "p1", "page", "u1"),
+            ("Salka", "p2", "page", "u1"),
+        ]
+        assert db.execute(text("SELECT token_hash FROM page_publications")).scalar() == "h1"
+        assert db.execute(text("SELECT token_hash FROM page_devices")).scalar() == "h2"

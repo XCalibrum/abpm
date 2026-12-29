@@ -26,6 +26,9 @@ class TriggerService(Audited, Owned, Shared, Foldered, Base):
     kind: Mapped[str] = mapped_column(String(12), nullable=False)
     event_name: Mapped[str] = mapped_column(String(120), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    #: tylko ``kind = page``: strona, której link i urządzenia prowadzi usługa (jedna usługa na stronę). Bez klucza
+    #: obcego (dodanie go w SQLite przebudowuje tabelę), usunięcie strony sprząta ``service.on_page_deleted``
+    page_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True, index=True)
     #: webhook: ``{"token_hash": …}`` · kafka: ``{"bootstrap_servers", "topic", "group_id"}``
     config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     #: ostatni błąd źródła (np. brak połączenia z Kafką) — do pokazania w UI

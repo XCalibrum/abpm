@@ -287,14 +287,6 @@ async def test_role_share_reaches_everyone_with_the_role(client, container, worl
     assert (await client.get(f"/api/pages/{page['id']}")).status_code == 404
 
 
-async def test_share_targets_lists_users_and_roles(client):
-    await client.post(
-        "/api/users", json={"username": "ola", "display_name": "Ola", "roles": ["executor"]}
-    )
-    out = (await client.get("/api/pages/share-targets")).json()
-    assert "ola" in [u["username"] for u in out["users"]] and "executor" in out["roles"]
-
-
 async def test_export_import_roundtrip_between_instances_uses_object_keys(client, world):
     page = await _create(client, world)
     page_file = (await client.get(f"/api/pages/{page['id']}/export")).json()

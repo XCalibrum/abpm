@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Webhook, Zap } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ChoiceList, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
+import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
 import { AddonSlot, useAddons, type TriggerDraft } from "@/modules/addons";
 import { addonIcon } from "@/modules/shell";
 import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
+import { PageServicePage } from "@/modules/pages/PublicLink";
+import type { PageSummary } from "@/modules/pages/pagesApi";
+import { CredentialPicker, useSelectedCredential } from "@/modules/services/CredentialPicker";
+import type { Credential } from "@/modules/services/credentialKinds";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { EventsPanel, EventStatsLine, formatTime, STATUS_LOOK, type EventStats, type TriggerEvent } from "./TriggerEvents";
@@ -19,27 +23,11 @@ import { webhookConfig, WebhookOptions, webhookState, type WebhookConfig } from 
 const BASE = "/config/triggers";
 const BROKER_CREDENTIALS = ["basic", "bearer", "oauth2_client_credentials", "oauth2_jwt"];
 
-/** Wybór poświadczenia ogólnego dla tematu albo kolejki. Ponowny klik odznacza (połączenie bez logowania). */
-function CredentialChoice({ creds, value, onChange }: { creds: { id: string; name: string; kind: string }[]; value: string; onChange: (id: string) => void }) {
-  const t = useT();
-  if (creds.length === 0)
-    return (
-      <p className="text-sm text-muted">
-        {t("trigger.kafka.no_credentials")} <Link to="/config/credentials" className="link">{t("trigger.kafka.add_credential")}</Link>
-      </p>
-    );
-  return (
-    <div className="space-y-1">
-      <div className="text-sm font-medium">{t("trigger.broker.credential")}</div>
-      <ChoiceList label={t("trigger.broker.credential")} value={value || null} onChange={(v) => onChange(v === value ? "" : v)} choices={creds.map((c) => ({ value: c.id, label: `${c.name} (${t(`cred.kind.${c.kind}`)})` }))} />    </div>
-  );
-}
-
 const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq" || kind === "addon";
 
 /** `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Pola źródła w formularzu daje dodatek. */
-export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon";
-const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, addon: Cable };
+export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon" | "page";
+const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, addon: Cable, page: Globe };
 /** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
 type ServiceProcess = { id: string; name: string; inactive?: "unpublished" | "draft" | null };
 /** Harmonogram nie publikuje zdarzenia: uruchamia wskazane procesy z zapisanymi parametrami. */
@@ -70,6 +58,9 @@ export interface TriggerService extends AuditInfo {
   listener?: ListenerStatus | null;
   events?: EventStats | null;
   schedule?: ScheduleInfo | null;
+  page_id?: string | null;
+  /** tylko rodzaj „Strona”: stan z publikacji strony */
+  page?: { name: string; published: boolean; login_required: boolean; stale: number; devices: number } | null;
 }
 export type ListenerState = "stopped" | "connecting" | "connected" | "waiting" | "error";
 interface ListenerStatus {
@@ -157,12 +148,16 @@ export const REFRESH_MS = 5000;
 export function TriggersPage() {
   const t = useT();
   const bridge = useBridge();
+  const { can } = useCurrentUser();
+  // edytor stron bez uprawnień do usług prowadzi tu tylko usługi „Strona”
+  const manages = can("trigger.manage");
   useEffect(() => {
+    if (!manages) return;
     const reconnect = () => void api("/trigger-services/reconnect", { method: "POST", note: "save.reconnect" }).catch(() => undefined);
     reconnect();
     const timer = setInterval(reconnect, RECONNECT_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [manages]);
   // w filtrze tylko rodzaje, które występują wśród usług (przychodzą z serwera razem ze stroną)
   const kindLabel = t("filters.kind");
   const kindFilter: ListFilter<never> = {
@@ -196,10 +191,10 @@ export function TriggersPage() {
           to={`${BASE}/${s.id}`}
           mark={<TileIcon icon={KIND_ICON[s.kind] ?? Radio} of={{ kind: "trigger", id: s.id }} />}
           title={s.name}
-          subtitle={scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
+          subtitle={s.kind === "page" ? (s.page?.name ?? "") : scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
-          action={<TileActions sharing={{ visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t("trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          action={<TileActions sharing={s.kind === "page" && !manages ? undefined : { visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t(s.kind === "page" ? "pages.public.delete_confirm" : "trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           metaStacked
           meta={[
             // rodzaj i stan w jednej linii, reszta każda w swojej
@@ -215,18 +210,23 @@ export function TriggersPage() {
                   {t("trigger.error")}
                 </span>
               ) : (
-                <span>{t(s.enabled ? "trigger.enabled" : "trigger.disabled")}</span>
+                <span>{t(s.kind === "page" ? (s.enabled ? "trigger.page.on" : "trigger.page.off") : s.enabled ? "trigger.enabled" : "trigger.disabled")}</span>
               )}
             </span>,
+            ...(s.page?.stale ? [<span key="stale" className="text-warning">{t("pages.public.stale_tile")}</span>] : []),
+            ...(s.page?.devices ? [<span key="devices">{t("trigger.page.devices", { count: s.page.devices })}</span>] : []),
             ...(bridge.enabled && s.config.external ? [<span key="external">{t("trigger.external.tile")}</span>] : []),
             ...(s.address_available === false ? [<span key="legacy" className="text-warning">{t("trigger.legacy_tile")}</span>] : []),
-            ...(s.events ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),
+            ...(s.events && s.kind !== "page" ? [<EventStatsLine key="events" stats={s.events} schedule={scheduled(s.kind)} />] : []),
           ]}
         />
       )}
     />
   );
 }
+
+/** Strony do wyboru w oknie z szukaniem i stronami. */
+const PAGE_SOURCE: PickerSource<PageSummary> = { path: "/pages", toItem: (p) => ({ id: p.id, label: p.name, detail: p.description, folder_id: p.folder_id }) };
 
 /** Nowa usługa albo jej zmiana (`/config/triggers/new`, `/config/triggers/:id`): nazwa, rodzaj, zdarzenie, połączenie. */
 export function TriggerFormPage() {
@@ -236,7 +236,18 @@ export function TriggerFormPage() {
   const [params] = useSearchParams();
   const editing = serviceId !== "new";
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<TriggerKind>((["schedule", "form"] as const).find((k) => k === params.get("kind")) ?? "webhook");
+  const { can } = useCurrentUser();
+  const manages = can("trigger.manage");
+  const [kind, setKind] = useState<TriggerKind>((["schedule", "form", "page"] as const).find((k) => k === params.get("kind")) ?? (manages ? "webhook" : "page"));
+  const [pageId, setPageId] = useState(params.get("page") ?? "");
+  // nazwa nowej usługi „Strona” to domyślnie nazwa strony
+  useEffect(() => {
+    if (editing || kind !== "page" || !pageId) return;
+    api<{ name: string }>(`/pages/${pageId}`).then(
+      (found) => setName((now) => now || found.name),
+      () => undefined,
+    );
+  }, [editing, kind, pageId]);
   const [cron, setCron] = useState("0 8 * * 1-5");
   const [eventName, setEventName] = useState("");
   const [enabled, setEnabled] = useState(true);
@@ -244,14 +255,9 @@ export function TriggerFormPage() {
   const [sec, setSec] = useState({ tls: false, sasl_mechanism: "PLAIN", credential_id: "", ca_pem: "" });
   const [rabbit, setRabbit] = useState({ url: "", queue: "", exchange: "", routing_key: "", prefetch: "10", credential_id: "" });
   // poświadczenia ogólne do brokerów: login i hasło, token albo OAuth2
-  const [brokerCreds, setBrokerCreds] = useState<{ id: string; name: string; kind: string }[]>([]);
-  useEffect(() => {
-    api<{ items: { id: string; name: string; kind: string }[] }>("/credentials?limit=100").then(
-      (r) => setBrokerCreds(r.items.filter((c) => BROKER_CREDENTIALS.includes(c.kind))),
-      () => setBrokerCreds([]),
-    );
-  }, []);
-  const loginCred = brokerCreds.find((c) => c.id === sec.credential_id)?.kind === "basic";
+  const chosen = useSelectedCredential(sec.credential_id || rabbit.credential_id);
+  const [pickedCred, setPickedCred] = useState<Credential | null>(null);
+  const loginCred = (pickedCred?.id === sec.credential_id ? pickedCred : chosen.find((c) => c.id === sec.credential_id))?.kind === "basic";
   const secConfig = () => ({
     tls: sec.tls,
     ...(sec.tls && sec.ca_pem.trim() ? { ca_pem: sec.ca_pem } : {}),
@@ -273,7 +279,6 @@ export function TriggerFormPage() {
   const [audit, setAudit] = useState<TriggerService | null>(null);
   // usługi z dodatku: rodzaj do wyboru obok pozostałych; trasy dodatku wymagają uprawnienia z jego menu
   const locale = useLocale();
-  const { can } = useCurrentUser();
   const sources = useAddons().installed.filter((a) => a.triggers && (!a.menu?.permission || can(a.menu.permission)));
   const [picked, setPicked] = useState("");
   const addonId = editing ? audit?.config.addon : picked;
@@ -355,6 +360,10 @@ export function TriggerFormPage() {
     navigate(back, { replace: true });
   };
   const submit = async () => {
+    if (kind === "page" && !pageId) {
+      setErrors([t("trigger.page.pick")]);
+      return;
+    }
     if (kind === "addon" && !editing && !draft) {
       setErrors([t("trigger.addon.incomplete")]);
       return;
@@ -363,6 +372,12 @@ export function TriggerFormPage() {
     try {
       if (kind === "addon" && draft) {
         await submitAddon(draft);
+        return;
+      }
+      if (kind === "page") {
+        const made = await api<{ id: string }>("/trigger-services", { method: "POST", body: { name, kind, event_name: "", config: { page_id: pageId } } });
+        if (folder) await api(`/trigger-services/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+        navigate(`${BASE}/${made.id}`, { replace: true });
         return;
       }
       const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger, new Set(formState(audit?.config).form.sections.flatMap((sec) => sec.fields.map((f) => f.key)))), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
@@ -403,12 +418,15 @@ export function TriggerFormPage() {
     );
   const formProcess = processes.find((p) => p.id === formTrigger.process_id);
   /** W formularzu przełączniki należą do „Udostępnianie”, w pozostałych rodzajach stoją na końcu. */
-  const switches = !(editing && listens(kind)) && (
+  const switches = !(editing && listens(kind)) && kind !== "page" && (
     <div className="flex flex-wrap gap-x-8 gap-y-2">
       <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
       {(hasAddress(kind) || isForm(kind)) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />}
     </div>
   );
+
+  if (editing && !audit && !errors.length) return <ProgressIndicator active step={t("common.loading")} />;
+  if (audit?.kind === "page") return <PageServicePage service={audit} back={back} />;
 
   return (
     <>
@@ -465,10 +483,10 @@ export function TriggerFormPage() {
         {editing && <EventsPanel serviceId={serviceId} schedule={scheduled(kind)} />}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
         <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
-        {!isForm(kind) && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
-        {!isForm(kind) && !scheduled(kind) && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
+        {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
+        {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
         {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
-        {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))]} /></div>}
+        {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
         {kind === "addon" && audit?.config.addon && (
           <p className="text-sm">
             {t("trigger.addon.source")}:{" "}
@@ -491,6 +509,7 @@ export function TriggerFormPage() {
             }
           />
         )}
+        {kind === "page" && !editing && <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
         {scheduled(kind) && <CronField value={cron} onChange={setCron} error={field("config.cron")} />}
         {kind === "kafka" && (
@@ -498,7 +517,16 @@ export function TriggerFormPage() {
             <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />
             <InputField label={t("trigger.kafka.topic")} value={cfg.topic} onChange={(v) => setCfg({ ...cfg, topic: v })} required />
             <InputField label={t("trigger.kafka.group")} value={cfg.group_id} onChange={(v) => setCfg({ ...cfg, group_id: v })} required />
-            <CredentialChoice creds={brokerCreds} value={sec.credential_id} onChange={(v) => setSec({ ...sec, credential_id: v })} />
+            <CredentialPicker
+              label={t("trigger.broker.credential")}
+              value={sec.credential_id || null}
+              creds={chosen}
+              kinds={BROKER_CREDENTIALS}
+              onChange={(id, cred) => {
+                setPickedCred(cred ?? null);
+                setSec({ ...sec, credential_id: id ?? "" });
+              }}
+            />
             {loginCred && (
               <Segmented<string>
                 label={t("trigger.kafka.mechanism")}
@@ -519,7 +547,7 @@ export function TriggerFormPage() {
           <>
             <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
             <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
-            <CredentialChoice creds={brokerCreds} value={rabbit.credential_id} onChange={(v) => setRabbit({ ...rabbit, credential_id: v })} />
+            <CredentialPicker label={t("trigger.broker.credential")} value={rabbit.credential_id || null} creds={chosen} kinds={BROKER_CREDENTIALS} onChange={(id) => setRabbit({ ...rabbit, credential_id: id ?? "" })} />
             <details className="rounded-md border border-border" open={Boolean(rabbit.exchange || rabbit.routing_key)}>
               <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("trigger.rabbit.binding")}</summary>
               <div className="grid gap-3 p-3 sm:grid-cols-3">

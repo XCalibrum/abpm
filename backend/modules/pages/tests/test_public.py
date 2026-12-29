@@ -160,8 +160,18 @@ async def clinic(client):
     }
 
 
+async def _base(client, page_id: str) -> str:
+    """Adres usługi „Strona” tej strony (przez nią prowadzi się link i urządzenia)."""
+    found = (await client.get(f"/api/trigger-services?page={page_id}")).json()["items"]
+    if not found:
+        name = (await client.get(f"/api/pages/{page_id}")).json()["name"]
+        body = {"name": name, "kind": "page", "config": {"page_id": page_id}}
+        found = [(await client.post("/api/trigger-services", json=body)).json()]
+    return f"/api/trigger-services/{found[0]['id']}"
+
+
 async def _preview(client, page_id: str) -> dict:
-    r = await client.get(f"/api/pages/{page_id}/public")
+    r = await client.get(f"{await _base(client, page_id)}/public")
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -179,7 +189,7 @@ async def _enable(client, root: str, pages: list[str] | None = None, **extra) ->
         if pages is None or p["id"] in pages
     }
     r = await client.put(
-        f"/api/pages/{root}/public", json={"enabled": True, "pages": wanted, **extra}
+        f"{await _base(client, root)}/public", json={"enabled": True, "pages": wanted, **extra}
     )
     assert r.status_code == 200, r.text
     return r.json()["path"].rsplit("/", 1)[1]
@@ -272,7 +282,7 @@ async def test_changed_component_needs_approval_again(client, clinic):
     assert next(c for c in root["components"] if c["id"] == "lista")["changed"]
     # zgoda na postać, której właściciel nie widział, jest odrzucana
     stale = await client.put(
-        f"/api/pages/{clinic['root']}/public",
+        f"{await _base(client, clinic['root'])}/public",
         json={"enabled": True, "pages": {clinic["root"]: {"lista": {"fp": "stary"}}}},
     )
     assert stale.status_code == 409
@@ -337,7 +347,7 @@ async def test_write_actions_are_separate_consents(client, clinic):
         for p in state["pages"]
     }
     r = await client.put(
-        f"/api/pages/{clinic['root']}/public", json={"enabled": True, "pages": wanted}
+        f"{await _base(client, clinic['root'])}/public", json={"enabled": True, "pages": wanted}
     )
     token = r.json()["path"].rsplit("/", 1)[1]
     day = _monday().isoformat()
@@ -447,7 +457,7 @@ async def test_chat_and_process_are_never_public(client, clinic):
     row = (await _preview(client, page["id"]))["pages"][0]["components"][0]
     assert "nie działa na stronie publicznej" in row["blocked"]
     refused = await client.put(
-        f"/api/pages/{page['id']}/public",
+        f"{await _base(client, page['id'])}/public",
         json={"enabled": True, "pages": {page["id"]: {"c": {"fp": ""}}}},
     )
     assert refused.status_code == 422
@@ -468,7 +478,7 @@ async def test_disable_new_link_login_bridge_and_limits(client, container, clini
     await _enable(client, root, external=True)
     assert (await client.get(f"/api/bridge/public-pages/{token}")).status_code == 200
 
-    rotated = await client.post(f"/api/pages/{root}/public/rotate")
+    rotated = await client.post(f"{await _base(client, root)}/public/rotate")
     fresh = rotated.json()["path"].rsplit("/", 1)[1]
     assert (await client.get(f"/api/public-pages/{token}")).status_code == 404
     assert (await client.get(f"/api/public-pages/{fresh}")).status_code == 200
@@ -485,7 +495,7 @@ async def test_disable_new_link_login_bridge_and_limits(client, container, clini
     codes = [(await client.get(f"/api/public-pages/{fresh}")).status_code for _ in range(4)]
     assert codes == [200, 200, 429, 429]
 
-    r = await client.put(f"/api/pages/{root}/public", json={"enabled": False})
+    r = await client.put(f"{await _base(client, root)}/public", json={"enabled": False})
     assert r.status_code == 200
     monkeypatch.setattr(public_api, "_reads", type(public_api._reads)(300, 60.0))
     assert (await client.get(f"/api/public-pages/{fresh}")).status_code == 404
@@ -497,7 +507,9 @@ async def test_disable_new_link_login_bridge_and_limits(client, container, clini
 async def test_frame_origins_are_validated_and_sent(client, clinic):
     root = clinic["root"]
     for bad in ("https://a.pl/x", "*", "https://a.pl; script-src *", "javascript:1", "a.pl"):
-        r = await client.put(f"/api/pages/{root}/public", json={"enabled": True, "origins": [bad]})
+        r = await client.put(
+            f"{await _base(client, root)}/public", json={"enabled": True, "origins": [bad]}
+        )
         assert r.status_code == 422, bad
     token = await _enable(client, root, origins=["https://firma.example/", "http://a.example:8080"])
     r = await client.get(f"/api/public-pages/{token}/frame")

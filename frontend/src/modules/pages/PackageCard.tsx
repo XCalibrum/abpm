@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** „Paczka na własny serwer” na ekranie linku publicznego. Korzysta z tego, co jest już zapisane. */
+/** „Paczka na własny serwer” w usłudze „Strona”. Korzysta z tego, co jest już zapisane. */
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { Alert, Button, Card, InputField, ProgressIndicator, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, ProgressIndicator } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { buildPackage } from "./packageZip";
 import type { Publication } from "./PublicLink";
@@ -13,26 +13,20 @@ const fileName = (name: string) => `${name.replace(/[^\p{L}\p{N}]+/gu, "-").repl
 
 export function PackageCard({ state, name }: { state: Publication; name: string }) {
   const t = useT();
-  const direct = window.location.origin;
-  const bridge = trim(state.bridge_url ?? "");
-  const [address, setAddress] = useState(bridge && state.external ? bridge : direct);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const url = trim(address);
+  // bez wybierania: adres wskazuje serwer (most albo Ustawienia), a bez niego ten z przeglądarki
+  const url = trim(state.package_address || window.location.origin);
   const problem = !state.enabled
     ? "need_link"
     : state.login_required
       ? "need_guest"
       : !state.origins.length
         ? "need_origin"
-        : !/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(url)
-          ? "bad_address"
-          : bridge && url === bridge && !state.external
-            ? "need_external"
-            : url.startsWith("http:") && state.origins.some((o) => o.startsWith("https:"))
-              ? "mixed"
-              : null;
+        : url.startsWith("http:") && state.origins.some((o) => o.startsWith("https:"))
+          ? "mixed"
+          : null;
 
   const download = async () => {
     setBusy(true);
@@ -57,8 +51,7 @@ export function PackageCard({ state, name }: { state: Publication; name: string 
   return (
     <Card title={t("pages.package.title")} info={t("pages.package.info")} collapseKey="page.public.package">
       <div className="space-y-3">
-        {bridge && <Segmented label={t("pages.package.address")} value={url === bridge ? "bridge" : url === direct ? "direct" : ""} options={[{ value: "bridge", label: t("pages.package.bridge") }, { value: "direct", label: t("pages.package.direct") }]} onChange={(v) => setAddress(v === "bridge" ? bridge : direct)} />}
-        <InputField label={t("pages.package.address")} value={address} onChange={setAddress} type="url" />
+        <p className="break-all text-sm text-muted">{t("pages.package.address", { address: url })}</p>
         {problem && <p className="text-sm text-muted">{t(`pages.package.${problem}`)}</p>}
         {error && <Alert>{error}</Alert>}
         {busy ? (

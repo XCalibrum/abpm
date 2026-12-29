@@ -49,7 +49,6 @@ import { PageViewPage } from "@/modules/pages/PageView";
 import { PageRecordPage } from "@/modules/pages/RecordPage";
 import { PageRunPage } from "@/modules/pages/RunPage";
 import { PublicPagePage } from "@/modules/pages/PublicPage";
-import { PagePublicPage } from "@/modules/pages/PublicLink";
 import { KioskPage } from "@/modules/pages/KioskPage";
 import { PageDevicePage, PageDevicesPage } from "@/modules/pages/Devices";
 import { PagesPage, PageSharePage } from "@/modules/pages/PagesPage";
@@ -222,10 +221,6 @@ export function App() {
           <Route path="config/pages/new" element={<PageEditorPage />} />
           <Route path="config/pages/:pageId" element={<PageEditorPage />} />
           <Route path="config/pages/:pageId/share" element={<PageSharePage />} />
-          <Route path="config/pages/:pageId/public" element={<PagePublicPage />} />
-          <Route path="config/pages/:pageId/devices" element={<PageDevicesPage />} />
-          <Route path="config/pages/:pageId/devices/new" element={<PageDevicePage />} />
-          <Route path="config/pages/:pageId/devices/:deviceId" element={<PageDevicePage />} />
           <Route path="config/objects" element={<ObjectsPage />} />
           <Route path="config/objects/folders/new" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />
           <Route path="config/objects/folders/:folderId" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />
@@ -247,6 +242,9 @@ export function App() {
           <Route path="config/objects/:objectId/record-triggers/:triggerId" element={<RecordTriggerFormPage />} />
           <Route path="config/triggers" element={<TriggersPage />} />
           <Route path="config/triggers/:serviceId" element={<TriggerFormPage />} />
+          <Route path="config/triggers/:serviceId/devices" element={<PageDevicesPage />} />
+          <Route path="config/triggers/:serviceId/devices/new" element={<PageDevicePage />} />
+          <Route path="config/triggers/:serviceId/devices/:deviceId" element={<PageDevicePage />} />
           <Route path="config/triggers/:serviceId/hook" element={<TriggerHookPage />} />
           <Route path="config/triggers/:serviceId/events" element={<TriggerEventsPage />} />
           <Route path="config/triggers/:serviceId/test" element={<TriggerTestPage />} />

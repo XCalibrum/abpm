@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Urządzenia strony (`/config/pages/:pageId/devices`): tablety przy salce albo recepcji. Lista, dodawanie,
+/** Urządzenia strony (`/config/triggers/:serviceId/devices`): tablety przy salce albo recepcji. Lista, dodawanie,
  *  połączenie kodem (także QR) i odwołanie, a obok ikona aplikacji strony. */
 import { Plus, RefreshCw, Tablet, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,7 +32,7 @@ interface Overview {
 }
 type Paired = Device & { slug: string; code?: string };
 
-const CONFIG = "/config/pages";
+const CONFIG = "/config/triggers";
 
 export const kioskAddress = (slug: string, code: string) => `${window.location.origin}/kiosk/${slug}/#kod=${code}`;
 
@@ -45,7 +45,7 @@ function useStatus() {
   };
 }
 
-function AppCard({ pageId, data, onChanged, onError }: { pageId: string; data: Overview; onChanged: () => void; onError: (m: string) => void }) {
+function AppCard({ serviceId, data, onChanged, onError }: { serviceId: string; data: Overview; onChanged: () => void; onError: (m: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const send = async (make: () => Promise<unknown>) => {
@@ -78,13 +78,13 @@ function AppCard({ pageId, data, onChanged, onError }: { pageId: string; data: O
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) void send(async () => api(`/pages/${pageId}/app-icon`, { method: "PUT", body: { png: await pictureIcon(file) } }));
+                  if (file) void send(async () => api(`/trigger-services/${serviceId}/app-icon`, { method: "PUT", body: { png: await pictureIcon(file) } }));
                 }}
               />
             </label>
             {busy && <ProgressIndicator active step={t("pages.loading")} />}
             {data.icon && (
-              <Button variant="ghost" busy={busy} onClick={() => void send(() => api(`/pages/${pageId}/app-icon`, { method: "DELETE" }))}>
+              <Button variant="ghost" busy={busy} onClick={() => void send(() => api(`/trigger-services/${serviceId}/app-icon`, { method: "DELETE" }))}>
                 {t("pages.devices.icon_reset")}
               </Button>
             )}
@@ -98,7 +98,7 @@ function AppCard({ pageId, data, onChanged, onError }: { pageId: string; data: O
 export function PageDevicesPage() {
   const t = useT();
   const status = useStatus();
-  const { pageId = "" } = useParams();
+  const { serviceId = "" } = useParams();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -107,22 +107,22 @@ export function PageDevicesPage() {
   const load = useCallback(async () => {
     try {
       const query = new URLSearchParams({ q, limit: String(size), offset: String((page - 1) * size) });
-      setData(await api<Overview>(`/pages/${pageId}/devices?${query}`));
+      setData(await api<Overview>(`/trigger-services/${serviceId}/devices?${query}`));
       setError(null);
     } catch (e) {
       setError(humanMessage(e));
     }
-  }, [pageId, q, page, size]);
+  }, [serviceId, q, page, size]);
   useEffect(() => {
     void load();
   }, [load]);
-  const base = `${CONFIG}/${pageId}/devices`;
+  const base = `${CONFIG}/${serviceId}/devices`;
   return (
     <Page
       title={t("pages.devices.title")}
       crumbs={[
-        { label: t("nav.pages_config"), to: CONFIG },
-        { label: data?.page ?? "…", to: `${CONFIG}/${pageId}` },
+        { label: t("nav.triggers"), to: CONFIG },
+        { label: data?.page ?? "…", to: `${CONFIG}/${serviceId}` },
       ]}
       actions={
         <LinkButton to={`${base}/new`} variant="primary">
@@ -139,7 +139,7 @@ export function PageDevicesPage() {
             <Alert>
               <span>{t(data.published ? "pages.devices.consent_missing" : "pages.devices.unpublished")} </span>
               {data.published && (
-                <LinkButton to={`${CONFIG}/${pageId}/public`} variant="ghost">
+                <LinkButton to={`${CONFIG}/${serviceId}`} variant="ghost">
                   {t("pages.devices.consent_open")}
                 </LinkButton>
               )}
@@ -168,7 +168,7 @@ export function PageDevicesPage() {
                       mark={<Tablet size={16} aria-hidden />}
                       title={d.name}
                       meta={[status(d)]}
-                      action={<TileActions editTo={`${base}/${d.id}`} name={d.name} deletePath={`/pages/${pageId}/devices/${d.id}`} deleteTitle={t("pages.devices.revoke")} deleteMessage={t("pages.devices.revoke_confirm", { name: d.name })} onDeleted={load} onError={setError} />}
+                      action={<TileActions editTo={`${base}/${d.id}`} name={d.name} deletePath={`/trigger-services/${serviceId}/devices/${d.id}`} deleteTitle={t("pages.devices.revoke")} deleteMessage={t("pages.devices.revoke_confirm", { name: d.name })} onDeleted={load} onError={setError} />}
                     />
                   ))}
                 </TileGrid>
@@ -176,7 +176,7 @@ export function PageDevicesPage() {
               <Pagination kind="tiles" page={page} size={size} total={data.total} onPage={setPage} onSize={setSize} />
             </div>
           </Card>
-          <AppCard pageId={pageId} data={data} onChanged={() => void load()} onError={setError} />
+          <AppCard serviceId={serviceId} data={data} onChanged={() => void load()} onError={setError} />
           <KioskHelp />
         </>
       )}
@@ -184,7 +184,7 @@ export function PageDevicesPage() {
   );
 }
 
-function NewDevice({ pageId }: { pageId: string }) {
+function NewDevice({ serviceId }: { serviceId: string }) {
   const t = useT();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -192,16 +192,16 @@ function NewDevice({ pageId }: { pageId: string }) {
   const [refresh, setRefresh] = useState("60");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const back = `${CONFIG}/${pageId}/devices`;
+  const back = `${CONFIG}/${serviceId}/devices`;
   const submit = async () => {
     setBusy(true);
     setErrors([]);
     try {
-      const made = await api<Paired>(`/pages/${pageId}/devices`, { method: "POST", body: { name, idle_seconds: Number(idle || 0), refresh_seconds: Number(refresh || 60) } });
+      const made = await api<Paired>(`/trigger-services/${serviceId}/devices`, { method: "POST", body: { name, idle_seconds: Number(idle || 0), refresh_seconds: Number(refresh || 60) } });
       // pierwsza ikona to litera nazwy strony, żeby na tablecie dało się ją odróżnić od XBPM
-      const found = await api<Overview>(`/pages/${pageId}/devices?limit=1`);
+      const found = await api<Overview>(`/trigger-services/${serviceId}/devices?limit=1`);
       const letter = found.icon ? "" : letterIcon(found.page);
-      if (letter) await api(`/pages/${pageId}/app-icon`, { method: "PUT", body: { png: letter } });
+      if (letter) await api(`/trigger-services/${serviceId}/app-icon`, { method: "PUT", body: { png: letter } });
       navigate(`${back}/${made.id}`, { replace: true, state: { code: made.code } });
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -233,7 +233,7 @@ function Qr({ address }: { address: string }) {
   );
 }
 
-function ExistingDevice({ pageId, deviceId }: { pageId: string; deviceId: string }) {
+function ExistingDevice({ serviceId, deviceId }: { serviceId: string; deviceId: string }) {
   const t = useT();
   const locale = useLocale();
   const status = useStatus();
@@ -244,8 +244,8 @@ function ExistingDevice({ pageId, deviceId }: { pageId: string; deviceId: string
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [revoking, setRevoking] = useState(false);
-  const back = `${CONFIG}/${pageId}/devices`;
-  const path = `/pages/${pageId}/devices/${deviceId}`;
+  const back = `${CONFIG}/${serviceId}/devices`;
+  const path = `/trigger-services/${serviceId}/devices/${deviceId}`;
   const load = useCallback(() => api<Paired>(path).then(setDevice, (e: unknown) => setError(humanMessage(e))), [path]);
   useEffect(() => {
     void load();
@@ -352,6 +352,6 @@ function ExistingDevice({ pageId, deviceId }: { pageId: string; deviceId: string
 }
 
 export function PageDevicePage() {
-  const { pageId = "", deviceId = "new" } = useParams();
-  return deviceId === "new" ? <NewDevice pageId={pageId} /> : <ExistingDevice key={deviceId} pageId={pageId} deviceId={deviceId} />;
+  const { serviceId = "", deviceId = "new" } = useParams();
+  return deviceId === "new" ? <NewDevice serviceId={serviceId} /> : <ExistingDevice key={deviceId} serviceId={serviceId} deviceId={deviceId} />;
 }

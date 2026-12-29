@@ -87,6 +87,9 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
 15. **Zdarzenia z dodatku** (`kind = addon`, `config = {addon, source, label, path}`): `Triggers.addon_stream` (podłącza A42 na
     węźle „primary”) daje strumień ładunków, `_consume_addon` zapisuje je jak wiadomości z kolejki. Rodzaju nie ma w `KINDS`,
     bo usługę zakłada tylko dodatek, a `update_service` zostawia jej `config` bez zmian.
+16. **Strona** (`kind = page`, `page_routes.py`): jedna usługa na stronę (`page_id`), bez zdarzenia i procesów. Stan linku, zgody i urządzeń
+    trzyma `pages` (`page_publications`, jedyne źródło prawdy, `enabled` usługi nic tu nie znaczy). Wymaga `object.manage` i właściciela
+    albo administratora, także do odczytu (odpowiedź niesie link). Usunięcie wyłącza link i urządzenia. Migracja `0137`.
 
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).

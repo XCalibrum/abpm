@@ -1,5 +1,9 @@
 # CHANGELOG — services
 
+## 0.18.0 — 2026-12-29
+
+- `CredentialPicker`: kilka rodzajów naraz i poświadczenie nieobowiązkowe. Usługi wyzwalające (Temat, Kolejka, webhook) wybierają poświadczenie w oknie z szukaniem.
+
 ## 0.17.0 — 2026-12-27
 - Formularz operacji: wybór argumentów sterujących.
 

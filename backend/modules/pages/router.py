@@ -16,17 +16,14 @@ from app.core.errors import Issue, ValidationFailed
 from app.core.listing import id_set
 from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
-from modules import settings
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
 from modules.pages import (
     actions,
     apps,
     data,
-    devices,
     page_chat,
     portable,
-    publication,
     record_form,
     service,
     style,
@@ -62,14 +59,6 @@ async def list_pages(
         s, me, q[:100], limit, offset, ids=id_set(ids) if ids else None, exclude=id_set(exclude)
     )
     return {"items": [service.summary(r) for r in rows], "total": total}
-
-
-@router.get("/share-targets")
-async def share_targets(
-    _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
-) -> dict[str, Any]:
-    """Komu można udostępnić stronę: aktywni użytkownicy i role (bez uprawnienia ``user.manage``)."""
-    return await service.share_targets(s)
 
 
 @router.post("/import", status_code=201)
@@ -603,151 +592,6 @@ async def put_shares(
     out = await service.set_shares(s, p, page_id, body.users, body.roles)
     await s.commit()
     return out
-
-
-async def _publication_view(s: AsyncSession, page_id: str, fallback: str) -> dict[str, Any]:
-    bridge = bool(await settings.get_value(s, settings.BRIDGE_ENABLED))
-    url = str(await settings.get_value(s, settings.BRIDGE_URL) or "")
-    return {
-        **await publication.preview(s, page_id),
-        "bridge": bridge,
-        "bridge_url": (url or fallback) if bridge else "",
-    }
-
-
-@router.get("/{page_id}/public")
-async def get_publication(
-    request: Request,
-    page_id: str,
-    _: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    """Link publiczny strony i to, co widzi (albo mógłby zobaczyć) gość."""
-    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
-
-
-@router.put("/{page_id}/public")
-async def put_publication(
-    request: Request,
-    page_id: str,
-    body: publication.PublicationIn,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    await publication.save(s, p, page_id, body)
-    await s.commit()
-    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
-
-
-@router.post("/{page_id}/public/rotate")
-async def rotate_publication(
-    request: Request,
-    page_id: str,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    await publication.rotate(s, p, page_id)
-    await s.commit()
-    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
-
-
-@router.get("/{page_id}/devices")
-async def list_devices(
-    page_id: str,
-    q: str = "",
-    limit: int = 24,
-    offset: int = 0,
-    _: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    """Urządzenia (tablety) tej strony i dane jej aplikacji."""
-    limit, offset = page_params(limit, offset, 100)
-    out = await devices.overview(s, page_id, q[:80], limit, offset)
-    await s.commit()
-    return out
-
-
-@router.post("/{page_id}/devices", status_code=201)
-async def add_device(
-    page_id: str,
-    body: devices.DeviceIn,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    """Nowe urządzenie i jednorazowy kod (pokazywany tylko w tej odpowiedzi)."""
-    out = await devices.add(s, p, page_id, body)
-    await s.commit()
-    return out
-
-
-@router.get("/{page_id}/devices/{device_id}")
-async def get_device(
-    page_id: str,
-    device_id: str,
-    _: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    out = await devices.get(s, page_id, device_id)
-    await s.commit()
-    return out
-
-
-@router.put("/{page_id}/devices/{device_id}")
-async def change_device(
-    page_id: str,
-    device_id: str,
-    body: devices.DeviceIn,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    out = await devices.change(s, p, page_id, device_id, body)
-    await s.commit()
-    return out
-
-
-@router.post("/{page_id}/devices/{device_id}/code")
-async def device_code(
-    page_id: str,
-    device_id: str,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, Any]:
-    out = await devices.new_code(s, p, page_id, device_id)
-    await s.commit()
-    return out
-
-
-@router.delete("/{page_id}/devices/{device_id}", status_code=204)
-async def revoke_device(
-    page_id: str,
-    device_id: str,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> None:
-    """Odwołanie: token przestaje działać od następnego żądania."""
-    await devices.revoke(s, p, page_id, device_id)
-    await s.commit()
-
-
-@router.put("/{page_id}/app-icon")
-async def put_app_icon(
-    page_id: str,
-    body: devices.IconIn,
-    p: Principal = Depends(manage),
-    s: AsyncSession = Depends(db_session),
-) -> dict[str, str]:
-    version = await devices.set_icon(s, p, page_id, body.png)
-    await s.commit()
-    return {"icon": version}
-
-
-@router.delete("/{page_id}/app-icon")
-async def delete_app_icon(
-    page_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
-) -> dict[str, str]:
-    version = await devices.set_icon(s, p, page_id, None)
-    await s.commit()
-    return {"icon": version}
 
 
 class PublishIn(BaseModel):

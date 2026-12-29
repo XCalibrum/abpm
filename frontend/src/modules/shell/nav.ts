@@ -55,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/config/services", labelKey: "nav.services", icon: Plug, permission: "service.view" },
       { to: "/config/credentials", labelKey: "nav.credentials", icon: KeyRound, permission: "credential.view" },
       { to: "/config/mcp", labelKey: "nav.mcp", icon: Network, permission: "mcp.view" },
-      { to: "/config/triggers", labelKey: "nav.triggers", icon: Zap, permission: "trigger.view" },
+      { to: "/config/triggers", labelKey: "nav.triggers", icon: Zap, permission: ["trigger.view", "object.manage"] },
       { to: "/config/pages", labelKey: "nav.pages_config", icon: PanelsTopLeft, permission: "object.view" },
       { to: "/config/objects", labelKey: "nav.objects", icon: Database, permission: ["object.view", "record.view"] },
       { to: "/config/sharing", labelKey: "nav.sharing", icon: Package, permission: "sharing.view" },

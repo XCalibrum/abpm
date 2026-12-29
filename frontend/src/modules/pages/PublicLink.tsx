@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Link publiczny strony (`/config/pages/:pageId/public`): właściciel wybiera, co widzi i może zrobić gość. */
-import { Copy, ExternalLink, RefreshCw } from "lucide-react";
+/** Usługa „Strona” (`/config/triggers/:serviceId`): link publiczny, zgoda na to, co widzi i robi gość, lista adresów
+ *  ramki, paczka i urządzenia. Do edytora stron prowadzi tylko odnośnik. */
+import { Copy, ExternalLink, Plus, RefreshCw, Tablet, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
+import { useNavigate } from "react-router-dom";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Modal, ProgressIndicator, Switch } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { PackageCard } from "./PackageCard";
@@ -38,7 +39,9 @@ export interface Publication {
   origins: string[];
   path: string | null;
   bridge: boolean;
-  bridge_url?: string;
+  page_id?: string;
+  /** adres XBPM dla paczki wskazany przez serwer, pusty = adres przeglądarki */
+  package_address?: string;
   pages: PublicPageState[];
 }
 /** wybór właściciela: strony udostępnione, elementy pokazywane i włączone działania (`strona/element`) */
@@ -102,15 +105,100 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function PagePublicPage() {
+/** Ile elementów czeka na ponowne potwierdzenie: zmienionych od zgody i nowych treści wpisanych na stronie. */
+export const staleCount = (state: Publication) => (state.path ? state.pages.filter((p) => p.included).flatMap((p) => p.components).filter((c) => c.changed || (c.static && !c.blocked && !c.on)).length : 0);
+
+const ORIGIN = /^https?:\/\/[a-z0-9][a-z0-9.-]{0,250}(:\d{1,5})?$/i;
+
+/** Lista adresów stron z ramką albo paczką: dodanie jednego w oknie, usunięcie pojedynczego. */
+function Origins({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
   const t = useT();
-  const { pageId = "" } = useParams();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [bad, setBad] = useState(false);
+  const add = () => {
+    const origin = draft.trim().replace(/\/+$/, "").toLowerCase();
+    if (!ORIGIN.test(origin)) return setBad(true);
+    if (!value.includes(origin)) onChange([...value, origin]);
+    setOpen(false);
+  };
+  return (
+    <div className="space-y-2">
+      {value.length === 0 ? (
+        <p className="text-sm text-muted">{t("pages.public.origins_empty")}</p>
+      ) : (
+        <ul aria-label={t("pages.public.origins")} className="divide-y divide-border">
+          {value.map((origin) => (
+            <li key={origin} className="flex items-center gap-2 py-1.5 text-sm">
+              <span className="min-w-0 flex-1 break-all">{origin}</span>
+              <Button variant="ghost" aria-label={t("picker.remove", { name: origin })} onClick={() => onChange(value.filter((o) => o !== origin))}>
+                <X size={14} aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button
+        onClick={() => {
+          setDraft("");
+          setBad(false);
+          setOpen(true);
+        }}
+      >
+        <Plus size={14} aria-hidden />
+        {t("pages.public.origin_add")}
+      </Button>
+      <Modal open={open} onOpenChange={setOpen} title={t("pages.public.origin_add")}>
+        {/* Enter w polu dodaje adres. Bez <form>, bo okno w portalu wysłałoby też formularz usługi */}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+        <div
+          className="space-y-3"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+        >
+          <InputField
+            label={t("pages.public.origin")}
+            type="url"
+            value={draft}
+            onChange={(v) => {
+              setDraft(v);
+              setBad(false);
+            }}
+            placeholder="https://firma.pl"
+            error={bad ? t("pages.public.origin_bad") : null}
+          />
+          <Button variant="primary" onClick={add} disabled={!draft.trim()}>
+            {t("picker.add")}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+export interface PageServiceInfo {
+  id: string;
+  name: string;
+  page_id?: string | null;
+}
+
+export function PageServicePage({ service, back }: { service: PageServiceInfo; back: string }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const base = `/trigger-services/${service.id}`;
+  const [name, setName] = useState(service.name);
+  const [savedName, setSavedName] = useState(service.name);
+  const [deleting, setDeleting] = useState(false);
   const [state, setState] = useState<Publication | null>(null);
   const [choice, setChoice] = useState<Choice>({ pages: {}, shown: {}, actions: {} });
   const [enabled, setEnabled] = useState(false);
   const [login, setLogin] = useState(false);
   const [external, setExternal] = useState(false);
-  const [origins, setOrigins] = useState("");
+  const [origins, setOrigins] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -122,13 +210,13 @@ export function PagePublicPage() {
     setEnabled(next.enabled);
     setLogin(next.login_required);
     setExternal(next.external);
-    setOrigins(next.origins.join("\n"));
+    setOrigins(next.origins);
   };
-  const load = () => api<Publication>(`/pages/${pageId}/public`).then(take, (e: unknown) => setErrors([humanMessage(e)]));
+  const load = () => api<Publication>(`${base}/public`).then(take, (e: unknown) => setErrors([humanMessage(e)]));
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  }, [base]);
 
   const run = async (request: () => Promise<Publication>) => {
     setBusy(true);
@@ -145,12 +233,25 @@ export function PagePublicPage() {
     }
   };
   const save = () =>
-    run(() =>
-      api<Publication>(`/pages/${pageId}/public`, {
+    run(async () => {
+      if (name !== savedName) {
+        await api(base, { method: "PUT", body: { name, event_name: "", enabled: true, config: {} } });
+        setSavedName(name);
+      }
+      return api<Publication>(`${base}/public`, {
         method: "PUT",
-        body: { enabled, login_required: login, external, origins: origins.split(/[\s,]+/).filter(Boolean), pages: grantsOf(state as Publication, choice) },
-      }),
-    );
+        body: { enabled, login_required: login, external, origins, pages: grantsOf(state as Publication, choice) },
+      });
+    });
+  const remove = async () => {
+    try {
+      await api(base, { method: "DELETE" });
+      navigate(back, { replace: true });
+    } catch (e) {
+      setErrors([humanMessage(e)]);
+      setDeleting(false);
+    }
+  };
 
   const root = state?.pages[0];
   const label = (c: PublicComponent) => c.title || t(`pages.type.${c.type}`);
@@ -175,20 +276,30 @@ export function PagePublicPage() {
 
   return (
     <FormPage
-      title={t("pages.public.title")}
-      crumbs={[
-        { label: t("nav.pages_config"), to: "/config/pages" },
-        { label: root?.name ?? "…", to: `/config/pages/${pageId}` },
-      ]}
-      cancelTo={`/config/pages/${pageId}`}
+      title={savedName}
+      crumbs={[{ label: t("nav.triggers"), to: "/config/triggers" }]}
+      cancelTo={back}
       onSubmit={() => (enabled ? setAsking("save") : void save())}
       busy={busy}
       errors={errors}
+      extraActions={
+        <Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
+          <Trash2 size={14} aria-hidden />
+        </Button>
+      }
     >
+      <InputField label={t("trigger.name")} value={name} onChange={setName} required />
       {!state && !errors.length && <ProgressIndicator active step={t("pages.loading")} />}
       {saved && <p role="status" className="text-sm text-success">{t("pages.public.saved")}</p>}
       {state && root && (
         <>
+          <p className="break-words text-sm">
+            {t("trigger.kind.page")}:
+            <LinkButton to={`/config/pages/${service.page_id}`} variant="ghost">
+              {root.name}
+            </LinkButton>
+          </p>
+          {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
           <Card title={t("pages.public.link_section")} collapseKey="page.public.link">
             <div className="space-y-3">
               {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
@@ -266,18 +377,25 @@ export function PagePublicPage() {
               <p className="text-sm text-muted">{t("pages.public.sum_nothing")}</p>
             )}
           </Card>
-          <Card title={t("pages.public.frame")} collapseKey="page.public.frame">
+          <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
             <div className="space-y-3">
-              <TextArea label={t("pages.public.origins")} value={origins} onChange={setOrigins} rows={3} placeholder="https://firma.pl" />
-              <p className="text-xs text-muted">{t("pages.public.origins_hint")}</p>
+              <p className="text-sm text-muted">{t("pages.public.origins")}</p>
+              <Origins value={origins} onChange={setOrigins} />
               {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
             </div>
           </Card>
           <PackageCard key={state.path ?? ""} state={state} name={root.name} />
+          <Card title={t("pages.devices.list")} info={t("pages.devices.consent_info")} collapseKey="page.public.devices">
+            <LinkButton to={`/config/triggers/${service.id}/devices`} variant="ghost">
+              <Tablet size={14} aria-hidden />
+              {t("pages.devices.button")}
+            </LinkButton>
+          </Card>
         </>
       )}
       <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(login ? "pages.public.confirm_login" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
-      <ConfirmDialog open={asking === "rotate"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.rotate")} message={t("pages.public.rotate_confirm")} confirmLabel={t("pages.public.rotate")} onConfirm={() => run(() => api<Publication>(`/pages/${pageId}/public/rotate`, { method: "POST" }))} />
+      <ConfirmDialog open={asking === "rotate"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.rotate")} message={t("pages.public.rotate_confirm")} confirmLabel={t("pages.public.rotate")} onConfirm={() => run(() => api<Publication>(`${base}/public/rotate`, { method: "POST" }))} />
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("pages.public.delete_confirm", { name: savedName })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </FormPage>
   );
 }

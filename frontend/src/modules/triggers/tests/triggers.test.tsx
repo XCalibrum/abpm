@@ -276,10 +276,15 @@ describe("Usługi wyzwalające", () => {
     await user.type(screen.getByLabelText(/Serwery/), "k:9093");
     await user.type(screen.getByLabelText(/Temat/), "t");
     await user.type(screen.getByLabelText(/Grupa konsumentów/), "g");
-    expect(screen.queryByText(/Klucz/)).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("radio", { name: /IdP/ }));
+    // wybór w oknie z szukaniem i stronami, serwer oddaje tylko rodzaje dla brokera
+    const choose = async (name: RegExp) => {
+      await user.click(screen.getByRole("button", { name: "Wybierz: Poświadczenie" }));
+      await user.click(await screen.findByRole("radio", { name }));
+    };
+    await choose(/IdP/);
+    expect(calls.some((c) => c.path.startsWith("/credentials?kind=basic%2Cbearer") || c.path.startsWith("/credentials?kind=basic,bearer"))).toBe(true);
     expect(screen.queryByRole("radio", { name: "SCRAM-SHA-256" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /Kafka prod/ }));
+    await choose(/Kafka prod/);
     await user.click(screen.getByRole("radio", { name: "SCRAM-SHA-256" }));
     await user.click(screen.getByRole("switch", { name: "Szyfrowanie TLS" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -420,7 +425,7 @@ describe("Wyzwalacz kolejki", () => {
     const RABBIT = { id: "t3", name: "Rabbit", kind: "rabbitmq", event_name: "z_kolejki", enabled: true, config: {}, last_error: null };
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /credentials?limit=100": () => ({ json: { items: [{ id: "c1", name: "Rabbit login", kind: "basic" }] } }),
+      "GET /credentials": () => ({ json: { items: [{ id: "c1", name: "Rabbit login", kind: "basic" }], total: 1 } }),
       "POST /trigger-services": () => ({ status: 201, json: { ...RABBIT, hook_path: null } }),
       "GET /trigger-services": () => ({ json: { items: [RABBIT] } }),
     });
@@ -430,6 +435,7 @@ describe("Wyzwalacz kolejki", () => {
     await user.type(screen.getByLabelText(/Zdarzenie/), "z_kolejki");
     await user.type(screen.getByLabelText(/Adres/), "amqps://rabbit:5671/abpm");
     await user.type(screen.getByLabelText(/^Kolejka/), "zamowienia");
+    await user.click(screen.getByRole("button", { name: "Wybierz: Poświadczenie" }));
     await user.click(await screen.findByRole("radio", { name: /Rabbit login/ }));
     await user.type(screen.getByLabelText("Exchange"), "abpm");
     await user.type(screen.getByLabelText("Routing key"), "nowe");

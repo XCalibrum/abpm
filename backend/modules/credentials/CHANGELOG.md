@@ -1,5 +1,9 @@
 # CHANGELOG — A06 credentials
 
+## 0.9.2 — 2026-12-29
+
+- Wyszukiwanie przyjmuje w `kind` kilka rodzajów po przecinku.
+
 ## 0.9.1 — 2026-12-26
 - Bliźniak (A43): otwarcie poświadczenia (`resolve`) w przebiegu próbnym zawsze odmawia (`world.forbid`). Zwykła praca bez zmian.
 

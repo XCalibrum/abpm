@@ -1,5 +1,9 @@
 # CHANGELOG — links
 
+## 0.5.1 (2026-12-29)
+
+- Urządzenia strony mają adresy pod usługą „Strona”, zniknął adres ekranu linku w edytorze.
+
 ## 0.5.0 (2026-12-29)
 - Urządzenia strony (`config/pages/:pageId/devices…`) mają adresy zdaniami. Kiosk `kiosk/:kid` i `kiosk/:kid/:pageId` nie jest tłumaczony, bo musi zostać w zakresie zainstalowanej aplikacji.
 

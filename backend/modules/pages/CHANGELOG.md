@@ -1,5 +1,10 @@
 # Changelog: pages (A23)
 
+## 0.25.0 (2026-12-29)
+
+- Link publiczny, ramka, paczka i urządzenia są obsługiwane przez usługę wyzwalającą „Strona” (`triggers`), trasy zniknęły z `/api/pages/{id}`. Publikacja dalej jest jedynym źródłem prawdy, linki i tokeny urządzeń działają bez zmian.
+- Usunięcie strony usuwa też jej usługę (`DELETE_HOOKS`). Usunięte `GET /{id}/share-targets` (użytkowników wybiera się w oknie z `sharing`).
+
 ## 0.24.0 (2026-12-29)
 
 - Klocki strony WWW: `navbar`, `hero`, `cards`, `faq`, `footer` z pozycjami (`items`) i punktami (`points`). Sekcja i klocki mają tło, odstępy, wyrównanie, szerokość treści i kotwicę. Limit komponentów 60.

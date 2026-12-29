@@ -49,7 +49,7 @@ describe("dostęp do widoków", () => {
     expect(requiredFor("/agents/a1/chat/c1")).toBe("agent.run");
     expect(requiredFor("/agents/a1")).toBe("agent.manage");
     expect(requiredFor("/config/knowledge/k/documents/d")).toBeUndefined();
-    expect(requiredFor("/config/triggers/s1/events")).toBe("trigger.view");
+    expect(requiredFor("/config/triggers/s1/events")).toEqual(["trigger.view", "object.manage"]);
     expect(requiredFor("/usage")).toBe("usage.view");
     expect(requiredFor("/config/sharing")).toBe("sharing.view");
     expect(requiredFor("/config/sharing/new")).toBe("sharing.manage");

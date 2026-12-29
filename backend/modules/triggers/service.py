@@ -32,7 +32,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from app.core.taint import CLEAN
-from modules import audit, credentials, files, forms
+from modules import audit, credentials, files, forms, pages
 from modules.credentials import CredentialStore
 from modules.engine import Engine
 from modules.forms import Form
@@ -54,6 +54,11 @@ LISTENERS = ("kafka", "rabbitmq", "addon")
 #: źródłem zdarzeń jest dodatek (np. urządzenie w UDM). Taką usługę zakłada tylko dodatek (``save_addon``), dlatego
 #: nie ma jej w ``KINDS``: ekran usług i narzędzia Budowniczego zmieniają jej nazwę, zdarzenie i stan, nie źródło
 ADDON = "addon"
+#: „Strona”: link publiczny i urządzenia jednej strony. Prowadzi je człowiek z ``object.manage``, dlatego nie ma jej
+#: w ``KINDS`` (narzędzia Budowniczego i import paczek jej nie zakładają ani nie włączają). Czy link jest włączony,
+#: wie tylko publikacja w module ``pages``, kolumna ``enabled`` nic tu nie znaczy
+PAGE = "page"
+PAGE_REFUSED = "Usługę „Strona” włącza i zmienia tylko człowiek w Usługach wyzwalających."
 MAX_ATTEMPTS = 5
 #: statusy zdarzenia: ``pending`` (czeka na start), ``done``, ``failed``, ``unmatched`` (brak procesu,
 #: który na nie czeka) i ``rejected`` (wiadomość nieprzyjęta, np. zły format)
@@ -104,6 +109,7 @@ def to_dict(svc: TriggerService, *, full: bool = False) -> dict[str, Any]:
         "event_name": svc.event_name,
         "enabled": svc.enabled,
         "folder_id": svc.folder_id,
+        "page_id": svc.page_id,
         **access.sharing(svc),
         #: webhook utworzony przed zapamiętywaniem tokena nie ma adresu do pokazania (trzeba wygenerować nowy)
         "address_available": svc.kind not in TOKEN_KINDS or stored_token(svc) is not None,
@@ -134,9 +140,61 @@ def listener_status(svc: TriggerService) -> dict[str, Any] | None:
     return {"state": state, "since": since, "error": note}
 
 
+def _not_page(svc: TriggerService) -> None:
+    if svc.kind == PAGE:
+        raise DomainError("triggers.page", PAGE_REFUSED, status_code=422)
+
+
+async def create_page_service(
+    s: AsyncSession, actor: Principal, *, name: str, page_id: str
+) -> TriggerService:
+    """Usługa „Strona”. Niczego nie udostępnia: link włącza dopiero zapis zgody (``pages.save_publication``)."""
+    await pages.get(s, page_id)
+    other = await s.scalar(select(TriggerService).where(TriggerService.page_id == page_id))
+    if other is not None:
+        seen = access.can_view(actor, other.owner_id, other.visibility, other.id)
+        raise Conflict(
+            "triggers.page_taken",
+            f"Ta strona ma już usługę „{other.name}”. Otwórz ją."
+            if seen
+            else "Ta strona ma już usługę innej osoby. Poproś ją albo administratora.",
+        )
+    await _check_name(s, name)
+    svc = TriggerService(
+        id=new_id(),
+        name=name,
+        kind=PAGE,
+        event_name="",
+        enabled=True,
+        page_id=page_id,
+        config={},
+        owner_id=actor.user_id,
+    )
+    s.add(svc)
+    await s.flush()
+    return svc
+
+
+async def describe_pages(s: AsyncSession, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Dokłada usługom „Strona” nazwę strony i stan z publikacji (jedyne źródło prawdy o linku)."""
+    for item in items:
+        if item["kind"] != PAGE:
+            continue
+        state = await pages.publication_state(s, item["page_id"])
+        item["enabled"] = state.pop("enabled")
+        item["page"] = state
+    return items
+
+
+async def on_page_deleted(s: AsyncSession, page_id: str) -> None:
+    """Strona znika razem ze swoją usługą (publikację i urządzenia usuwa moduł stron)."""
+    await s.execute(delete(TriggerService).where(TriggerService.page_id == page_id))
+
+
 async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> TriggerService:
     """Start albo stop słuchacza (lub webhooka). Konsument rusza albo staje w najbliższym cyklu pętli."""
     svc = await get(s, service_id)
+    _not_page(svc)
     if svc.enabled != enabled:
         svc.enabled = enabled
         svc.listener_state = "connecting" if enabled else None
@@ -150,6 +208,7 @@ async def set_enabled(s: AsyncSession, service_id: str, enabled: bool) -> Trigge
 async def set_external(s: AsyncSession, service_id: str, external: bool) -> TriggerService:
     """Dostępność z zewnątrz przez most (aplikacja ``bridge``). Tylko rodzaje z adresem HTTP."""
     svc = await get(s, service_id)
+    _not_page(svc)
     if svc.kind not in TOKEN_KINDS:
         raise DomainError(
             "triggers.kind",
@@ -445,6 +504,10 @@ async def update_service(
 ) -> TriggerService:
     svc = await get(s, service_id)
     await _check_name(s, name, svc.id)
+    if svc.kind == PAGE:  # zmienia się tylko nazwa, resztę trzyma publikacja strony
+        svc.name = name
+        await s.flush()
+        return svc
     event_name = _form_event(name) if svc.kind == "form" else _event_name(event_name)
     # źródło usługi z dodatku zmienia tylko dodatek
     new_cfg = dict(svc.config) if svc.kind == ADDON else _clean_config(svc.kind, config)
@@ -598,6 +661,7 @@ def sample_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 async def set_sample(s: AsyncSession, service_id: str, sample: Any) -> TriggerService:
     svc = await get(s, service_id)
+    _not_page(svc)
     cfg = {k: v for k, v in svc.config.items() if k != "sample"}
     cleaned = clean_sample(sample)
     if cleaned:
@@ -667,6 +731,8 @@ async def page_services(
     direction: listing.SortDir | None = None,
     limit: int | None = None,
     offset: int = 0,
+    only_kind: str = "",
+    page_id: str = "",
 ) -> ServicePage:
     """Strona listy usług wyzwalających. Uprawnienia i filtry po kolumnach w SQL, czyli przed stroną."""
     stmt = select(
@@ -694,6 +760,10 @@ async def page_services(
         stmt = stmt.where(TriggerService.event_name == event)
     if has_event:
         stmt = stmt.where(TriggerService.event_name != "")
+    if only_kind:
+        stmt = stmt.where(TriggerService.kind == only_kind)
+    if page_id:
+        stmt = stmt.where(TriggerService.page_id == page_id)
     rows: list[Any] = list((await s.execute(stmt)).all())
     found = listing.arrange(
         rows,
@@ -719,9 +789,15 @@ async def page_services(
     return ServicePage(page, sorted({r.kind for r in rows}))
 
 
-async def delete_service(s: AsyncSession, service_id: str) -> None:
-    """Usługa razem z jej zapisanymi zdarzeniami."""
+async def delete_service(s: AsyncSession, service_id: str, actor: Principal | None = None) -> None:
+    """Usługa razem z jej zapisanymi zdarzeniami. Usługę „Strona” usuwa tylko człowiek (``actor``): razem z nią
+    przestają działać link i urządzenia."""
     svc = await get(s, service_id)
+    if svc.kind == PAGE:
+        if actor is None:
+            _not_page(svc)
+        else:
+            await pages.remove_publication(s, actor, str(svc.page_id))
     await s.execute(delete(TriggerEvent).where(TriggerEvent.service_id == svc.id))
     await s.execute(delete(ScheduleState).where(ScheduleState.service_id == svc.id))
     await s.delete(svc)
@@ -939,6 +1015,8 @@ async def listening_processes(s: AsyncSession, svc: TriggerService) -> list[dict
     """Procesy z bloczkiem startowym „Zdarzenie” o nazwie zdarzenia usługi (w wersji opublikowanej albo w szkicu).
     ``inactive`` mówi, dlaczego usługa procesu nie uruchomi: ``unpublished`` (brak opublikowanej wersji),
     ``draft`` (start ustawiony tylko w szkicu) albo ``None``."""
+    if svc.kind == PAGE:
+        return []
     if svc.kind == "form":
         process = await s.get(Process, str(svc.config.get("process_id") or ""))
         if process is None:

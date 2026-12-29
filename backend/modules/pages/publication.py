@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """Publikacja strony dla gości: zgoda właściciela (co widać i co można zrobić), link i osadzanie w ramce.
 
-Włącza i zmienia ją wyłącznie człowiek z ``object.manage`` przez API stron. Narzędzia agentów jej nie mają.
+Włącza i zmienia ją wyłącznie człowiek z ``object.manage`` przez usługę wyzwalającą „Strona” (A19). Narzędzia agentów
+jej nie mają.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import secrets
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto
@@ -344,6 +345,43 @@ async def rotate(s: AsyncSession, actor: Principal, page_id: str) -> None:
     _new_token(pub)
     await s.flush()
     _audit(s, actor, "page.public_link", root)
+
+
+async def remove(s: AsyncSession, actor: Principal, page_id: str) -> None:
+    """Koniec udostępniania strony: link przestaje działać, a tablety tracą dostęp."""
+    root = await service.get(s, page_id)
+    for device in await s.scalars(select(PageDevice).where(PageDevice.page_id == page_id)):
+        _audit(s, actor, "page.device_revoke", root, device=device.name, device_id=device.id)
+        await s.delete(device)
+    pub = await find(s, page_id)
+    if pub is not None:
+        await s.delete(pub)
+        _audit(s, actor, "page.public_removed", root)
+    await s.flush()
+
+
+async def state(s: AsyncSession, page_id: str) -> dict[str, Any]:
+    """Krótki stan dla listy usług: czy link działa, ile elementów czeka na ponowne potwierdzenie, ile urządzeń."""
+    view = await preview(s, page_id)
+    page = await service.get(s, page_id)
+    stale = 0
+    if view["path"]:
+        for row in view["pages"]:
+            if row["included"]:
+                stale += sum(
+                    1 for c in row["components"] if c["changed"] or (c["static"] and not c["on"])
+                )
+    devices = await s.scalar(
+        select(func.count()).select_from(PageDevice).where(PageDevice.page_id == page_id)
+    )
+    return {
+        "enabled": view["enabled"],
+        "name": page.name,
+        "published": page.published_components is not None,
+        "login_required": view["login_required"],
+        "stale": stale,
+        "devices": int(devices or 0),
+    }
 
 
 def _audit(s: AsyncSession, actor: Principal, action: str, page: Page, **data: Any) -> None:

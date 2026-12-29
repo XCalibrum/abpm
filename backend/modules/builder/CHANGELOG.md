@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.81.0 (2026-12-29)
+
+- Opisy narzędzi: link publiczny strony to usługa „Strona”, ustawia ją tylko człowiek.
+
 ## 0.80.0 (2026-12-29)
 
 - Narzędzia stron i pomocnik strony składają klocki strony WWW (menu, baner, kafle, pytania, stopka, tła i kotwice sekcji).

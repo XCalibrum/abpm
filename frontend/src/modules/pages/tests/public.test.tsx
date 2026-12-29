@@ -37,14 +37,22 @@ describe("Strony: link publiczny", () => {
     const user = userEvent.setup();
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /pages/p1/public": () => ({ json: state() }),
-      "PUT /pages/p1/public": () => ({ json: state({ enabled: true, path: "/public/page/abc", origins: ["https://firma.pl"] }) }),
+      "GET /trigger-services/s1": () => ({ json: { id: "s1", name: "Oferta", kind: "page", page_id: "p1", event_name: "", enabled: false, config: {} } }),
+      "GET /trigger-services/s1/public": () => ({ json: state() }),
+      "PUT /trigger-services/s1/public": () => ({ json: state({ enabled: true, path: "/public/page/abc", origins: ["https://firma.pl"] }) }),
     });
-    renderApp(<App />, { route: "/config/pages/p1/public" });
+    renderApp(<App />, { route: "/config/triggers/s1" });
     await user.click(await screen.findByRole("switch", { name: "Strona dostępna pod linkiem publicznym" }));
     expect(screen.getByText("Czat z agentem nie jest dostępny publicznie.", { exact: false })).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" }));
-    await user.type(screen.getByRole("textbox", { name: /Adresy stron/ }), "https://firma.pl");
+    // adresy to lista: dodanie w oknie z jednym polem, usunięcie pojedynczego
+    for (const address of ["https://inna.pl", "https://Firma.pl/"]) {
+      await user.click(screen.getByRole("button", { name: "Dodaj adres" }));
+      await user.type(screen.getByRole("textbox", { name: "Adres strony" }), `${address}{Enter}`);
+    }
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(screen.getByRole("button", { name: /Usuń.*inna\.pl/ }));
+    expect(screen.queryByText("https://inna.pl")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.getByRole("dialog"));
     expect(dialog).toHaveTextContent("zmieni rekord w obiekcie „Termin”");
@@ -53,6 +61,54 @@ describe("Strony: link publiczny", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: false, external: false, origins: ["https://firma.pl"], pages: { p1: { t: { fp: "f1", actions: ["edit"] } } } }));
     expect(await screen.findByText(`${window.location.origin}/public/page/abc`)).toBeInTheDocument();
     expect(screen.getByLabelText("Kod ramki")).toHaveTextContent("<iframe src=");
+  });
+
+  it("nowa usługa „Strona”: stronę wybiera się w oknie, nazwa bierze się ze strony, edytor stron bez usług ma tylko ten rodzaj", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: { ...ADMIN, permissions: ["object.manage"] } }),
+      "GET /pages": () => ({ json: { items: [{ id: "p1", name: "Oferta", description: "" }], total: 1 } }),
+      "GET /pages/p1": () => ({ json: { id: "p1", name: "Oferta" } }),
+      "POST /trigger-services": () => ({ status: 201, json: { id: "s1" } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/new" });
+    expect(await screen.findByRole("radio", { name: "Strona" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Webhook" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Wybierz: Strona" }));
+    await user.click(await screen.findByRole("radio", { name: /Oferta/ }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Nazwa/ })).toHaveValue("Oferta"));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/trigger-services")?.body).toEqual({ name: "Oferta", kind: "page", event_name: "", config: { page_id: "p1" } }));
+  });
+
+  it("zmiana na stronie od ostatniej zgody jest widoczna na ekranie usługi", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/s1": () => ({ json: { id: "s1", name: "Oferta", kind: "page", page_id: "p1", event_name: "", enabled: true, config: {} } }),
+      "GET /trigger-services/s1/public": () => ({ json: state({ path: "/public/page/abc", pages: [{ ...state().pages[0]!, included: true, components: [component({ changed: true })] }] }) }),
+    });
+    renderApp(<App />, { route: "/config/triggers/s1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("czeka na potwierdzenie: 1");
+  });
+
+  it("uprawnienia strony: wejście z kafelka listy, użytkownicy w oknie z szukaniem", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /pages": () => ({ json: { items: [{ id: "p1", name: "Oferta", description: "", component_count: 1 }], total: 1 } }),
+      "GET /pages/p1": () => ({ json: { id: "p1", name: "Oferta" } }),
+      "GET /pages/p1/shares": () => ({ json: { users: [], roles: [] } }),
+      "PUT /pages/p1/shares": () => ({ json: { users: ["u2"], roles: [] } }),
+      "GET /sharing/people": () => ({ json: { items: [{ id: "u2", display_name: "Ola Kowalska", username: "ola" }], total: 1 } }),
+    });
+    renderApp(<App />, { route: "/config/pages" });
+    await user.click(await screen.findByRole("link", { name: "Uprawnienia: Oferta" }));
+    expect(screen.queryByRole("switch", { name: /Ola/ })).toBeNull();
+    await user.click((await screen.findAllByRole("button", { name: /^Dodaj/ }))[0]!);
+    await user.click(await screen.findByRole("switch", { name: /Ola Kowalska/ }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ users: ["u2"], roles: [] }));
   });
 
   it("gość widzi stronę bez menu aplikacji i czyta tylko z publicznego API", async () => {

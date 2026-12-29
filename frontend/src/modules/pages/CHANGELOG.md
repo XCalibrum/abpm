@@ -1,5 +1,11 @@
 # Changelog: pages (F12)
 
+## 0.26.0 (2026-12-29)
+
+- Ekran linku publicznego przeniesiony do usługi wyzwalającej „Strona”. W edytorze jest tylko odnośnik „Link i urządzenia”.
+- Adresy ramki: dodawane po jednym w oknie, usuwane pojedynczo. Paczka bez wyboru adresu.
+- „Uprawnienia” z edytora i z kafelka listy, użytkowników wybiera się w oknie z szukaniem i stronami.
+
 ## 0.25.0 (2026-12-29)
 - Klocki strony WWW w palecie (menu, baner, kafle, pytania, stopka), ustawienia bez kodu: pozycje i punkty dodawane po jednej, przeciągane i usuwane, wybór celu linku, tło i szerokość sekcji.
 - Strona z menu, banerem albo stopką wyświetla się jak zwykła strona WWW (bez ramki XBPM, pełna szerokość, menu zwijane na telefonie).

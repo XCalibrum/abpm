@@ -191,10 +191,13 @@ async def _mcp(s: AsyncSession, p: Principal, row: Any) -> Found:
 
 
 async def _trigger(s: AsyncSession, p: Principal, row: Any) -> Found:
-    p.require(Permission.TRIGGER_VIEW)
     item = await triggers.get(s, row.id)
+    page = item.kind == triggers.PAGE and p.can(Permission.OBJECT_MANAGE)
+    if not page:
+        p.require(Permission.TRIGGER_VIEW)
     access.ensure_view(p, item, "usługa wyzwalająca")
-    return _found(item, item.name, _may_change(p, Permission.TRIGGER_MANAGE, item))
+    needed = Permission.OBJECT_MANAGE if page else Permission.TRIGGER_MANAGE
+    return _found(item, item.name, _may_change(p, needed, item))
 
 
 async def _package(s: AsyncSession, p: Principal, row: Any) -> Found:

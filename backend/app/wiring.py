@@ -33,6 +33,7 @@ from modules import (
     mail,
     mcp_gateway,
     objects,
+    pages,
     traces,
 )
 from modules import runtime as runtime_module
@@ -221,6 +222,7 @@ def build_container(settings: Settings) -> Container:
     repair = Repair(db.sessionmaker, engine, runs)
     record_triggers = RecordTriggers(db.sessionmaker, engine)
     objects.records.CHANGE_HOOKS[:] = [record_triggers.note_change]  # A34: wyzwalacze rekordów
+    pages.DELETE_HOOKS[:] = [triggers_module.on_page_deleted]  # A19: usługa „Strona”
     engine.failure_hooks.append(repair.on_run_failed)  # A26: błąd w kroku → sprawa naprawy
     triggers.start_failure_hooks.append(repair.on_start_failure)  # A26: start ze zdarzenia
 

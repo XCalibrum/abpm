@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import delete as sql_delete
@@ -472,6 +473,10 @@ async def discard_draft(s: AsyncSession, actor: Principal, page_id: str) -> Page
     return page
 
 
+#: porty wołane po usunięciu strony (usługa „Strona” z A19), wpina je ``app.wiring``
+DELETE_HOOKS: list[Callable[[AsyncSession, str], Awaitable[None]]] = []
+
+
 async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
     page = await get(s, page_id)
     _audit(s, actor, "page.delete", page)
@@ -480,6 +485,8 @@ async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
         child.parent_id = None
     await s.execute(sql_delete(PagePublication).where(PagePublication.page_id == page.id))
     await s.delete(page)
+    for hook in DELETE_HOOKS:
+        await hook(s, page.id)
 
 
 # ---------------------------------------------------------------------------- style
@@ -648,19 +655,3 @@ async def versions(s: AsyncSession, page_id: str) -> list[PageVersion]:
             .order_by(PageVersion.version.desc())
         )
     )
-
-
-async def share_targets(s: AsyncSession) -> dict[str, Any]:
-    users = list(
-        await s.scalars(
-            select(identity.User)
-            .where(identity.User.is_technical.is_(False))
-            .order_by(func.lower(identity.User.display_name))
-        )
-    )
-    return {
-        "users": [
-            {"id": u.id, "username": u.username, "display_name": u.display_name} for u in users
-        ],
-        "roles": [r.key for r in await identity.roles.list_roles(s)],
-    }

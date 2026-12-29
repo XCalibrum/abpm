@@ -188,6 +188,7 @@ describe("Formularz w trybie rozmowy", () => {
     expect(screen.getAllByRole("textbox", { name: /Pytanie/ })).toHaveLength(2);
     expect(screen.getAllByLabelText(/Imię i nazwisko/)).toHaveLength(1);
     await user.type(screen.getAllByRole("textbox", { name: /Pytanie/ })[1] as HTMLElement, "A kiedy dojdzie?");
+    expect(screen.getByText("ostatnie pytanie")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Wyślij pytanie" }));
     expect(await screen.findByText("Dojdzie jutro.", undefined, { timeout: 5000 })).toBeInTheDocument();
     const second = calls.filter((c) => c.method === "POST" && c.path === "/public-forms/tok")[1];

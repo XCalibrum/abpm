@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.31.1
+- Publiczny formularz w trybie rozmowy: licznik pytań widać dopiero przy 3 i mniej, jako kropki obok przycisku z podpisem.
+
 ## 0.31.0
 - Pliki XSD obok WSDL (`contract.xsd`): typy z kilku przestrzeni nazw, `GET /api/soap/{token}?xsd=N`, `schemaLocation` przepisane na adresy XBPM, brakujący plik to błąd z nazwą. Serwer niczego nie pobiera, XML bez DTD i encji, limity 500 KB na plik, 30 plików, 2 MB razem. Lista usług nie niesie treści plików. Most daje plikom SOAP `Content-Security-Policy` z `sandbox`.
 

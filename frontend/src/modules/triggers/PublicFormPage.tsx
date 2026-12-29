@@ -44,6 +44,8 @@ interface Turn {
 /** Po tylu sekundach bez odpowiedzi osoba dostaje wzmiankę, że to potrwa dłużej. */
 const SLOW_AFTER_MS = 20_000;
 const POLL_MS = 1500;
+/** Od tylu pozostałych pytań rozmowy osoba widzi, że limit się kończy. */
+const TURNS_NOTICE = 3;
 
 /** Formularz z jednym polem (kolejne pytania rozmowy) albo cały. */
 const withOnly = (form: Form, only: string): Form => (only ? { ...form, sections: form.sections.map((s) => ({ ...s, fields: s.fields.filter((f) => f.key === only) })).filter((s) => s.fields.length > 0) } : form);
@@ -180,10 +182,12 @@ export function PublicFormPage() {
                   <FormFill form={shown} values={values} onChange={setValues} errors={errors} label={def.name} />
                 </NoAiAssist>
                 {message && <Alert>{message}</Alert>}
-                {left !== null && <p className="text-xs text-muted">{t("pubform.turns_left", { n: left })}</p>}
-                <Button type="submit" variant="primary" busy={busy}>
-                  {t("pubform.ask")}
-                </Button>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button type="submit" variant="primary" busy={busy}>
+                    {t("pubform.ask")}
+                  </Button>
+                  {left !== null && left <= TURNS_NOTICE && <TurnsLeft left={left} total={Math.min(TURNS_NOTICE, chat?.max_turns || TURNS_NOTICE)} />}
+                </div>
               </form>
             )}
             {answerState === "done" && left === 0 && <p className="text-sm text-muted">{t("pubform.last")}</p>}
@@ -211,6 +215,21 @@ export function PublicFormPage() {
         )}
       </Card>
     </Shell>
+  );
+}
+
+/** Końcówka limitu rozmowy: kropki (pełne to pytania, które zostały) z krótkim podpisem. */
+function TurnsLeft({ left, total }: { left: number; total: number }) {
+  const t = useT();
+  return (
+    <p className="ml-auto flex items-center gap-2 text-xs text-muted">
+      <span aria-hidden className="flex gap-1">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`h-2 w-2 rounded-full ${i < left ? "bg-accent" : "border border-accent/50"}`} />
+        ))}
+      </span>
+      {left === 1 ? t("pubform.turns_left_one") : t("pubform.turns_left", { n: left })}
+    </p>
   );
 }
 

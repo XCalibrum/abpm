@@ -101,3 +101,33 @@ async def test_agent_without_mail_group_is_refused(client, container):
     ]
     out = await tool.handler(grant, {"to": ["jan@firma.test"], "subject": "A", "body": "B"})
     assert "nie ma włączonego" in out
+
+
+async def test_agent_mail_gets_frame_and_footer_only_when_switched_on(client, container):
+    agent_id, _ = await _agent(client, True)
+    grant = Grant(
+        id="g",
+        run_id="r3",
+        agent_id=agent_id,
+        user_id=None,
+        tools=frozenset(),
+        builtins=frozenset(),
+    )
+    async with running(FakeSmtp()) as server:
+        async with container.db.sessionmaker() as s:
+            server_config = {"host": "127.0.0.1", "port": server.port, "security": "none"}
+            await mail.save(s, {**server_config, "from_address": "xbpm@firma.test"})
+            await mail.save_design(s, {"footer": "Firma Testowa"})
+            await s.commit()
+        tool = container.mcp_builtins["send_email"]
+        letter = {"to": ["jan@firma.test"], "subject": "Raport", "body": "Treść"}
+        await tool.handler(grant, letter)
+        async with container.db.sessionmaker() as s:
+            await mail.save_design(s, {"agent_frame": True})
+            await s.commit()
+        await tool.handler(grant, letter)
+    plain, framed = server.messages
+    assert plain.get_content_type() == "text/plain" and "Firma Testowa" not in plain.get_content()
+    assert framed.get_content_type() == "multipart/alternative"
+    assert "Firma Testowa" in framed.get_body(("html",)).get_content()
+    assert framed.get_body(("plain",)).get_content().startswith("Treść")

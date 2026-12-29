@@ -50,7 +50,7 @@ describe("Link do ustawienia hasła", () => {
     await user.type(await screen.findByLabelText(/Login lub e-mail/), "anna@firma.test");
     await user.click(screen.getByRole("button", { name: "Wyślij link" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Jeśli to konto istnieje");
-    expect(calls.find((c) => c.path === "/auth/forgot")?.body).toEqual({ login: "anna@firma.test" });
+    expect(calls.find((c) => c.path === "/auth/forgot")?.body).toEqual({ login: "anna@firma.test", locale: "pl" });
   });
 
   it("ekran logowania prowadzi do prośby o link tylko, gdy administrator na to pozwolił", async () => {

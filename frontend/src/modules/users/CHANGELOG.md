@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.6.0 — 2026-12-29
+- Prośba o nowe hasło wysyła język ekranu, w nim przychodzi wiadomość.
+
 ## 0.5.0 — 2026-12-26
 - Lista kont stronicowana na serwerze (szukanie, litera, strony). Zapisane widoki działają jak dotąd.
 

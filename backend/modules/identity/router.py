@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
@@ -354,6 +354,34 @@ class NewPasswordIn(TokenIn):
 
 class ForgotIn(BaseModel):
     login: str = Field(min_length=1, max_length=254)
+    #: język ekranu logowania, w nim pójdzie wiadomość
+    locale: str = Field(default="", max_length=16)
+
+
+class TemplateTextIn(BaseModel):
+    subject: str | None = Field(default=None, max_length=1000)
+    body: str | None = Field(default=None, max_length=50_000)
+
+
+class MailDesignIn(BaseModel):
+    logo_id: str | None = Field(default=None, max_length=36)
+    header_id: str | None = Field(default=None, max_length=36)
+    color: str | None = Field(default=None, max_length=20)
+    footer: str | None = Field(default=None, max_length=20_000)
+    agent_frame: bool | None = None
+    templates: dict[str, TemplateTextIn] | None = Field(default=None, max_length=10)
+
+
+class MailPreviewIn(BaseModel):
+    template: Literal["password", "guest_code"]
+    locale: str = Field(default="", max_length=16)
+    theme: Literal["light", "dark"] = "light"
+
+
+class MailDesignTestIn(BaseModel):
+    template: Literal["password", "guest_code"]
+    locale: str = Field(default="", max_length=16)
+    to: str = Field(min_length=3, max_length=254)
 
 
 def _limit(request: Request, name: str) -> None:
@@ -407,13 +435,18 @@ async def put_mail(
 
 
 async def _post(
-    container: Container, cfg: mail.MailConfig, to: str, subject: str, text: str
+    container: Container,
+    cfg: mail.MailConfig,
+    to: str,
+    subject: str,
+    text: str,
+    rich: mail.Rich | None = None,
 ) -> None:
     """Wysyłka z logowaniem wskazanym poświadczeniem (bez niego serwer przyjmuje bez logowania)."""
     auth = None
     if cfg.credential_id:
         auth = await container.mail_auth.resolve(cfg.credential_id, cfg.mailbox)
-    await mail.send(cfg, container.http.policy, to, subject, text, auth)
+    await mail.send(cfg, container.http.policy, to, subject, text, auth, rich=rich)
 
 
 @router.post("/auth/mail/test", status_code=204)
@@ -434,6 +467,94 @@ async def test_mail(
     )
 
 
+async def _design_out(container: Container, s: AsyncSession, design: mail.Design) -> dict[str, Any]:
+    return {
+        "design": asdict(design),
+        "default_color": mail.DEFAULT_COLOR,
+        "company_logo_id": await container.mail_content.company_logo(s),
+        "main_language": await container.mail_content.main_language(s),
+        "templates": [
+            {
+                "key": t.key,
+                "variables": list(t.variables),
+                "required": list(t.required),
+                "defaults": {
+                    locale: {"subject": text.subject, "body": text.body}
+                    for locale, text in t.builtin.items()
+                },
+            }
+            for t in mail.TEMPLATES.values()
+        ],
+    }
+
+
+@router.get("/auth/mail/design")
+async def get_mail_design(
+    request: Request, _: Principal = Depends(manage_users), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    out = await _design_out(get_container(request), s, await mail.load_design(s))
+    await s.commit()  # pierwszy odczyt języków dosiewa wbudowane
+    return out
+
+
+@router.put("/auth/mail/design")
+async def put_mail_design(
+    body: MailDesignIn,
+    request: Request,
+    p: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    design, changed = await mail.save_design(s, body.model_dump(exclude_none=True))
+    audit.record(
+        s,
+        action="mail_design.update",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="mail_settings",
+        target_id="default",
+        data={"fields": changed},
+    )
+    out = await _design_out(get_container(request), s, design)
+    await s.commit()
+    return out
+
+
+async def _sample(
+    container: Container, s: AsyncSession, key: str, locale: str, theme: str = ""
+) -> mail.Composed:
+    """Wiadomość ze zmyślonymi danymi, do podglądu i próby."""
+    cfg = await mail.load(s)
+    locale = locale or await container.mail_content.main_language(s)
+    values = mail.sample_values(locale, cfg.app_url)
+    return await container.mail_content.compose(s, key, values, [locale], theme=theme)
+
+
+@router.post("/auth/mail/design/preview")
+async def preview_mail(
+    body: MailPreviewIn,
+    request: Request,
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    composed = await _sample(get_container(request), s, body.template, body.locale, body.theme)
+    await s.commit()
+    return {"subject": composed.subject, "html": composed.preview_html(), "text": composed.text}
+
+
+@router.post("/auth/mail/design/test", status_code=204)
+async def test_mail_design(
+    body: MailDesignTestIn,
+    request: Request,
+    _: Principal = Depends(manage_users),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    container = get_container(request)
+    cfg = await mail.load(s)
+    composed = await _sample(container, s, body.template, body.locale)
+    await s.commit()  # nie trzymamy transakcji, gdy czekamy na serwer poczty
+    await _post(container, cfg, body.to, composed.subject, composed.text, composed.rich)
+
+
 async def _links_config(s: AsyncSession) -> mail.MailConfig:
     cfg = await mail.load(s)
     if not cfg.can_send_links:
@@ -446,15 +567,29 @@ async def _links_config(s: AsyncSession) -> mail.MailConfig:
 
 
 async def _send_link(
-    container: Container, s: AsyncSession, cfg: mail.MailConfig, user: User, hours: int
+    container: Container,
+    s: AsyncSession,
+    cfg: mail.MailConfig,
+    user: User,
+    hours: int,
+    locale: str = "",
 ) -> None:
     """Zapisuje link i wysyła go poza transakcją. Nieudana wysyłka unieważnia link."""
     address = passwords.ensure_can_receive(user)
     token = await passwords.issue(s, container.settings, user, hours)
+    content = container.mail_content
+    values = {
+        "nazwa": user.display_name,
+        "login": address,
+        "link": f"{cfg.app_url}{passwords.PAGE_PATH}#{token}",
+        "ważny do": content.when(
+            utcnow() + timedelta(hours=hours), locale or await content.main_language(s)
+        ),
+    }
+    composed = await content.compose(s, "password", values, [locale])
     await s.commit()
-    subject, text = passwords.message(cfg.app_url, user, token, hours)
     try:
-        await _post(container, cfg, address, subject, text)
+        await _post(container, cfg, address, composed.subject, composed.text, composed.rich)
     except DomainError:
         await passwords.revoke(s, container.settings, token)
         await s.commit()
@@ -476,7 +611,7 @@ async def send_password_link(
     await s.commit()
 
 
-async def _forgot(container: Container, login_name: str, ip: str | None) -> None:
+async def _forgot(container: Container, login_name: str, ip: str | None, locale: str) -> None:
     """Działa po wysłaniu odpowiedzi, więc czas żądania nie zdradza, czy konto istnieje."""
     async with container.db.sessionmaker() as s:
         cfg = await mail.load(s)
@@ -488,7 +623,7 @@ async def _forgot(container: Container, login_name: str, ip: str | None) -> None
         if await passwords.recently_issued(s, user.id):
             return
         try:
-            await _send_link(container, s, cfg, user, passwords.SELF_HOURS)
+            await _send_link(container, s, cfg, user, passwords.SELF_HOURS, locale)
         except DomainError as exc:
             log.warning("Nie wysłano linku do hasła: %s %s", exc.code, exc.technical)
             return
@@ -508,7 +643,7 @@ async def _forgot(container: Container, login_name: str, ip: str | None) -> None
 async def forgot_password(body: ForgotIn, request: Request, tasks: BackgroundTasks) -> None:
     """Publiczne. Zawsze ta sama odpowiedź, żeby nie dało się sprawdzać, kto ma konto."""
     _limit(request, "forgot")
-    tasks.add_task(_forgot, get_container(request), body.login, client_ip(request))
+    tasks.add_task(_forgot, get_container(request), body.login, client_ip(request), body.locale)
 
 
 @router.post("/auth/password-link/check")

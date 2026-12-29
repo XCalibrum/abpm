@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.outbound import HttpFactory
+from app.mail_content import MailContent
 from modules import agents, audit, effects, mail, mcp_gateway, services
 
 log = logging.getLogger(__name__)
@@ -59,20 +60,36 @@ def _outside(cfg: mail.MailConfig, args: dict[str, Any]) -> list[str]:
 
 
 async def _deliver(
-    cfg: mail.MailConfig, http: HttpFactory, mailbox: mail.MailAuth | None, args: dict[str, Any]
+    cfg: mail.MailConfig,
+    http: HttpFactory,
+    mailbox: mail.MailAuth | None,
+    args: dict[str, Any],
+    framed: tuple[str, mail.Rich] | None = None,
 ) -> int:
+    body = str(args.get("body", ""))
+    text, rich = framed or (body, None)
     return await mail.send(
         cfg,
         http.policy,
         _list(args.get("to")),
         str(args.get("subject", "")).strip(),
-        str(args.get("body", "")),
+        text,
         mailbox,
         cc=_list(args.get("cc")),
         bcc=_list(args.get("bcc")),
         reply_to=str(args.get("reply_to", "")),
         html=bool(args.get("html", False)),
+        rich=rich,
     )
+
+
+async def _framed(
+    content: MailContent | None, s: AsyncSession, args: dict[str, Any]
+) -> tuple[str, mail.Rich] | None:
+    """Ramka i stopka systemu, gdy administrator je włączył dla wiadomości agentów."""
+    if content is None:
+        return None
+    return await content.framed(s, str(args.get("body", "")), is_html=bool(args.get("html", False)))
 
 
 def _audit(
@@ -125,9 +142,13 @@ class MailSender:
     """Rodzaj ``mail`` w poczekalni: wiadomość agenta, której minął czas czekania."""
 
     def __init__(
-        self, waiting: effects.WaitingRoom, http: HttpFactory, auth: mail.MailAuthPort
+        self,
+        waiting: effects.WaitingRoom,
+        http: HttpFactory,
+        auth: mail.MailAuthPort,
+        content: MailContent | None = None,
     ) -> None:
-        self.waiting, self.http, self.auth = waiting, http, auth
+        self.waiting, self.http, self.auth, self.content = waiting, http, auth, content
 
     async def check(self, s: AsyncSession, effect: effects.Effect) -> None:
         spec = await effects.agent_of(s, effect)
@@ -139,6 +160,7 @@ class MailSender:
     async def send(self, item: effects.Item) -> effects.Reply:
         async with self.waiting.sessionmaker() as s:
             cfg = await mail.load(s)
+            framed = await _framed(self.content, s, item.args)
         if outside := _outside(cfg, item.args):
             raise DomainError(
                 "mail.domain", f"Agent nie może już pisać do: {', '.join(outside[:5])}."
@@ -147,7 +169,7 @@ class MailSender:
             await self.auth.resolve(cfg.credential_id, cfg.mailbox) if cfg.credential_id else None
         )
         await self.waiting.claim(item.id)
-        await _deliver(cfg, self.http, mailbox, item.args)
+        await _deliver(cfg, self.http, mailbox, item.args, framed)
         try:
             async with self.waiting.sessionmaker() as s:
                 _audit(s, item.args, agent_id=item.agent_id, run_id=item.run_id, effect=item.id)
@@ -166,6 +188,7 @@ def builtins(
     auth: mail.MailAuthPort,
     journal: services.EffectJournal | None = None,
     waiting: effects.WaitingRoom | None = None,
+    content: MailContent | None = None,
 ) -> dict[str, mcp_gateway.BuiltinTool]:
     sent: Counter[str] = Counter()
 
@@ -198,6 +221,7 @@ def builtins(
                     f"Nie wysłano: agent pisze tylko do domen {allowed_domains}. Poza nimi: "
                     f"{', '.join(outside[:5])}. Administrator zmienia listę w Ustawieniach, w zakładce Poczta."
                 )
+            framed = await _framed(content, s, args)
         call = _effect(grant, subject, args)
         effect_id: str | None = None
         started = utcnow()
@@ -215,7 +239,7 @@ def builtins(
                 await auth.resolve(cfg.credential_id, cfg.mailbox) if cfg.credential_id else None
             )
             effect_id = await services.note_begin(journal, call)
-            count = await _deliver(cfg, http, mailbox, args)
+            count = await _deliver(cfg, http, mailbox, args, framed)
         except DomainError as exc:
             uncertain = services.EffectResult(outcome="uncertain", error=exc.message)
             await services.note_finish(

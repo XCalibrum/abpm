@@ -29,6 +29,7 @@ import { OptimizationTab } from "./OptimizationTab";
 import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
+import { MailDesignCards } from "./MailDesignCards";
 import { PacksCard } from "./PacksCard";
 import { AddonsTab } from "@/modules/addons";
 
@@ -195,7 +196,12 @@ export function SettingsPage() {
         </>
       )}
 
-      {tab === "mail" && <MailCard />}
+      {tab === "mail" && (
+        <>
+          <MailCard />
+          <MailDesignCards />
+        </>
+      )}
 
       {tab === "languages" && <LanguagesTab />}
 

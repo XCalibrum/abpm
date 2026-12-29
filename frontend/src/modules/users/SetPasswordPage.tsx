@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Card, InputField, LinkButton } from "@/modules/design_system";
 import { LoginOctopus, type OctoMood, StyledBackdrop } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
-import { useT } from "@/shared/i18n";
+import { getLocale, useT } from "@/shared/i18n";
 import { useLook } from "@/shared/look";
 
 type Link = { state: "checking" } | { state: "valid"; login: string } | { state: "invalid"; message: string };
@@ -164,7 +164,7 @@ function RequestLink({ onEvent }: { onEvent: (event: MoodEvent) => void }) {
     setBusy(true);
     setError(null);
     try {
-      await api("/auth/forgot", { method: "POST", body: { login: login.trim() } });
+      await api("/auth/forgot", { method: "POST", body: { login: login.trim(), locale: getLocale() } });
       setSent(true);
     } catch (e) {
       setError(humanMessage(e));

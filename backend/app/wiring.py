@@ -18,6 +18,7 @@ from app.core.outbound import HttpFactory, OutboundPolicy
 from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
+from app.mail_content import MailContent
 from modules import (
     agents,
     artifacts,
@@ -90,6 +91,8 @@ class Container:
     http: HttpFactory
     #: logowanie do skrzynki Poświadczeniem z sejfu
     mail_auth: mail.MailAuthPort
+    #: wiadomości systemowe z wyglądem i tłumaczeniami
+    mail_content: MailContent
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -206,12 +209,13 @@ def build_container(settings: Settings) -> Container:
     )  # A15: wyniki pracy agenta w przebiegach
     runs.builtin_providers.append(engine_links.tools_for)  # A15: procesy uruchomione z rekordem
     mail_auth = CredentialMailAuth(credentials, http)
+    mail_content = MailContent(settings.schedule_timezone)
     engine = Engine(db.sessionmaker, runs, gateway)
     engine.holds = waiting  # A41: krok procesu czeka na skutek z poczekalni
     waiting.wake = engine.wake_effect
     waiting.senders = {
         "service": effects.ServiceSender(gateway),
-        "mail": mail_tools.MailSender(waiting, http, mail_auth),
+        "mail": mail_tools.MailSender(waiting, http, mail_auth, mail_content),
     }
     twins = Twins(db.sessionmaker, engine)  # A43: przebiegi próbne w zamkniętym świecie
     engine.worlds = twins
@@ -260,7 +264,7 @@ def build_container(settings: Settings) -> Container:
         engine_history.builtins(db.sessionmaker),
         engine_links.builtins(db.sessionmaker),
         objects.abpm_data.builtins(db.sessionmaker, vectors),
-        mail_tools.builtins(db.sessionmaker, http, mail_auth, journal, waiting),
+        mail_tools.builtins(db.sessionmaker, http, mail_auth, journal, waiting, mail_content),
         library.builtins(db.sessionmaker, Path(settings.data_dir), runs.runs_dir),
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
@@ -287,6 +291,7 @@ def build_container(settings: Settings) -> Container:
         knowledge_tools=knowledge_tools,
         http=http,
         mail_auth=mail_auth,
+        mail_content=mail_content,
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,

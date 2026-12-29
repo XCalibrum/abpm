@@ -35,7 +35,9 @@ eksport ONNX: istupakov) oraz bibliotekę onnx-asr (MIT) z zależnościami (ONNX
 | httpx | 0.28.1 | BSD-3-Clause |
 | idna | 3.20 | BSD-3-Clause |
 | mako | 1.4.3 | MIT |
+| markdown-it-py | 4.4.0 | MIT |
 | markupsafe | 3.0.4 | BSD-3-Clause |
+| mdurl | 0.1.2 | MIT |
 | multidict | 7.2.1 | Apache-2.0 |
 | opentelemetry-api | 1.45.2 | Apache-2.0 |
 | pamqp | 5.0.0 | BSD-3-Clause |

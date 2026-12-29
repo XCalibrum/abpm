@@ -17,7 +17,7 @@ import ssl
 from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +27,9 @@ from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.outbound import OutboundDenied, OutboundPolicy
 from modules.mail.models import MailSettings
+
+if TYPE_CHECKING:
+    from modules.mail.render import Rich
 
 ROW_ID = "default"
 TIMEOUT = 20.0
@@ -369,6 +372,7 @@ async def send(
     bcc: list[str] | None = None,
     reply_to: str = "",
     html: bool = False,
+    rich: Rich | None = None,
 ) -> int:
     """Wysyła wiadomość (tekst albo HTML), zwraca liczbę adresatów. Błędy serwera → ``mail.send_failed`` (502)."""
     world.forbid("mail.send", "Bliźniak nie wysyła poczty.")
@@ -386,9 +390,31 @@ async def send(
     message["Date"] = formatdate(localtime=True)
     message["Message-ID"] = make_msgid(domain=cfg.from_address.rsplit("@", 1)[-1])
     message["Auto-Submitted"] = "auto-generated"
-    message.set_content(body, subtype="html" if html else "plain")
+    if rich is None:
+        message.set_content(body, subtype="html" if html else "plain")
+    else:
+        _set_rich(message, body, rich)
     await deliver(cfg, policy, message, auth)
     return len(recipients) + len(copies) + len(hidden)
+
+
+def _set_rich(message: EmailMessage, text: str, rich: Rich) -> None:
+    """Tekst i HTML obok siebie, a obrazki, do których HTML się odwołuje, razem z nim."""
+    message.set_content(text)
+    message.add_alternative(rich.html, subtype="html")
+    part = message.get_body(("html",))
+    if part is None:  # właśnie dodana wyżej
+        return
+    for cid, picture in rich.images:
+        maintype, subtype = picture.content_type.split("/", 1)
+        part.add_related(
+            picture.data,
+            maintype,
+            subtype,
+            cid=f"<{cid}>",
+            disposition="inline",
+            filename=f"{cid.split('@')[0]}.{subtype}",
+        )
 
 
 async def resolve_host(policy: OutboundPolicy, host: str, port: int) -> str:

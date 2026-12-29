@@ -111,19 +111,6 @@ async def consume(s: AsyncSession, settings: Settings, token: str, password: str
     return user
 
 
-def message(app_url: str, user: User, token: str, hours: int) -> tuple[str, str]:
-    """(temat, treść). Adres aplikacji pochodzi z konfiguracji, nigdy z nagłówków żądania."""
-    body = (
-        f"Dzień dobry, {user.display_name}!\n\n"
-        "Ustaw hasło do konta w XBPM, otwierając ten link:\n"
-        f"{app_url}{PAGE_PATH}#{token}\n\n"
-        f"Do logowania służy adres {user.email}.\n"
-        f"Link działa tylko raz i wygasa po {hours} godz.\n\n"
-        "Jeśli ta wiadomość Cię nie dotyczy, zignoruj ją. Hasło się nie zmieni.\n"
-    )
-    return "XBPM: ustaw hasło", body
-
-
 async def set_domain_only(s: AsyncSession, user: User, enabled: bool, actor_id: str) -> None:
     """Włączone: konto loguje się wyłącznie przez domenę (hasło w XBPM znika, sesje się kończą).
 

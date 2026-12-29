@@ -1,13 +1,14 @@
 {
   "id": "A28",
   "name": "mail",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "status": "DONE",
   "source": "nowy",
   "provides": [
     "`load`, `save`, `get_row`, `to_dict`, `MailConfig` (konfiguracja SMTP bez sekretów)",
     "port `MailAuthPort` i `MailAuth` (logowanie Poświadczeniem, wstrzykiwany w `app/wiring.py`)",
     "`send(cfg, policy, to, subject, body, auth, cc, bcc, reply_to, html)`, `normalize_address`",
+    "wygląd i szablony: `Design`, `load_design`, `save_design`, `merge`, `compose`, `wrap`, `sample_values`, `TEMPLATES`, `Picture`, `Rich`, `Composed`",
     "encja: `MailSettings`"
   ],
   "requires": ["core (db, errors, outbound)"],

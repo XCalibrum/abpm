@@ -1,5 +1,9 @@
 # CHANGELOG — A03 identity
 
+## 0.17.0 — 2026-12-29
+- Link do hasła w nowym wyglądzie wiadomości; `POST /auth/forgot` przyjmuje `locale` ekranu logowania, link od administratora idzie w języku głównym.
+- `/api/auth/mail/design` (odczyt i zapis), `/preview` i `/test`, tylko `user.manage`.
+
 ## Niewydane
 - Uprawnienia `remote.view` i `remote.manage` dla dodatku Pilot: podgląd mają role uruchamiające, tworzenie autorzy procesów i agentów oraz konfigurator.
 

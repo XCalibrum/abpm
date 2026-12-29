@@ -22,6 +22,7 @@ from modules import objects
 from modules.pages import data
 from modules.pages.spec import (
     END_PARAM,
+    GUEST_PARAMS,
     PARAM_PREFIX,
     RECORD_PARAM,
     SITE_TYPES,
@@ -154,7 +155,7 @@ def _param_name(c: Condition) -> str:
 def _filter_problem(c: Component, o: _Object, filter_params: set[str]) -> str:
     for cond, alternative in _param_conditions(c.filters):
         name = _param_name(cond)
-        if name != RECORD_PARAM and name not in filter_params:
+        if name not in (RECORD_PARAM, *GUEST_PARAMS) and name not in filter_params:
             return f"Filtr korzysta z parametru „{name}”, którego gość nie może podać."
         if cond.op != "eq" or alternative:
             return "Na stronie publicznej filtr z parametrem musi być warunkiem „równe”, poza grupą LUB."
@@ -346,7 +347,7 @@ def _form(c: Component, o: _Object, params: set[str]) -> Exposure:
         return Exposure(blocked=NO_FIELDS)
     rule = o.obj.booking or {}
     prefill = [p for p in c.prefill if o.readable(p.field)]
-    allowed_params = {RECORD_PARAM, *SLOT_PARAMS, *params}
+    allowed_params = {RECORD_PARAM, *SLOT_PARAMS, *GUEST_PARAMS, *params}
     if any(p.param not in allowed_params for p in prefill):
         return Exposure(
             blocked="Formularz bierze wartość z parametru, którego gość nie może podać."
@@ -441,7 +442,11 @@ class Shown:
 class Visit:
     """Jedno żądanie gościa: udostępnione strony i pamięć podręczna sprawdzeń."""
 
-    def __init__(self, s: AsyncSession, pages: dict[str, Shown]) -> None:
+    def __init__(
+        self, s: AsyncSession, pages: dict[str, Shown], guest: dict[str, str] | None = None
+    ) -> None:
+        #: parametry gościa z jego sesji, nigdy z przeglądarki
+        self.guest = guest or {}
         self.s = s
         self.pages = pages
         self._options: dict[tuple[str, str], list[str]] = {}
@@ -474,6 +479,10 @@ class Visit:
         for name in SLOT_PARAMS:
             if _MOMENT.match(raw.get(name, "")):
                 out[name] = raw[name]
+        for name in GUEST_PARAMS:
+            out.pop(name, None)
+            if self.guest.get(name):
+                out[name] = self.guest[name]
         return out
 
     async def reachable(self, page_id: str, record_id: str, depth: int = 0) -> bool:
@@ -507,9 +516,19 @@ class Visit:
         except (NotFound, DomainError):
             return False
 
+        # rekord gościa zawęża zawsze: bez niego warunek nie przepuszcza niczego
+        if any(
+            _param_name(cond) in GUEST_PARAMS and not self.guest.get(_param_name(cond))
+            for cond, _ in _param_conditions(c.filters)
+        ):
+            return False
+
         def fixed(cond: Condition) -> Condition | None:
             value = cond.value
-            return None if isinstance(value, str) and value.startswith(PARAM_PREFIX) else cond
+            if isinstance(value, str) and value.startswith(PARAM_PREFIX):
+                own = self.guest.get(value[len(PARAM_PREFIX) :])
+                return Condition(field=cond.field, op=cond.op, value=own) if own else None
+            return cond
 
         if not objects.records.matches(filter_expr.map_conditions(c.filters, fixed), rec.data):
             return False
@@ -526,7 +545,11 @@ class Visit:
 def bound(c: Component, params: dict[str, str]) -> bool:
     """Komponent zależny od rekordu z linku bez tego rekordu nie pokazuje nic (w aplikacji filtr bez wartości jest
     pomijany i pokazuje wszystko). Filtr strony bez wyboru znaczy „wszystkie”."""
-    needed = c.param == RECORD_PARAM or any(
-        _param_name(cond) == RECORD_PARAM for cond, _ in _param_conditions(c.filters)
-    )
-    return not needed or bool(params.get(RECORD_PARAM))
+    needed = {
+        name
+        for cond, _ in _param_conditions(c.filters)
+        if (name := _param_name(cond)) in (RECORD_PARAM, *GUEST_PARAMS)
+    }
+    if c.param == RECORD_PARAM:
+        needed.add(RECORD_PARAM)
+    return all(params.get(name) for name in needed)

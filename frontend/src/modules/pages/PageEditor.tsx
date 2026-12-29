@@ -10,7 +10,7 @@ import { useT } from "@/shared/i18n";
 import { PageServiceLink } from "./PageServiceLink";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
-import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, RECORD_PARAM, SITE_TYPES, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, GUEST_EMAIL_PARAM, GUEST_PARAM, RECORD_PARAM, SITE_TYPES, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ButtonSettings, PageField } from "./NavSettings";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { CalendarSettings, GallerySettings, KanbanSettings, PrefillSettings } from "./AppSettings";
@@ -164,14 +164,14 @@ function Filters({ c, fields, params, onChange }: { c: Component; fields: ObjFie
         onChange={(filters) => onChange({ filters })}
         recentKey={c.object_id ?? "pages"}
         empty={t("pages.c.filters_empty")}
-        valueText={(v) => (v === `param:${RECORD_PARAM}` ? t("pages.c.record_link") : typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
+        valueText={(v) => (v === `param:${RECORD_PARAM}` ? t("pages.c.record_link") : typeof v === "string" && v === `param:${GUEST_PARAM}` ? t("pages.c.use_guest") : v === `param:${GUEST_EMAIL_PARAM}` ? t("pages.c.use_guest_email") : typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
         renderValue={(f, setValue, name) => (
           <div className="space-y-1.5">
             <InputField label={name} value={String(f.value ?? "")} onChange={setValue} />
             <div className="flex flex-wrap gap-1.5">
-              {[...params, RECORD_PARAM].map((p) => (
+              {[...params, RECORD_PARAM, GUEST_PARAM, GUEST_EMAIL_PARAM].map((p) => (
                 <button key={p} type="button" onClick={() => setValue(`param:${p}`)} className="rounded-full border border-field px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent">
-                  {p === RECORD_PARAM ? t("pages.c.use_record") : t("pages.c.use_param", { name: p })}
+                  {p === RECORD_PARAM ? t("pages.c.use_record") : p === GUEST_PARAM ? t("pages.c.use_guest") : p === GUEST_EMAIL_PARAM ? t("pages.c.use_guest_email") : t("pages.c.use_param", { name: p })}
                 </button>
               ))}
             </div>

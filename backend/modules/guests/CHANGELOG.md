@@ -1,5 +1,8 @@
 # CHANGELOG A52 guests
 
+## 0.4.0 (2026-12-29)
+- Goście usługi „Strona”.
+
 ## 0.3.0 (2026-12-29)
 - Goście z rekordów obiektu (port `Records`): pole e-mail, nazwy i języka, filtr, dostęp sprawdzany na żywo, powtórzony adres nie wchodzi.
 - Wczytywanie rekordów na listę (`POST …/sync`), zaproszenia do wszystkich (`POST …/invite`) ze stanem wysyłki, pola formularza z rekordu (`prefill`).

@@ -91,6 +91,10 @@ RECORD_PARAM = "_record"
 START_PARAM = "_start"
 END_PARAM = "_end"
 SLOT_PARAMS = (START_PARAM, END_PARAM)
+#: zalogowany gość (strona „Gość z kodem”): id jego rekordu i adres. Wartość wstawia wyłącznie serwer
+GUEST_PARAM = "_guest"
+GUEST_EMAIL_PARAM = "_guest_email"
+GUEST_PARAMS = (GUEST_PARAM, GUEST_EMAIL_PARAM)
 #: komponenty, które mogą otwierać inną stronę (``open_page_id``)
 LINKING = frozenset(
     {"button", "table", "timeline", "record", "kpi", "gallery", "calendar", "kanban"}
@@ -205,7 +209,7 @@ class Prefill(_Strict):
     wartość, ale jej nie zmienia."""
 
     field: str = Field(min_length=1, max_length=40)
-    param: str = Field(pattern=r"^([a-z][a-z0-9_]{0,39}|_record|_start|_end)$")
+    param: str = Field(pattern=r"^([a-z][a-z0-9_]{0,39}|_record|_start|_end|_guest|_guest_email)$")
 
 
 class FormItem(_Strict):

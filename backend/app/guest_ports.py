@@ -60,6 +60,8 @@ class TriggerSubjects:
         if svc.kind == triggers.PAGE:
             link = await pages.publication_preview(s, str(svc.page_id))
             path = str(link["path"] or "") if link["enabled"] else ""
+            if path and link["external"]:
+                path = f"{await self._public_base(s)}{path}"
         else:
             token = triggers.stored_token(svc)
             path = f"/public/form/{token}" if token else ""
@@ -178,6 +180,35 @@ def _readable(obj: Any) -> set[str]:
         and not f.get("confidential")
         and f["type"] not in ("file", "reference")
     }
+
+
+class PageGuestsPort:
+    """Goście strony publicznej (port ``pages.PageGuests``): lista należy do usługi „Strona”."""
+
+    def __init__(self, service: guests.Guests) -> None:
+        self.guests = service
+
+    async def authenticate(
+        self, s: AsyncSession, page_id: str, session: str
+    ) -> guests.Visitor | None:
+        sid = await triggers.page_service_id(s, page_id)
+        return await self.guests.authenticate(s, TRIGGER, sid, session) if sid else None
+
+    async def can_request(self, s: AsyncSession, page_id: str) -> bool:
+        sid = await triggers.page_service_id(s, page_id)
+        return bool(sid) and await self.guests.can_request(s, TRIGGER, str(sid))
+
+    async def request_code(self, s: AsyncSession, page_id: str, email: str, ip: str) -> None:
+        if sid := await triggers.page_service_id(s, page_id):
+            self.guests.request_code(TRIGGER, sid, email, ip)
+
+    async def login(self, s: AsyncSession, page_id: str, email: str, code: str, ip: str) -> str:
+        sid = await triggers.page_service_id(s, page_id)
+        token, _ = await self.guests.login(s, TRIGGER, sid or "-", email, code, ip)
+        return token
+
+    async def logout(self, s: AsyncSession, session: str) -> None:
+        await self.guests.logout(s, session)
 
 
 class GuestMail:

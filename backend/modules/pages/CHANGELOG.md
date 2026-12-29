@@ -1,5 +1,9 @@
 # Changelog: pages (A23)
 
+## 0.26.0 (2026-12-29)
+- Strona publiczna „Gość z kodem” (`guest_required`, migracja `0142`): trasy `…/guest/code|login|logout`, port `PageGuests`, ekran z kodem także w paczce i na tablecie.
+- Parametry `_guest` i `_guest_email` w filtrach i `prefill`: rekord i adres zalogowanego gościa wstawia serwer, bez gościa element nic nie pokazuje.
+
 ## 0.25.1 (2026-12-29)
 - Alfabet, skrót i zapis kodów jednorazowych przeniesione do `app/core/codes.py` (wspólne z gośćmi). Bez zmian w działaniu.
 

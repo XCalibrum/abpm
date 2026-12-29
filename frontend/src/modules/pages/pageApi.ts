@@ -7,6 +7,8 @@ import { pagePath } from "./pagesApi";
 
 export interface PageApi {
   isPublic: boolean;
+  /** klucz sesji gościa w tej karcie: zdjęcia i filmy z rekordów pobiera wtedy skrypt, bo znacznik nie wyśle nagłówka */
+  session?: string;
   /** baza API komponentów jednej strony (bez `/api`) */
   base: (pageId: string) => string;
   /** adres otwarcia strony z parametrami */
@@ -36,6 +38,7 @@ export function publicPages(token: string, at = `/public/page/${token}`): PageAp
   };
   return {
     isPublic: true,
+    session: token,
     base: (pageId) => `/public-pages/${token}/pages/${pageId}`,
     image: (pageId, imageId) => apiUrl(`/public-pages/${token}/pages/${pageId}/images/${encodeURIComponent(imageId)}`),
     link,
@@ -52,6 +55,7 @@ export function kioskPages(slug: string): PageApi {
   };
   return {
     isPublic: true,
+    session: `kiosk-${slug}`,
     base: (pageId) => `/kiosk/${slug}/pages/${pageId}`,
     image: (pageId, imageId) => apiUrl(`/kiosk/${slug}/pages/${pageId}/images/${encodeURIComponent(imageId)}`),
     link,

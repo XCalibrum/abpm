@@ -13,6 +13,8 @@ import { applyKioskHead, kioskManifest, registerKioskWorker } from "@/shared/kio
 import { useInstall } from "@/shared/pwa";
 import { KioskHelp } from "./kioskHelp";
 import { kioskPages, PageApiContext } from "./pageApi";
+import { forgetGuest, GuestGate } from "@/modules/shell/GuestGate";
+import { GuestBar, useGuestSession } from "./guestPage";
 import { PublicContent, type PublicView } from "./PublicPage";
 
 export interface DeviceSettings {
@@ -153,11 +155,15 @@ export function KioskPage() {
   const current = useRef(key);
   current.current = key;
 
+  const prefix = `/kiosk/${kid}`;
+  const sessionKey = `kiosk-${kid}`;
+  const session = useGuestSession(prefix, sessionKey);
+  const reloadGuest = session.reload;
   const load = useCallback(async () => {
     const lang = `?lang=${encodeURIComponent(locale)}`;
     try {
       const root = await api<KioskView>(`/kiosk/${kid}${lang}`);
-      const view = pageId ? await api<KioskView>(`${pages.base(pageId)}${lang}`) : root;
+      const view = pageId && !root.needs_guest ? await api<KioskView>(`${pages.base(pageId)}${lang}`) : root;
       if (current.current !== `${kid}/${pageId}/${locale}`) return;
       setDevice((old) => (JSON.stringify(old) === JSON.stringify(root.device) ? old : (root.device ?? null)));
       // bez zmian zostaje ten sam obiekt, więc ekran nie mruga
@@ -192,7 +198,7 @@ export function KioskPage() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, session.version]);
 
   // ciasteczko urządzenia żyje najwyżej 400 dni, więc odnawiamy je przy każdym starcie
   const paired = device !== null && !unpaired;
@@ -244,6 +250,9 @@ export function KioskPage() {
       const quiet = (now - activity.current.at) / 1000;
       if (device.idle_seconds > 0 && activity.current.dirty && quiet >= device.idle_seconds) {
         activity.current.dirty = false;
+        // tablet jest wspólny: po bezczynności gość zostaje wylogowany
+        forgetGuest(sessionKey);
+        reloadGuest();
         if (pageId || searching) navigate(`/kiosk/${kid}/`, { replace: true });
         // najpierw czysty adres, potem nowy ekran, żeby nie zbudował się jeszcze ze starym wyborem
         window.setTimeout(() => {
@@ -262,7 +271,8 @@ export function KioskPage() {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [device, kid, pageId, searching, load, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [device, kid, pageId, searching, load, navigate, sessionKey]);
 
   const guard = (e: MouseEvent) => {
     const anchor = (e.target as HTMLElement).closest?.("a");
@@ -282,6 +292,14 @@ export function KioskPage() {
           <main className="space-y-4">
             {problem && <Alert>{problem}</Alert>}
             {!view && !problem && <ProgressIndicator active step={t("pages.loading")} />}
+            {view?.needs_guest && (
+              <div className="mx-auto w-full max-w-sm">
+                <Card title={view.name} collapseKey="page.kiosk.guest">
+                  <GuestGate base={prefix} token={sessionKey} canSend={Boolean(view.can_send)} onLogin={session.reload} />
+                </Card>
+              </div>
+            )}
+            {view?.guest && <GuestBar prefix={prefix} sessionKey={sessionKey} guest={view.guest} onLogout={session.reload} />}
             {view?.page && (
               <PageApiContext.Provider value={pages}>
                 <NoAiAssist>

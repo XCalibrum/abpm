@@ -95,6 +95,9 @@ export interface FormSectionCfg {
 }
 /** parametr strony z id rekordu, z którym ją otwarto (wiersz tabeli, box osi czasu, przycisk) */
 export const RECORD_PARAM = "_record";
+/** zalogowany gość (strona „Gość z kodem”): jego rekord i adres, wstawia je serwer */
+export const GUEST_PARAM = "_guest";
+export const GUEST_EMAIL_PARAM = "_guest_email";
 /** termin wybrany w kalendarzu, przekazywany formularzowi na tej albo wskazanej stronie */
 export const START_PARAM = "_start";
 export const END_PARAM = "_end";

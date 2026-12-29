@@ -14,6 +14,7 @@ from modules.pages.devices import new_code as new_device_code
 from modules.pages.devices import overview as device_overview
 from modules.pages.devices import revoke as revoke_device
 from modules.pages.devices import set_icon as set_app_icon
+from modules.pages.guest_port import PageGuests
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.portable import export_page, import_page, link_imported
 from modules.pages.public_api import frame_ancestors
@@ -54,6 +55,7 @@ __all__ = [
     "IconIn",
     "Page",
     "PageCorsMiddleware",
+    "PageGuests",
     "PageShare",
     "PageSpec",
     "PageVersion",

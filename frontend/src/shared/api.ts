@@ -81,9 +81,26 @@ function unreachable(status: number, method: string | undefined): ApiError {
   return new ApiError(status, "network", "errors.network");
 }
 
+interface PathScope {
+  headers: () => Record<string, string>;
+  /** serwer mówi, że sesja gościa już nie działa */
+  onExpired?: () => void;
+}
+const scopes = new Map<string, PathScope>();
+
+/** Dodatkowe nagłówki dla wszystkich żądań pod podanym początkiem ścieżki (sesja gościa strony publicznej).
+ *  Zwraca funkcję, która je wyłącza. */
+export function scopeRequests(prefix: string, scope: PathScope): () => void {
+  scopes.set(prefix, scope);
+  return () => {
+    if (scopes.get(prefix) === scope) scopes.delete(prefix);
+  };
+}
+
 async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
-  const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
+  const scope = [...scopes].find(([prefix]) => path.startsWith(prefix))?.[1];
+  const headers: Record<string, string> = { Accept: "application/json", ...scope?.headers(), ...opts.headers };
   let body: BodyInit | undefined;
   if (opts.body instanceof FormData) body = opts.body;
   else if (opts.body !== undefined) {
@@ -108,6 +125,7 @@ async function request<T>(path: string, opts: RequestOptions): Promise<T> {
     // `api_unavailable` to odpowiedź proxy węzłów (scripts/proxy.mjs), gdy żaden węzeł nie działa
     const down = data === null ? res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504 : (data as { error?: { code?: string } }).error?.code === "api_unavailable";
     if (down) throw unreachable(res.status, opts.method);
+    if ((data as { error?: { code?: string } } | null)?.error?.code === "guests.required") scope?.onExpired?.();
     const e = (data as { error?: Partial<ApiError> & { issues?: ApiIssue[] } } | null)?.error;
     // sesja wygasła albo jej brak: shell pokazuje logowanie (samo logowanie błędne zostaje błędem formularza)
     if (res.status === 401 && e?.code === "auth.required" && path !== "/auth/login") window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));

@@ -87,3 +87,12 @@ async def test_guest_sign_in_goes_through_with_its_header():
         assert r.status_code == 202
         assert up.seen[-1].url.path == f"/api/bridge/public-forms/abc/guest/{path}"
         assert up.seen[-1].headers["x-xbpm-guest"] == "sesja"
+
+
+async def test_page_guest_sign_in_goes_through():
+    up = Upstream()
+    for path in ("code", "login", "logout"):
+        url = f"/api/public-pages/tok/guest/{path}"
+        r = await _call(up, "POST", url, headers={"X-XBPM-Guest": "sesja"})
+        assert r.status_code == 202
+        assert up.seen[-1].url.path == f"/api/bridge/public-pages/tok/guest/{path}"

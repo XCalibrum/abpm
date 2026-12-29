@@ -23,7 +23,7 @@ _PATH = re.compile(r"/api/(?P<bridge>bridge/)?public-pages/(?P<token>[A-Za-z0-9_
 #: początki tras, których ogólne ustawienie CORS aplikacji nie dotyczy
 PREFIXES = ("/api/public-pages/", "/api/bridge/public-pages/")
 METHODS = "GET, POST, PUT"
-HEADERS = "Content-Type, Accept, Accept-Language"
+HEADERS = "Content-Type, Accept, Accept-Language, X-XBPM-Guest"
 
 
 class PageCorsMiddleware:

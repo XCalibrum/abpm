@@ -4,7 +4,7 @@
 import { Copy, ExternalLink, Plus, RefreshCw, Tablet, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Modal, ProgressIndicator, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Modal, ProgressIndicator, Segmented, Switch } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { PackageCard } from "./PackageCard";
@@ -35,6 +35,7 @@ export interface PublicPageState {
 export interface Publication {
   enabled: boolean;
   login_required: boolean;
+  guest_required?: boolean;
   external: boolean;
   origins: string[];
   path: string | null;
@@ -196,7 +197,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
   const [state, setState] = useState<Publication | null>(null);
   const [choice, setChoice] = useState<Choice>({ pages: {}, shown: {}, actions: {} });
   const [enabled, setEnabled] = useState(false);
-  const [login, setLogin] = useState(false);
+  const [access, setAccess] = useState<"open" | "login" | "guest">("open");
   const [external, setExternal] = useState(false);
   const [origins, setOrigins] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -208,7 +209,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
     setState(next);
     setChoice(choiceOf(next));
     setEnabled(next.enabled);
-    setLogin(next.login_required);
+    setAccess(next.guest_required ? "guest" : next.login_required ? "login" : "open");
     setExternal(next.external);
     setOrigins(next.origins);
   };
@@ -240,7 +241,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       }
       return api<Publication>(`${base}/public`, {
         method: "PUT",
-        body: { enabled, login_required: login, external, origins, pages: grantsOf(state as Publication, choice) },
+        body: { enabled, login_required: access === "login", guest_required: access === "guest", external, origins, pages: grantsOf(state as Publication, choice) },
       });
     });
   const remove = async () => {
@@ -304,7 +305,13 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
             <div className="space-y-3">
               {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
               <Switch checked={enabled} onChange={setEnabled} label={t("pages.public.enabled")} />
-              <Switch checked={login} onChange={setLogin} label={t("pages.public.login")} info={t("pages.public.login_hint")} />
+              <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />
+              {access === "guest" &&
+                (state.guest_required ? (
+                  <LinkButton to={`/config/triggers/${service.id}/guests`}>{t("trigger.guests")}</LinkButton>
+                ) : (
+                  <p className="text-xs text-muted">{t("trigger.guests.after_save")}</p>
+                ))}
               {state.bridge && <Switch checked={external} onChange={setExternal} label={t("pages.public.external")} info={t("pages.public.external_hint")} />}
               {url && state.enabled && (
                 <>
@@ -393,7 +400,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
           </Card>
         </>
       )}
-      <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(login ? "pages.public.confirm_login" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
+      <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(access === "login" ? "pages.public.confirm_login" : access === "guest" ? "pages.public.confirm_guest" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
       <ConfirmDialog open={asking === "rotate"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.rotate")} message={t("pages.public.rotate_confirm")} confirmLabel={t("pages.public.rotate")} onConfirm={() => run(() => api<Publication>(`${base}/public/rotate`, { method: "POST" }))} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("pages.public.delete_confirm", { name: savedName })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </FormPage>

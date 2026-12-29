@@ -45,6 +45,7 @@ class PublicationIn(BaseModel):
 
     enabled: bool = False
     login_required: bool = False
+    guest_required: bool = False
     external: bool = False
     origins: list[str] = Field(default_factory=list, max_length=200)
     #: ``{id strony: {id komponentu: zgoda}}``: tylko te strony i komponenty zobaczy gość
@@ -267,6 +268,7 @@ async def preview(s: AsyncSession, page_id: str) -> dict[str, Any]:
     return {
         "enabled": bool(pub and pub.enabled),
         "login_required": bool(pub and pub.login_required),
+        "guest_required": bool(pub and pub.guest_required),
         "external": bool(pub and pub.external),
         "origins": list(pub.origins) if pub else [],
         "path": path_of(pub) if pub else None,
@@ -278,6 +280,11 @@ async def save(s: AsyncSession, actor: Principal, page_id: str, body: Publicatio
     """Zapis zgody właściciela. Zgoda dotyczy dokładnie tej postaci komponentów, którą widział."""
     root = await service.get(s, page_id)
     origins = origins_of(body.origins)
+    if body.login_required and body.guest_required:
+        raise ValidationFailed(
+            "Popraw dostęp.",
+            [Issue("pages.access", "Wybierz logowanie albo kod dla gościa.", "guest_required")],
+        )
     if body.enabled and root.published_components is None:
         raise Conflict("pages.not_published", "Najpierw opublikuj stronę.")
     candidates = {p.id: p for p, _ in await _candidates(s, root)}
@@ -320,6 +327,7 @@ async def save(s: AsyncSession, actor: Principal, page_id: str, body: Publicatio
         _new_token(pub)
         s.add(pub)
     pub.enabled, pub.login_required = body.enabled, body.login_required
+    pub.guest_required = body.guest_required
     pub.external, pub.origins, pub.grants = body.external, origins, grants
     pub.updated_by = actor.user_id
     await s.flush()
@@ -330,6 +338,7 @@ async def save(s: AsyncSession, actor: Principal, page_id: str, body: Publicatio
         root,
         enabled=body.enabled,
         login_required=body.login_required,
+        guest_required=body.guest_required,
         external=body.external,
         origins=origins,
         pages={k: {cid: v["actions"] for cid, v in items.items()} for k, items in grants.items()},
@@ -379,6 +388,7 @@ async def state(s: AsyncSession, page_id: str) -> dict[str, Any]:
         "name": page.name,
         "published": page.published_components is not None,
         "login_required": view["login_required"],
+        "guest_required": view["guest_required"],
         "stale": stale,
         "devices": int(devices or 0),
     }

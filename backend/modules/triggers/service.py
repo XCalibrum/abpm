@@ -195,6 +195,14 @@ async def _forget(s: AsyncSession, service_id: str) -> None:
         await hook(s, service_id)
 
 
+async def page_service_id(s: AsyncSession, page_id: str) -> str | None:
+    """Usługa „Strona” tej strony (po jej id goście mają swoją listę)."""
+    found: str | None = await s.scalar(
+        select(TriggerService.id).where(TriggerService.page_id == page_id)
+    )
+    return found
+
+
 async def on_page_deleted(s: AsyncSession, page_id: str) -> None:
     """Strona znika razem ze swoją usługą (publikację i urządzenia usuwa moduł stron)."""
     for service_id in await s.scalars(

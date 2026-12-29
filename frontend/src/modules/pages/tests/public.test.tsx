@@ -58,7 +58,7 @@ describe("Strony: link publiczny", () => {
     expect(dialog).toHaveTextContent("zmieni rekord w obiekcie „Termin”");
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Udostępnij" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: false, external: false, origins: ["https://firma.pl"], pages: { p1: { t: { fp: "f1", actions: ["edit"] } } } }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: false, guest_required: false, external: false, origins: ["https://firma.pl"], pages: { p1: { t: { fp: "f1", actions: ["edit"] } } } }));
     expect(await screen.findByText(`${window.location.origin}/public/page/abc`)).toBeInTheDocument();
     expect(screen.getByLabelText("Kod ramki")).toHaveTextContent("<iframe src=");
   });
@@ -127,5 +127,29 @@ describe("Strony: link publiczny", () => {
     mockApi({ "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }) });
     renderApp(<App />, { route: "/public/page/nieznany" });
     expect(await screen.findByText(/Nie ma takiej strony/)).toBeInTheDocument();
+  });
+});
+
+describe("Strona dla gości z kodem", () => {
+  it("najpierw ekran z kodem, potem strona z sesją w nagłówku", async () => {
+    sessionStorage.clear();
+    const user = userEvent.setup();
+    const gate = { name: "Moje wizyty", needs_login: false, needs_guest: true, can_send: false };
+    const view = { name: "Moje wizyty", needs_login: false, guest: { email: "anna@firma.test", name: "Anna" }, page: { id: "p1", name: "Moje wizyty", description: "", components: [] }, nav: { crumbs: [], menu: [], targets: {} }, css: "" };
+    mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
+      "GET /public-pages/abc": () => ({ json: sessionStorage.getItem("xbpm.guest.abc") ? view : gate }),
+      "POST /public-pages/abc/guest/login": () => ({ json: { token: "sesja" } }),
+      "POST /public-pages/abc/guest/logout": () => ({ status: 204, json: null }),
+    });
+    renderApp(<App />, { route: "/public/page/abc" });
+    await user.type(await screen.findByLabelText(/Adres e-mail/), "anna@firma.test");
+    await user.type(screen.getByLabelText(/Kod dostępu/), "ABCD-EFGH");
+    expect(screen.queryByRole("button", { name: "Wyślij mi kod" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wejdź" }));
+    expect(await screen.findByText("Anna")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyloguj" }));
+    expect(await screen.findByLabelText(/Kod dostępu/)).toBeInTheDocument();
+    expect(sessionStorage.getItem("xbpm.guest.abc")).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import { LoginOctopus, StyledBackdrop, useCurrentUser, type OctoMood } from "@/m
 import { api, apiUrl, ApiError, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
-import { forgetGuest, GuestGate, guestHeaders } from "./GuestGate";
+import { forgetGuest, GuestGate, guestHeaders } from "@/modules/shell/GuestGate";
 
 interface PublicForm {
   name: string;
@@ -135,7 +135,7 @@ export function PublicFormPage() {
     return (
       <Shell theme={def.theme ?? "ocean"} mood={"idle"}>
         <Card title={def.name}>
-          <GuestGate token={token} canSend={def.can_send === true} onLogin={fetchForm} />
+          <GuestGate base={`/public-forms/${token}`} token={token} canSend={def.can_send === true} onLogin={fetchForm} />
         </Card>
       </Shell>
     );

@@ -21,14 +21,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import taint
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.ratelimit import RateLimiter
-from app.deps import db_session
+from app.deps import db_session, get_container
 from modules import audit, files, objects, settings, translations
 from modules.identity import Principal
 from modules.identity.deps import current_user
-from modules.pages import apps, data, devices, public, publication, record_form, service
+from modules.pages import apps, data, devices, guest_port, public, publication, record_form, service
 from modules.pages.models import Page, PageDevice, PagePublication
 from modules.pages.spec import (
     END_PARAM,
+    GUEST_EMAIL_PARAM,
+    GUEST_PARAM,
     PAGE_PREFIX,
     RECORD_PARAM,
     SLOT_PARAMS,
@@ -145,9 +147,34 @@ def _params(raw: str) -> dict[str, str]:
         ) from None
 
 
-async def _enter(request: Request, s: AsyncSession, token: str, page_id: str) -> Door:
+def _guests(request: Request) -> guest_port.PageGuests:
+    return get_container(request).page_guests
+
+
+def _session(request: Request) -> str:
+    return request.headers.get(guest_port.HEADER, "")[:200]
+
+
+async def _visitor(
+    request: Request, s: AsyncSession, pub: PagePublication
+) -> guest_port.Visitor | None:
+    """Sprawdzane przy każdym żądaniu. Token tabletu nie zastępuje gościa."""
+    return await _guests(request).authenticate(s, pub.page_id, _session(request))
+
+
+async def _enter(
+    request: Request, s: AsyncSession, token: str, page_id: str, *, guest_optional: bool = False
+) -> Door:
     pub = await _publication(request, s, token)
     actor = "public"
+    guest: guest_port.Visitor | None = None
+    if pub.guest_required and not guest_optional:
+        guest = await _visitor(request, s, pub)
+        if guest is None:
+            raise DomainError(
+                "guests.required", "Zaloguj się kodem, żeby kontynuować.", status_code=401
+            )
+        actor = f"guest:{guest.id}"
     # token urządzenia zastępuje logowanie
     if pub.login_required and _device(request) is None:
         user = await _user(request, s)
@@ -160,7 +187,10 @@ async def _enter(request: Request, s: AsyncSession, token: str, page_id: str) ->
     page = await s.get(Page, page_id) if page_id in pages and pub.page_id in pages else None
     if page is None:
         raise NotFound("strona", "-")
-    return Door(pub, page, public.Visit(s, pages), pages[page_id], actor)
+    mine = {}
+    if guest is not None:
+        mine = {GUEST_PARAM: guest.record_id or "", GUEST_EMAIL_PARAM: guest.email}
+    return Door(pub, page, public.Visit(s, pages, mine), pages[page_id], actor)
 
 
 # ------------------------------------------------------------------------------------------------ strona
@@ -233,15 +263,32 @@ async def open_publication(
     device = _device(request)
     if device is None and pub.login_required and await _user(request, s) is None:
         return {"name": page.name, "needs_login": True}
+    guest = None
+    if pub.guest_required and (guest := await _visitor(request, s, pub)) is None:
+        gate: dict[str, Any] = {
+            "name": page.name,
+            "needs_login": False,
+            "needs_guest": True,
+            "can_send": await _guests(request).can_request(s, pub.page_id),
+        }
+        if device is not None:
+            gate["device"] = _device_settings(device)
+        return gate
     out = await _view(s, pub, page, pages, lang)
+    if guest is not None:
+        out["guest"] = {"email": guest.email, "name": guest.name}
     if device is not None:
         _kiosk_only(out)
-        out["device"] = {
-            "name": device.name,
-            "idle_seconds": device.idle_seconds,
-            "refresh_seconds": device.refresh_seconds,
-        }
+        out["device"] = _device_settings(device)
     return out
+
+
+def _device_settings(device: PageDevice) -> dict[str, Any]:
+    return {
+        "name": device.name,
+        "idle_seconds": device.idle_seconds,
+        "refresh_seconds": device.refresh_seconds,
+    }
 
 
 def _kiosk_only(view: dict[str, Any]) -> None:
@@ -297,7 +344,7 @@ async def page_image(
     s: AsyncSession = Depends(db_session),
 ) -> Response:
     """Zdjęcie pokazywane przez udostępniony element strony. Tą trasą działa też przez most i w paczce."""
-    door = await _enter(request, s, token, page_id)
+    door = await _enter(request, s, token, page_id, guest_optional=True)
     used: set[str] = set()
     for c in door.shown.components:
         used |= c.image_ids() | {i.image_id for sec in c.sections for i in sec.images}
@@ -436,6 +483,48 @@ async def component_media(
 # ------------------------------------------------------------------------------------------------ zapisy
 
 
+class GuestCodeRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+
+
+class GuestLogin(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+    code: str = Field(min_length=1, max_length=40)
+
+
+async def _guest_publication(request: Request, s: AsyncSession, token: str) -> PagePublication:
+    pub = await _publication(request, s, token)
+    if not pub.guest_required:
+        raise NotFound("strona", "-")
+    return pub
+
+
+@public_router.post("/{token}/guest/code", status_code=202)
+async def request_guest_code(
+    token: str, body: GuestCodeRequest, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """„Wyślij mi kod”. Odpowiedź jest zawsze taka sama, więc nie zdradza, kto jest gościem."""
+    pub = await _guest_publication(request, s, token)
+    await _guests(request).request_code(s, pub.page_id, body.email, _who(request))
+    return {"ok": True}
+
+
+@public_router.post("/{token}/guest/login")
+async def login_guest(
+    token: str, body: GuestLogin, request: Request, s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    pub = await _guest_publication(request, s, token)
+    session = await _guests(request).login(s, pub.page_id, body.email, body.code, _who(request))
+    return {"token": session}
+
+
+@public_router.post("/{token}/guest/logout", status_code=204)
+async def logout_guest(token: str, request: Request, s: AsyncSession = Depends(db_session)) -> None:
+    await _guest_publication(request, s, token)
+    if session := _session(request):
+        await _guests(request).logout(s, session)
+
+
 class FormIn(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
@@ -460,7 +549,9 @@ def _audit_write(
     audit.record(
         s,
         action="page.public_write",
-        actor_type=audit.ActorType.API if door.actor == "public" else audit.ActorType.USER,
+        actor_type=audit.ActorType.API
+        if door.actor == "public" or door.actor.startswith("guest:")
+        else audit.ActorType.USER,
         actor_id=f"device:{device.id}" if device else door.actor,
         target_type="page",
         target_id=door.page.id,

@@ -19,8 +19,8 @@ function fromLink(): { email: string; code: string } {
   return { email: found.get("e") ?? "", code: found.get("k") ?? "" };
 }
 
-/** Mały ekran przed formularzem: e-mail i kod jednorazowy. */
-export function GuestGate({ token, canSend, onLogin }: { token: string; canSend: boolean; onLogin: () => void }) {
+/** Mały ekran przed formularzem albo stroną: e-mail i kod jednorazowy. */
+export function GuestGate({ base, token, canSend, onLogin }: { /** publiczne API elementu, np. `/public-forms/<token>` */ base: string; /** klucz sesji w tej karcie */ token: string; canSend: boolean; onLogin: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [link] = useState(fromLink);
@@ -35,7 +35,7 @@ export function GuestGate({ token, canSend, onLogin }: { token: string; canSend:
     setBusy(true);
     setError(null);
     try {
-      const found = await api<{ token: string }>(`/public-forms/${token}/guest/login`, { method: "POST", body: { email, code } });
+      const found = await api<{ token: string }>(`${base}/guest/login`, { method: "POST", body: { email, code } });
       sessionStorage.setItem(key(token), found.token);
       // kod działa raz, więc nie zostaje w adresie
       if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
@@ -54,7 +54,7 @@ export function GuestGate({ token, canSend, onLogin }: { token: string; canSend:
       return;
     }
     try {
-      await api(`/public-forms/${token}/guest/code`, { method: "POST", body: { email } });
+      await api(`${base}/guest/code`, { method: "POST", body: { email } });
       setSent(true);
     } catch (e) {
       setError(humanMessage(e));

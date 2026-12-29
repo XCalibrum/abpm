@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, ProgressIndicator } from "@/modules/design_system";
 import { api, apiUrl, humanMessage } from "@/shared/api";
+import { guestHeaders, guestSession } from "@/modules/shell/GuestGate";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
@@ -76,10 +77,35 @@ export function CardLines({ item }: { item: CardItem }) {
   );
 }
 
+/** Gość z kodem: plik przychodzi z nagłówkiem sesji i staje się adresem w pamięci karty. */
+function useGuestMedia(url: string, session: string | undefined): string | undefined {
+  const needs = Boolean(url && session && guestSession(session));
+  const [blob, setBlob] = useState<{ url: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!needs) return;
+    let live = true;
+    let made = "";
+    fetch(url, { headers: guestHeaders(session!) })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((found) => {
+        if (!live) return;
+        made = URL.createObjectURL(found);
+        setBlob({ url, src: made });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [url, session, needs]);
+  if (!needs) return url || undefined;
+  return blob?.url === url ? blob.src : undefined;
+}
+
 function Media({ pageId, c, params, item, big = false }: { pageId: string; c: Component; params: Record<string, string>; item: CardItem; big?: boolean }) {
   const api_ = usePageApi();
+  const src = useGuestMedia(item.media ? apiUrl(`${api_.base(pageId)}/components/${c.id}/media/${item.id}${paramsQuery(params)}`) : "", api_.session);
   if (!item.media) return null;
-  const src = apiUrl(`${api_.base(pageId)}/components/${c.id}/media/${item.id}${paramsQuery(params)}`);
   const look = cn("w-full rounded-md bg-raised", big ? "max-h-[28rem] object-contain" : "aspect-video object-cover");
   return item.media.type === "video" ? (
     // eslint-disable-next-line jsx-a11y/media-has-caption

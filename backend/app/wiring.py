@@ -16,7 +16,7 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
 from app.guest_ports import TRIGGER as GUEST_TRIGGER
-from app.guest_ports import GuestMail, GuestRecords, TriggerSubjects
+from app.guest_ports import GuestMail, GuestRecords, PageGuestsPort, TriggerSubjects
 from app.knowledge_elements import KnowledgeElements
 from app.mail_auth import CredentialMailAuth
 from app.mail_auth import credential_usage as mail_credential_usage
@@ -99,6 +99,7 @@ class Container:
     mail_content: MailContent
     #: goście z kodem jednorazowym (A52)
     guests: guests_module.Guests
+    page_guests: PageGuestsPort
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -313,6 +314,7 @@ def build_container(settings: Settings) -> Container:
         mail_auth=mail_auth,
         mail_content=mail_content,
         guests=guests,
+        page_guests=PageGuestsPort(guests),
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,

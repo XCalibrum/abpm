@@ -87,6 +87,8 @@ class PagePublication(Base):
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     login_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: tylko goście z kodem jednorazowym (A52)
+    guest_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     #: przez most z internetu (``/api/bridge/…``)
     external: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     #: strony, które mogą osadzić tę w ramce (``schemat://host[:port]``)

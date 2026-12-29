@@ -2,9 +2,11 @@
 /** Strona gościa w paczce na zewnętrznym serwerze: bez sesji i bez reszty XBPM, linki po `#`. */
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Alert, NoAiAssist, ProgressIndicator } from "@/modules/design_system";
+import { Alert, Card, NoAiAssist, ProgressIndicator } from "@/modules/design_system";
+import { GuestGate } from "@/modules/shell/GuestGate";
+import { GuestBar, useGuestSession } from "./guestPage";
 import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
-import { api } from "@/shared/api";
+import { api, ApiError } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageApiContext, publicPages } from "./pageApi";
@@ -19,14 +21,19 @@ export function PackagePage({ token }: { token: string }) {
   const [found, setFound] = useState<{ key: string; view: PublicView } | null>(null);
   const [missing, setMissing] = useState(false);
   const pages = useMemo(() => publicPages(token, ""), [token]);
+  const prefix = `/public-pages/${token}`;
+  const session = useGuestSession(prefix, token);
   useEffect(() => {
     setMissing(false);
     const path = pageId ? pages.base(pageId) : `/public-pages/${token}`;
-    api<PublicView>(`${path}?lang=${encodeURIComponent(locale)}`).then(
-      (view) => setFound({ key: pageId, view }),
-      () => setMissing(true),
-    );
-  }, [token, pageId, locale, pages]);
+    const get = (from: string) => api<PublicView>(`${from}?lang=${encodeURIComponent(locale)}`);
+    get(path)
+      .catch((e: unknown) => (e instanceof ApiError && e.code === "guests.required" ? get(`/public-pages/${token}`) : Promise.reject(e)))
+      .then(
+        (view) => setFound({ key: pageId, view }),
+        () => setMissing(true),
+      );
+  }, [token, pageId, locale, pages, session.version]);
   const view = found?.key === pageId ? found.view : null;
   useEffect(() => {
     if (view?.name) document.title = view.name;
@@ -44,6 +51,14 @@ export function PackagePage({ token }: { token: string }) {
         <main className="space-y-4">
           {(missing || view?.needs_login) && <Alert>{t("pages.package.unavailable")}</Alert>}
           {!view && !missing && <ProgressIndicator active step={t("pages.loading")} />}
+          {!missing && view?.needs_guest && (
+            <div className="mx-auto w-full max-w-sm">
+              <Card title={view.name} collapseKey="page.public.guest">
+                <GuestGate base={prefix} token={token} canSend={Boolean(view.can_send)} onLogin={session.reload} />
+              </Card>
+            </div>
+          )}
+          {!missing && view?.guest && <GuestBar prefix={prefix} sessionKey={token} guest={view.guest} onLogout={session.reload} />}
           {!missing && view?.page && (
             <PageApiContext.Provider value={pages}>
               <NoAiAssist>

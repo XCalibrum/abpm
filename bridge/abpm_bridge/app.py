@@ -48,6 +48,9 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # strony publiczne: dane i działania, które właściciel udostępnił gościom (dostępne z zewnątrz).
     # ``OPTIONS`` to pytanie CORS paczki strony wgranej na serwer właściciela, o zgodzie decyduje XBPM
     ("/api/public-pages/{token}", ("GET", "OPTIONS")),
+    ("/api/public-pages/{token}/guest/code", ("POST", "OPTIONS")),
+    ("/api/public-pages/{token}/guest/login", ("POST", "OPTIONS")),
+    ("/api/public-pages/{token}/guest/logout", ("POST", "OPTIONS")),
     ("/api/public-pages/{token}/pages/{page_id}", ("GET", "OPTIONS")),
     ("/api/public-pages/{token}/pages/{page_id}/images/{image_id}", ("GET", "OPTIONS")),
     (

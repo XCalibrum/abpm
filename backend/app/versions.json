@@ -347,6 +347,12 @@
       "date": "2026-12-29",
       "pl": "Usługi wyzwalające mają ustawienia w sekcjach, czat na ekranie działa na wszystkich listach, goście wchodzą z kodem jednorazowym",
       "en": "Trigger service settings are grouped into sections, on-screen chat works on all lists, guests sign in with a one-time code"
+    },
+    {
+      "commits": 660,
+      "date": "2026-12-29",
+      "pl": "Gość z kodem jednorazowym: wejście do formularza i strony bez konta, goście z listy albo z rekordów obiektu, każdy widzi swoje dane.",
+      "en": "Guests with a one time code: access to a form or a page without an account, listed by hand or taken from object records, each seeing their own data."
     }
   ]
 }

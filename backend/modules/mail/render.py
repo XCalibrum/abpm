@@ -366,7 +366,9 @@ def compose(
     holder = _Values({name: values.get(name, "") for name in template.variables})
     if "nazwa" in template.variables and not values.get("nazwa"):
         # bez nazwy zostaje samo powitanie: „Dzień dobry!” zamiast „Dzień dobry, !”
-        text = replace(text, body=re.sub(r",[ \t]*\{(nazwa|name)\}(?=!)", "", text.body, flags=re.I))
+        text = replace(
+            text, body=re.sub(r",[ \t]*\{(nazwa|name)\}(?=!)", "", text.body, flags=re.I)
+        )
     footer = footer_for(design, locale, main, translations)
     body_text = _plain(text.body, holder)
     footer_text = _plain(footer, holder) if footer else ""

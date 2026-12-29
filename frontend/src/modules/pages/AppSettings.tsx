@@ -6,7 +6,7 @@ import { BookingRule } from "@/modules/objects/BookingRule";
 import { useT } from "@/shared/i18n";
 import { Group, Labeled } from "./ChartSettings";
 import { FieldsField, type FieldInfo } from "./FieldsField";
-import { APP_DEFAULTS, CALENDAR_VIEWS, END_PARAM, GALLERY_VIEWS, RECORD_PARAM, SLOT_MINUTES, START_PARAM, type CalendarViewKind, type Component, type GalleryView, type Prefill } from "./pagesApi";
+import { APP_DEFAULTS, CALENDAR_VIEWS, END_PARAM, GALLERY_VIEWS, GUEST_EMAIL_PARAM, GUEST_PARAM, RECORD_PARAM, SLOT_MINUTES, START_PARAM, type CalendarViewKind, type Component, type GalleryView, type Prefill } from "./pagesApi";
 
 type Patch = (patch: Partial<Component>) => void;
 
@@ -105,6 +105,8 @@ export function PrefillSettings({ c, fields, params, onChange }: { c: Component;
     { value: RECORD_PARAM, label: t("pages.c.record_link") },
     { value: START_PARAM, label: t("pages.prefill.start") },
     { value: END_PARAM, label: t("pages.prefill.end") },
+    { value: GUEST_PARAM, label: t("pages.c.use_guest") },
+    { value: GUEST_EMAIL_PARAM, label: t("pages.c.use_guest_email") },
     ...params.map((p) => ({ value: p, label: t("pages.c.form_record_param", { name: p }) })),
   ];
   const set = (i: number, change: Partial<Prefill>) => onChange({ prefill: rows.map((r, n) => (n === i ? { ...r, ...change } : r)) });

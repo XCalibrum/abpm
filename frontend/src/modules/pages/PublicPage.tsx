@@ -8,7 +8,9 @@ import { useCurrentUser } from "@/modules/shell";
 import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
-import { api, humanMessage } from "@/shared/api";
+import { GuestGate } from "@/modules/shell/GuestGate";
+import { GuestBar, useGuestSession } from "./guestPage";
+import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageApiContext, publicPages, usePageApi } from "./pageApi";
@@ -21,6 +23,9 @@ import { RecordSections, type RecordField, type RecordSection } from "./RecordSe
 export interface PublicView {
   name: string;
   needs_login: boolean;
+  needs_guest?: boolean;
+  can_send?: boolean;
+  guest?: { email: string; name: string };
   page?: { id: string; name: string; description: string; components: Component[] };
   nav?: PageNav;
   css?: string;
@@ -135,15 +140,21 @@ export function PublicPagePage() {
   const [missing, setMissing] = useState(false);
   const pages = useMemo(() => publicPages(token), [token]);
   const key = `${token}/${pageId}`;
+  const prefix = `/public-pages/${token}`;
+  const session = useGuestSession(prefix, token);
   useEffect(() => {
     setMissing(false);
     const path = pageId ? `${pages.base(pageId)}` : `/public-pages/${token}`;
-    api<PublicView>(`${path}?lang=${encodeURIComponent(locale)}`).then(
-      (view) => setFound({ key: `${token}/${pageId}`, view }),
-      () => setMissing(true),
-    );
+    const get = (from: string) => api<PublicView>(`${from}?lang=${encodeURIComponent(locale)}`);
+    get(path)
+      // podstrona bez sesji gościa pokazuje ten sam ekran z kodem co strona główna
+      .catch((e: unknown) => (e instanceof ApiError && e.code === "guests.required" ? get(`/public-pages/${token}`) : Promise.reject(e)))
+      .then(
+        (view) => setFound({ key: `${token}/${pageId}`, view }),
+        () => setMissing(true),
+      );
     // po zalogowaniu strona, która tego wymagała, wczytuje się od nowa
-  }, [token, pageId, locale, pages, user?.id]);
+  }, [token, pageId, locale, pages, user?.id, session.version]);
   const view = found?.key === key ? found.view : null;
   useEffect(() => {
     if (view?.name) document.title = view.name;
@@ -168,6 +179,14 @@ export function PublicPagePage() {
         <main className="space-y-4">
           {missing && <Alert>{t("pages.public.missing")}</Alert>}
           {!view && !missing && <ProgressIndicator active step={t("pages.loading")} />}
+          {!missing && view?.needs_guest && (
+            <div className="mx-auto w-full max-w-sm">
+              <Card title={view.name} collapseKey="page.public.guest">
+                <GuestGate base={prefix} token={token} canSend={Boolean(view.can_send)} onLogin={session.reload} />
+              </Card>
+            </div>
+          )}
+          {!missing && view?.guest && <GuestBar prefix={prefix} sessionKey={token} guest={view.guest} onLogout={session.reload} />}
           {!missing && view?.page && (
             <PageApiContext.Provider value={pages}>
               <NoAiAssist>

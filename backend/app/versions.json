@@ -335,6 +335,12 @@
       "date": "2026-12-29",
       "pl": "Strony dostały galerię, wolne terminy, kanban i rezerwacje, przycisk i podstrony, style i pomocnika AI oraz link publiczny dla gości, zabezpieczony po przeglądzie. Formularz jako API ma własne klucze pól, a schemat procesu nowe style.",
       "en": "Pages gained a gallery, free time slots, kanban and bookings, buttons and subpages, AI styles and a page helper, and a public guest link hardened after a security review. Forms as API have custom field keys and process diagrams have new styles."
+    },
+    {
+      "commits": 640,
+      "date": "2026-12-29",
+      "pl": "Czat z agentem na każdym ekranie (na początek rekordy i formularze) oraz nowy wygląd wiadomości e-mail ze stopką i szablonami",
+      "en": "Agent chat on every screen (records and forms first) and a new e-mail look with a footer and templates"
     }
   ]
 }

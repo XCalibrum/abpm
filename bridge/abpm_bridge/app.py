@@ -41,6 +41,27 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # rozmowa w formularzu: odpowiedź na pytanie (odpytywanie) i plik z wyniku procesu
     ("/api/public-forms/{token}/answers/{event_id}", ("GET",)),
     ("/api/public-forms/{token}/answers/{event_id}/files/{artifact_id}", ("GET",)),
+    # strony publiczne: dane i działania, które właściciel udostępnił gościom (dostępne z zewnątrz)
+    ("/api/public-pages/{token}", ("GET",)),
+    ("/api/public-pages/{token}/pages/{page_id}", ("GET",)),
+    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/data", ("GET",)),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/records/{record_id}",
+        ("GET",),
+    ),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/media/{record_id}",
+        ("GET",),
+    ),
+    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form", ("GET", "POST")),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form/{record_id}",
+        ("PUT",),
+    ),
+    (
+        "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/cards/{record_id}",
+        ("PUT",),
+    ),
     ("/api/form-api/{token}", ("POST", "OPTIONS")),
     ("/api/form-api/{token}/openapi.json", ("GET", "OPTIONS")),
     # API zewnętrzne dla aplikacji (Gmail, Salesforce): token, wylogowanie, API v1, metadane OAuth. Ekranu zgody
@@ -107,6 +128,8 @@ _DROP_REQUEST = frozenset(
 _KEEP_RESPONSE = (
     "content-type",
     "content-disposition",
+    "content-range",
+    "accept-ranges",
     "www-authenticate",
     "retry-after",
     "cache-control",

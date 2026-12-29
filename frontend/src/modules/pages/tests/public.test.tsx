@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { newComponent } from "../pagesApi";
+import { choiceOf, embedCode, grantsOf, type Publication } from "../PublicLink";
+
+const component = (extra: object) => ({ id: "t", type: "table", title: "Terminy", object: "Termin", static: false, blocked: "", sees: ["Nazwa"], dropped: ["Pesel"], actions: ["edit"], fp: "f1", on: false, on_actions: [], changed: false, ...extra });
+const state = (extra: Partial<Publication> = {}): Publication => ({
+  enabled: false,
+  login_required: false,
+  external: false,
+  origins: [],
+  path: null,
+  bridge: false,
+  pages: [
+    { id: "p1", name: "Oferta", depth: 0, published: true, included: false, components: [component({}), component({ id: "c", type: "chat", title: "Czat", object: "", blocked: "Czat z agentem nie jest dostępny publicznie.", sees: [], dropped: [], actions: [] })] },
+    { id: "p2", name: "Cennik", depth: 1, published: true, included: false, components: [component({ id: "u", title: "Ceny" })] },
+  ],
+  ...extra,
+});
+
+describe("Strony: link publiczny", () => {
+  it("za pierwszym razem tylko pokazywanie, podstrony i działania trzeba włączyć", () => {
+    const s = state();
+    const choice = choiceOf(s);
+    expect(grantsOf(s, choice)).toEqual({ p1: { t: { fp: "f1", actions: [] } } });
+    // element zmieniony po zgodzie nie zaznacza się sam
+    const changed = state({ path: "/public/page/x", pages: [{ ...s.pages[0]!, included: true, components: [component({ changed: true })] }] });
+    expect(grantsOf(changed, choiceOf(changed))).toEqual({ p1: {} });
+    expect(embedCode("https://x/public/page/a", 'A "B"')).toBe('<iframe src="https://x/public/page/a" title="A &#34;B&#34;" style="width:100%;height:800px;border:0" loading="lazy"></iframe>');
+  });
+
+  it("włączenie pokazuje, co zobaczy gość, i zapisuje dokładnie to", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /pages/p1/public": () => ({ json: state() }),
+      "PUT /pages/p1/public": () => ({ json: state({ enabled: true, path: "/public/page/abc", origins: ["https://firma.pl"] }) }),
+    });
+    renderApp(<App />, { route: "/config/pages/p1/public" });
+    await user.click(await screen.findByRole("switch", { name: "Strona dostępna pod linkiem publicznym" }));
+    expect(screen.getByText("Czat z agentem nie jest dostępny publicznie.", { exact: false })).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" }));
+    await user.type(screen.getByRole("textbox", { name: /Adresy stron/ }), "https://firma.pl");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.getByRole("dialog"));
+    expect(dialog).toHaveTextContent("zmieni rekord w obiekcie „Termin”");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Udostępnij" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: false, external: false, origins: ["https://firma.pl"], pages: { p1: { t: { fp: "f1", actions: ["edit"] } } } }));
+    expect(await screen.findByText(`${window.location.origin}/public/page/abc`)).toBeInTheDocument();
+    expect(screen.getByLabelText("Kod ramki")).toHaveTextContent("<iframe src=");
+  });
+
+  it("gość widzi stronę bez menu aplikacji i czyta tylko z publicznego API", async () => {
+    const calls = mockApi({
+      "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }),
+      "GET /public-pages/abc": () => ({ json: { name: "Oferta", needs_login: false, page: { id: "p1", name: "Oferta", description: "", components: [{ ...newComponent("markdown", []), id: "m", text: "Witaj gościu" }] }, nav: { crumbs: [], menu: [], targets: {} }, css: "" } }),
+    });
+    renderApp(<App />, { route: "/public/page/abc" });
+    expect(await screen.findByText("Witaj gościu")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Oferta" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Procesy" })).toBeNull();
+    expect(calls.filter((c) => c.path.startsWith("/pages"))).toEqual([]);
+  });
+
+  it("wyłączony link mówi, że strony nie ma", async () => {
+    mockApi({ "GET /me": () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } }) });
+    renderApp(<App />, { route: "/public/page/nieznany" });
+    expect(await screen.findByText(/Nie ma takiej strony/)).toBeInTheDocument();
+  });
+});

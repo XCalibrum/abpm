@@ -189,3 +189,15 @@ def test_config_from_env():
     for bad in ("", "api:8000", "file:///etc/passwd", "http://api?x=1"):
         with pytest.raises(ValueError):
             Config.from_env({"ABPM_BRIDGE_TARGET": bad})
+
+
+async def test_public_page_calls_go_to_bridge_paths_and_owner_paths_do_not():
+    up = Upstream()
+    up.reply = httpx.Response(206, content=b"abc", headers={"Content-Range": "bytes 0-2/9"})
+    base = "/api/public-pages/tok/pages/p1/components/c1"
+    r = await _call(up, "GET", f"{base}/media/r1", headers={"Range": "bytes=0-2"})
+    assert r.status_code == 206 and r.headers["content-range"] == "bytes 0-2/9"
+    assert str(up.seen[0].url) == f"http://xbpm:8000/api/bridge{base[4:]}/media/r1"
+    assert (await _call(up, "DELETE", f"{base}/form/r1")).status_code in (404, 405)
+    assert (await _call(up, "PUT", "/api/pages/p1/public")).status_code == 404
+    assert len(up.seen) == 1

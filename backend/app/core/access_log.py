@@ -12,7 +12,9 @@ import logging
 import re
 
 #: segment po tych członach ścieżki to token
-_PATH = re.compile(r"(/(?:hooks|soap|public-forms|form-api|public/form)/)[^/?#\s]+")
+_PATH = re.compile(
+    r"(/(?:hooks|soap|public-forms|public-pages|form-api|public/form|public/page)/)[^/?#\s]+"
+)
 _QUERY = re.compile(r"([?&](?:token|api_key|apikey|key|access_token|code|state)=)[^&#\s]+", re.I)
 
 

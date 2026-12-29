@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, ImageView, InputField, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceList, ConfirmDialog, ImageView, InputField, Modal, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
@@ -21,8 +21,9 @@ import { Calendar } from "./Calendar";
 import { Gallery } from "./Gallery";
 import { Kanban } from "./Kanban";
 import { useData } from "./useData";
+import { usePageApi } from "./pageApi";
 import { useLocalizedPage } from "./localize";
-import { CHART_DEFAULTS, END_PARAM, pagePath, RECORD_PARAM, START_PARAM, type Component, type PageDetail, type PageNav } from "./pagesApi";
+import { CHART_DEFAULTS, END_PARAM, RECORD_PARAM, START_PARAM, type Component, type PageDetail, type PageNav } from "./pagesApi";
 
 type Params = Record<string, string>;
 interface Column {
@@ -151,7 +152,7 @@ function DataTable({ columns, rows, label, open }: { columns: Column[]; rows: Re
   );
 }
 
-interface BodyProps {
+export interface BodyProps {
   pageId: string;
   c: Component;
   params: Params;
@@ -164,9 +165,10 @@ interface BodyProps {
   changed: () => void;
 }
 
-function Body({ pageId, c, params, setParam, setParams, targets, version, changed }: BodyProps) {
+export function Body({ pageId, c, params, setParam, setParams, targets, version, changed }: BodyProps) {
   const t = useT();
   const locale = useLocale();
+  const pages = usePageApi();
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
@@ -176,7 +178,7 @@ function Body({ pageId, c, params, setParam, setParams, targets, version, change
   const target = c.open_page_id && c.open_page_id in targets ? c.open_page_id : undefined;
   const openLink = (extra: Params) =>
     target ? (
-      <Link to={pagePath(target, { ...params, ...extra })} className="link inline-block text-sm">
+      <Link to={pages.link(target, { ...params, ...extra })} className="link inline-block text-sm">
         {t("pages.open_page", { name: targets[target] ?? "" })}
       </Link>
     ) : null;
@@ -226,7 +228,7 @@ function Body({ pageId, c, params, setParam, setParams, targets, version, change
     const d = data as unknown as TableData;
     return (
       <>
-        <DataTable columns={d.columns} rows={d.rows} label={title} open={target ? (id) => pagePath(target, { ...params, [RECORD_PARAM]: id }) : undefined} />
+        <DataTable columns={d.columns} rows={d.rows} label={title} open={target ? (id) => pages.link(target, { ...params, [RECORD_PARAM]: id }) : undefined} />
         {c.paginate && d.total > c.limit ? (
           <div className="flex items-center justify-end gap-2 text-xs text-muted">
             <span>{t("picker.range", { from: offset + 1, to: offset + d.rows.length, total: d.total })}</span>
@@ -247,6 +249,7 @@ function Body({ pageId, c, params, setParam, setParams, targets, version, change
     const options = (data.options as string[]) ?? [];
     const labels = (data.labels as Record<string, string> | undefined) ?? {};
     const value = params[c.param] ?? "";
+    if (pages.isPublic && options.length > 6) return <OptionPicker label={title} value={value} options={options} labels={labels} onChange={(v) => setParam(c.param, v)} />;
     return options.length <= 6 ? (
       <Segmented<string> label={title} value={value} onChange={(v) => setParam(c.param, v)} options={[{ value: "", label: t("pages.all") }, ...options.map((o) => ({ value: o, label: labels[o] ?? o }))]} />
     ) : (
@@ -273,8 +276,95 @@ function Body({ pageId, c, params, setParam, setParams, targets, version, change
   );
 }
 
+/** Układ strony: sekcje, kolumny i komponenty w zwijanych kartach. Element „Style” jest tylko dla edytora. */
+export function PageBody({ components, ...shared }: { components: Component[] } & Omit<BodyProps, "c">) {
+  const t = useT();
+  const groups = useMemo(() => groupsOf(components.filter((c) => c.type !== "style")), [components]);
+  return (
+    <div key={shared.pageId} className="space-y-6">
+      {groups.map((g) => (
+        <section key={g.headerIndex} aria-label={g.header?.title || undefined} className="xp-section space-y-3">
+          {g.header && <h2 className="xp-section-title border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
+          <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
+            {g.columns.map((column, k) => (
+              // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
+              <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
+                {column.map(({ c }) => (
+                  <div key={c.id} className="xp-block" data-type={c.type} data-id={c.id}>
+                    {c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
+                      <Body c={c} {...shared} />
+                    ) : (
+                      <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${shared.pageId}.${c.id}`}>
+                        <Body c={c} {...shared} />
+                      </Card>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Wybór wartości filtra przez gościa, gdy jest ich więcej niż mieści się w przyciskach: okno z szukaniem i stronami. */
+function OptionPicker({ label, value, options, labels, onChange }: { label: string; value: string; options: string[]; labels: Record<string, string>; onChange: (v: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const name = (o: string) => labels[o] ?? o;
+  const found = options.filter((o) => name(o).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase()));
+  const size = 20;
+  const start = Math.min(at, Math.max(0, Math.ceil(found.length / size) - 1)) * size;
+  return (
+    <div className="space-y-1">
+      <span className="block text-sm text-muted">{label}</span>
+      <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setOpen(true)} className="h-auto max-w-full whitespace-normal">
+        {value ? name(value) : t("pages.all")}
+      </Button>
+      {open && (
+        <Modal open onOpenChange={setOpen} title={label}>
+          <div className="space-y-3">
+            <InputField
+              label={t("pages.public.search")}
+              value={q}
+              onChange={(v) => {
+                setQ(v);
+                setAt(0);
+              }}
+            />
+            <ChoiceList
+              label={label}
+              value={value}
+              choices={[{ value: "", label: t("pages.all") }, ...found.slice(start, start + size).map((o) => ({ value: o, label: name(o) }))]}
+              onChange={(v) => {
+                onChange(v);
+                setOpen(false);
+              }}
+            />
+            {found.length > size && (
+              <div className="flex items-center justify-end gap-2 text-xs text-muted">
+                <span>{t("picker.range", { from: start + 1, to: Math.min(start + size, found.length), total: found.length })}</span>
+                <Button variant="ghost" aria-label={t("pages.page_prev")} disabled={start === 0} onClick={() => setAt(start / size - 1)}>
+                  <ChevronLeft size={14} aria-hidden />
+                </Button>
+                <Button variant="ghost" aria-label={t("pages.page_next")} disabled={start + size >= found.length} onClick={() => setAt(start / size + 1)}>
+                  <ChevronRight size={14} aria-hidden />
+                </Button>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 /** Parametry strony z adresu (`?params=` jako JSON): filtry strony i rekord z linku. */
-function readParams(raw: string | null): Params {
+export function readParams(raw: string | null): Params {
   try {
     const value: unknown = JSON.parse(raw ?? "{}");
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -338,8 +428,6 @@ export function PageViewPage() {
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };
-  // element „Style” jest tylko dla edytora
-  const groups = useMemo(() => groupsOf((page?.components ?? []).filter((c) => c.type !== "style")), [page]);
   return (
     <Page
       title={page?.name ?? t("nav.pages")}
@@ -361,33 +449,7 @@ export function PageViewPage() {
             </ul>
           </nav>
         )}
-        {page && (
-          <div key={page.id} className="space-y-6">
-            {groups.map((g) => (
-              <section key={g.headerIndex} aria-label={g.header?.title || undefined} className="xp-section space-y-3">
-                {g.header && <h2 className="xp-section-title border-b border-border pb-1 text-base font-semibold">{g.header.title}</h2>}
-                <div className={cn("grid gap-3", COLUMNS_CLASS[g.cols])}>
-                  {g.columns.map((column, k) => (
-                    // pusta kolumna zostaje w siatce (np. komponent tylko w prawej), a na telefonie znika
-                    <div key={k} className={cn("xp-column min-w-0 space-y-3", column.length === 0 && "hidden md:block")}>
-                      {column.map(({ c }) => (
-                        <div key={c.id} className="xp-block" data-type={c.type} data-id={c.id}>
-                          {c.type === "button" || (STATIC.has(c.type) && !c.title) ? (
-                            <Body c={c} {...shared} />
-                          ) : (
-                            <Card className="xp-card" title={c.title || t(`pages.type.${c.type}`)} collapseKey={`page.view.${page.id}.${c.id}`}>
-                              <Body c={c} {...shared} />
-                            </Card>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
+        {page && <PageBody components={page.components} {...shared} />}
       </StyledFrame>
     </Page>
   );

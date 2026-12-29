@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, Globe, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -936,6 +936,10 @@ export function PageEditorPage() {
             <>
               <PresenceMark kind="page" id={pageId} />
               {audit && <VersionActions apiBase={`/pages/${pageId}`} uiBase={`${CONFIG}/${pageId}`} state={audit} onChanged={() => window.location.reload()} />}
+              <LinkButton to={`${CONFIG}/${pageId}/public`} variant="ghost">
+                <Globe size={14} aria-hidden />
+                {t("pages.public.button")}
+              </LinkButton>
               <a href={`/api/pages/${pageId}/export`} download={`${name || "strona"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
                 {t("pages.export")}
               </a>

@@ -35,6 +35,8 @@ const s = (pl: string, en: string): Sentences => ({ pl, en });
 export const UNTRANSLATED: readonly string[] = [
   "public/password",
   "public/form/:token",
+  "public/page/:token",
+  "public/page/:token/:pageId",
   "oauth/authorize",
   "addons/:addonId/*",
   "queue",
@@ -243,6 +245,7 @@ export const ROUTES: readonly RouteEntry[] = [
     view: s("podgladam/uklad-strony/:pageId", "viewing/page-layout/:pageId"),
   }),
   r("config/pages/:pageId/share", "udostepniam/strone/:pageId", "sharing/page/:pageId", { kinds: PAGE }),
+  r("config/pages/:pageId/public", "udostepniam/link-publiczny-strony/:pageId", "sharing/public-link-of-page/:pageId", { kinds: PAGE }),
   r("config/pages/:pageId/publish", "publikuje/strone/:pageId", "publishing/page/:pageId", { kinds: PAGE }),
   r("config/pages/:pageId/history", "przegladam/historie-strony/:pageId", "browsing/page-history/:pageId", { kinds: PAGE }),
   ...folderRoutes("config/pages", "stron", "page"),

@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.22.0 (2026-12-29)
+- Link publiczny strony (podwidok z edytora i z udostępniania): włączanie z potwierdzeniem, wybór elementów, podstron i działań gości, opis słowami co gość zobaczy i zrobi, zmiana linku, adresy stron dla ramki i kod do skopiowania.
+- Strona gościa `/public/page/<token>` bez menu aplikacji, na własnym API publicznym. Filtr z wieloma wartościami ma okno z szukaniem.
+
 ## 0.21.0 (2026-12-29)
 - Przycisk „Pomocnik” w edytorze strony: rozmowa obok płótna, niezapisane zmiany i nowa strona są najpierw zapisywane jako szkic, w czasie pracy agenta edytor jest zablokowany, potem płótno się odświeża, a „Cofnij” przywraca stronę sprzed prośby.
 

@@ -8,7 +8,8 @@ import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { paletteColor } from "./charts";
 import { show } from "./RecordSections";
-import { CHART_DEFAULTS, pagePath, RECORD_PARAM, TIMELINE_DEFAULTS, type Component } from "./pagesApi";
+import { APP_PAGES, usePageApi } from "./pageApi";
+import { CHART_DEFAULTS, RECORD_PARAM, TIMELINE_DEFAULTS, type Component } from "./pagesApi";
 
 /** zakresy widoku od najkrótszego (przybliżanie idzie w lewo tej listy) */
 export const SCALES = ["day", "week", "month", "quarter", "year"] as const;
@@ -223,11 +224,7 @@ const LANE_PX = 64;
 const VERTICAL_PX = 640;
 const VERTICAL_BOX_PX = 60;
 
-/** Adres podglądu rekordu (tylko odczyt) z filtrami strony, żeby serwer sprawdził filtr komponentu tak samo. */
-export function recordPath(pageId: string, componentId: string, recordId: string, params: Record<string, string>): string {
-  const q = Object.keys(params).length ? `?params=${encodeURIComponent(JSON.stringify(params))}` : "";
-  return `/pages/${pageId}/records/${componentId}/${recordId}${q}`;
-}
+export const recordPath = APP_PAGES.record;
 
 function BoxContent({ item, columns }: { item: TimelineItem; columns: TimelineColumn[] }) {
   return (
@@ -253,6 +250,8 @@ function BoxContent({ item, columns }: { item: TimelineItem; columns: TimelineCo
 export function Timeline({ pageId, c, params, target }: { pageId: string; c: Component; params: Record<string, string>; /** podstrona otwierana zamiast podglądu rekordu */ target?: string }) {
   const t = useT();
   const locale = useLocale();
+  const pages = usePageApi();
+  const base = pages.base(pageId);
   const cfg = { ...CHART_DEFAULTS, ...TIMELINE_DEFAULTS, ...c };
   const now = useNow();
   const [range, setRange] = useState<Range | null>(() => (cfg.scale === "auto" ? null : rangeOf(cfg.scale, new Date())));
@@ -265,7 +264,7 @@ export function Timeline({ pageId, c, params, target }: { pageId: string; c: Com
   useEffect(() => {
     const ctrl = new AbortController();
     const parts = [paramsKey === "{}" ? "" : `params=${encodeURIComponent(paramsKey)}`, lo ? `window_from=${encodeURIComponent(lo)}` : "", hi ? `window_to=${encodeURIComponent(hi)}` : ""].filter(Boolean);
-    api<TimelineData>(`/pages/${pageId}/components/${c.id}/data${parts.length ? `?${parts.join("&")}` : ""}`, { signal: ctrl.signal }).then(
+    api<TimelineData>(`${base}/components/${c.id}/data${parts.length ? `?${parts.join("&")}` : ""}`, { signal: ctrl.signal }).then(
       (d) => {
         setData(d);
         setError(null);
@@ -275,7 +274,7 @@ export function Timeline({ pageId, c, params, target }: { pageId: string; c: Com
       },
     );
     return () => ctrl.abort();
-  }, [pageId, c.id, paramsKey, lo, hi]);
+  }, [base, c.id, paramsKey, lo, hi]);
 
   const view = useMemo(() => range ?? fitRange(data?.items ?? [], new Date()), [range, data]);
   const vertical = cfg.orientation === "vertical";
@@ -325,7 +324,7 @@ export function Timeline({ pageId, c, params, target }: { pageId: string; c: Com
       ? { top: `${p.from * 100}%`, height: `${p.size * 100}%`, left: `${(p.lane / Math.max(1, lanes)) * 100}%`, width: `calc(${100 / Math.max(1, lanes)}% - 4px)`, borderLeftColor: color, backgroundColor: `color-mix(in srgb, ${color} 14%, rgb(var(--surface)))` }
       : { left: `${p.from * 100}%`, width: `${p.size * 100}%`, top: p.lane * LANE_PX, height: LANE_PX - 6, borderLeftColor: color, backgroundColor: `color-mix(in srgb, ${color} 14%, rgb(var(--surface)))` };
     return (
-      <Link key={p.item.id} to={target ? pagePath(target, { ...params, [RECORD_PARAM]: p.item.id }) : recordPath(pageId, c.id, p.item.id, params)} aria-label={names} title={names} style={style} className={cn("absolute overflow-hidden rounded-md border border-l-4 border-border px-2 py-1 text-left text-sm shadow-sm hover:z-10 hover:shadow-md focus-visible:z-10", p.point && "border-dashed")}>
+      <Link key={p.item.id} to={target ? pages.link(target, { ...params, [RECORD_PARAM]: p.item.id }) : pages.record(pageId, c.id, p.item.id, params)} aria-label={names} title={names} style={style} className={cn("absolute overflow-hidden rounded-md border border-l-4 border-border px-2 py-1 text-left text-sm shadow-sm hover:z-10 hover:shadow-md focus-visible:z-10", p.point && "border-dashed")}>
         <BoxContent item={p.item} columns={data?.columns ?? []} />
       </Link>
     );

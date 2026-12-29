@@ -16,6 +16,7 @@ from app.core.errors import Issue, ValidationFailed
 from app.core.listing import id_set
 from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
+from modules import settings
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
 from modules.pages import (
@@ -24,16 +25,19 @@ from modules.pages import (
     data,
     page_chat,
     portable,
+    publication,
     record_form,
     service,
     style,
     style_ai,
 )
 from modules.pages.models import Page
+from modules.pages.public_api import bridge_router, public_router
 from modules.pages.spec import PageSpec
 
 router = APIRouter(prefix="/pages", tags=["pages"], route_class=audited_route(Page))
 manage = require(Permission.OBJECT_MANAGE)
+__all__ = ["bridge_router", "public_router", "router"]
 
 
 class SharesIn(BaseModel):
@@ -598,6 +602,40 @@ async def put_shares(
     out = await service.set_shares(s, p, page_id, body.users, body.roles)
     await s.commit()
     return out
+
+
+async def _publication_view(s: AsyncSession, page_id: str) -> dict[str, Any]:
+    bridge = bool(await settings.get_value(s, settings.BRIDGE_ENABLED))
+    return {**await publication.preview(s, page_id), "bridge": bridge}
+
+
+@router.get("/{page_id}/public")
+async def get_publication(
+    page_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Link publiczny strony i to, co widzi (albo mógłby zobaczyć) gość."""
+    return await _publication_view(s, page_id)
+
+
+@router.put("/{page_id}/public")
+async def put_publication(
+    page_id: str,
+    body: publication.PublicationIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await publication.save(s, p, page_id, body)
+    await s.commit()
+    return await _publication_view(s, page_id)
+
+
+@router.post("/{page_id}/public/rotate")
+async def rotate_publication(
+    page_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    await publication.rotate(s, p, page_id)
+    await s.commit()
+    return await _publication_view(s, page_id)
 
 
 class PublishIn(BaseModel):

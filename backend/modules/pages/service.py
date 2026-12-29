@@ -16,7 +16,7 @@ from app.core.text import contains
 from modules import agents, audit, identity, objects, processes
 from modules.identity import Principal
 from modules.pages import style
-from modules.pages.models import Page, PageShare, PageVersion
+from modules.pages.models import Page, PagePublication, PageShare, PageVersion
 from modules.pages.spec import Component, PageSpec
 
 MAX_PAGES = 200
@@ -312,7 +312,9 @@ async def _check_parent(s: AsyncSession, parent_id: str | None, page_id: str | N
         raise bad(f"Najwyżej {MAX_DEPTH} poziomów podstron.")
 
 
-async def navigation(s: AsyncSession, actor: Principal, page: Page) -> dict[str, Any]:
+async def navigation(
+    s: AsyncSession, actor: Principal | None, page: Page, only: set[str] | None = None
+) -> dict[str, Any]:
     """Ścieżka powrotu, menu i strony otwierane przez komponenty: tylko te, które oglądający może zobaczyć."""
     rows = {r.id: r for r in await s.scalars(select(Page).order_by(func.lower(Page.name)))}
     visible: dict[str, bool] = {}
@@ -320,10 +322,15 @@ async def navigation(s: AsyncSession, actor: Principal, page: Page) -> dict[str,
     async def shown(page_id: str) -> bool:
         if page_id not in visible:
             row = rows.get(page_id)
+            seen_by_actor = row is not None and (
+                page_id in only
+                if only is not None
+                else actor is not None and await can_view(s, actor, row)
+            )
             visible[page_id] = (
                 row is not None
                 and (row.published_components is not None or row.id == page.id)
-                and await can_view(s, actor, row)
+                and seen_by_actor
             )
         return visible[page_id]
 
@@ -455,6 +462,7 @@ async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
     # podstrony zostają jako samodzielne strony
     for child in await s.scalars(select(Page).where(Page.parent_id == page.id)):
         child.parent_id = None
+    await s.execute(sql_delete(PagePublication).where(PagePublication.page_id == page.id))
     await s.delete(page)
 
 

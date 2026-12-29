@@ -7,8 +7,9 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { CardLines, CardTitle, loadMore, type AppProps, type CardItem } from "./Gallery";
-import { pagePath, RECORD_PARAM } from "./pagesApi";
+import { RECORD_PARAM } from "./pagesApi";
 import { useData } from "./useData";
+import { usePageApi } from "./pageApi";
 
 interface Column {
   key: string;
@@ -20,6 +21,8 @@ const NONE = "__none__";
 
 export function Kanban({ pageId, c, params, target, version, onChanged }: AppProps & { onChanged: () => void }) {
   const t = useT();
+  const pages = usePageApi();
+  const base = pages.base(pageId);
   const { data, error } = useData<{ columns: Column[]; movable: boolean }>(pageId, c.id, params, true, 0, "", version);
   const [columns, setColumns] = useState<Column[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -43,7 +46,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
     setColumns(columns.map((col) => (col.key === from ? { ...col, items: col.items.filter((i) => i.id !== item.id), total: col.total - 1 } : col.key === to ? { ...col, items: [item, ...col.items], total: col.total + 1 } : col)));
     try {
       const q = Object.keys(params).length ? `?params=${encodeURIComponent(JSON.stringify(params))}` : "";
-      await api(`/pages/${pageId}/components/${c.id}/cards/${item.id}${q}`, { method: "PUT", body: { to } });
+      await api(`${base}/components/${c.id}/cards/${item.id}${q}`, { method: "PUT", body: { to } });
       onChanged();
     } catch (e) {
       setColumns(before);
@@ -55,7 +58,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
   const more = async (col: Column) => {
     setBusy(true);
     try {
-      const next = await loadMore(pageId, c, params, col.items.length, col.key);
+      const next = await loadMore(base, c, params, col.items.length, col.key);
       setColumns((all) => all.map((x) => (x.key === col.key ? { ...x, total: next.total, items: [...x.items, ...next.items.filter((n) => !x.items.some((i) => i.id === n.id))] } : x)));
     } catch (e) {
       setProblem(humanMessage(e));
@@ -110,7 +113,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
                   className={cn("xp-tile flex items-start gap-1 rounded-md border border-border bg-surface p-2 shadow-sm", data.movable && "cursor-grab")}
                 >
                   <div className="min-w-0 flex-1">
-                    <CardTitle item={item} to={target ? pagePath(target, { ...params, [RECORD_PARAM]: item.id }) : undefined} />
+                    <CardTitle item={item} to={target ? pages.link(target, { ...params, [RECORD_PARAM]: item.id }) : undefined} />
                     <CardLines item={item} />
                   </div>
                   {data.movable && (

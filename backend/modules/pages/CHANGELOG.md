@@ -1,5 +1,11 @@
 # Changelog: pages (A23)
 
+## 0.21.0 (2026-12-29)
+
+- Strony publiczne: `/public/page/<token>` (tabela `page_publications`, migracja 0135). Właściciel zatwierdza, co widzi gość (strony, elementy w obecnej postaci, osobno dodawanie, zmiana, przenoszenie, szczegóły).
+- Publiczne API `/api/public-pages/…` i przez most: puste listy pól nie znaczą „wszystkie”, pola poufne nigdy, rekord z linku tylko gdy strona sama go pokazuje, filtr po rekordzie bez rekordu nie pokazuje nic, limity i audyt `page.public_write`.
+- Osadzanie w ramce: lista stron (`frame-ancestors`). Czat i przycisk z procesem są na stronie publicznej zablokowane.
+
 ## 0.20.0 (2026-12-29)
 
 - Komponent `style` (tylko w edytorze): `css` i `style_inherit`. Serwer czyści CSS parserem (`style.py`, tinycss2) przy zapisie i przy oddawaniu, selektory zawęża do kontenera strony. Podstrona dziedziczy opublikowane style rodzica.

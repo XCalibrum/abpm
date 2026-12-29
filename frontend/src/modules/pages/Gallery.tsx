@@ -8,8 +8,9 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { pagePath, RECORD_PARAM, type Component } from "./pagesApi";
+import { RECORD_PARAM, type Component } from "./pagesApi";
 import { useData } from "./useData";
+import { usePageApi } from "./pageApi";
 
 export interface CardItem {
   id: string;
@@ -46,8 +47,8 @@ const paramsQuery = (params: Record<string, string>, extra: Record<string, strin
 };
 
 /** Doczytanie kolejnych kafelków jednej kolumny albo rzędu. */
-export const loadMore = (pageId: string, c: Component, params: Record<string, string>, offset: number, column?: string) =>
-  api<{ items: CardItem[]; total: number }>(`/pages/${pageId}/components/${c.id}/data${paramsQuery(params, { offset: String(offset), ...(column !== undefined ? { column } : {}) })}`);
+export const loadMore = (base: string, c: Component, params: Record<string, string>, offset: number, column?: string) =>
+  api<{ items: CardItem[]; total: number }>(`${base}/components/${c.id}/data${paramsQuery(params, { offset: String(offset), ...(column !== undefined ? { column } : {}) })}`);
 
 export function CardTitle({ item, to }: { item: CardItem; to?: string }) {
   const t = useT();
@@ -76,8 +77,9 @@ export function CardLines({ item }: { item: CardItem }) {
 }
 
 function Media({ pageId, c, params, item, big = false }: { pageId: string; c: Component; params: Record<string, string>; item: CardItem; big?: boolean }) {
+  const api_ = usePageApi();
   if (!item.media) return null;
-  const src = `/api/pages/${pageId}/components/${c.id}/media/${item.id}${paramsQuery(params)}`;
+  const src = `/api${api_.base(pageId)}/components/${c.id}/media/${item.id}${paramsQuery(params)}`;
   const look = cn("w-full rounded-md bg-raised", big ? "max-h-[28rem] object-contain" : "aspect-video object-cover");
   return item.media.type === "video" ? (
     // eslint-disable-next-line jsx-a11y/media-has-caption
@@ -90,7 +92,8 @@ function Media({ pageId, c, params, item, big = false }: { pageId: string; c: Co
 function Tile(props: AppProps & { item: CardItem; big?: boolean }) {
   const { item, target, params, big } = props;
   const t = useT();
-  const to = target ? pagePath(target, { ...params, [RECORD_PARAM]: item.id }) : undefined;
+  const pages = usePageApi();
+  const to = target ? pages.link(target, { ...params, [RECORD_PARAM]: item.id }) : undefined;
   return (
     <div className="xp-tile min-w-0 space-y-1.5 rounded-lg border border-border bg-surface p-2">
       {item.media &&
@@ -124,6 +127,7 @@ function Arrows({ name, back, forward, onBack, onForward, label }: { name: strin
 
 /** Lista doczytywana stronami: kolejne kafelki dochodzą, gdy widok zbliża się do końca wczytanych. */
 function useGrowing(props: AppProps, first: CardItem[], total: number, column?: string) {
+  const base = usePageApi().base(props.pageId);
   const [items, setItems] = useState(first);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +136,7 @@ function useGrowing(props: AppProps, first: CardItem[], total: number, column?: 
     if (busy || items.length >= total) return;
     setBusy(true);
     try {
-      const next = await loadMore(props.pageId, props.c, props.params, items.length, column);
+      const next = await loadMore(base, props.c, props.params, items.length, column);
       setItems((all) => [...all, ...next.items.filter((n) => !all.some((a) => a.id === n.id))]);
     } catch (e) {
       setError(humanMessage(e));
@@ -175,6 +179,7 @@ function CategoryRow(props: AppProps & { row: Row }) {
 function Rows(props: AppProps & { first: Row[]; categories: number; next: number }) {
   const t = useT();
   const { first, categories, pageId, c, params } = props;
+  const base = usePageApi().base(pageId);
   const [state, setState] = useState({ rows: first, next: props.next });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +187,7 @@ function Rows(props: AppProps & { first: Row[]; categories: number; next: number
   const more = async () => {
     setBusy(true);
     try {
-      const d = await api<{ rows: Row[]; next: number }>(`/pages/${pageId}/components/${c.id}/data${paramsQuery(params, { offset: String(state.next) })}`);
+      const d = await api<{ rows: Row[]; next: number }>(`${base}/components/${c.id}/data${paramsQuery(params, { offset: String(state.next) })}`);
       setState((s) => ({ rows: [...s.rows, ...d.rows], next: d.next }));
     } catch (e) {
       setError(humanMessage(e));

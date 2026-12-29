@@ -72,6 +72,8 @@ from modules.links.router import router as links_router
 from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
+from modules.pages.router import bridge_router as pages_bridge_router
+from modules.pages.router import public_router as pages_public_router
 from modules.pages.router import router as pages_router
 from modules.presence.router import router as presence_router
 from modules.processes.router import router as processes_router
@@ -103,6 +105,7 @@ PUBLIC_PATHS = (
     "/hooks/",
     "/soap/",
     "/public-forms/",
+    "/public-pages/",
     "/form-api/",
     "/oauth/",
     "/bridge/",
@@ -250,7 +253,11 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     ) -> Response:
         response = await call_next(request)
         if not request.url.path.startswith(f"{API_PREFIX}/docs"):
+            # strona publiczna z listą stron do ramki (``app.web``): o ramce decyduje wtedy CSP frame-ancestors
+            framed = getattr(request.state, "framed", False)
             for k, v in SECURITY_HEADERS.items():
+                if framed and k == "X-Frame-Options":
+                    continue
                 response.headers.setdefault(k, v)
         if settings.env == "prod" and settings.secure_cookies:
             response.headers.setdefault("Strict-Transport-Security", HSTS)
@@ -302,6 +309,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         icons_router,
         images_router,
         pages_router,
+        pages_public_router,
+        pages_bridge_router,
         form_library_router,
         library_router,
         links_router,

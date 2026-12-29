@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.4.0 (2026-12-29)
+- Adres linku publicznego strony (`config/pages/:pageId/public`) i trasy gości `public/page/:token`, które nie są tłumaczone.
+
 ## 0.3.0 (2026-12-29)
 - Adres uruchomienia procesu ze strony (`pages/:pageId/run/:componentId`).
 

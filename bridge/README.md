@@ -15,6 +15,7 @@ wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z wł�
 | `GET /public/form/{token}` | publiczna strona formularza (serwowana przez most, bez reszty aplikacji) |
 | `GET`, `POST /api/public-forms/{token}` | pola formularza i ich wysłanie |
 | `GET /api/public-forms/{token}/answers/{event_id}` i `…/files/{artifact_id}` | rozmowa w formularzu: odpowiedź procesu i pliki jego wyniku |
+| `…/api/public-pages/{token}…` | dane i działania strony publicznej z włączoną opcją „Dostępna z internetu przez most”. Samej strony HTML most nie serwuje |
 | `POST`, `OPTIONS /api/form-api/{token}`, `GET …/openapi.json` | API formularza i jego opis OpenAPI, także ze skryptu na stronie z listy usługi (CORS) |
 | `GET /desktop/…` | strona XBPM Desktop (PWA) do zainstalowania na telefonie, tylko gdy administrator włączy „XBPM Desktop w przeglądarce przez most” (karta „Aplikacje zewnętrzne”) |
 | `…/api/ext/v1/{push,tasks,files,agents,conversations,runs/…/events}` | reszta API aplikacji Desktop. Strumienie `…/events` idą na bieżąco |

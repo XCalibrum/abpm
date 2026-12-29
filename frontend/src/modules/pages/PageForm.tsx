@@ -10,6 +10,7 @@ import { useT } from "@/shared/i18n";
 import { EMBED_DEFAULTS, type Component } from "./pagesApi";
 import { useFormTexts, type PageFormField } from "./pageFormTexts";
 import { RefField } from "./RefField";
+import { usePageApi } from "./pageApi";
 
 interface FormView {
   object: string;
@@ -48,7 +49,7 @@ const query = (params: Record<string, string>, extra: Record<string, string> = {
 export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string; c: Component; params: Record<string, string>; label: string; onSaved?: () => void }) {
   const t = useT();
   const cfg = { ...EMBED_DEFAULTS, ...c };
-  const base = `/pages/${pageId}/components/${c.id}/form`;
+  const base = `${usePageApi().base(pageId)}/components/${c.id}/form`;
   const paramsKey = JSON.stringify(params);
   const [view, setView] = useState<FormView | null>(null);
   const [recordId, setRecordId] = useState("");

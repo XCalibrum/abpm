@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { LayoutDashboard } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, PickerField, Tile, TileActions, TileGrid, TileIcon, ToggleList, useClientList } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { useRoleSource } from "@/modules/users/roles";
@@ -137,6 +137,9 @@ export function PageSharePage() {
         <PickerField modalOnly label={t("pages.share_roles")} source={roleSource} value={shares.roles} onChange={(roles) => (setSaved(false), setShares((s) => ({ ...s, roles })))} empty={null} addLabel={t("picker.add")} />
       </Card>
       <p className="text-xs text-muted">{t("pages.share_hint")}</p>
+      <Link to={`/config/pages/${pageId}/public`} className="link inline-block text-sm">
+        {t("pages.public.title")}
+      </Link>
     </FormPage>
   );
 }

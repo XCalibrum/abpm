@@ -7,7 +7,8 @@ import { Alert, Button, ConfirmDialog, ProgressIndicator } from "@/modules/desig
 import type { Form } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { pagePath, webUrl, type Component } from "./pagesApi";
+import { webUrl, type Component } from "./pagesApi";
+import { usePageApi } from "./pageApi";
 
 export interface ProcessAsk {
   process_id: string;
@@ -91,6 +92,7 @@ function RunButton({ pageId, c, params }: { pageId: string; c: Component; params
 
 export function PageButton({ pageId, c, params, targets }: { pageId: string; c: Component; params: Record<string, string>; targets: Record<string, string> }) {
   const t = useT();
+  const pages = usePageApi();
   if (c.action === "process") return <RunButton pageId={pageId} c={c} params={params} />;
   if (c.action === "url") {
     const url = c.url ?? "";
@@ -109,7 +111,7 @@ export function PageButton({ pageId, c, params, targets }: { pageId: string; c: 
   if (!(target in targets)) return null;
   return (
     <div>
-      <Link to={pagePath(target, c.pass_params === false ? {} : params)} className={LOOK}>
+      <Link to={pages.link(target, c.pass_params === false ? {} : params)} className={LOOK}>
         <span className="min-w-0 break-words">{c.title || targets[target]}</span>
       </Link>
     </div>

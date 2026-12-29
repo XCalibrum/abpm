@@ -23,7 +23,7 @@ function ours(url) {
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   // API, metadane OAuth i druga aplikacja (/desktop/ ma własny worker) nie są naszą powłoką
-  return !(p.startsWith("/api/") || p.startsWith("/.well-known/") || p.startsWith("/desktop/") || p === "/sw.js");
+  return !(p.startsWith("/api/") || p.startsWith("/.well-known/") || p.startsWith("/desktop/") || p.startsWith("/public/page/") || p === "/sw.js");
 }
 
 self.addEventListener("fetch", (event) => {

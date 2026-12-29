@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.77.0 (2026-12-29)
+- Strony publiczne: `builder_get_page` mówi, czy link publiczny jest włączony (`public_link`), schemat strony opisuje zasady dla gości. Włączenia linku żadne narzędzie nie ma.
+
 ## 0.76.0 (2026-12-29)
 - Pomocnik w edytorze strony (`page_helper.py`): agent systemowy, narzędzia tylko w jego rozmowie, zmiany wyłącznie otwartej strony, nowych podstron i tego, co sam utworzył. API `GET /page-helper`, `POST /page-helper/{id}`.
 - Narzędzie `builder_edit_page` (części szkicu strony), wynik zapisu strony ma też `layout`. Schemat strony opisuje sekcje i przyciski.

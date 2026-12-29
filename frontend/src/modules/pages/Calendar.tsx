@@ -8,9 +8,10 @@ import { Alert, Button, ProgressIndicator, Segmented } from "@/modules/design_sy
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import type { AppProps } from "./Gallery";
-import { END_PARAM, pagePath, START_PARAM, type CalendarViewKind } from "./pagesApi";
+import { END_PARAM, START_PARAM, type CalendarViewKind } from "./pagesApi";
 import { addDays, busyDay, busyIn, dayKey, daySlots, pick, stamp, viewDays, type Busy, type Slot } from "./slots";
 import { useData } from "./useData";
+import { usePageApi } from "./pageApi";
 
 interface CalendarData {
   timed: boolean;
@@ -29,6 +30,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
   const t = useT();
   const locale = useLocale();
   const navigate = useNavigate();
+  const pages = usePageApi();
   const [view, setView] = useState<CalendarViewKind>(c.calendar_view ?? "week");
   const [anchor, setAnchor] = useState(() => {
     const chosen = params[START_PARAM];
@@ -48,7 +50,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
 
   const choose = (next: Slot | null) => {
     const values = { [START_PARAM]: next?.start ?? "", [END_PARAM]: next?.end ?? "" };
-    if (target && target !== pageId) navigate(pagePath(target, { ...shared, ...values }));
+    if (target && target !== pageId) navigate(pages.link(target, { ...shared, ...values }));
     else onPick(values);
   };
   const step = (dir: number) => setAnchor(addDays(anchor, dir * (view === "week" ? 7 : 1)));

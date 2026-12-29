@@ -296,9 +296,11 @@ async def _chart(s: AsyncSession, c: Component, params: Params) -> dict[str, Any
     return {"kind": c.chart, "points": points, "series": series, "truncated": truncated}
 
 
-async def _filter(s: AsyncSession, c: Component) -> dict[str, Any]:
+async def filter_options(
+    s: AsyncSession, c: Component, filters: FilterGroup | None = None
+) -> dict[str, Any]:
     obj = await _object(s, c.object_id)
-    rows, _ = await objects.records.query_records(s, obj, limit=SCAN)
+    rows, _ = await objects.records.query_records(s, obj, filters=filters, limit=SCAN)
     # wartości do wyboru z pola filtra i z kolejnych pól (``columns``), każda wartość raz
     keys = list(dict.fromkeys([c.field, *c.columns]))
     seen: dict[str, str] = {}
@@ -568,7 +570,7 @@ async def component_data(
         if c.type == "chart":
             return await _chart(s, c, params)
         if c.type == "filter":
-            return await _filter(s, c)
+            return await filter_options(s, c)
         if c.type == "record":
             return await _record(s, c, params)
         if c.type == "gallery":

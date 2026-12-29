@@ -48,6 +48,8 @@ import { PageEditorPage } from "@/modules/pages/PageEditor";
 import { PageViewPage } from "@/modules/pages/PageView";
 import { PageRecordPage } from "@/modules/pages/RecordPage";
 import { PageRunPage } from "@/modules/pages/RunPage";
+import { PublicPagePage } from "@/modules/pages/PublicPage";
+import { PagePublicPage } from "@/modules/pages/PublicLink";
 import { PagesPage, PageSharePage } from "@/modules/pages/PagesPage";
 import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
 import { ViewFormPage } from "@/modules/objects/ViewFormPage";
@@ -97,6 +99,8 @@ export function App() {
       <Routes>
         <Route path="public/password" element={<SetPasswordPage />} />
         <Route path="public/form/:token" element={<PublicFormPage />} />
+        <Route path="public/page/:token" element={<PublicPagePage />} />
+        <Route path="public/page/:token/:pageId" element={<PublicPagePage />} />
         <Route path="oauth/authorize" element={<ConsentPage />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
@@ -214,6 +218,7 @@ export function App() {
           <Route path="config/pages/new" element={<PageEditorPage />} />
           <Route path="config/pages/:pageId" element={<PageEditorPage />} />
           <Route path="config/pages/:pageId/share" element={<PageSharePage />} />
+          <Route path="config/pages/:pageId/public" element={<PagePublicPage />} />
           <Route path="config/objects" element={<ObjectsPage />} />
           <Route path="config/objects/folders/new" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />
           <Route path="config/objects/folders/:folderId" element={<FolderFormPage base="/config/objects" scope="objects" titleKey="nav.objects" />} />

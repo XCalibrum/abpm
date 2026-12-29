@@ -58,7 +58,11 @@ def page_tools(
         page_id = _id(args)
         async with sessionmaker() as s:
             await actor_for(s, grant, PERMISSION)
-            return pages.to_dict(await pages.get(s, page_id))
+            out = pages.to_dict(await pages.get(s, page_id))
+            pub = await pages.find_publication(s, page_id)
+            # tylko informacja: link publiczny włącza, zmienia i wyłącza wyłącznie człowiek
+            out["public_link"] = {"enabled": bool(pub and pub.enabled)}
+            return out
 
     async def save(grant: mcp_gateway.Grant, args: dict[str, Any], page_id: str | None) -> Any:
         spec = parse(pages.PageSpec, args.get("spec"), "strona")
@@ -169,7 +173,7 @@ def page_tools(
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_get_page",
-                description="Strona z komponentami (pełna definicja).",
+                description="Strona z komponentami (pełna definicja) i informacją, czy ma włączony link publiczny.",
                 input_schema=_ID,
                 handler=get_page,
                 read_only=True,

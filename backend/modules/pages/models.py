@@ -65,3 +65,28 @@ class PageShare(Base):
     subject_id: Mapped[str] = mapped_column(String(64), nullable=False)
     created_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class PagePublication(Base):
+    """Udostępnienie strony pod adresem ``/public/page/<token>``. ``grants`` to zgoda człowieka: które strony i które
+    komponenty w jakiej postaci (skrót) i z jakimi działaniami widzi gość (``pages.public``)."""
+
+    __tablename__ = "page_publications"
+
+    page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("pages.id", ondelete="CASCADE"), primary_key=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    login_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: przez most z internetu (``/api/bridge/…``)
+    external: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: strony, które mogą osadzić tę w ramce (``schemat://host[:port]``)
+    origins: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    token_sealed: Mapped[str] = mapped_column(Text, nullable=False)
+    #: ``{id strony: {id komponentu: {"fp": skrót, "actions": [...]}}}``
+    grants: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(36), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
+    )

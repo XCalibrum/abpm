@@ -1,5 +1,8 @@
 # CHANGELOG: transfer
 
+## 0.13.0 (2026-12-29)
+- Paczka i pakiet: strony powiązane nazwą jadą razem, odwołania między nimi są uzupełniane po imporcie, publikacja na końcu.
+
 ## Niewydane
 - 0.12.0: publiczne `get_package` (rozwiązywanie adresów stron, A47).
 - Import paczki na SQLite jest znów całością: błąd bazy w połowie nie zostawia części elementów.

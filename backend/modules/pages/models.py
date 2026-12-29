@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -20,6 +20,9 @@ class Page(Audited, Owned, Foldered, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    #: strona nadrzędna i widoczność w menu strony (zmieniają się od razu, jak nazwa). Spójność pilnuje ``service``
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    in_menu: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     #: ``PageSpec.components`` jako JSON
     #: SZKIC komponentów (edytuje człowiek). Oglądający widzą ``published_components``
     components: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)

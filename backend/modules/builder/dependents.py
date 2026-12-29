@@ -30,6 +30,17 @@ async def users_of(s: AsyncSession, kind: str, resource_id: str) -> list[str]:
         for name, spec in _process_specs(await processes.list_processes(s)):
             if any(st.process_id == resource_id for st in spec.steps):
                 found.append(f"proces „{name}”")
+        rows, _ = await pages.search(s, limit=10_000)
+        found += [f"strona „{p.name}”" for p in rows if resource_id in pages.linked_processes(p)]
+    elif kind == "page":
+        rows, _ = await pages.search(s, limit=10_000)
+        for page in rows:
+            used = [*(page.components or []), *(page.published_components or [])]
+            if page.id != resource_id and (
+                page.parent_id == resource_id
+                or any(c.get("open_page_id") == resource_id for c in used)
+            ):
+                found.append(f"strona „{page.name}”")
     elif kind == "object":
         for name, spec in _process_specs(await processes.list_processes(s)):
             if spec.trigger.object_id == resource_id or any(

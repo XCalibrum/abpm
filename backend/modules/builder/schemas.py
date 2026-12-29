@@ -180,7 +180,17 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     },
     "page": {
         "name": "Raport klientów",
+        "parent_id": None,
+        "in_menu": True,
         "components": [
+            {
+                "id": "szczegoly",
+                "type": "button",
+                "title": "Szczegóły",
+                "action": "page",
+                "open_page_id": "<id innej strony, z builder_list_pages>",
+                "pass_params": True,
+            },
             {
                 "id": "wybor",
                 "type": "filter",

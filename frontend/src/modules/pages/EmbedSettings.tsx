@@ -6,7 +6,7 @@ import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Group, Labeled } from "./ChartSettings";
 import type { FieldInfo } from "./FieldsField";
-import { EMBED_DEFAULTS, FORM_MODES, type Component, type FormMode } from "./pagesApi";
+import { EMBED_DEFAULTS, FORM_MODES, RECORD_PARAM, type Component, type FormMode } from "./pagesApi";
 
 type Patch = (patch: Partial<Component>) => void;
 
@@ -36,7 +36,7 @@ export function LayoutField({ objectId, value, onChange }: { objectId: string | 
   const t = useT();
   const layouts = useLayouts(objectId);
   if (layouts.length === 0 && !value) return null;
-  const choices: Choice[] = [{ value: "", label: t("pages.c.layout_default") }, ...layouts.map((l) => ({ value: l.key, label: l.default ? `${l.name} (${t("obj.layout.default")})` : l.name }))];
+  const choices: Choice[] = [{ value: "", label: t("pages.c.layout_default") }, ...layouts.map((l) => ({ value: l.key, label: l.default ? `${l.name} (${t("obj.layout.default")})` : l.name, detail: t("pages.c.layout_always") }))];
   return (
     <Labeled label={t("pages.c.layout")}>
       <ChoiceField modal label={t("pages.c.layout")} value={value} onChange={onChange} choices={choices} />
@@ -144,9 +144,9 @@ export function FormSettings({ pageId, c, fields, params, onChange }: { pageId?:
         {v.form_mode === "edit" && (
           <>
             <Labeled label={t("pages.c.form_record")}>
-              <ChoiceList label={t("pages.c.form_record")} value={v.param} onChange={(param) => onChange({ param, key_field: param ? v.key_field : "" })} choices={[{ value: "", label: t("pages.c.form_record_pick") }, ...params.map((p) => ({ value: p, label: t("pages.c.form_record_param", { name: p }) }))]} />
+              <ChoiceList label={t("pages.c.form_record")} value={v.param} onChange={(param) => onChange({ param, key_field: param && param !== RECORD_PARAM ? v.key_field : "" })} choices={[{ value: "", label: t("pages.c.form_record_pick") }, { value: RECORD_PARAM, label: t("pages.c.record_link") }, ...params.map((p) => ({ value: p, label: t("pages.c.form_record_param", { name: p }) }))]} />
             </Labeled>
-            {v.param && (
+            {v.param && v.param !== RECORD_PARAM && (
               <Labeled label={t("pages.c.key_field")}>
                 <ChoiceField modal label={t("pages.c.key_field")} value={v.key_field || null} onChange={(key_field) => onChange({ key_field })} choices={all} />
               </Labeled>

@@ -253,7 +253,7 @@ describe("Strony", () => {
     expect(screen.getByRole("region", { name: "Bez sekcji" })).toBeInTheDocument();
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Sekcja" }));
     await user.click(await screen.findByRole("button", { name: "Gotowe" }));
-    expect(screen.getAllByRole("region")).toHaveLength(2);
+    expect(within(screen.getByRole("group", { name: "Układ strony" })).getAllByRole("region")).toHaveLength(2);
   });
 
   it("podgląd układa komponenty w kolumnach sekcji, a pusta lewa kolumna zachowuje układ", async () => {

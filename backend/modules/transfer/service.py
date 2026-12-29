@@ -451,14 +451,18 @@ async def import_bundle(
             obj = await objects.create(s, actor, spec)
             await objects.publish(s, actor, obj.id, "Import pakietu")
             created.append(spec.name)
+        imported: list[tuple[str, dict[str, Any]]] = []
         for raw in payload.get("pages") or []:
             name = str(raw.get("name", ""))
             if await s.scalar(select(pages.Page.id).where(pages.Page.name == name)):
                 skipped.append(name)
                 continue
             page = await pages.import_page(s, actor, {**raw, "format": "abpm.page/1"})
-            await pages.publish(s, actor, page.id, "Import pakietu")
+            imported.append((page.id, raw))
             created.append(name)
+        for page_id, raw in imported:  # strony mogą wskazywać na siebie nawzajem
+            await pages.link_imported(s, page_id, raw)
+            await pages.publish(s, actor, page_id, "Import pakietu")
         object_ids = await objects.ids_by_key(s)
         for raw in payload.get("records") or []:
             obj_id = object_ids.get(str(raw.get("object")))

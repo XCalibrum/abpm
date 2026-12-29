@@ -126,6 +126,17 @@ async def _file_of(
     return await service.export_item(s, kind, item_id, actor, with_comments=with_comments)
 
 
+def _page_names(file: dict[str, Any]) -> set[str]:
+    """Strony, na które wskazuje strona (nadrzędna i otwierane kliknięciem): w pliku są po nazwie."""
+    names = {str(file.get("parent_name") or "")}
+    names |= {
+        str(c.get("open_page_name") or "")
+        for c in file.get("components") or []
+        if isinstance(c, dict)
+    }
+    return names - {""}
+
+
 def _object_keys(file: dict[str, Any]) -> set[str]:
     """Klucze obiektów, na które wskazuje strona (``object_key`` w komponentach i listach powiązanych)."""
     keys: set[str] = set()
@@ -184,6 +195,9 @@ async def resolve(
                 queue.append((rk, rid, True))
             else:
                 external[(rk, str(ref["name"]))] = {"kind": rk, "name": str(ref["name"])}
+        if kind == "page" and (names := _page_names(file)):
+            linked = await s.scalars(select(pages.Page.id).where(pages.Page.name.in_(names)))
+            queue.extend(("page", pid, True) for pid in linked)
         for key in _object_keys(file):
             if key in keys_to_ids:
                 queue.append(("object", keys_to_ids[key], True))
@@ -438,6 +452,7 @@ async def import_package(
     """Tworzy elementy paczki po kolei. Zwraca wynik dla każdego: ``created``, ``skipped`` (już jest) albo ``failed``."""
     entries = _entries(payload)
     results: list[dict[str, Any]] = []
+    imported_pages: list[tuple[dict[str, Any], dict[str, Any]]] = []
     await begin_write(s)
     for e in entries:
         kind, name, file = e["kind"], e["name"], e["file"]
@@ -458,12 +473,20 @@ async def import_package(
                 made = await service.import_item(s, actor, kind, file)
                 if kind == "object":
                     await objects.publish(s, actor, made["id"], "Import paczki")
-                elif kind == "page":
-                    await pages.publish(s, actor, made["id"], "Import paczki")
                 elif kind == "process" and actor.can(Permission.PROCESS_PUBLISH):
                     await processes.publish_process(s, actor, made["id"], "Import paczki")
         except DomainError as exc:  # jeden element nie zatrzymuje reszty
             results.append({**row, "status": "failed", "message": _why(exc)})
             continue
         results.append({**row, "status": "created", "id": made["id"], "message": ""})
+        if kind == "page":
+            imported_pages.append((results[-1], file))
+    # strony publikujemy na końcu: mogą wskazywać na siebie nawzajem
+    for row, file in imported_pages:
+        try:
+            async with s.begin_nested():
+                await pages.link_imported(s, row["id"], file)
+                await pages.publish(s, actor, row["id"], "Import paczki")
+        except DomainError as exc:
+            row["message"] = _why(exc)
     return results

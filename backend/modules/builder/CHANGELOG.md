@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.73.0 (2026-12-29)
+- Schemat i opisy stron: przycisk, `open_page_id`, podstrony (`parent_id`, `in_menu`). Usuwanie strony i procesu sprawdza, czy strony z nich korzystają.
+
 ## 0.72.0 (2026-12-29)
 - Schemat strony: komponent `form` przyjmuje `sections` (własny układ pól z etykietami i podpowiedziami).
 

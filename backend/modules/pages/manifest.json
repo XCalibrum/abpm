@@ -1,15 +1,17 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
-    "`PageSpec`/`Component` (tabela, kpi, chart, record, filter, markdown, clock, timeline, chat, form), `create`, `update`, `get`, `search`, `delete`, `to_dict`, `to_spec`, `summary`",
+    "`PageSpec`/`Component` (tabela, kpi, chart, record, filter, markdown, clock, timeline, chat, form, button), `create`, `update`, `get`, `search`, `delete`, `to_dict`, `to_spec`, `summary`, `parent_id`/`in_menu` (podstrony)",
     "`component_data` (agregacje po stronie serwera), `view_for`, `list_visible`, `can_view`, `shares_of`, `set_shares`",
     "encje `Page` (Owned), `PageVersion`, `PageShare`",
     "API: GET /api/pages (strony widoczne), GET /api/pages/{id}, GET …/components/{cid}/data, GET …/components/{cid}/records/{rid} (autor, object.manage albo udostępnienie); POST/PUT/DELETE /api/pages, GET/PUT …/shares, GET …/versions (object.manage)",
-    "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)"
+    "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)",
+    "API: GET /api/pages/{id}/nav (ścieżka powrotu, menu, cele przejść), GET/POST …/components/{cid}/process (przycisk „Uruchom proces”, audyt page.run_process)",
+    "`link_imported`, `linked_processes`"
   ],
   "requires": [
     "A03",
@@ -18,7 +20,10 @@
     "A10",
     "A11",
     "A22",
-    "core (db, errors, text)"
+    "core (db, errors, text)",
+    "A14",
+    "A15",
+    "A20"
   ],
   "api_requires": [
     "A03 (deps: current_user, require)"

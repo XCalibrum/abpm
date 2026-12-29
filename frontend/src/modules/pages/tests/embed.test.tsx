@@ -181,7 +181,7 @@ describe("Builder: chat i formularz", () => {
     await addForm(user);
     await user.click(screen.getByRole("radio", { name: "Zmiana rekordu" }));
     await user.click(await screen.findByRole("button", { name: "Wybierz: Układ rekordu" }));
-    await user.click(await within(await screen.findByRole("dialog", { name: "Układ rekordu" })).findByRole("radio", { name: "Krótki" }));
+    await user.click(await within(await screen.findByRole("dialog", { name: "Układ rekordu" })).findByRole("radio", { name: /^Krótki/ }));
     expect(await screen.findByRole("region", { name: "Liczby" })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Napis na przycisku"), "Zapisz klienta");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));

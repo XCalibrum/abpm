@@ -70,3 +70,9 @@
 - Dane komponentów liczone na serwerze, dostęp: autor, `object.manage` albo udostępnienie użytkownikowi lub roli (brak dostępu = 404).
 
 - Filtry komponentów z grupami LUB (`group`), usunięty szablon Customer 360 (`POST /pages/templates/customer-360`).
+
+## 0.17.0 (2026-12-29)
+
+- Komponent `button`: otwiera stronę (z parametrami), adres http albo https, uruchamia proces (`…/components/{cid}/process`, tylko z opublikowanej wersji strony, audyt `page.run_process`).
+- `open_page_id` w tabeli, osi czasu, karcie rekordu i wartości. Parametr `_record` (rekord z linku) w rekordzie, formularzu i filtrach.
+- Podstrony: `parent_id`, `in_menu` (migracja 0132), `GET /api/pages/{id}/nav`. Eksport i import przenoszą strony i procesy po nazwie (`link_imported`).

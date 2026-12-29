@@ -13,12 +13,14 @@ from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.revision import revision
 from app.core.text import contains
-from modules import agents, audit, identity, objects
+from modules import agents, audit, identity, objects, processes
 from modules.identity import Principal
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.spec import Component, PageSpec
 
 MAX_PAGES = 200
+#: ile poziomów podstron (menu i ścieżka powrotu muszą zostać czytelne)
+MAX_DEPTH = 5
 
 
 def has_unpublished_changes(page: Page) -> bool:
@@ -29,7 +31,13 @@ def to_spec(page: Page, *, draft: bool = False) -> PageSpec:
     """Definicja do wyświetlania (opublikowana). ``draft=True`` to szkic z edytora."""
     components = page.components if draft else (page.published_components or [])
     return PageSpec.model_validate(
-        {"name": page.name, "description": page.description, "components": components}
+        {
+            "name": page.name,
+            "description": page.description,
+            "parent_id": page.parent_id,
+            "in_menu": page.in_menu,
+            "components": components,
+        }
     )
 
 
@@ -40,7 +48,13 @@ def to_view(page: Page) -> dict[str, Any]:
 
 def content(page: Page) -> dict[str, Any]:
     """Treść podmieniana przez zapis szkicu."""
-    return {"name": page.name, "description": page.description, "components": page.components}
+    return {
+        "name": page.name,
+        "description": page.description,
+        "parent_id": page.parent_id,
+        "in_menu": page.in_menu,
+        "components": page.components,
+    }
 
 
 def to_dict(page: Page) -> dict[str, Any]:
@@ -49,6 +63,8 @@ def to_dict(page: Page) -> dict[str, Any]:
         "name": page.name,
         "description": page.description,
         "folder_id": page.folder_id,
+        "parent_id": page.parent_id,
+        "in_menu": page.in_menu,
         "components": page.components,
         "version": page.version,
         "published_version": page.published_version,
@@ -135,6 +151,16 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
                 )
 
     for i, c in enumerate(spec.components):
+        if c.open_page_id and await s.get(Page, c.open_page_id) is None:
+            issues.append(
+                Issue(
+                    "pages.page_missing",
+                    "Strona, którą otwiera ten element, już nie istnieje.",
+                    f"components.{i}.open_page_id",
+                )
+            )
+        if c.process_id and (problem := await _process_problem(s, actor, c)):
+            issues.append(Issue(problem[0], problem[1], f"components.{i}.process_id"))
         if c.type == "chat" and c.agent_id:
             try:
                 await agents.get_for(s, actor, c.agent_id)
@@ -193,6 +219,106 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
         raise ValidationFailed("Popraw komponenty strony.", issues)
 
 
+async def _process_problem(
+    s: AsyncSession, actor: Principal, c: Component
+) -> tuple[str, str] | None:
+    """Proces przycisku: zapisujący musi go widzieć i móc uruchamiać, bo udostępnienie strony daje to oglądającym."""
+    if not actor.can(identity.Permission.PROCESS_RUN):
+        return "pages.process_forbidden", "Nie masz prawa uruchamiania procesów."
+    try:
+        process = await processes.get_for(s, actor, c.process_id)
+        spec = await processes.published_spec(s, process)
+    except NotFound:
+        return "pages.process_missing", "Proces nie istnieje albo nie masz do niego dostępu."
+    except DomainError:
+        return "pages.process_unpublished", "Najpierw opublikuj ten proces."
+    if spec.trigger.kind in ("process", "event"):
+        return "pages.process_start", "Tego procesu nie da się uruchomić przyciskiem."
+    known = {f.key for f in spec.inputs.input_fields()}
+    if any(i.key not in known for i in c.process_inputs):
+        return "pages.process_input", "Proces nie ma już parametru, który ustawiono w przycisku."
+    return None
+
+
+async def _check_parent(s: AsyncSession, parent_id: str | None, page_id: str | None) -> None:
+    """Strona nadrzędna istnieje, nie tworzy pętli i nie zagłębia podstron za bardzo."""
+
+    def bad(message: str) -> ValidationFailed:
+        return ValidationFailed(
+            "Popraw stronę nadrzędną.", [Issue("pages.parent", message, "parent_id")]
+        )
+
+    if not parent_id:
+        return
+    parents = dict((await s.execute(select(Page.id, Page.parent_id))).all())
+    if parent_id not in parents:
+        raise bad("Strona nadrzędna już nie istnieje.")
+    above = 0
+    current: str | None = parent_id
+    while current is not None:
+        if current == page_id:
+            raise bad("Strona nie może być podstroną samej siebie ani swojej podstrony.")
+        above += 1
+        if above >= MAX_DEPTH:
+            break
+        current = parents.get(current)
+
+    def below(node: str, level: int) -> int:
+        if level >= MAX_DEPTH:
+            return level
+        return max((below(k, level + 1) for k, v in parents.items() if v == node), default=level)
+
+    if above + (below(page_id, 0) if page_id else 0) >= MAX_DEPTH:
+        raise bad(f"Najwyżej {MAX_DEPTH} poziomów podstron.")
+
+
+async def navigation(s: AsyncSession, actor: Principal, page: Page) -> dict[str, Any]:
+    """Ścieżka powrotu, menu i strony otwierane przez komponenty: tylko te, które oglądający może zobaczyć."""
+    rows = {r.id: r for r in await s.scalars(select(Page).order_by(func.lower(Page.name)))}
+    visible: dict[str, bool] = {}
+
+    async def shown(page_id: str) -> bool:
+        if page_id not in visible:
+            row = rows.get(page_id)
+            visible[page_id] = (
+                row is not None
+                and (row.published_components is not None or row.id == page.id)
+                and await can_view(s, actor, row)
+            )
+        return visible[page_id]
+
+    def item(row: Page) -> dict[str, Any]:
+        return {"id": row.id, "name": row.name, "current": row.id == page.id}
+
+    crumbs: list[dict[str, Any]] = []
+    seen = {page.id}
+    current = page.parent_id
+    while current and current in rows and current not in seen:
+        seen.add(current)
+        if await shown(current):
+            crumbs.insert(0, {"id": current, "name": rows[current].name})
+        current = rows[current].parent_id
+
+    async def children(parent_id: str) -> list[Page]:
+        return [
+            r for r in rows.values() if r.parent_id == parent_id and r.in_menu and await shown(r.id)
+        ]
+
+    # strona z podstronami pokazuje siebie i podstrony, podstrona pokazuje rodzica i rodzeństwo
+    root: Page | None = page
+    under = await children(page.id)
+    if not under:
+        root = rows.get(page.parent_id or "")
+        under = await children(root.id) if root is not None and await shown(root.id) else []
+    menu = [item(root), *map(item, under)] if root is not None and under else []
+    targets = {}
+    for c in page.published_components or []:
+        target = str(c.get("open_page_id") or "")
+        if target and await shown(target):
+            targets[target] = rows[target].name
+    return {"crumbs": crumbs, "menu": menu, "targets": targets}
+
+
 async def _check_name(s: AsyncSession, name: str, except_id: str | None) -> None:
     stmt = select(Page.id).where(func.lower(Page.name) == name.lower())
     if except_id:
@@ -206,10 +332,13 @@ async def create(s: AsyncSession, actor: Principal, spec: PageSpec) -> Page:
     if (await s.scalar(select(func.count()).select_from(Page)) or 0) >= MAX_PAGES:
         raise Conflict("pages.limit", f"Najwyżej {MAX_PAGES} stron.")
     await _check_name(s, spec.name, None)
+    await _check_parent(s, spec.parent_id, None)
     await _check_refs(s, spec, actor)
     page = Page(
         name=spec.name,
         description=spec.description,
+        parent_id=spec.parent_id or None,
+        in_menu=spec.in_menu,
         components=[c.model_dump() for c in spec.components],
         owner_id=actor.user_id,
         version=0,
@@ -224,12 +353,14 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
     """Zapis zmienia tylko szkic. Oglądający dalej widzą wersję opublikowaną."""
     page = await get(s, page_id)
     await _check_name(s, spec.name, page.id)
+    await _check_parent(s, spec.parent_id, page.id)
     await _check_refs(s, spec, actor)
     components = [c.model_dump() for c in spec.components]
     changed = components != page.components
     if changed:
         page.components = components
     page.name, page.description = spec.name, spec.description
+    page.parent_id, page.in_menu = spec.parent_id or None, spec.in_menu
     await s.flush()
     _audit(s, actor, "page.update", page, changed_components=changed)
     return page
@@ -281,6 +412,9 @@ async def discard_draft(s: AsyncSession, actor: Principal, page_id: str) -> Page
 async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
     page = await get(s, page_id)
     _audit(s, actor, "page.delete", page)
+    # podstrony zostają jako samodzielne strony
+    for child in await s.scalars(select(Page).where(Page.parent_id == page.id)):
+        child.parent_id = None
     await s.delete(page)
 
 
@@ -310,6 +444,12 @@ async def can_view(s: AsyncSession, actor: Principal, page: Page) -> bool:
     return actor.user_id in shared["users"] or bool(set(actor.roles) & set(shared["roles"]))
 
 
+def linked_processes(page: Page) -> set[str]:
+    """Procesy przycisków szkicu i wersji opublikowanej (do sprawdzania zależności przy usuwaniu)."""
+    used = [*(page.components or []), *(page.published_components or [])]
+    return {str(c["process_id"]) for c in used if c.get("process_id")}
+
+
 async def view_for(s: AsyncSession, actor: Principal, page_id: str) -> Page:
     """Strona do oglądania; brak dostępu wygląda jak brak strony (nie zdradza, że istnieje)."""
     page = await get(s, page_id)
@@ -321,11 +461,21 @@ async def view_for(s: AsyncSession, actor: Principal, page_id: str) -> Page:
 
 
 async def list_visible(
-    s: AsyncSession, actor: Principal, q: str = "", limit: int = 50, offset: int = 0
+    s: AsyncSession,
+    actor: Principal,
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    ids: list[str] | None = None,
+    exclude: list[str] | None = None,
 ) -> tuple[list[Page], int]:
     rows = list(await s.scalars(select(Page).order_by(func.lower(Page.name))))
     if q:
         rows = [r for r in rows if contains(r.name, q)]
+    if ids is not None:
+        rows = [r for r in rows if r.id in set(ids)]
+    if exclude:
+        rows = [r for r in rows if r.id not in set(exclude)]
     if not _can_manage(actor):
         shares = list(
             await s.scalars(

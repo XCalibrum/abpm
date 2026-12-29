@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.18.0 (2026-12-29)
+- Przycisk na stronie (otwórz stronę, adres, uruchom proces z formularzem startu), kliknięcie wiersza i boxa otwiera podstronę z rekordem.
+- Strona nadrzędna, menu podstron, ścieżka powrotu. Filtry strony zostają w adresie. Układ rekordu: nazwane układy opisane jako widok wymuszony.
+
 ## 0.17.0 (2026-12-29)
 - Formularz na stronie ustawia się na podwidoku w kreatorze (przeciąganie, kolumny, ukrywanie, własne etykiety i podpowiedzi, start z układu obiektu albo szablonu), zamiast „Wybierz pola”.
 - Pole „Odwołanie”: okno z szukaniem i stronami. Teksty formularza w innych językach.

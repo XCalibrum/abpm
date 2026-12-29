@@ -12,11 +12,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Issue, ValidationFailed
+from app.core.listing import id_set
 from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.pages import data, page_chat, portable, record_form, service
+from modules.pages import actions, data, page_chat, portable, record_form, service
 from modules.pages.models import Page
 from modules.pages.spec import PageSpec
 
@@ -32,6 +33,8 @@ class SharesIn(BaseModel):
 @router.get("")
 async def list_pages(
     q: str = "",
+    ids: str = "",
+    exclude: str = "",
     limit: int = 50,
     offset: int = 0,
     me: Principal = Depends(current_user),
@@ -39,7 +42,9 @@ async def list_pages(
 ) -> dict[str, Any]:
     """Strony widoczne dla zalogowanego: wszystkie dla ``object.manage``, inaczej udostępnione albo własne."""
     limit, offset = page_params(limit, offset, 100)
-    rows, total = await service.list_visible(s, me, q[:100], limit, offset)
+    rows, total = await service.list_visible(
+        s, me, q[:100], limit, offset, ids=id_set(ids) if ids else None, exclude=id_set(exclude)
+    )
     return {"items": [service.summary(r) for r in rows], "total": total}
 
 
@@ -89,6 +94,14 @@ async def get_page(
     # szkic dostaje tylko edytor (``draft=true``), pozostali widzą wersję opublikowaną
     body = service.to_dict(page) if draft and can_edit else service.to_view(page)
     return {**body, "can_edit": can_edit}
+
+
+@router.get("/{page_id}/nav")
+async def page_nav(
+    page_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Ścieżka powrotu, menu podstron i strony otwierane przez komponenty (tylko widoczne dla oglądającego)."""
+    return await service.navigation(s, me, await service.view_for(s, me, page_id))
 
 
 @router.patch("/{page_id}/meta")
@@ -420,6 +433,44 @@ async def form_update(
     )
     await s.commit()
     return out
+
+
+# ---------------------------------------------------------------- przycisk „Uruchom proces”
+
+
+class ProcessStartIn(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/{page_id}/components/{component_id}/process")
+async def process_form(
+    page_id: str,
+    component_id: str,
+    params: str = "",
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Czego proces z przycisku potrzebuje od oglądającego. Zawsze z opublikowanej wersji strony."""
+    _, spec = await _viewed(s, me, page_id, False)
+    return await actions.describe(s, spec, component_id, _params(params))
+
+
+@router.post("/{page_id}/components/{component_id}/process", status_code=201)
+async def process_start(
+    page_id: str,
+    component_id: str,
+    body: ProcessStartIn,
+    request: Request,
+    params: str = "",
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Uruchomienie procesu przyciskiem strony. Dostęp jak do strony, proces tylko z opublikowanej wersji, audyt."""
+    page, spec = await _viewed(s, me, page_id, False)
+    engine = get_container(request).engine
+    return await actions.start(
+        s, engine, me, page, spec, component_id, _params(params), body.values
+    )
 
 
 @router.get("/{page_id}/shares")

@@ -235,6 +235,7 @@ export const ROUTES: readonly RouteEntry[] = [
   r("pages/:pageId", "podgladam/strone/:pageId", "viewing/page/:pageId", { kinds: PAGE }),
   // identyfikator rekordu zostaje cały: dostęp do niego daje udostępnienie strony, nie uprawnienie do rekordów
   r("pages/:pageId/records/:componentId/:recordId", "podgladam/rekord/:recordId/na-stronie/:pageId/:componentId", "viewing/record/:recordId/on-page/:pageId/:componentId", { kinds: PAGE }),
+  r("pages/:pageId/run/:componentId", "uruchamiam/proces/na-stronie/:pageId/:componentId", "running/process/on-page/:pageId/:componentId", { kinds: PAGE }),
   r("config/pages", "przegladam/konfiguracje-stron", "browsing/page-settings"),
   r("config/pages/new", "dodaje/strone", "adding/page"),
   r("config/pages/:pageId", "edytuje/strone/:pageId", "editing/page/:pageId", {

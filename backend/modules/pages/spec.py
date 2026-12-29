@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -28,6 +29,7 @@ ComponentType = Literal[
     "timeline",
     "chat",
     "form",
+    "button",
 ]
 Metric = Literal["count", "sum", "avg", "min", "max"]
 #: bar = słupki poziome, column = pionowe, area = linia z wypełnieniem, donut = koło z otworem
@@ -56,6 +58,27 @@ PARAM_PREFIX = "param:"
 OBJECT_TYPES = frozenset({"table", "kpi", "chart", "record", "filter", "timeline", "form"})
 #: formularz: nowy rekord albo edycja rekordu (wskazanego filtrem strony albo wybranego przez oglądającego)
 FormMode = Literal["create", "edit"]
+#: parametr strony z identyfikatorem rekordu, z którym ją otwarto (wiersz tabeli, box osi czasu, przycisk).
+#: Nazwa z podkreśleniem nie może się zderzyć z parametrem filtra strony
+RECORD_PARAM = "_record"
+#: komponenty, które mogą otwierać inną stronę (``open_page_id``)
+LINKING = frozenset({"button", "table", "timeline", "record", "kpi"})
+ButtonAction = Literal["page", "url", "process"]
+MAX_URL = 2000
+
+
+def web_url(value: str) -> bool:
+    """Tylko pełne adresy http i https, bez spacji, znaków sterujących i ukośników wstecznych."""
+    if not value or len(value) > MAX_URL or "\\" in value or any(c <= " " for c in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        _ = parts.port
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
+
+
 #: klucz nazwanego układu rekordu obiektu (pusty = układ domyślny obiektu)
 LAYOUT = r"^([a-z][a-z0-9_]{0,39})?$"
 
@@ -107,6 +130,13 @@ class BoxField(_Strict):
     key: str = Field(min_length=1, max_length=40)
     label: str = Field(default="", max_length=60)
     show_label: bool = True
+
+
+class ProcessInput(_Strict):
+    """Parametr procesu uruchamianego przyciskiem, który dostaje wartość z parametru strony zamiast z formularza."""
+
+    key: str = Field(min_length=1, max_length=40)
+    param: str = Field(pattern=r"^([a-z][a-z0-9_]{0,39}|_record)$")
 
 
 class SectionImage(_Strict):
@@ -219,7 +249,8 @@ class Component(_Strict):
     #: formularz: własny układ pól (sekcje i kolumny). Pusty = układ rekordu (``layout``, ``columns`` albo z obiektu)
     sections: list[FormSection] = Field(default_factory=list, max_length=30)
     #: filtr strony: nazwa parametru (``param:<nazwa>`` w filtrach), pole obiektu z wartościami do wyboru
-    param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
+    #: ``_record`` (rekord i formularz) = rekord, z którym otwarto stronę
+    param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39}|_record)?$")
     #: rekord (Customer 360): pole obiektu, które porównujemy z parametrem strony, i powiązane obiekty
     key_field: str = Field(default="", max_length=40)
     related: list[Related] = Field(default_factory=list, max_length=5)
@@ -229,6 +260,16 @@ class Component(_Strict):
     image_id: str = Field(default="", max_length=36)
     crop: ImageCrop | None = None
     width: int = Field(default=0, ge=0, le=4000)
+    #: przycisk, tabela, oś czasu, karta rekordu i wartości: strona otwierana kliknięciem (pusta = bez przejścia)
+    open_page_id: str = Field(default="", max_length=36)
+    #: przycisk: co robi, adres http(s), otwieranie w nowej karcie i przekazanie parametrów tej strony dalej
+    action: ButtonAction = "page"
+    url: str = Field(default="", max_length=MAX_URL)
+    new_tab: bool = True
+    pass_params: bool = True
+    #: przycisk „uruchom proces”: proces i parametry wypełniane z parametrów strony (pozostałe wpisuje oglądający)
+    process_id: str = Field(default="", max_length=36)
+    process_inputs: list[ProcessInput] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -241,15 +282,31 @@ class Component(_Strict):
             raise ValueError("Wybierz pole, po którym grupujemy wykres.")
         if t == "filter" and not (self.param and self.field):
             raise ValueError("Filtr strony potrzebuje nazwy parametru i pola.")
-        if t == "record" and not (self.param and self.key_field):
+        if t == "record" and self.param != RECORD_PARAM and not (self.param and self.key_field):
             raise ValueError("Rekord potrzebuje parametru strony i pola klucza.")
+        if self.param == RECORD_PARAM:
+            if t not in ("record", "form"):
+                raise ValueError("Ten komponent nie może brać rekordu z linku.")
+            self.key_field = ""
+        if t == "button":
+            self._check_button()
+        else:
+            self.action, self.url, self.new_tab, self.pass_params = "page", "", True, True
+            self.process_id, self.process_inputs = "", []
+        if t not in LINKING:
+            self.open_page_id = ""
         if t == "markdown" and not self.text:
             raise ValueError("Wpisz tekst.")
         if t == "image" and not self.image_id:
             raise ValueError("Wybierz zdjęcie z biblioteki.")
         if t == "chat" and not self.agent_id:
             raise ValueError("Wybierz agenta, z którym można rozmawiać.")
-        if t == "form" and self.form_mode == "edit" and bool(self.param) != bool(self.key_field):
+        if (
+            t == "form"
+            and self.form_mode == "edit"
+            and self.param != RECORD_PARAM
+            and bool(self.param) != bool(self.key_field)
+        ):
             raise ValueError("Rekord z filtra strony potrzebuje parametru i pola klucza.")
         if t == "timeline" and not self.start_field:
             raise ValueError("Wybierz pole z datą początku.")
@@ -270,10 +327,30 @@ class Component(_Strict):
             self.image_id, self.crop, self.width = "", None, 0
         return self
 
+    def _check_button(self) -> None:
+        """Zostają tylko ustawienia wybranego działania. Przycisk bez wskazanej strony (np. po imporcie) jest
+        dozwolony, ale nic nie robi."""
+        if self.action != "page":
+            self.open_page_id, self.pass_params = "", True
+        if self.action != "url":
+            self.url, self.new_tab = "", True
+        if self.action != "process":
+            self.process_id, self.process_inputs = "", []
+        if self.action == "url" and not web_url(self.url):
+            raise ValueError("Wpisz pełny adres zaczynający się od http:// albo https://.")
+        if self.action == "process" and not self.process_id:
+            raise ValueError("Wybierz proces, który przycisk ma uruchomić.")
+        keys = [i.key for i in self.process_inputs]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Parametr procesu występuje dwa razy.")
+
 
 class PageSpec(_Strict):
     name: str = Field(min_length=2, max_length=120)
     description: str = Field(default="", max_length=2000)
+    #: strona nadrzędna (ta jest wtedy jej podstroną) i czy pokazywać ją w menu strony
+    parent_id: str | None = Field(default=None, max_length=36)
+    in_menu: bool = True
     components: list[Component] = Field(default_factory=list, max_length=MAX_COMPONENTS)
 
     @model_validator(mode="after")
@@ -284,4 +361,6 @@ class PageSpec(_Strict):
         params = [c.param for c in self.components if c.type == "filter"]
         if len(params) != len(set(params)):
             raise ValueError("Nazwa parametru filtra strony występuje dwa razy.")
+        if RECORD_PARAM in params:
+            raise ValueError("Ta nazwa parametru jest zarezerwowana.")
         return self

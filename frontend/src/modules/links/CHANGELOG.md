@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.3.0 (2026-12-29)
+- Adres uruchomienia procesu ze strony (`pages/:pageId/run/:componentId`).
+
 ## 0.2.0 (2026-12-28)
 - Adres podwidoku kompilatora.
 

@@ -20,6 +20,7 @@ from modules.pages.spec import (
     MAX_GROUPS,
     MAX_SERIES,
     PARAM_PREFIX,
+    RECORD_PARAM,
     BoxField,
     Component,
     PageSpec,
@@ -317,17 +318,32 @@ async def _filter(s: AsyncSession, c: Component) -> dict[str, Any]:
     }
 
 
+async def pinned_record(s: AsyncSession, obj: Any, c: Component, value: str) -> Any:
+    """Rekord wskazany parametrem strony: id z linku (``_record``, także musi spełniać filtr komponentu) albo
+    pierwszy z polem klucza równym wartości. ``None`` = nie ma takiego."""
+    if c.param == RECORD_PARAM:
+        try:
+            rec = await objects.records.get_record(s, obj, value)
+        except NotFound:
+            return None
+        return rec
+    rows, _ = await objects.records.query_records(
+        s, obj, filters=[objects.Filter(field=c.key_field, op="eq", value=value)], limit=1
+    )
+    return rows[0] if rows else None
+
+
 async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
     value = params.get(c.param, "")
     if value == "":
         return {"empty": True}
     obj = await _object(s, c.object_id)
-    rows, _ = await objects.records.query_records(
-        s, obj, filters=[objects.Filter(field=c.key_field, op="eq", value=value)], limit=1
-    )
-    if not rows:
+    rec = await pinned_record(s, obj, c, value)
+    if rec is None or (
+        c.param == RECORD_PARAM
+        and not objects.records.matches(_filters(c.filters, params), rec.data)
+    ):
         return {"empty": True, "missing": True}
-    rec = rows[0]
     keys, sections = laid_out(obj, c.layout, c.columns, list(_labels(obj)), rec.data)
     columns = _cols(obj, keys)
     related = []

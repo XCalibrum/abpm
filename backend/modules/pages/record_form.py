@@ -15,8 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
-from modules.pages.data import Params, _filters, laid_out
-from modules.pages.spec import Component, PageSpec
+from modules.pages.data import Params, _filters, laid_out, pinned_record
+from modules.pages.spec import RECORD_PARAM, Component, PageSpec
 
 
 def component(spec: PageSpec, component_id: str) -> Component:
@@ -154,10 +154,8 @@ async def _pinned(s: AsyncSession, obj: Any, c: Component, params: Params) -> st
     value = params.get(c.param, "")
     if value == "":
         return None
-    rows, _ = await objects.records.query_records(
-        s, obj, filters=[objects.Filter(field=c.key_field, op="eq", value=value)], limit=1
-    )
-    return rows[0].id if rows else None
+    rec = await pinned_record(s, obj, c, value)
+    return None if rec is None else str(rec.id)
 
 
 async def _editable(s: AsyncSession, obj: Any, c: Component, params: Params, record_id: str) -> Any:
@@ -185,6 +183,10 @@ async def view(
     editing = c.form_mode == "edit"
     if editing and c.param:
         record_id = await _pinned(s, obj, c, params) or ""
+        if record_id and c.param == RECORD_PARAM:
+            found = await objects.records.get_record(s, obj, record_id)
+            if not objects.records.matches(_filters(c.filters, params), found.data):
+                record_id = ""
         if not record_id:
             missing = params.get(c.param, "") != ""
             return {"object": obj.name, "mode": c.form_mode, "empty": True, "missing": missing}

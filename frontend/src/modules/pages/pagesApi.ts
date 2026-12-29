@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form";
-export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "form", "timeline", "chat", "markdown", "image", "clock"];
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button";
+export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "form", "button", "timeline", "chat", "markdown", "image", "clock"];
 export const FORM_MODES = ["create", "edit"] as const;
 export type FormMode = (typeof FORM_MODES)[number];
 export const METRICS = ["count", "sum", "avg", "min", "max"] as const;
@@ -68,6 +68,17 @@ export interface FormSectionCfg {
   images: { image_id: string; crop?: { x: number; y: number; w: number; h: number } | null; width?: number; alt?: string }[];
   fields: FormItemCfg[];
 }
+/** parametr strony z id rekordu, z którym ją otwarto (wiersz tabeli, box osi czasu, przycisk) */
+export const RECORD_PARAM = "_record";
+export const BUTTON_ACTIONS = ["page", "url", "process"] as const;
+export type ButtonAction = (typeof BUTTON_ACTIONS)[number];
+/** komponenty, które mogą otwierać inną stronę */
+export const LINKING: ComponentType[] = ["button", "table", "timeline", "record", "kpi"];
+export interface ProcessInput {
+  key: string;
+  param: string;
+}
+
 export interface Component {
   id: string;
   type: ComponentType;
@@ -150,11 +161,28 @@ export interface Component {
   image_id: string;
   crop: { x: number; y: number; w: number; h: number } | null;
   width: number;
+  /** strona otwierana kliknięciem (przycisk, tabela, oś czasu, karta rekordu i wartości) */
+  open_page_id?: string;
+  /** przycisk */
+  action?: ButtonAction;
+  url?: string;
+  new_tab?: boolean;
+  pass_params?: boolean;
+  process_id?: string;
+  process_inputs?: ProcessInput[];
 }
 export interface PageSpec {
   name: string;
   description: string;
+  parent_id?: string | null;
+  in_menu?: boolean;
   components: Component[];
+}
+export interface PageNav {
+  crumbs: { id: string; name: string }[];
+  menu: { id: string; name: string; current: boolean }[];
+  /** strony otwierane przez komponenty, które oglądający może zobaczyć: id → nazwa */
+  targets: Record<string, string>;
 }
 export interface PageSummary extends AuditInfo, VersionState {
   id: string;
@@ -177,10 +205,29 @@ export const CLOCK_DEFAULTS = { clock_style: "digital", timezone: "", hour12: fa
 export const TIMELINE_DEFAULTS = { start_field: "", end_field: "", color_field: "", scale: "auto", orientation: "horizontal", show_now: true, box: [], detail_columns: [] } satisfies Partial<Component>;
 export const EMBED_DEFAULTS = { layout: "", agent_id: "", greeting: "", height: 480, show_history: true, form_mode: "create", submit_label: "", success_text: "", sections: [] } satisfies Partial<Component>;
 
+export const BUTTON_DEFAULTS = { open_page_id: "", action: "page", url: "", new_tab: true, pass_params: true, process_id: "", process_inputs: [] } satisfies Partial<Component>;
+
+/** Tylko pełne adresy http i https (tę samą regułę ma serwer). */
+export function webUrl(value: string): boolean {
+  const odd = [...value].some((ch) => ch <= " " || ch === "\\");
+  if (!value || value.length > 2000 || odd || !/^https?:\/\/[^/]/i.test(value)) return false;
+  try {
+    return ["http:", "https:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** Adres strony z jej parametrami (filtry i rekord z linku). */
+export function pagePath(pageId: string, params: Record<string, string>): string {
+  const used = Object.fromEntries(Object.entries(params).filter(([, v]) => v));
+  return `/pages/${pageId}${Object.keys(used).length ? `?params=${encodeURIComponent(JSON.stringify(used))}` : ""}`;
+}
+
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0 };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */
@@ -190,13 +237,18 @@ export function problem(c: Component): string | null {
   if (c.type === "image") return c.image_id ? null : "image";
   if (c.type === "clock") return null;
   if (c.type === "chat") return c.agent_id ? null : "agent";
+  if (c.type === "button") {
+    if (c.action === "url") return webUrl(c.url ?? "") ? null : "url";
+    if (c.action === "process") return c.process_id ? null : "process";
+    return c.open_page_id ? null : "page";
+  }
   if (!c.object_id) return "object";
   if ((c.type === "kpi" || c.type === "chart") && c.metric !== "count" && !c.field) return "field";
   if (c.type === "chart" && !c.group_by) return "group_by";
   if (c.type === "chart" && c.series_by && c.series_by === c.group_by) return "series_by";
   if (c.type === "filter" && (!c.param || !c.field)) return "param";
-  if (c.type === "record" && (!c.param || !c.key_field)) return "key_field";
-  if (c.type === "form" && c.form_mode === "edit" && !!c.param !== !!c.key_field) return "key_field";
+  if (c.type === "record" && c.param !== RECORD_PARAM && (!c.param || !c.key_field)) return "key_field";
+  if (c.type === "form" && c.form_mode === "edit" && c.param !== RECORD_PARAM && !!c.param !== !!c.key_field) return "key_field";
   if (c.type === "timeline" && !c.start_field) return "start_field";
   if (c.type === "timeline" && c.end_field && c.end_field === c.start_field) return "end_field";
   return null;

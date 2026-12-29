@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
+import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
@@ -9,7 +9,8 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
-import { CHART_DEFAULTS, COMPONENT_TYPES, METRICS, newComponent, problem, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, RECORD_PARAM, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
+import { ButtonSettings, PageField } from "./NavSettings";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { FieldsField } from "./FieldsField";
 import { FormDesigner } from "./FormDesigner";
@@ -57,7 +58,7 @@ export function paramFor(field: string, taken: string[]): string {
 function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat";
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat" && c.type !== "button";
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
@@ -68,10 +69,11 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
   const pageParams = params.filter((p) => p !== c.param);
   return (
     <div className="space-y-3">
-      <InputField label={t("pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
+      <InputField label={t(c.type === "button" ? "pages.c.button_label" : "pages.c.title")} translateRef={pageId && c.title ? componentTitleRef(pageId, c.id) : undefined} value={c.title} onChange={(v) => onChange({ title: v })} required={c.type === "section"} />
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "clock" && <ClockSettings c={c} onChange={onChange} />}
       {c.type === "chat" && <ChatSettings c={c} onChange={onChange} />}
+      {c.type === "button" && <ButtonSettings c={c} params={params} onChange={onChange} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
         <div className="space-y-1">
@@ -118,15 +120,12 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
           )}
           {c.type === "record" && (
             <>
-              {params.length === 0 ? (
-                <p className="text-sm text-muted">{t("pages.c.no_page_params")}</p>
-              ) : (
-                <ChoiceList label={t("pages.c.page_param")} value={c.param || null} onChange={(v) => onChange({ param: v })} choices={params.map((p) => ({ value: p, label: p }))} />
-              )}
-              {pick(t("pages.c.key_field"), c.key_field, (v) => onChange({ key_field: v }))}
+              <ChoiceList label={t("pages.c.form_record")} value={c.param || null} onChange={(v) => onChange({ param: v, ...(v === RECORD_PARAM ? { key_field: "" } : {}) })} choices={[{ value: RECORD_PARAM, label: t("pages.c.record_link") }, ...params.map((p) => ({ value: p, label: t("pages.c.form_record_param", { name: p }) }))]} />
+              {c.param && c.param !== RECORD_PARAM && pick(t("pages.c.key_field"), c.key_field, (v) => onChange({ key_field: v }))}
             </>
           )}
           {c.type !== "filter" && c.type !== "record" && !(c.type === "form" && (c.form_mode ?? "create") === "create") && <Filters c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type !== "button" && LINKING.includes(c.type) && <PageField label={t(c.type === "table" ? "pages.c.open_row" : c.type === "timeline" ? "pages.c.open_box" : "pages.c.open_card")} value={c.open_page_id ?? ""} onChange={(open_page_id) => onChange({ open_page_id })} />}
         </>
       )}
     </div>
@@ -145,19 +144,17 @@ function Filters({ c, fields, params, onChange }: { c: Component; fields: ObjFie
         onChange={(filters) => onChange({ filters })}
         recentKey={c.object_id ?? "pages"}
         empty={t("pages.c.filters_empty")}
-        valueText={(v) => (typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
+        valueText={(v) => (v === `param:${RECORD_PARAM}` ? t("pages.c.record_link") : typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
         renderValue={(f, setValue, name) => (
           <div className="space-y-1.5">
             <InputField label={name} value={String(f.value ?? "")} onChange={setValue} />
-            {params.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {params.map((p) => (
-                  <button key={p} type="button" onClick={() => setValue(`param:${p}`)} className="rounded-full border border-field px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent">
-                    {t("pages.c.use_param", { name: p })}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-1.5">
+              {[...params, RECORD_PARAM].map((p) => (
+                <button key={p} type="button" onClick={() => setValue(`param:${p}`)} className="rounded-full border border-field px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent">
+                  {p === RECORD_PARAM ? t("pages.c.use_record") : t("pages.c.use_param", { name: p })}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       />
@@ -178,6 +175,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   timeline: GanttChart,
   chat: MessagesSquare,
   form: ClipboardPen,
+  button: MousePointerClick,
 };
 
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
@@ -193,7 +191,9 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
     case "filter":
       return `${c.param} · ${c.field || "?"} · ${obj}`;
     case "record":
-      return `${c.key_field || "?"} = ${c.param} · ${obj}`;
+      return c.param === RECORD_PARAM ? `${t("pages.c.record_link")} · ${obj}` : `${c.key_field || "?"} = ${c.param} · ${obj}`;
+    case "button":
+      return `${t(`pages.action.${c.action ?? "page"}`)}${c.action === "url" && c.url ? `: ${c.url}` : ""}`;
     case "section":
       return t("pages.c.columns_layout", { n: c.layout_columns });
     case "image":
@@ -325,6 +325,7 @@ function Sketch({ c }: { c: Component }) {
     ) : (
       <div className={cn("font-semibold tabular-nums text-muted/60", c.clock_style === "text" ? "text-base" : "text-3xl")}>{c.hour12 ? "2:30 PM" : "14:30"}</div>
     );
+  if (c.type === "button") return <div aria-hidden className="h-8 w-32 rounded-md bg-accent/40" />;
   if (c.type === "chart") return <ChartSketch c={c} />;
   if (c.type === "timeline")
     return (
@@ -379,6 +380,8 @@ export function PageEditorPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [components, setComponents] = useState<Component[]>([]);
+  const [parentId, setParentId] = useState("");
+  const [inMenu, setInMenu] = useState(true);
   /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w oknie właściwości to jeden krok */
   const [past, setPast] = useState<Component[][]>([]);
   const [future, setFuture] = useState<Component[][]>([]);
@@ -403,6 +406,8 @@ export function PageEditorPage() {
     setAudit(p);
     setName(p.name);
     setDescription(p.description);
+    setParentId(p.parent_id ?? "");
+    setInMenu(p.in_menu ?? true);
     setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
     // cofanie nie może wrócić do układu sprzed cudzej wersji
     setPast([]);
@@ -520,7 +525,7 @@ export function PageEditorPage() {
     setBusy(true);
     setIssues([]);
     try {
-      const body = { name, description, components };
+      const body = { name, description, parent_id: parentId || null, in_menu: inMenu, components };
       const saved = await sync.write((query) => (editing ? api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body })));
       if (!saved) return;
       if (!editing && folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
@@ -736,6 +741,19 @@ export function PageEditorPage() {
           <InputField label={t("pages.description")} translateRef={editing ? `page:${pageId}:description` : undefined} value={description} onChange={setDescription} />
         </div>
         {editing && <IconField owner={{ kind: "page", id: pageId }} fallback={<TileIcon icon={LayoutDashboard} />} />}
+        <Card title={t("pages.c.nav_section")} collapseKey="page.nav">
+          <div className="flex flex-wrap items-end gap-4">
+            <PageField
+              label={t("pages.c.parent")}
+              value={parentId}
+              exclude={editing ? pageId : undefined}
+              onChange={setParentId}
+            />
+            {parentId && (
+              <Switch checked={inMenu} onChange={setInMenu} label={t("pages.c.in_menu")} />
+            )}
+          </div>
+        </Card>
         <div className="flex flex-col gap-4 lg:flex-row">
           <aside aria-label={t("pages.palette")} className="shrink-0 space-y-1.5 lg:w-56">
             <div className="flex items-center justify-between">

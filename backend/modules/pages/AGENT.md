@@ -11,7 +11,7 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 **provides:** zob. `manifest.json`. **requires:** A03, A04, A22, core.
 
 ## (c) Jak działa
-1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`, `chat`, `form`.
+1. `PageSpec.components`: układ w dół, `size` full albo half. Typy: `table`, `kpi`, `chart`, `record`, `filter`, `markdown`, `clock` (zegar bez obiektu, liczony w przeglądarce), `timeline`, `chat`, `form`, `button`.
    Wykres: serie z `series_by`, stos, top N z grupą `__other__`, suma narastająca, grupowanie dat (`date_unit`).
 2. Filtr strony ustawia parametr, a filtry komponentów odwołują się do niego wartością `param:<nazwa>`.
 3. `component_data` liczy agregacje (liczba, suma, średnia, min, max) na serwerze i zwraca tylko pola wskazane w konfiguracji.
@@ -29,6 +29,10 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
   podwidoku `?element=` (`FormDesigner`). Teksty: `page:<id>:c:<cid>:f:<klucz>:label|help`, `:s:<nr>:title`, `:submit`, `:success`.
 - `layout` (record, form, timeline): nazwany układ rekordu obiektu (`objects.layout_sections`), pusty = domyślny układ,
   gdy nie wybrano pól (`data.laid_out`).
+- Komponent `button` (`actions.py`): `action` = strona, adres (`web_url`: tylko http i https) albo proces. Proces i mapowanie
+  `process_inputs` idą z opublikowanej wersji strony. Udostępnienie strony daje prawo uruchomienia, audyt `page.run_process`.
+- Nawigacja: `open_page_id`, parametr `_record`, `parent_id`/`in_menu`, `service.navigation`. Dostęp do podstrony wymaga jej
+  własnego udostępnienia (nie dziedziczy się).
 - Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.
 
 ## (d) Granice

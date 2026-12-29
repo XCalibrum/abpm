@@ -227,7 +227,7 @@ def delete_tools(
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
             await pages.delete(s, actor, item_id)
 
-        return await remove(grant, P.OBJECT_MANAGE, "page", item_id, work)
+        return await remove(grant, P.OBJECT_MANAGE, "page", item_id, work, use_check="page")
 
     async def delete_form_template(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         item_id = _str(args, "id")
